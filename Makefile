@@ -25,8 +25,9 @@ help:
 bootstrap:
 	@command -v "$(GO)" >/dev/null 2>&1 || { echo 'Go is required (see go.mod).' >&2; exit 2; }
 	$(GO) mod download
+	@command -v "$(NPM)" >/dev/null 2>&1 || { echo 'npm is required (see .node-version).' >&2; exit 2; }
+	"$(NPM)" --prefix api/generation ci --ignore-scripts
 	@if [ -f web/package-lock.json ]; then \
-		command -v "$(NPM)" >/dev/null 2>&1 || { echo 'npm is required (see .node-version).' >&2; exit 2; }; \
 		"$(NPM)" --prefix web ci --ignore-scripts; \
 	else \
 		echo 'Web scaffold not present yet; skipping npm install.'; \
@@ -39,8 +40,9 @@ migrate:
 	$(GO) tool goose -dir db/migrations postgres "$(DATABASE_URL)" up
 
 generate:
-	@test -f api/openapi.yaml || { echo 'generate becomes available in Task 4.' >&2; exit 2; }
-	$(GO) generate ./...
+	$(GO) tool oapi-codegen --config api/generation/oapi-codegen.yaml api/openapi.yaml
+	"$(NPM)" --prefix api/generation run generate
+	"$(NPM)" --prefix api/generation run check
 
 test:
 	@packages="$$($(GO) list -e ./... 2>/dev/null)"; \

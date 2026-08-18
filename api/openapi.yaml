@@ -1,0 +1,64 @@
+openapi: 3.0.3
+info:
+  title: Sae Fora API
+  version: 0.1.0
+  description: Public application contract for Sae Fora clients.
+servers:
+  - url: /
+paths:
+  /api/v1/health/live:
+    get:
+      operationId: getLiveness
+      summary: Report whether the API process is running
+      tags: [health]
+      responses:
+        "200":
+          description: The API process is running.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveHealth"
+  /api/v1/health/ready:
+    get:
+      operationId: getReadiness
+      summary: Report whether required dependencies are available
+      tags: [health]
+      responses:
+        "200":
+          description: The API is ready to serve requests.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadyHealth"
+        "503":
+          description: A required dependency is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnavailableHealth"
+components:
+  schemas:
+    LiveHealth:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [live]
+    ReadyHealth:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ready]
+    UnavailableHealth:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [unavailable]

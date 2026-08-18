@@ -1,0 +1,20 @@
+{
+  "name": "@saefora/api-generation",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "engines": {
+    "node": "24.19.x"
+  },
+  "scripts": {
+    "generate": "openapi-ts",
+    "check": "tsc --noEmit --strict --target ES2022 --module ESNext --moduleResolution Bundler --lib ES2022,DOM,DOM.Iterable ../../web/generated/index.ts"
+  },
+  "devDependencies": {
+    "@hey-api/openapi-ts": "0.99.0",
+    "typescript": "5.9.3"
+  },
+  "overrides": {
+    "js-yaml": "4.3.1"
+  }
+}
