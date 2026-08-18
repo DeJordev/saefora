@@ -1,0 +1,24 @@
+name: saefora-dev
+
+services:
+  postgres:
+    image: postgis/postgis:18-3.6@sha256:db8c151a4e1f4686b1a985a3490cf96f9f8c8c2725f58a46ef7a57e52f167cc3
+    platform: linux/amd64
+    environment:
+      POSTGRES_DB: saefora
+      POSTGRES_USER: saefora
+      POSTGRES_PASSWORD: development-only
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    ports:
+      - "127.0.0.1:55432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U saefora -d saefora"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+      start_period: 5s
+    volumes:
+      - postgres-data:/var/lib/postgresql
+
+volumes:
+  postgres-data:

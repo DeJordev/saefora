@@ -3,6 +3,7 @@ SHELL := /bin/sh
 GO ?= go
 NPM ?= npm
 DOCKER_COMPOSE ?= docker compose
+DATABASE_URL ?= postgres://saefora:development-only@127.0.0.1:55432/saefora?sslmode=disable
 
 .DEFAULT_GOAL := help
 
@@ -32,11 +33,9 @@ bootstrap:
 	fi
 
 dev-db:
-	@test -f deploy/dev/compose.yaml || { echo 'dev-db becomes available in Task 3.' >&2; exit 2; }
 	$(DOCKER_COMPOSE) -f deploy/dev/compose.yaml up -d postgres
 
 migrate:
-	@test -d db/migrations || { echo 'migrate becomes available in Task 3.' >&2; exit 2; }
 	$(GO) tool goose -dir db/migrations postgres "$(DATABASE_URL)" up
 
 generate:
@@ -44,7 +43,8 @@ generate:
 	$(GO) generate ./...
 
 test:
-	@if find . -type f -name '*.go' -not -path './vendor/*' -print -quit | grep -q .; then \
+	@packages="$$($(GO) list -e ./... 2>/dev/null)"; \
+	if [ -n "$$packages" ]; then \
 		$(GO) test ./...; \
 	else \
 		echo 'Go packages not present yet; skipping backend tests.'; \
@@ -52,16 +52,16 @@ test:
 	@if [ -f web/package.json ]; then "$(NPM)" --prefix web test; fi
 
 test-integration:
-	@test -d tests/integration || { echo 'test-integration becomes available in Task 3.' >&2; exit 2; }
-	$(GO) test -tags=integration ./tests/integration/...
+	DATABASE_URL="$(DATABASE_URL)" $(GO) test -count=1 -tags=integration ./tests/integration/...
 
 lint:
 	@files="$$(git ls-files '*.go')"; \
 	if [ -n "$$files" ]; then \
 		unformatted="$$(gofmt -l $$files)"; \
 		test -z "$$unformatted" || { printf 'Unformatted Go files:\n%s\n' "$$unformatted" >&2; exit 1; }; \
-		$(GO) vet ./...; \
 	fi
+	@packages="$$($(GO) list -e ./... 2>/dev/null)"; \
+	if [ -n "$$packages" ]; then $(GO) vet ./...; fi
 	@if [ -f web/package.json ]; then \
 		"$(NPM)" --prefix web run lint; \
 		"$(NPM)" --prefix web run typecheck; \
