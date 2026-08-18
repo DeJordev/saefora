@@ -1,0 +1,38 @@
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+
+# Go build and test output
+/bin/
+*.test
+coverage.out
+
+# Node and Nuxt output
+node_modules/
+.nuxt/
+.output/
+dist/
+coverage/
+
+# Local tooling
+.DS_Store
+.idea/
+.vscode/
+*.swp
+tmp/
+
+# Private planning material: these files belong to the separate workspace
+AGENTS.md
+CLAUDE.md
+CONTEXT.md
+CAPABILITY-MAP.md
+SPEC-*.md
+tasks/
+docs/adr/
+.agents/
+.codex/
+API_MeteoSIX_v5_gl.pdf
