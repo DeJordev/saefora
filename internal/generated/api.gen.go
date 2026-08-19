@@ -20,6 +20,21 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 )
 
+// Defines values for ErrorHealthStatus.
+const (
+	Error ErrorHealthStatus = "error"
+)
+
+// Valid indicates whether the value is a known member of the ErrorHealthStatus enum.
+func (e ErrorHealthStatus) Valid() bool {
+	switch e {
+	case Error:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LiveHealthStatus.
 const (
 	Live LiveHealthStatus = "live"
@@ -65,6 +80,14 @@ func (e UnavailableHealthStatus) Valid() bool {
 	}
 }
 
+// ErrorHealth defines model for ErrorHealth.
+type ErrorHealth struct {
+	Status ErrorHealthStatus `json:"status"`
+}
+
+// ErrorHealthStatus defines model for ErrorHealth.Status.
+type ErrorHealthStatus string
+
 // LiveHealth defines model for LiveHealth.
 type LiveHealth struct {
 	Status LiveHealthStatus `json:"status"`
@@ -88,6 +111,9 @@ type UnavailableHealth struct {
 
 // UnavailableHealthStatus defines model for UnavailableHealth.Status.
 type UnavailableHealthStatus string
+
+// InternalError defines model for InternalError.
+type InternalError = ErrorHealth
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -262,6 +288,15 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	return m
 }
 
+type InternalErrorResponseHeaders struct {
+	CacheControl string
+}
+type InternalErrorJSONResponse struct {
+	Body ErrorHealth
+
+	Headers InternalErrorResponseHeaders
+}
+
 type GetLivenessRequestObject struct {
 }
 
@@ -269,16 +304,39 @@ type GetLivenessResponseObject interface {
 	VisitGetLivenessResponse(w http.ResponseWriter) error
 }
 
-type GetLiveness200JSONResponse LiveHealth
+type GetLiveness200ResponseHeaders struct {
+	CacheControl string
+}
+
+type GetLiveness200JSONResponse struct {
+	Body    LiveHealth
+	Headers GetLiveness200ResponseHeaders
+}
 
 func (response GetLiveness200JSONResponse) VisitGetLivenessResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLiveness500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response GetLiveness500JSONResponse) VisitGetLivenessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(500)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -290,29 +348,60 @@ type GetReadinessResponseObject interface {
 	VisitGetReadinessResponse(w http.ResponseWriter) error
 }
 
-type GetReadiness200JSONResponse ReadyHealth
+type GetReadiness200ResponseHeaders struct {
+	CacheControl string
+}
+
+type GetReadiness200JSONResponse struct {
+	Body    ReadyHealth
+	Headers GetReadiness200ResponseHeaders
+}
 
 func (response GetReadiness200JSONResponse) VisitGetReadinessResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
 }
 
-type GetReadiness503JSONResponse UnavailableHealth
+type GetReadiness500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response GetReadiness500JSONResponse) VisitGetReadinessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReadiness503ResponseHeaders struct {
+	CacheControl string
+}
+
+type GetReadiness503JSONResponse struct {
+	Body    UnavailableHealth
+	Headers GetReadiness503ResponseHeaders
+}
 
 func (response GetReadiness503JSONResponse) VisitGetReadinessResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
 	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
@@ -420,14 +509,17 @@ func (sh *strictHandler) GetReadiness(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"tJNBb9swDIX/isDtaNjugl1062VbgR2CbjsNOTAyE6tQJI2UPQSB//tAp12ytesOTU9WFOrh8ePjAVza",
-	"5RQpFgF7AHE97XA+fvYjfSIMpddf2HW++BQxLDll4uJJwG4wCFWQz64OIAXLMJ8oDjuw3yH4kWBVQdln",
-	"AgtS2MctTFMFTD8Gz9Rp1f27U11a35ErMFVwS9jtL2SGVetFbr5FHNEHXIdLARpOii9wpoU+bpIqdySO",
-	"fVZHYGE5rIN3BnMO3qFeGpdiYXTFbBKbL0jmQ2I0LniNQg0VFF+Cqv/+73p5AxWMxHIUbeurulUeKVPE",
-	"7MHCom7rBVSQsfRzgw1m34xXTT9zauYg2ANsqehHocxubjqw8JGKZi6SCGjHklOUI7F3basf9UxxfnrW",
-	"SnMn6uchvHp6y7QBC2+aU7qb+2g3Z7meif1J6mtP2qjJnByJGC+Ghxh93NbzIGTY7ZD3YOGWcuJifvZU",
-	"emJT/vlQWeJWdHRHDLBSpb/QHGP5DBvdAf/acM4X7Rk62pxWmpKMEI9kNKAkmpypgvft4mKOHi/bE76u",
-	"zcOCmI4yxY6i26vLs8X6z/weC3gSg0zmtJpPDVI1lQDr/QEGDmChgWk1/QoAAP//",
+	"zFZNT+Q6EPwrVr93DJPhoXfJDaH9QFqtEOyeEIfG6ZkYeWxvu5PVaJT/vuoEmACBC4O0t8ixy9VV3ZXs",
+	"wMZNioGCZKh20BDWxMPj93glkekMbUNnMQhHr8s1ZcsuiYsBKrhg6vSscUGIN1Q7ZEfZrDhuTJbILqxN",
+	"TMSoB9CbLCi0gAKYfrWOqYZKuKUCsm1og3oDhXYD1TWEeKQIBDcFyDYRVJBFAaHvewXIKYZMA9lzvT6g",
+	"/8QcWRdsDEJB9BFT8s4OBMq7rLR3k9v+ZVpBBf+UeyHK8W0uB7SvhF6a8c6nxZ+GsWytS+9jtGIimwZD",
+	"7YnNCp1vmUy0tmWmWsueCDwoezSRdo7K/f5yzo1+4HRPVgGmfLXwunaj7BesHohTsVboMxWQJks7UFva",
+	"PFWfBiVnpJ9ad/1wcL8v3t6RFegL+OY6OhAZ7zp6F5dLwnp7IDKsWO9i8zNgh87jrT+UQO0e8R3MdKML",
+	"qzgz5+2td9ZMRmnf8avI5grJfI6MxnqnfautLk68oj++O704hwI64jyCLhfHi6XqERMFTA4qOFksFydQ",
+	"QEJphgJLTK7sjnUOvDTl0AjVDtY0jPZjspzXUMEXEu25QDnDs3z4b7k8WCpM+nomFH40pIWaxNFSzsZl",
+	"w20ILqw/YPwL+H8sbO7sowDl03QcQqPdbJC3UMElpchifjckDbGRV+mro7jO2kCjGXCjSM8MGofjDYd0",
+	"Et1HWzQd9zc80uJ0p5FoMnFHRseE8ti/f4VXeurkYLq8DJ65z5p5CAtTU6JQU7Bb1WoSMh/0KXutK18S",
+	"0p8MZDL72JtrT8VUX5Xl9Q5a9lBBCf1N/ycAAP//",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

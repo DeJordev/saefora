@@ -16,12 +16,25 @@ export type UnavailableHealth = {
     status: 'unavailable';
 };
 
+export type ErrorHealth = {
+    status: 'error';
+};
+
 export type GetLivenessData = {
     body?: never;
     path?: never;
     query?: never;
     url: '/api/v1/health/live';
 };
+
+export type GetLivenessErrors = {
+    /**
+     * An internal contract or handler failure occurred.
+     */
+    500: ErrorHealth;
+};
+
+export type GetLivenessError = GetLivenessErrors[keyof GetLivenessErrors];
 
 export type GetLivenessResponses = {
     /**
@@ -40,6 +53,10 @@ export type GetReadinessData = {
 };
 
 export type GetReadinessErrors = {
+    /**
+     * An internal contract or handler failure occurred.
+     */
+    500: ErrorHealth;
     /**
      * A required dependency is unavailable.
      */

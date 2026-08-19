@@ -14,10 +14,15 @@ paths:
       responses:
         "200":
           description: The API process is running.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/LiveHealth"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /api/v1/health/ready:
     get:
       operationId: getReadiness
@@ -26,17 +31,42 @@ paths:
       responses:
         "200":
           description: The API is ready to serve requests.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ReadyHealth"
         "503":
           description: A required dependency is unavailable.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/UnavailableHealth"
+        "500":
+          $ref: "#/components/responses/InternalError"
 components:
+  headers:
+    NoStoreCacheControl:
+      description: Prevents intermediaries from storing operational state.
+      required: true
+      schema:
+        type: string
+        enum: [no-store]
+  responses:
+    InternalError:
+      description: An internal contract or handler failure occurred.
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/NoStoreCacheControl"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorHealth"
   schemas:
     LiveHealth:
       type: object
@@ -62,3 +92,11 @@ components:
         status:
           type: string
           enum: [unavailable]
+    ErrorHealth:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [error]

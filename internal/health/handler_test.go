@@ -1,0 +1,118 @@
+package health
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	api "github.com/DeJordev/saefora/internal/generated"
+)
+
+func TestHTTPHandlerLivenessDoesNotCheckDependencies(t *testing.T) {
+	checker := checkerFunc(func(context.Context) error {
+		t.Fatal("liveness must not check dependencies")
+		return nil
+	})
+
+	response := serve(t, NewHTTPHandler(NewHandler(checker)), "/api/v1/health/live")
+
+	assertHealthResponse(t, response, http.StatusOK, `{"status":"live"}`)
+}
+
+func TestHTTPHandlerReadinessReturnsReadyWithinTwoSecondBound(t *testing.T) {
+	var remaining time.Duration
+	checker := checkerFunc(func(ctx context.Context) error {
+		deadline, ok := ctx.Deadline()
+		if !ok {
+			t.Fatal("readiness check must have a deadline")
+		}
+		remaining = time.Until(deadline)
+		return nil
+	})
+
+	response := serve(t, NewHTTPHandler(NewHandler(checker)), "/api/v1/health/ready")
+
+	assertHealthResponse(t, response, http.StatusOK, `{"status":"ready"}`)
+	if remaining <= 0 || remaining > 2*time.Second {
+		t.Fatalf("expected readiness deadline within two seconds, got %s", remaining)
+	}
+}
+
+func TestHTTPHandlerReadinessHidesDependencyFailure(t *testing.T) {
+	checker := checkerFunc(func(context.Context) error {
+		return errors.New("database at private.internal is unavailable")
+	})
+
+	response := serve(t, NewHTTPHandler(NewHandler(checker)), "/api/v1/health/ready")
+
+	assertHealthResponse(t, response, http.StatusServiceUnavailable, `{"status":"unavailable"}`)
+}
+
+func TestHTTPHandlerHidesStrictHandlerFailure(t *testing.T) {
+	response := serve(t, NewHTTPHandler(failingHandler{}), "/api/v1/health/live")
+
+	assertHealthResponse(t, response, http.StatusInternalServerError, `{"status":"error"}`)
+}
+
+func TestHTTPHandlerHidesInvalidStrictResponse(t *testing.T) {
+	response := serve(t, NewHTTPHandler(invalidResponseHandler{}), "/api/v1/health/live")
+
+	assertHealthResponse(t, response, http.StatusInternalServerError, `{"status":"error"}`)
+}
+
+func serve(t *testing.T, handler http.Handler, path string) *httptest.ResponseRecorder {
+	t.Helper()
+
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+	return response
+}
+
+func assertHealthResponse(t *testing.T, response *httptest.ResponseRecorder, wantStatus int, wantBody string) {
+	t.Helper()
+
+	if response.Code != wantStatus {
+		t.Fatalf("expected status %d, got %d", wantStatus, response.Code)
+	}
+	if got := response.Header().Get("Cache-Control"); got != "no-store" {
+		t.Fatalf("expected Cache-Control no-store, got %q", got)
+	}
+	if got := response.Body.String(); got != wantBody+"\n" {
+		t.Fatalf("expected body %s, got %s", wantBody, got)
+	}
+}
+
+type checkerFunc func(context.Context) error
+
+func (check checkerFunc) Ready(ctx context.Context) error {
+	return check(ctx)
+}
+
+type failingHandler struct{}
+
+func (failingHandler) GetLiveness(context.Context, api.GetLivenessRequestObject) (api.GetLivenessResponseObject, error) {
+	return nil, errors.New("private strict handler failure")
+}
+
+func (failingHandler) GetReadiness(context.Context, api.GetReadinessRequestObject) (api.GetReadinessResponseObject, error) {
+	return nil, errors.New("private strict handler failure")
+}
+
+type invalidResponseHandler struct{}
+
+func (invalidResponseHandler) GetLiveness(context.Context, api.GetLivenessRequestObject) (api.GetLivenessResponseObject, error) {
+	return invalidLivenessResponse{}, nil
+}
+
+func (invalidResponseHandler) GetReadiness(context.Context, api.GetReadinessRequestObject) (api.GetReadinessResponseObject, error) {
+	return nil, errors.New("private strict handler failure")
+}
+
+type invalidLivenessResponse struct{}
+
+func (invalidLivenessResponse) VisitGetLivenessResponse(http.ResponseWriter) error {
+	return errors.New("private invalid response")
+}
