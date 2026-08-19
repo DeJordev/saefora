@@ -3,12 +3,15 @@ package health
 import (
 	"context"
 	"errors"
+	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
 	api "github.com/DeJordev/saefora/internal/generated"
+	"github.com/DeJordev/saefora/internal/platform/httpserver"
 )
 
 func TestHTTPHandlerLivenessDoesNotCheckDependencies(t *testing.T) {
@@ -17,7 +20,7 @@ func TestHTTPHandlerLivenessDoesNotCheckDependencies(t *testing.T) {
 		return nil
 	})
 
-	response := serve(t, NewHTTPHandler(NewHandler(checker)), "/api/v1/health/live")
+	response := serve(t, newHTTPHandler(NewHandler(checker)), "/api/v1/health/live")
 
 	assertHealthResponse(t, response, http.StatusOK, `{"status":"live"}`)
 }
@@ -33,7 +36,7 @@ func TestHTTPHandlerReadinessReturnsReadyWithinTwoSecondBound(t *testing.T) {
 		return nil
 	})
 
-	response := serve(t, NewHTTPHandler(NewHandler(checker)), "/api/v1/health/ready")
+	response := serve(t, newHTTPHandler(NewHandler(checker)), "/api/v1/health/ready")
 
 	assertHealthResponse(t, response, http.StatusOK, `{"status":"ready"}`)
 	if remaining <= 0 || remaining > 2*time.Second {
@@ -46,21 +49,26 @@ func TestHTTPHandlerReadinessHidesDependencyFailure(t *testing.T) {
 		return errors.New("database at private.internal is unavailable")
 	})
 
-	response := serve(t, NewHTTPHandler(NewHandler(checker)), "/api/v1/health/ready")
+	response := serve(t, newHTTPHandler(NewHandler(checker)), "/api/v1/health/ready")
 
 	assertHealthResponse(t, response, http.StatusServiceUnavailable, `{"status":"unavailable"}`)
 }
 
 func TestHTTPHandlerHidesStrictHandlerFailure(t *testing.T) {
-	response := serve(t, NewHTTPHandler(failingHandler{}), "/api/v1/health/live")
+	response := serve(t, newHTTPHandler(failingHandler{}), "/api/v1/health/live")
 
 	assertHealthResponse(t, response, http.StatusInternalServerError, `{"status":"error"}`)
 }
 
 func TestHTTPHandlerHidesInvalidStrictResponse(t *testing.T) {
-	response := serve(t, NewHTTPHandler(invalidResponseHandler{}), "/api/v1/health/live")
+	response := serve(t, newHTTPHandler(invalidResponseHandler{}), "/api/v1/health/live")
 
 	assertHealthResponse(t, response, http.StatusInternalServerError, `{"status":"error"}`)
+}
+
+func newHTTPHandler(handler api.StrictServerInterface) http.Handler {
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	return httpserver.New("", handler, logger).Handler
 }
 
 func serve(t *testing.T, handler http.Handler, path string) *httptest.ResponseRecorder {

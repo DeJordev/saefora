@@ -2,8 +2,6 @@ package health
 
 import (
 	"context"
-	"encoding/json"
-	"net/http"
 	"time"
 
 	api "github.com/DeJordev/saefora/internal/generated"
@@ -54,19 +52,4 @@ func (h Handler) GetReadiness(ctx context.Context, _ api.GetReadinessRequestObje
 			CacheControl: cacheControlNoStore,
 		},
 	}, nil
-}
-
-// NewHTTPHandler adapts a generated strict handler to the API HTTP routes.
-func NewHTTPHandler(handler api.StrictServerInterface) http.Handler {
-	strictHandler := api.NewStrictHandlerWithOptions(handler, nil, api.StrictHTTPServerOptions{
-		ResponseErrorHandlerFunc: writeInternalError,
-	})
-	return api.Handler(strictHandler)
-}
-
-func writeInternalError(w http.ResponseWriter, _ *http.Request, _ error) {
-	w.Header().Set("Cache-Control", cacheControlNoStore)
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusInternalServerError)
-	_ = json.NewEncoder(w).Encode(api.ErrorHealth{Status: api.Error})
 }
