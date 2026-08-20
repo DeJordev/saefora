@@ -1,6 +1,7 @@
 package health
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -52,6 +53,22 @@ func TestHTTPHandlerReadinessHidesDependencyFailure(t *testing.T) {
 	response := serve(t, newHTTPHandler(NewHandler(checker)), "/api/v1/health/ready")
 
 	assertHealthResponse(t, response, http.StatusServiceUnavailable, `{"status":"unavailable"}`)
+}
+
+func TestHTTPHandlerReadinessDoesNotLogDependencyFailure(t *testing.T) {
+	var logs bytes.Buffer
+	checker := checkerFunc(func(context.Context) error {
+		return errors.New("database at private.internal is unavailable")
+	})
+	logger := slog.New(slog.NewJSONHandler(&logs, nil))
+	handler := httpserver.New("", NewHandler(checker), logger).Handler
+
+	response := serve(t, handler, "/api/v1/health/ready")
+
+	assertHealthResponse(t, response, http.StatusServiceUnavailable, `{"status":"unavailable"}`)
+	if logs.Len() != 0 {
+		t.Fatalf("expected no log records for a dependency failure, got %s", logs.String())
+	}
 }
 
 func TestHTTPHandlerHidesStrictHandlerFailure(t *testing.T) {

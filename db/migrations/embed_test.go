@@ -44,6 +44,18 @@ func TestExpectedVersionRejectsInvalidMigrationSets(t *testing.T) {
 			},
 			want: "numeric-versioned",
 		},
+		"directory": {
+			files: fstest.MapFS{
+				"nested/00001_platform.sql": &fstest.MapFile{Data: []byte("-- +goose Up\n-- +goose Down\n")},
+			},
+			want: "contains directory",
+		},
+		"version overflows int64": {
+			files: fstest.MapFS{
+				strings.Repeat("9", 64) + "_platform.sql": &fstest.MapFile{Data: []byte("-- +goose Up\n-- +goose Down\n")},
+			},
+			want: "parse migration version",
+		},
 		"duplicate version": {
 			files: fstest.MapFS{
 				"00001_platform.sql": &fstest.MapFile{Data: []byte("-- +goose Up\n-- +goose Down\n")},
