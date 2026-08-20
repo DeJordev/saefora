@@ -89,13 +89,13 @@ lint:
 
 build:
 	@test -d cmd || { echo 'Go commands become available in Tasks 5 and 6.' >&2; exit 2; }
-	@test -f web/package.json || { echo 'Web build becomes available in Task 7.' >&2; exit 2; }
+	@test -f web/package.json || { echo 'Web build becomes available in Task 9.' >&2; exit 2; }
 	$(GO) build ./cmd/...
 	"$(NPM)" --prefix web run build
 
 check: generate lint test build
 
 dev:
-	@test -d cmd/api && test -f web/package.json || { echo 'dev becomes available after Tasks 5 and 7.' >&2; exit 2; }
-	@echo 'Concurrent development processes will be wired in Task 7.' >&2
+	@test -d cmd/api && test -f web/package.json || { echo 'dev becomes available after Tasks 5 and 9.' >&2; exit 2; }
+	@echo 'Concurrent development processes will be wired in Task 9.' >&2
 	@exit 2
