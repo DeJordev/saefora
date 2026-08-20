@@ -12,7 +12,10 @@ services:
     ports:
       - "127.0.0.1:55432:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U saefora -d saefora"]
+      # -h forces the check through TCP. During initdb the entrypoint runs a
+      # temporary server on the Unix socket only, so a socket check reports
+      # healthy before the port clients actually use is accepting connections.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U saefora -d saefora"]
       interval: 2s
       timeout: 3s
       retries: 15

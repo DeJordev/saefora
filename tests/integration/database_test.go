@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/DeJordev/saefora/db/migrations"
 )
 
 func TestDevelopmentDatabaseHasExpectedPlatform(t *testing.T) {
@@ -43,6 +45,11 @@ func TestDevelopmentDatabaseHasExpectedPlatform(t *testing.T) {
 		t.Fatalf("expected PostGIS 3.6.x, got %q", postGISVersion)
 	}
 
+	expectedVersion, err := migrations.ExpectedVersion()
+	if err != nil {
+		t.Fatalf("resolve expected migration version: %v", err)
+	}
+
 	var migrationVersion int64
 	var applied bool
 	if err := pool.QueryRow(ctx, `
@@ -53,7 +60,10 @@ func TestDevelopmentDatabaseHasExpectedPlatform(t *testing.T) {
 	`).Scan(&migrationVersion, &applied); err != nil {
 		t.Fatalf("query Goose schema version: %v", err)
 	}
-	if migrationVersion != 1 || !applied {
-		t.Fatalf("expected applied schema version 1, got version=%d applied=%t", migrationVersion, applied)
+	if migrationVersion != expectedVersion || !applied {
+		t.Fatalf(
+			"expected applied schema version %d, got version=%d applied=%t",
+			expectedVersion, migrationVersion, applied,
+		)
 	}
 }

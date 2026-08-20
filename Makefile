@@ -34,9 +34,23 @@ bootstrap:
 	fi
 
 dev-db:
-	$(DOCKER_COMPOSE) -f deploy/dev/compose.yaml up -d postgres
+	$(DOCKER_COMPOSE) -f deploy/dev/compose.yaml up -d --wait postgres
 
+# Refuses any destination but a loopback host. An exported production
+# DATABASE_URL would otherwise turn this routine command into a remote schema
+# mutation. Set ALLOW_REMOTE_MIGRATE=1 to migrate a remote database on purpose.
 migrate:
+	@target="$$(printf '%s' "$(DATABASE_URL)" | sed -e 's|^[^:]*://||' -e 's|^.*@||' -e 's|[/?].*$$||')"; \
+	test -n "$$target" || { echo 'DATABASE_URL is empty.' >&2; exit 2; }; \
+	host="$${target%:*}"; \
+	echo "Migrating $$target"; \
+	case "$$host" in \
+		127.0.0.1|localhost|::1|'[::1]') ;; \
+		*) test "$${ALLOW_REMOTE_MIGRATE:-}" = 1 || { \
+			echo "Refusing to migrate non-loopback host $$host. Set ALLOW_REMOTE_MIGRATE=1 to override." >&2; \
+			exit 2; \
+		};; \
+	esac
 	$(GO) tool goose -dir db/migrations postgres "$(DATABASE_URL)" up
 
 generate:
