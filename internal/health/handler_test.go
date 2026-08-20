@@ -141,3 +141,24 @@ type invalidLivenessResponse struct{}
 func (invalidLivenessResponse) VisitGetLivenessResponse(http.ResponseWriter) error {
 	return errors.New("private invalid response")
 }
+
+func TestHTTPHandlerReadinessBecomesUnavailableWhenCheckExceedsBound(t *testing.T) {
+	const graceBeyondBound = time.Second
+	checker := checkerFunc(func(ctx context.Context) error {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(readinessTimeout + graceBeyondBound):
+			return nil
+		}
+	})
+
+	start := time.Now()
+	response := serve(t, newHTTPHandler(NewHandler(checker)), "/api/v1/health/ready")
+	elapsed := time.Since(start)
+
+	assertHealthResponse(t, response, http.StatusServiceUnavailable, `{"status":"unavailable"}`)
+	if elapsed >= readinessTimeout+graceBeyondBound {
+		t.Fatalf("expected readiness to abort at its %s bound, got %s", readinessTimeout, elapsed)
+	}
+}
