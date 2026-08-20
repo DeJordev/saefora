@@ -14,12 +14,12 @@ const (
 
 // Handler implements the generated strict health endpoint interface.
 type Handler struct {
-	service Service
+	checker DependencyChecker
 }
 
 // NewHandler creates a strict health handler using checker for readiness.
 func NewHandler(checker DependencyChecker) Handler {
-	return Handler{service: NewService(checker)}
+	return Handler{checker: checker}
 }
 
 // GetLiveness reports that the API process is running without checking dependencies.
@@ -37,7 +37,7 @@ func (h Handler) GetReadiness(ctx context.Context, _ api.GetReadinessRequestObje
 	ctx, cancel := context.WithTimeout(ctx, readinessTimeout)
 	defer cancel()
 
-	if err := h.service.Ready(ctx); err != nil {
+	if err := h.checker.Ready(ctx); err != nil {
 		return api.GetReadiness503JSONResponse{
 			Body: api.UnavailableHealth{Status: api.Unavailable},
 			Headers: api.GetReadiness503ResponseHeaders{
