@@ -129,3 +129,40 @@ func TestStrictErrorResponseMatchesGeneratedContract(t *testing.T) {
 		})
 	}
 }
+
+func TestNewHidesInvalidStrictResponse(t *testing.T) {
+	var logs bytes.Buffer
+	server := New("", invalidResponseHandler{}, slog.New(slog.NewJSONHandler(&logs, nil)))
+
+	response := httptest.NewRecorder()
+	server.Handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/health/live", nil))
+
+	if response.Code != http.StatusInternalServerError {
+		t.Fatalf("expected status %d, got %d", http.StatusInternalServerError, response.Code)
+	}
+	if got := response.Header().Get("Cache-Control"); got != cacheControlNoStore {
+		t.Errorf("expected Cache-Control %q, got %q", cacheControlNoStore, got)
+	}
+	if got := response.Body.String(); got != "{\"status\":\"error\"}\n" {
+		t.Errorf("expected safe error response, got %q", got)
+	}
+	if strings.Contains(logs.String(), "private invalid response") {
+		t.Errorf("invalid response log must not expose the failure: %s", logs.String())
+	}
+}
+
+type invalidResponseHandler struct{}
+
+func (invalidResponseHandler) GetLiveness(context.Context, api.GetLivenessRequestObject) (api.GetLivenessResponseObject, error) {
+	return invalidLivenessResponse{}, nil
+}
+
+func (invalidResponseHandler) GetReadiness(context.Context, api.GetReadinessRequestObject) (api.GetReadinessResponseObject, error) {
+	return nil, errors.New("private strict handler failure")
+}
+
+type invalidLivenessResponse struct{}
+
+func (invalidLivenessResponse) VisitGetLivenessResponse(http.ResponseWriter) error {
+	return errors.New("private invalid response")
+}

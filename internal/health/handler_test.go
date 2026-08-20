@@ -1,32 +1,38 @@
 package health
 
 import (
-	"bytes"
 	"context"
 	"errors"
-	"io"
-	"log/slog"
-	"net/http"
-	"net/http/httptest"
 	"testing"
 	"time"
 
 	api "github.com/DeJordev/saefora/internal/generated"
-	"github.com/DeJordev/saefora/internal/platform/httpserver"
 )
 
-func TestHTTPHandlerLivenessDoesNotCheckDependencies(t *testing.T) {
+func TestGetLivenessReportsLiveWithoutCheckingDependencies(t *testing.T) {
 	checker := checkerFunc(func(context.Context) error {
 		t.Fatal("liveness must not check dependencies")
 		return nil
 	})
 
-	response := serve(t, newHTTPHandler(NewHandler(checker)), "/api/v1/health/live")
+	response, err := NewHandler(checker).GetLiveness(t.Context(), api.GetLivenessRequestObject{})
 
-	assertHealthResponse(t, response, http.StatusOK, `{"status":"live"}`)
+	if err != nil {
+		t.Fatalf("expected no handler error, got %v", err)
+	}
+	live, ok := response.(api.GetLiveness200JSONResponse)
+	if !ok {
+		t.Fatalf("expected a live response, got %T", response)
+	}
+	if live.Body.Status != api.Live {
+		t.Errorf("expected status %q, got %q", api.Live, live.Body.Status)
+	}
+	if live.Headers.CacheControl != cacheControlNoStore {
+		t.Errorf("expected Cache-Control %q, got %q", cacheControlNoStore, live.Headers.CacheControl)
+	}
 }
 
-func TestHTTPHandlerReadinessReturnsReadyWithinTwoSecondBound(t *testing.T) {
+func TestGetReadinessReportsReadyWithinTwoSecondBound(t *testing.T) {
 	var remaining time.Duration
 	checker := checkerFunc(func(ctx context.Context) error {
 		deadline, ok := ctx.Deadline()
@@ -37,112 +43,42 @@ func TestHTTPHandlerReadinessReturnsReadyWithinTwoSecondBound(t *testing.T) {
 		return nil
 	})
 
-	response := serve(t, newHTTPHandler(NewHandler(checker)), "/api/v1/health/ready")
+	response, err := NewHandler(checker).GetReadiness(t.Context(), api.GetReadinessRequestObject{})
 
-	assertHealthResponse(t, response, http.StatusOK, `{"status":"ready"}`)
-	if remaining <= 0 || remaining > 2*time.Second {
-		t.Fatalf("expected readiness deadline within two seconds, got %s", remaining)
+	if err != nil {
+		t.Fatalf("expected no handler error, got %v", err)
+	}
+	ready, ok := response.(api.GetReadiness200JSONResponse)
+	if !ok {
+		t.Fatalf("expected a ready response, got %T", response)
+	}
+	if ready.Body.Status != api.Ready {
+		t.Errorf("expected status %q, got %q", api.Ready, ready.Body.Status)
+	}
+	if ready.Headers.CacheControl != cacheControlNoStore {
+		t.Errorf("expected Cache-Control %q, got %q", cacheControlNoStore, ready.Headers.CacheControl)
+	}
+	if remaining <= 0 || remaining > readinessTimeout {
+		t.Errorf("expected a deadline within %s, got %s", readinessTimeout, remaining)
 	}
 }
 
-func TestHTTPHandlerReadinessHidesDependencyFailure(t *testing.T) {
+func TestGetReadinessReportsUnavailableWithoutSurfacingTheCause(t *testing.T) {
 	checker := checkerFunc(func(context.Context) error {
 		return errors.New("database at private.internal is unavailable")
 	})
 
-	response := serve(t, newHTTPHandler(NewHandler(checker)), "/api/v1/health/ready")
+	response, err := NewHandler(checker).GetReadiness(t.Context(), api.GetReadinessRequestObject{})
 
-	assertHealthResponse(t, response, http.StatusServiceUnavailable, `{"status":"unavailable"}`)
-}
-
-func TestHTTPHandlerReadinessDoesNotLogDependencyFailure(t *testing.T) {
-	var logs bytes.Buffer
-	checker := checkerFunc(func(context.Context) error {
-		return errors.New("database at private.internal is unavailable")
-	})
-	logger := slog.New(slog.NewJSONHandler(&logs, nil))
-	handler := httpserver.New("", NewHandler(checker), logger).Handler
-
-	response := serve(t, handler, "/api/v1/health/ready")
-
-	assertHealthResponse(t, response, http.StatusServiceUnavailable, `{"status":"unavailable"}`)
-	if logs.Len() != 0 {
-		t.Fatalf("expected no log records for a dependency failure, got %s", logs.String())
+	// A nil error keeps a normal dependency failure away from the strict
+	// boundary, which would otherwise log it and answer with the generic error.
+	if err != nil {
+		t.Fatalf("expected no handler error for a dependency failure, got %v", err)
 	}
+	assertUnavailable(t, response)
 }
 
-func TestHTTPHandlerHidesStrictHandlerFailure(t *testing.T) {
-	response := serve(t, newHTTPHandler(failingHandler{}), "/api/v1/health/live")
-
-	assertHealthResponse(t, response, http.StatusInternalServerError, `{"status":"error"}`)
-}
-
-func TestHTTPHandlerHidesInvalidStrictResponse(t *testing.T) {
-	response := serve(t, newHTTPHandler(invalidResponseHandler{}), "/api/v1/health/live")
-
-	assertHealthResponse(t, response, http.StatusInternalServerError, `{"status":"error"}`)
-}
-
-func newHTTPHandler(handler api.StrictServerInterface) http.Handler {
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	return httpserver.New("", handler, logger).Handler
-}
-
-func serve(t *testing.T, handler http.Handler, path string) *httptest.ResponseRecorder {
-	t.Helper()
-
-	response := httptest.NewRecorder()
-	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
-	return response
-}
-
-func assertHealthResponse(t *testing.T, response *httptest.ResponseRecorder, wantStatus int, wantBody string) {
-	t.Helper()
-
-	if response.Code != wantStatus {
-		t.Fatalf("expected status %d, got %d", wantStatus, response.Code)
-	}
-	if got := response.Header().Get("Cache-Control"); got != "no-store" {
-		t.Fatalf("expected Cache-Control no-store, got %q", got)
-	}
-	if got := response.Body.String(); got != wantBody+"\n" {
-		t.Fatalf("expected body %s, got %s", wantBody, got)
-	}
-}
-
-type checkerFunc func(context.Context) error
-
-func (check checkerFunc) Ready(ctx context.Context) error {
-	return check(ctx)
-}
-
-type failingHandler struct{}
-
-func (failingHandler) GetLiveness(context.Context, api.GetLivenessRequestObject) (api.GetLivenessResponseObject, error) {
-	return nil, errors.New("private strict handler failure")
-}
-
-func (failingHandler) GetReadiness(context.Context, api.GetReadinessRequestObject) (api.GetReadinessResponseObject, error) {
-	return nil, errors.New("private strict handler failure")
-}
-
-type invalidResponseHandler struct{}
-
-func (invalidResponseHandler) GetLiveness(context.Context, api.GetLivenessRequestObject) (api.GetLivenessResponseObject, error) {
-	return invalidLivenessResponse{}, nil
-}
-
-func (invalidResponseHandler) GetReadiness(context.Context, api.GetReadinessRequestObject) (api.GetReadinessResponseObject, error) {
-	return nil, errors.New("private strict handler failure")
-}
-
-type invalidLivenessResponse struct{}
-
-func (invalidLivenessResponse) VisitGetLivenessResponse(http.ResponseWriter) error {
-	return errors.New("private invalid response")
-}
-
-func TestHTTPHandlerReadinessBecomesUnavailableWhenCheckExceedsBound(t *testing.T) {
+func TestGetReadinessReportsUnavailableWhenTheCheckExceedsItsBound(t *testing.T) {
 	const graceBeyondBound = time.Second
 	checker := checkerFunc(func(ctx context.Context) error {
 		select {
@@ -154,11 +90,35 @@ func TestHTTPHandlerReadinessBecomesUnavailableWhenCheckExceedsBound(t *testing.
 	})
 
 	start := time.Now()
-	response := serve(t, newHTTPHandler(NewHandler(checker)), "/api/v1/health/ready")
+	response, err := NewHandler(checker).GetReadiness(t.Context(), api.GetReadinessRequestObject{})
 	elapsed := time.Since(start)
 
-	assertHealthResponse(t, response, http.StatusServiceUnavailable, `{"status":"unavailable"}`)
+	if err != nil {
+		t.Fatalf("expected no handler error, got %v", err)
+	}
+	assertUnavailable(t, response)
 	if elapsed >= readinessTimeout+graceBeyondBound {
 		t.Fatalf("expected readiness to abort at its %s bound, got %s", readinessTimeout, elapsed)
 	}
+}
+
+func assertUnavailable(t *testing.T, response api.GetReadinessResponseObject) {
+	t.Helper()
+
+	unavailable, ok := response.(api.GetReadiness503JSONResponse)
+	if !ok {
+		t.Fatalf("expected an unavailable response, got %T", response)
+	}
+	if unavailable.Body.Status != api.Unavailable {
+		t.Errorf("expected status %q, got %q", api.Unavailable, unavailable.Body.Status)
+	}
+	if unavailable.Headers.CacheControl != cacheControlNoStore {
+		t.Errorf("expected Cache-Control %q, got %q", cacheControlNoStore, unavailable.Headers.CacheControl)
+	}
+}
+
+type checkerFunc func(context.Context) error
+
+func (check checkerFunc) Ready(ctx context.Context) error {
+	return check(ctx)
 }
