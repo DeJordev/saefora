@@ -37,8 +37,8 @@ func New(addr string, handler api.StrictServerInterface, logger *slog.Logger) *h
 }
 
 func strictErrorHandler(logger *slog.Logger) func(http.ResponseWriter, *http.Request, error) {
-	return func(w http.ResponseWriter, _ *http.Request, err error) {
-		logger.Error("strict handler failure", "error", err)
+	return func(w http.ResponseWriter, _ *http.Request, _ error) {
+		logger.Error("strict handler failure")
 		w.Header().Set("Cache-Control", cacheControlNoStore)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)

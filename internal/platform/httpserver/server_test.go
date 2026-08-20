@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -49,7 +50,8 @@ func TestNewLogsStrictHandlerFailureOnceAndReturnsSafeResponse(t *testing.T) {
 		t.Fatal("response must not expose the strict handler failure")
 	}
 
-	decoder := json.NewDecoder(&logs)
+	logOutput := logs.String()
+	decoder := json.NewDecoder(strings.NewReader(logOutput))
 	var records []map[string]any
 	for decoder.More() {
 		var record map[string]any
@@ -63,6 +65,9 @@ func TestNewLogsStrictHandlerFailureOnceAndReturnsSafeResponse(t *testing.T) {
 	}
 	if got := records[0]["level"]; got != "ERROR" {
 		t.Fatalf("expected ERROR log level, got %v", got)
+	}
+	if strings.Contains(logOutput, "private strict handler failure") {
+		t.Fatalf("strict failure log must not expose handler details: %s", logOutput)
 	}
 }
 
