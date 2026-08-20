@@ -5,9 +5,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -79,4 +82,50 @@ func (strictFailureHandler) GetLiveness(context.Context, api.GetLivenessRequestO
 
 func (strictFailureHandler) GetReadiness(context.Context, api.GetReadinessRequestObject) (api.GetReadinessResponseObject, error) {
 	return nil, errors.New("private strict handler failure")
+}
+
+func TestStrictErrorResponseMatchesGeneratedContract(t *testing.T) {
+	contractResponse := api.InternalErrorJSONResponse{
+		Body:    api.ErrorHealth{Status: api.Error},
+		Headers: api.InternalErrorResponseHeaders{CacheControl: cacheControlNoStore},
+	}
+	cases := []struct {
+		name     string
+		path     string
+		contract func(http.ResponseWriter) error
+	}{
+		{
+			name:     "liveness",
+			path:     "/api/v1/health/live",
+			contract: api.GetLiveness500JSONResponse{InternalErrorJSONResponse: contractResponse}.VisitGetLivenessResponse,
+		},
+		{
+			name:     "readiness",
+			path:     "/api/v1/health/ready",
+			contract: api.GetReadiness500JSONResponse{InternalErrorJSONResponse: contractResponse}.VisitGetReadinessResponse,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			server := New("", strictFailureHandler{}, slog.New(slog.NewJSONHandler(io.Discard, nil)))
+			served := httptest.NewRecorder()
+			server.Handler.ServeHTTP(served, httptest.NewRequest(http.MethodGet, testCase.path, nil))
+
+			expected := httptest.NewRecorder()
+			if err := testCase.contract(expected); err != nil {
+				t.Fatalf("render generated contract response: %v", err)
+			}
+
+			if served.Code != expected.Code {
+				t.Errorf("expected status %d, got %d", expected.Code, served.Code)
+			}
+			if got, want := served.Header(), expected.Header(); !maps.EqualFunc(got, want, slices.Equal) {
+				t.Errorf("expected headers %v, got %v", want, got)
+			}
+			if got, want := served.Body.String(), expected.Body.String(); got != want {
+				t.Errorf("expected body %q, got %q", want, got)
+			}
+		})
+	}
 }
