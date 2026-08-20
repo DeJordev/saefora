@@ -1,15 +1,15 @@
-# Ferramentas de xeración
+# Generation tools
 
-As ferramentas de Go decláranse con directivas `tool` en `go.mod` e execútanse mediante `go tool`. Isto mantén as súas versións no grafo reproducible do módulo sen depender de instalacións globais.
+Go tools are declared with `tool` directives in `go.mod` and run via `go tool`. This keeps their versions in the module's reproducible dependency graph without depending on global installations.
 
-Versións iniciais aprobadas:
+Initial approved versions:
 
-- `oapi-codegen` 2.8.x para o servidor estrito sobre `net/http`.
-- `sqlc` 1.31.x para código Go tipado a partir de SQL.
-- Goose 3.27.x para migracións SQL.
-- `@hey-api/openapi-ts` 0.99.0 para o cliente TypeScript sobre Fetch.
-- TypeScript 5.9.3 para validar a saída xerada antes de crear a aplicación Nuxt.
+- `oapi-codegen` 2.8.x for the strict server over `net/http`.
+- `sqlc` 1.31.x for typed Go code generated from SQL.
+- Goose 3.27.x for SQL migrations.
+- `@hey-api/openapi-ts` 0.99.0 for the TypeScript client over Fetch.
+- TypeScript 5.9.3 to validate the generated output before the Nuxt application exists.
 
-As dependencias npm viven neste directorio para que a xeración do contrato non dependa do futuro manifesto da aplicación web. O `override` de `js-yaml` mantén a versión corrixida 4.3.1 fronte aos avisos de denegación de servizo das versións anteriores.
+The npm dependencies live in this directory so contract generation does not depend on the future web application manifest. The `js-yaml` `override` pins the patched 4.3.1 version against the denial-of-service advisories in earlier versions.
 
-Non se debe actualizar unha ferramenta con `@latest`. Cada cambio de versión revisará as notas de publicación, o diff xerado e o resultado de `make check`.
+A tool must never be updated with `@latest`. Every version change will review the release notes, the generated diff and the result of `make check`.
