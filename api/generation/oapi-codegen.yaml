@@ -4,5 +4,8 @@ generate:
   models: true
   std-http-server: true
   strict-server: true
-  embedded-spec: true
+  # The specification is deliberately not embedded. Nothing in the API reads it
+  # at runtime, and embedding it links an OpenAPI parser into every binary.
+  # Contract validity is gated ahead of generation by ./api/generation/validate.
+  embedded-spec: false
 output: internal/generated/api.gen.go
