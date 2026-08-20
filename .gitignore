@@ -31,6 +31,7 @@ CLAUDE.md
 CONTEXT.md
 CAPABILITY-MAP.md
 SPEC-*.md
+product-vision.md
 tasks/
 docs/adr/
 .agents/
