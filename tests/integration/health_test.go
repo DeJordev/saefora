@@ -75,3 +75,18 @@ func TestReadinessRejectsASchemaAheadOfTheBinary(t *testing.T) {
 
 	assertUnavailable(t, serve(t, newHealthHandler(t, databaseURL, expected), readyPath))
 }
+
+func TestUnavailableWhenPostgreSQLIsUnreachable(t *testing.T) {
+	handler := newHealthHandler(t, unreachableDatabaseURL(t), expectedVersion(t))
+
+	assertUnavailable(t, serve(t, handler, readyPath))
+}
+
+// Liveness answers without dependency I/O, so an unreachable PostgreSQL must not
+// affect it. Proving both probes against the same handler keeps the distinction
+// from resting on separate, possibly divergent setups.
+func TestLivenessSucceedsWhilePostgreSQLIsUnreachable(t *testing.T) {
+	handler := newHealthHandler(t, unreachableDatabaseURL(t), expectedVersion(t))
+
+	assertHealthResponse(t, serve(t, handler, livePath), http.StatusOK, liveBody)
+}
