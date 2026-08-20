@@ -53,7 +53,11 @@ migrate:
 	esac
 	$(GO) tool goose -dir db/migrations postgres "$(DATABASE_URL)" up
 
+# Validates the contract before generating from it. The generators only reject
+# documents they cannot load, so an invalid contract would otherwise reach
+# clients unnoticed.
 generate:
+	$(GO) run ./api/generation/validate api/openapi.yaml
 	$(GO) tool oapi-codegen --config api/generation/oapi-codegen.yaml api/openapi.yaml
 	"$(NPM)" --prefix api/generation run generate
 	"$(NPM)" --prefix api/generation run check

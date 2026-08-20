@@ -10,6 +10,15 @@ Initial approved versions:
 - `@hey-api/openapi-ts` 0.99.0 for the TypeScript client over Fetch.
 - TypeScript 5.9.3 to validate the generated output before the Nuxt application exists.
 
+## Contract validation
+
+`make generate` runs `go run ./api/generation/validate api/openapi.yaml` before any
+generator. The generators only reject documents they cannot load: `oapi-codegen`
+happily generates from a contract missing `info.version` or a required response
+`description`. The validation command loads the document with `kin-openapi`,
+rejects external references and reports the first specification violation,
+exiting non-zero so an invalid contract never reaches generated clients.
+
 The npm dependencies live in this directory so contract generation does not depend on the future web application manifest. The `js-yaml` `override` pins the patched 4.3.1 version against the denial-of-service advisories in earlier versions.
 
 A tool must never be updated with `@latest`. Every version change will review the release notes, the generated diff and the result of `make check`.

@@ -1,0 +1,10 @@
+openapi: 3.0.3
+info:
+  title: Contract with an undescribed response
+  version: 0.0.0
+paths:
+  /example:
+    get:
+      operationId: getExample
+      responses:
+        "200": {}

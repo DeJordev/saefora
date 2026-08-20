@@ -1,0 +1,17 @@
+openapi: 3.0.3
+info:
+  title: Contract with a dangling schema reference
+  version: 0.0.0
+paths:
+  /example:
+    get:
+      operationId: getExample
+      responses:
+        "200":
+          description: An example response.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AbsentSchema"
+components:
+  schemas: {}

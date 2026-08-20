@@ -1,0 +1,10 @@
+openapi: 3.0.3
+info:
+  title: Contract without an info version
+paths:
+  /example:
+    get:
+      operationId: getExample
+      responses:
+        "200":
+          description: An example response.
