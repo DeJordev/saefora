@@ -4,24 +4,54 @@
 
 Sae Fora está a construír a súa base técnica. Neste momento só se aceptan cambios pequenos e verificables que formen parte dunha tarefa aprobada.
 
-Antes de propoñer un cambio:
+### Requisitos previos
+
+O desenvolvemento local precisa un runtime de contedores compatible con Compose. Colima e Docker Desktop son opcións válidas.
+
+A imaxe de PostGIS publícase unicamente para `linux/amd64`. Nos Mac con Apple Silicon execútase emulada; é o comportamento esperado e reproduce a arquitectura de produción.
+
+Para executar as probas de integración desde un volume baleiro:
+
+```sh
+docker compose -f deploy/dev/compose.yaml down -v
+make dev-db
+make migrate
+make test-integration
+```
+
+### Antes de propoñer un cambio
 
 1. Comproba que non inclúe credenciais, respostas privadas de provedores nin datos persoais.
 2. Mantén o galego e o castelán semanticamente aliñados cando cambie texto visible.
 3. Non engadas dependencias, servizos externos ou cambios de licenza sen unha decisión explícita.
 4. Non copies a este repositorio ADR, especificacións, tarefas, skills, prompts ou materiais privados de planificación.
 
-Os comandos de formato, probas e compilación documentaranse cando exista o primeiro esqueleto executable.
+A guía completa de comandos completarase cando exista o cliente web.
 
 ## Castellano
 
 Sae Fora está construyendo su base técnica. En este momento solo se aceptan cambios pequeños y verificables que formen parte de una tarea aprobada.
 
-Antes de proponer un cambio:
+### Requisitos previos
+
+El desarrollo local necesita un runtime de contenedores compatible con Compose. Colima y Docker Desktop son opciones válidas.
+
+La imagen de PostGIS se publica únicamente para `linux/amd64`. En los Mac con Apple Silicon se ejecuta emulada; es el comportamiento esperado y reproduce la arquitectura de producción.
+
+Para ejecutar las pruebas de integración desde un volumen vacío:
+
+```sh
+docker compose -f deploy/dev/compose.yaml down -v
+make dev-db
+make migrate
+make test-integration
+```
+
+### Antes de proponer un cambio
 
 1. Comprueba que no incluye credenciales, respuestas privadas de proveedores ni datos personales.
 2. Mantén el gallego y el castellano semánticamente alineados cuando cambie texto visible.
 3. No añadas dependencias, servicios externos o cambios de licencia sin una decisión explícita.
 4. No copies a este repositorio ADR, especificaciones, tareas, skills, prompts ni materiales privados de planificación.
 
-Los comandos de formato, pruebas y compilación se documentarán cuando exista el primer esqueleto ejecutable.
+La guía completa de comandos se completará cuando exista el cliente web.
