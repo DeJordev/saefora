@@ -39,9 +39,16 @@ func New(addr string, handler api.StrictServerInterface, logger *slog.Logger) *h
 func strictErrorHandler(logger *slog.Logger) func(http.ResponseWriter, *http.Request, error) {
 	return func(w http.ResponseWriter, _ *http.Request, _ error) {
 		logger.Error("strict handler failure")
-		w.Header().Set("Cache-Control", cacheControlNoStore)
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusInternalServerError)
-		_ = json.NewEncoder(w).Encode(api.ErrorHealth{Status: api.Error})
+		writeGenericError(w)
 	}
+}
+
+// writeGenericError writes the contract's generic error response. A failing
+// handler and a request the contract rejects answer with exactly these bytes,
+// so neither reveals which of the two occurred or why.
+func writeGenericError(w http.ResponseWriter) {
+	w.Header().Set("Cache-Control", cacheControlNoStore)
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusInternalServerError)
+	_ = json.NewEncoder(w).Encode(api.ErrorHealth{Status: api.Error})
 }
