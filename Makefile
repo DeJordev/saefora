@@ -59,6 +59,7 @@ migrate:
 generate:
 	$(GO) run ./api/generation/validate api/openapi.yaml
 	$(GO) tool oapi-codegen --config api/generation/oapi-codegen.yaml api/openapi.yaml
+	$(GO) tool oapi-codegen --config api/generation/oapi-codegen-spec.yaml api/openapi.yaml
 	"$(NPM)" --prefix api/generation run generate
 	"$(NPM)" --prefix api/generation run check
 

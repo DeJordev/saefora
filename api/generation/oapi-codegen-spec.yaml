@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.8.0/configuration-schema.json
+# The embedded specification lives in its own package so that only binaries
+# serving the contract link an OpenAPI parser. Generating it into
+# internal/generated would link the parser into every command built from the
+# shared API types.
+package: spec
+generate:
+  embedded-spec: true
+output: internal/generated/spec/spec.gen.go
