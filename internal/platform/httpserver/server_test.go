@@ -19,7 +19,7 @@ import (
 )
 
 func TestNewConfiguresBoundedHTTPServer(t *testing.T) {
-	server := New("127.0.0.1:8080", strictFailureHandler{}, slog.Default())
+	server := mustNewServer(t, "127.0.0.1:8080", strictFailureHandler{}, slog.Default())
 
 	if server.ReadHeaderTimeout != 5*time.Second {
 		t.Fatalf("expected 5 second header-read timeout, got %s", server.ReadHeaderTimeout)
@@ -35,7 +35,7 @@ func TestNewConfiguresBoundedHTTPServer(t *testing.T) {
 func TestNewLogsStrictHandlerFailureOnceAndReturnsSafeResponse(t *testing.T) {
 	var logs bytes.Buffer
 	logger := slog.New(slog.NewJSONHandler(&logs, nil))
-	server := New("", strictFailureHandler{}, logger)
+	server := mustNewServer(t, "", strictFailureHandler{}, logger)
 
 	response := httptest.NewRecorder()
 	server.Handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/health/live", nil))
@@ -108,7 +108,7 @@ func TestStrictErrorResponseMatchesGeneratedContract(t *testing.T) {
 
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			server := New("", strictFailureHandler{}, slog.New(slog.NewJSONHandler(io.Discard, nil)))
+			server := mustNewServer(t, "", strictFailureHandler{}, slog.New(slog.NewJSONHandler(io.Discard, nil)))
 			served := httptest.NewRecorder()
 			server.Handler.ServeHTTP(served, httptest.NewRequest(http.MethodGet, testCase.path, nil))
 
@@ -132,7 +132,7 @@ func TestStrictErrorResponseMatchesGeneratedContract(t *testing.T) {
 
 func TestNewHidesInvalidStrictResponse(t *testing.T) {
 	var logs bytes.Buffer
-	server := New("", invalidResponseHandler{}, slog.New(slog.NewJSONHandler(&logs, nil)))
+	server := mustNewServer(t, "", invalidResponseHandler{}, slog.New(slog.NewJSONHandler(&logs, nil)))
 
 	response := httptest.NewRecorder()
 	server.Handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/health/live", nil))
@@ -165,4 +165,14 @@ type invalidLivenessResponse struct{}
 
 func (invalidLivenessResponse) VisitGetLivenessResponse(http.ResponseWriter) error {
 	return errors.New("private invalid response")
+}
+
+func mustNewServer(t *testing.T, addr string, handler api.StrictServerInterface, logger *slog.Logger) *http.Server {
+	t.Helper()
+
+	server, err := New(addr, handler, logger)
+	if err != nil {
+		t.Fatalf("create server: %v", err)
+	}
+	return server
 }

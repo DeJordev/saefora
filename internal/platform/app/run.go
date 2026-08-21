@@ -39,7 +39,7 @@ type runtime struct {
 	loadConfig      func() (config.Config, error)
 	expectedVersion func() (int64, error)
 	newChecker      func(context.Context, string, int64) (readinessChecker, error)
-	newServer       func(string, readinessChecker) server
+	newServer       func(string, readinessChecker) (server, error)
 	signalContext   func() (context.Context, context.CancelFunc)
 	logger          *slog.Logger
 }
@@ -53,7 +53,7 @@ func Run() int {
 		newChecker: func(ctx context.Context, databaseURL string, expectedVersion int64) (readinessChecker, error) {
 			return database.New(ctx, databaseURL, expectedVersion)
 		},
-		newServer: func(addr string, checker readinessChecker) server {
+		newServer: func(addr string, checker readinessChecker) (server, error) {
 			return httpserver.New(addr, health.NewHandler(checker), logger)
 		},
 		signalContext: func() (context.Context, context.CancelFunc) {
@@ -88,7 +88,12 @@ func run(runtime runtime) int {
 	}
 	defer checker.Close()
 
-	server := runtime.newServer(configuration.HTTPAddr, checker)
+	server, err := runtime.newServer(configuration.HTTPAddr, checker)
+	if err != nil {
+		logger.Error("assemble API server", "error", err)
+		return startupExitStatus
+	}
+
 	signals, stopSignals := runtime.signalContext()
 	defer stopSignals()
 

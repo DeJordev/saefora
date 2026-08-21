@@ -17,23 +17,41 @@ const (
 	idleTimeout         = 60 * time.Second
 )
 
-// New creates an HTTP server with the API's required transport limits.
-func New(addr string, handler api.StrictServerInterface, logger *slog.Logger) *http.Server {
+// New creates an HTTP server with the API's required transport limits, serving
+// only requests that satisfy the embedded API contract.
+//
+// It returns an error when the embedded contract cannot be loaded. That is a
+// build defect rather than a runtime condition, and the caller is expected to
+// stop startup instead of serving requests nothing validates.
+func New(addr string, handler api.StrictServerInterface, logger *slog.Logger) (*http.Server, error) {
 	if logger == nil {
 		logger = slog.Default()
 	}
 
+	validator, err := newContractValidator(logger)
+	if err != nil {
+		return nil, err
+	}
+
+	return &http.Server{
+		Addr:              addr,
+		Handler:           newHandler(handler, logger, validator),
+		ReadHeaderTimeout: readHeaderTimeout,
+		WriteTimeout:      writeTimeout,
+		IdleTimeout:       idleTimeout,
+	}, nil
+}
+
+// newHandler mounts the generated router with contract validation in front of
+// every operation it serves.
+func newHandler(handler api.StrictServerInterface, logger *slog.Logger, validator *contractValidator) http.Handler {
 	strictHandler := api.NewStrictHandlerWithOptions(handler, nil, api.StrictHTTPServerOptions{
 		ResponseErrorHandlerFunc: strictErrorHandler(logger),
 	})
 
-	return &http.Server{
-		Addr:              addr,
-		Handler:           api.Handler(strictHandler),
-		ReadHeaderTimeout: readHeaderTimeout,
-		WriteTimeout:      writeTimeout,
-		IdleTimeout:       idleTimeout,
-	}
+	return api.HandlerWithOptions(strictHandler, api.StdHTTPServerOptions{
+		Middlewares: []api.MiddlewareFunc{validator.middleware},
+	})
 }
 
 func strictErrorHandler(logger *slog.Logger) func(http.ResponseWriter, *http.Request, error) {

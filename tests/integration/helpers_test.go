@@ -57,7 +57,11 @@ func newHealthHandler(t *testing.T, databaseURL string, version int64) http.Hand
 	}
 	t.Cleanup(checker.Close)
 
-	return httpserver.New("", health.NewHandler(checker), silentLogger()).Handler
+	server, err := httpserver.New("", health.NewHandler(checker), silentLogger())
+	if err != nil {
+		t.Fatalf("create server: %v", err)
+	}
+	return server.Handler
 }
 
 // reserveClosedAddr returns a loopback address that nothing is listening on.

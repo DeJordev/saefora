@@ -38,10 +38,10 @@ func TestRunReturnsStartupExitStatusAndClosesDatabase(t *testing.T) {
 		newChecker: func(context.Context, string, int64) (readinessChecker, error) {
 			return checker, nil
 		},
-		newServer: func(string, readinessChecker) server {
+		newServer: func(string, readinessChecker) (server, error) {
 			return fakeServer{listenAndServe: func() error {
 				return errors.New("listen failed")
-			}}
+			}}, nil
 		},
 		signalContext: neverSignalContext,
 	})
@@ -97,7 +97,7 @@ func TestRunShutsDownForSignalAndClosesDatabase(t *testing.T) {
 		newChecker: func(context.Context, string, int64) (readinessChecker, error) {
 			return checker, nil
 		},
-		newServer: func(string, readinessChecker) server {
+		newServer: func(string, readinessChecker) (server, error) {
 			return fakeServer{
 				listenAndServe: func() error {
 					<-stopped
@@ -111,7 +111,7 @@ func TestRunShutsDownForSignalAndClosesDatabase(t *testing.T) {
 					close(stopped)
 					return nil
 				},
-			}
+			}, nil
 		},
 		signalContext: func() (context.Context, context.CancelFunc) {
 			return signals, func() {}
@@ -140,7 +140,7 @@ func TestRunReturnsStartupExitStatusWhenShutdownFailsAndClosesDatabase(t *testin
 		newChecker: func(context.Context, string, int64) (readinessChecker, error) {
 			return checker, nil
 		},
-		newServer: func(string, readinessChecker) server {
+		newServer: func(string, readinessChecker) (server, error) {
 			return fakeServer{
 				listenAndServe: func() error {
 					<-stopped
@@ -150,7 +150,7 @@ func TestRunReturnsStartupExitStatusWhenShutdownFailsAndClosesDatabase(t *testin
 					close(stopped)
 					return errors.New("shutdown failed")
 				},
-			}
+			}, nil
 		},
 		signalContext: func() (context.Context, context.CancelFunc) {
 			return signals, func() {}
@@ -191,7 +191,7 @@ func TestRunServesLivenessWhenPostgreSQLIsUnavailable(t *testing.T) {
 			newChecker: func(ctx context.Context, databaseURL string, expectedVersion int64) (readinessChecker, error) {
 				return database.New(ctx, databaseURL, expectedVersion)
 			},
-			newServer: func(addr string, checker readinessChecker) server {
+			newServer: func(addr string, checker readinessChecker) (server, error) {
 				logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 				return httpserver.New(addr, health.NewHandler(checker), logger)
 			},
@@ -277,4 +277,28 @@ func (s fakeServer) Shutdown(ctx context.Context) error {
 		return nil
 	}
 	return s.shutdown(ctx)
+}
+
+func TestRunReturnsStartupExitStatusWhenServerAssemblyFails(t *testing.T) {
+	checker := &fakeChecker{}
+	status := run(runtime{
+		loadConfig: validConfig,
+		expectedVersion: func() (int64, error) {
+			return 1, nil
+		},
+		newChecker: func(context.Context, string, int64) (readinessChecker, error) {
+			return checker, nil
+		},
+		newServer: func(string, readinessChecker) (server, error) {
+			return nil, errors.New("load the embedded API specification")
+		},
+		signalContext: neverSignalContext,
+	})
+
+	if status != startupExitStatus {
+		t.Fatalf("expected startup exit status %d, got %d", startupExitStatus, status)
+	}
+	if !checker.closed {
+		t.Fatal("expected database resources to close after a server assembly failure")
+	}
 }

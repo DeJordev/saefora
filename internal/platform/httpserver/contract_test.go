@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"maps"
 	"net/http"
@@ -182,4 +183,116 @@ func refusedHandler(t *testing.T) http.Handler {
 	return http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		t.Error("an invalid request must not reach the handler")
 	})
+}
+
+func TestNewServesDocumentedRequestsThroughValidation(t *testing.T) {
+	cases := []struct {
+		name string
+		path string
+		body string
+	}{
+		{name: "liveness", path: "/api/v1/health/live", body: "{\"status\":\"live\"}\n"},
+		{name: "readiness", path: "/api/v1/health/ready", body: "{\"status\":\"ready\"}\n"},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			server := mustNewServer(t, "", healthyHandler{}, silentLogger())
+
+			response := httptest.NewRecorder()
+			server.Handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, testCase.path, nil))
+
+			if response.Code != http.StatusOK {
+				t.Fatalf("expected status %d, got %d", http.StatusOK, response.Code)
+			}
+			if got := response.Body.String(); got != testCase.body {
+				t.Fatalf("expected body %q, got %q", testCase.body, got)
+			}
+			if got := response.Header().Get("Cache-Control"); got != cacheControlNoStore {
+				t.Fatalf("expected Cache-Control %q, got %q", cacheControlNoStore, got)
+			}
+		})
+	}
+}
+
+// Installing validation must not take the generated router's 404 away from an
+// undocumented request, nor turn one into the contract's error response.
+func TestNewLeavesUndocumentedRequestsToTheGeneratedRouter(t *testing.T) {
+	cases := []struct {
+		name           string
+		method         string
+		path           string
+		expectedStatus int
+	}{
+		{name: "undocumented path", method: http.MethodGet, path: "/api/v1/unknown", expectedStatus: http.StatusNotFound},
+		{name: "undocumented method", method: http.MethodPost, path: "/api/v1/health/live", expectedStatus: http.StatusMethodNotAllowed},
+		{name: "method the mux accepts", method: http.MethodHead, path: "/api/v1/health/live", expectedStatus: http.StatusOK},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			var logs bytes.Buffer
+			server := mustNewServer(t, "", healthyHandler{}, slog.New(slog.NewJSONHandler(&logs, nil)))
+
+			response := httptest.NewRecorder()
+			server.Handler.ServeHTTP(response, httptest.NewRequest(testCase.method, testCase.path, nil))
+
+			if response.Code != testCase.expectedStatus {
+				t.Fatalf("expected status %d, got %d", testCase.expectedStatus, response.Code)
+			}
+			if logs.Len() != 0 {
+				t.Fatalf("expected no log output, got %s", logs.String())
+			}
+		})
+	}
+}
+
+type healthyHandler struct{}
+
+func (healthyHandler) GetLiveness(context.Context, api.GetLivenessRequestObject) (api.GetLivenessResponseObject, error) {
+	return api.GetLiveness200JSONResponse{
+		Body:    api.LiveHealth{Status: api.Live},
+		Headers: api.GetLiveness200ResponseHeaders{CacheControl: cacheControlNoStore},
+	}, nil
+}
+
+func (healthyHandler) GetReadiness(context.Context, api.GetReadinessRequestObject) (api.GetReadinessResponseObject, error) {
+	return api.GetReadiness200JSONResponse{
+		Body:    api.ReadyHealth{Status: api.Ready},
+		Headers: api.GetReadiness200ResponseHeaders{CacheControl: cacheControlNoStore},
+	}, nil
+}
+
+func silentLogger() *slog.Logger {
+	return slog.New(slog.NewTextHandler(io.Discard, nil))
+}
+
+// Nothing a real client can send fails validation today, so the proof that
+// validation is mounted in front of every operation is that a validator which
+// refuses everything stops every operation from answering.
+func TestNewMountsValidationInFrontOfEveryOperation(t *testing.T) {
+	cases := []struct {
+		name string
+		path string
+	}{
+		{name: "liveness", path: "/api/v1/health/live"},
+		{name: "readiness", path: "/api/v1/health/ready"},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			logger := silentLogger()
+			handler := newHandler(healthyHandler{}, logger, failingContractValidator(t, logger))
+
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, testCase.path, nil))
+
+			if response.Code != http.StatusInternalServerError {
+				t.Fatalf("expected status %d, got %d", http.StatusInternalServerError, response.Code)
+			}
+			if got := response.Body.String(); got != "{\"status\":\"error\"}\n" {
+				t.Fatalf("expected the generic error, got %q", got)
+			}
+		})
+	}
 }
