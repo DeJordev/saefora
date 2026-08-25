@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import ServiceState from '../app/components/ServiceState.vue'
 import { getReadiness } from '../generated'
+import type { GetReadinessError } from '../generated/types.gen'
 
 vi.mock('../generated', () => ({
   getReadiness: vi.fn(),
@@ -41,8 +42,12 @@ describe('ServiceState', () => {
     ['gl', 'O servizo non está dispoñible neste momento.'],
     ['es', 'El servicio no está disponible en este momento.'],
   ] as const)('shows %s safe unavailable state for every non-ready result', async (locale, unavailable) => {
-    const results = [
+    const generatedErrors: Array<{ data: undefined; error: GetReadinessError }> = [
       { data: undefined, error: { status: 'unavailable' } },
+      { data: undefined, error: { status: 'error' } },
+    ]
+    const results = [
+      ...generatedErrors,
       { data: undefined, error: undefined },
       { data: { status: 'unexpected' }, error: undefined },
     ]
