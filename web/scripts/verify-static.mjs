@@ -139,7 +139,6 @@ const pages = [
 ]
 
 async function verifyStaticArtifact() {
-  const documents = []
   for (const page of pages) {
     const documentPath = resolve(staticDirectory, `.${page.path}`)
     try {
@@ -147,7 +146,6 @@ async function verifyStaticArtifact() {
       requireMetadata(document, page)
       requireLandmarks(document, page.path)
       requireDocumentContent(document, page.content, page.path)
-      documents.push({ ...page, document })
     } catch (error) {
       if (error.code === 'ENOENT') {
         throw new Error(`Static output is missing: ${documentPath}. Run npm run build first.`)
@@ -166,7 +164,7 @@ async function verifyStaticArtifact() {
     }
 
     const baseURL = `http://127.0.0.1:${address.port}`
-    for (const page of documents) {
+    for (const page of pages) {
       const response = await fetchSuccessful(`${baseURL}${page.requestPath}`, 'Static document request failed with HTTP')
       const body = await response.text()
       requireDocumentContent(body, page.content, page.requestPath)
