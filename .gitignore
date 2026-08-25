@@ -16,6 +16,7 @@ node_modules/
 .nuxt/
 .output/
 dist/
+**/dist
 coverage/
 
 # Local tooling
