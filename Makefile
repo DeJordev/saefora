@@ -11,7 +11,7 @@ DATABASE_URL ?= postgres://saefora:development-only@127.0.0.1:55432/saefora?sslm
 
 help:
 	@printf '%s\n' \
-		'bootstrap         Download pinned Go tools and install reviewed web dependencies' \
+		'bootstrap         Download pinned Go tools, web dependencies and the test Chromium binary' \
 		'dev-db            Start the development PostgreSQL/PostGIS service' \
 		'migrate           Apply development database migrations' \
 		'generate          Regenerate contract and query code' \
@@ -29,6 +29,7 @@ bootstrap:
 	"$(NPM)" --prefix api/generation ci --ignore-scripts
 	@if [ -f web/package-lock.json ]; then \
 		"$(NPM)" --prefix web ci --ignore-scripts; \
+		"$(NPM)" --prefix web exec playwright -- install chromium; \
 	else \
 		echo 'Web scaffold not present yet; skipping npm install.'; \
 	fi

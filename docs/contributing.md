@@ -10,6 +10,8 @@ O desenvolvemento local precisa un runtime de contedores compatible con Compose.
 
 A imaxe de PostGIS publícase unicamente para `linux/amd64`. Nos Mac con Apple Silicon execútase emulada; é o comportamento esperado e reproduce a arquitectura de produción.
 
+`make bootstrap` instala as dependencias revisadas do cliente web e o Chromium fixado por Playwright, sen iniciar servizos. Cando se actualice a versión de Playwright, executa de novo `make bootstrap` para instalar o binario de Chromium compatible.
+
 Para executar as probas de integración desde un volume baleiro:
 
 ```sh
@@ -37,6 +39,8 @@ Sae Fora está construyendo su base técnica. En este momento solo se aceptan ca
 El desarrollo local necesita un runtime de contenedores compatible con Compose. Colima y Docker Desktop son opciones válidas.
 
 La imagen de PostGIS se publica únicamente para `linux/amd64`. En los Mac con Apple Silicon se ejecuta emulada; es el comportamiento esperado y reproduce la arquitectura de producción.
+
+`make bootstrap` instala las dependencias revisadas del cliente web y el Chromium fijado por Playwright, sin iniciar servicios. Cuando se actualice la versión de Playwright, ejecuta de nuevo `make bootstrap` para instalar el binario de Chromium compatible.
 
 Para ejecutar las pruebas de integración desde un volumen vacío:
 
