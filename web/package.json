@@ -8,7 +8,8 @@
   "scripts": {
     "build": "nuxt generate",
     "lint": "eslint .",
-    "test": "vitest run",
+    "test": "vitest run && node --test scripts/*.test.mjs",
+    "test:e2e": "node scripts/run-e2e.mjs",
     "typecheck": "nuxt typecheck",
     "verify-static": "node scripts/verify-static.mjs"
   },

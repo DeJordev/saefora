@@ -1,0 +1,123 @@
+import { execFile } from 'node:child_process'
+import { access, mkdtemp, rm } from 'node:fs/promises'
+import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
+
+import { startManagedScenario } from './e2e-harness.mjs'
+
+const executeFile = promisify(execFile)
+const scriptDirectory = dirname(fileURLToPath(import.meta.url))
+const repositoryDirectory = resolve(scriptDirectory, '../..')
+const defaultStaticDirectory = resolve(repositoryDirectory, 'web/.output/public')
+const readinessTimeoutMs = 10_000
+
+async function reserveUnavailableDatabaseURL() {
+  const listener = createServer()
+  await new Promise((resolveListen, rejectListen) => {
+    listener.once('error', rejectListen)
+    listener.listen(0, '127.0.0.1', () => {
+      listener.off('error', rejectListen)
+      resolveListen()
+    })
+  })
+  const address = listener.address()
+  if (!address || typeof address === 'string') {
+    listener.close()
+    throw new Error('Could not reserve a loopback port for the unavailable database scenario.')
+  }
+  await new Promise((resolveClose, rejectClose) => listener.close((error) => (error ? rejectClose(error) : resolveClose())))
+  return `postgres://saefora:unavailable@127.0.0.1:${address.port}/saefora?sslmode=disable`
+}
+
+async function buildAPI(outputPath) {
+  await executeFile('go', ['build', '-o', outputPath, './cmd/api'], {
+    cwd: repositoryDirectory,
+  })
+}
+
+async function verifyProxiedReadiness({ origin, expectedStatus }) {
+  const response = await fetch(`${origin}/api/v1/health/ready`, {
+    signal: AbortSignal.timeout(readinessTimeoutMs),
+  })
+  if (response.status !== expectedStatus) {
+    throw new Error(`Static/proxy origin returned HTTP ${response.status}; expected HTTP ${expectedStatus}.`)
+  }
+}
+
+async function runScenario({ name, databaseURL, expectedStatus, staticDirectory, api, startScenario, verifyScenario }) {
+  const scenario = await startScenario({
+    name,
+    staticDirectory,
+    databaseURL,
+    expectedStatus,
+    api,
+    readinessTimeoutMs,
+  })
+  try {
+    await verifyScenario({ origin: scenario.origin, expectedStatus })
+  } finally {
+    await scenario.stop()
+  }
+}
+
+/**
+ * Runs the managed ready and unavailable API scenarios against the static
+ * artifact. Browser assertions are added by the dependent browser tasks.
+ */
+export async function runE2E({
+  staticDirectory = defaultStaticDirectory,
+  databaseURL = process.env.DATABASE_URL,
+  buildAPI: build = buildAPI,
+  startScenario = startManagedScenario,
+  verifyScenario = verifyProxiedReadiness,
+} = {}) {
+  const resolvedStaticDirectory = resolve(staticDirectory)
+  try {
+    await access(resolvedStaticDirectory)
+  } catch {
+    throw new Error(`Static output is missing: ${resolvedStaticDirectory}. Run npm run build first.`)
+  }
+  if (!databaseURL?.trim()) {
+    throw new Error('DATABASE_URL is required. Run make dev-db && make migrate, then set DATABASE_URL before test:e2e.')
+  }
+
+  const temporaryDirectory = await mkdtemp(resolve(tmpdir(), 'saefora-e2e-api-'))
+  const api = {
+    command: resolve(temporaryDirectory, 'saefora-api'),
+    arguments: [],
+    environment: {},
+  }
+  try {
+    await build(api.command)
+    await runScenario({
+      name: 'ready',
+      databaseURL,
+      expectedStatus: 200,
+      staticDirectory: resolvedStaticDirectory,
+      api,
+      startScenario,
+      verifyScenario,
+    })
+    await runScenario({
+      name: 'unavailable',
+      databaseURL: await reserveUnavailableDatabaseURL(),
+      expectedStatus: 503,
+      staticDirectory: resolvedStaticDirectory,
+      api,
+      startScenario,
+      verifyScenario,
+    })
+  } finally {
+    await rm(temporaryDirectory, { recursive: true, force: true })
+  }
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  runE2E().catch((error) => {
+    console.error(error instanceof Error ? error.message : error)
+    process.exitCode = 1
+  })
+}
