@@ -1,7 +1,5 @@
 <template>
-  <header>Sae Fora</header>
-  <main></main>
-  <footer></footer>
+  <NuxtPage />
 </template>
 
 <style>
