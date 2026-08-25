@@ -81,3 +81,22 @@ func TestRunRejectsUnsupportedOption(t *testing.T) {
 		t.Fatalf("expected help with error, got %q", stderr.String())
 	}
 }
+
+func TestRunRejectsShortHelpFlag(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+
+	status := run([]string{"-h"}, &stdout, &stderr)
+
+	if status != 2 {
+		t.Fatalf("expected status 2, got %d", status)
+	}
+	if stdout.Len() != 0 {
+		t.Fatalf("expected no standard output, got %q", stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "unsupported command") {
+		t.Fatalf("expected unsupported-command error, got %q", stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "worker") {
+		t.Fatalf("expected help with error, got %q", stderr.String())
+	}
+}
