@@ -7,7 +7,8 @@
   },
   "scripts": {
     "build": "nuxt generate",
-    "typecheck": "nuxt typecheck"
+    "typecheck": "nuxt typecheck",
+    "verify-static": "node scripts/verify-static.mjs"
   },
   "dependencies": {
     "nuxt": "4.5.1"
