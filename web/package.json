@@ -7,6 +7,8 @@
   },
   "scripts": {
     "build": "nuxt generate",
+    "lint": "eslint .",
+    "test": "vitest run",
     "typecheck": "nuxt typecheck",
     "verify-static": "node scripts/verify-static.mjs"
   },
@@ -14,7 +16,14 @@
     "nuxt": "4.5.2"
   },
   "devDependencies": {
+    "@vitejs/plugin-vue": "6.0.8",
+    "@vue/test-utils": "2.4.11",
+    "eslint": "10.9.1",
+    "eslint-plugin-vue": "10.10.0",
+    "happy-dom": "20.11.6",
     "typescript": "6.0.3",
+    "typescript-eslint": "8.68.0",
+    "vitest": "4.1.11",
     "vue-tsc": "3.3.8"
   }
 }
