@@ -1,0 +1,64 @@
+import assert from 'node:assert/strict'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+
+import { startManagedScenario } from './e2e-harness.mjs'
+
+const fixture = new URL('./fixtures/fake-api.mjs', import.meta.url)
+
+async function createStaticArtifact() {
+  const directory = await mkdtemp(join(tmpdir(), 'saefora-e2e-harness-'))
+  await writeFile(join(directory, 'index.html'), '<h1>Static route</h1>')
+  return directory
+}
+
+function fakeAPI(status, extraEnvironment = {}) {
+  return {
+    command: process.execPath,
+    arguments: [fixture.pathname],
+    environment: { FAKE_API_STATUS: String(status), ...extraEnvironment },
+  }
+}
+
+test('manages an API process and exposes ready API responses through one static origin', async (t) => {
+  const staticDirectory = await createStaticArtifact()
+  const scenario = await startManagedScenario({
+    name: 'ready',
+    staticDirectory,
+    databaseURL: 'postgres://saefora:unused@127.0.0.1:5432/saefora?sslmode=disable',
+    expectedStatus: 200,
+    api: fakeAPI(200),
+    readinessTimeoutMs: 1_000,
+  })
+  t.after(async () => {
+    await scenario.stop()
+    await rm(staticDirectory, { recursive: true, force: true })
+  })
+
+  const response = await fetch(`${scenario.origin}/api/v1/health/ready`)
+  assert.equal(response.status, 200)
+  assert.deepEqual(await response.json(), { status: 'ready' })
+})
+
+test('stops its owned API process after a readiness timeout', async (t) => {
+  const staticDirectory = await createStaticArtifact()
+  const pidFile = join(staticDirectory, 'fake-api.pid')
+  t.after(() => rm(staticDirectory, { recursive: true, force: true }))
+
+  await assert.rejects(
+    startManagedScenario({
+      name: 'unavailable',
+      staticDirectory,
+      databaseURL: 'postgres://saefora:unused@127.0.0.1:5432/saefora?sslmode=disable',
+      expectedStatus: 503,
+      api: fakeAPI(200, { FAKE_PID_FILE: pidFile }),
+      readinessTimeoutMs: 100,
+    }),
+    /did not become ready with HTTP 503/,
+  )
+
+  const pid = Number(await readFile(pidFile, 'utf8'))
+  assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' })
+})

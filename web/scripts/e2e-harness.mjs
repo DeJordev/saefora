@@ -1,0 +1,139 @@
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { createServer } from 'node:net'
+
+import { startStaticProxyServer } from './serve-e2e.mjs'
+
+const readinessPath = '/api/v1/health/ready'
+const readinessPollIntervalMs = 50
+const requestTimeoutMs = 250
+const processShutdownTimeoutMs = 11_000
+
+function delay(milliseconds) {
+  return new Promise((resolveDelay) => setTimeout(resolveDelay, milliseconds))
+}
+
+async function reserveLoopbackPort() {
+  const listener = createServer()
+  await new Promise((resolveListen, rejectListen) => {
+    listener.once('error', rejectListen)
+    listener.listen(0, '127.0.0.1', () => {
+      listener.off('error', rejectListen)
+      resolveListen()
+    })
+  })
+  const address = listener.address()
+  if (!address || typeof address === 'string') {
+    listener.close()
+    throw new Error('Could not reserve a loopback port for the API process.')
+  }
+  await new Promise((resolveClose, rejectClose) => listener.close((error) => (error ? rejectClose(error) : resolveClose())))
+  return address.port
+}
+
+function describeProcessExit(apiProcess) {
+  if (apiProcess.signalCode) {
+    return `was stopped by ${apiProcess.signalCode}`
+  }
+  if (apiProcess.exitCode !== null) {
+    return `exited with status ${apiProcess.exitCode}`
+  }
+  return 'is still running'
+}
+
+async function stopOwnedProcess(apiProcess) {
+  if (apiProcess.exitCode !== null || apiProcess.signalCode) {
+    return
+  }
+
+  const exited = once(apiProcess, 'exit')
+  apiProcess.kill('SIGTERM')
+  const completed = await new Promise((resolveCompletion) => {
+    const timeout = setTimeout(() => resolveCompletion(false), processShutdownTimeoutMs)
+    void exited.then(() => {
+      clearTimeout(timeout)
+      resolveCompletion(true)
+    })
+  })
+  if (completed || apiProcess.exitCode !== null || apiProcess.signalCode) {
+    return
+  }
+
+  apiProcess.kill('SIGKILL')
+  await exited
+}
+
+async function waitForReadiness({ name, origin, expectedStatus, apiProcess, timeoutMs }) {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    if (apiProcess.exitCode !== null || apiProcess.signalCode) {
+      throw new Error(`API process for ${name} ${describeProcessExit(apiProcess)} before readiness.`)
+    }
+
+    try {
+      const response = await fetch(`${origin}${readinessPath}`, {
+        signal: AbortSignal.timeout(requestTimeoutMs),
+      })
+      if (response.status === expectedStatus) {
+        return
+      }
+    } catch {
+      // The process may still be binding its owned loopback listener.
+    }
+    await delay(readinessPollIntervalMs)
+  }
+
+  throw new Error(`API process for ${name} did not become ready with HTTP ${expectedStatus} within ${timeoutMs}ms.`)
+}
+
+/**
+ * Starts an owned API process, waits for its contractual readiness state, and
+ * presents it through the loopback static/proxy origin used by browser tests.
+ */
+export async function startManagedScenario({
+  name,
+  staticDirectory,
+  databaseURL,
+  expectedStatus,
+  api,
+  readinessTimeoutMs,
+}) {
+  const apiPort = await reserveLoopbackPort()
+  const apiOrigin = `http://127.0.0.1:${apiPort}`
+  const apiProcess = spawn(api.command, api.arguments, {
+    env: {
+      ...process.env,
+      ...api.environment,
+      DATABASE_URL: databaseURL,
+      HTTP_ADDR: `127.0.0.1:${apiPort}`,
+    },
+    stdio: 'ignore',
+  })
+
+  let staticProxy
+  try {
+    await waitForReadiness({
+      name,
+      origin: apiOrigin,
+      expectedStatus,
+      apiProcess,
+      timeoutMs: readinessTimeoutMs,
+    })
+    staticProxy = await startStaticProxyServer({ staticDirectory, apiOrigin })
+  } catch (error) {
+    await stopOwnedProcess(apiProcess)
+    throw error
+  }
+
+  let stopped = false
+  return {
+    origin: staticProxy.origin,
+    async stop() {
+      if (stopped) {
+        return
+      }
+      stopped = true
+      await Promise.all([staticProxy.close(), stopOwnedProcess(apiProcess)])
+    },
+  }
+}
