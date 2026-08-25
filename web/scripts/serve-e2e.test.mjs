@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+
+import { startStaticProxyServer } from './serve-e2e.mjs'
+
+async function listen(server) {
+  await new Promise((resolveListen, rejectListen) => {
+    server.once('error', rejectListen)
+    server.listen(0, '127.0.0.1', () => {
+      server.off('error', rejectListen)
+      resolveListen()
+    })
+  })
+}
+
+async function close(server) {
+  await new Promise((resolveClose, rejectClose) => {
+    server.close((error) => {
+      if (error) {
+        rejectClose(error)
+        return
+      }
+      resolveClose()
+    })
+  })
+}
+
+async function createStaticArtifact() {
+  const directory = await mkdtemp(join(tmpdir(), 'saefora-e2e-static-'))
+  await writeFile(join(directory, 'index.html'), '<h1>Galician route</h1>')
+  await writeFile(join(directory, 'asset.js'), 'console.log("asset")')
+  return directory
+}
+
+async function startAPI() {
+  const server = createServer((request, response) => {
+    response.writeHead(200, { 'content-type': 'application/json' })
+    response.end(JSON.stringify({ path: request.url }))
+  })
+  await listen(server)
+  const address = server.address()
+  assert.ok(address && typeof address !== 'string')
+
+  return {
+    origin: `http://127.0.0.1:${address.port}`,
+    close: () => close(server),
+  }
+}
+
+test('serves static output and proxies only API paths to its loopback target', async (t) => {
+  const staticDirectory = await createStaticArtifact()
+  const api = await startAPI()
+  const proxy = await startStaticProxyServer({ staticDirectory, apiOrigin: api.origin })
+  t.after(async () => {
+    await proxy.close()
+    await api.close()
+    await rm(staticDirectory, { recursive: true, force: true })
+  })
+
+  const root = await fetch(`${proxy.origin}/`)
+  assert.equal(root.status, 200)
+  assert.equal(await root.text(), '<h1>Galician route</h1>')
+
+  const proxied = await fetch(`${proxy.origin}/api/v1/health/ready`)
+  assert.equal(proxied.status, 200)
+  assert.deepEqual(await proxied.json(), { path: '/api/v1/health/ready' })
+
+  const missing = await fetch(`${proxy.origin}/outside-api`)
+  assert.equal(missing.status, 404)
+})
+
+test('rejects an API target outside loopback', async () => {
+  await assert.rejects(
+    startStaticProxyServer({
+      staticDirectory: '/tmp',
+      apiOrigin: 'http://example.com:8080',
+    }),
+    /loopback/,
+  )
+})
