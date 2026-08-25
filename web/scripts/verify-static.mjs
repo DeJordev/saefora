@@ -58,18 +58,24 @@ async function serveStaticFile(request, response) {
   }
 }
 
+async function fetchSuccessful(url, failurePrefix) {
+  const response = await fetch(url, {
+    signal: AbortSignal.timeout(verificationTimeoutMs),
+  })
+  if (!response.ok) {
+    throw new Error(`${failurePrefix} ${response.status}.`)
+  }
+
+  return response
+}
+
 async function verifyReferencedAsset(baseURL, document) {
   const assetPath = document.match(/<script[^>]+src="([^"]+)"/)?.[1]
   if (!assetPath) {
     throw new Error('Static root response does not reference a script asset.')
   }
 
-  const assetResponse = await fetch(`${baseURL}${assetPath}`, {
-    signal: AbortSignal.timeout(verificationTimeoutMs),
-  })
-  if (!assetResponse.ok) {
-    throw new Error(`Static asset request failed with HTTP ${assetResponse.status}.`)
-  }
+  await fetchSuccessful(`${baseURL}${assetPath}`, 'Static asset request failed with HTTP')
 }
 
 async function verifyStaticArtifact() {
@@ -92,12 +98,7 @@ async function verifyStaticArtifact() {
     }
 
     const baseURL = `http://127.0.0.1:${address.port}`
-    const response = await fetch(`${baseURL}/`, {
-      signal: AbortSignal.timeout(verificationTimeoutMs),
-    })
-    if (!response.ok) {
-      throw new Error(`Static root request failed with HTTP ${response.status}.`)
-    }
+    const response = await fetchSuccessful(`${baseURL}/`, 'Static root request failed with HTTP')
 
     const body = await response.text()
     if (!body.includes('Sae Fora')) {
