@@ -6,7 +6,10 @@ import { startStaticProxyServer } from './serve-e2e.mjs'
 
 const readinessPath = '/api/v1/health/ready'
 const readinessPollIntervalMs = 50
-const requestTimeoutMs = 250
+// The health contract bounds a readiness check to two seconds including database
+// I/O, and PostGIS runs emulated on Apple Silicon by design. Aborting sooner
+// would cancel a legitimate check and orphan it inside the API process.
+const readinessRequestTimeoutMs = 2_500
 const processShutdownTimeoutMs = 11_000
 
 function delay(milliseconds) {
@@ -76,7 +79,7 @@ async function waitForReadiness({ name, origin, expectedStatus, apiProcess, star
 
     try {
       const response = await fetch(`${origin}${readinessPath}`, {
-        signal: AbortSignal.timeout(requestTimeoutMs),
+        signal: AbortSignal.timeout(readinessRequestTimeoutMs),
       })
       if (response.status === expectedStatus) {
         return

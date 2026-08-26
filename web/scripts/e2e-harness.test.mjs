@@ -79,3 +79,22 @@ test('reports an API process that cannot be started', async (t) => {
     /could not start/,
   )
 })
+
+test('waits for a readiness check that is slow but within the contractual bound', async (t) => {
+  const staticDirectory = await createStaticArtifact()
+  const scenario = await startManagedScenario({
+    name: 'ready',
+    staticDirectory,
+    databaseURL: 'postgres://saefora:unused@127.0.0.1:5432/saefora?sslmode=disable',
+    expectedStatus: 200,
+    api: fakeAPI(200, { FAKE_API_DELAY_MS: '400' }),
+    readinessTimeoutMs: 4_000,
+  })
+  t.after(async () => {
+    await scenario.stop()
+    await rm(staticDirectory, { recursive: true, force: true })
+  })
+
+  const response = await fetch(`${scenario.origin}/api/v1/health/ready`)
+  assert.equal(response.status, 200)
+})
