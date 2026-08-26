@@ -1,6 +1,16 @@
 SHELL := /bin/sh
 
 GO ?= go
+
+# The contract is embedded as a deflate-compressed blob, so the exact compiler
+# that runs the generator decides its bytes. The `go` directive alone cannot pin
+# that: it states a minimum, so any newer local Go satisfies it and produces a
+# different blob than CI. A `toolchain` line cannot either, because Go honours
+# it only to upgrade, and Go removes it as redundant when it matches `go`.
+# Reusing that directive's exact patch version as GOTOOLCHAIN keeps generation
+# reproducible across machines, and go.mod stays its single declaration, read
+# here and by the workflow's setup-go step.
+export GOTOOLCHAIN := go$(shell awk '/^go /{print $$2}' go.mod)
 NPM ?= npm
 DOCKER_COMPOSE ?= docker compose
 DATABASE_URL ?= postgres://saefora:development-only@127.0.0.1:55432/saefora?sslmode=disable
@@ -16,7 +26,7 @@ INSTALL_TEST_BROWSER ?= 1
 
 .DEFAULT_GOAL := help
 
-.PHONY: help bootstrap dev-db migrate generate test test-integration lint build check dev
+.PHONY: help bootstrap dev-db migrate generate test test-integration lint build check check-generated check-boundary dev
 
 help:
 	@printf '%s\n' \
@@ -28,7 +38,9 @@ help:
 		'test-integration  Run database and API integration tests' \
 		'lint              Check Go formatting/vetting and frontend lint/types' \
 		'build             Build Go commands and prerender the web client' \
-		'check             Run generation, lint, tests and builds' \
+		'check             Run generation drift, the public boundary, lint, tests and builds' \
+		'check-generated   Regenerate and prove the tracked output did not move' \
+		'check-boundary    Prove no tracked file matches the private denylist' \
 		'dev               Run local API and web development processes'
 
 bootstrap:
@@ -108,7 +120,18 @@ build:
 	$(GO) build ./cmd/...
 	"$(NPM)" --prefix web run build
 
-check: generate lint test build
+# Owns the moment generation runs so it can hash the generated output on both
+# sides of it. `check` calls this instead of depending on `generate`, which is
+# why the script re-enters that target rather than repeating the generators.
+check-generated:
+	MAKE="$(MAKE)" ./scripts/check-generated.sh
+
+# Keeps `.gitignore` the single written denylist: the script enumerates no
+# pattern of its own, so the two cannot drift apart.
+check-boundary:
+	./scripts/check-public-boundary.sh
+
+check: check-generated check-boundary lint test build
 
 dev:
 	@test -d cmd/api && test -f web/package.json || { echo 'dev becomes available after Tasks 5 and 9.' >&2; exit 2; }

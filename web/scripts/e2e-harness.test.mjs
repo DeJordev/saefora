@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -44,23 +44,30 @@ test('manages an API process and exposes ready API responses through one static 
 
 test('stops its owned API process after a readiness timeout', async (t) => {
   const staticDirectory = await createStaticArtifact()
-  const pidFile = join(staticDirectory, 'fake-api.pid')
   t.after(() => rm(staticDirectory, { recursive: true, force: true }))
 
+  // The pid comes from the harness, which spawned the process, rather than from
+  // the process itself: a readiness timeout can stop it while it is still
+  // starting, so anything it was asked to report may never be written.
+  let stoppedAPIPid
   await assert.rejects(
     startManagedScenario({
       name: 'unavailable',
       staticDirectory,
       databaseURL: 'postgres://saefora:unused@127.0.0.1:5432/saefora?sslmode=disable',
       expectedStatus: 503,
-      api: fakeAPI(200, { FAKE_PID_FILE: pidFile }),
+      api: fakeAPI(200),
       readinessTimeoutMs: 100,
     }),
-    /did not become ready with HTTP 503/,
+    (error) => {
+      assert.match(error.message, /did not become ready with HTTP 503/)
+      stoppedAPIPid = error.stoppedAPIPid
+      return true
+    },
   )
 
-  const pid = Number(await readFile(pidFile, 'utf8'))
-  assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' })
+  assert.equal(typeof stoppedAPIPid, 'number')
+  assert.throws(() => process.kill(stoppedAPIPid, 0), { code: 'ESRCH' })
 })
 
 test('reports an API process that cannot be started', async (t) => {

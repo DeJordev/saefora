@@ -96,6 +96,10 @@ async function waitForReadiness({ name, origin, expectedStatus, apiProcess, star
 /**
  * Starts an owned API process, waits for its contractual readiness state, and
  * presents it through the loopback static/proxy origin used by browser tests.
+ *
+ * When startup fails the owned process is stopped before the rejection, and the
+ * rejected error carries its pid as `stoppedAPIPid` so a caller can verify that
+ * nothing was orphaned.
  */
 export async function startManagedScenario({
   name,
@@ -134,6 +138,12 @@ export async function startManagedScenario({
     staticProxy = await startStaticProxyServer({ staticDirectory, apiOrigin })
   } catch (error) {
     await stopOwnedProcess(apiProcess)
+    // Name the process that was owned and stopped. The rejection discards the
+    // handle, so a caller has no other way to check that it was not orphaned,
+    // and asking the process to report itself is unreliable: readiness can time
+    // out while it is still starting, and it is then stopped having written
+    // nothing.
+    error.stoppedAPIPid = apiProcess.pid
     throw error
   }
 

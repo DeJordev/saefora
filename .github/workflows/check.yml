@@ -1,0 +1,42 @@
+name: check
+
+# The public gate runs the same command contributors run locally. It holds no
+# secret, environment, deployment job or write permission, so it has no path to
+# production.
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Quality gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Both toolchain versions come from the repository so the runner cannot
+      # drift from the local development environment.
+      - name: Resolve the Go toolchain from go.mod
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+
+      - name: Resolve the Node.js toolchain from .node-version
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .node-version
+
+      # `check` never launches a browser, so the gate skips the Chromium
+      # download that the E2E suite needs.
+      - name: Install pinned dependencies without the test browser
+        run: INSTALL_TEST_BROWSER=0 make bootstrap
+
+      - name: Prove generation, lint, tests and builds with race detection
+        run: GO_TEST_FLAGS=-race make check
