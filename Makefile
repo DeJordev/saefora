@@ -96,6 +96,7 @@ test:
 	else \
 		echo 'Go packages not present yet; skipping backend tests.'; \
 	fi
+	./scripts/check-generated.test.sh
 	@if [ -f web/package.json ]; then "$(NPM)" --prefix web test; fi
 
 test-integration:
