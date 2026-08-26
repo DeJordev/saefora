@@ -12,6 +12,10 @@ A imaxe de PostGIS publícase unicamente para `linux/amd64`. Nos Mac con Apple S
 
 `make bootstrap` instala as dependencias revisadas do cliente web e o Chromium fixado por Playwright, sen iniciar servizos. Cando se actualice a versión de Playwright, executa de novo `make bootstrap` para instalar o binario de Chromium compatible.
 
+`make check` nunca abre un navegador. Se non vas executar as probas de navegador, podes omitir esa descarga con `INSTALL_TEST_BROWSER=0 make bootstrap`; é a configuración prevista para a integración continua.
+
+`make test` acepta opcións adicionais para as probas unitarias de Go a través de `GO_TEST_FLAGS`. O gate público executarase con `GO_TEST_FLAGS=-race` para detectar carreiras de datos; en local podes facer o mesmo cando cambies concorrencia.
+
 Para executar as probas de integración desde un volume baleiro:
 
 ```sh
@@ -41,6 +45,10 @@ El desarrollo local necesita un runtime de contenedores compatible con Compose. 
 La imagen de PostGIS se publica únicamente para `linux/amd64`. En los Mac con Apple Silicon se ejecuta emulada; es el comportamiento esperado y reproduce la arquitectura de producción.
 
 `make bootstrap` instala las dependencias revisadas del cliente web y el Chromium fijado por Playwright, sin iniciar servicios. Cuando se actualice la versión de Playwright, ejecuta de nuevo `make bootstrap` para instalar el binario de Chromium compatible.
+
+`make check` nunca abre un navegador. Si no vas a ejecutar las pruebas de navegador, puedes omitir esa descarga con `INSTALL_TEST_BROWSER=0 make bootstrap`; es la configuración prevista para la integración continua.
+
+`make test` acepta opciones adicionales para las pruebas unitarias de Go a través de `GO_TEST_FLAGS`. El gate público se ejecutará con `GO_TEST_FLAGS=-race` para detectar carreras de datos; en local puedes hacer lo mismo cuando cambies concurrencia.
 
 Para ejecutar las pruebas de integración desde un volumen vacío:
 

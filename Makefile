@@ -5,6 +5,15 @@ NPM ?= npm
 DOCKER_COMPOSE ?= docker compose
 DATABASE_URL ?= postgres://saefora:development-only@127.0.0.1:55432/saefora?sslmode=disable
 
+# Extra flags for the Go unit-test run. CI exports `-race` so the public gate
+# detects data races while local runs stay fast. Integration tests keep their
+# own fixed flags because CI does not run them.
+GO_TEST_FLAGS ?=
+
+# Set to 0 to bootstrap without Playwright's Chromium. `check` never launches a
+# browser, so CI skips the download; the E2E suite requires the default.
+INSTALL_TEST_BROWSER ?= 1
+
 .DEFAULT_GOAL := help
 
 .PHONY: help bootstrap dev-db migrate generate test test-integration lint build check dev
@@ -29,7 +38,11 @@ bootstrap:
 	"$(NPM)" --prefix api/generation ci --ignore-scripts
 	@if [ -f web/package-lock.json ]; then \
 		"$(NPM)" --prefix web ci --ignore-scripts; \
-		"$(NPM)" --prefix web exec playwright -- install chromium; \
+		if [ "$(INSTALL_TEST_BROWSER)" = 1 ]; then \
+			"$(NPM)" --prefix web exec playwright -- install chromium; \
+		else \
+			echo 'INSTALL_TEST_BROWSER=0; skipping the Chromium download.'; \
+		fi; \
 	else \
 		echo 'Web scaffold not present yet; skipping npm install.'; \
 	fi
@@ -67,7 +80,7 @@ generate:
 test:
 	@packages="$$($(GO) list -e ./... 2>/dev/null)"; \
 	if [ -n "$$packages" ]; then \
-		$(GO) test ./...; \
+		$(GO) test $(GO_TEST_FLAGS) ./...; \
 	else \
 		echo 'Go packages not present yet; skipping backend tests.'; \
 	fi
