@@ -82,3 +82,22 @@ test('rejects an API target outside loopback', async () => {
     /loopback/,
   )
 })
+
+test('reports a listener conflict with the requested loopback address', async (t) => {
+  const staticDirectory = await createStaticArtifact()
+  const api = await startAPI()
+  const occupiedListener = createServer()
+  await listen(occupiedListener)
+  const address = occupiedListener.address()
+  assert.ok(address && typeof address !== 'string')
+  t.after(async () => {
+    await close(occupiedListener)
+    await api.close()
+    await rm(staticDirectory, { recursive: true, force: true })
+  })
+
+  await assert.rejects(
+    startStaticProxyServer({ staticDirectory, apiOrigin: api.origin, port: address.port }),
+    new RegExp(`Static/proxy server could not listen on 127\\.0\\.0\\.1:${address.port}`),
+  )
+})

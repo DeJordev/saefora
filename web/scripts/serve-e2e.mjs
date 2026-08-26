@@ -120,7 +120,11 @@ export async function startStaticProxyServer({ staticDirectory, apiOrigin, host 
     }
     void serveStaticFile(resolvedStaticDirectory, request, response)
   })
-  await listen(server, host, port)
+  try {
+    await listen(server, host, port)
+  } catch (error) {
+    throw new Error(`Static/proxy server could not listen on ${host}:${port}.`, { cause: error })
+  }
 
   const address = server.address()
   if (!address || typeof address === 'string') {

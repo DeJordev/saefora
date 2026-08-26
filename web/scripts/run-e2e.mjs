@@ -38,7 +38,17 @@ async function buildAPI(outputPath) {
   })
 }
 
-async function verifyProxiedReadiness({ origin, expectedStatus }) {
+/** Verifies the static routes and readiness response exposed by one scenario origin. */
+export async function verifyProxiedScenario({ origin, expectedStatus }) {
+  for (const route of ['/', '/es/']) {
+    const response = await fetch(`${origin}${route}`, {
+      signal: AbortSignal.timeout(readinessTimeoutMs),
+    })
+    if (!response.ok) {
+      throw new Error(`Static/proxy origin returned HTTP ${response.status} for ${route}; expected a successful static response.`)
+    }
+  }
+
   const response = await fetch(`${origin}/api/v1/health/ready`, {
     signal: AbortSignal.timeout(readinessTimeoutMs),
   })
@@ -72,7 +82,7 @@ export async function runE2E({
   databaseURL = process.env.DATABASE_URL,
   buildAPI: build = buildAPI,
   startScenario = startManagedScenario,
-  verifyScenario = verifyProxiedReadiness,
+  verifyScenario = verifyProxiedScenario,
 } = {}) {
   const resolvedStaticDirectory = resolve(staticDirectory)
   try {

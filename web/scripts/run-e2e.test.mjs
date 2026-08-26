@@ -1,10 +1,43 @@
 import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 
-import { runE2E } from './run-e2e.mjs'
+import { runE2E, verifyProxiedScenario } from './run-e2e.mjs'
+
+async function startScenarioServer() {
+  const server = createServer((request, response) => {
+    if (request.url === '/api/v1/health/ready') {
+      response.writeHead(200, { 'content-type': 'application/json' })
+      response.end(JSON.stringify({ status: 'ready' }))
+      return
+    }
+    response.writeHead(request.url === '/' || request.url === '/es/' ? 200 : 404).end()
+  })
+  await new Promise((resolveListen, rejectListen) => {
+    server.once('error', rejectListen)
+    server.listen(0, '127.0.0.1', () => {
+      server.off('error', rejectListen)
+      resolveListen()
+    })
+  })
+  const address = server.address()
+  assert.ok(address && typeof address !== 'string')
+
+  return {
+    origin: `http://127.0.0.1:${address.port}`,
+    close: () => new Promise((resolveClose, rejectClose) => server.close((error) => (error ? rejectClose(error) : resolveClose()))),
+  }
+}
+
+test('verifies both static routes and readiness through the managed origin', async (t) => {
+  const scenario = await startScenarioServer()
+  t.after(() => scenario.close())
+
+  await verifyProxiedScenario({ origin: scenario.origin, expectedStatus: 200 })
+})
 
 test('fails before building or starting a process when static output is absent', async (t) => {
   const missingDirectory = await mkdtemp(join(tmpdir(), 'saefora-missing-static-'))
