@@ -60,15 +60,25 @@ async function serveStaticFile(staticDirectory, request, response) {
     return
   }
 
+  let file
   try {
-    const file = await readFile(filePath)
-    response.writeHead(200, {
-      'content-type': contentTypes[extname(filePath)] ?? 'application/octet-stream',
-    })
-    response.end(request.method === 'HEAD' ? undefined : file)
+    file = await readFile(filePath)
   } catch (error) {
     response.writeHead(error instanceof Error && 'code' in error && error.code === 'ENOENT' ? 404 : 500).end()
+    return
   }
+
+  // A silent octet-stream fallback would make the browser refuse the resource and
+  // surface as an unexplained console error far from this cause.
+  const contentType = contentTypes[extname(filePath)]
+  if (!contentType) {
+    console.error(`Static artifact contains an unmapped file type: ${filePath}. Add its content type to serve-e2e.mjs.`)
+    response.writeHead(500).end()
+    return
+  }
+
+  response.writeHead(200, { 'content-type': contentType })
+  response.end(request.method === 'HEAD' ? undefined : file)
 }
 
 async function proxyAPI(apiOrigin, request, response) {

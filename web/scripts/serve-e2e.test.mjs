@@ -101,3 +101,23 @@ test('reports a listener conflict with the requested loopback address', async (t
     new RegExp(`Static/proxy server could not listen on 127\\.0\\.0\\.1:${address.port}`),
   )
 })
+
+test('rejects a static file whose type is not mapped instead of mislabelling it', async (t) => {
+  const staticDirectory = await createStaticArtifact()
+  await writeFile(join(staticDirectory, 'logo.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>')
+  const api = await startAPI()
+  const proxy = await startStaticProxyServer({ staticDirectory, apiOrigin: api.origin })
+  t.after(async () => {
+    await proxy.close()
+    await api.close()
+    await rm(staticDirectory, { recursive: true, force: true })
+  })
+  const diagnostics = t.mock.method(console, 'error', () => {})
+
+  const response = await fetch(`${proxy.origin}/logo.svg`)
+
+  assert.equal(response.status, 500)
+  assert.equal(diagnostics.mock.callCount(), 1)
+  assert.match(diagnostics.mock.calls[0].arguments[0], /logo\.svg/)
+  assert.match(diagnostics.mock.calls[0].arguments[0], /serve-e2e\.mjs/)
+})
