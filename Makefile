@@ -1,6 +1,16 @@
 SHELL := /bin/sh
 
 GO ?= go
+
+# The contract is embedded as a deflate-compressed blob, so the exact compiler
+# that runs the generator decides its bytes. The `go` directive alone cannot pin
+# that: it states a minimum, so any newer local Go satisfies it and produces a
+# different blob than CI. A `toolchain` line cannot either, because Go honours
+# it only to upgrade, and Go removes it as redundant when it matches `go`.
+# Reusing that directive's exact patch version as GOTOOLCHAIN keeps generation
+# reproducible across machines, and go.mod stays its single declaration, read
+# here and by the workflow's setup-go step.
+export GOTOOLCHAIN := go$(shell awk '/^go /{print $$2}' go.mod)
 NPM ?= npm
 DOCKER_COMPOSE ?= docker compose
 DATABASE_URL ?= postgres://saefora:development-only@127.0.0.1:55432/saefora?sslmode=disable
