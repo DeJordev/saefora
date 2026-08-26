@@ -12,6 +12,7 @@ const executeFile = promisify(execFile)
 const scriptDirectory = dirname(fileURLToPath(import.meta.url))
 const repositoryDirectory = resolve(scriptDirectory, '../..')
 const defaultStaticDirectory = resolve(repositoryDirectory, 'web/.output/public')
+const playwrightCLI = resolve(repositoryDirectory, 'web/node_modules/@playwright/test/cli.js')
 const readinessTimeoutMs = 10_000
 
 async function reserveUnavailableDatabaseURL() {
@@ -57,6 +58,14 @@ export async function verifyProxiedScenario({ origin, expectedStatus }) {
   }
 }
 
+/** Runs the browser assertions against the already-managed same-origin scenario. */
+export async function runPlaywrightScenario({ origin, playwrightArguments = [], execute = executeFile }) {
+  await execute(process.execPath, [playwrightCLI, 'test', ...playwrightArguments], {
+    cwd: resolve(repositoryDirectory, 'web'),
+    env: { ...process.env, E2E_BASE_URL: origin },
+  })
+}
+
 async function runScenario({ name, databaseURL, expectedStatus, staticDirectory, api, startScenario, verifyScenario }) {
   const scenario = await startScenario({
     name,
@@ -83,6 +92,8 @@ export async function runE2E({
   buildAPI: build = buildAPI,
   startScenario = startManagedScenario,
   verifyScenario = verifyProxiedScenario,
+  runPlaywright = runPlaywrightScenario,
+  playwrightArguments = process.argv.slice(2),
 } = {}) {
   const resolvedStaticDirectory = resolve(staticDirectory)
   try {
@@ -109,7 +120,7 @@ export async function runE2E({
       staticDirectory: resolvedStaticDirectory,
       api,
       startScenario,
-      verifyScenario,
+      verifyScenario: ({ origin }) => runPlaywright({ origin, playwrightArguments }),
     })
     await runScenario({
       name: 'unavailable',

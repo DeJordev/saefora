@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 
-import { runE2E, verifyProxiedScenario } from './run-e2e.mjs'
+import { runE2E, runPlaywrightScenario, verifyProxiedScenario } from './run-e2e.mjs'
 
 async function startScenarioServer() {
   const server = createServer((request, response) => {
@@ -37,6 +37,22 @@ test('verifies both static routes and readiness through the managed origin', asy
   t.after(() => scenario.close())
 
   await verifyProxiedScenario({ origin: scenario.origin, expectedStatus: 200 })
+})
+
+test('runs the browser suite against the managed ready origin', async () => {
+  const origin = 'http://127.0.0.1:41234'
+  const arguments_ = ['--grep', 'ready']
+
+  await runPlaywrightScenario({
+    origin,
+    playwrightArguments: arguments_,
+    execute: async (command, commandArguments, options) => {
+      assert.equal(command, process.execPath)
+      assert.deepEqual(commandArguments.slice(1), ['test', ...arguments_])
+      assert.equal(options.cwd, process.cwd())
+      assert.equal(options.env.E2E_BASE_URL, origin)
+    },
+  })
 })
 
 test('fails before building or starting a process when static output is absent', async (t) => {

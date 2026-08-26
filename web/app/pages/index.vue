@@ -5,6 +5,7 @@ import { messages } from '../i18n/messages'
 defineOptions({ name: 'GalicianHomePage' })
 
 useHead({
+  title: messages.gl.brand,
   htmlAttrs: { lang: 'gl' },
   link: [
     { rel: 'canonical', href: 'https://saefora.com/' },

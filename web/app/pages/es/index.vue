@@ -5,6 +5,7 @@ import { messages } from '../../i18n/messages'
 defineOptions({ name: 'SpanishHomePage' })
 
 useHead({
+  title: messages.es.brand,
   htmlAttrs: { lang: 'es' },
   link: [
     { rel: 'canonical', href: 'https://saefora.com/es/' },
