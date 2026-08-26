@@ -82,6 +82,44 @@ test('runs Playwright separately against the ready and unavailable origins', asy
   assert.deepEqual(stopped, ['ready', 'unavailable'])
 })
 
+test('checks Chromium before building or starting an E2E scenario', async () => {
+  await assert.rejects(
+    runE2E({
+      staticDirectory: process.cwd(),
+      databaseURL: 'postgres://saefora:development-only@127.0.0.1:5432/saefora?sslmode=disable',
+      verifyBrowser: async () => {
+        throw new Error('Chromium is unavailable. Run make bootstrap first.')
+      },
+      buildAPI: async () => assert.fail('the API must not build before Chromium is checked'),
+      startScenario: async () => assert.fail('a scenario must not start before Chromium is checked'),
+    }),
+    /Chromium is unavailable\. Run make bootstrap first/,
+  )
+})
+
+test('stops the ready scenario when its Playwright assertion fails', async () => {
+  const stopped = []
+
+  await assert.rejects(
+    runE2E({
+      staticDirectory: process.cwd(),
+      databaseURL: 'postgres://saefora:development-only@127.0.0.1:5432/saefora?sslmode=disable',
+      buildAPI: async () => {},
+      startScenario: async ({ name }) => ({
+        origin: 'http://127.0.0.1:41234',
+        stop: async () => stopped.push(name),
+      }),
+      verifyScenario: async () => {},
+      runPlaywright: async () => {
+        throw new Error('browser assertion failed')
+      },
+    }),
+    /browser assertion failed/,
+  )
+
+  assert.deepEqual(stopped, ['ready'])
+})
+
 test('fails before building or starting a process when static output is absent', async (t) => {
   const missingDirectory = await mkdtemp(join(tmpdir(), 'saefora-missing-static-'))
   await rm(missingDirectory, { recursive: true })

@@ -6,6 +6,8 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 
+import { chromium } from '@playwright/test'
+
 import { startManagedScenario } from './e2e-harness.mjs'
 
 const executeFile = promisify(execFile)
@@ -37,6 +39,14 @@ async function buildAPI(outputPath) {
   await executeFile('go', ['build', '-o', outputPath, './cmd/api'], {
     cwd: repositoryDirectory,
   })
+}
+
+async function verifyChromium() {
+  try {
+    await access(chromium.executablePath())
+  } catch {
+    throw new Error('Chromium is unavailable. Run make bootstrap first.')
+  }
 }
 
 /** Verifies the static routes and readiness response exposed by one scenario origin. */
@@ -93,6 +103,7 @@ export async function runE2E({
   startScenario = startManagedScenario,
   verifyScenario = verifyProxiedScenario,
   runPlaywright = runPlaywrightScenario,
+  verifyBrowser = verifyChromium,
   playwrightArguments = process.argv.slice(2),
 } = {}) {
   const resolvedStaticDirectory = resolve(staticDirectory)
@@ -104,6 +115,7 @@ export async function runE2E({
   if (!databaseURL?.trim()) {
     throw new Error('DATABASE_URL is required. Run make dev-db && make migrate, then set DATABASE_URL before test:e2e.')
   }
+  await verifyBrowser()
 
   const temporaryDirectory = await mkdtemp(resolve(tmpdir(), 'saefora-e2e-api-'))
   const api = {

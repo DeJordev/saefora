@@ -18,6 +18,8 @@ node_modules/
 dist/
 **/dist
 coverage/
+web/test-results/
+web/playwright-report/
 
 # Local tooling
 .DS_Store
