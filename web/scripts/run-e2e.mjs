@@ -58,11 +58,11 @@ export async function verifyProxiedScenario({ origin, expectedStatus }) {
   }
 }
 
-/** Runs the browser assertions against the already-managed same-origin scenario. */
-export async function runPlaywrightScenario({ origin, playwrightArguments = [], execute = executeFile }) {
+/** Runs the browser assertions against one already-managed same-origin scenario. */
+export async function runPlaywrightScenario({ origin, scenario, playwrightArguments = [], execute = executeFile }) {
   await execute(process.execPath, [playwrightCLI, 'test', ...playwrightArguments], {
     cwd: resolve(repositoryDirectory, 'web'),
-    env: { ...process.env, E2E_BASE_URL: origin },
+    env: { ...process.env, E2E_BASE_URL: origin, E2E_SCENARIO: scenario },
   })
 }
 
@@ -120,7 +120,10 @@ export async function runE2E({
       staticDirectory: resolvedStaticDirectory,
       api,
       startScenario,
-      verifyScenario: ({ origin }) => runPlaywright({ origin, playwrightArguments }),
+      verifyScenario: async ({ origin, expectedStatus }) => {
+        await verifyScenario({ origin, expectedStatus })
+        await runPlaywright({ origin, scenario: 'ready', playwrightArguments })
+      },
     })
     await runScenario({
       name: 'unavailable',
@@ -129,7 +132,10 @@ export async function runE2E({
       staticDirectory: resolvedStaticDirectory,
       api,
       startScenario,
-      verifyScenario,
+      verifyScenario: async ({ origin, expectedStatus }) => {
+        await verifyScenario({ origin, expectedStatus })
+        await runPlaywright({ origin, scenario: 'unavailable', playwrightArguments })
+      },
     })
   } finally {
     await rm(temporaryDirectory, { recursive: true, force: true })

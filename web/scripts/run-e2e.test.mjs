@@ -45,14 +45,41 @@ test('runs the browser suite against the managed ready origin', async () => {
 
   await runPlaywrightScenario({
     origin,
+    scenario: 'ready',
     playwrightArguments: arguments_,
     execute: async (command, commandArguments, options) => {
       assert.equal(command, process.execPath)
       assert.deepEqual(commandArguments.slice(1), ['test', ...arguments_])
       assert.equal(options.cwd, process.cwd())
       assert.equal(options.env.E2E_BASE_URL, origin)
+      assert.equal(options.env.E2E_SCENARIO, 'ready')
     },
   })
+})
+
+test('runs Playwright separately against the ready and unavailable origins', async () => {
+  const started = []
+  const stopped = []
+  const playwrightScenarios = []
+
+  await runE2E({
+    staticDirectory: process.cwd(),
+    databaseURL: 'postgres://saefora:development-only@127.0.0.1:5432/saefora?sslmode=disable',
+    buildAPI: async () => {},
+    startScenario: async ({ name }) => {
+      started.push(name)
+      return {
+        origin: `http://127.0.0.1:${started.length + 41000}`,
+        stop: async () => stopped.push(name),
+      }
+    },
+    verifyScenario: async () => {},
+    runPlaywright: async ({ scenario }) => playwrightScenarios.push(scenario),
+  })
+
+  assert.deepEqual(started, ['ready', 'unavailable'])
+  assert.deepEqual(playwrightScenarios, ['ready', 'unavailable'])
+  assert.deepEqual(stopped, ['ready', 'unavailable'])
 })
 
 test('fails before building or starting a process when static output is absent', async (t) => {
