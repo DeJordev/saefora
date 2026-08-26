@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
 import { evaluateAxeViolations } from '../support/accessibility'
+import { type BrowserConsoleError, unexpectedConsoleErrors } from '../support/console'
 import { resolveScenario } from '../support/scenario'
 
 const routes = [
@@ -21,16 +22,17 @@ const routes = [
   },
 ]
 
+const readinessPath = '/api/v1/health/ready'
 const scenario = resolveScenario(process.env.E2E_SCENARIO)
 
 for (const route of routes) {
   test(`ready: ${route.path} renders its localized available shell accessibly`, async ({ page }, testInfo) => {
     test.skip(scenario !== 'ready', 'This assertion belongs to the ready scenario; the runner asserts it in that pass.')
-    const consoleErrors: string[] = []
+    const consoleErrors: BrowserConsoleError[] = []
     const failedRequests: string[] = []
     page.on('console', (message) => {
       if (message.type() === 'error') {
-        consoleErrors.push(message.text())
+        consoleErrors.push({ text: message.text(), url: message.location().url })
       }
     })
     page.on('requestfailed', (request) => failedRequests.push(request.url()))
@@ -47,18 +49,18 @@ for (const route of routes) {
     const accessibility = await new AxeBuilder({ page }).analyze()
     const blockingViolations = await evaluateAxeViolations(testInfo, accessibility.violations)
     expect(blockingViolations).toEqual([])
-    expect(consoleErrors).toEqual([])
+    expect(unexpectedConsoleErrors(consoleErrors)).toEqual([])
     expect(failedRequests).toEqual([])
   })
 
   test(`unavailable: ${route.path} renders localized safe feedback without diagnostics`, async ({ page }, testInfo) => {
     test.skip(scenario !== 'unavailable', 'This assertion belongs to the unavailable scenario; the runner asserts it in that pass.')
-    const consoleErrors: string[] = []
+    const consoleErrors: BrowserConsoleError[] = []
     const failedRequests: string[] = []
     const unsuccessfulResponses: string[] = []
     page.on('console', (message) => {
       if (message.type() === 'error') {
-        consoleErrors.push(message.text())
+        consoleErrors.push({ text: message.text(), url: message.location().url })
       }
     })
     page.on('requestfailed', (request) => failedRequests.push(request.url()))
@@ -76,13 +78,12 @@ for (const route of routes) {
     await expect(page.getByText(route.available)).not.toBeVisible()
     const accessibility = await new AxeBuilder({ page }).analyze()
     const blockingViolations = await evaluateAxeViolations(testInfo, accessibility.violations)
+    // The readiness `503` is contractual in this scenario, so it is tolerated by
+    // the resource it came from and still proven exactly by the response below.
+    const readinessURL = new URL(readinessPath, page.url()).toString()
     expect(blockingViolations).toEqual([])
-    expect(consoleErrors).toEqual([
-      'Failed to load resource: the server responded with a status of 503 (Service Unavailable)',
-    ])
+    expect(unexpectedConsoleErrors(consoleErrors, readinessURL)).toEqual([])
     expect(failedRequests).toEqual([])
-    expect(unsuccessfulResponses).toEqual([
-      `503 ${new URL('/api/v1/health/ready', page.url()).toString()}`,
-    ])
+    expect(unsuccessfulResponses).toEqual([`503 ${readinessURL}`])
   })
 }
