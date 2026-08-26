@@ -16,7 +16,7 @@ INSTALL_TEST_BROWSER ?= 1
 
 .DEFAULT_GOAL := help
 
-.PHONY: help bootstrap dev-db migrate generate test test-integration lint build check dev
+.PHONY: help bootstrap dev-db migrate generate test test-integration lint build check check-boundary dev
 
 help:
 	@printf '%s\n' \
@@ -28,7 +28,8 @@ help:
 		'test-integration  Run database and API integration tests' \
 		'lint              Check Go formatting/vetting and frontend lint/types' \
 		'build             Build Go commands and prerender the web client' \
-		'check             Run generation, lint, tests and builds' \
+		'check             Run generation, the public boundary, lint, tests and builds' \
+		'check-boundary    Prove no tracked file matches the private denylist' \
 		'dev               Run local API and web development processes'
 
 bootstrap:
@@ -108,7 +109,12 @@ build:
 	$(GO) build ./cmd/...
 	"$(NPM)" --prefix web run build
 
-check: generate lint test build
+# Keeps `.gitignore` the single written denylist: the script enumerates no
+# pattern of its own, so the two cannot drift apart.
+check-boundary:
+	./scripts/check-public-boundary.sh
+
+check: generate check-boundary lint test build
 
 dev:
 	@test -d cmd/api && test -f web/package.json || { echo 'dev becomes available after Tasks 5 and 9.' >&2; exit 2; }
