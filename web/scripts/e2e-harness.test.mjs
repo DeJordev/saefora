@@ -62,3 +62,20 @@ test('stops its owned API process after a readiness timeout', async (t) => {
   const pid = Number(await readFile(pidFile, 'utf8'))
   assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' })
 })
+
+test('reports an API process that cannot be started', async (t) => {
+  const staticDirectory = await createStaticArtifact()
+  t.after(() => rm(staticDirectory, { recursive: true, force: true }))
+
+  await assert.rejects(
+    startManagedScenario({
+      name: 'ready',
+      staticDirectory,
+      databaseURL: 'postgres://saefora:unused@127.0.0.1:5432/saefora?sslmode=disable',
+      expectedStatus: 200,
+      api: { command: join(staticDirectory, 'missing-api'), arguments: [], environment: {} },
+      readinessTimeoutMs: 1_000,
+    }),
+    /could not start/,
+  )
+})

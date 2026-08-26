@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -32,6 +32,12 @@ async function startScenarioServer() {
   }
 }
 
+async function createStaticArtifact() {
+  const directory = await mkdtemp(join(tmpdir(), 'saefora-static-artifact-'))
+  await writeFile(join(directory, 'index.html'), '<h1>Static route</h1>')
+  return directory
+}
+
 test('verifies both static routes and readiness through the managed origin', async (t) => {
   const scenario = await startScenarioServer()
   t.after(() => scenario.close())
@@ -57,13 +63,15 @@ test('runs the browser suite against the managed ready origin', async () => {
   })
 })
 
-test('runs Playwright separately against the ready and unavailable origins', async () => {
+test('runs Playwright separately against the ready and unavailable origins', async (t) => {
   const started = []
   const stopped = []
   const playwrightScenarios = []
+  const staticDirectory = await createStaticArtifact()
+  t.after(() => rm(staticDirectory, { recursive: true, force: true }))
 
   await runE2E({
-    staticDirectory: process.cwd(),
+    staticDirectory,
     databaseURL: 'postgres://saefora:development-only@127.0.0.1:5432/saefora?sslmode=disable',
     buildAPI: async () => {},
     startScenario: async ({ name }) => {
@@ -82,10 +90,13 @@ test('runs Playwright separately against the ready and unavailable origins', asy
   assert.deepEqual(stopped, ['ready', 'unavailable'])
 })
 
-test('checks Chromium before building or starting an E2E scenario', async () => {
+test('checks Chromium before building or starting an E2E scenario', async (t) => {
+  const staticDirectory = await createStaticArtifact()
+  t.after(() => rm(staticDirectory, { recursive: true, force: true }))
+
   await assert.rejects(
     runE2E({
-      staticDirectory: process.cwd(),
+      staticDirectory,
       databaseURL: 'postgres://saefora:development-only@127.0.0.1:5432/saefora?sslmode=disable',
       verifyBrowser: async () => {
         throw new Error('Chromium is unavailable. Run make bootstrap first.')
@@ -97,12 +108,14 @@ test('checks Chromium before building or starting an E2E scenario', async () => 
   )
 })
 
-test('stops the ready scenario when its Playwright assertion fails', async () => {
+test('stops the ready scenario when its Playwright assertion fails', async (t) => {
   const stopped = []
+  const staticDirectory = await createStaticArtifact()
+  t.after(() => rm(staticDirectory, { recursive: true, force: true }))
 
   await assert.rejects(
     runE2E({
-      staticDirectory: process.cwd(),
+      staticDirectory,
       databaseURL: 'postgres://saefora:development-only@127.0.0.1:5432/saefora?sslmode=disable',
       buildAPI: async () => {},
       startScenario: async ({ name }) => ({
@@ -135,10 +148,27 @@ test('fails before building or starting a process when static output is absent',
   )
 })
 
-test('requires the documented prepared database before building an API process', async () => {
+test('fails before building or starting a process when the static index is absent', async (t) => {
+  const incompleteDirectory = await mkdtemp(join(tmpdir(), 'saefora-incomplete-static-'))
+  t.after(() => rm(incompleteDirectory, { recursive: true, force: true }))
+
   await assert.rejects(
     runE2E({
-      staticDirectory: process.cwd(),
+      staticDirectory: incompleteDirectory,
+      databaseURL: 'postgres://saefora:unused@127.0.0.1:5432/saefora?sslmode=disable',
+      buildAPI: async () => assert.fail('the API must not build before the static index is checked'),
+    }),
+    new RegExp(`Static output is missing: ${join(incompleteDirectory, 'index.html')}`),
+  )
+})
+
+test('requires the documented prepared database before building an API process', async (t) => {
+  const staticDirectory = await createStaticArtifact()
+  t.after(() => rm(staticDirectory, { recursive: true, force: true }))
+
+  await assert.rejects(
+    runE2E({
+      staticDirectory,
       databaseURL: '',
       buildAPI: async () => assert.fail('the API must not build without the database prerequisite'),
     }),

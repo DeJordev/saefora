@@ -1,6 +1,8 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
+import { reportNonBlockingAxeViolations } from './accessibility'
+
 const routes = [
   {
     path: '/',
@@ -21,7 +23,7 @@ const routes = [
 const scenario = process.env.E2E_SCENARIO ?? 'ready'
 
 for (const route of routes) {
-  test(`ready: ${route.path} renders its localized available shell accessibly`, async ({ page }) => {
+  test(`ready: ${route.path} renders its localized available shell accessibly`, async ({ page }, testInfo) => {
     test.skip(scenario !== 'ready', 'This assertion runs only against the ready API scenario.')
     const consoleErrors: string[] = []
     const failedRequests: string[] = []
@@ -42,6 +44,7 @@ for (const route of routes) {
     await expect(page.getByText(route.available)).toBeVisible()
 
     const accessibility = await new AxeBuilder({ page }).analyze()
+    await reportNonBlockingAxeViolations(testInfo, accessibility.violations)
     const blockingViolations = accessibility.violations.filter(
       (violation) => violation.impact === 'serious' || violation.impact === 'critical',
     )

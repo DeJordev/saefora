@@ -63,9 +63,13 @@ async function stopOwnedProcess(apiProcess) {
   await exited
 }
 
-async function waitForReadiness({ name, origin, expectedStatus, apiProcess, timeoutMs }) {
+async function waitForReadiness({ name, origin, expectedStatus, apiProcess, startupError, timeoutMs }) {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
+    const processStartError = startupError()
+    if (processStartError) {
+      throw new Error(`API process for ${name} could not start.`, { cause: processStartError })
+    }
     if (apiProcess.exitCode !== null || apiProcess.signalCode) {
       throw new Error(`API process for ${name} ${describeProcessExit(apiProcess)} before readiness.`)
     }
@@ -109,6 +113,10 @@ export async function startManagedScenario({
     },
     stdio: 'ignore',
   })
+  let startupError
+  apiProcess.once('error', (error) => {
+    startupError = error
+  })
 
   let staticProxy
   try {
@@ -117,6 +125,7 @@ export async function startManagedScenario({
       origin: apiOrigin,
       expectedStatus,
       apiProcess,
+      startupError: () => startupError,
       timeoutMs: readinessTimeoutMs,
     })
     staticProxy = await startStaticProxyServer({ staticDirectory, apiOrigin })

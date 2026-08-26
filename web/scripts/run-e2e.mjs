@@ -107,10 +107,11 @@ export async function runE2E({
   playwrightArguments = process.argv.slice(2),
 } = {}) {
   const resolvedStaticDirectory = resolve(staticDirectory)
+  const staticIndexPath = resolve(resolvedStaticDirectory, 'index.html')
   try {
-    await access(resolvedStaticDirectory)
+    await access(staticIndexPath)
   } catch {
-    throw new Error(`Static output is missing: ${resolvedStaticDirectory}. Run npm run build first.`)
+    throw new Error(`Static output is missing: ${staticIndexPath}. Run npm run build first.`)
   }
   if (!databaseURL?.trim()) {
     throw new Error('DATABASE_URL is required. Run make dev-db && make migrate, then set DATABASE_URL before test:e2e.')
