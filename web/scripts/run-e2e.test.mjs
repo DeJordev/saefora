@@ -1,11 +1,22 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 
+import { startManagedScenario } from './e2e-harness.mjs'
 import { runE2E, runPlaywrightScenario, verifyProxiedScenario } from './run-e2e.mjs'
+
+const fakeAPIProgram = new URL('./fixtures/fake-api.mjs', import.meta.url)
+
+function fakeAPI(status, environment = {}) {
+  return {
+    command: process.execPath,
+    arguments: [fakeAPIProgram.pathname],
+    environment: { FAKE_API_STATUS: String(status), ...environment },
+  }
+}
 
 async function startScenarioServer() {
   const server = createServer((request, response) => {
@@ -90,6 +101,27 @@ test('runs Playwright separately against the ready and unavailable origins', asy
   assert.deepEqual(stopped, ['ready', 'unavailable'])
 })
 
+test('uses the documented development database when no DATABASE_URL is exported', async (t) => {
+  const started = []
+  const staticDirectory = await createStaticArtifact()
+  t.after(() => rm(staticDirectory, { recursive: true, force: true }))
+
+  await runE2E({
+    staticDirectory,
+    databaseURL: undefined,
+    verifyBrowser: async () => {},
+    buildAPI: async () => {},
+    startScenario: async ({ name, databaseURL: scenarioDatabaseURL }) => {
+      started.push({ name, databaseURL: scenarioDatabaseURL })
+      return { origin: 'http://127.0.0.1:41234', stop: async () => {} }
+    },
+    verifyScenario: async () => {},
+    runPlaywright: async () => {},
+  })
+
+  assert.equal(started[0].databaseURL, 'postgres://saefora:development-only@127.0.0.1:55432/saefora?sslmode=disable')
+})
+
 test('checks Chromium before building or starting an E2E scenario', async (t) => {
   const staticDirectory = await createStaticArtifact()
   t.after(() => rm(staticDirectory, { recursive: true, force: true }))
@@ -131,6 +163,39 @@ test('stops the ready scenario when its Playwright assertion fails', async (t) =
   )
 
   assert.deepEqual(stopped, ['ready'])
+})
+
+test('cleans up the real static proxy and API process after a Playwright failure', async (t) => {
+  const staticDirectory = await createStaticArtifact()
+  const pidFile = join(staticDirectory, 'api.pid')
+  let origin
+  t.after(() => rm(staticDirectory, { recursive: true, force: true }))
+  await mkdir(join(staticDirectory, 'es'))
+  await writeFile(join(staticDirectory, 'es/index.html'), '<h1>Spanish route</h1>')
+
+  await assert.rejects(
+    runE2E({
+      staticDirectory,
+      databaseURL: 'postgres://saefora:development-only@127.0.0.1:5432/saefora?sslmode=disable',
+      verifyBrowser: async () => {},
+      buildAPI: async () => {},
+      startScenario: async (options) =>
+        startManagedScenario({
+          ...options,
+          api: fakeAPI(200, { FAKE_PID_FILE: pidFile }),
+        }),
+      runPlaywright: async ({ origin: scenarioOrigin }) => {
+        origin = scenarioOrigin
+        throw new Error('browser assertion failed')
+      },
+    }),
+    /browser assertion failed/,
+  )
+
+  assert.ok(origin)
+  await assert.rejects(fetch(origin))
+  const pid = Number(await readFile(pidFile, 'utf8'))
+  assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' })
 })
 
 test('fails before building or starting a process when static output is absent', async (t) => {

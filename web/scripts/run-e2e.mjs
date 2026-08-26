@@ -15,6 +15,7 @@ const scriptDirectory = dirname(fileURLToPath(import.meta.url))
 const repositoryDirectory = resolve(scriptDirectory, '../..')
 const defaultStaticDirectory = resolve(repositoryDirectory, 'web/.output/public')
 const playwrightCLI = resolve(repositoryDirectory, 'web/node_modules/@playwright/test/cli.js')
+const defaultDevelopmentDatabaseURL = 'postgres://saefora:development-only@127.0.0.1:55432/saefora?sslmode=disable'
 const readinessTimeoutMs = 10_000
 
 async function reserveUnavailableDatabaseURL() {
@@ -94,11 +95,11 @@ async function runScenario({ name, databaseURL, expectedStatus, staticDirectory,
 
 /**
  * Runs the managed ready and unavailable API scenarios against the static
- * artifact. Browser assertions are added by the dependent browser tasks.
+ * artifact, including browser assertions for each managed scenario.
  */
 export async function runE2E({
   staticDirectory = defaultStaticDirectory,
-  databaseURL = process.env.DATABASE_URL,
+  databaseURL = process.env.DATABASE_URL ?? defaultDevelopmentDatabaseURL,
   buildAPI: build = buildAPI,
   startScenario = startManagedScenario,
   verifyScenario = verifyProxiedScenario,
