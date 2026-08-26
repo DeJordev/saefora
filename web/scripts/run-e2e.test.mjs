@@ -114,6 +114,7 @@ test('runs Playwright separately against the ready and unavailable origins', asy
   await runE2E({
     staticDirectory,
     databaseURL: 'postgres://saefora:development-only@127.0.0.1:5432/saefora?sslmode=disable',
+    verifyBrowser: async () => {},
     buildAPI: async () => {},
     startScenario: async ({ name }) => {
       started.push(name)
@@ -179,6 +180,7 @@ test('stops the ready scenario when its Playwright assertion fails', async (t) =
     runE2E({
       staticDirectory,
       databaseURL: 'postgres://saefora:development-only@127.0.0.1:5432/saefora?sslmode=disable',
+      verifyBrowser: async () => {},
       buildAPI: async () => {},
       startScenario: async ({ name }) => ({
         origin: 'http://127.0.0.1:41234',
