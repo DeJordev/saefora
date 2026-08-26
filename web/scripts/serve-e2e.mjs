@@ -4,6 +4,9 @@ import { extname, resolve } from 'node:path'
 import { Readable } from 'node:stream'
 
 const loopbackHosts = new Set(['127.0.0.1', '::1', '[::1]', 'localhost'])
+// `fetch` decodes a compressed response before this server forwards it, so the
+// upstream encoding and length no longer describe the body being sent on.
+const unforwardableResponseHeaders = new Set(['connection', 'content-encoding', 'content-length', 'keep-alive', 'transfer-encoding'])
 const contentTypes = {
   '.css': 'text/css; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
@@ -95,7 +98,10 @@ async function proxyAPI(apiOrigin, request, response) {
 
   try {
     const proxied = await fetch(`${apiOrigin}${request.url}`, options)
-    response.writeHead(proxied.status, Object.fromEntries(proxied.headers))
+    const forwarded = Object.fromEntries(
+      [...proxied.headers].filter(([name]) => !unforwardableResponseHeaders.has(name)),
+    )
+    response.writeHead(proxied.status, forwarded)
     if (proxied.body) {
       Readable.fromWeb(proxied.body).pipe(response)
       return

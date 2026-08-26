@@ -4,6 +4,7 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
+import { gzipSync } from 'node:zlib'
 
 import { startStaticProxyServer } from './serve-e2e.mjs'
 
@@ -120,4 +121,32 @@ test('rejects a static file whose type is not mapped instead of mislabelling it'
   assert.equal(diagnostics.mock.callCount(), 1)
   assert.match(diagnostics.mock.calls[0].arguments[0], /logo\.svg/)
   assert.match(diagnostics.mock.calls[0].arguments[0], /serve-e2e\.mjs/)
+})
+
+test('drops entity headers that no longer describe a proxied response body', async (t) => {
+  const staticDirectory = await createStaticArtifact()
+  const compressedBody = gzipSync(JSON.stringify({ status: 'unavailable' }))
+  const api = createServer((request, response) => {
+    response.writeHead(503, {
+      'content-type': 'application/json',
+      'content-encoding': 'gzip',
+      'content-length': String(compressedBody.length),
+    })
+    response.end(compressedBody)
+  })
+  await listen(api)
+  const address = api.address()
+  assert.ok(address && typeof address !== 'string')
+  const proxy = await startStaticProxyServer({ staticDirectory, apiOrigin: `http://127.0.0.1:${address.port}` })
+  t.after(async () => {
+    await proxy.close()
+    await close(api)
+    await rm(staticDirectory, { recursive: true, force: true })
+  })
+
+  const proxied = await fetch(`${proxy.origin}/api/v1/health/ready`)
+
+  assert.equal(proxied.status, 503)
+  assert.equal(proxied.headers.get('content-encoding'), null)
+  assert.deepEqual(await proxied.json(), { status: 'unavailable' })
 })
