@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { reportNonBlockingAxeViolations } from './accessibility'
+import { evaluateAxeViolations, reportNonBlockingAxeViolations } from './accessibility'
 
 describe('reportNonBlockingAxeViolations', () => {
   it('attaches lower-severity Axe findings without including blocking findings', async () => {
@@ -26,5 +26,22 @@ describe('reportNonBlockingAxeViolations', () => {
     await reportNonBlockingAxeViolations({ attach }, [{ id: 'document-title', impact: 'critical', help: 'Title missing' }])
 
     expect(attach).not.toHaveBeenCalled()
+  })
+})
+
+describe('evaluateAxeViolations', () => {
+  it('reports non-blocking findings and returns only blocking violations', async () => {
+    const attach = vi.fn().mockResolvedValue(undefined)
+    const violations = [
+      { id: 'color-contrast', impact: 'moderate', help: 'Contrast needs attention' },
+      { id: 'landmark-one-main', impact: 'serious', help: 'Main landmark is missing' },
+      { id: 'document-title', impact: 'critical', help: 'Title missing' },
+    ]
+
+    await expect(evaluateAxeViolations({ attach }, violations)).resolves.toEqual([
+      { id: 'landmark-one-main', impact: 'serious', help: 'Main landmark is missing' },
+      { id: 'document-title', impact: 'critical', help: 'Title missing' },
+    ])
+    expect(attach).toHaveBeenCalledTimes(1)
   })
 })

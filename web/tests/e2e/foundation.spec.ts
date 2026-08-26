@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
-import { reportNonBlockingAxeViolations } from './accessibility'
+import { evaluateAxeViolations } from './accessibility'
 
 const routes = [
   {
@@ -44,16 +44,13 @@ for (const route of routes) {
     await expect(page.getByText(route.available)).toBeVisible()
 
     const accessibility = await new AxeBuilder({ page }).analyze()
-    await reportNonBlockingAxeViolations(testInfo, accessibility.violations)
-    const blockingViolations = accessibility.violations.filter(
-      (violation) => violation.impact === 'serious' || violation.impact === 'critical',
-    )
+    const blockingViolations = await evaluateAxeViolations(testInfo, accessibility.violations)
     expect(blockingViolations).toEqual([])
     expect(consoleErrors).toEqual([])
     expect(failedRequests).toEqual([])
   })
 
-  test(`unavailable: ${route.path} renders localized safe feedback without diagnostics`, async ({ page }) => {
+  test(`unavailable: ${route.path} renders localized safe feedback without diagnostics`, async ({ page }, testInfo) => {
     test.skip(scenario !== 'unavailable', 'This assertion runs only against the unavailable API scenario.')
     const consoleErrors: string[] = []
     const failedRequests: string[] = []
@@ -76,6 +73,9 @@ for (const route of routes) {
     await expect(page.getByText(route.presentation)).toBeVisible()
     await expect(page.getByText(route.unavailable)).toBeVisible()
     await expect(page.getByText(route.available)).not.toBeVisible()
+    const accessibility = await new AxeBuilder({ page }).analyze()
+    const blockingViolations = await evaluateAxeViolations(testInfo, accessibility.violations)
+    expect(blockingViolations).toEqual([])
     expect(consoleErrors).toEqual([
       'Failed to load resource: the server responded with a status of 503 (Service Unavailable)',
     ])
