@@ -1,7 +1,8 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
-import { evaluateAxeViolations } from './accessibility'
+import { evaluateAxeViolations } from '../support/accessibility'
+import { resolveScenario } from '../support/scenario'
 
 const routes = [
   {
@@ -20,11 +21,11 @@ const routes = [
   },
 ]
 
-const scenario = process.env.E2E_SCENARIO ?? 'ready'
+const scenario = resolveScenario(process.env.E2E_SCENARIO)
 
 for (const route of routes) {
   test(`ready: ${route.path} renders its localized available shell accessibly`, async ({ page }, testInfo) => {
-    test.skip(scenario !== 'ready', 'This assertion runs only against the ready API scenario.')
+    test.skip(scenario !== 'ready', 'This assertion belongs to the ready scenario; the runner asserts it in that pass.')
     const consoleErrors: string[] = []
     const failedRequests: string[] = []
     page.on('console', (message) => {
@@ -51,7 +52,7 @@ for (const route of routes) {
   })
 
   test(`unavailable: ${route.path} renders localized safe feedback without diagnostics`, async ({ page }, testInfo) => {
-    test.skip(scenario !== 'unavailable', 'This assertion runs only against the unavailable API scenario.')
+    test.skip(scenario !== 'unavailable', 'This assertion belongs to the unavailable scenario; the runner asserts it in that pass.')
     const consoleErrors: string[] = []
     const failedRequests: string[] = []
     const unsuccessfulResponses: string[] = []

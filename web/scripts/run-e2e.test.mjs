@@ -1,14 +1,19 @@
+import { execFile } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import test from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
 
 import { startManagedScenario } from './e2e-harness.mjs'
 import { runE2E, runPlaywrightScenario, verifyProxiedScenario } from './run-e2e.mjs'
 
+const executeFile = promisify(execFile)
 const fakeAPIProgram = new URL('./fixtures/fake-api.mjs', import.meta.url)
+const webDirectory = resolve(fileURLToPath(new URL('..', import.meta.url)))
 
 function fakeAPI(status, environment = {}) {
   return {
@@ -67,7 +72,7 @@ test('runs the browser suite against the managed ready origin', async () => {
     execute: async (command, commandArguments, options) => {
       assert.equal(command, process.execPath)
       assert.deepEqual(commandArguments.slice(1), ['test', ...arguments_])
-      assert.equal(options.cwd, process.cwd())
+      assert.equal(options.cwd, webDirectory)
       assert.equal(options.env.E2E_BASE_URL, origin)
       assert.equal(options.env.E2E_SCENARIO, 'ready')
     },
@@ -238,5 +243,36 @@ test('requires the documented prepared database before building an API process',
       buildAPI: async () => assert.fail('the API must not build without the database prerequisite'),
     }),
     /DATABASE_URL is required\. Run make dev-db && make migrate/,
+  )
+})
+
+test('rejects an unrecognized scenario instead of skipping every browser assertion', async () => {
+  const playwrightCLI = new URL('../node_modules/@playwright/test/cli.js', import.meta.url).pathname
+
+  await assert.rejects(
+    executeFile(process.execPath, [playwrightCLI, 'test'], {
+      cwd: webDirectory,
+      env: { ...process.env, E2E_SCENARIO: 'redy', E2E_BASE_URL: 'http://127.0.0.1:41234' },
+    }),
+    (error) => {
+      assert.match(error.stderr, /E2E_SCENARIO must be one of: ready, unavailable/)
+      return true
+    },
+  )
+})
+
+test('rejects a browser run that was given no managed origin', async () => {
+  const playwrightCLI = new URL('../node_modules/@playwright/test/cli.js', import.meta.url).pathname
+  const { E2E_BASE_URL: _unset, ...environmentWithoutOrigin } = process.env
+
+  await assert.rejects(
+    executeFile(process.execPath, [playwrightCLI, 'test'], {
+      cwd: webDirectory,
+      env: { ...environmentWithoutOrigin, E2E_SCENARIO: 'ready' },
+    }),
+    (error) => {
+      assert.match(error.stderr, /E2E_BASE_URL must name the managed loopback origin/)
+      return true
+    },
   )
 })
