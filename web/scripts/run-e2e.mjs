@@ -17,6 +17,22 @@ const defaultStaticDirectory = resolve(repositoryDirectory, 'web/.output/public'
 const playwrightCLI = resolve(repositoryDirectory, 'web/node_modules/@playwright/test/cli.js')
 const defaultDevelopmentDatabaseURL = 'postgres://saefora:development-only@127.0.0.1:55432/saefora?sslmode=disable'
 const readinessTimeoutMs = 10_000
+const loopbackDatabaseHosts = new Set(['127.0.0.1', '::1', '[::1]', 'localhost'])
+
+function validateDevelopmentDatabaseURL(databaseURL) {
+  let target
+  try {
+    target = new URL(databaseURL)
+  } catch {
+    throw new Error('DATABASE_URL must be a valid PostgreSQL URL for the prepared development database.')
+  }
+  if (target.protocol !== 'postgres:' && target.protocol !== 'postgresql:') {
+    throw new Error('DATABASE_URL must be a valid PostgreSQL URL for the prepared development database.')
+  }
+  if (!loopbackDatabaseHosts.has(target.hostname)) {
+    throw new Error('DATABASE_URL must use a loopback host for the prepared development database.')
+  }
+}
 
 async function reserveUnavailableDatabaseURL() {
   const listener = createServer()
@@ -93,6 +109,22 @@ async function runScenario({ name, databaseURL, expectedStatus, staticDirectory,
   }
 }
 
+async function preflightE2E({ staticDirectory, databaseURL, verifyBrowser }) {
+  const resolvedStaticDirectory = resolve(staticDirectory)
+  const staticIndexPath = resolve(resolvedStaticDirectory, 'index.html')
+  try {
+    await access(staticIndexPath)
+  } catch {
+    throw new Error(`Static output is missing: ${staticIndexPath}. Run npm run build first.`)
+  }
+  if (!databaseURL?.trim()) {
+    throw new Error('DATABASE_URL is required. Run make dev-db && make migrate, then set DATABASE_URL before test:e2e.')
+  }
+  validateDevelopmentDatabaseURL(databaseURL)
+  await verifyBrowser()
+  return resolvedStaticDirectory
+}
+
 /**
  * Runs the managed ready and unavailable API scenarios against the static
  * artifact, including browser assertions for each managed scenario.
@@ -107,18 +139,7 @@ export async function runE2E({
   verifyBrowser = verifyChromium,
   playwrightArguments = process.argv.slice(2),
 } = {}) {
-  const resolvedStaticDirectory = resolve(staticDirectory)
-  const staticIndexPath = resolve(resolvedStaticDirectory, 'index.html')
-  try {
-    await access(staticIndexPath)
-  } catch {
-    throw new Error(`Static output is missing: ${staticIndexPath}. Run npm run build first.`)
-  }
-  if (!databaseURL?.trim()) {
-    throw new Error('DATABASE_URL is required. Run make dev-db && make migrate, then set DATABASE_URL before test:e2e.')
-  }
-  await verifyBrowser()
-
+  const resolvedStaticDirectory = await preflightE2E({ staticDirectory, databaseURL, verifyBrowser })
   const temporaryDirectory = await mkdtemp(resolve(tmpdir(), 'saefora-e2e-api-'))
   const api = {
     command: resolve(temporaryDirectory, 'saefora-api'),
@@ -127,30 +148,22 @@ export async function runE2E({
   }
   try {
     await build(api.command)
-    await runScenario({
-      name: 'ready',
-      databaseURL,
-      expectedStatus: 200,
-      staticDirectory: resolvedStaticDirectory,
-      api,
-      startScenario,
-      verifyScenario: async ({ origin, expectedStatus }) => {
-        await verifyScenario({ origin, expectedStatus })
-        await runPlaywright({ origin, scenario: 'ready', playwrightArguments })
-      },
-    })
-    await runScenario({
-      name: 'unavailable',
-      databaseURL: await reserveUnavailableDatabaseURL(),
-      expectedStatus: 503,
-      staticDirectory: resolvedStaticDirectory,
-      api,
-      startScenario,
-      verifyScenario: async ({ origin, expectedStatus }) => {
-        await verifyScenario({ origin, expectedStatus })
-        await runPlaywright({ origin, scenario: 'unavailable', playwrightArguments })
-      },
-    })
+    const scenarios = [
+      { name: 'ready', databaseURL, expectedStatus: 200 },
+      { name: 'unavailable', databaseURL: await reserveUnavailableDatabaseURL(), expectedStatus: 503 },
+    ]
+    for (const scenario of scenarios) {
+      await runScenario({
+        ...scenario,
+        staticDirectory: resolvedStaticDirectory,
+        api,
+        startScenario,
+        verifyScenario: async ({ origin, expectedStatus }) => {
+          await verifyScenario({ origin, expectedStatus })
+          await runPlaywright({ origin, scenario: scenario.name, playwrightArguments })
+        },
+      })
+    }
   } finally {
     await rm(temporaryDirectory, { recursive: true, force: true })
   }

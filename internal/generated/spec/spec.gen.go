@@ -20,17 +20,17 @@ import (
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"zFZNT+Q6EPwrVr93DJPhoXfJDaH9QFqtEOyeEIfG6ZkYeWxvu5PVaJT/vuoEmACBC4O0t8ixy9VV3ZXs",
-	"wMZNioGCZKh20BDWxMPj93glkekMbUNnMQhHr8s1ZcsuiYsBKrhg6vSscUGIN1Q7ZEfZrDhuTJbILqxN",
-	"TMSoB9CbLCi0gAKYfrWOqYZKuKUCsm1og3oDhXYD1TWEeKQIBDcFyDYRVJBFAaHvewXIKYZMA9lzvT6g",
-	"/8QcWRdsDEJB9BFT8s4OBMq7rLR3k9v+ZVpBBf+UeyHK8W0uB7SvhF6a8c6nxZ+GsWytS+9jtGIimwZD",
-	"7YnNCp1vmUy0tmWmWsueCDwoezSRdo7K/f5yzo1+4HRPVgGmfLXwunaj7BesHohTsVboMxWQJks7UFva",
-	"PFWfBiVnpJ9ad/1wcL8v3t6RFegL+OY6OhAZ7zp6F5dLwnp7IDKsWO9i8zNgh87jrT+UQO0e8R3MdKML",
-	"qzgz5+2td9ZMRmnf8avI5grJfI6MxnqnfautLk68oj++O704hwI64jyCLhfHi6XqERMFTA4qOFksFydQ",
-	"QEJphgJLTK7sjnUOvDTl0AjVDtY0jPZjspzXUMEXEu25QDnDs3z4b7k8WCpM+nomFH40pIWaxNFSzsZl",
-	"w20ILqw/YPwL+H8sbO7sowDl03QcQqPdbJC3UMElpchifjckDbGRV+mro7jO2kCjGXCjSM8MGofjDYd0",
-	"Et1HWzQd9zc80uJ0p5FoMnFHRseE8ti/f4VXeurkYLq8DJ65z5p5CAtTU6JQU7Bb1WoSMh/0KXutK18S",
-	"0p8MZDL72JtrT8VUX5Xl9Q5a9lBBCf1N/ycAAP//",
+	"zFZNT9wwEP0r1rTHsAlFveSGUD+QqgpBe0IcjDO7MXJsdzxJtYry36tJYDdA4MIi9RY5njdv3puZpAcT",
+	"mhg8ek5Q9lCjrpDGx5/higPhmTY1ngXPFJwcV5gM2cg2eCjhgrCTWGU9IzVYWU0Wk1pTaFTiQNZvVIhI",
+	"WgK0U4k14woyIPzTWsIKSqYWM0imxkZLBvRtA+U1+HAkCAg3GfA2IpSQWABhGAYBSDH4hCPZc0nvtftC",
+	"FEgOTPCMnuVRx+isGQnkd0lo97NsHwnXUMKHfC9EPr1N+Yj2HbXjesr5uPhTP5UtdUk+0oZVIFVrXzkk",
+	"tdbWtYQqGNMSYSVlzwQelT2aSbtE5f5+vuTGMHK6JysAc75SeFXZSfYLEg/Yilhr7RJmEGdHPYgtbZqr",
+	"j6OSC9LPrbt+CNzfC7d3aBiGDH7YDg9ExtkO38TlEnW1PRAZEqw3sfntdaet07fuUAK1e8Q3MJOL1q/D",
+	"wpy3t84aNRulfcevA6krjeprIK2Ms9K30ups2Qn67t3pxTlk0CGlCbRYHa8K0SNE9DpaKOFkVaxOIIOo",
+	"uR4LzHW0eXcsc+C4zsdGKHvY4Djau81yXkEJ35Cl5zymBE/2w6eiONhWmPX1wlL4VaMUqiIFgykpmxS1",
+	"3lu/eYfxz+BzUbwUuxMgf7wdJSy1TaNpCyVcYgzE6m+NXCMpfpG+OKo3SRpoMgNuBOmJQdNwvOKQTKJ9",
+	"b4vm4/6KR1Kc3FQcVELqUMmYYJr697/wSqJODqbL88Wz9FlTD8tCVRjRV+jNVrSaLZl3+pS91JXPCclP",
+	"hiZUO0aL7SmY4quwvO6hJQcl5DDcDP8GAA==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

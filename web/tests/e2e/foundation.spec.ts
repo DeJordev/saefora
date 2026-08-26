@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 
 import { evaluateAxeViolations } from '../support/accessibility'
 import { type BrowserConsoleError, unexpectedConsoleErrors } from '../support/console'
+import { type BrowserHTTPResponse, unexpectedHTTPResponses } from '../support/network'
 import { resolveScenario } from '../support/scenario'
 
 const routes = [
@@ -30,12 +31,18 @@ for (const route of routes) {
     test.skip(scenario !== 'ready', 'This assertion belongs to the ready scenario; the runner asserts it in that pass.')
     const consoleErrors: BrowserConsoleError[] = []
     const failedRequests: string[] = []
+    const unsuccessfulResponses: BrowserHTTPResponse[] = []
     page.on('console', (message) => {
       if (message.type() === 'error') {
         consoleErrors.push({ text: message.text(), url: message.location().url })
       }
     })
     page.on('requestfailed', (request) => failedRequests.push(request.url()))
+    page.on('response', (response) => {
+      if (response.status() >= 400) {
+        unsuccessfulResponses.push({ status: response.status(), url: response.url() })
+      }
+    })
 
     await page.goto(route.path)
 
@@ -51,13 +58,14 @@ for (const route of routes) {
     expect(blockingViolations).toEqual([])
     expect(unexpectedConsoleErrors(consoleErrors)).toEqual([])
     expect(failedRequests).toEqual([])
+    expect(unexpectedHTTPResponses(unsuccessfulResponses)).toEqual([])
   })
 
   test(`unavailable: ${route.path} renders localized safe feedback without diagnostics`, async ({ page }, testInfo) => {
     test.skip(scenario !== 'unavailable', 'This assertion belongs to the unavailable scenario; the runner asserts it in that pass.')
     const consoleErrors: BrowserConsoleError[] = []
     const failedRequests: string[] = []
-    const unsuccessfulResponses: string[] = []
+    const unsuccessfulResponses: BrowserHTTPResponse[] = []
     page.on('console', (message) => {
       if (message.type() === 'error') {
         consoleErrors.push({ text: message.text(), url: message.location().url })
@@ -66,7 +74,7 @@ for (const route of routes) {
     page.on('requestfailed', (request) => failedRequests.push(request.url()))
     page.on('response', (response) => {
       if (response.status() >= 400) {
-        unsuccessfulResponses.push(`${response.status()} ${response.url()}`)
+        unsuccessfulResponses.push({ status: response.status(), url: response.url() })
       }
     })
 
@@ -81,9 +89,11 @@ for (const route of routes) {
     // The readiness `503` is contractual in this scenario, so it is tolerated by
     // the resource it came from and still proven exactly by the response below.
     const readinessURL = new URL(readinessPath, page.url()).toString()
+    const contractualReadinessResponse = { status: 503, url: readinessURL }
     expect(blockingViolations).toEqual([])
     expect(unexpectedConsoleErrors(consoleErrors, readinessURL)).toEqual([])
     expect(failedRequests).toEqual([])
-    expect(unsuccessfulResponses).toEqual([`503 ${readinessURL}`])
+    expect(unsuccessfulResponses).toEqual([contractualReadinessResponse])
+    expect(unexpectedHTTPResponses(unsuccessfulResponses, [contractualReadinessResponse])).toEqual([])
   })
 }
