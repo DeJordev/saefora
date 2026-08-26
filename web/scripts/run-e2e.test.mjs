@@ -61,6 +61,31 @@ test('verifies both static routes and readiness through the managed origin', asy
   await verifyProxiedScenario({ origin: scenario.origin, expectedStatus: 200 })
 })
 
+test('reports a static route the managed origin does not serve', async (t) => {
+  const server = createServer((request, response) => {
+    response.writeHead(request.url === '/' ? 200 : 404).end()
+  })
+  await new Promise((resolveListen) => server.listen(0, '127.0.0.1', resolveListen))
+  t.after(() => new Promise((resolveClose) => server.close(resolveClose)))
+  const address = server.address()
+  assert.ok(address && typeof address !== 'string')
+
+  await assert.rejects(
+    verifyProxiedScenario({ origin: `http://127.0.0.1:${address.port}`, expectedStatus: 200 }),
+    /HTTP 404 for \/es\//,
+  )
+})
+
+test('reports a readiness status that does not match the managed scenario', async (t) => {
+  const scenario = await startScenarioServer()
+  t.after(() => scenario.close())
+
+  await assert.rejects(
+    verifyProxiedScenario({ origin: scenario.origin, expectedStatus: 503 }),
+    /returned HTTP 200; expected HTTP 503/,
+  )
+})
+
 test('runs the browser suite against the managed ready origin', async () => {
   const origin = 'http://127.0.0.1:41234'
   const arguments_ = ['--grep', 'ready']

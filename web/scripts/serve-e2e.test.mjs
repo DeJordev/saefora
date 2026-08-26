@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -149,4 +149,67 @@ test('drops entity headers that no longer describe a proxied response body', asy
   assert.equal(proxied.status, 503)
   assert.equal(proxied.headers.get('content-encoding'), null)
   assert.deepEqual(await proxied.json(), { status: 'unavailable' })
+})
+
+test('answers a HEAD request with the file type and no body', async (t) => {
+  const staticDirectory = await createStaticArtifact()
+  const api = await startAPI()
+  const proxy = await startStaticProxyServer({ staticDirectory, apiOrigin: api.origin })
+  t.after(async () => {
+    await proxy.close()
+    await api.close()
+    await rm(staticDirectory, { recursive: true, force: true })
+  })
+
+  const response = await fetch(`${proxy.origin}/`, { method: 'HEAD' })
+
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('content-type'), 'text/html; charset=utf-8')
+  assert.equal(await response.text(), '')
+})
+
+test('refuses a method the static artifact cannot answer', async (t) => {
+  const staticDirectory = await createStaticArtifact()
+  const api = await startAPI()
+  const proxy = await startStaticProxyServer({ staticDirectory, apiOrigin: api.origin })
+  t.after(async () => {
+    await proxy.close()
+    await api.close()
+    await rm(staticDirectory, { recursive: true, force: true })
+  })
+
+  const response = await fetch(`${proxy.origin}/`, { method: 'POST' })
+
+  assert.equal(response.status, 404)
+})
+
+test('separates an unreadable path from a missing file', async (t) => {
+  const staticDirectory = await createStaticArtifact()
+  await mkdir(join(staticDirectory, 'es'))
+  const api = await startAPI()
+  const proxy = await startStaticProxyServer({ staticDirectory, apiOrigin: api.origin })
+  t.after(async () => {
+    await proxy.close()
+    await api.close()
+    await rm(staticDirectory, { recursive: true, force: true })
+  })
+
+  assert.equal((await fetch(`${proxy.origin}/es`)).status, 500)
+  assert.equal((await fetch(`${proxy.origin}/absent.html`)).status, 404)
+})
+
+test('reports an unreachable API target instead of failing silently', async (t) => {
+  const staticDirectory = await createStaticArtifact()
+  const api = await startAPI()
+  const proxy = await startStaticProxyServer({ staticDirectory, apiOrigin: api.origin })
+  t.after(async () => {
+    await proxy.close()
+    await rm(staticDirectory, { recursive: true, force: true })
+  })
+  await api.close()
+
+  const response = await fetch(`${proxy.origin}/api/v1/health/ready`)
+
+  assert.equal(response.status, 502)
+  assert.match(await response.text(), /Local API target could not be reached/)
 })

@@ -58,6 +58,10 @@ async function serveStaticFile(staticDirectory, request, response) {
   const requestPath = new URL(request.url, 'http://127.0.0.1').pathname
   const requestedFile = requestPath.endsWith('/') ? `${requestPath}index.html` : requestPath
   const filePath = resolve(staticDirectory, `.${requestedFile}`)
+  // Unreachable while the `URL` above resolves every `..` segment, including for
+  // a raw socket that never passes through a client. It is kept as the boundary
+  // that must hold if that normalization is ever replaced, and is the reason no
+  // test can exercise it.
   if (!filePath.startsWith(`${staticDirectory}/`)) {
     response.writeHead(404).end()
     return
