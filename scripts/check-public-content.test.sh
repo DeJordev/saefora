@@ -187,10 +187,12 @@ write_line "$repo" expression-then-leak.go 'values["%s"] = runtimeValue; values[
 	"$name" "$name" "$candidate"
 write_line "$repo" two-leaks.json '{"%s": "%s", "%s": "%s"}\n' \
 	"$name" "$candidate" "$name" "$candidate"
+write_line "$repo" single-quoted.yaml '{%s%s%s: %s%s%s}\n' \
+	"$sq" "$name" "$sq" "$sq" "$candidate" "$sq"
 run_scanner "$repo"
 expect_records 'a quoted binding that follows an allowlisted or non-literal one' \
 	allowed-then-leak.json:1 expression-then-leak.go:1 reference-then-leak.json:1 \
-	two-leaks.json:1
+	single-quoted.yaml:1 two-leaks.json:1
 
 # 21. An unquoted binding ends at whitespace or a statement separator, so a
 # trailing comment or a second allowlisted assignment on the line is not read

@@ -102,6 +102,13 @@ function allowed(value) {
 	    value == "$" name || value == "${" name "}"
 }
 
+# A value that opens with a quote is a literal string. The subscript form binds
+# an expression rather than a literal when it does not.
+function quoted_value(value,   first) {
+	first = substr(value, 1, 1)
+	return first == "\"" || first == "\047"
+}
+
 # Extracts the literal an assignment binds, ending a quoted value at the quote
 # that closes it and an unquoted one where the value really ends: a comment
 # marker preceded by whitespace, or a statement separator followed by it.
@@ -114,32 +121,33 @@ function allowed(value) {
 # while leaving anything glued to the value inside it.
 function literal(rest,   quote, closing) {
 	sub(/^[ \t]+/, "", rest)
-	quote = substr(rest, 1, 1)
-	if (quote == "\"" || quote == "\047") {
+	if (quoted_value(rest)) {
+		quote = substr(rest, 1, 1)
 		closing = index(substr(rest, 2), quote)
 		if (closing > 0)
 			return substr(rest, 1, closing + 1)
 		return rest
 	}
 	# A sentinel space lets one rule bound a terminator that ends the line.
+	# Trimming on the way out keeps it from reaching the caller.
 	rest = rest " "
 	sub(/([ \t]+#|;[ \t]).*$/, "", rest)
-	return rest
+	return trim(rest)
 }
 
-function assigns_credential(   pos, rest, quote) {
+function assigns_credential(   pos, rest) {
 	pos = 1
 	while (match(substr($0, pos), bare)) {
 		pos += RSTART - 1 + RLENGTH
-		if (!allowed(normalize(literal(substr($0, pos)))))
+		rest = substr($0, pos)
+		if (!allowed(normalize(literal(rest))))
 			return 1
 	}
 	pos = 1
 	while (match(substr($0, pos), quoted)) {
 		pos += RSTART - 1 + RLENGTH
 		rest = substr($0, pos)
-		quote = substr(rest, 1, 1)
-		if (quote != "\"" && quote != "\047")
+		if (!quoted_value(rest))
 			continue
 		if (!allowed(normalize(literal(rest))))
 			return 1
