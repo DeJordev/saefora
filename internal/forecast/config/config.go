@@ -13,8 +13,18 @@ import (
 // it is replacing.
 const redactedPlaceholder = "[REDACTED]"
 
-// APIKey is a MeteoSIX credential that redacts itself when formatted or
-// logged. Use Reveal at the single boundary that must transmit it.
+// redactedPlaceholderJSON is the JSON encoding of redactedPlaceholder. It is a
+// constant for the same reason: encoding can never format the credential it is
+// replacing.
+const redactedPlaceholderJSON = `"` + redactedPlaceholder + `"`
+
+// APIKey is a MeteoSIX credential that redacts itself when formatted, logged
+// or serialized. Use Reveal at the single boundary that must transmit it.
+//
+// Redaction covers the fmt verbs that consult a formatting method, both
+// standard slog handlers, and encoding/json. A verb that does not apply to a
+// string, such as %d, renders through fmt's error path, which consults no
+// method; go vet rejects those before they can run.
 type APIKey string
 
 // String returns a redacted placeholder so the credential cannot reach output
@@ -28,6 +38,11 @@ func (k APIKey) GoString() string { return redactedPlaceholder }
 // LogValue returns a redacted placeholder so the credential cannot reach
 // structured log records.
 func (k APIKey) LogValue() slog.Value { return slog.StringValue(redactedPlaceholder) }
+
+// MarshalJSON returns a redacted placeholder so the credential cannot reach
+// output through encoding/json, which consults no formatting method. It is
+// what redacts the credential inside a struct written by slog's JSON handler.
+func (k APIKey) MarshalJSON() ([]byte, error) { return []byte(redactedPlaceholderJSON), nil }
 
 // Reveal returns the credential in clear text. Every call site is a deliberate
 // disclosure and must be justified where it appears.

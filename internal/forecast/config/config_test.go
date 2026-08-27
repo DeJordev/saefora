@@ -2,8 +2,10 @@ package config
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"strings"
 	"testing"
@@ -28,6 +30,19 @@ var adversarialKeys = []struct {
 // verbsRenderingPlaceholder consult a formatting method and emit the
 // placeholder literally.
 var verbsRenderingPlaceholder = []string{"%v", "%s", "%q", "%+v", "%#v"}
+
+// logHandlers are the structured handlers a consumer may install. They render
+// an attribute that is not itself a LogValuer differently: the text handler
+// formats it with fmt, which consults String, while the JSON handler
+// serializes it with encoding/json, which consults no formatting method.
+// Redaction must not depend on which one is installed.
+var logHandlers = []struct {
+	name string
+	new  func(io.Writer) slog.Handler
+}{
+	{"text", func(w io.Writer) slog.Handler { return slog.NewTextHandler(w, nil) }},
+	{"json", func(w io.Writer) slog.Handler { return slog.NewJSONHandler(w, nil) }},
+}
 
 func TestAPIKeyNeverRevealsItselfWhenFormatted(t *testing.T) {
 	for _, adversarial := range adversarialKeys {
@@ -54,19 +69,23 @@ func TestAPIKeyNeverRevealsItselfWhenFormatted(t *testing.T) {
 }
 
 func TestAPIKeyNeverRevealsItselfWhenLogged(t *testing.T) {
-	for _, adversarial := range adversarialKeys {
-		t.Run(adversarial.name, func(t *testing.T) {
-			var buffer bytes.Buffer
-			logger := slog.New(slog.NewTextHandler(&buffer, nil))
+	for _, handler := range logHandlers {
+		t.Run(handler.name, func(t *testing.T) {
+			for _, adversarial := range adversarialKeys {
+				t.Run(adversarial.name, func(t *testing.T) {
+					var buffer bytes.Buffer
+					logger := slog.New(handler.new(&buffer))
 
-			logger.Info("configuration loaded", "api_key", APIKey(adversarial.value))
+					logger.Info("configuration loaded", "api_key", APIKey(adversarial.value))
 
-			record := buffer.String()
-			if strings.Contains(record, adversarial.value) {
-				t.Errorf("log record revealed the credential: %s", record)
-			}
-			if !strings.Contains(record, redactedPlaceholder) {
-				t.Errorf("log record did not contain %s, got: %s", redactedPlaceholder, record)
+					record := buffer.String()
+					if strings.Contains(record, adversarial.value) {
+						t.Errorf("log record revealed the credential: %s", record)
+					}
+					if !strings.Contains(record, redactedPlaceholder) {
+						t.Errorf("log record did not contain %s, got: %s", redactedPlaceholder, record)
+					}
+				})
 			}
 		})
 	}
@@ -323,22 +342,62 @@ func TestProviderNeverRevealsTheCredentialWhenFormatted(t *testing.T) {
 }
 
 func TestProviderNeverRevealsTheCredentialWhenLogged(t *testing.T) {
+	for _, handler := range logHandlers {
+		t.Run(handler.name, func(t *testing.T) {
+			for _, adversarial := range adversarialKeys {
+				t.Run(adversarial.name, func(t *testing.T) {
+					var buffer bytes.Buffer
+					logger := slog.New(handler.new(&buffer))
+
+					logger.Info("configuration loaded", "provider", Provider{
+						Database: Database{URL: "postgres://saefora@127.0.0.1:55432/saefora"},
+						APIKey:   APIKey(adversarial.value),
+					})
+
+					record := buffer.String()
+					if strings.Contains(record, adversarial.value) {
+						t.Errorf("log record revealed the credential: %s", record)
+					}
+					if !strings.Contains(record, redactedPlaceholder) {
+						t.Errorf("log record did not contain %s, got: %s", redactedPlaceholder, record)
+					}
+				})
+			}
+		})
+	}
+}
+
+// A structured handler that serializes with encoding/json reaches the
+// credential through neither String nor LogValue, so JSON encoding is proven
+// directly rather than inferred from the log record.
+func TestAPIKeyNeverRevealsItselfWhenEncodedAsJSON(t *testing.T) {
 	for _, adversarial := range adversarialKeys {
 		t.Run(adversarial.name, func(t *testing.T) {
-			var buffer bytes.Buffer
-			logger := slog.New(slog.NewTextHandler(&buffer, nil))
-
-			logger.Info("configuration loaded", "provider", Provider{
-				Database: Database{URL: "postgres://saefora@127.0.0.1:55432/saefora"},
-				APIKey:   APIKey(adversarial.value),
-			})
-
-			record := buffer.String()
-			if strings.Contains(record, adversarial.value) {
-				t.Errorf("log record revealed the credential: %s", record)
+			subjects := []struct {
+				name  string
+				value any
+			}{
+				{"credential", APIKey(adversarial.value)},
+				{"enclosing provider", Provider{
+					Database: Database{URL: "postgres://saefora@127.0.0.1:55432/saefora"},
+					APIKey:   APIKey(adversarial.value),
+				}},
 			}
-			if !strings.Contains(record, redactedPlaceholder) {
-				t.Errorf("log record did not contain %s, got: %s", redactedPlaceholder, record)
+
+			for _, subject := range subjects {
+				t.Run(subject.name, func(t *testing.T) {
+					encoded, err := json.Marshal(subject.value)
+
+					if err != nil {
+						t.Fatalf("expected no error, got %v", err)
+					}
+					if bytes.Contains(encoded, []byte(adversarial.value)) {
+						t.Errorf("JSON encoding revealed the credential: %s", encoded)
+					}
+					if !bytes.Contains(encoded, []byte(redactedPlaceholder)) {
+						t.Errorf("JSON encoding did not contain %s, got: %s", redactedPlaceholder, encoded)
+					}
+				})
 			}
 		})
 	}
