@@ -65,6 +65,10 @@ git grep -I -l -z --full-name -i -E -e "$name" -e "$hosts" -- :/ >"$work/candida
 # `quoted` covers JSON, YAML and source key/value syntax, where the name is a
 # quoted key. There an unquoted right-hand side is an expression rather than a
 # literal, so only a quoted value is classified.
+#
+# Either shape may bind more than once on one line, so classification walks
+# every match: an allowlisted or non-literal binding earlier on a line says
+# nothing about a later one.
 detect='
 function trim(value) {
 	sub(/^[ \t]+/, "", value)
@@ -87,18 +91,29 @@ function allowed(value) {
 	    value == "$" name || value == "${" name "}"
 }
 
-function assigns_credential(   rest, quote, closing) {
+# Extracts the quoted literal that begins rest, ending it at the quote that
+# closes it so a further assignment later on the line cannot be read as part of
+# this value.
+function literal(rest,   quote, closing) {
+	quote = substr(rest, 1, 1)
+	closing = index(substr(rest, 2), quote)
+	if (closing > 0)
+		return substr(rest, 1, closing + 1)
+	return rest
+}
+
+function assigns_credential(   pos, rest, quote) {
 	if (match($0, bare) && !allowed(normalize(substr($0, RSTART + RLENGTH))))
 		return 1
-	if (match($0, quoted)) {
-		rest = substr($0, RSTART + RLENGTH)
+	pos = 1
+	while (match(substr($0, pos), quoted)) {
+		pos += RSTART - 1 + RLENGTH
+		rest = substr($0, pos)
 		quote = substr(rest, 1, 1)
 		if (quote != "\"" && quote != "\047")
-			return 0
-		closing = index(substr(rest, 2), quote)
-		if (closing > 0)
-			rest = substr(rest, 1, closing + 1)
-		return !allowed(normalize(rest))
+			continue
+		if (!allowed(normalize(literal(rest))))
+			return 1
 	}
 	return 0
 }

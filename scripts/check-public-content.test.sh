@@ -156,6 +156,32 @@ expect_records 'authenticated provider URLs' \
 	encoded.sh:1 es-http.sh:1 es-https.sh:1 fragment.sh:1 gal-http.sh:1 \
 	gal-https.sh:1 mixed-case.sh:1 port.sh:1 repeated.sh:1
 
+# 19. An unquoted right-hand side stays an expression under a quoted key, in a
+# map literal as well as in the subscript form.
+repo="$(new_repo keyed-allowed)"
+write_line "$repo" settings.go 'values := map[string]string{"%s": sampleAPIKey}\nvalues["%s"] = runtimeValue\nvalues["%s"] = os.Getenv("%s")\n' \
+	"$name" "$name" "$name" "$name"
+write_line "$repo" plain.json '{"%s": "", "%s": "${%s}", "%s": "$%s"}\n' \
+	"$name" "$name" "$name" "$name" "$name"
+run_scanner "$repo"
+expect_clean 'quoted keys with allowlisted or non-literal values'
+
+# 20. A line is classified at every quoted binding it makes, so a violation is
+# still reported when an allowlisted or non-literal one precedes it, and a line
+# carrying several violations is reported exactly once.
+repo="$(new_repo keyed-rejected)"
+write_line "$repo" allowed-then-leak.json '{"%s": "", "%s": "%s"}\n' "$name" "$name" "$candidate"
+write_line "$repo" reference-then-leak.json '{"%s": "${%s}", "%s": "%s"}\n' \
+	"$name" "$name" "$name" "$candidate"
+write_line "$repo" expression-then-leak.go 'values["%s"] = runtimeValue; values["%s"] = "%s"\n' \
+	"$name" "$name" "$candidate"
+write_line "$repo" two-leaks.json '{"%s": "%s", "%s": "%s"}\n' \
+	"$name" "$candidate" "$name" "$candidate"
+run_scanner "$repo"
+expect_records 'a quoted binding that follows an allowlisted or non-literal one' \
+	allowed-then-leak.json:1 expression-then-leak.go:1 reference-then-leak.json:1 \
+	two-leaks.json:1
+
 # 5. Generated code, fixtures, documentation and lockfiles receive no exemption.
 repo="$(new_repo scope)"
 write_line "$repo" internal/generated/api.gen.go '%s=%s\n' "$name" "$candidate"
