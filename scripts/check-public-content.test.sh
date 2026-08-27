@@ -196,8 +196,8 @@ expect_records 'a quoted binding that follows an allowlisted or non-literal one'
 # trailing comment or a second allowlisted assignment on the line is not read
 # as part of the first value.
 repo="$(new_repo bare-allowed)"
-write_line "$repo" chained.sh '#!/bin/sh\nexport %s=$%s; export %s=${%s}\n' \
-	"$name" "$name" "$name" "$name"
+write_line "$repo" chained.sh '#!/bin/sh\nexport %s=$%s; export %s=${%s}\nexport %s=$%s;\n' \
+	"$name" "$name" "$name" "$name" "$name" "$name"
 write_line "$repo" commented.env '%s=%s # documented default\n%s="$%s" # exported below\n' \
 	"$name" "$placeholder" "$name" "$name"
 run_scanner "$repo"
@@ -208,8 +208,15 @@ expect_clean 'unquoted bindings followed by a comment or a second assignment'
 repo="$(new_repo bare-rejected)"
 write_line "$repo" after.sh 'export %s=$%s; export %s=%s\n' "$name" "$name" "$name" "$candidate"
 write_line "$repo" before.sh 'export %s=%s; export %s=$%s\n' "$name" "$candidate" "$name" "$name"
+# A terminator only ends a value where it really ends one: a comment marker
+# needs preceding whitespace and a separator needs following whitespace.
+# Otherwise the remainder is part of the value a dotenv parser would read.
+write_line "$repo" trailing.env '%s=%s %s\n' "$name" "$placeholder" "$candidate"
+write_line "$repo" glued.sh 'export %s=$%s;%s\n' "$name" "$name" "$candidate"
+write_line "$repo" glued-comment.env '%s=%s#%s\n' "$name" "$placeholder" "$candidate"
 run_scanner "$repo"
-expect_records 'an unquoted binding beside an allowlisted one' after.sh:1 before.sh:1
+expect_records 'an unquoted binding beside an allowlisted one' \
+	after.sh:1 before.sh:1 glued-comment.env:1 glued.sh:1 trailing.env:1
 
 # 5. Generated code, fixtures, documentation and lockfiles receive no exemption.
 repo="$(new_repo scope)"

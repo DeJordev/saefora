@@ -103,10 +103,15 @@ function allowed(value) {
 }
 
 # Extracts the literal an assignment binds, ending a quoted value at the quote
-# that closes it and an unquoted one at whitespace or a statement separator. No
-# allowlisted spelling contains either terminator, so bounding can only stop a
-# further assignment or a trailing comment from being read as part of this
-# value; it can never turn a longer candidate into an allowlisted one.
+# that closes it and an unquoted one where the value really ends: a comment
+# marker preceded by whitespace, or a statement separator followed by it.
+#
+# Both terminators are deliberately narrow. A dotenv parser reads an unquoted
+# value to the end of the line, so bounding on bare whitespace alone would let
+# an allowlisted spelling stand in front of a live credential and clear the
+# allowlist on its own. Requiring the surrounding whitespace keeps the two
+# documented shapes -- a commented default and a second assignment -- readable
+# while leaving anything glued to the value inside it.
 function literal(rest,   quote, closing) {
 	sub(/^[ \t]+/, "", rest)
 	quote = substr(rest, 1, 1)
@@ -116,7 +121,9 @@ function literal(rest,   quote, closing) {
 			return substr(rest, 1, closing + 1)
 		return rest
 	}
-	sub(/[ \t;].*$/, "", rest)
+	# A sentinel space lets one rule bound a terminator that ends the line.
+	rest = rest " "
+	sub(/([ \t]+#|;[ \t]).*$/, "", rest)
 	return rest
 }
 
