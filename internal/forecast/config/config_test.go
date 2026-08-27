@@ -37,8 +37,8 @@ var verbsRenderingPlaceholder = []string{"%v", "%s", "%q", "%+v", "%#v"}
 // serializes it with encoding/json, which consults no formatting method.
 // Redaction must not depend on which one is installed.
 var logHandlers = []struct {
-	name string
-	new  func(io.Writer) slog.Handler
+	name       string
+	newHandler func(io.Writer) slog.Handler
 }{
 	{"text", func(w io.Writer) slog.Handler { return slog.NewTextHandler(w, nil) }},
 	{"json", func(w io.Writer) slog.Handler { return slog.NewJSONHandler(w, nil) }},
@@ -74,7 +74,7 @@ func TestAPIKeyNeverRevealsItselfWhenLogged(t *testing.T) {
 			for _, adversarial := range adversarialKeys {
 				t.Run(adversarial.name, func(t *testing.T) {
 					var buffer bytes.Buffer
-					logger := slog.New(handler.new(&buffer))
+					logger := slog.New(handler.newHandler(&buffer))
 
 					logger.Info("configuration loaded", "api_key", APIKey(adversarial.value))
 
@@ -347,7 +347,7 @@ func TestProviderNeverRevealsTheCredentialWhenLogged(t *testing.T) {
 			for _, adversarial := range adversarialKeys {
 				t.Run(adversarial.name, func(t *testing.T) {
 					var buffer bytes.Buffer
-					logger := slog.New(handler.new(&buffer))
+					logger := slog.New(handler.newHandler(&buffer))
 
 					logger.Info("configuration loaded", "provider", Provider{
 						Database: Database{URL: "postgres://saefora@127.0.0.1:55432/saefora"},
