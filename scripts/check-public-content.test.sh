@@ -182,6 +182,25 @@ expect_records 'a quoted binding that follows an allowlisted or non-literal one'
 	allowed-then-leak.json:1 expression-then-leak.go:1 reference-then-leak.json:1 \
 	two-leaks.json:1
 
+# 21. An unquoted binding ends at whitespace or a statement separator, so a
+# trailing comment or a second allowlisted assignment on the line is not read
+# as part of the first value.
+repo="$(new_repo bare-allowed)"
+write_line "$repo" chained.sh '#!/bin/sh\nexport %s=$%s; export %s=${%s}\n' \
+	"$name" "$name" "$name" "$name"
+write_line "$repo" commented.env '%s=%s # documented default\n%s="$%s" # exported below\n' \
+	"$name" "$placeholder" "$name" "$name"
+run_scanner "$repo"
+expect_clean 'unquoted bindings followed by a comment or a second assignment'
+
+# 22. Every unquoted binding on a line is classified, so a violation is caught
+# whichever side of an allowlisted one it falls on.
+repo="$(new_repo bare-rejected)"
+write_line "$repo" after.sh 'export %s=$%s; export %s=%s\n' "$name" "$name" "$name" "$candidate"
+write_line "$repo" before.sh 'export %s=%s; export %s=$%s\n' "$name" "$candidate" "$name" "$name"
+run_scanner "$repo"
+expect_records 'an unquoted binding beside an allowlisted one' after.sh:1 before.sh:1
+
 # 5. Generated code, fixtures, documentation and lockfiles receive no exemption.
 repo="$(new_repo scope)"
 write_line "$repo" internal/generated/api.gen.go '%s=%s\n' "$name" "$candidate"

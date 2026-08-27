@@ -91,20 +91,31 @@ function allowed(value) {
 	    value == "$" name || value == "${" name "}"
 }
 
-# Extracts the quoted literal that begins rest, ending it at the quote that
-# closes it so a further assignment later on the line cannot be read as part of
-# this value.
+# Extracts the literal an assignment binds, ending a quoted value at the quote
+# that closes it and an unquoted one at whitespace or a statement separator. No
+# allowlisted spelling contains either terminator, so bounding can only stop a
+# further assignment or a trailing comment from being read as part of this
+# value; it can never turn a longer candidate into an allowlisted one.
 function literal(rest,   quote, closing) {
+	sub(/^[ \t]+/, "", rest)
 	quote = substr(rest, 1, 1)
-	closing = index(substr(rest, 2), quote)
-	if (closing > 0)
-		return substr(rest, 1, closing + 1)
+	if (quote == "\"" || quote == "\047") {
+		closing = index(substr(rest, 2), quote)
+		if (closing > 0)
+			return substr(rest, 1, closing + 1)
+		return rest
+	}
+	sub(/[ \t;].*$/, "", rest)
 	return rest
 }
 
 function assigns_credential(   pos, rest, quote) {
-	if (match($0, bare) && !allowed(normalize(substr($0, RSTART + RLENGTH))))
-		return 1
+	pos = 1
+	while (match(substr($0, pos), bare)) {
+		pos += RSTART - 1 + RLENGTH
+		if (!allowed(normalize(literal(substr($0, pos)))))
+			return 1
+	}
 	pos = 1
 	while (match(substr($0, pos), quoted)) {
 		pos += RSTART - 1 + RLENGTH
