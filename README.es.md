@@ -2,11 +2,16 @@
 
 [Versión en gallego](README.md)
 
-Sae Fora ayuda a elegir momentos adecuados para realizar actividades al aire libre en Galicia mediante predicciones meteorológicas explicables y comparaciones con observaciones históricas.
+Sae Fora está preparando una base técnica para elegir momentos adecuados para
+actividades al aire libre en Galicia mediante predicciones meteorológicas
+explicables y comparaciones con observaciones históricas.
 
 ## Estado
 
-El proyecto se encuentra al inicio del desarrollo. Todavía no ofrece predicciones ni recomendaciones utilizables. La primera actividad será el senderismo; la escalada deportiva exterior está prevista como ampliación posterior al producto mínimo viable.
+Esta base todavía no ofrece predicciones ni recomendaciones utilizables. No
+incluye clientes de proveedores meteorológicos, rutas o estaciones, valoración
+de condiciones, cuentas, seguimiento ni envío de contenido por parte de las
+personas usuarias.
 
 ## Principios
 
@@ -16,14 +21,37 @@ El proyecto se encuentra al inicio del desarrollo. Todavía no ofrece prediccion
 - No garantizar el tiempo futuro ni la seguridad de una actividad.
 - Recoger y conservar únicamente los datos necesarios.
 
-## Tecnología prevista
+## Requisitos e inicio local
+
+Para desarrollar localmente necesitas Go 1.26.0, Node.js 24.19.0 con npm,
+Make, Git y un runtime de contenedores compatible con Compose.
+
+El recorrido verificado desde una copia limpia es:
+
+```sh
+make bootstrap
+make dev-db
+make migrate
+make test-integration
+make generate
+make generate
+make check
+```
+
+`make bootstrap` instala las herramientas, dependencias y el Chromium de
+prueba fijados, sin iniciar servicios. Consulta [cómo contribuir](docs/contributing.md)
+para el procedimiento de integración desde un volumen vacío y la descripción
+de toda la superficie de comandos.
+
+## Base técnica
 
 - Backend en Go sobre la biblioteca estándar `net/http`.
 - API REST definida primero con OpenAPI.
-- Cliente web en Nuxt, Vue y TypeScript, generado como sitio estático/PWA.
+- Cliente web en Nuxt, Vue y TypeScript, generado como sitio estático.
 - PostgreSQL con PostGIS.
 
-Los comandos de instalación y desarrollo se añadirán junto con la base ejecutable del proyecto. Consulta [cómo contribuir](docs/contributing.md) para conocer los límites actuales.
+La producción sirve la salida estática prerenderizada de Nuxt y no necesita un
+proceso de Node.js.
 
 ## Licencia
 
