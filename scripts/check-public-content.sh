@@ -53,6 +53,17 @@ git grep -I -l -z --full-name -i -E -e "$name" -e "$hosts" -- :/ >"$work/candida
 [ "$status" -le 1 ] || unusable
 [ -s "$work/candidates" ] || exit 0
 
+# Enumeration is NUL-delimited, but every diagnostic identifies one line, so a
+# tracked path that itself contains a line terminator has no representation in
+# that shape: it would split one violation into several records and could drive
+# arbitrary text into the gate's output. Such a path is an operational failure,
+# which stays non-zero and discloses nothing, rather than a record that cannot
+# be trusted. Comparing the NUL-delimited enumeration with its terminator-free
+# copy tests every path at once without naming any of them; the NUL delimiters
+# occur in both copies and so cannot affect the comparison.
+LC_ALL=C tr -d '\n\r' <"$work/candidates" >"$work/renderable" || unusable
+cmp -s "$work/candidates" "$work/renderable" || unusable
+
 # Two assignment shapes carry a literal value.
 #
 # `bare` covers the dotenv, shell and YAML forms, which bind the unquoted name.

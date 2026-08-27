@@ -88,6 +88,16 @@ expect_records() {
 	output_is_redacted || fail "$description: output disclosed the candidate"
 }
 
+# A path the diagnostic cannot render is an operational failure: non-zero, with
+# no record and no disclosure.
+expect_unusable() {
+	[ "$scan_status" -eq 2 ] || fail "$1: expected exit 2, got $scan_status"
+	[ ! -s "$work/stdout" ] || fail "$1: expected empty stdout"
+	! LC_ALL=C grep -F -q 'possible MeteoSIX credential' "$work/stderr" ||
+		fail "$1: emitted a diagnostic record"
+	output_is_redacted || fail "$1: output disclosed the candidate"
+}
+
 # 1. A clean repository is silent.
 repo="$(new_repo clean)"
 write_line "$repo" README.md 'Sae Fora forecast capability.\n'
@@ -239,6 +249,30 @@ track "$repo" a.env
 write_line "$repo" b.env '%s=%s and "%s": "%s"\n' "$name" "$candidate" "$name" "$candidate"
 run_scanner "$repo"
 expect_records 'deduplicated, numerically sorted records' a.env:2 a.env:10 b.env:1
+
+# 23-24. A tracked path carrying a line terminator cannot be rendered in the
+# line-oriented diagnostic, so it fails operationally instead of splitting into
+# records or injecting text into the gate's output.
+repo="$(new_repo newline-path)"
+newline_path="$(printf 'odd\nname.env')"
+printf '%s=%s\n' "$name" "$candidate" >"$repo/$newline_path"
+track "$repo" "$newline_path"
+run_scanner "$repo"
+expect_unusable 'a tracked path containing a newline'
+
+repo="$(new_repo return-path)"
+return_path="$(printf 'odd\rname.env')"
+printf '%s=%s\n' "$name" "$candidate" >"$repo/$return_path"
+track "$repo" "$return_path"
+run_scanner "$repo"
+expect_unusable 'a tracked path containing a carriage return'
+
+# 25. A colon is renderable, so such a path still produces one safe record.
+repo="$(new_repo colon-path)"
+printf '%s=%s\n' "$name" "$candidate" >"$repo/odd:name.env"
+track "$repo" 'odd:name.env'
+run_scanner "$repo"
+expect_records 'a tracked path containing a colon' odd:name.env:1
 
 # 18. An enumeration failure cannot be converted into a clean result.
 mkdir -p "$work/not-a-repository"
