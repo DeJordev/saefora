@@ -44,19 +44,27 @@ var logHandlers = []struct {
 	{"json", func(w io.Writer) slog.Handler { return slog.NewJSONHandler(w, nil) }},
 }
 
+// assertRedacted fails when rendered discloses credential, and when it does not
+// carry the placeholder in its place. Every redaction test asserts exactly that
+// pair, so it is named once here and each test carries only its own subject.
+func assertRedacted(t *testing.T, subject, rendered, credential string) {
+	t.Helper()
+
+	if strings.Contains(rendered, credential) {
+		t.Errorf("%s revealed the credential: %s", subject, rendered)
+	}
+	if !strings.Contains(rendered, redactedPlaceholder) {
+		t.Errorf("%s did not render %s, got: %s", subject, redactedPlaceholder, rendered)
+	}
+}
+
 func TestAPIKeyNeverRevealsItselfWhenFormatted(t *testing.T) {
 	for _, adversarial := range adversarialKeys {
 		t.Run(adversarial.name, func(t *testing.T) {
 			key := APIKey(adversarial.value)
 
 			for _, verb := range verbsRenderingPlaceholder {
-				rendered := fmt.Sprintf(verb, key)
-				if strings.Contains(rendered, adversarial.value) {
-					t.Errorf("verb %s revealed the credential: %s", verb, rendered)
-				}
-				if !strings.Contains(rendered, redactedPlaceholder) {
-					t.Errorf("verb %s did not render %s, got: %s", verb, redactedPlaceholder, rendered)
-				}
+				assertRedacted(t, "verb "+verb, fmt.Sprintf(verb, key), adversarial.value)
 			}
 
 			// %x hex-encodes the placeholder rather than emitting it literally,
@@ -78,13 +86,7 @@ func TestAPIKeyNeverRevealsItselfWhenLogged(t *testing.T) {
 
 					logger.Info("configuration loaded", "api_key", APIKey(adversarial.value))
 
-					record := buffer.String()
-					if strings.Contains(record, adversarial.value) {
-						t.Errorf("log record revealed the credential: %s", record)
-					}
-					if !strings.Contains(record, redactedPlaceholder) {
-						t.Errorf("log record did not contain %s, got: %s", redactedPlaceholder, record)
-					}
+					assertRedacted(t, "log record", buffer.String(), adversarial.value)
 				})
 			}
 		})
@@ -329,13 +331,7 @@ func TestProviderNeverRevealsTheCredentialWhenFormatted(t *testing.T) {
 			}
 
 			for _, verb := range verbsRenderingPlaceholder {
-				rendered := fmt.Sprintf(verb, provider)
-				if strings.Contains(rendered, adversarial.value) {
-					t.Errorf("verb %s revealed the credential: %s", verb, rendered)
-				}
-				if !strings.Contains(rendered, redactedPlaceholder) {
-					t.Errorf("verb %s did not render %s, got: %s", verb, redactedPlaceholder, rendered)
-				}
+				assertRedacted(t, "verb "+verb, fmt.Sprintf(verb, provider), adversarial.value)
 			}
 		})
 	}
@@ -354,13 +350,7 @@ func TestProviderNeverRevealsTheCredentialWhenLogged(t *testing.T) {
 						APIKey:   APIKey(adversarial.value),
 					})
 
-					record := buffer.String()
-					if strings.Contains(record, adversarial.value) {
-						t.Errorf("log record revealed the credential: %s", record)
-					}
-					if !strings.Contains(record, redactedPlaceholder) {
-						t.Errorf("log record did not contain %s, got: %s", redactedPlaceholder, record)
-					}
+					assertRedacted(t, "log record", buffer.String(), adversarial.value)
 				})
 			}
 		})
@@ -391,12 +381,7 @@ func TestAPIKeyNeverRevealsItselfWhenEncodedAsJSON(t *testing.T) {
 					if err != nil {
 						t.Fatalf("expected no error, got %v", err)
 					}
-					if bytes.Contains(encoded, []byte(adversarial.value)) {
-						t.Errorf("JSON encoding revealed the credential: %s", encoded)
-					}
-					if !bytes.Contains(encoded, []byte(redactedPlaceholder)) {
-						t.Errorf("JSON encoding did not contain %s, got: %s", redactedPlaceholder, encoded)
-					}
+					assertRedacted(t, "JSON encoding", string(encoded), adversarial.value)
 				})
 			}
 		})

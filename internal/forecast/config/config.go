@@ -13,11 +13,6 @@ import (
 // it is replacing.
 const redactedPlaceholder = "[REDACTED]"
 
-// redactedPlaceholderJSON is the JSON encoding of redactedPlaceholder. It is a
-// constant for the same reason: encoding can never format the credential it is
-// replacing.
-const redactedPlaceholderJSON = `"` + redactedPlaceholder + `"`
-
 // APIKey is a MeteoSIX credential that redacts itself when formatted, logged
 // or serialized. Use Reveal at the single boundary that must transmit it.
 //
@@ -42,7 +37,7 @@ func (k APIKey) LogValue() slog.Value { return slog.StringValue(redactedPlacehol
 // MarshalJSON returns a redacted placeholder so the credential cannot reach
 // output through encoding/json, which consults no formatting method. It is
 // what redacts the credential inside a struct written by slog's JSON handler.
-func (k APIKey) MarshalJSON() ([]byte, error) { return []byte(redactedPlaceholderJSON), nil }
+func (k APIKey) MarshalJSON() ([]byte, error) { return []byte(`"` + redactedPlaceholder + `"`), nil }
 
 // Reveal returns the credential in clear text. Every call site is a deliberate
 // disclosure and must be justified where it appears.
