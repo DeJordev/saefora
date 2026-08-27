@@ -34,13 +34,13 @@ help:
 		'dev-db            Start the development PostgreSQL/PostGIS service' \
 		'migrate           Apply development database migrations' \
 		'generate          Regenerate contract and query code' \
-		'test              Run backend and frontend unit tests' \
+		'test              Run backend, frontend and script test suites' \
 		'test-integration  Run database and API integration tests' \
 		'lint              Check Go formatting/vetting and frontend lint/types' \
 		'build             Build Go commands and prerender the web client' \
 		'check             Run generation drift, the public boundary, lint, tests and builds' \
 		'check-generated   Regenerate and prove the tracked output did not move' \
-		'check-boundary    Prove no tracked file matches the private denylist' \
+		'check-boundary    Prove no tracked name or content exposes private material' \
 		'dev               Run local API and web development processes'
 
 bootstrap:
@@ -97,6 +97,7 @@ test:
 		echo 'Go packages not present yet; skipping backend tests.'; \
 	fi
 	./scripts/check-generated.test.sh
+	./scripts/check-public-content.test.sh
 	@if [ -f web/package.json ]; then "$(NPM)" --prefix web test; fi
 
 test-integration:
@@ -131,6 +132,7 @@ check-generated:
 # pattern of its own, so the two cannot drift apart.
 check-boundary:
 	./scripts/check-public-boundary.sh
+	./scripts/check-public-content.sh
 
 check: check-generated check-boundary lint test build
 
