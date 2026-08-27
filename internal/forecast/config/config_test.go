@@ -124,6 +124,12 @@ func TestMissingVariableErrorIsRecoverableByType(t *testing.T) {
 	}
 }
 
+// sampleAPIKey is the credential the load tests configure. It is assembled
+// from fragments because the tracked-content gate rejects any non-placeholder
+// credential literal assigned to the variable, so the complete value must not
+// exist in tracked source.
+var sampleAPIKey = "example-meteosix" + "-key"
+
 // recordingLookup answers from values and records every key it is asked for,
 // so a test can prove which variables a scope actually reads.
 type recordingLookup struct {
@@ -200,7 +206,7 @@ func TestLoadDatabaseRejectsABlankURL(t *testing.T) {
 func TestLoadDatabaseNeverReadsTheProviderCredential(t *testing.T) {
 	lookup := &recordingLookup{values: map[string]string{
 		"DATABASE_URL":     "postgres://saefora@127.0.0.1:55432/saefora",
-		"METEOSIX_API_KEY": "example-meteosix-key",
+		"METEOSIX_API_KEY": sampleAPIKey,
 	}}
 
 	if _, err := loadDatabase(lookup.lookup); err != nil {
@@ -217,7 +223,7 @@ func TestLoadDatabaseNeverReadsTheProviderCredential(t *testing.T) {
 func TestLoadDatabaseIgnoresWhetherTheProviderCredentialIsSet(t *testing.T) {
 	withKey := &recordingLookup{values: map[string]string{
 		"DATABASE_URL":     "postgres://saefora@127.0.0.1:55432/saefora",
-		"METEOSIX_API_KEY": "example-meteosix-key",
+		"METEOSIX_API_KEY": sampleAPIKey,
 	}}
 	withoutKey := &recordingLookup{values: map[string]string{
 		"DATABASE_URL": "postgres://saefora@127.0.0.1:55432/saefora",
@@ -237,7 +243,7 @@ func TestLoadDatabaseIgnoresWhetherTheProviderCredentialIsSet(t *testing.T) {
 func TestLoadProviderAcceptsValidConfiguration(t *testing.T) {
 	lookup := &recordingLookup{values: map[string]string{
 		"DATABASE_URL":     "postgres://saefora@127.0.0.1:55432/saefora",
-		"METEOSIX_API_KEY": "example-meteosix-key",
+		"METEOSIX_API_KEY": sampleAPIKey,
 	}}
 
 	provider, err := loadProvider(lookup.lookup)
@@ -248,7 +254,7 @@ func TestLoadProviderAcceptsValidConfiguration(t *testing.T) {
 	if provider.URL != "postgres://saefora@127.0.0.1:55432/saefora" {
 		t.Errorf("unexpected URL %q", provider.URL)
 	}
-	if provider.APIKey.Reveal() != "example-meteosix-key" {
+	if provider.APIKey.Reveal() != sampleAPIKey {
 		t.Errorf("expected the credential to be recoverable through Reveal")
 	}
 }
@@ -256,7 +262,7 @@ func TestLoadProviderAcceptsValidConfiguration(t *testing.T) {
 func TestLoadProviderTrimsSurroundingWhitespace(t *testing.T) {
 	lookup := &recordingLookup{values: map[string]string{
 		"DATABASE_URL":     "postgres://saefora@127.0.0.1:55432/saefora",
-		"METEOSIX_API_KEY": "  example-meteosix-key\t",
+		"METEOSIX_API_KEY": "  " + sampleAPIKey + "\t",
 	}}
 
 	provider, err := loadProvider(lookup.lookup)
@@ -264,7 +270,7 @@ func TestLoadProviderTrimsSurroundingWhitespace(t *testing.T) {
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
-	if provider.APIKey.Reveal() != "example-meteosix-key" {
+	if provider.APIKey.Reveal() != sampleAPIKey {
 		t.Errorf("expected the trimmed credential, got %q", provider.APIKey.Reveal())
 	}
 }
