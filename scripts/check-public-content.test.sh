@@ -16,6 +16,12 @@ trap 'rm -rf "$work"' EXIT
 name='METEOSIX_API_KEY'
 placeholder='replace-with-your-own-meteosix-key'
 candidate="$(printf '%s-%s-%s' unit test value)"
+# The documented provider hosts are assembled for the same reason the candidate
+# is: every authenticated URL below is completed by printf at fixture time, so
+# no tracked line in this file is itself a provider URL carrying a value.
+host_gal="$(printf '%s.%s.%s' servizos meteogalicia gal)"
+host_es="$(printf '%s.%s.%s' servizos meteogalicia es)"
+host_mixed="$(printf '%s.%s.%s' SERVIZOS MeteoGalicia GAL)"
 sq="'"
 failures=0
 
@@ -103,6 +109,21 @@ write_line "$repo" web/generated/protocol.ts "type: 'apiKey' | 'http'\n"
 run_scanner "$repo"
 expect_clean 'allowlisted values, names and the generated identifier'
 
+# 6-7, 11. A provider URL without a candidate, an unrelated host, a hostname
+# that merely begins with a documented host, allowlisted URL values and a
+# candidate reachable only after a fragment marker all pass.
+repo="$(new_repo urls-allowed)"
+write_line "$repo" fetch-plain.sh 'curl "https://%s/apiv5/getNumericForecastInfo?vars=temperature"\n' "$host_gal"
+write_line "$repo" fetch-empty.sh 'curl "https://%s/apiv5/getNumericForecastInfo?API_KEY=&vars=sky"\n' "$host_gal"
+write_line "$repo" fetch-reference.sh 'curl "https://%s/apiv5/get?API_KEY=$%s"\ncurl "https://%s/apiv5/get?API_KEY=${%s}"\n' "$host_gal" "$name" "$host_es" "$name"
+write_line "$repo" docs/example.md 'https://%s/apiv5/getNumericForecastInfo?API_KEY=%s\n' "$host_es" "$placeholder"
+write_line "$repo" unrelated.sh 'curl "https://api.example.test/v1/forecast?API_KEY=%s"\n' "$candidate"
+write_line "$repo" suffix.sh 'curl "https://%s.example.test/apiv5/get?API_KEY=%s"\n' "$host_gal" "$candidate"
+write_line "$repo" prose.md 'Send API_KEY as a query parameter to the provider.\n'
+write_line "$repo" fragment.md 'https://%s/apiv5/get#API_KEY=%s\nhttps://%s/apiv5/get?vars=temperature#section&API_KEY=%s\n' "$host_gal" "$candidate" "$host_gal" "$candidate"
+run_scanner "$repo"
+expect_clean 'provider URLs without a candidate, unrelated and suffix hosts'
+
 # 8. Every supported assignment syntax rejects a literal candidate.
 repo="$(new_repo syntax)"
 write_line "$repo" syntax-dotenv.env '%s=%s\n' "$name" "$candidate"
@@ -115,6 +136,25 @@ run_scanner "$repo"
 expect_records 'every supported assignment syntax' \
 	syntax-dotenv.env:1 syntax-export.sh:2 syntax-index.go:1 syntax-inline.md:1 \
 	syntax.json:2 syntax.yaml:2
+
+# 9-11. Both documented hosts under both schemes, host and query-key case
+# variations, an explicit port, a repeated parameter whose second value is not
+# allowlisted, a percent-encoded reference form and a query preceding a
+# fragment all reject a runtime-constructed candidate.
+repo="$(new_repo urls-rejected)"
+write_line "$repo" gal-https.sh 'curl "https://%s/apiv5/getNumericForecastInfo?API_KEY=%s"\n' "$host_gal" "$candidate"
+write_line "$repo" gal-http.sh 'curl "http://%s/apiv5/getNumericForecastInfo?API_KEY=%s"\n' "$host_gal" "$candidate"
+write_line "$repo" es-https.sh 'curl "https://%s/apiv5/getNumericForecastInfo?API_KEY=%s"\n' "$host_es" "$candidate"
+write_line "$repo" es-http.sh 'curl "http://%s/apiv5/getNumericForecastInfo?API_KEY=%s"\n' "$host_es" "$candidate"
+write_line "$repo" mixed-case.sh 'curl "HTTPS://%s/apiv5/get?Api_Key=%s"\n' "$host_mixed" "$candidate"
+write_line "$repo" port.sh 'curl "https://%s:8443/apiv5/get?API_KEY=%s"\n' "$host_gal" "$candidate"
+write_line "$repo" repeated.sh 'curl "https://%s/apiv5/get?API_KEY=${%s}&vars=t&API_KEY=%s"\n' "$host_gal" "$name" "$candidate"
+write_line "$repo" encoded.sh 'curl "https://%s/apiv5/get?API_KEY=%%24%%7B%s%%7D"\n' "$host_gal" "$name"
+write_line "$repo" fragment.sh 'curl "https://%s/apiv5/get?API_KEY=%s#section"\n' "$host_gal" "$candidate"
+run_scanner "$repo"
+expect_records 'authenticated provider URLs' \
+	encoded.sh:1 es-http.sh:1 es-https.sh:1 fragment.sh:1 gal-http.sh:1 \
+	gal-https.sh:1 mixed-case.sh:1 port.sh:1 repeated.sh:1
 
 # 5. Generated code, fixtures, documentation and lockfiles receive no exemption.
 repo="$(new_repo scope)"

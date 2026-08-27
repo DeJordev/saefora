@@ -1,6 +1,7 @@
 #!/bin/sh
 # Fails when tracked working-tree text assigns a literal MeteoSIX credential to
-# the configured provider variable.
+# the configured provider variable, or carries a provider URL whose API_KEY
+# query parameter holds one.
 #
 # The gate exists because the provider transports a private per-user key, so a
 # key that reaches this public repository is disclosed the moment it is pushed.
@@ -21,6 +22,11 @@ set -eu
 
 name='METEOSIX_API_KEY'
 placeholder='replace-with-your-own-meteosix-key'
+# Both hostnames the provider manual documents, as one extended regular
+# expression shared by the enumeration and the detector so the scan set and the
+# classification can never disagree on what a provider host is. Dots are bracket
+# expressions rather than escapes because `awk -v` reprocesses backslashes.
+hosts='servizos[.]meteogalicia[.](gal|es)'
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
@@ -40,7 +46,9 @@ CDPATH= cd -- "$top" || unusable
 # `git grep` exits 1 when nothing matches, which is the clean tree, and above 1
 # when it could not read the repository at all.
 status=0
-git grep -I -l -z --full-name -F -e "$name" -- :/ >"$work/candidates" 2>/dev/null ||
+# Case folding here only widens the scan set: a lowercase spelling of the name
+# reaches the detector and is then rejected by case-sensitive classification.
+git grep -I -l -z --full-name -i -E -e "$name" -e "$hosts" -- :/ >"$work/candidates" 2>/dev/null ||
 	status=$?
 [ "$status" -le 1 ] || unusable
 [ -s "$work/candidates" ] || exit 0
@@ -95,12 +103,56 @@ function assigns_credential(   rest, quote, closing) {
 	return 0
 }
 
+# The URL literal ends at whitespace or at the quote that closes it, and only
+# parameters before a fragment marker belong to the query. The parameter name is
+# case-insensitive but keeps its underscore, so the generated `apiKey` protocol
+# identifier is not this parameter.
+function query_credential(tail,   mark, count, parts, param, i) {
+	if (match(tail, terminator))
+		tail = substr(tail, 1, RSTART - 1)
+	if ((mark = index(tail, "#")) > 0)
+		tail = substr(tail, 1, mark - 1)
+	if ((mark = index(tail, "?")) == 0)
+		return 0
+	count = split(substr(tail, mark + 1), parts, "&")
+	for (i = 1; i <= count; i++) {
+		param = parts[i]
+		if (tolower(substr(param, 1, 8)) == "api_key=" &&
+		    !allowed(normalize(substr(param, 9))))
+			return 1
+	}
+	return 0
+}
+
+# Host and scheme are matched case-folded while the value is read from the
+# original line, so an allowlisted reference keeps the exact spelling the
+# allowlist compares. Byte-for-byte case folding is what makes the two offsets
+# interchangeable, which is why the caller runs under LC_ALL=C.
+function url_credential(   lower, pos, after) {
+	lower = tolower($0)
+	pos = 1
+	while (match(substr(lower, pos), provider)) {
+		after = pos + RSTART - 1 + RLENGTH
+		pos = after
+		# A longer hostname that merely begins with a documented host is a
+		# different host, not the provider.
+		if (substr(lower, after, 1) ~ /^[a-z0-9.-]$/)
+			continue
+		if (query_credential(substr($0, after)))
+			return 1
+	}
+	return 0
+}
+
 BEGIN {
 	bare = "(^|[^A-Za-z0-9_])" name "[ \t]*[:=]"
 	quoted = "[\"\047]" name "[\"\047][ \t]*\\]?[ \t]*[:=][ \t]*"
+	provider = "https?://(" hosts ")"
+	terminator = "[ \t\"\047]"
 }
 
-index($0, name) > 0 && assigns_credential() {
+(index($0, name) > 0 && assigns_credential()) ||
+(index($0, "://") > 0 && url_credential()) {
 	path = FILENAME
 	sub(/^\.\//, "", path)
 	printf "%s:%d\n", path, FNR
@@ -109,7 +161,8 @@ index($0, name) > 0 && assigns_credential() {
 
 # The `./` prefix keeps a path containing `=` from being read as an awk variable
 # assignment and a leading `-` from being read as an option.
-xargs -0 -I{} awk -v name="$name" -v placeholder="$placeholder" "$detect" ./{} \
+LC_ALL=C xargs -0 -I{} awk -v name="$name" -v placeholder="$placeholder" \
+	-v hosts="$hosts" "$detect" ./{} \
 	<"$work/candidates" >"$work/records" 2>/dev/null || unusable
 
 LC_ALL=C sort -t: -k1,1 -k2,2n -u -o "$work/sorted" "$work/records" || unusable
