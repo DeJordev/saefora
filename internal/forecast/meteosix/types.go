@@ -2,6 +2,7 @@ package meteosix
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 )
@@ -51,6 +52,16 @@ type NumericBatch struct {
 	FirstPointIndex int
 	PointCount      int
 	RawResponse     []byte
+}
+
+// numericEnvelope is the minimal private view of one MeteoSIX response. It
+// never leaves this package and interprets no forecast content: the raw
+// members stay undecoded so a documented exception can be told apart from a
+// data envelope without building a provider DTO.
+type numericEnvelope struct {
+	Type      string          `json:"type"`
+	Features  json.RawMessage `json:"features"`
+	Exception json.RawMessage `json:"exception"`
 }
 
 // NumericErrorKind identifies a stable, safe category for a numeric client

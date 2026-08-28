@@ -3,7 +3,9 @@
 package meteosix
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"math"
 	"net"
@@ -18,6 +20,10 @@ import (
 const (
 	numericPath      = "/apiv5/getNumericForecastInfo"
 	maximumBatchSize = 20
+	// maximumResponseBytes bounds one accepted provider body at 32 MiB.
+	maximumResponseBytes = 32 << 20
+	// featureCollectionType is the only envelope this boundary accepts as data.
+	featureCollectionType = "FeatureCollection"
 )
 
 // Client fetches raw MeteoSIX numeric forecast response batches.
@@ -134,12 +140,60 @@ func (c *Client) fetchOneBatch(ctx context.Context, request NumericRequest) ([]b
 		return nil, newNumericError(NumericErrorHTTPStatus, 1, response.StatusCode)
 	}
 
-	rawResponse, err := io.ReadAll(response.Body)
+	rawResponse, err := readBoundedBody(response.Body, 1)
 	if err != nil {
-		return nil, newNumericError(NumericErrorResponseRead, 1, 0)
+		return nil, err
+	}
+	if err := validateNumericEnvelope(rawResponse, 1); err != nil {
+		return nil, err
 	}
 
 	return rawResponse, nil
+}
+
+// readBoundedBody takes at most one sentinel byte beyond the accepted maximum,
+// so an oversized body is rejected without buffering all of it. It returns the
+// accepted bytes exactly as read.
+func readBoundedBody(body io.Reader, batchNumber int) ([]byte, error) {
+	rawResponse, err := io.ReadAll(io.LimitReader(body, maximumResponseBytes+1))
+	if err != nil {
+		return nil, newNumericError(NumericErrorResponseRead, batchNumber, 0)
+	}
+	if len(rawResponse) > maximumResponseBytes {
+		return nil, newNumericError(NumericErrorResponseTooLarge, batchNumber, 0)
+	}
+	if len(rawResponse) == 0 {
+		return nil, newNumericError(NumericErrorInvalidResponse, batchNumber, 0)
+	}
+
+	return rawResponse, nil
+}
+
+// validateNumericEnvelope accepts only a documented numeric data envelope,
+// reporting a global provider exception as its own category. Unknown top-level
+// fields are allowed, and no provider content reaches the returned error.
+func validateNumericEnvelope(rawResponse []byte, batchNumber int) error {
+	var envelope numericEnvelope
+	if err := json.Unmarshal(rawResponse, &envelope); err != nil {
+		return newNumericError(NumericErrorInvalidResponse, batchNumber, 0)
+	}
+	if jsonValueStartsWith(envelope.Exception, '{') {
+		return newNumericError(NumericErrorProviderException, batchNumber, 0)
+	}
+	if envelope.Type != featureCollectionType || !jsonValueStartsWith(envelope.Features, '[') {
+		return newNumericError(NumericErrorInvalidResponse, batchNumber, 0)
+	}
+
+	return nil
+}
+
+// jsonValueStartsWith reports whether an undecoded member opens with the given
+// structural delimiter, separating a present object or array from an absent,
+// null or scalar member without reading provider content.
+func jsonValueStartsWith(rawValue json.RawMessage, delimiter byte) bool {
+	trimmed := bytes.TrimSpace(rawValue)
+
+	return len(trimmed) > 0 && trimmed[0] == delimiter
 }
 
 func formattedCoordinates(points []Point) string {
