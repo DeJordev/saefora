@@ -45,23 +45,35 @@ func NewClient(endpoint string, httpClient *http.Client, apiKey forecastconfig.A
 	return &Client{endpoint: parsedEndpoint, httpClient: httpClient, apiKey: apiKey}, nil
 }
 
-// FetchNumeric returns the raw response for one valid batch of one to twenty
-// caller-ordered WGS 84 points.
+// FetchNumeric returns the raw responses for the caller's WGS 84 points,
+// partitioned into requests of at most twenty points issued one at a time in
+// ascending input order. Batches keep the caller's order and duplicates, and
+// each result carries the exact caller range it represents.
 func (c *Client) FetchNumeric(ctx context.Context, request NumericRequest) ([]NumericBatch, error) {
 	if !validNumericRequest(ctx, request) {
 		return nil, newNumericError(NumericErrorInvalidInput, 0, 0)
 	}
 
-	response, err := c.fetchOneBatch(ctx, request)
-	if err != nil {
-		return nil, err
+	pointCount := len(request.Points)
+	batches := make([]NumericBatch, 0, (pointCount+maximumBatchSize-1)/maximumBatchSize)
+	for firstPointIndex := 0; firstPointIndex < pointCount; firstPointIndex += maximumBatchSize {
+		batchSize := min(maximumBatchSize, pointCount-firstPointIndex)
+		response, err := c.fetchOneBatch(ctx, NumericRequest{
+			Points:    request.Points[firstPointIndex : firstPointIndex+batchSize],
+			Variables: request.Variables,
+		}, len(batches)+1)
+		if err != nil {
+			return nil, err
+		}
+
+		batches = append(batches, NumericBatch{
+			FirstPointIndex: firstPointIndex,
+			PointCount:      batchSize,
+			RawResponse:     response,
+		})
 	}
 
-	return []NumericBatch{{
-		FirstPointIndex: 0,
-		PointCount:      len(request.Points),
-		RawResponse:     response,
-	}}, nil
+	return batches, nil
 }
 
 func validatedEndpoint(raw string) (*url.URL, bool) {
@@ -85,7 +97,7 @@ func isLoopbackHost(hostname string) bool {
 }
 
 func validNumericRequest(ctx context.Context, request NumericRequest) bool {
-	if ctx == nil || len(request.Points) == 0 || len(request.Points) > maximumBatchSize || len(request.Variables) == 0 {
+	if ctx == nil || len(request.Points) == 0 || len(request.Variables) == 0 {
 		return false
 	}
 
@@ -109,7 +121,7 @@ func validNumericRequest(ctx context.Context, request NumericRequest) bool {
 	return true
 }
 
-func (c *Client) fetchOneBatch(ctx context.Context, request NumericRequest) ([]byte, error) {
+func (c *Client) fetchOneBatch(ctx context.Context, request NumericRequest, batchNumber int) ([]byte, error) {
 	requestURL := *c.endpoint
 	query := url.Values{}
 	query.Set("coords", formattedCoordinates(request.Points))
@@ -126,25 +138,25 @@ func (c *Client) fetchOneBatch(ctx context.Context, request NumericRequest) ([]b
 
 	httpRequest, err := http.NewRequestWithContext(ctx, http.MethodGet, requestURL.String(), nil)
 	if err != nil {
-		return nil, newNumericError(NumericErrorTransport, 1, 0)
+		return nil, newNumericError(NumericErrorTransport, batchNumber, 0)
 	}
 	httpRequest.Header.Set("Accept", "application/json")
 
 	response, err := c.httpClient.Do(httpRequest)
 	if err != nil {
-		return nil, newNumericError(NumericErrorTransport, 1, 0)
+		return nil, newNumericError(NumericErrorTransport, batchNumber, 0)
 	}
 	defer response.Body.Close()
 
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		return nil, newNumericError(NumericErrorHTTPStatus, 1, response.StatusCode)
+		return nil, newNumericError(NumericErrorHTTPStatus, batchNumber, response.StatusCode)
 	}
 
-	rawResponse, err := readBoundedBody(response.Body, 1)
+	rawResponse, err := readBoundedBody(response.Body, batchNumber)
 	if err != nil {
 		return nil, err
 	}
-	if err := validateNumericEnvelope(rawResponse, 1); err != nil {
+	if err := validateNumericEnvelope(rawResponse, batchNumber); err != nil {
 		return nil, err
 	}
 

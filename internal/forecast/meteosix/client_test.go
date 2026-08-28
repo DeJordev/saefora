@@ -32,17 +32,6 @@ func newTestHTTPClient(transport http.RoundTripper) *http.Client {
 	return &http.Client{Transport: transport, Timeout: time.Second}
 }
 
-// pointsForTest returns count identical valid Galician points, so a case can
-// exercise a count boundary without describing distinct coordinates.
-func pointsForTest(count int) []Point {
-	points := make([]Point, count)
-	for index := range points {
-		points[index] = Point{Longitude: -8, Latitude: 42}
-	}
-
-	return points
-}
-
 func assertNumericErrorKind(t *testing.T, err error, want NumericErrorKind) {
 	t.Helper()
 
@@ -112,7 +101,6 @@ func TestNumericClientRejectsInvalidInput(t *testing.T) {
 		{"no variables", context.Background(), NumericRequest{Points: validRequest.Points}},
 		{"unknown variable", context.Background(), NumericRequest{Points: validRequest.Points, Variables: []Variable{"unknown"}}},
 		{"duplicate variable", context.Background(), NumericRequest{Points: validRequest.Points, Variables: []Variable{"temperature", "temperature"}}},
-		{"more points than one batch", context.Background(), NumericRequest{Points: pointsForTest(maximumBatchSize + 1), Variables: validRequest.Variables}},
 	}
 
 	for _, testCase := range requestCases {
