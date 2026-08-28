@@ -1,0 +1,161 @@
+// Package meteosix provides the internal HTTP boundary for MeteoSIX forecast
+// responses while preventing provider DTOs and credentials from escaping it.
+package meteosix
+
+import (
+	"context"
+	"io"
+	"math"
+	"net"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+
+	forecastconfig "github.com/DeJordev/saefora/internal/forecast/config"
+)
+
+const (
+	numericPath      = "/apiv5/getNumericForecastInfo"
+	maximumBatchSize = 20
+)
+
+// Client fetches raw MeteoSIX numeric forecast response batches.
+type Client struct {
+	endpoint   *url.URL
+	httpClient *http.Client
+	apiKey     forecastconfig.APIKey
+}
+
+// NewClient validates the injected numeric endpoint and HTTP dependency before
+// constructing a MeteoSIX client. HTTP endpoints are permitted only for
+// syntactically loopback test servers.
+func NewClient(endpoint string, httpClient *http.Client, apiKey forecastconfig.APIKey) (*Client, error) {
+	parsedEndpoint, valid := validatedEndpoint(endpoint)
+	if !valid || httpClient == nil || httpClient.Timeout <= 0 || strings.TrimSpace(apiKey.Reveal()) == "" {
+		return nil, newNumericError(NumericErrorInvalidInput, 0, 0)
+	}
+
+	return &Client{endpoint: parsedEndpoint, httpClient: httpClient, apiKey: apiKey}, nil
+}
+
+// FetchNumeric returns the raw response for one valid batch of one to twenty
+// caller-ordered WGS 84 points.
+func (c *Client) FetchNumeric(ctx context.Context, request NumericRequest) ([]NumericBatch, error) {
+	if !validNumericRequest(ctx, request) {
+		return nil, newNumericError(NumericErrorInvalidInput, 0, 0)
+	}
+
+	response, err := c.fetchOneBatch(ctx, request)
+	if err != nil {
+		return nil, err
+	}
+
+	return []NumericBatch{{
+		FirstPointIndex: 0,
+		PointCount:      len(request.Points),
+		RawResponse:     response,
+	}}, nil
+}
+
+func validatedEndpoint(raw string) (*url.URL, bool) {
+	parsed, err := url.Parse(raw)
+	if err != nil || !parsed.IsAbs() || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" || !strings.HasSuffix(parsed.Path, numericPath) {
+		return nil, false
+	}
+
+	if !strings.EqualFold(parsed.Scheme, "https") && !strings.EqualFold(parsed.Scheme, "http") {
+		return nil, false
+	}
+	if strings.EqualFold(parsed.Scheme, "http") && !isLoopbackHost(parsed.Hostname()) {
+		return nil, false
+	}
+
+	return parsed, true
+}
+
+func isLoopbackHost(hostname string) bool {
+	return strings.EqualFold(hostname, "localhost") || (net.ParseIP(hostname) != nil && net.ParseIP(hostname).IsLoopback())
+}
+
+func validNumericRequest(ctx context.Context, request NumericRequest) bool {
+	if ctx == nil || len(request.Points) == 0 || len(request.Points) > maximumBatchSize || len(request.Variables) == 0 {
+		return false
+	}
+
+	for _, point := range request.Points {
+		if math.IsNaN(point.Longitude) || math.IsInf(point.Longitude, 0) || point.Longitude < -180 || point.Longitude > 180 || math.IsNaN(point.Latitude) || math.IsInf(point.Latitude, 0) || point.Latitude < -90 || point.Latitude > 90 {
+			return false
+		}
+	}
+
+	seen := make(map[Variable]struct{}, len(request.Variables))
+	for _, variable := range request.Variables {
+		if _, approved := approvedVariables[variable]; !approved {
+			return false
+		}
+		if _, duplicate := seen[variable]; duplicate {
+			return false
+		}
+		seen[variable] = struct{}{}
+	}
+
+	return true
+}
+
+func (c *Client) fetchOneBatch(ctx context.Context, request NumericRequest) ([]byte, error) {
+	requestURL := *c.endpoint
+	query := url.Values{}
+	query.Set("coords", formattedCoordinates(request.Points))
+	query.Set("variables", joinVariables(request.Variables))
+	query.Set("models", strings.TrimRight(strings.Repeat("WRF,", len(request.Variables)), ","))
+	query.Set("grids", strings.TrimRight(strings.Repeat("1km,", len(request.Variables)), ","))
+	query.Set("tz", "UTC")
+	query.Set("CRS", "EPSG:4326")
+	query.Set("format", "application/json")
+	query.Set("exceptionsFormat", "application/json")
+	query.Set("autoAdjustPosition", "true")
+	query.Set("API_KEY", c.apiKey.Reveal())
+	requestURL.RawQuery = query.Encode()
+
+	httpRequest, err := http.NewRequestWithContext(ctx, http.MethodGet, requestURL.String(), nil)
+	if err != nil {
+		return nil, newNumericError(NumericErrorTransport, 1, 0)
+	}
+	httpRequest.Header.Set("Accept", "application/json")
+
+	response, err := c.httpClient.Do(httpRequest)
+	if err != nil {
+		return nil, newNumericError(NumericErrorTransport, 1, 0)
+	}
+	defer response.Body.Close()
+
+	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
+		return nil, newNumericError(NumericErrorHTTPStatus, 1, response.StatusCode)
+	}
+
+	rawResponse, err := io.ReadAll(response.Body)
+	if err != nil {
+		return nil, newNumericError(NumericErrorResponseRead, 1, 0)
+	}
+
+	return rawResponse, nil
+}
+
+func formattedCoordinates(points []Point) string {
+	coordinates := make([]string, len(points))
+	for index, point := range points {
+		coordinates[index] = strconv.FormatFloat(point.Longitude, 'g', -1, 64) + "," + strconv.FormatFloat(point.Latitude, 'g', -1, 64)
+	}
+
+	return strings.Join(coordinates, ";")
+}
+
+func joinVariables(variables []Variable) string {
+	values := make([]string, len(variables))
+	for index, variable := range variables {
+		values[index] = string(variable)
+	}
+
+	return strings.Join(values, ",")
+}
