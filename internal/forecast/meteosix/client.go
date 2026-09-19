@@ -144,6 +144,9 @@ func (c *Client) fetchOneBatch(ctx context.Context, request NumericRequest, batc
 
 	response, err := c.httpClient.Do(httpRequest)
 	if err != nil {
+		if contextError := numericContextError(ctx, batchNumber); contextError != nil {
+			return nil, contextError
+		}
 		return nil, newNumericError(NumericErrorTransport, batchNumber, 0)
 	}
 	defer response.Body.Close()
@@ -161,6 +164,17 @@ func (c *Client) fetchOneBatch(ctx context.Context, request NumericRequest, batc
 	}
 
 	return rawResponse, nil
+}
+
+func numericContextError(ctx context.Context, batchNumber int) *NumericError {
+	switch ctx.Err() {
+	case context.Canceled:
+		return &NumericError{Kind: NumericErrorCanceled, BatchNumber: batchNumber, cause: context.Canceled}
+	case context.DeadlineExceeded:
+		return &NumericError{Kind: NumericErrorDeadlineExceeded, BatchNumber: batchNumber, cause: context.DeadlineExceeded}
+	default:
+		return nil
+	}
 }
 
 // readBoundedBody takes at most one sentinel byte beyond the accepted maximum,
