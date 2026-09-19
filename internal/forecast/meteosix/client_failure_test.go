@@ -1,14 +1,13 @@
 package meteosix
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 )
@@ -108,6 +107,34 @@ func TestNumericClientHonorsCancellation(t *testing.T) {
 		}
 	})
 
+	t.Run("cancellation while reading response", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		body := newContextBody(ctx)
+		client, err := NewClient(testEndpoint, newTestHTTPClient(roundTripFunc(func(*http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: http.StatusOK, Body: body}, nil
+		})), apiKeyForTest())
+		if err != nil {
+			t.Fatalf("construct client: %v", err)
+		}
+
+		result := make(chan error, 1)
+		go func() {
+			_, fetchErr := client.FetchNumeric(ctx, numericRequestForTest())
+			result <- fetchErr
+		}()
+		<-body.started
+		cancel()
+
+		fetchErr := <-result
+		assertNumericErrorKind(t, fetchErr, NumericErrorCanceled)
+		if !errors.Is(fetchErr, context.Canceled) {
+			t.Fatal("expected body-read cancellation to remain detectable")
+		}
+		if !body.closed.Load() {
+			t.Fatal("expected canceled response body to close")
+		}
+	})
+
 	t.Run("deadline", func(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 0)
 		defer cancel()
@@ -120,6 +147,35 @@ func TestNumericClientHonorsCancellation(t *testing.T) {
 			t.Fatal("expected deadline to remain detectable")
 		}
 	})
+
+	t.Run("deadline while reading response", func(t *testing.T) {
+		baseContext, cancel := context.WithCancel(context.Background())
+		ctx := deadlineContext{Context: baseContext}
+		body := newContextBody(ctx)
+		client, err := NewClient(testEndpoint, newTestHTTPClient(roundTripFunc(func(*http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: http.StatusOK, Body: body}, nil
+		})), apiKeyForTest())
+		if err != nil {
+			t.Fatalf("construct client: %v", err)
+		}
+
+		result := make(chan error, 1)
+		go func() {
+			_, fetchErr := client.FetchNumeric(ctx, numericRequestForTest())
+			result <- fetchErr
+		}()
+		<-body.started
+		cancel()
+
+		fetchErr := <-result
+		assertNumericErrorKind(t, fetchErr, NumericErrorDeadlineExceeded)
+		if !errors.Is(fetchErr, context.DeadlineExceeded) {
+			t.Fatal("expected body-read deadline to remain detectable")
+		}
+		if !body.closed.Load() {
+			t.Fatal("expected canceled response body to close")
+		}
+	})
 }
 
 func TestNumericBatchesStopAfterFailure(t *testing.T) {
@@ -129,12 +185,14 @@ func TestNumericBatchesStopAfterFailure(t *testing.T) {
 	}
 
 	var attempts atomic.Int32
+	firstBody := newStubbedBody(fixture)
+	secondBody := newStubbedBody([]byte("provider body"))
 	client, err := NewClient(testEndpoint, newTestHTTPClient(roundTripFunc(func(*http.Request) (*http.Response, error) {
 		switch attempts.Add(1) {
 		case 1:
-			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(bytes.NewReader(fixture))}, nil
+			return &http.Response{StatusCode: http.StatusOK, Body: firstBody}, nil
 		case 2:
-			return &http.Response{StatusCode: http.StatusServiceUnavailable, Body: io.NopCloser(strings.NewReader("provider body"))}, nil
+			return &http.Response{StatusCode: http.StatusServiceUnavailable, Body: secondBody}, nil
 		default:
 			return nil, fmt.Errorf("unexpected third request")
 		}
@@ -158,6 +216,9 @@ func TestNumericBatchesStopAfterFailure(t *testing.T) {
 	if got := attempts.Load(); got != 2 {
 		t.Fatalf("expected exactly two attempts and no third request, got %d", got)
 	}
+	if !firstBody.closed.Load() || !secondBody.closed.Load() {
+		t.Fatal("expected every acquired batch body to close after failure")
+	}
 }
 
 func newFailureClient(failure error) *Client {
@@ -169,4 +230,37 @@ func newFailureClient(failure error) *Client {
 	}
 
 	return client
+}
+
+type contextBody struct {
+	ctx     context.Context
+	started chan struct{}
+	close   sync.Once
+	closed  atomic.Bool
+}
+
+type deadlineContext struct {
+	context.Context
+}
+
+func (c deadlineContext) Err() error {
+	if c.Context.Err() != nil {
+		return context.DeadlineExceeded
+	}
+	return nil
+}
+
+func newContextBody(ctx context.Context) *contextBody {
+	return &contextBody{ctx: ctx, started: make(chan struct{})}
+}
+
+func (b *contextBody) Read([]byte) (int, error) {
+	b.close.Do(func() { close(b.started) })
+	<-b.ctx.Done()
+	return 0, b.ctx.Err()
+}
+
+func (b *contextBody) Close() error {
+	b.closed.Store(true)
+	return nil
 }

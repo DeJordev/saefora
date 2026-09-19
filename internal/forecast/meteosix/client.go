@@ -157,6 +157,9 @@ func (c *Client) fetchOneBatch(ctx context.Context, request NumericRequest, batc
 
 	rawResponse, err := readBoundedBody(response.Body, batchNumber)
 	if err != nil {
+		if contextError := numericContextError(ctx, batchNumber); contextError != nil {
+			return nil, contextError
+		}
 		return nil, err
 	}
 	if err := validateNumericEnvelope(rawResponse, batchNumber); err != nil {
