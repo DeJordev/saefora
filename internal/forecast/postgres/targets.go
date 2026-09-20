@@ -31,6 +31,8 @@ func NewTargetRegistry(db generated.DBTX) *TargetRegistry {
 	return &TargetRegistry{queries: generated.New(db)}
 }
 
+var _ forecast.TargetRegistry = (*TargetRegistry)(nil)
+
 // Register implements forecast.TargetRegistry.
 func (r *TargetRegistry) Register(ctx context.Context, sourceCapability, sourceReference string, point forecast.Point) (forecast.TargetReference, error) {
 	if err := forecast.ValidateTargetInput(sourceCapability, sourceReference, point); err != nil {
@@ -78,6 +80,31 @@ func (r *TargetRegistry) Register(ctx context.Context, sourceCapability, sourceR
 		return forecast.TargetReference{}, fmt.Errorf("read forecast target reference after opening: %w", err)
 	}
 	return resolveExistingReference(opened, revisionID, point)
+}
+
+// List implements forecast.TargetRegistry.
+func (r *TargetRegistry) List(ctx context.Context, includeInactive bool) ([]forecast.TargetReference, error) {
+	rows, err := r.queries.ListForecastTargetReferences(ctx, includeInactive)
+	if err != nil {
+		return nil, fmt.Errorf("list forecast target references: %w", err)
+	}
+
+	references := make([]forecast.TargetReference, 0, len(rows))
+	for _, row := range rows {
+		ref := forecast.TargetReference{
+			SourceCapability: row.SourceCapability,
+			SourceReference:  row.SourceReference,
+			Revision:         forecast.TargetRevisionID(row.TargetRevisionID),
+			Point:            forecast.Point{Latitude: row.Latitude, Longitude: row.Longitude},
+			ValidFrom:        row.ValidFrom.Time,
+		}
+		if row.ValidUntil.Valid {
+			validUntil := row.ValidUntil.Time
+			ref.ValidUntil = &validUntil
+		}
+		references = append(references, ref)
+	}
+	return references, nil
 }
 
 // resolveExistingReference reconciles an already-open reference row with the

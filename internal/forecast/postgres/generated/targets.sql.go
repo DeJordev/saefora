@@ -7,6 +7,8 @@ package generated
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const closeForecastTargetReference = `-- name: CloseForecastTargetReference :exec
@@ -50,6 +52,60 @@ func (q *Queries) GetOpenForecastTargetReference(ctx context.Context, arg GetOpe
 		&i.ValidUntil,
 	)
 	return i, err
+}
+
+const listForecastTargetReferences = `-- name: ListForecastTargetReferences :many
+SELECT
+	r.id, r.source_capability, r.source_reference, r.target_revision_id,
+	r.valid_from, r.valid_until,
+	v.latitude, v.longitude
+FROM forecast_target_references r
+JOIN forecast_target_revisions v ON v.id = r.target_revision_id
+WHERE $1::boolean OR r.valid_until IS NULL
+ORDER BY r.source_capability, r.source_reference, r.valid_from
+`
+
+type ListForecastTargetReferencesRow struct {
+	ID               int64
+	SourceCapability string
+	SourceReference  string
+	TargetRevisionID int64
+	ValidFrom        pgtype.Timestamptz
+	ValidUntil       pgtype.Timestamptz
+	Latitude         float64
+	Longitude        float64
+}
+
+// Lists every reference row, joined to its revision's coordinate.
+// include_inactive = false restricts the result to currently-open
+// associations; true returns every association, past and current.
+func (q *Queries) ListForecastTargetReferences(ctx context.Context, includeInactive bool) ([]ListForecastTargetReferencesRow, error) {
+	rows, err := q.db.Query(ctx, listForecastTargetReferences, includeInactive)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListForecastTargetReferencesRow
+	for rows.Next() {
+		var i ListForecastTargetReferencesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SourceCapability,
+			&i.SourceReference,
+			&i.TargetRevisionID,
+			&i.ValidFrom,
+			&i.ValidUntil,
+			&i.Latitude,
+			&i.Longitude,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const openForecastTargetReference = `-- name: OpenForecastTargetReference :one

@@ -35,3 +35,16 @@ WHERE source_capability = $1 AND source_reference = $2 AND valid_until IS NULL;
 SELECT id, source_capability, source_reference, target_revision_id, valid_from, valid_until
 FROM forecast_target_references
 WHERE source_capability = $1 AND source_reference = $2 AND valid_until IS NULL;
+
+-- name: ListForecastTargetReferences :many
+-- Lists every reference row, joined to its revision's coordinate.
+-- include_inactive = false restricts the result to currently-open
+-- associations; true returns every association, past and current.
+SELECT
+	r.id, r.source_capability, r.source_reference, r.target_revision_id,
+	r.valid_from, r.valid_until,
+	v.latitude, v.longitude
+FROM forecast_target_references r
+JOIN forecast_target_revisions v ON v.id = r.target_revision_id
+WHERE sqlc.arg(include_inactive)::boolean OR r.valid_until IS NULL
+ORDER BY r.source_capability, r.source_reference, r.valid_from;

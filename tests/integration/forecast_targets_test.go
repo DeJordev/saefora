@@ -151,6 +151,76 @@ func TestForecastTargetRegisterRejectsCoordinateChange(t *testing.T) {
 	}
 }
 
+func TestForecastTargetListReturnsActiveState(t *testing.T) {
+	registry, pool := forecastTargetRegistry(t)
+	ctx := context.Background()
+
+	activeLat, activeLon := uniqueCoordinate(t)
+	activeCapability, activeReference := "route-catalog", uniqueSourceReference(t)
+	t.Cleanup(func() { deleteForecastTargetReferenceHistory(t, pool, activeCapability, activeReference) })
+	activePoint := forecast.Point{Latitude: activeLat, Longitude: activeLon}
+	active, err := registry.Register(ctx, activeCapability, activeReference, activePoint)
+	if err != nil {
+		t.Fatalf("register active reference: %v", err)
+	}
+
+	closedLat, closedLon := uniqueCoordinate(t)
+	closedCapability, closedReference := "route-catalog", uniqueSourceReference(t)
+	t.Cleanup(func() { deleteForecastTargetReferenceHistory(t, pool, closedCapability, closedReference) })
+	closedPoint := forecast.Point{Latitude: closedLat, Longitude: closedLon}
+	if _, err := registry.Register(ctx, closedCapability, closedReference, closedPoint); err != nil {
+		t.Fatalf("register reference to close: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE forecast_target_references SET valid_until = now() WHERE source_capability = $1 AND source_reference = $2`, closedCapability, closedReference); err != nil {
+		t.Fatalf("close reference: %v", err)
+	}
+
+	activeOnly, err := registry.List(ctx, false)
+	if err != nil {
+		t.Fatalf("list active only: %v", err)
+	}
+	if containsReference(activeOnly, closedCapability, closedReference) {
+		t.Fatalf("expected List(false) to exclude the closed reference, got %+v", activeOnly)
+	}
+	found := findReference(t, activeOnly, activeCapability, activeReference)
+	if !found.Active() || found.Point != activePoint || found.Revision != active.Revision {
+		t.Fatalf("expected the active reference to round-trip unchanged, got %+v", found)
+	}
+
+	all, err := registry.List(ctx, true)
+	if err != nil {
+		t.Fatalf("list all: %v", err)
+	}
+	closed := findReference(t, all, closedCapability, closedReference)
+	if closed.Active() || closed.Point != closedPoint {
+		t.Fatalf("expected the closed reference to be listed as inactive with its own point, got %+v", closed)
+	}
+	if !containsReference(all, activeCapability, activeReference) {
+		t.Fatalf("expected List(true) to also include the active reference, got %+v", all)
+	}
+}
+
+func containsReference(refs []forecast.TargetReference, sourceCapability, sourceReference string) bool {
+	for _, ref := range refs {
+		if ref.SourceCapability == sourceCapability && ref.SourceReference == sourceReference {
+			return true
+		}
+	}
+	return false
+}
+
+func findReference(t *testing.T, refs []forecast.TargetReference, sourceCapability, sourceReference string) forecast.TargetReference {
+	t.Helper()
+
+	for _, ref := range refs {
+		if ref.SourceCapability == sourceCapability && ref.SourceReference == sourceReference {
+			return ref
+		}
+	}
+	t.Fatalf("expected to find reference %s/%s in %+v", sourceCapability, sourceReference, refs)
+	return forecast.TargetReference{}
+}
+
 func TestForecastTargetRegisterRejectsInvalidInput(t *testing.T) {
 	registry, _ := forecastTargetRegistry(t)
 	ctx := context.Background()
