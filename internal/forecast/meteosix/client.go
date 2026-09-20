@@ -123,13 +123,19 @@ func isLoopbackHost(hostname string) bool {
 	return strings.EqualFold(hostname, "localhost") || (net.ParseIP(hostname) != nil && net.ParseIP(hostname).IsLoopback())
 }
 
+// validCoordinate reports whether point is a finite WGS 84 coordinate.
+func validCoordinate(point Point) bool {
+	return !math.IsNaN(point.Longitude) && !math.IsInf(point.Longitude, 0) && point.Longitude >= -180 && point.Longitude <= 180 &&
+		!math.IsNaN(point.Latitude) && !math.IsInf(point.Latitude, 0) && point.Latitude >= -90 && point.Latitude <= 90
+}
+
 func validNumericRequest(ctx context.Context, request NumericRequest) bool {
 	if ctx == nil || len(request.Points) == 0 || len(request.Variables) == 0 {
 		return false
 	}
 
 	for _, point := range request.Points {
-		if math.IsNaN(point.Longitude) || math.IsInf(point.Longitude, 0) || point.Longitude < -180 || point.Longitude > 180 || math.IsNaN(point.Latitude) || math.IsInf(point.Latitude, 0) || point.Latitude < -90 || point.Latitude > 90 {
+		if !validCoordinate(point) {
 			return false
 		}
 	}
