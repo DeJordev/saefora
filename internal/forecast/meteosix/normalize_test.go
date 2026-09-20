@@ -295,6 +295,47 @@ func TestNormalizeNumericRejectsFewerFeaturesThanPoints(t *testing.T) {
 	}
 }
 
+// rawFeatureWithCoordinates builds a one-point, one-variable, one-value
+// response whose variable geometry uses the given raw "coordinates" JSON
+// fragment (e.g. "[-8.5,43.2]", "[]", "null"), so tests can isolate
+// malformed/degenerate geometry from an otherwise valid response.
+func rawFeatureWithCoordinates(coordinatesJSON string) []byte {
+	return []byte(`{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"properties":{"days":[{"variables":[{"name":"temperature","geometry":{"type":"Point","coordinates":` + coordinatesJSON + `},"values":[{"timeInstant":"2026-09-20T00:00:00+00:00","modelRun":"2026-09-20T00:00:00+00:00","value":15}]}]}]}}]}`)
+}
+
+// A geometry with fewer than two coordinates, or none at all, is the same
+// class of bug as a null value: Go's json.Unmarshal into a [2]float64 array
+// silently zero-fills missing elements instead of erroring, which would
+// fabricate an EffectivePoint of (0,0) — a plausible-looking coordinate —
+// instead of failing. CONTEXT.md's "Punto efectivo de pronóstico" requires
+// this provenance to be exact, never a silent default.
+func TestNormalizeNumericRejectsShortCoordinates(t *testing.T) {
+	batch := NumericBatch{FirstPointIndex: 0, PointCount: 1, RawResponse: rawFeatureWithCoordinates("[-8.5]")}
+
+	_, _, err := NormalizeNumeric(batch, []Point{{Longitude: -8.5, Latitude: 43.2}})
+	if err == nil {
+		t.Fatal("expected an error for a one-element coordinates array, not a fabricated (0,0) latitude")
+	}
+}
+
+func TestNormalizeNumericRejectsEmptyCoordinates(t *testing.T) {
+	batch := NumericBatch{FirstPointIndex: 0, PointCount: 1, RawResponse: rawFeatureWithCoordinates("[]")}
+
+	_, _, err := NormalizeNumeric(batch, []Point{{Longitude: -8.5, Latitude: 43.2}})
+	if err == nil {
+		t.Fatal("expected an error for an empty coordinates array, not a fabricated (0,0) point")
+	}
+}
+
+func TestNormalizeNumericRejectsNullCoordinates(t *testing.T) {
+	batch := NumericBatch{FirstPointIndex: 0, PointCount: 1, RawResponse: rawFeatureWithCoordinates("null")}
+
+	_, _, err := NormalizeNumeric(batch, []Point{{Longitude: -8.5, Latitude: 43.2}})
+	if err == nil {
+		t.Fatal("expected an error for null coordinates, not a fabricated (0,0) point")
+	}
+}
+
 func TestNormalizeNumericRejectsUnrecognizedSourceField(t *testing.T) {
 	raw := []byte(`{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"properties":{"days":[{"variables":[{"name":"sea_water_salinity","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"values":[{"timeInstant":"2026-09-20T00:00:00+00:00","modelRun":"2026-09-20T00:00:00+00:00","value":35}]}]}]}}]}`)
 	batch := NumericBatch{FirstPointIndex: 0, PointCount: 1, RawResponse: raw}

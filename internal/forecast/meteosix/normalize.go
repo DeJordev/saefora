@@ -59,7 +59,7 @@ type numericVariable struct {
 }
 
 type numericGeometry struct {
-	Coordinates [2]float64 `json:"coordinates"`
+	Coordinates []float64 `json:"coordinates"`
 }
 
 type numericValue struct {
@@ -114,12 +114,15 @@ func NormalizeNumeric(batch NumericBatch, points []Point) ([]forecast.NumericVal
 }
 
 // normalizeVariable dispatches one day's variable object to its mapping and
-// returns the NumericValue and/or SkyCondition entries it produces. Exactly
-// one of the two returned slices is non-empty.
+// returns the NumericValue and/or SkyCondition entries it produces. On
+// success, at most one of the two returned slices is non-empty.
 func normalizeVariable(
 	variable numericVariable,
 	requestedPoint forecast.Point,
 ) ([]forecast.NumericValue, []forecast.SkyCondition, error) {
+	if len(variable.Geometry.Coordinates) != 2 {
+		return nil, nil, fmt.Errorf("meteosix: normalize numeric: %s geometry has %d coordinates, want 2", variable.Name, len(variable.Geometry.Coordinates))
+	}
 	effectivePoint := forecast.Point{
 		Longitude: variable.Geometry.Coordinates[0],
 		Latitude:  variable.Geometry.Coordinates[1],
