@@ -30,14 +30,27 @@ func forecastTargetRegistry(t *testing.T) (*forecastpostgres.TargetRegistry, *pg
 	return forecastpostgres.NewTargetRegistry(pool), pool
 }
 
-func deleteForecastTargetReferenceHistory(t *testing.T, pool *pgxpool.Pool, sourceCapability, sourceReference string) {
+// deleteForecastTargetRevisionAtPoint removes any reference and revision rows
+// at latitude/longitude, so a test that registers a unique coordinate never
+// leaves it behind in the shared dev database — including a coordinate a
+// rejected coordinate-change attempt still upserted a revision for. Matches
+// zero rows harmlessly when Register never reached that coordinate (e.g. a
+// validation failure before any I/O).
+func deleteForecastTargetRevisionAtPoint(t *testing.T, pool *pgxpool.Pool, latitude, longitude float64) {
 	t.Helper()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	if _, err := pool.Exec(ctx, `DELETE FROM forecast_target_references WHERE source_capability = $1 AND source_reference = $2`, sourceCapability, sourceReference); err != nil {
-		t.Fatalf("remove forecast target references for %s/%s: %v", sourceCapability, sourceReference, err)
+	if _, err := pool.Exec(ctx, `
+		DELETE FROM forecast_target_references
+		WHERE target_revision_id = (
+			SELECT id FROM forecast_target_revisions WHERE latitude = $1 AND longitude = $2
+		)`, latitude, longitude); err != nil {
+		t.Fatalf("remove forecast target references at (%v, %v): %v", latitude, longitude, err)
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM forecast_target_revisions WHERE latitude = $1 AND longitude = $2`, latitude, longitude); err != nil {
+		t.Fatalf("remove forecast target revision at (%v, %v): %v", latitude, longitude, err)
 	}
 }
 
@@ -45,9 +58,9 @@ func TestForecastTargetRegisterCreatesNewReference(t *testing.T) {
 	registry, pool := forecastTargetRegistry(t)
 	ctx := context.Background()
 	lat, lon := uniqueCoordinate(t)
+	t.Cleanup(func() { deleteForecastTargetRevisionAtPoint(t, pool, lat, lon) })
 	sourceCapability := "route-catalog"
 	sourceReference := uniqueSourceReference(t)
-	t.Cleanup(func() { deleteForecastTargetReferenceHistory(t, pool, sourceCapability, sourceReference) })
 
 	point := forecast.Point{Latitude: lat, Longitude: lon}
 	ref, err := registry.Register(ctx, sourceCapability, sourceReference, point)
@@ -69,9 +82,9 @@ func TestForecastTargetRegisterIsIdempotentAtSameCoordinate(t *testing.T) {
 	registry, pool := forecastTargetRegistry(t)
 	ctx := context.Background()
 	lat, lon := uniqueCoordinate(t)
+	t.Cleanup(func() { deleteForecastTargetRevisionAtPoint(t, pool, lat, lon) })
 	sourceCapability := "route-catalog"
 	sourceReference := uniqueSourceReference(t)
-	t.Cleanup(func() { deleteForecastTargetReferenceHistory(t, pool, sourceCapability, sourceReference) })
 
 	point := forecast.Point{Latitude: lat, Longitude: lon}
 	first, err := registry.Register(ctx, sourceCapability, sourceReference, point)
@@ -100,12 +113,11 @@ func TestForecastTargetRegisterSharesRevisionAcrossReferences(t *testing.T) {
 	registry, pool := forecastTargetRegistry(t)
 	ctx := context.Background()
 	lat, lon := uniqueCoordinate(t)
+	t.Cleanup(func() { deleteForecastTargetRevisionAtPoint(t, pool, lat, lon) })
 	point := forecast.Point{Latitude: lat, Longitude: lon}
 
 	firstCapability, firstReference := "route-catalog", uniqueSourceReference(t)
 	secondCapability, secondReference := "location-experience", uniqueSourceReference(t)
-	t.Cleanup(func() { deleteForecastTargetReferenceHistory(t, pool, firstCapability, firstReference) })
-	t.Cleanup(func() { deleteForecastTargetReferenceHistory(t, pool, secondCapability, secondReference) })
 
 	first, err := registry.Register(ctx, firstCapability, firstReference, point)
 	if err != nil {
@@ -125,9 +137,9 @@ func TestForecastTargetRegisterRejectsCoordinateChange(t *testing.T) {
 	registry, pool := forecastTargetRegistry(t)
 	ctx := context.Background()
 	lat, lon := uniqueCoordinate(t)
+	t.Cleanup(func() { deleteForecastTargetRevisionAtPoint(t, pool, lat, lon) })
 	sourceCapability := "route-catalog"
 	sourceReference := uniqueSourceReference(t)
-	t.Cleanup(func() { deleteForecastTargetReferenceHistory(t, pool, sourceCapability, sourceReference) })
 
 	original := forecast.Point{Latitude: lat, Longitude: lon}
 	first, err := registry.Register(ctx, sourceCapability, sourceReference, original)
@@ -136,6 +148,7 @@ func TestForecastTargetRegisterRejectsCoordinateChange(t *testing.T) {
 	}
 
 	otherLat, otherLon := uniqueCoordinate(t)
+	t.Cleanup(func() { deleteForecastTargetRevisionAtPoint(t, pool, otherLat, otherLon) })
 	moved := forecast.Point{Latitude: otherLat, Longitude: otherLon}
 	_, err = registry.Register(ctx, sourceCapability, sourceReference, moved)
 	if !errors.Is(err, forecast.ErrTargetRevisionChangeNotSupported) {
@@ -156,8 +169,8 @@ func TestForecastTargetListReturnsActiveState(t *testing.T) {
 	ctx := context.Background()
 
 	activeLat, activeLon := uniqueCoordinate(t)
+	t.Cleanup(func() { deleteForecastTargetRevisionAtPoint(t, pool, activeLat, activeLon) })
 	activeCapability, activeReference := "route-catalog", uniqueSourceReference(t)
-	t.Cleanup(func() { deleteForecastTargetReferenceHistory(t, pool, activeCapability, activeReference) })
 	activePoint := forecast.Point{Latitude: activeLat, Longitude: activeLon}
 	active, err := registry.Register(ctx, activeCapability, activeReference, activePoint)
 	if err != nil {
@@ -165,8 +178,8 @@ func TestForecastTargetListReturnsActiveState(t *testing.T) {
 	}
 
 	closedLat, closedLon := uniqueCoordinate(t)
+	t.Cleanup(func() { deleteForecastTargetRevisionAtPoint(t, pool, closedLat, closedLon) })
 	closedCapability, closedReference := "route-catalog", uniqueSourceReference(t)
-	t.Cleanup(func() { deleteForecastTargetReferenceHistory(t, pool, closedCapability, closedReference) })
 	closedPoint := forecast.Point{Latitude: closedLat, Longitude: closedLon}
 	if _, err := registry.Register(ctx, closedCapability, closedReference, closedPoint); err != nil {
 		t.Fatalf("register reference to close: %v", err)
