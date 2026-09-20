@@ -104,8 +104,10 @@ type ProviderError struct {
 	StatusCode  int
 
 	// operation names the MeteoSIX operation ("numeric" or "solar") for
-	// Error()'s message only. It is always set by a constructor in this
-	// package and never left blank.
+	// Error()'s message only, or "client" for a construction-time failure
+	// that precedes any specific operation (NewClient validates both
+	// endpoints, the HTTP client and the API key together). It is always
+	// set by a constructor in this package and never left blank.
 	operation string
 	cause     error
 

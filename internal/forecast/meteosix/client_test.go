@@ -88,6 +88,16 @@ func TestNumericClientRejectsInvalidInput(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			_, err := NewClient(testCase.numericEndpoint, testCase.solarEndpoint, testCase.httpClient, testCase.apiKey)
 			assertNumericErrorKind(t, err, ErrorInvalidInput)
+
+			// NewClient validates both endpoints together before any
+			// operation is in progress; its error must not claim one
+			// specific operation when the failing input could be either
+			// endpoint, the HTTP client or the API key.
+			for _, misleading := range []string{"numeric", "solar"} {
+				if strings.Contains(err.Error(), misleading) {
+					t.Errorf("construction error must not claim operation %q: %v", misleading, err)
+				}
+			}
 		})
 	}
 

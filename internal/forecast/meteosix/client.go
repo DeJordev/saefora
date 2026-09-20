@@ -48,7 +48,10 @@ func NewClient(numericEndpoint, solarEndpoint string, httpClient *http.Client, a
 	parsedNumericEndpoint, numericValid := validatedEndpoint(numericEndpoint, numericPath)
 	parsedSolarEndpoint, solarValid := validatedEndpoint(solarEndpoint, solarPath)
 	if !numericValid || !solarValid || httpClient == nil || httpClient.Timeout <= 0 || strings.TrimSpace(apiKey.Reveal()) == "" {
-		return nil, newNumericError(ErrorInvalidInput, 0, 0)
+		// No specific operation is in progress yet: the failing input could
+		// be either endpoint, the HTTP client or the API key, so the error
+		// must not claim "numeric" or "solar".
+		return nil, newProviderError("client", ErrorInvalidInput, 0, 0)
 	}
 
 	return &Client{
