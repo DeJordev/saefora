@@ -133,6 +133,27 @@ func TestNormalizeSolarIsolatesMissingVariableAsSourceAbsent(t *testing.T) {
 	}
 }
 
+// A day with a malformed timePeriod.begin is a defect in the day's own
+// identity, not "no data for this day" — it must be normalization_rejected
+// even when the day also happens to carry no "solar" variable. Reporting it
+// as source_absent would hide a genuinely malformed response behind the
+// same signal used for an ordinary missing day.
+func TestNormalizeSolarRejectsMalformedDayTimestampEvenWithoutVariable(t *testing.T) {
+	raw := []byte(`{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"days":[` +
+		`{"timePeriod":{"begin":{"timeInstant":"not-a-time"}},"variables":[]}` +
+		`]}}]}`)
+	batch := SolarBatch{FirstPointIndex: 0, PointCount: 1, RawResponse: raw}
+
+	days, absences, err := NormalizeSolar(batch, []Point{{Longitude: -8, Latitude: 42}})
+	if err != nil {
+		t.Fatalf("NormalizeSolar: %v", err)
+	}
+	if len(days) != 0 {
+		t.Fatalf("expected no surviving day, got %+v", days)
+	}
+	assertSingleSolarAbsence(t, absences, forecast.CauseNormalizationRejected, detailInvalidTimestamp)
+}
+
 // A Feature-level exception is MeteoSIX's per-location error shape (§4.6.2),
 // shared with the numeric operation. It affects the whole requested point;
 // a sibling point in the same batch is unaffected.

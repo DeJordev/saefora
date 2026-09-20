@@ -112,15 +112,17 @@ func NormalizeSolar(batch SolarBatch, points []Point) ([]forecast.SolarDay, []fo
 // normalizeSolarDay decodes one day block for one point. On success, exactly
 // one SolarDay is returned; otherwise exactly one SolarAbsence is.
 func normalizeSolarDay(block solarDayBlock, requestedPoint forecast.Point) ([]forecast.SolarDay, []forecast.SolarAbsence) {
-	variable, found := findSolarVariable(block.Variables)
-	if !found {
-		date, _ := parseCivilDateFromTimeInstant(block.TimePeriod.Begin.TimeInstant)
-		return nil, []forecast.SolarAbsence{{Cause: forecast.CauseSourceAbsent, Point: requestedPoint, Date: date}}
-	}
-
+	// The day's own timePeriod.begin is parsed first and unconditionally: a
+	// malformed day identity is a defect in the day itself, not "no data for
+	// this day", regardless of whether a "solar" variable is also present.
 	date, err := parseCivilDateFromTimeInstant(block.TimePeriod.Begin.TimeInstant)
 	if err != nil {
 		return nil, []forecast.SolarAbsence{rejectedSolarDay(requestedPoint, forecast.CivilDate{}, detailInvalidTimestamp)}
+	}
+
+	variable, found := findSolarVariable(block.Variables)
+	if !found {
+		return nil, []forecast.SolarAbsence{{Cause: forecast.CauseSourceAbsent, Point: requestedPoint, Date: date}}
 	}
 
 	sunrise, midday, sunset, err := parseSolarInstants(variable.Sunrise, variable.Midday, variable.Sunset)
