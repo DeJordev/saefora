@@ -1,0 +1,54 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "days": [
+          {
+            "timePeriod": {
+              "begin": { "timeInstant": "2026-03-07T00:00:00+00:00" }
+            },
+            "variables": [
+              {
+                "name": "solar",
+                "sunrise": "2026-03-07T07:28:18+00:00",
+                "midday": "2026-03-07T14:29:32+00:00",
+                "sunset": "2026-03-07T21:30:46+00:00",
+                "duration": "14h 2m"
+              }
+            ]
+          },
+          {
+            "timePeriod": {
+              "begin": { "timeInstant": "2026-03-08T00:00:00+00:00" }
+            },
+            "variables": []
+          },
+          {
+            "timePeriod": {
+              "begin": { "timeInstant": "2026-03-09T00:00:00+00:00" }
+            },
+            "variables": [
+              {
+                "name": "solar",
+                "sunrise": "2026-03-09T07:23:54+00:00",
+                "midday": "2026-03-09T14:29:08+00:00",
+                "sunset": "not-a-time",
+                "duration": "14h 10m"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": null,
+      "exception": {
+        "code": "216",
+        "message": "O punto indicado cae fora dos limites"
+      }
+    }
+  ]
+}
