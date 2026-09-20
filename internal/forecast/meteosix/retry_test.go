@@ -293,3 +293,42 @@ func TestRetryCancellationDuringWaitStopsPromptly(t *testing.T) {
 		t.Fatalf("expected exactly one attempt before the cancelled wait, got %d", got)
 	}
 }
+
+func TestRetryDeadlineDuringWaitStopsPromptly(t *testing.T) {
+	var attempts atomic.Int32
+	client, err := NewClient(testEndpoint, newTestHTTPClient(roundTripFunc(func(*http.Request) (*http.Response, error) {
+		if attempts.Add(1) > 1 {
+			return nil, fmt.Errorf("unexpected second attempt")
+		}
+		return &http.Response{StatusCode: http.StatusServiceUnavailable, Header: make(http.Header), Body: newStubbedBody(nil)}, nil
+	})), apiKeyForTest())
+	if err != nil {
+		t.Fatalf("construct client: %v", err)
+	}
+
+	started := make(chan struct{})
+	baseCtx, cancel := context.WithCancel(context.Background())
+	ctx := deadlineContext{Context: baseCtx}
+	client.sleep = func(waitCtx context.Context, _ time.Duration) error {
+		close(started)
+		<-waitCtx.Done()
+		return waitCtx.Err()
+	}
+
+	result := make(chan error, 1)
+	go func() {
+		_, fetchErr := client.FetchNumeric(ctx, numericRequestForTest())
+		result <- fetchErr
+	}()
+	<-started
+	cancel()
+
+	fetchErr := <-result
+	assertNumericErrorKind(t, fetchErr, NumericErrorDeadlineExceeded)
+	if !errors.Is(fetchErr, context.DeadlineExceeded) {
+		t.Fatal("expected a deadline during a retry wait to remain detectable")
+	}
+	if got := attempts.Load(); got != 1 {
+		t.Fatalf("expected exactly one attempt before the expired wait, got %d", got)
+	}
+}
