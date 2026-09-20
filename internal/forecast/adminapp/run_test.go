@@ -475,3 +475,45 @@ func TestTargetListReportsConnectConfigurationErrorAsUsageExit(t *testing.T) {
 		t.Fatalf("expected the configuration error in stderr, got %q", stderr.String())
 	}
 }
+
+// The dispatch-level tests above prove connectFunc failures are reported
+// safely for whatever error a connectFunc returns. The two tests below prove
+// the one production connectFunc, connectPostgresRegistry, actually returns
+// such a safe error itself — in particular that a malformed DATABASE_URL
+// never reaches stderr through it, which nothing else in this file exercises.
+
+func TestConnectPostgresRegistryRejectsMissingDatabaseURL(t *testing.T) {
+	t.Setenv("DATABASE_URL", "")
+
+	registry, closeRegistry, err := connectPostgresRegistry()
+
+	if registry != nil {
+		t.Fatalf("expected a nil registry on failure, got %v", registry)
+	}
+	if closeRegistry != nil {
+		t.Fatal("expected a nil closeRegistry on failure")
+	}
+	if err == nil || !strings.Contains(err.Error(), "DATABASE_URL") {
+		t.Fatalf("expected a DATABASE_URL configuration error, got %v", err)
+	}
+}
+
+func TestConnectPostgresRegistryRedactsMalformedDatabaseURL(t *testing.T) {
+	const malformedDatabaseURL = "not-a-valid-url"
+	t.Setenv("DATABASE_URL", malformedDatabaseURL)
+
+	registry, closeRegistry, err := connectPostgresRegistry()
+
+	if registry != nil {
+		t.Fatalf("expected a nil registry on failure, got %v", registry)
+	}
+	if closeRegistry != nil {
+		t.Fatal("expected a nil closeRegistry on failure")
+	}
+	if err == nil {
+		t.Fatal("expected an error for a malformed DATABASE_URL")
+	}
+	if strings.Contains(err.Error(), malformedDatabaseURL) {
+		t.Fatalf("expected no connection string in the error, got %v", err)
+	}
+}
