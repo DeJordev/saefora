@@ -184,15 +184,19 @@ func TestNumericBatchesStopAfterFailure(t *testing.T) {
 		t.Fatalf("read numeric fixture: %v", err)
 	}
 
+	// Batch 2 fails with a non-retryable status (400) rather than a
+	// transient one, so this test keeps proving batch-sequencing — no
+	// partial result and no third *batch* request — independently of the
+	// retry mechanics FC-06 gives a retryable failure their own tests.
 	var attempts atomic.Int32
 	firstBody := newStubbedBody(fixture)
 	secondBody := newStubbedBody([]byte("provider body"))
 	client, err := NewClient(testEndpoint, newTestHTTPClient(roundTripFunc(func(*http.Request) (*http.Response, error) {
 		switch attempts.Add(1) {
 		case 1:
-			return &http.Response{StatusCode: http.StatusOK, Body: firstBody}, nil
+			return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: firstBody}, nil
 		case 2:
-			return &http.Response{StatusCode: http.StatusServiceUnavailable, Body: secondBody}, nil
+			return &http.Response{StatusCode: http.StatusBadRequest, Header: make(http.Header), Body: secondBody}, nil
 		default:
 			return nil, fmt.Errorf("unexpected third request")
 		}
@@ -200,6 +204,7 @@ func TestNumericBatchesStopAfterFailure(t *testing.T) {
 	if err != nil {
 		t.Fatalf("construct client: %v", err)
 	}
+	client.sleep = noWaitSleep
 
 	batches, err := client.FetchNumeric(context.Background(), NumericRequest{
 		Points:    distinctPointsForTest(41),
@@ -210,7 +215,7 @@ func TestNumericBatchesStopAfterFailure(t *testing.T) {
 		t.Fatal("expected no partial batches after a later failure")
 	}
 	var numericError *NumericError
-	if !errors.As(err, &numericError) || numericError.BatchNumber != 2 || numericError.StatusCode != http.StatusServiceUnavailable {
+	if !errors.As(err, &numericError) || numericError.BatchNumber != 2 || numericError.StatusCode != http.StatusBadRequest {
 		t.Fatalf("unexpected batch failure context: %v", err)
 	}
 	if got := attempts.Load(); got != 2 {
@@ -221,6 +226,9 @@ func TestNumericBatchesStopAfterFailure(t *testing.T) {
 	}
 }
 
+// newFailureClient answers every request with the same failure. Its wait is
+// stubbed so a retryable failure (a transport error) never sleeps the real
+// clock across its retried attempts.
 func newFailureClient(failure error) *Client {
 	client, err := NewClient(testEndpoint, newTestHTTPClient(roundTripFunc(func(*http.Request) (*http.Response, error) {
 		return nil, failure
@@ -228,6 +236,7 @@ func newFailureClient(failure error) *Client {
 	if err != nil {
 		panic(err)
 	}
+	client.sleep = noWaitSleep
 
 	return client
 }

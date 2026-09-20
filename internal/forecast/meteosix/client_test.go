@@ -275,6 +275,7 @@ func TestNumericClientKeepsCredentialOutOfTransportError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("construct client: %v", err)
 	}
+	client.sleep = noWaitSleep
 
 	_, err = client.FetchNumeric(context.Background(), NumericRequest{
 		Points:    []Point{{Longitude: -8, Latitude: 42}},

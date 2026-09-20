@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	forecastconfig "github.com/DeJordev/saefora/internal/forecast/config"
 )
@@ -31,6 +32,9 @@ type Client struct {
 	endpoint   *url.URL
 	httpClient *http.Client
 	apiKey     forecastconfig.APIKey
+	// sleep waits before a retried attempt. It defaults to a real timer and
+	// is overridden by tests so retries never depend on the wall clock.
+	sleep func(context.Context, time.Duration) error
 }
 
 // NewClient validates the injected numeric endpoint and HTTP dependency before
@@ -42,7 +46,7 @@ func NewClient(endpoint string, httpClient *http.Client, apiKey forecastconfig.A
 		return nil, newNumericError(NumericErrorInvalidInput, 0, 0)
 	}
 
-	return &Client{endpoint: parsedEndpoint, httpClient: httpClient, apiKey: apiKey}, nil
+	return &Client{endpoint: parsedEndpoint, httpClient: httpClient, apiKey: apiKey, sleep: defaultSleep}, nil
 }
 
 // FetchNumeric returns the raw responses for the caller's WGS 84 points,
@@ -58,7 +62,7 @@ func (c *Client) FetchNumeric(ctx context.Context, request NumericRequest) ([]Nu
 	batches := make([]NumericBatch, 0, (pointCount+maximumBatchSize-1)/maximumBatchSize)
 	for firstPointIndex := 0; firstPointIndex < pointCount; firstPointIndex += maximumBatchSize {
 		batchSize := min(maximumBatchSize, pointCount-firstPointIndex)
-		response, err := c.fetchOneBatch(ctx, NumericRequest{
+		response, err := c.fetchBatchWithRetry(ctx, NumericRequest{
 			Points:    request.Points[firstPointIndex : firstPointIndex+batchSize],
 			Variables: request.Variables,
 		}, len(batches)+1)
@@ -121,6 +125,33 @@ func validNumericRequest(ctx context.Context, request NumericRequest) bool {
 	return true
 }
 
+// fetchBatchWithRetry attempts one batch up to maximumAttempts times,
+// retrying only a transport failure or an HTTP 429/5xx response. Every other
+// failure, including cancellation, stops after its first attempt. A wait
+// between attempts honours a valid Retry-After from the previous response and
+// stops promptly if the caller's context is done first.
+func (c *Client) fetchBatchWithRetry(ctx context.Context, request NumericRequest, batchNumber int) ([]byte, error) {
+	for attempt := 1; ; attempt++ {
+		response, err := c.fetchOneBatch(ctx, request, batchNumber)
+		if err == nil {
+			return response, nil
+		}
+
+		numericErr, isNumericErr := err.(*NumericError)
+		if attempt == maximumAttempts || !isNumericErr || !retryableNumericError(numericErr) {
+			return nil, err
+		}
+
+		wait := retryWait(attempt, numericErr.retryAfter, numericErr.hasRetryAfter)
+		if sleepErr := c.sleep(ctx, wait); sleepErr != nil {
+			if contextErr := numericContextError(ctx, batchNumber); contextErr != nil {
+				return nil, contextErr
+			}
+			return nil, err
+		}
+	}
+}
+
 func (c *Client) fetchOneBatch(ctx context.Context, request NumericRequest, batchNumber int) ([]byte, error) {
 	requestURL := *c.endpoint
 	query := url.Values{}
@@ -152,7 +183,8 @@ func (c *Client) fetchOneBatch(ctx context.Context, request NumericRequest, batc
 	defer response.Body.Close()
 
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		return nil, newNumericError(NumericErrorHTTPStatus, batchNumber, response.StatusCode)
+		retryAfter, hasRetryAfter := parseRetryAfter(response.Header)
+		return nil, newHTTPStatusError(batchNumber, response.StatusCode, retryAfter, hasRetryAfter)
 	}
 
 	rawResponse, err := readBoundedBody(response.Body, batchNumber)

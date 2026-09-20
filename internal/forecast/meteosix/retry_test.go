@@ -1,7 +1,14 @@
 package meteosix
 
 import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
 	"net/http"
+	"os"
+	"reflect"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -101,5 +108,186 @@ func TestParseRetryAfterAcceptsOnlyDeltaSeconds(t *testing.T) {
 				t.Errorf("parseRetryAfter(%q) = %s, want %s", testCase.header, got, testCase.want)
 			}
 		})
+	}
+}
+
+// recordingSleep is a non-blocking wait stub: it records every requested wait
+// and returns immediately (or the context's error, if already done), so a
+// normal retry test never depends on the wall clock.
+func recordingSleep(waits *[]time.Duration) func(context.Context, time.Duration) error {
+	return func(ctx context.Context, wait time.Duration) error {
+		*waits = append(*waits, wait)
+		return ctx.Err()
+	}
+}
+
+// noWaitSleep is the shared wait stub for test clients whose fixed response
+// is retryable only incidentally to what they exercise, so a case built
+// around a status or transport failure never depends on the wall clock.
+func noWaitSleep(ctx context.Context, _ time.Duration) error {
+	return ctx.Err()
+}
+
+func TestRetryEventuallySucceedsWithinThreeAttempts(t *testing.T) {
+	fixture, err := os.ReadFile("testdata/numeric.json")
+	if err != nil {
+		t.Fatalf("read numeric fixture: %v", err)
+	}
+
+	var attempts atomic.Int32
+	client, err := NewClient(testEndpoint, newTestHTTPClient(roundTripFunc(func(*http.Request) (*http.Response, error) {
+		switch attempts.Add(1) {
+		case 1:
+			return &http.Response{StatusCode: http.StatusServiceUnavailable, Header: make(http.Header), Body: newStubbedBody(nil)}, nil
+		case 2:
+			return &http.Response{StatusCode: http.StatusBadGateway, Header: make(http.Header), Body: newStubbedBody(nil)}, nil
+		case 3:
+			return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: newStubbedBody(fixture)}, nil
+		default:
+			return nil, fmt.Errorf("unexpected fourth attempt")
+		}
+	})), apiKeyForTest())
+	if err != nil {
+		t.Fatalf("construct client: %v", err)
+	}
+
+	var waits []time.Duration
+	client.sleep = recordingSleep(&waits)
+
+	batches, err := client.FetchNumeric(context.Background(), numericRequestForTest())
+	if err != nil {
+		t.Fatalf("fetch numeric forecast: %v", err)
+	}
+	if len(batches) != 1 || !bytes.Equal(batches[0].RawResponse, fixture) {
+		t.Fatal("expected the third attempt's successful body")
+	}
+	if got := attempts.Load(); got != 3 {
+		t.Fatalf("expected exactly 3 attempts, got %d", got)
+	}
+	if want := []time.Duration{time.Second, 2 * time.Second}; !reflect.DeepEqual(waits, want) {
+		t.Fatalf("expected waits %v, got %v", want, waits)
+	}
+}
+
+func TestRetryExhaustsAttemptsAndReturnsFinalError(t *testing.T) {
+	var attempts atomic.Int32
+	client, err := NewClient(testEndpoint, newTestHTTPClient(roundTripFunc(func(*http.Request) (*http.Response, error) {
+		n := attempts.Add(1)
+		if n > 3 {
+			return nil, fmt.Errorf("unexpected attempt %d", n)
+		}
+		return &http.Response{StatusCode: http.StatusServiceUnavailable, Header: make(http.Header), Body: newStubbedBody(nil)}, nil
+	})), apiKeyForTest())
+	if err != nil {
+		t.Fatalf("construct client: %v", err)
+	}
+
+	var waits []time.Duration
+	client.sleep = recordingSleep(&waits)
+
+	_, err = client.FetchNumeric(context.Background(), numericRequestForTest())
+	assertNumericErrorKind(t, err, NumericErrorHTTPStatus)
+
+	var numericError *NumericError
+	if !errors.As(err, &numericError) || numericError.StatusCode != http.StatusServiceUnavailable || numericError.BatchNumber != 1 {
+		t.Fatalf("unexpected final error: %v", err)
+	}
+	if got := attempts.Load(); got != 3 {
+		t.Fatalf("expected exactly 3 attempts, got %d", got)
+	}
+	if want := []time.Duration{time.Second, 2 * time.Second}; !reflect.DeepEqual(waits, want) {
+		t.Fatalf("expected waits %v, got %v", want, waits)
+	}
+}
+
+func TestRetrySkipsNonRetryableStatus(t *testing.T) {
+	var attempts atomic.Int32
+	client, err := NewClient(testEndpoint, newTestHTTPClient(roundTripFunc(func(*http.Request) (*http.Response, error) {
+		attempts.Add(1)
+		return &http.Response{StatusCode: http.StatusBadRequest, Header: make(http.Header), Body: newStubbedBody(nil)}, nil
+	})), apiKeyForTest())
+	if err != nil {
+		t.Fatalf("construct client: %v", err)
+	}
+
+	var waits []time.Duration
+	client.sleep = recordingSleep(&waits)
+
+	_, err = client.FetchNumeric(context.Background(), numericRequestForTest())
+	assertNumericErrorKind(t, err, NumericErrorHTTPStatus)
+	if got := attempts.Load(); got != 1 {
+		t.Fatalf("expected exactly one attempt, got %d", got)
+	}
+	if len(waits) != 0 {
+		t.Fatalf("expected no wait for a non-retryable status, got %v", waits)
+	}
+}
+
+func TestRetryHonorsRetryAfterHeader(t *testing.T) {
+	fixture, err := os.ReadFile("testdata/numeric.json")
+	if err != nil {
+		t.Fatalf("read numeric fixture: %v", err)
+	}
+
+	var attempts atomic.Int32
+	client, err := NewClient(testEndpoint, newTestHTTPClient(roundTripFunc(func(*http.Request) (*http.Response, error) {
+		if attempts.Add(1) == 1 {
+			header := make(http.Header)
+			header.Set("Retry-After", "5")
+			return &http.Response{StatusCode: http.StatusTooManyRequests, Header: header, Body: newStubbedBody(nil)}, nil
+		}
+		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: newStubbedBody(fixture)}, nil
+	})), apiKeyForTest())
+	if err != nil {
+		t.Fatalf("construct client: %v", err)
+	}
+
+	var waits []time.Duration
+	client.sleep = recordingSleep(&waits)
+
+	_, err = client.FetchNumeric(context.Background(), numericRequestForTest())
+	if err != nil {
+		t.Fatalf("fetch numeric forecast: %v", err)
+	}
+	if want := []time.Duration{5 * time.Second}; !reflect.DeepEqual(waits, want) {
+		t.Fatalf("expected the Retry-After wait %v, got %v", want, waits)
+	}
+}
+
+func TestRetryCancellationDuringWaitStopsPromptly(t *testing.T) {
+	var attempts atomic.Int32
+	client, err := NewClient(testEndpoint, newTestHTTPClient(roundTripFunc(func(*http.Request) (*http.Response, error) {
+		if attempts.Add(1) > 1 {
+			return nil, fmt.Errorf("unexpected second attempt")
+		}
+		return &http.Response{StatusCode: http.StatusServiceUnavailable, Header: make(http.Header), Body: newStubbedBody(nil)}, nil
+	})), apiKeyForTest())
+	if err != nil {
+		t.Fatalf("construct client: %v", err)
+	}
+
+	started := make(chan struct{})
+	ctx, cancel := context.WithCancel(context.Background())
+	client.sleep = func(waitCtx context.Context, _ time.Duration) error {
+		close(started)
+		<-waitCtx.Done()
+		return waitCtx.Err()
+	}
+
+	result := make(chan error, 1)
+	go func() {
+		_, fetchErr := client.FetchNumeric(ctx, numericRequestForTest())
+		result <- fetchErr
+	}()
+	<-started
+	cancel()
+
+	fetchErr := <-result
+	assertNumericErrorKind(t, fetchErr, NumericErrorCanceled)
+	if !errors.Is(fetchErr, context.Canceled) {
+		t.Fatal("expected cancellation during a retry wait to remain detectable")
+	}
+	if got := attempts.Load(); got != 1 {
+		t.Fatalf("expected exactly one attempt before the cancelled wait, got %d", got)
 	}
 }

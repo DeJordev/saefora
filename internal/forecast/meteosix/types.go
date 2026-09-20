@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 )
 
 // Variable identifies one MeteoSIX WRF source field that the numeric client
@@ -98,6 +99,13 @@ type NumericError struct {
 	StatusCode  int
 
 	cause error
+
+	// retryAfter and hasRetryAfter carry a parsed Retry-After hint from an
+	// http_status failure to the retry loop. They are never rendered by
+	// Error(), returned by Unwrap(), or otherwise observable outside this
+	// package.
+	retryAfter    time.Duration
+	hasRetryAfter bool
 }
 
 // Error implements error without rendering sensitive request or provider data.
@@ -139,4 +147,17 @@ func (e *NumericError) Unwrap() error {
 
 func newNumericError(kind NumericErrorKind, batchNumber, statusCode int) *NumericError {
 	return &NumericError{Kind: kind, BatchNumber: batchNumber, StatusCode: statusCode}
+}
+
+// newHTTPStatusError builds a NumericErrorHTTPStatus failure carrying a
+// Retry-After hint the retry loop may use for its next wait. The header
+// itself never crosses into the error's rendered text or unwrap chain.
+func newHTTPStatusError(batchNumber, statusCode int, retryAfter time.Duration, hasRetryAfter bool) *NumericError {
+	return &NumericError{
+		Kind:          NumericErrorHTTPStatus,
+		BatchNumber:   batchNumber,
+		StatusCode:    statusCode,
+		retryAfter:    retryAfter,
+		hasRetryAfter: hasRetryAfter,
+	}
 }

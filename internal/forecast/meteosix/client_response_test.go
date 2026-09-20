@@ -96,7 +96,9 @@ func newStubbedBody(body []byte) *stubbedBody {
 }
 
 // newStubbedClient answers every request with one fixed response so a case can
-// describe a body or status the standard server cannot produce.
+// describe a body or status the standard server cannot produce. Its wait is
+// stubbed so a case exercising a retryable status never sleeps the real
+// clock; every attempt still receives the same fixed response.
 func newStubbedClient(t *testing.T, status int, body *stubbedBody) *Client {
 	t.Helper()
 
@@ -106,6 +108,7 @@ func newStubbedClient(t *testing.T, status int, body *stubbedBody) *Client {
 	if err != nil {
 		t.Fatalf("construct client: %v", err)
 	}
+	client.sleep = noWaitSleep
 
 	return client
 }
