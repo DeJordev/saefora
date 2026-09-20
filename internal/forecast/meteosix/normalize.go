@@ -52,15 +52,15 @@ type numericFeatureCollection struct {
 }
 
 type numericFeature struct {
-	Properties numericProperties `json:"properties"`
-	Exception  *numericException `json:"exception"`
+	Properties numericProperties  `json:"properties"`
+	Exception  *providerException `json:"exception"`
 }
 
-// numericException is MeteoSIX's per-location error shape (manual §4.6.2):
+// providerException is MeteoSIX's per-location error shape (manual §4.6.2):
 // present only when the whole requested point could not be served. Only
 // Code is ever surfaced; Message is provider free text and is never
 // propagated past this package.
-type numericException struct {
+type providerException struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
 }
