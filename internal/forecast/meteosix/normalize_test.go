@@ -1,0 +1,268 @@
+package meteosix
+
+import (
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/DeJordev/saefora/internal/forecast"
+)
+
+func loadNumericValidFixture(t *testing.T) []byte {
+	t.Helper()
+
+	raw, err := os.ReadFile("testdata/numeric-valid.json")
+	if err != nil {
+		t.Fatalf("read fixture: %v", err)
+	}
+	return raw
+}
+
+func fixturePoints() []Point {
+	return []Point{
+		{Longitude: -8.5, Latitude: 43.2},
+		{Longitude: -8.5, Latitude: 43.2},
+	}
+}
+
+func mustParseInstant(t *testing.T, value string) time.Time {
+	t.Helper()
+
+	instant, err := time.Parse(time.RFC3339, value)
+	if err != nil {
+		t.Fatalf("parse instant %q: %v", value, err)
+	}
+	return instant
+}
+
+func TestNormalizeNumericValidMapsAllEightSourceFields(t *testing.T) {
+	batch := NumericBatch{FirstPointIndex: 0, PointCount: 2, RawResponse: loadNumericValidFixture(t)}
+
+	values, skyConditions, err := NormalizeNumeric(batch, fixturePoints())
+	if err != nil {
+		t.Fatalf("NormalizeNumeric: %v", err)
+	}
+
+	wantVariables := map[forecast.CanonicalVariable]bool{
+		forecast.VariableAirTemperature:      false,
+		forecast.VariableHourlyPrecipitation: false,
+		forecast.VariableWindSpeed:           false,
+		forecast.VariableWindDirection:       false,
+		forecast.VariableRelativeHumidity:    false,
+		forecast.VariableCloudCover:          false,
+		forecast.VariableSeaLevelPressure:    false,
+		forecast.VariableSnowLevel:           false,
+	}
+	for _, value := range values {
+		if _, ok := wantVariables[value.Variable]; !ok {
+			t.Fatalf("unexpected canonical variable %q", value.Variable)
+		}
+		wantVariables[value.Variable] = true
+	}
+	for variable, seen := range wantVariables {
+		if !seen {
+			t.Errorf("canonical variable %q was never produced", variable)
+		}
+	}
+
+	if len(skyConditions) == 0 {
+		t.Fatal("expected at least one SkyCondition")
+	}
+}
+
+func TestNormalizeNumericValidConvertsWindSpeedFromKmhToMetresPerSecond(t *testing.T) {
+	batch := NumericBatch{FirstPointIndex: 0, PointCount: 2, RawResponse: loadNumericValidFixture(t)}
+
+	values, _, err := NormalizeNumeric(batch, fixturePoints())
+	if err != nil {
+		t.Fatalf("NormalizeNumeric: %v", err)
+	}
+
+	var speed, direction *forecast.NumericValue
+	for i := range values {
+		switch values[i].Variable {
+		case forecast.VariableWindSpeed:
+			speed = &values[i]
+		case forecast.VariableWindDirection:
+			direction = &values[i]
+		}
+	}
+	if speed == nil || direction == nil {
+		t.Fatal("expected both wind speed and wind direction values")
+	}
+
+	const wantSpeedMetresPerSecond = 10.0 // 36 km/h / 3.6
+	if speed.Value != wantSpeedMetresPerSecond {
+		t.Errorf("wind speed = %v, want %v", speed.Value, wantSpeedMetresPerSecond)
+	}
+	if speed.Unit != forecast.UnitMetresPerSecond {
+		t.Errorf("wind speed unit = %q, want %q", speed.Unit, forecast.UnitMetresPerSecond)
+	}
+	if direction.Value != 180 {
+		t.Errorf("wind direction = %v, want 180", direction.Value)
+	}
+	if direction.Unit != forecast.UnitDegrees {
+		t.Errorf("wind direction unit = %q, want %q", direction.Unit, forecast.UnitDegrees)
+	}
+	if speed.Provenance.SourceField != "wind" || direction.Provenance.SourceField != "wind" {
+		t.Errorf("expected both wind values to carry SourceField \"wind\", got %q and %q", speed.Provenance.SourceField, direction.Provenance.SourceField)
+	}
+}
+
+func TestNormalizeNumericValidPreservesSkyConditionCodeAndDropsIconURL(t *testing.T) {
+	batch := NumericBatch{FirstPointIndex: 0, PointCount: 2, RawResponse: loadNumericValidFixture(t)}
+
+	_, skyConditions, err := NormalizeNumeric(batch, fixturePoints())
+	if err != nil {
+		t.Fatalf("NormalizeNumeric: %v", err)
+	}
+
+	if len(skyConditions) != 1 {
+		t.Fatalf("expected exactly one SkyCondition, got %d", len(skyConditions))
+	}
+	sky := skyConditions[0]
+	if sky.Code != "SUNNY" {
+		t.Errorf("sky condition code = %q, want SUNNY", sky.Code)
+	}
+	if sky.Provenance.SourceVersion != "meteosix_v5" {
+		t.Errorf("sky condition source version = %q, want meteosix_v5", sky.Provenance.SourceVersion)
+	}
+
+	raw := loadNumericValidFixture(t)
+	if !strings.Contains(string(raw), "iconURL") {
+		t.Fatal("fixture must contain an iconURL to prove it is discarded, not merely absent")
+	}
+	// A type-level guarantee: forecast.SkyCondition and forecast.NumericValue
+	// have no field that could hold an icon URL, so no reflection check is
+	// needed here beyond the fixture containing one.
+}
+
+func TestNormalizeNumericValidPreservesRequestedAndEffectivePoints(t *testing.T) {
+	batch := NumericBatch{FirstPointIndex: 0, PointCount: 2, RawResponse: loadNumericValidFixture(t)}
+
+	values, _, err := NormalizeNumeric(batch, fixturePoints())
+	if err != nil {
+		t.Fatalf("NormalizeNumeric: %v", err)
+	}
+
+	requested := forecast.Point{Longitude: -8.5, Latitude: 43.2}
+	adjustedEffective := forecast.Point{Longitude: -8.501, Latitude: 43.201}
+	unadjustedEffective := forecast.Point{Longitude: -8.5, Latitude: 43.2}
+
+	var sawAdjusted, sawUnadjusted bool
+	for _, value := range values {
+		if value.RequestedPoint != requested {
+			t.Fatalf("value %+v: RequestedPoint = %v, want %v", value, value.RequestedPoint, requested)
+		}
+		switch value.Variable {
+		case forecast.VariableAirTemperature:
+			// point[1]'s temperature (value 99) is deliberately unadjusted
+			// in the fixture; only point[0]'s readings (15, 16) exercise
+			// the adjusted geometry case here.
+			if value.Value == 15 || value.Value == 16 {
+				if value.EffectivePoint != adjustedEffective {
+					t.Errorf("temperature EffectivePoint = %v, want %v (adjusted)", value.EffectivePoint, adjustedEffective)
+				}
+				sawAdjusted = true
+			}
+		case forecast.VariableHourlyPrecipitation:
+			if value.EffectivePoint != unadjustedEffective {
+				t.Errorf("precipitation EffectivePoint = %v, want %v (unadjusted)", value.EffectivePoint, unadjustedEffective)
+			}
+			sawUnadjusted = true
+		}
+		if value.Model != "WRF" || value.Grid != "1km" {
+			t.Errorf("value %+v: Model/Grid = %q/%q, want WRF/1km", value, value.Model, value.Grid)
+		}
+	}
+	if !sawAdjusted || !sawUnadjusted {
+		t.Fatal("fixture must exercise both an adjusted and an unadjusted effective point")
+	}
+}
+
+func TestNormalizeNumericValidConcatenatesMultiDaySeriesInOrder(t *testing.T) {
+	batch := NumericBatch{FirstPointIndex: 0, PointCount: 2, RawResponse: loadNumericValidFixture(t)}
+
+	values, _, err := NormalizeNumeric(batch, fixturePoints())
+	if err != nil {
+		t.Fatalf("NormalizeNumeric: %v", err)
+	}
+
+	requested := forecast.Point{Longitude: -8.5, Latitude: 43.2}
+	var series []forecast.NumericValue
+	for _, value := range values {
+		if value.Variable == forecast.VariableAirTemperature && value.RequestedPoint == requested {
+			series = append(series, value)
+		}
+	}
+
+	// Both point[0] (two days) and point[1] (one day, distinct value) report
+	// temperature, so filter to point[0]'s two-day series by instant.
+	var point0Series []forecast.NumericValue
+	for _, value := range series {
+		if value.Value == 15 || value.Value == 16 {
+			point0Series = append(point0Series, value)
+		}
+	}
+
+	if len(point0Series) != 2 {
+		t.Fatalf("expected a 2-instant temperature series for point[0], got %d", len(point0Series))
+	}
+	wantFirst := mustParseInstant(t, "2026-09-20T00:00:00Z")
+	wantSecond := mustParseInstant(t, "2026-09-21T00:00:00Z")
+	if !point0Series[0].ValidInstant.Equal(wantFirst) || point0Series[0].Value != 15 {
+		t.Errorf("first instant = %v/%v, want %v/15", point0Series[0].ValidInstant, point0Series[0].Value, wantFirst)
+	}
+	if !point0Series[1].ValidInstant.Equal(wantSecond) || point0Series[1].Value != 16 {
+		t.Errorf("second instant = %v/%v, want %v/16", point0Series[1].ValidInstant, point0Series[1].Value, wantSecond)
+	}
+	if !point0Series[0].ModelRun.Equal(point0Series[1].ModelRun) {
+		t.Errorf("expected both instants to share the same model run, got %v and %v", point0Series[0].ModelRun, point0Series[1].ModelRun)
+	}
+}
+
+func TestNormalizeNumericValidAttributesDuplicateCoordinatesByPosition(t *testing.T) {
+	batch := NumericBatch{FirstPointIndex: 0, PointCount: 2, RawResponse: loadNumericValidFixture(t)}
+
+	values, _, err := NormalizeNumeric(batch, fixturePoints())
+	if err != nil {
+		t.Fatalf("NormalizeNumeric: %v", err)
+	}
+
+	var point1Temperature *forecast.NumericValue
+	for i := range values {
+		if values[i].Variable == forecast.VariableAirTemperature && values[i].Value == 99 {
+			point1Temperature = &values[i]
+		}
+	}
+	if point1Temperature == nil {
+		t.Fatal("expected point[1]'s distinct temperature value (99) to be present")
+	}
+	wantRequested := forecast.Point{Longitude: -8.5, Latitude: 43.2}
+	if point1Temperature.RequestedPoint != wantRequested {
+		t.Errorf("point[1] temperature RequestedPoint = %v, want %v", point1Temperature.RequestedPoint, wantRequested)
+	}
+}
+
+func TestNormalizeNumericRejectsPointCountMismatch(t *testing.T) {
+	batch := NumericBatch{FirstPointIndex: 0, PointCount: 2, RawResponse: loadNumericValidFixture(t)}
+
+	_, _, err := NormalizeNumeric(batch, []Point{{Longitude: -8.5, Latitude: 43.2}})
+	if err == nil {
+		t.Fatal("expected an error when points does not match batch.PointCount")
+	}
+	if strings.Contains(err.Error(), "-8.5") {
+		t.Errorf("error must not contain a coordinate: %v", err)
+	}
+}
+
+func TestNormalizeNumericRejectsFewerFeaturesThanPoints(t *testing.T) {
+	raw := []byte(`{"type":"FeatureCollection","features":[]}`)
+	batch := NumericBatch{FirstPointIndex: 0, PointCount: 2, RawResponse: raw}
+
+	_, _, err := NormalizeNumeric(batch, fixturePoints())
+	if err == nil {
+		t.Fatal("expected an error when there are fewer features than points")
+	}
+}

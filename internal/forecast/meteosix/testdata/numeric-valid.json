@@ -1,0 +1,145 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [-8.5, 43.2] },
+      "properties": {
+        "days": [
+          {
+            "timePeriod": {
+              "begin": { "timeInstant": "2026-09-20T00:00:00+00:00" },
+              "end": { "timeInstant": "2026-09-20T23:00:00+00:00" }
+            },
+            "variables": [
+              {
+                "name": "temperature",
+                "model": "WRF",
+                "grid": "1km",
+                "units": "degC",
+                "geometry": { "type": "Point", "coordinates": [-8.501, 43.201] },
+                "values": [
+                  { "timeInstant": "2026-09-20T00:00:00+00:00", "modelRun": "2026-09-20T00:00:00+00:00", "value": 15 }
+                ]
+              },
+              {
+                "name": "precipitation_amount",
+                "model": "WRF",
+                "grid": "1km",
+                "units": "lm2",
+                "geometry": { "type": "Point", "coordinates": [-8.5, 43.2] },
+                "values": [
+                  { "timeInstant": "2026-09-20T00:00:00+00:00", "modelRun": "2026-09-20T00:00:00+00:00", "value": 0.5 }
+                ]
+              },
+              {
+                "name": "wind",
+                "model": "WRF",
+                "grid": "1km",
+                "moduleUnits": "kmh_deg",
+                "directionUnits": "kmh_deg",
+                "geometry": { "type": "Point", "coordinates": [-8.502, 43.202] },
+                "values": [
+                  { "timeInstant": "2026-09-20T00:00:00+00:00", "modelRun": "2026-09-20T00:00:00+00:00", "moduleValue": 36, "directionValue": 180, "iconURL": "https://example.invalid/icon/wind1.png" }
+                ]
+              },
+              {
+                "name": "relative_humidity",
+                "model": "WRF",
+                "grid": "1km",
+                "units": "perc",
+                "geometry": { "type": "Point", "coordinates": [-8.5, 43.2] },
+                "values": [
+                  { "timeInstant": "2026-09-20T00:00:00+00:00", "modelRun": "2026-09-20T00:00:00+00:00", "value": 80 }
+                ]
+              },
+              {
+                "name": "cloud_area_fraction",
+                "model": "WRF",
+                "grid": "1km",
+                "units": "perc",
+                "geometry": { "type": "Point", "coordinates": [-8.5, 43.2] },
+                "values": [
+                  { "timeInstant": "2026-09-20T00:00:00+00:00", "modelRun": "2026-09-20T00:00:00+00:00", "value": 45 }
+                ]
+              },
+              {
+                "name": "air_pressure_at_sea_level",
+                "model": "WRF",
+                "grid": "1km",
+                "units": "hpa",
+                "geometry": { "type": "Point", "coordinates": [-8.5, 43.2] },
+                "values": [
+                  { "timeInstant": "2026-09-20T00:00:00+00:00", "modelRun": "2026-09-20T00:00:00+00:00", "value": 1013 }
+                ]
+              },
+              {
+                "name": "snow_level",
+                "model": "WRF",
+                "grid": "1km",
+                "units": "m",
+                "geometry": { "type": "Point", "coordinates": [-8.5, 43.2] },
+                "values": [
+                  { "timeInstant": "2026-09-20T00:00:00+00:00", "modelRun": "2026-09-20T00:00:00+00:00", "value": 1200 }
+                ]
+              },
+              {
+                "name": "sky_state",
+                "model": "WRF",
+                "grid": "1km",
+                "geometry": { "type": "Point", "coordinates": [-8.503, 43.203] },
+                "values": [
+                  { "timeInstant": "2026-09-20T00:00:00+00:00", "modelRun": "2026-09-20T00:00:00+00:00", "value": "SUNNY", "iconURL": "https://example.invalid/icon/sunny.png" }
+                ]
+              }
+            ]
+          },
+          {
+            "timePeriod": {
+              "begin": { "timeInstant": "2026-09-21T00:00:00+00:00" },
+              "end": { "timeInstant": "2026-09-21T23:00:00+00:00" }
+            },
+            "variables": [
+              {
+                "name": "temperature",
+                "model": "WRF",
+                "grid": "1km",
+                "units": "degC",
+                "geometry": { "type": "Point", "coordinates": [-8.501, 43.201] },
+                "values": [
+                  { "timeInstant": "2026-09-21T00:00:00+00:00", "modelRun": "2026-09-20T00:00:00+00:00", "value": 16 }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [-8.5, 43.2] },
+      "properties": {
+        "days": [
+          {
+            "timePeriod": {
+              "begin": { "timeInstant": "2026-09-20T00:00:00+00:00" },
+              "end": { "timeInstant": "2026-09-20T23:00:00+00:00" }
+            },
+            "variables": [
+              {
+                "name": "temperature",
+                "model": "WRF",
+                "grid": "1km",
+                "units": "degC",
+                "geometry": { "type": "Point", "coordinates": [-8.5, 43.2] },
+                "values": [
+                  { "timeInstant": "2026-09-20T00:00:00+00:00", "modelRun": "2026-09-20T00:00:00+00:00", "value": 99 }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
