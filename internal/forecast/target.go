@@ -36,7 +36,7 @@ func (e TargetValidationError) Error() string { return "invalid forecast target:
 // different coordinate. Coordinate changes are a revision transition, which
 // this task does not implement (FC-11).
 var ErrTargetRevisionChangeNotSupported = errors.New(
-	"forecast: changing an active reference's coordinate is not supported yet (FC-11)")
+	"forecast: changing an active reference's coordinate is not supported yet")
 
 // ValidateTargetInput rejects blank provenance and out-of-range WGS 84
 // coordinates before any query. It is the entire coverage contract a
