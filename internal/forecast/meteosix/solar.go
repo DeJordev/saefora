@@ -2,6 +2,8 @@ package meteosix
 
 import (
 	"context"
+	"net/http"
+	"net/url"
 	"time"
 )
 
@@ -40,7 +42,81 @@ func (c *Client) FetchSolar(ctx context.Context, request SolarRequest) ([]SolarB
 		return nil, newSolarError(ErrorInvalidInput, 0, 0)
 	}
 
-	return nil, nil
+	pointCount := len(request.Points)
+	batches := make([]SolarBatch, 0, (pointCount+maximumBatchSize-1)/maximumBatchSize)
+	for firstPointIndex := 0; firstPointIndex < pointCount; firstPointIndex += maximumBatchSize {
+		batchSize := min(maximumBatchSize, pointCount-firstPointIndex)
+		batchNumber := len(batches) + 1
+		batchPoints := request.Points[firstPointIndex : firstPointIndex+batchSize]
+		response, err := c.fetchBatchWithRetry(ctx, batchNumber, func(ctx context.Context) ([]byte, error) {
+			return c.fetchOneSolarBatch(ctx, SolarRequest{Points: batchPoints, StartDate: request.StartDate, EndDate: request.EndDate}, batchNumber)
+		})
+		if err != nil {
+			return nil, err
+		}
+
+		batches = append(batches, SolarBatch{
+			FirstPointIndex: firstPointIndex,
+			PointCount:      batchSize,
+			RawResponse:     response,
+		})
+	}
+
+	return batches, nil
+}
+
+// civilDateQueryValue formats d as the date-only instant MeteoSIX expects for
+// startTime/endTime (manual §8.3: only the date is significant for
+// /getSolarInfo).
+func civilDateQueryValue(d CivilDate) string {
+	return time.Date(d.Year, d.Month, d.Day, 0, 0, 0, 0, time.UTC).Format("2006-01-02T15:04:05")
+}
+
+func (c *Client) fetchOneSolarBatch(ctx context.Context, request SolarRequest, batchNumber int) ([]byte, error) {
+	requestURL := *c.solarEndpoint
+	query := url.Values{}
+	query.Set("coords", formattedCoordinates(request.Points))
+	query.Set("startTime", civilDateQueryValue(request.StartDate))
+	query.Set("endTime", civilDateQueryValue(request.EndDate))
+	query.Set("tz", "UTC")
+	query.Set("CRS", "EPSG:4326")
+	query.Set("format", "application/json")
+	query.Set("exceptionsFormat", "application/json")
+	query.Set("API_KEY", c.apiKey.Reveal())
+	requestURL.RawQuery = query.Encode()
+
+	httpRequest, err := http.NewRequestWithContext(ctx, http.MethodGet, requestURL.String(), nil)
+	if err != nil {
+		return nil, newSolarError(ErrorTransport, batchNumber, 0)
+	}
+	httpRequest.Header.Set("Accept", "application/json")
+
+	response, err := c.httpClient.Do(httpRequest)
+	if err != nil {
+		if contextError := providerContextError("solar", ctx, batchNumber); contextError != nil {
+			return nil, contextError
+		}
+		return nil, newSolarError(ErrorTransport, batchNumber, 0)
+	}
+	defer response.Body.Close()
+
+	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
+		retryAfter, hasRetryAfter := parseRetryAfter(response.Header)
+		return nil, newHTTPStatusError("solar", batchNumber, response.StatusCode, retryAfter, hasRetryAfter)
+	}
+
+	rawResponse, err := readBoundedBody(response.Body, "solar", batchNumber)
+	if err != nil {
+		if contextError := providerContextError("solar", ctx, batchNumber); contextError != nil {
+			return nil, contextError
+		}
+		return nil, err
+	}
+	if err := validateEnvelope(rawResponse, "solar", batchNumber); err != nil {
+		return nil, err
+	}
+
+	return rawResponse, nil
 }
 
 func newSolarError(kind ErrorKind, batchNumber, statusCode int) *ProviderError {
