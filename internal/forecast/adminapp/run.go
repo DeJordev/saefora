@@ -35,8 +35,9 @@ const (
 // fake.
 type connectFunc func() (forecast.TargetRegistry, func(), error)
 
-// Run executes an "admin forecast <args>" invocation and returns the process
-// exit status.
+// Run executes an "admin forecast" invocation and returns the process exit
+// status. args holds everything after "forecast" (cmd/admin strips that
+// token before calling Run) — e.g. ["target", "list", "--state", "all"].
 func Run(args []string, stdout, stderr io.Writer) int {
 	return dispatch(args, stdout, stderr, connectPostgresRegistry)
 }
@@ -251,8 +252,8 @@ the same source/coordinate pair returns the same association.
 Flags:
   --source-capability string   owning capability registering this target
   --source-reference string    capability-scoped identifier for this target
-  --latitude float              WGS 84 latitude, between -90 and 90
-  --longitude float             WGS 84 longitude, between -180 and 180
+  --latitude float             WGS 84 latitude, between -90 and 90
+  --longitude float            WGS 84 longitude, between -180 and 180
 `)
 }
 
