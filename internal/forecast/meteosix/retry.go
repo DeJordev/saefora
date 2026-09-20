@@ -2,6 +2,7 @@ package meteosix
 
 import (
 	"context"
+	"math"
 	"net/http"
 	"strconv"
 	"time"
@@ -54,6 +55,13 @@ func retryWait(attemptsMade int, retryAfter time.Duration, hasRetryAfter bool) t
 	return wait
 }
 
+// maximumConvertibleRetryAfterSeconds is the largest delta-seconds value that
+// can be multiplied by time.Second without overflowing time.Duration's int64
+// nanosecond range. A larger value is reported as the already-bounded
+// maximumRetryWait instead of being converted, since retryWait would cap it
+// to that value anyway — this only avoids computing the overflowing product.
+const maximumConvertibleRetryAfterSeconds = int64(math.MaxInt64) / int64(time.Second)
+
 // parseRetryAfter reads a delta-seconds Retry-After value. Only a
 // non-negative integer is accepted; an HTTP-date or any other unparseable
 // value is treated as absent so the default backoff applies.
@@ -66,6 +74,9 @@ func parseRetryAfter(header http.Header) (time.Duration, bool) {
 	seconds, err := strconv.Atoi(raw)
 	if err != nil || seconds < 0 {
 		return 0, false
+	}
+	if int64(seconds) > maximumConvertibleRetryAfterSeconds {
+		return maximumRetryWait, true
 	}
 
 	return time.Duration(seconds) * time.Second, true

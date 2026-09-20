@@ -91,6 +91,8 @@ func TestParseRetryAfterAcceptsOnlyDeltaSeconds(t *testing.T) {
 		{name: "an HTTP-date is not parsed as delta-seconds", header: "Wed, 21 Oct 2026 07:28:00 GMT", wantOK: false},
 		{name: "a decimal value is invalid", header: "1.5", wantOK: false},
 		{name: "surrounding whitespace is invalid", header: " 5 ", wantOK: false},
+		{name: "a value large enough to overflow the second-to-nanosecond conversion is capped, not negative", header: "9223372037", want: maximumRetryWait, wantOK: true},
+		{name: "a value that would wrap to a small positive duration is capped", header: "18446744073", want: maximumRetryWait, wantOK: true},
 	}
 
 	for _, testCase := range testCases {
