@@ -81,14 +81,10 @@ func runTargetRegister(args []string, stdout, stderr io.Writer, connect connectF
 	if status, handled := parseFlags(fs, args, stdout, stderr, printTargetRegisterHelp); handled {
 		return status
 	}
-	if status, handled := rejectExtraArguments(fs, stdout, stderr, printTargetRegisterHelp); handled {
-		return status
-	}
 
-	registry, closeRegistry, err := connect()
-	if err != nil {
-		fmt.Fprintf(stderr, "error: %v\n", err)
-		return exitUsage
+	registry, closeRegistry, status, handled := connectOrReportError(connect, stderr)
+	if handled {
+		return status
 	}
 	defer closeRegistry()
 
@@ -110,9 +106,6 @@ func runTargetList(args []string, stdout, stderr io.Writer, connect connectFunc)
 	if status, handled := parseFlags(fs, args, stdout, stderr, printTargetListHelp); handled {
 		return status
 	}
-	if status, handled := rejectExtraArguments(fs, stdout, stderr, printTargetListHelp); handled {
-		return status
-	}
 
 	includeInactive, err := parseState(*state)
 	if err != nil {
@@ -121,10 +114,9 @@ func runTargetList(args []string, stdout, stderr io.Writer, connect connectFunc)
 		return exitUsage
 	}
 
-	registry, closeRegistry, err := connect()
-	if err != nil {
-		fmt.Fprintf(stderr, "error: %v\n", err)
-		return exitUsage
+	registry, closeRegistry, status, handled := connectOrReportError(connect, stderr)
+	if handled {
+		return status
 	}
 	defer closeRegistry()
 
@@ -156,8 +148,10 @@ func parseState(state string) (includeInactive bool, err error) {
 	}
 }
 
-// parseFlags parses args with fs, mapping --help to a successful help print
-// and any other parse failure to a usage error. handled reports whether the
+// parseFlags parses args with fs, then rejects any leftover positional
+// argument (every documented forecast target command takes flags only).
+// --help maps to a successful help print; any other parse failure or
+// leftover argument maps to a usage error. handled reports whether the
 // caller should return status immediately without proceeding.
 func parseFlags(fs *flag.FlagSet, args []string, stdout, stderr io.Writer, printHelp func(io.Writer)) (status int, handled bool) {
 	if err := fs.Parse(args); err != nil {
@@ -169,19 +163,24 @@ func parseFlags(fs *flag.FlagSet, args []string, stdout, stderr io.Writer, print
 		printHelp(stderr)
 		return exitUsage, true
 	}
+	if fs.NArg() > 0 {
+		fmt.Fprintf(stderr, "error: unexpected argument %q\n", fs.Arg(0))
+		printHelp(stderr)
+		return exitUsage, true
+	}
 	return exitSuccess, false
 }
 
-// rejectExtraArguments reports an error for any positional argument left
-// after flag parsing, since every documented forecast target command takes
-// flags only.
-func rejectExtraArguments(fs *flag.FlagSet, stdout, stderr io.Writer, printHelp func(io.Writer)) (status int, handled bool) {
-	if fs.NArg() == 0 {
-		return exitSuccess, false
+// connectOrReportError opens a registry via connect, reporting a usage error
+// and leaving registry/closeRegistry nil on failure. handled mirrors
+// parseFlags's early-return idiom.
+func connectOrReportError(connect connectFunc, stderr io.Writer) (registry forecast.TargetRegistry, closeRegistry func(), status int, handled bool) {
+	registry, closeRegistry, err := connect()
+	if err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return nil, nil, exitUsage, true
 	}
-	fmt.Fprintf(stderr, "error: unexpected argument %q\n", fs.Arg(0))
-	printHelp(stderr)
-	return exitUsage, true
+	return registry, closeRegistry, exitSuccess, false
 }
 
 // reportTargetError classifies a forecast.TargetRegistry failure into the
