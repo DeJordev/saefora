@@ -2,6 +2,7 @@ package forecast_test
 
 import (
 	"errors"
+	"math"
 	"testing"
 
 	"github.com/DeJordev/saefora/internal/forecast"
@@ -60,6 +61,16 @@ func TestValidateTargetInputRejectsInvalidInput(t *testing.T) {
 			sourceCapability: "route-catalog",
 			sourceReference:  "trial-reference",
 			point:            forecast.Point{Latitude: 42.0, Longitude: -180.0001},
+		},
+		"latitude is NaN": {
+			sourceCapability: "route-catalog",
+			sourceReference:  "trial-reference",
+			point:            forecast.Point{Latitude: math.NaN(), Longitude: -8.0},
+		},
+		"longitude is NaN": {
+			sourceCapability: "route-catalog",
+			sourceReference:  "trial-reference",
+			point:            forecast.Point{Latitude: 42.0, Longitude: math.NaN()},
 		},
 	}
 

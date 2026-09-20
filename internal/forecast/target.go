@@ -51,10 +51,13 @@ func ValidateTargetInput(sourceCapability, sourceReference string, point Point) 
 	if sourceReference == "" {
 		return TargetValidationError{Reason: "source reference must not be blank"}
 	}
-	if point.Latitude < -90 || point.Latitude > 90 {
+	// The negated range form (rather than lat < -90 || lat > 90) also rejects
+	// NaN: every comparison against NaN is false, so the non-negated form
+	// would let a NaN coordinate through.
+	if !(point.Latitude >= -90 && point.Latitude <= 90) {
 		return TargetValidationError{Reason: "latitude must be between -90 and 90"}
 	}
-	if point.Longitude < -180 || point.Longitude > 180 {
+	if !(point.Longitude >= -180 && point.Longitude <= 180) {
 		return TargetValidationError{Reason: "longitude must be between -180 and 180"}
 	}
 	return nil
