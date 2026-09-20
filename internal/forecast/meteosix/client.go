@@ -53,6 +53,13 @@ func NewClient(endpoint string, httpClient *http.Client, apiKey forecastconfig.A
 // partitioned into requests of at most twenty points issued one at a time in
 // ascending input order. Batches keep the caller's order and duplicates, and
 // each result carries the exact caller range it represents.
+//
+// A batch failing with a transient category — a transport error or an HTTP
+// 429/5xx response — is retried up to three total attempts, waiting between
+// attempts (increasing by default, or the response's Retry-After when
+// present, always capped at 30s) before FetchNumeric reports a failure for
+// that batch. Every other failure, including context cancellation or a
+// deadline reached during a retry wait, stops after one attempt.
 func (c *Client) FetchNumeric(ctx context.Context, request NumericRequest) ([]NumericBatch, error) {
 	if !validNumericRequest(ctx, request) {
 		return nil, newNumericError(NumericErrorInvalidInput, 0, 0)
