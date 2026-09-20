@@ -30,11 +30,12 @@ func uniqueCoordinate(t *testing.T) (float64, float64) {
 	return 42.0 + float64(offset)*0.001, -8.0 + float64(offset)*0.001
 }
 
+// uniqueSourceReference is unique per test (t.Name()) and per run (the
+// nanosecond timestamp), which is all a synthetic provenance reference needs.
 func uniqueSourceReference(t *testing.T) string {
 	t.Helper()
 
-	offset := atomic.AddInt64(&nextCoordinateOffset, 1)
-	return t.Name() + "-" + time.Now().UTC().Format("150405.000000000") + "-" + string(rune('a'+offset%26))
+	return t.Name() + "-" + time.Now().UTC().Format("150405.000000000")
 }
 
 func forecastTargetQueries(t *testing.T) (*generated.Queries, *pgxpool.Pool) {
@@ -66,20 +67,18 @@ func deleteForecastTargetRevision(t *testing.T, pool *pgxpool.Pool, id int64) {
 	}
 }
 
-func pgErrorCode(err error) string {
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) {
-		return pgErr.Code
-	}
-	return ""
-}
+// mustCreateRevision inserts a revision and registers its cleanup, for tests
+// where the revision itself is fixture setup rather than the behavior under
+// test.
+func mustCreateRevision(t *testing.T, queries *generated.Queries, pool *pgxpool.Pool, latitude, longitude float64) int64 {
+	t.Helper()
 
-func pgConstraintName(err error) string {
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) {
-		return pgErr.ConstraintName
+	id, err := queries.UpsertForecastTargetRevision(context.Background(), generated.UpsertForecastTargetRevisionParams{Latitude: latitude, Longitude: longitude})
+	if err != nil {
+		t.Fatalf("insert revision: %v", err)
 	}
-	return ""
+	t.Cleanup(func() { deleteForecastTargetRevision(t, pool, id) })
+	return id
 }
 
 func TestForecastTargetRevisionsShareExactCoordinate(t *testing.T) {
@@ -87,11 +86,7 @@ func TestForecastTargetRevisionsShareExactCoordinate(t *testing.T) {
 	ctx := context.Background()
 	lat, lon := uniqueCoordinate(t)
 
-	first, err := queries.UpsertForecastTargetRevision(ctx, generated.UpsertForecastTargetRevisionParams{Latitude: lat, Longitude: lon})
-	if err != nil {
-		t.Fatalf("insert first revision: %v", err)
-	}
-	t.Cleanup(func() { deleteForecastTargetRevision(t, pool, first) })
+	first := mustCreateRevision(t, queries, pool, lat, lon)
 
 	second, err := queries.UpsertForecastTargetRevision(ctx, generated.UpsertForecastTargetRevisionParams{Latitude: lat, Longitude: lon})
 	if err != nil {
@@ -102,11 +97,7 @@ func TestForecastTargetRevisionsShareExactCoordinate(t *testing.T) {
 	}
 
 	otherLat, otherLon := uniqueCoordinate(t)
-	third, err := queries.UpsertForecastTargetRevision(ctx, generated.UpsertForecastTargetRevisionParams{Latitude: otherLat, Longitude: otherLon})
-	if err != nil {
-		t.Fatalf("insert different coordinate: %v", err)
-	}
-	t.Cleanup(func() { deleteForecastTargetRevision(t, pool, third) })
+	third := mustCreateRevision(t, queries, pool, otherLat, otherLon)
 	if third == first {
 		t.Fatalf("expected a different coordinate to get its own revision, got the same id %d", third)
 	}
@@ -135,8 +126,9 @@ func TestForecastTargetRevisionsRejectOutOfRangeCoordinates(t *testing.T) {
 			if err == nil {
 				t.Fatalf("expected an out-of-range coordinate (%v, %v) to be rejected", test.latitude, test.longitude)
 			}
-			if code := pgErrorCode(err); code != "23514" {
-				t.Fatalf("expected a check_violation (23514), got code %q from %v", code, err)
+			var pgErr *pgconn.PgError
+			if !errors.As(err, &pgErr) || pgErr.Code != "23514" {
+				t.Fatalf("expected a check_violation (23514), got %v", err)
 			}
 		})
 	}
@@ -149,11 +141,7 @@ func TestForecastTargetReferencesRejectDuplicateActiveAssociation(t *testing.T) 
 	sourceCapability := "route-catalog"
 	sourceReference := uniqueSourceReference(t)
 
-	revisionID, err := queries.UpsertForecastTargetRevision(ctx, generated.UpsertForecastTargetRevisionParams{Latitude: lat, Longitude: lon})
-	if err != nil {
-		t.Fatalf("insert revision: %v", err)
-	}
-	t.Cleanup(func() { deleteForecastTargetRevision(t, pool, revisionID) })
+	revisionID := mustCreateRevision(t, queries, pool, lat, lon)
 
 	if _, err := queries.OpenForecastTargetReference(ctx, generated.OpenForecastTargetReferenceParams{
 		SourceCapability: sourceCapability,
@@ -163,7 +151,7 @@ func TestForecastTargetReferencesRejectDuplicateActiveAssociation(t *testing.T) 
 		t.Fatalf("open first active association: %v", err)
 	}
 
-	_, err = queries.OpenForecastTargetReference(ctx, generated.OpenForecastTargetReferenceParams{
+	_, err := queries.OpenForecastTargetReference(ctx, generated.OpenForecastTargetReferenceParams{
 		SourceCapability: sourceCapability,
 		SourceReference:  sourceReference,
 		TargetRevisionID: revisionID,
@@ -171,11 +159,9 @@ func TestForecastTargetReferencesRejectDuplicateActiveAssociation(t *testing.T) 
 	if err == nil {
 		t.Fatal("expected a second open association for the same reference to be rejected")
 	}
-	if code := pgErrorCode(err); code != "23505" {
-		t.Fatalf("expected a unique_violation (23505), got code %q from %v", code, err)
-	}
-	if constraint := pgConstraintName(err); constraint != "forecast_target_references_active_idx" {
-		t.Fatalf("expected the violation on forecast_target_references_active_idx, got %q", constraint)
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "23505" || pgErr.ConstraintName != "forecast_target_references_active_idx" {
+		t.Fatalf("expected a unique_violation (23505) on forecast_target_references_active_idx, got %v", err)
 	}
 }
 
@@ -186,11 +172,7 @@ func TestForecastTargetReferencesAllowSequentialHistory(t *testing.T) {
 	sourceCapability := "route-catalog"
 	sourceReference := uniqueSourceReference(t)
 
-	revisionID, err := queries.UpsertForecastTargetRevision(ctx, generated.UpsertForecastTargetRevisionParams{Latitude: lat, Longitude: lon})
-	if err != nil {
-		t.Fatalf("insert revision: %v", err)
-	}
-	t.Cleanup(func() { deleteForecastTargetRevision(t, pool, revisionID) })
+	revisionID := mustCreateRevision(t, queries, pool, lat, lon)
 
 	first, err := queries.OpenForecastTargetReference(ctx, generated.OpenForecastTargetReferenceParams{
 		SourceCapability: sourceCapability,
