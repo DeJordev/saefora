@@ -6,9 +6,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/DeJordev/saefora/internal/forecast"
 	"github.com/DeJordev/saefora/internal/forecast/postgres/generated"
@@ -47,10 +49,7 @@ func (r *TargetRegistry) Register(ctx context.Context, sourceCapability, sourceR
 		return forecast.TargetReference{}, fmt.Errorf("upsert forecast target revision: %w", err)
 	}
 
-	existing, err := r.queries.GetOpenForecastTargetReference(ctx, generated.GetOpenForecastTargetReferenceParams{
-		SourceCapability: sourceCapability,
-		SourceReference:  sourceReference,
-	})
+	existing, err := r.getOpenReference(ctx, sourceCapability, sourceReference)
 	switch {
 	case err == nil:
 		return resolveExistingReference(existing, revisionID, point)
@@ -72,14 +71,19 @@ func (r *TargetRegistry) Register(ctx context.Context, sourceCapability, sourceR
 		// as if the now-open row had been observed up front.
 	}
 
-	opened, err := r.queries.GetOpenForecastTargetReference(ctx, generated.GetOpenForecastTargetReferenceParams{
-		SourceCapability: sourceCapability,
-		SourceReference:  sourceReference,
-	})
+	opened, err := r.getOpenReference(ctx, sourceCapability, sourceReference)
 	if err != nil {
 		return forecast.TargetReference{}, fmt.Errorf("read forecast target reference after opening: %w", err)
 	}
 	return resolveExistingReference(opened, revisionID, point)
+}
+
+// getOpenReference reads a reference's current (open) association, if any.
+func (r *TargetRegistry) getOpenReference(ctx context.Context, sourceCapability, sourceReference string) (generated.ForecastTargetReference, error) {
+	return r.queries.GetOpenForecastTargetReference(ctx, generated.GetOpenForecastTargetReferenceParams{
+		SourceCapability: sourceCapability,
+		SourceReference:  sourceReference,
+	})
 }
 
 // List implements forecast.TargetRegistry.
@@ -97,10 +101,7 @@ func (r *TargetRegistry) List(ctx context.Context, includeInactive bool) ([]fore
 			Revision:         forecast.TargetRevisionID(row.TargetRevisionID),
 			Point:            forecast.Point{Latitude: row.Latitude, Longitude: row.Longitude},
 			ValidFrom:        row.ValidFrom.Time,
-		}
-		if row.ValidUntil.Valid {
-			validUntil := row.ValidUntil.Time
-			ref.ValidUntil = &validUntil
+			ValidUntil:       validUntilPointer(row.ValidUntil),
 		}
 		references = append(references, ref)
 	}
@@ -125,16 +126,22 @@ func isActiveReferenceConflict(err error) bool {
 }
 
 func toDomainReference(row generated.ForecastTargetReference, point forecast.Point) forecast.TargetReference {
-	ref := forecast.TargetReference{
+	return forecast.TargetReference{
 		SourceCapability: row.SourceCapability,
 		SourceReference:  row.SourceReference,
 		Revision:         forecast.TargetRevisionID(row.TargetRevisionID),
 		Point:            point,
 		ValidFrom:        row.ValidFrom.Time,
+		ValidUntil:       validUntilPointer(row.ValidUntil),
 	}
-	if row.ValidUntil.Valid {
-		validUntil := row.ValidUntil.Time
-		ref.ValidUntil = &validUntil
+}
+
+// validUntilPointer converts a nullable valid_until column into
+// TargetReference.ValidUntil: nil while the row's association is current.
+func validUntilPointer(validUntil pgtype.Timestamptz) *time.Time {
+	if !validUntil.Valid {
+		return nil
 	}
-	return ref
+	t := validUntil.Time
+	return &t
 }

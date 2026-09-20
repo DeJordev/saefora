@@ -200,25 +200,28 @@ func TestForecastTargetListReturnsActiveState(t *testing.T) {
 	}
 }
 
-func containsReference(refs []forecast.TargetReference, sourceCapability, sourceReference string) bool {
+func lookupReference(refs []forecast.TargetReference, sourceCapability, sourceReference string) (forecast.TargetReference, bool) {
 	for _, ref := range refs {
 		if ref.SourceCapability == sourceCapability && ref.SourceReference == sourceReference {
-			return true
+			return ref, true
 		}
 	}
-	return false
+	return forecast.TargetReference{}, false
+}
+
+func containsReference(refs []forecast.TargetReference, sourceCapability, sourceReference string) bool {
+	_, found := lookupReference(refs, sourceCapability, sourceReference)
+	return found
 }
 
 func findReference(t *testing.T, refs []forecast.TargetReference, sourceCapability, sourceReference string) forecast.TargetReference {
 	t.Helper()
 
-	for _, ref := range refs {
-		if ref.SourceCapability == sourceCapability && ref.SourceReference == sourceReference {
-			return ref
-		}
+	ref, found := lookupReference(refs, sourceCapability, sourceReference)
+	if !found {
+		t.Fatalf("expected to find reference %s/%s in %+v", sourceCapability, sourceReference, refs)
 	}
-	t.Fatalf("expected to find reference %s/%s in %+v", sourceCapability, sourceReference, refs)
-	return forecast.TargetReference{}
+	return ref
 }
 
 func TestForecastTargetRegisterRejectsInvalidInput(t *testing.T) {
