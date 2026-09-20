@@ -123,15 +123,7 @@ func normalizeSolarDay(block solarDayBlock, requestedPoint forecast.Point) ([]fo
 		return nil, []forecast.SolarAbsence{rejectedSolarDay(requestedPoint, forecast.CivilDate{}, detailInvalidTimestamp)}
 	}
 
-	sunrise, err := time.Parse(time.RFC3339, variable.Sunrise)
-	if err != nil {
-		return nil, []forecast.SolarAbsence{rejectedSolarDay(requestedPoint, date, detailInvalidTimestamp)}
-	}
-	midday, err := time.Parse(time.RFC3339, variable.Midday)
-	if err != nil {
-		return nil, []forecast.SolarAbsence{rejectedSolarDay(requestedPoint, date, detailInvalidTimestamp)}
-	}
-	sunset, err := time.Parse(time.RFC3339, variable.Sunset)
+	sunrise, midday, sunset, err := parseSolarInstants(variable.Sunrise, variable.Midday, variable.Sunset)
 	if err != nil {
 		return nil, []forecast.SolarAbsence{rejectedSolarDay(requestedPoint, date, detailInvalidTimestamp)}
 	}
@@ -174,6 +166,20 @@ func parseCivilDateFromTimeInstant(raw string) (forecast.CivilDate, error) {
 
 	utc := parsed.UTC()
 	return forecast.CivilDate{Year: utc.Year(), Month: utc.Month(), Day: utc.Day()}, nil
+}
+
+// parseSolarInstants parses a variable's three RFC3339 instants, returning
+// the first error encountered (the caller reports the same
+// normalization_rejected absence regardless of which instant failed).
+func parseSolarInstants(sunrise, midday, sunset string) (sunriseTime, middayTime, sunsetTime time.Time, err error) {
+	if sunriseTime, err = time.Parse(time.RFC3339, sunrise); err != nil {
+		return
+	}
+	if middayTime, err = time.Parse(time.RFC3339, midday); err != nil {
+		return
+	}
+	sunsetTime, err = time.Parse(time.RFC3339, sunset)
+	return
 }
 
 // parseSolarDuration parses the documented "Xh Xm" format (manual §8.4,

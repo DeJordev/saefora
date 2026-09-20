@@ -66,8 +66,8 @@ type providerEnvelope struct {
 	Exception json.RawMessage `json:"exception"`
 }
 
-// ErrorKind identifies a stable, safe category for a numeric client
-// failure.
+// ErrorKind identifies a stable, safe category for a MeteoSIX client
+// failure, shared by every operation (numeric and solar).
 type ErrorKind string
 
 const (

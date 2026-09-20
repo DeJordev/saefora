@@ -198,34 +198,43 @@ func (c *Client) fetchOneNumericBatch(ctx context.Context, request NumericReques
 	query.Set("API_KEY", c.apiKey.Reveal())
 	requestURL.RawQuery = query.Encode()
 
+	return c.doProviderRequest(ctx, "numeric", &requestURL, batchNumber)
+}
+
+// doProviderRequest issues one GET against requestURL and classifies the
+// result, shared by every MeteoSIX operation (numeric and solar): a
+// transport or non-2xx failure, an oversized or unreadable body, and the
+// FeatureCollection/exception envelope check all use the same safe,
+// operation-labeled error boundary.
+func (c *Client) doProviderRequest(ctx context.Context, operation string, requestURL *url.URL, batchNumber int) ([]byte, error) {
 	httpRequest, err := http.NewRequestWithContext(ctx, http.MethodGet, requestURL.String(), nil)
 	if err != nil {
-		return nil, newNumericError(ErrorTransport, batchNumber, 0)
+		return nil, newProviderError(operation, ErrorTransport, batchNumber, 0)
 	}
 	httpRequest.Header.Set("Accept", "application/json")
 
 	response, err := c.httpClient.Do(httpRequest)
 	if err != nil {
-		if contextError := providerContextError("numeric", ctx, batchNumber); contextError != nil {
+		if contextError := providerContextError(operation, ctx, batchNumber); contextError != nil {
 			return nil, contextError
 		}
-		return nil, newNumericError(ErrorTransport, batchNumber, 0)
+		return nil, newProviderError(operation, ErrorTransport, batchNumber, 0)
 	}
 	defer response.Body.Close()
 
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
 		retryAfter, hasRetryAfter := parseRetryAfter(response.Header)
-		return nil, newHTTPStatusError("numeric", batchNumber, response.StatusCode, retryAfter, hasRetryAfter)
+		return nil, newHTTPStatusError(operation, batchNumber, response.StatusCode, retryAfter, hasRetryAfter)
 	}
 
-	rawResponse, err := readBoundedBody(response.Body, "numeric", batchNumber)
+	rawResponse, err := readBoundedBody(response.Body, operation, batchNumber)
 	if err != nil {
-		if contextError := providerContextError("numeric", ctx, batchNumber); contextError != nil {
+		if contextError := providerContextError(operation, ctx, batchNumber); contextError != nil {
 			return nil, contextError
 		}
 		return nil, err
 	}
-	if err := validateEnvelope(rawResponse, "numeric", batchNumber); err != nil {
+	if err := validateEnvelope(rawResponse, operation, batchNumber); err != nil {
 		return nil, err
 	}
 

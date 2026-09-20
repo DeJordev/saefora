@@ -2,7 +2,6 @@ package meteosix
 
 import (
 	"context"
-	"net/http"
 	"net/url"
 	"time"
 )
@@ -65,11 +64,17 @@ func (c *Client) FetchSolar(ctx context.Context, request SolarRequest) ([]SolarB
 	return batches, nil
 }
 
+// civilDateToTime converts d to the UTC instant at its midnight, the
+// canonical representation used to validate, compare and format civil dates.
+func civilDateToTime(d CivilDate) time.Time {
+	return time.Date(d.Year, d.Month, d.Day, 0, 0, 0, 0, time.UTC)
+}
+
 // civilDateQueryValue formats d as the date-only instant MeteoSIX expects for
 // startTime/endTime (manual §8.3: only the date is significant for
 // /getSolarInfo).
 func civilDateQueryValue(d CivilDate) string {
-	return time.Date(d.Year, d.Month, d.Day, 0, 0, 0, 0, time.UTC).Format("2006-01-02T15:04:05")
+	return civilDateToTime(d).Format("2006-01-02T15:04:05")
 }
 
 func (c *Client) fetchOneSolarBatch(ctx context.Context, request SolarRequest, batchNumber int) ([]byte, error) {
@@ -85,38 +90,7 @@ func (c *Client) fetchOneSolarBatch(ctx context.Context, request SolarRequest, b
 	query.Set("API_KEY", c.apiKey.Reveal())
 	requestURL.RawQuery = query.Encode()
 
-	httpRequest, err := http.NewRequestWithContext(ctx, http.MethodGet, requestURL.String(), nil)
-	if err != nil {
-		return nil, newSolarError(ErrorTransport, batchNumber, 0)
-	}
-	httpRequest.Header.Set("Accept", "application/json")
-
-	response, err := c.httpClient.Do(httpRequest)
-	if err != nil {
-		if contextError := providerContextError("solar", ctx, batchNumber); contextError != nil {
-			return nil, contextError
-		}
-		return nil, newSolarError(ErrorTransport, batchNumber, 0)
-	}
-	defer response.Body.Close()
-
-	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		retryAfter, hasRetryAfter := parseRetryAfter(response.Header)
-		return nil, newHTTPStatusError("solar", batchNumber, response.StatusCode, retryAfter, hasRetryAfter)
-	}
-
-	rawResponse, err := readBoundedBody(response.Body, "solar", batchNumber)
-	if err != nil {
-		if contextError := providerContextError("solar", ctx, batchNumber); contextError != nil {
-			return nil, contextError
-		}
-		return nil, err
-	}
-	if err := validateEnvelope(rawResponse, "solar", batchNumber); err != nil {
-		return nil, err
-	}
-
-	return rawResponse, nil
+	return c.doProviderRequest(ctx, "solar", &requestURL, batchNumber)
 }
 
 func newSolarError(kind ErrorKind, batchNumber, statusCode int) *ProviderError {
@@ -149,13 +123,12 @@ func validCivilDate(d CivilDate) bool {
 		return false
 	}
 
-	normalized := time.Date(d.Year, d.Month, d.Day, 0, 0, 0, 0, time.UTC)
+	normalized := civilDateToTime(d)
 	return normalized.Year() == d.Year && normalized.Month() == d.Month && normalized.Day() == d.Day
 }
 
 // civilDateBefore reports whether a is strictly earlier than b. Both must
 // already be valid civil dates.
 func civilDateBefore(a, b CivilDate) bool {
-	return time.Date(a.Year, a.Month, a.Day, 0, 0, 0, 0, time.UTC).
-		Before(time.Date(b.Year, b.Month, b.Day, 0, 0, 0, 0, time.UTC))
+	return civilDateToTime(a).Before(civilDateToTime(b))
 }
