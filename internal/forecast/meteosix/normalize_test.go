@@ -85,6 +85,47 @@ func TestNormalizeNumericValidMapsAllEightSourceFields(t *testing.T) {
 	}
 }
 
+// TestNormalizeNumericValidPreservesSourceFieldAndVersionForEveryVariable
+// proves the "source field/version" part of acceptance criterion 2 for every
+// canonical variable, not just wind (SourceField) and sky_state
+// (SourceVersion), which the other tests already happen to cover.
+func TestNormalizeNumericValidPreservesSourceFieldAndVersionForEveryVariable(t *testing.T) {
+	values, skyConditions := normalizeValidFixture(t)
+
+	wantSourceFieldByVariable := map[forecast.CanonicalVariable]string{
+		forecast.VariableAirTemperature:      "temperature",
+		forecast.VariableHourlyPrecipitation: "precipitation_amount",
+		forecast.VariableWindSpeed:           "wind",
+		forecast.VariableWindDirection:       "wind",
+		forecast.VariableRelativeHumidity:    "relative_humidity",
+		forecast.VariableCloudCover:          "cloud_area_fraction",
+		forecast.VariableSeaLevelPressure:    "air_pressure_at_sea_level",
+		forecast.VariableSnowLevel:           "snow_level",
+	}
+
+	for _, value := range values {
+		wantSourceField, ok := wantSourceFieldByVariable[value.Variable]
+		if !ok {
+			t.Fatalf("no expected SourceField recorded for canonical variable %q", value.Variable)
+		}
+		if value.Provenance.SourceField != wantSourceField {
+			t.Errorf("%s: Provenance.SourceField = %q, want %q", value.Variable, value.Provenance.SourceField, wantSourceField)
+		}
+		if value.Provenance.SourceVersion != "meteosix_v5" {
+			t.Errorf("%s: Provenance.SourceVersion = %q, want meteosix_v5", value.Variable, value.Provenance.SourceVersion)
+		}
+	}
+
+	for _, sky := range skyConditions {
+		if sky.Provenance.SourceField != "sky_state" {
+			t.Errorf("sky condition Provenance.SourceField = %q, want sky_state", sky.Provenance.SourceField)
+		}
+		if sky.Provenance.SourceVersion != "meteosix_v5" {
+			t.Errorf("sky condition Provenance.SourceVersion = %q, want meteosix_v5", sky.Provenance.SourceVersion)
+		}
+	}
+}
+
 func TestNormalizeNumericValidConvertsWindSpeedFromKmhToMetresPerSecond(t *testing.T) {
 	values, _ := normalizeValidFixture(t)
 
@@ -251,5 +292,40 @@ func TestNormalizeNumericRejectsFewerFeaturesThanPoints(t *testing.T) {
 	_, _, err := NormalizeNumeric(batch, fixturePoints())
 	if err == nil {
 		t.Fatal("expected an error when there are fewer features than points")
+	}
+}
+
+func TestNormalizeNumericRejectsUnrecognizedSourceField(t *testing.T) {
+	raw := []byte(`{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"properties":{"days":[{"variables":[{"name":"sea_water_salinity","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"values":[{"timeInstant":"2026-09-20T00:00:00+00:00","modelRun":"2026-09-20T00:00:00+00:00","value":35}]}]}]}}]}`)
+	batch := NumericBatch{FirstPointIndex: 0, PointCount: 1, RawResponse: raw}
+
+	_, _, err := NormalizeNumeric(batch, []Point{{Longitude: -8.5, Latitude: 43.2}})
+	if err == nil {
+		t.Fatal("expected an error for a source field outside the eight approved WRF variables")
+	}
+}
+
+// A "null" value/model run is the documented MeteoSIX shape for "no data for
+// this hour" (an hour within range that simply was not produced). Silently
+// decoding it as 0 would misrepresent absence as a real reading, which
+// SPEC.md's Missing data section forbids. FC-04 does not classify the cause
+// (that is FC-05's job), but it must not fabricate a value either.
+func TestNormalizeNumericRejectsNullScalarValue(t *testing.T) {
+	raw := []byte(`{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"properties":{"days":[{"variables":[{"name":"temperature","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"values":[{"timeInstant":"2026-09-20T00:00:00+00:00","modelRun":"2026-09-20T00:00:00+00:00","value":null}]}]}]}}]}`)
+	batch := NumericBatch{FirstPointIndex: 0, PointCount: 1, RawResponse: raw}
+
+	_, _, err := NormalizeNumeric(batch, []Point{{Longitude: -8.5, Latitude: 43.2}})
+	if err == nil {
+		t.Fatal("expected an error for a null temperature value, not a fabricated 0")
+	}
+}
+
+func TestNormalizeNumericRejectsNullSkyStateValue(t *testing.T) {
+	raw := []byte(`{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"properties":{"days":[{"variables":[{"name":"sky_state","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"values":[{"timeInstant":"2026-09-20T00:00:00+00:00","modelRun":"2026-09-20T00:00:00+00:00","value":null}]}]}]}}]}`)
+	batch := NumericBatch{FirstPointIndex: 0, PointCount: 1, RawResponse: raw}
+
+	_, _, err := NormalizeNumeric(batch, []Point{{Longitude: -8.5, Latitude: 43.2}})
+	if err == nil {
+		t.Fatal("expected an error for a null sky_state value, not a fabricated empty code")
 	}
 }

@@ -4,33 +4,49 @@ package forecast
 
 import "time"
 
-// CanonicalVariable identifies a source-independent forecast variable.
+// CanonicalVariable identifies a source-independent forecast variable. Sky
+// condition has no CanonicalVariable constant: it is identified by the
+// SkyCondition type itself rather than by tagging a NumericValue.
 type CanonicalVariable string
 
 const (
-	VariableAirTemperature      CanonicalVariable = "air_temperature"
+	// VariableAirTemperature is air temperature, in UnitDegreesCelsius.
+	VariableAirTemperature CanonicalVariable = "air_temperature"
+	// VariableHourlyPrecipitation is hourly precipitation, in UnitMillimetres.
 	VariableHourlyPrecipitation CanonicalVariable = "hourly_precipitation"
-	VariableWindSpeed           CanonicalVariable = "wind_speed"
-	VariableWindDirection       CanonicalVariable = "wind_direction"
-	VariableRelativeHumidity    CanonicalVariable = "relative_humidity"
-	VariableCloudCover          CanonicalVariable = "cloud_cover"
-	VariableSeaLevelPressure    CanonicalVariable = "sea_level_pressure"
-	VariableSnowLevel           CanonicalVariable = "snow_level"
-	VariableSkyCondition        CanonicalVariable = "sky_condition"
+	// VariableWindSpeed is wind speed, in UnitMetresPerSecond.
+	VariableWindSpeed CanonicalVariable = "wind_speed"
+	// VariableWindDirection is wind direction, in UnitDegrees.
+	VariableWindDirection CanonicalVariable = "wind_direction"
+	// VariableRelativeHumidity is relative humidity, in UnitPercent.
+	VariableRelativeHumidity CanonicalVariable = "relative_humidity"
+	// VariableCloudCover is cloud cover, in UnitPercent.
+	VariableCloudCover CanonicalVariable = "cloud_cover"
+	// VariableSeaLevelPressure is sea-level pressure, in UnitHectopascals.
+	VariableSeaLevelPressure CanonicalVariable = "sea_level_pressure"
+	// VariableSnowLevel is snow level, in UnitMetres.
+	VariableSnowLevel CanonicalVariable = "snow_level"
 )
 
 // Unit identifies a canonical unit. It is empty for a variable that carries
-// no unit, such as VariableSkyCondition.
+// no unit, such as SkyCondition's code.
 type Unit string
 
 const (
-	UnitDegreesCelsius  Unit = "degrees_celsius"
-	UnitMillimetres     Unit = "millimetres"
+	// UnitDegreesCelsius is degrees Celsius (°C).
+	UnitDegreesCelsius Unit = "degrees_celsius"
+	// UnitMillimetres is millimetres (mm).
+	UnitMillimetres Unit = "millimetres"
+	// UnitMetresPerSecond is metres per second (m/s).
 	UnitMetresPerSecond Unit = "metres_per_second"
-	UnitDegrees         Unit = "degrees"
-	UnitPercent         Unit = "percent"
-	UnitHectopascals    Unit = "hectopascals"
-	UnitMetres          Unit = "metres"
+	// UnitDegrees is degrees of arc (°).
+	UnitDegrees Unit = "degrees"
+	// UnitPercent is percent (%).
+	UnitPercent Unit = "percent"
+	// UnitHectopascals is hectopascals (hPa).
+	UnitHectopascals Unit = "hectopascals"
+	// UnitMetres is metres (m).
+	UnitMetres Unit = "metres"
 )
 
 // Point is a WGS 84 coordinate in longitude/latitude order.

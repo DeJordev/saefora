@@ -100,40 +100,46 @@ func NormalizeNumeric(batch NumericBatch, points []Point) ([]forecast.NumericVal
 
 		for _, day := range collection.Features[i].Properties.Days {
 			for _, variable := range day.Variables {
-				effectivePoint := forecast.Point{
-					Longitude: variable.Geometry.Coordinates[0],
-					Latitude:  variable.Geometry.Coordinates[1],
+				variableValues, variableSkyConditions, err := normalizeVariable(variable, requestedPoint)
+				if err != nil {
+					return nil, nil, err
 				}
-
-				switch variable.Name {
-				case windSourceField:
-					windValues, err := normalizeWindValues(variable.Values, requestedPoint, effectivePoint)
-					if err != nil {
-						return nil, nil, err
-					}
-					values = append(values, windValues...)
-				case skyStateSourceField:
-					skyValues, err := normalizeSkyStateValues(variable.Values, requestedPoint, effectivePoint)
-					if err != nil {
-						return nil, nil, err
-					}
-					skyConditions = append(skyConditions, skyValues...)
-				default:
-					mapping, ok := scalarMappings[variable.Name]
-					if !ok {
-						return nil, nil, fmt.Errorf("meteosix: normalize numeric: unrecognized source field %q", variable.Name)
-					}
-					scalarValues, err := normalizeScalarValues(variable.Name, mapping, variable.Values, requestedPoint, effectivePoint)
-					if err != nil {
-						return nil, nil, err
-					}
-					values = append(values, scalarValues...)
-				}
+				values = append(values, variableValues...)
+				skyConditions = append(skyConditions, variableSkyConditions...)
 			}
 		}
 	}
 
 	return values, skyConditions, nil
+}
+
+// normalizeVariable dispatches one day's variable object to its mapping and
+// returns the NumericValue and/or SkyCondition entries it produces. Exactly
+// one of the two returned slices is non-empty.
+func normalizeVariable(
+	variable numericVariable,
+	requestedPoint forecast.Point,
+) ([]forecast.NumericValue, []forecast.SkyCondition, error) {
+	effectivePoint := forecast.Point{
+		Longitude: variable.Geometry.Coordinates[0],
+		Latitude:  variable.Geometry.Coordinates[1],
+	}
+
+	switch variable.Name {
+	case windSourceField:
+		values, err := normalizeWindValues(variable.Values, requestedPoint, effectivePoint)
+		return values, nil, err
+	case skyStateSourceField:
+		skyConditions, err := normalizeSkyStateValues(variable.Values, requestedPoint, effectivePoint)
+		return nil, skyConditions, err
+	default:
+		mapping, ok := scalarMappings[variable.Name]
+		if !ok {
+			return nil, nil, fmt.Errorf("meteosix: normalize numeric: unrecognized source field %q", variable.Name)
+		}
+		values, err := normalizeScalarValues(variable.Name, mapping, variable.Values, requestedPoint, effectivePoint)
+		return values, nil, err
+	}
 }
 
 func normalizeScalarValues(
@@ -149,9 +155,12 @@ func normalizeScalarValues(
 			return nil, err
 		}
 
-		var value float64
+		var value *float64
 		if err := json.Unmarshal(raw.Value, &value); err != nil {
 			return nil, fmt.Errorf("meteosix: normalize numeric: decode %s value: %w", sourceField, err)
+		}
+		if value == nil {
+			return nil, fmt.Errorf("meteosix: normalize numeric: %s value is absent", sourceField)
 		}
 
 		results = append(results, forecast.NumericValue{
@@ -161,7 +170,7 @@ func normalizeScalarValues(
 			ValidInstant:   validInstant,
 			Variable:       mapping.variable,
 			Unit:           mapping.unit,
-			Value:          value,
+			Value:          *value,
 			RequestedPoint: requestedPoint,
 			EffectivePoint: effectivePoint,
 			Provenance:     newProvenance(sourceField),
@@ -227,9 +236,12 @@ func normalizeSkyStateValues(
 			return nil, err
 		}
 
-		var code string
+		var code *string
 		if err := json.Unmarshal(raw.Value, &code); err != nil {
 			return nil, fmt.Errorf("meteosix: normalize numeric: decode sky_state value: %w", err)
+		}
+		if code == nil {
+			return nil, fmt.Errorf("meteosix: normalize numeric: sky_state value is absent")
 		}
 
 		results = append(results, forecast.SkyCondition{
@@ -237,7 +249,7 @@ func normalizeSkyStateValues(
 			Grid:           wrf1KmGrid,
 			ModelRun:       modelRun,
 			ValidInstant:   validInstant,
-			Code:           code,
+			Code:           *code,
 			RequestedPoint: requestedPoint,
 			EffectivePoint: effectivePoint,
 			Provenance:     newProvenance(skyStateSourceField),
