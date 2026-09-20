@@ -31,6 +31,9 @@ const (
 	skyStateSourceField = "sky_state"
 
 	windToMetresPerSecond = 3.6
+
+	wrfModel   = "WRF"
+	wrf1KmGrid = "1km"
 )
 
 type numericFeatureCollection struct {
@@ -152,8 +155,8 @@ func normalizeScalarValues(
 		}
 
 		results = append(results, forecast.NumericValue{
-			Model:          "WRF",
-			Grid:           "1km",
+			Model:          wrfModel,
+			Grid:           wrf1KmGrid,
 			ModelRun:       modelRun,
 			ValidInstant:   validInstant,
 			Variable:       mapping.variable,
@@ -161,7 +164,7 @@ func normalizeScalarValues(
 			Value:          value,
 			RequestedPoint: requestedPoint,
 			EffectivePoint: effectivePoint,
-			Provenance:     forecast.Provenance{SourceField: sourceField, SourceVersion: sourceContractVersion},
+			Provenance:     newProvenance(sourceField),
 		})
 	}
 	return results, nil
@@ -181,12 +184,12 @@ func normalizeWindValues(
 			return nil, fmt.Errorf("meteosix: normalize numeric: wind value missing moduleValue or directionValue")
 		}
 
-		provenance := forecast.Provenance{SourceField: windSourceField, SourceVersion: sourceContractVersion}
+		provenance := newProvenance(windSourceField)
 
 		results = append(results,
 			forecast.NumericValue{
-				Model:          "WRF",
-				Grid:           "1km",
+				Model:          wrfModel,
+				Grid:           wrf1KmGrid,
 				ModelRun:       modelRun,
 				ValidInstant:   validInstant,
 				Variable:       forecast.VariableWindSpeed,
@@ -197,8 +200,8 @@ func normalizeWindValues(
 				Provenance:     provenance,
 			},
 			forecast.NumericValue{
-				Model:          "WRF",
-				Grid:           "1km",
+				Model:          wrfModel,
+				Grid:           wrf1KmGrid,
 				ModelRun:       modelRun,
 				ValidInstant:   validInstant,
 				Variable:       forecast.VariableWindDirection,
@@ -230,17 +233,21 @@ func normalizeSkyStateValues(
 		}
 
 		results = append(results, forecast.SkyCondition{
-			Model:          "WRF",
-			Grid:           "1km",
+			Model:          wrfModel,
+			Grid:           wrf1KmGrid,
 			ModelRun:       modelRun,
 			ValidInstant:   validInstant,
 			Code:           code,
 			RequestedPoint: requestedPoint,
 			EffectivePoint: effectivePoint,
-			Provenance:     forecast.Provenance{SourceField: skyStateSourceField, SourceVersion: sourceContractVersion},
+			Provenance:     newProvenance(skyStateSourceField),
 		})
 	}
 	return results, nil
+}
+
+func newProvenance(sourceField string) forecast.Provenance {
+	return forecast.Provenance{SourceField: sourceField, SourceVersion: sourceContractVersion}
 }
 
 func parseInstants(raw numericValue) (validInstant, modelRun time.Time, err error) {

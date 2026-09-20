@@ -26,6 +26,25 @@ func fixturePoints() []Point {
 	}
 }
 
+func validNumericBatch(t *testing.T) NumericBatch {
+	t.Helper()
+
+	return NumericBatch{FirstPointIndex: 0, PointCount: 2, RawResponse: loadNumericValidFixture(t)}
+}
+
+// normalizeValidFixture runs NormalizeNumeric against the shared valid
+// fixture and points, failing the test on error. It is the common
+// arrange+act step for every test that expects success.
+func normalizeValidFixture(t *testing.T) ([]forecast.NumericValue, []forecast.SkyCondition) {
+	t.Helper()
+
+	values, skyConditions, err := NormalizeNumeric(validNumericBatch(t), fixturePoints())
+	if err != nil {
+		t.Fatalf("NormalizeNumeric: %v", err)
+	}
+	return values, skyConditions
+}
+
 func mustParseInstant(t *testing.T, value string) time.Time {
 	t.Helper()
 
@@ -37,12 +56,7 @@ func mustParseInstant(t *testing.T, value string) time.Time {
 }
 
 func TestNormalizeNumericValidMapsAllEightSourceFields(t *testing.T) {
-	batch := NumericBatch{FirstPointIndex: 0, PointCount: 2, RawResponse: loadNumericValidFixture(t)}
-
-	values, skyConditions, err := NormalizeNumeric(batch, fixturePoints())
-	if err != nil {
-		t.Fatalf("NormalizeNumeric: %v", err)
-	}
+	values, skyConditions := normalizeValidFixture(t)
 
 	wantVariables := map[forecast.CanonicalVariable]bool{
 		forecast.VariableAirTemperature:      false,
@@ -72,12 +86,7 @@ func TestNormalizeNumericValidMapsAllEightSourceFields(t *testing.T) {
 }
 
 func TestNormalizeNumericValidConvertsWindSpeedFromKmhToMetresPerSecond(t *testing.T) {
-	batch := NumericBatch{FirstPointIndex: 0, PointCount: 2, RawResponse: loadNumericValidFixture(t)}
-
-	values, _, err := NormalizeNumeric(batch, fixturePoints())
-	if err != nil {
-		t.Fatalf("NormalizeNumeric: %v", err)
-	}
+	values, _ := normalizeValidFixture(t)
 
 	var speed, direction *forecast.NumericValue
 	for i := range values {
@@ -111,12 +120,7 @@ func TestNormalizeNumericValidConvertsWindSpeedFromKmhToMetresPerSecond(t *testi
 }
 
 func TestNormalizeNumericValidPreservesSkyConditionCodeAndDropsIconURL(t *testing.T) {
-	batch := NumericBatch{FirstPointIndex: 0, PointCount: 2, RawResponse: loadNumericValidFixture(t)}
-
-	_, skyConditions, err := NormalizeNumeric(batch, fixturePoints())
-	if err != nil {
-		t.Fatalf("NormalizeNumeric: %v", err)
-	}
+	_, skyConditions := normalizeValidFixture(t)
 
 	if len(skyConditions) != 1 {
 		t.Fatalf("expected exactly one SkyCondition, got %d", len(skyConditions))
@@ -139,12 +143,7 @@ func TestNormalizeNumericValidPreservesSkyConditionCodeAndDropsIconURL(t *testin
 }
 
 func TestNormalizeNumericValidPreservesRequestedAndEffectivePoints(t *testing.T) {
-	batch := NumericBatch{FirstPointIndex: 0, PointCount: 2, RawResponse: loadNumericValidFixture(t)}
-
-	values, _, err := NormalizeNumeric(batch, fixturePoints())
-	if err != nil {
-		t.Fatalf("NormalizeNumeric: %v", err)
-	}
+	values, _ := normalizeValidFixture(t)
 
 	requested := forecast.Point{Longitude: -8.5, Latitude: 43.2}
 	adjustedEffective := forecast.Point{Longitude: -8.501, Latitude: 43.201}
@@ -182,12 +181,7 @@ func TestNormalizeNumericValidPreservesRequestedAndEffectivePoints(t *testing.T)
 }
 
 func TestNormalizeNumericValidConcatenatesMultiDaySeriesInOrder(t *testing.T) {
-	batch := NumericBatch{FirstPointIndex: 0, PointCount: 2, RawResponse: loadNumericValidFixture(t)}
-
-	values, _, err := NormalizeNumeric(batch, fixturePoints())
-	if err != nil {
-		t.Fatalf("NormalizeNumeric: %v", err)
-	}
+	values, _ := normalizeValidFixture(t)
 
 	requested := forecast.Point{Longitude: -8.5, Latitude: 43.2}
 	var series []forecast.NumericValue
@@ -223,12 +217,7 @@ func TestNormalizeNumericValidConcatenatesMultiDaySeriesInOrder(t *testing.T) {
 }
 
 func TestNormalizeNumericValidAttributesDuplicateCoordinatesByPosition(t *testing.T) {
-	batch := NumericBatch{FirstPointIndex: 0, PointCount: 2, RawResponse: loadNumericValidFixture(t)}
-
-	values, _, err := NormalizeNumeric(batch, fixturePoints())
-	if err != nil {
-		t.Fatalf("NormalizeNumeric: %v", err)
-	}
+	values, _ := normalizeValidFixture(t)
 
 	var point1Temperature *forecast.NumericValue
 	for i := range values {
@@ -246,9 +235,7 @@ func TestNormalizeNumericValidAttributesDuplicateCoordinatesByPosition(t *testin
 }
 
 func TestNormalizeNumericRejectsPointCountMismatch(t *testing.T) {
-	batch := NumericBatch{FirstPointIndex: 0, PointCount: 2, RawResponse: loadNumericValidFixture(t)}
-
-	_, _, err := NormalizeNumeric(batch, []Point{{Longitude: -8.5, Latitude: 43.2}})
+	_, _, err := NormalizeNumeric(validNumericBatch(t), []Point{{Longitude: -8.5, Latitude: 43.2}})
 	if err == nil {
 		t.Fatal("expected an error when points does not match batch.PointCount")
 	}
