@@ -124,3 +124,36 @@ type NumericAbsence struct {
 	ValidInstant   time.Time
 	Detail         string
 }
+
+// CivilDate is a calendar day with no time-of-day or zone. It identifies the
+// day solar events belong to, kept distinct from the UTC instant of an event
+// within that day so a civil day is never confused with a precise moment.
+type CivilDate struct {
+	Year  int
+	Month time.Month
+	Day   int
+}
+
+// SolarDay is one normalized day of solar information for a point. Solar
+// information is not a model variable: unlike NumericValue, it has no Model,
+// Grid or ModelRun (ADR 0033). It also has no separate effective point: the
+// source always returns solar values for the exact requested point.
+type SolarDay struct {
+	Point      Point
+	Date       CivilDate
+	Sunrise    time.Time // UTC
+	SolarNoon  time.Time // UTC
+	Sunset     time.Time // UTC
+	Duration   time.Duration
+	Provenance Provenance
+}
+
+// SolarAbsence is one explicit, known-cause gap left in place of a SolarDay.
+// Date is the zero CivilDate for CauseTargetError, which affects every day
+// requested for the point rather than one day.
+type SolarAbsence struct {
+	Cause  AbsenceCause
+	Point  Point
+	Date   CivilDate
+	Detail string
+}
