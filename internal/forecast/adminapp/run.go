@@ -1,0 +1,286 @@
+// Package adminapp implements the "admin forecast" command surface over
+// forecast-core's tested domain use cases (forecast.TargetRegistry). cmd/admin
+// stays a thin dispatcher; this package owns forecast-specific argument
+// parsing, database resource lifecycle and safe output formatting.
+package adminapp
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"math"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/DeJordev/saefora/internal/forecast"
+	"github.com/DeJordev/saefora/internal/forecast/config"
+	forecastpostgres "github.com/DeJordev/saefora/internal/forecast/postgres"
+)
+
+// Exit statuses, matching SPEC.md's admin command-shell convention: help
+// exits 0, invalid arguments or configuration exit 2, operational failure
+// exits 1.
+const (
+	exitSuccess = 0
+	exitFailure = 1
+	exitUsage   = 2
+)
+
+// connectFunc opens the resources a target subcommand needs and returns a
+// registry plus a function that releases them, or a safe configuration error.
+// Run supplies connectPostgresRegistry; tests substitute a database-free
+// fake.
+type connectFunc func() (forecast.TargetRegistry, func(), error)
+
+// Run executes an "admin forecast <args>" invocation and returns the process
+// exit status.
+func Run(args []string, stdout, stderr io.Writer) int {
+	return dispatch(args, stdout, stderr, connectPostgresRegistry)
+}
+
+func dispatch(args []string, stdout, stderr io.Writer, connect connectFunc) int {
+	if len(args) == 0 || args[0] == "--help" {
+		printForecastHelp(stdout)
+		return exitSuccess
+	}
+	if args[0] != "target" {
+		fmt.Fprintf(stderr, "error: unsupported forecast command %q\n", args[0])
+		printForecastHelp(stderr)
+		return exitUsage
+	}
+
+	targetArgs := args[1:]
+	if len(targetArgs) == 0 || targetArgs[0] == "--help" {
+		printTargetHelp(stdout)
+		return exitSuccess
+	}
+
+	switch targetArgs[0] {
+	case "register":
+		return runTargetRegister(targetArgs[1:], stdout, stderr, connect)
+	case "list":
+		return runTargetList(targetArgs[1:], stdout, stderr, connect)
+	default:
+		fmt.Fprintf(stderr, "error: unsupported forecast target command %q\n", targetArgs[0])
+		printTargetHelp(stderr)
+		return exitUsage
+	}
+}
+
+func runTargetRegister(args []string, stdout, stderr io.Writer, connect connectFunc) int {
+	fs := flag.NewFlagSet("forecast target register", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	sourceCapability := fs.String("source-capability", "", "owning capability registering this target")
+	sourceReference := fs.String("source-reference", "", "capability-scoped identifier for this target")
+	latitude := fs.Float64("latitude", math.NaN(), "WGS 84 latitude")
+	longitude := fs.Float64("longitude", math.NaN(), "WGS 84 longitude")
+
+	if status, handled := parseFlags(fs, args, stdout, stderr, printTargetRegisterHelp); handled {
+		return status
+	}
+	if status, handled := rejectExtraArguments(fs, stdout, stderr, printTargetRegisterHelp); handled {
+		return status
+	}
+
+	registry, closeRegistry, err := connect()
+	if err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return exitUsage
+	}
+	defer closeRegistry()
+
+	point := forecast.Point{Latitude: *latitude, Longitude: *longitude}
+	ref, err := registry.Register(context.Background(), *sourceCapability, *sourceReference, point)
+	if err != nil {
+		return reportTargetError(stderr, err)
+	}
+
+	fmt.Fprintln(stdout, formatReference(ref))
+	return exitSuccess
+}
+
+func runTargetList(args []string, stdout, stderr io.Writer, connect connectFunc) int {
+	fs := flag.NewFlagSet("forecast target list", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	state := fs.String("state", "active", `which references to list: "active" or "all"`)
+
+	if status, handled := parseFlags(fs, args, stdout, stderr, printTargetListHelp); handled {
+		return status
+	}
+	if status, handled := rejectExtraArguments(fs, stdout, stderr, printTargetListHelp); handled {
+		return status
+	}
+
+	includeInactive, err := parseState(*state)
+	if err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		printTargetListHelp(stderr)
+		return exitUsage
+	}
+
+	registry, closeRegistry, err := connect()
+	if err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return exitUsage
+	}
+	defer closeRegistry()
+
+	refs, err := registry.List(context.Background(), includeInactive)
+	if err != nil {
+		return reportTargetError(stderr, err)
+	}
+
+	if len(refs) == 0 {
+		fmt.Fprintln(stdout, "no forecast targets found")
+		return exitSuccess
+	}
+	for _, ref := range refs {
+		fmt.Fprintln(stdout, formatReference(ref))
+	}
+	return exitSuccess
+}
+
+// parseState maps the --state flag to TargetRegistry.List's includeInactive
+// parameter, the only two documented values (SPEC.md).
+func parseState(state string) (includeInactive bool, err error) {
+	switch state {
+	case "active":
+		return false, nil
+	case "all":
+		return true, nil
+	default:
+		return false, fmt.Errorf("--state must be %q or %q, got %q", "active", "all", state)
+	}
+}
+
+// parseFlags parses args with fs, mapping --help to a successful help print
+// and any other parse failure to a usage error. handled reports whether the
+// caller should return status immediately without proceeding.
+func parseFlags(fs *flag.FlagSet, args []string, stdout, stderr io.Writer, printHelp func(io.Writer)) (status int, handled bool) {
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			printHelp(stdout)
+			return exitSuccess, true
+		}
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		printHelp(stderr)
+		return exitUsage, true
+	}
+	return exitSuccess, false
+}
+
+// rejectExtraArguments reports an error for any positional argument left
+// after flag parsing, since every documented forecast target command takes
+// flags only.
+func rejectExtraArguments(fs *flag.FlagSet, stdout, stderr io.Writer, printHelp func(io.Writer)) (status int, handled bool) {
+	if fs.NArg() == 0 {
+		return exitSuccess, false
+	}
+	fmt.Fprintf(stderr, "error: unexpected argument %q\n", fs.Arg(0))
+	printHelp(stderr)
+	return exitUsage, true
+}
+
+// reportTargetError classifies a forecast.TargetRegistry failure into the
+// documented exit statuses. A validation or revision-change rejection is safe
+// to show verbatim; any other error is a database/operational failure and is
+// never shown verbatim, so a raw connection string or internal detail cannot
+// reach stderr.
+func reportTargetError(stderr io.Writer, err error) int {
+	var validationErr forecast.TargetValidationError
+	switch {
+	case errors.As(err, &validationErr):
+		fmt.Fprintf(stderr, "error: %v\n", validationErr)
+		return exitUsage
+	case errors.Is(err, forecast.ErrTargetRevisionChangeNotSupported):
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return exitUsage
+	default:
+		fmt.Fprintln(stderr, "error: forecast target operation failed")
+		return exitFailure
+	}
+}
+
+// formatReference renders one reference as a single safe, human-readable
+// line: no field here is a credential or connection detail.
+func formatReference(ref forecast.TargetReference) string {
+	state := "inactive"
+	if ref.Active() {
+		state = "active"
+	}
+	validUntil := "-"
+	if ref.ValidUntil != nil {
+		validUntil = ref.ValidUntil.UTC().Format(time.RFC3339)
+	}
+	return fmt.Sprintf(
+		"%s %s/%s revision=%d point=%f,%f valid_from=%s valid_until=%s",
+		state, ref.SourceCapability, ref.SourceReference, ref.Revision,
+		ref.Point.Latitude, ref.Point.Longitude,
+		ref.ValidFrom.UTC().Format(time.RFC3339), validUntil,
+	)
+}
+
+func printForecastHelp(w io.Writer) {
+	fmt.Fprint(w, `Usage: admin forecast <command>
+
+Commands:
+  target register --source-capability <s> --source-reference <s> --latitude <f> --longitude <f>
+  target list [--state active|all]
+
+Run 'admin forecast target <command> --help' for a command's flags.
+`)
+}
+
+func printTargetHelp(w io.Writer) {
+	fmt.Fprint(w, `Usage: admin forecast target <command>
+
+Commands:
+  register --source-capability <s> --source-reference <s> --latitude <f> --longitude <f>
+  list [--state active|all]
+`)
+}
+
+func printTargetRegisterHelp(w io.Writer) {
+	fmt.Fprint(w, `Usage: admin forecast target register --source-capability <s> --source-reference <s> --latitude <f> --longitude <f>
+
+Idempotently registers a forecast target for one source reference. Repeating
+the same source/coordinate pair returns the same association.
+
+Flags:
+  --source-capability string   owning capability registering this target
+  --source-reference string    capability-scoped identifier for this target
+  --latitude float              WGS 84 latitude, between -90 and 90
+  --longitude float             WGS 84 longitude, between -180 and 180
+`)
+}
+
+func printTargetListHelp(w io.Writer) {
+	fmt.Fprint(w, `Usage: admin forecast target list [--state active|all]
+
+Lists known forecast target references.
+
+Flags:
+  --state string   which references to list: "active" (default) or "all"
+`)
+}
+
+// connectPostgresRegistry is the production connectFunc: it loads
+// database-only configuration and opens a PostgreSQL pool, never a
+// MeteoSIX credential. On failure it returns a safe error that never
+// contains DATABASE_URL's content.
+func connectPostgresRegistry() (forecast.TargetRegistry, func(), error) {
+	cfg, err := config.LoadDatabase()
+	if err != nil {
+		return nil, nil, err
+	}
+
+	pool, err := pgxpool.New(context.Background(), cfg.URL)
+	if err != nil {
+		return nil, nil, errors.New("connect to the forecast database: invalid configuration")
+	}
+
+	return forecastpostgres.NewTargetRegistry(pool), pool.Close, nil
+}
