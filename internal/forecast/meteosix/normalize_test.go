@@ -435,6 +435,41 @@ func TestNormalizeNumericIsolatesNullWindValueAsSourceAbsent(t *testing.T) {
 	assertSingleAbsence(t, absences, forecast.CauseSourceAbsent, "")
 }
 
+// The manual documents modelRun and the value field(s) as always null
+// together for an absent hour (§4.7). This test locks in the deliberate,
+// reviewed decision that a null modelRun alone is trusted as that signal:
+// an (undocumented, provider-contract-violating) response that nulls
+// modelRun but still carries a value is still classified source_absent for
+// that instant, not silently normalized using the orphaned value. See
+// absentInstant's doc comment for the trust boundary this rests on.
+func TestNormalizeNumericTreatsNullModelRunAsSourceAbsentEvenWithAValue(t *testing.T) {
+	raw := []byte(`{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"properties":{"days":[{"variables":[{"name":"temperature","model":"WRF","grid":"1km","units":"degC","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"values":[{"timeInstant":"2026-09-20T00:00:00+00:00","modelRun":null,"value":42}]}]}]}}]}`)
+	batch := NumericBatch{FirstPointIndex: 0, PointCount: 1, RawResponse: raw}
+
+	values, _, absences, err := NormalizeNumeric(batch, []Point{{Longitude: -8.5, Latitude: 43.2}})
+	if err != nil {
+		t.Fatalf("NormalizeNumeric: %v", err)
+	}
+	if len(values) != 0 {
+		t.Fatalf("expected the orphaned value to be excluded, not normalized, got %+v", values)
+	}
+	assertSingleAbsence(t, absences, forecast.CauseSourceAbsent, "")
+}
+
+func TestNormalizeNumericTreatsNullModelRunAsSourceAbsentEvenWithWindValues(t *testing.T) {
+	raw := []byte(`{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"properties":{"days":[{"variables":[{"name":"wind","model":"WRF","grid":"1km","moduleUnits":"kmh_deg","directionUnits":"kmh_deg","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"values":[{"timeInstant":"2026-09-20T00:00:00+00:00","modelRun":null,"moduleValue":36,"directionValue":180}]}]}]}}]}`)
+	batch := NumericBatch{FirstPointIndex: 0, PointCount: 1, RawResponse: raw}
+
+	values, _, absences, err := NormalizeNumeric(batch, []Point{{Longitude: -8.5, Latitude: 43.2}})
+	if err != nil {
+		t.Fatalf("NormalizeNumeric: %v", err)
+	}
+	if len(values) != 0 {
+		t.Fatalf("expected the orphaned wind values to be excluded, not normalized, got %+v", values)
+	}
+	assertSingleAbsence(t, absences, forecast.CauseSourceAbsent, "")
+}
+
 // A whole variable with no data for the day omits both geometry and values
 // (both null), per §4.7 of the MeteoSIX manual. FC-05 records exactly one
 // source_absent absence for the variable, without misreading the (also
@@ -560,6 +595,23 @@ func TestNormalizeNumericRejectsMismatchedUnit(t *testing.T) {
 	}
 	if len(values) != 0 {
 		t.Fatalf("expected no values for a mismatched unit, got %+v", values)
+	}
+	assertSingleAbsence(t, absences, forecast.CauseNormalizationRejected, "invalid_unit")
+}
+
+// wind validates its own moduleUnits/directionUnits fields (distinct from
+// the scalar units check above); this proves that branch independently
+// instead of relying on the scalar case to stand in for it.
+func TestNormalizeNumericRejectsMismatchedWindUnit(t *testing.T) {
+	raw := []byte(`{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"properties":{"days":[{"variables":[{"name":"wind","model":"WRF","grid":"1km","moduleUnits":"knots","directionUnits":"kmh_deg","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"values":[{"timeInstant":"2026-09-20T00:00:00+00:00","modelRun":"2026-09-20T00:00:00+00:00","moduleValue":36,"directionValue":180}]}]}]}}]}`)
+	batch := NumericBatch{FirstPointIndex: 0, PointCount: 1, RawResponse: raw}
+
+	values, _, absences, err := NormalizeNumeric(batch, []Point{{Longitude: -8.5, Latitude: 43.2}})
+	if err != nil {
+		t.Fatalf("NormalizeNumeric: %v", err)
+	}
+	if len(values) != 0 {
+		t.Fatalf("expected no values for a mismatched wind unit, got %+v", values)
 	}
 	assertSingleAbsence(t, absences, forecast.CauseNormalizationRejected, "invalid_unit")
 }

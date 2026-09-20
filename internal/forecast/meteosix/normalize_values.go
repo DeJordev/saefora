@@ -3,7 +3,6 @@ package meteosix
 import (
 	"encoding/json"
 	"errors"
-	"math"
 	"strings"
 	"time"
 
@@ -11,7 +10,15 @@ import (
 )
 
 // absentInstant reports whether raw is the documented "no data for this
-// hour" shape: modelRun is null alongside every value field.
+// hour" shape. It checks only ModelRun: the manual guarantees modelRun and
+// every value field are null together for an absent hour, so a null
+// ModelRun alone is trusted as sufficient signal. This is a deliberate
+// trust boundary, not an oversight — see
+// TestNormalizeNumericTreatsNullModelRunAsSourceAbsentEvenWith(A|Wind)Value(s)
+// for the reviewed decision it locks in: an (undocumented,
+// contract-violating) response that nulls modelRun but still carries a
+// value is still classified source_absent, never normalized from the
+// orphaned value.
 func absentInstant(raw numericValue) bool {
 	return raw.ModelRun == nil
 }
@@ -22,13 +29,15 @@ func isJSONNull(raw json.RawMessage) bool {
 	return len(raw) == 0 || string(raw) == "null"
 }
 
-// decodeFiniteFloat decodes raw into a finite float64. It returns a nil
-// value and empty detail for an explicit JSON null (the caller decides what
-// null means for that field). A decode failure returns detailNonFiniteNumber
+// decodeFiniteFloat decodes raw into a float64. It returns a nil value and
+// empty detail for an explicit JSON null (the caller decides what null
+// means for that field). A decode failure returns detailNonFiniteNumber
 // when the JSON token was a numeric literal (an overflowing literal such as
-// 1e400, which Go's json package rejects rather than saturating to ±Inf) and
-// detailInvalidType for any other type mismatch. A successfully decoded but
-// non-finite value is also detailNonFiniteNumber, as defence in depth.
+// 1e400, which Go's json package rejects with a decode error rather than
+// saturating to ±Inf — verified against the standard library, not assumed)
+// and detailInvalidType for any other type mismatch. A successful decode
+// is always finite: Go's json package cannot produce NaN or Inf from valid
+// JSON input, so no separate finiteness check is needed after success.
 func decodeFiniteFloat(raw json.RawMessage) (value *float64, detail string) {
 	if isJSONNull(raw) {
 		return nil, ""
@@ -39,9 +48,6 @@ func decodeFiniteFloat(raw json.RawMessage) (value *float64, detail string) {
 			return nil, detailNonFiniteNumber
 		}
 		return nil, detailInvalidType
-	}
-	if value != nil && (math.IsNaN(*value) || math.IsInf(*value, 0)) {
-		return nil, detailNonFiniteNumber
 	}
 	return value, ""
 }
