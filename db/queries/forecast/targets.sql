@@ -1,0 +1,30 @@
+-- name: UpsertForecastTargetRevision :one
+-- Returns the existing revision id when the exact coordinate already has one
+-- (ADR 0029: several references at the same coordinate share a revision),
+-- or inserts a new revision otherwise. Never updates latitude/longitude on
+-- an existing row.
+INSERT INTO forecast_target_revisions (latitude, longitude)
+VALUES ($1, $2)
+ON CONFLICT (latitude, longitude) DO UPDATE
+	SET latitude = forecast_target_revisions.latitude
+RETURNING id;
+
+-- name: OpenForecastTargetReference :one
+-- Opens a new current association for a reference at the given revision.
+-- Fails on the partial unique index if the reference already has an open
+-- association; the caller is responsible for closing one first.
+INSERT INTO forecast_target_references (source_capability, source_reference, target_revision_id)
+VALUES ($1, $2, $3)
+RETURNING id;
+
+-- name: CloseForecastTargetReference :exec
+-- Closes a reference's current open association.
+UPDATE forecast_target_references
+SET valid_until = now()
+WHERE source_capability = $1 AND source_reference = $2 AND valid_until IS NULL;
+
+-- name: GetOpenForecastTargetReference :one
+-- Reads a reference's current (open) association, if any.
+SELECT id, source_capability, source_reference, target_revision_id, valid_from, valid_until
+FROM forecast_target_references
+WHERE source_capability = $1 AND source_reference = $2 AND valid_until IS NULL;

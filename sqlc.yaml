@@ -1,0 +1,13 @@
+version: "2"
+sql:
+  - engine: "postgresql"
+    schema: "db/migrations"
+    queries:
+      - "db/queries/forecast/targets.sql"
+    gen:
+      go:
+        package: "generated"
+        out: "internal/forecast/postgres/generated"
+        sql_package: "pgx/v5"
+        emit_json_tags: false
+        emit_exact_table_names: false

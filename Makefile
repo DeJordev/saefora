@@ -88,6 +88,7 @@ generate:
 	$(GO) tool oapi-codegen --config api/generation/oapi-codegen-spec.yaml api/openapi.yaml
 	"$(NPM)" --prefix api/generation run generate
 	"$(NPM)" --prefix api/generation run check
+	$(GO) tool sqlc generate
 
 test:
 	@packages="$$($(GO) list -e ./... 2>/dev/null)"; \

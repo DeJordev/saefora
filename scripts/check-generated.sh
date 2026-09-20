@@ -15,7 +15,7 @@
 # whole-tree cleanliness proof belongs to the clean-machine rehearsal.
 set -eu
 
-generated_dirs='internal/generated web/generated'
+generated_dirs='internal/generated web/generated internal/forecast/postgres/generated'
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
