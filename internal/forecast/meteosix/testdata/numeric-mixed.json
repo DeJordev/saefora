@@ -1,0 +1,70 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [-8.5, 43.2] },
+      "properties": {
+        "days": [
+          {
+            "variables": [
+              {
+                "name": "temperature",
+                "model": "WRF",
+                "grid": "1km",
+                "units": "degC",
+                "geometry": { "type": "Point", "coordinates": [-8.501, 43.201] },
+                "values": [
+                  { "timeInstant": "2026-09-20T00:00:00+00:00", "modelRun": "2026-09-20T00:00:00+00:00", "value": 15 },
+                  { "timeInstant": "2026-09-20T01:00:00+00:00", "modelRun": null, "value": null }
+                ]
+              },
+              {
+                "name": "precipitation_amount",
+                "model": "WRF",
+                "grid": "1km",
+                "units": "lm2",
+                "geometry": { "type": "Point", "coordinates": [-8.5] },
+                "values": [
+                  { "timeInstant": "2026-09-20T00:00:00+00:00", "modelRun": "2026-09-20T00:00:00+00:00", "value": 2 }
+                ]
+              },
+              {
+                "name": "wind",
+                "model": "WRF",
+                "grid": "1km",
+                "moduleUnits": "kmh_deg",
+                "directionUnits": "kmh_deg",
+                "geometry": { "type": "Point", "coordinates": [-8.5, 43.2] },
+                "values": [
+                  { "timeInstant": "2026-09-20T00:00:00+00:00", "modelRun": null, "moduleValue": null, "directionValue": null },
+                  { "timeInstant": "2026-09-20T01:00:00+00:00", "modelRun": "2026-09-20T00:00:00+00:00", "moduleValue": 36, "directionValue": 180 }
+                ]
+              },
+              {
+                "name": "sky_state",
+                "model": "WRF",
+                "grid": "1km",
+                "geometry": { "type": "Point", "coordinates": [-8.5, 43.2] },
+                "values": [
+                  { "timeInstant": "2026-09-20T00:00:00+00:00", "modelRun": "2026-09-20T00:00:00+00:00", "value": "SUNNY", "iconURL": "https://example.invalid/icon.png" }
+                ]
+              },
+              {
+                "name": "snow_level",
+                "geometry": null,
+                "values": null
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": null,
+      "properties": null,
+      "exception": { "code": "216", "message": "O punto indicado cae fora dos limites xeograficos para os cales hai datos." }
+    }
+  ]
+}

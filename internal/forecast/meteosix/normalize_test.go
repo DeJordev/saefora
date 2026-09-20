@@ -1,6 +1,7 @@
 package meteosix
 
 import (
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -38,9 +39,12 @@ func validNumericBatch(t *testing.T) NumericBatch {
 func normalizeValidFixture(t *testing.T) ([]forecast.NumericValue, []forecast.SkyCondition) {
 	t.Helper()
 
-	values, skyConditions, err := NormalizeNumeric(validNumericBatch(t), fixturePoints())
+	values, skyConditions, absences, err := NormalizeNumeric(validNumericBatch(t), fixturePoints())
 	if err != nil {
 		t.Fatalf("NormalizeNumeric: %v", err)
+	}
+	if len(absences) != 0 {
+		t.Fatalf("expected no absences for the fully-valid fixture, got %+v", absences)
 	}
 	return values, skyConditions
 }
@@ -276,7 +280,7 @@ func TestNormalizeNumericValidAttributesDuplicateCoordinatesByPosition(t *testin
 }
 
 func TestNormalizeNumericRejectsPointCountMismatch(t *testing.T) {
-	_, _, err := NormalizeNumeric(validNumericBatch(t), []Point{{Longitude: -8.5, Latitude: 43.2}})
+	_, _, _, err := NormalizeNumeric(validNumericBatch(t), []Point{{Longitude: -8.5, Latitude: 43.2}})
 	if err == nil {
 		t.Fatal("expected an error when points does not match batch.PointCount")
 	}
@@ -289,7 +293,7 @@ func TestNormalizeNumericRejectsFewerFeaturesThanPoints(t *testing.T) {
 	raw := []byte(`{"type":"FeatureCollection","features":[]}`)
 	batch := NumericBatch{FirstPointIndex: 0, PointCount: 2, RawResponse: raw}
 
-	_, _, err := NormalizeNumeric(batch, fixturePoints())
+	_, _, _, err := NormalizeNumeric(batch, fixturePoints())
 	if err == nil {
 		t.Fatal("expected an error when there are fewer features than points")
 	}
@@ -308,65 +312,330 @@ func rawFeatureWithCoordinates(coordinatesJSON string) []byte {
 // silently zero-fills missing elements instead of erroring, which would
 // fabricate an EffectivePoint of (0,0) — a plausible-looking coordinate —
 // instead of failing. CONTEXT.md's "Punto efectivo de pronóstico" requires
-// this provenance to be exact, never a silent default.
+// this provenance to be exact, never a silent default. FC-05 isolates this
+// as a normalization_rejected absence for the one affected variable rather
+// than failing the whole batch.
 func TestNormalizeNumericRejectsShortCoordinates(t *testing.T) {
 	batch := NumericBatch{FirstPointIndex: 0, PointCount: 1, RawResponse: rawFeatureWithCoordinates("[-8.5]")}
 
-	_, _, err := NormalizeNumeric(batch, []Point{{Longitude: -8.5, Latitude: 43.2}})
-	if err == nil {
-		t.Fatal("expected an error for a one-element coordinates array, not a fabricated (0,0) latitude")
+	values, _, absences, err := NormalizeNumeric(batch, []Point{{Longitude: -8.5, Latitude: 43.2}})
+	if err != nil {
+		t.Fatalf("NormalizeNumeric: %v", err)
 	}
+	if len(values) != 0 {
+		t.Fatalf("expected no values for a one-element coordinates array, not a fabricated (0,0) latitude, got %+v", values)
+	}
+	assertSingleAbsence(t, absences, forecast.CauseNormalizationRejected, "invalid_geometry")
 }
 
 func TestNormalizeNumericRejectsEmptyCoordinates(t *testing.T) {
 	batch := NumericBatch{FirstPointIndex: 0, PointCount: 1, RawResponse: rawFeatureWithCoordinates("[]")}
 
-	_, _, err := NormalizeNumeric(batch, []Point{{Longitude: -8.5, Latitude: 43.2}})
-	if err == nil {
-		t.Fatal("expected an error for an empty coordinates array, not a fabricated (0,0) point")
+	values, _, absences, err := NormalizeNumeric(batch, []Point{{Longitude: -8.5, Latitude: 43.2}})
+	if err != nil {
+		t.Fatalf("NormalizeNumeric: %v", err)
 	}
+	if len(values) != 0 {
+		t.Fatalf("expected no values for an empty coordinates array, not a fabricated (0,0) point, got %+v", values)
+	}
+	assertSingleAbsence(t, absences, forecast.CauseNormalizationRejected, "invalid_geometry")
 }
 
 func TestNormalizeNumericRejectsNullCoordinates(t *testing.T) {
 	batch := NumericBatch{FirstPointIndex: 0, PointCount: 1, RawResponse: rawFeatureWithCoordinates("null")}
 
-	_, _, err := NormalizeNumeric(batch, []Point{{Longitude: -8.5, Latitude: 43.2}})
-	if err == nil {
-		t.Fatal("expected an error for null coordinates, not a fabricated (0,0) point")
+	values, _, absences, err := NormalizeNumeric(batch, []Point{{Longitude: -8.5, Latitude: 43.2}})
+	if err != nil {
+		t.Fatalf("NormalizeNumeric: %v", err)
 	}
+	if len(values) != 0 {
+		t.Fatalf("expected no values for null coordinates, not a fabricated (0,0) point, got %+v", values)
+	}
+	assertSingleAbsence(t, absences, forecast.CauseNormalizationRejected, "invalid_geometry")
 }
 
 func TestNormalizeNumericRejectsUnrecognizedSourceField(t *testing.T) {
 	raw := []byte(`{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"properties":{"days":[{"variables":[{"name":"sea_water_salinity","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"values":[{"timeInstant":"2026-09-20T00:00:00+00:00","modelRun":"2026-09-20T00:00:00+00:00","value":35}]}]}]}}]}`)
 	batch := NumericBatch{FirstPointIndex: 0, PointCount: 1, RawResponse: raw}
 
-	_, _, err := NormalizeNumeric(batch, []Point{{Longitude: -8.5, Latitude: 43.2}})
+	_, _, _, err := NormalizeNumeric(batch, []Point{{Longitude: -8.5, Latitude: 43.2}})
 	if err == nil {
 		t.Fatal("expected an error for a source field outside the eight approved WRF variables")
 	}
 }
 
+// assertSingleAbsence fails the test unless absences contains exactly one
+// entry with the given cause and detail.
+func assertSingleAbsence(t *testing.T, absences []forecast.NumericAbsence, wantCause forecast.AbsenceCause, wantDetail string) forecast.NumericAbsence {
+	t.Helper()
+
+	if len(absences) != 1 {
+		t.Fatalf("expected exactly one absence, got %+v", absences)
+	}
+	got := absences[0]
+	if got.Cause != wantCause {
+		t.Errorf("absence cause = %q, want %q", got.Cause, wantCause)
+	}
+	if got.Detail != wantDetail {
+		t.Errorf("absence detail = %q, want %q", got.Detail, wantDetail)
+	}
+	return got
+}
+
 // A "null" value/model run is the documented MeteoSIX shape for "no data for
-// this hour" (an hour within range that simply was not produced). Silently
-// decoding it as 0 would misrepresent absence as a real reading, which
-// SPEC.md's Missing data section forbids. FC-04 does not classify the cause
-// (that is FC-05's job), but it must not fabricate a value either.
-func TestNormalizeNumericRejectsNullScalarValue(t *testing.T) {
-	raw := []byte(`{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"properties":{"days":[{"variables":[{"name":"temperature","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"values":[{"timeInstant":"2026-09-20T00:00:00+00:00","modelRun":"2026-09-20T00:00:00+00:00","value":null}]}]}]}}]}`)
+// this hour" (an hour within range that simply was not produced). FC-05
+// classifies it as a source_absent absence for that one instant, not a
+// fabricated 0 and not a whole-batch failure.
+func TestNormalizeNumericIsolatesNullScalarValueAsSourceAbsent(t *testing.T) {
+	raw := []byte(`{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"properties":{"days":[{"variables":[{"name":"temperature","model":"WRF","grid":"1km","units":"degC","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"values":[{"timeInstant":"2026-09-20T00:00:00+00:00","modelRun":null,"value":null},{"timeInstant":"2026-09-20T01:00:00+00:00","modelRun":"2026-09-20T00:00:00+00:00","value":15}]}]}]}}]}`)
 	batch := NumericBatch{FirstPointIndex: 0, PointCount: 1, RawResponse: raw}
 
-	_, _, err := NormalizeNumeric(batch, []Point{{Longitude: -8.5, Latitude: 43.2}})
-	if err == nil {
-		t.Fatal("expected an error for a null temperature value, not a fabricated 0")
+	values, _, absences, err := NormalizeNumeric(batch, []Point{{Longitude: -8.5, Latitude: 43.2}})
+	if err != nil {
+		t.Fatalf("NormalizeNumeric: %v", err)
+	}
+	if len(values) != 1 {
+		t.Fatalf("expected the sibling valid instant to survive, got %+v", values)
+	}
+	absence := assertSingleAbsence(t, absences, forecast.CauseSourceAbsent, "")
+	if absence.SourceField != "temperature" {
+		t.Errorf("absence SourceField = %q, want temperature", absence.SourceField)
+	}
+	wantInstant := mustParseInstant(t, "2026-09-20T00:00:00Z")
+	if !absence.ValidInstant.Equal(wantInstant) {
+		t.Errorf("absence ValidInstant = %v, want %v", absence.ValidInstant, wantInstant)
 	}
 }
 
-func TestNormalizeNumericRejectsNullSkyStateValue(t *testing.T) {
-	raw := []byte(`{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"properties":{"days":[{"variables":[{"name":"sky_state","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"values":[{"timeInstant":"2026-09-20T00:00:00+00:00","modelRun":"2026-09-20T00:00:00+00:00","value":null}]}]}]}}]}`)
+func TestNormalizeNumericIsolatesNullSkyStateValueAsSourceAbsent(t *testing.T) {
+	raw := []byte(`{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"properties":{"days":[{"variables":[{"name":"sky_state","model":"WRF","grid":"1km","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"values":[{"timeInstant":"2026-09-20T00:00:00+00:00","modelRun":null,"value":null}]}]}]}}]}`)
 	batch := NumericBatch{FirstPointIndex: 0, PointCount: 1, RawResponse: raw}
 
-	_, _, err := NormalizeNumeric(batch, []Point{{Longitude: -8.5, Latitude: 43.2}})
-	if err == nil {
-		t.Fatal("expected an error for a null sky_state value, not a fabricated empty code")
+	_, skyConditions, absences, err := NormalizeNumeric(batch, []Point{{Longitude: -8.5, Latitude: 43.2}})
+	if err != nil {
+		t.Fatalf("NormalizeNumeric: %v", err)
+	}
+	if len(skyConditions) != 0 {
+		t.Fatalf("expected no sky conditions, got %+v", skyConditions)
+	}
+	assertSingleAbsence(t, absences, forecast.CauseSourceAbsent, "")
+}
+
+func TestNormalizeNumericIsolatesNullWindValueAsSourceAbsent(t *testing.T) {
+	raw := []byte(`{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"properties":{"days":[{"variables":[{"name":"wind","model":"WRF","grid":"1km","moduleUnits":"kmh_deg","directionUnits":"kmh_deg","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"values":[{"timeInstant":"2026-09-20T00:00:00+00:00","modelRun":null,"moduleValue":null,"directionValue":null}]}]}]}}]}`)
+	batch := NumericBatch{FirstPointIndex: 0, PointCount: 1, RawResponse: raw}
+
+	values, _, absences, err := NormalizeNumeric(batch, []Point{{Longitude: -8.5, Latitude: 43.2}})
+	if err != nil {
+		t.Fatalf("NormalizeNumeric: %v", err)
+	}
+	if len(values) != 0 {
+		t.Fatalf("expected no wind values, got %+v", values)
+	}
+	assertSingleAbsence(t, absences, forecast.CauseSourceAbsent, "")
+}
+
+// A whole variable with no data for the day omits both geometry and values
+// (both null), per §4.7 of the MeteoSIX manual. FC-05 records exactly one
+// source_absent absence for the variable, without misreading the (also
+// absent) geometry as a defect.
+func TestNormalizeNumericIsolatesWholeVariableAbsenceAsSourceAbsent(t *testing.T) {
+	raw := []byte(`{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"properties":{"days":[{"variables":[{"name":"snow_level","geometry":null,"values":null},{"name":"temperature","model":"WRF","grid":"1km","units":"degC","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"values":[{"timeInstant":"2026-09-20T00:00:00+00:00","modelRun":"2026-09-20T00:00:00+00:00","value":15}]}]}]}}]}`)
+	batch := NumericBatch{FirstPointIndex: 0, PointCount: 1, RawResponse: raw}
+
+	values, _, absences, err := NormalizeNumeric(batch, []Point{{Longitude: -8.5, Latitude: 43.2}})
+	if err != nil {
+		t.Fatalf("NormalizeNumeric: %v", err)
+	}
+	if len(values) != 1 {
+		t.Fatalf("expected the sibling temperature value to survive, got %+v", values)
+	}
+	absence := assertSingleAbsence(t, absences, forecast.CauseSourceAbsent, "")
+	if absence.SourceField != "snow_level" {
+		t.Errorf("absence SourceField = %q, want snow_level", absence.SourceField)
+	}
+	if !absence.ValidInstant.IsZero() {
+		t.Errorf("absence ValidInstant = %v, want zero (no instant known)", absence.ValidInstant)
+	}
+}
+
+// A Feature-level exception is MeteoSIX's per-location error shape (§4.6.2):
+// properties is null and a sibling exception object carries a short code.
+// It affects the whole requested point; every other point in the batch is
+// unaffected.
+func TestNormalizeNumericIsolatesFeatureExceptionAsTargetError(t *testing.T) {
+	raw := []byte(`{"type":"FeatureCollection","features":[` +
+		`{"type":"Feature","geometry":null,"properties":null,"exception":{"code":"216","message":"O punto indicado cae fora dos limites"}},` +
+		`{"type":"Feature","geometry":{"type":"Point","coordinates":[-8.6,43.3]},"properties":{"days":[{"variables":[{"name":"temperature","model":"WRF","grid":"1km","units":"degC","geometry":{"type":"Point","coordinates":[-8.6,43.3]},"values":[{"timeInstant":"2026-09-20T00:00:00+00:00","modelRun":"2026-09-20T00:00:00+00:00","value":15}]}]}]}}]}`)
+	batch := NumericBatch{FirstPointIndex: 0, PointCount: 2, RawResponse: raw}
+	points := []Point{{Longitude: -8.29504, Latitude: 43.47569}, {Longitude: -8.6, Latitude: 43.3}}
+
+	values, _, absences, err := NormalizeNumeric(batch, points)
+	if err != nil {
+		t.Fatalf("NormalizeNumeric: %v", err)
+	}
+	if len(values) != 1 {
+		t.Fatalf("expected the sibling point's value to survive, got %+v", values)
+	}
+	wantSurvivor := forecast.Point{Longitude: points[1].Longitude, Latitude: points[1].Latitude}
+	if values[0].RequestedPoint != wantSurvivor {
+		t.Fatalf("the surviving value must belong to the sibling point, got %+v, want %v", values[0].RequestedPoint, wantSurvivor)
+	}
+	absence := assertSingleAbsence(t, absences, forecast.CauseTargetError, "216")
+	wantErroring := forecast.Point{Longitude: points[0].Longitude, Latitude: points[0].Latitude}
+	if absence.RequestedPoint != wantErroring {
+		t.Errorf("absence RequestedPoint = %v, want %v", absence.RequestedPoint, wantErroring)
+	}
+	if absence.SourceField != "" {
+		t.Errorf("target_error absence SourceField = %q, want empty", absence.SourceField)
+	}
+	if strings.Contains(fmt.Sprintf("%+v", absences), "límites") || strings.Contains(fmt.Sprintf("%+v", absences), "limites") {
+		t.Errorf("absence must not carry the provider's free-text message: %+v", absences)
+	}
+}
+
+func TestNormalizeNumericRejectsNonFiniteScalarValue(t *testing.T) {
+	raw := []byte(`{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"properties":{"days":[{"variables":[{"name":"temperature","model":"WRF","grid":"1km","units":"degC","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"values":[{"timeInstant":"2026-09-20T00:00:00+00:00","modelRun":"2026-09-20T00:00:00+00:00","value":1e400}]}]}]}}]}`)
+	batch := NumericBatch{FirstPointIndex: 0, PointCount: 1, RawResponse: raw}
+
+	values, _, absences, err := NormalizeNumeric(batch, []Point{{Longitude: -8.5, Latitude: 43.2}})
+	if err != nil {
+		t.Fatalf("NormalizeNumeric: %v", err)
+	}
+	if len(values) != 0 {
+		t.Fatalf("expected no values for a non-finite number, got %+v", values)
+	}
+	assertSingleAbsence(t, absences, forecast.CauseNormalizationRejected, "non_finite_number")
+}
+
+func TestNormalizeNumericRejectsWrongTypeScalarValue(t *testing.T) {
+	raw := []byte(`{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"properties":{"days":[{"variables":[{"name":"temperature","model":"WRF","grid":"1km","units":"degC","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"values":[{"timeInstant":"2026-09-20T00:00:00+00:00","modelRun":"2026-09-20T00:00:00+00:00","value":"warm"}]}]}]}}]}`)
+	batch := NumericBatch{FirstPointIndex: 0, PointCount: 1, RawResponse: raw}
+
+	values, _, absences, err := NormalizeNumeric(batch, []Point{{Longitude: -8.5, Latitude: 43.2}})
+	if err != nil {
+		t.Fatalf("NormalizeNumeric: %v", err)
+	}
+	if len(values) != 0 {
+		t.Fatalf("expected no values for a wrong-type value, got %+v", values)
+	}
+	assertSingleAbsence(t, absences, forecast.CauseNormalizationRejected, "invalid_type")
+}
+
+func TestNormalizeNumericRejectsMalformedTimestamp(t *testing.T) {
+	raw := []byte(`{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"properties":{"days":[{"variables":[{"name":"temperature","model":"WRF","grid":"1km","units":"degC","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"values":[{"timeInstant":"not-a-time","modelRun":"2026-09-20T00:00:00+00:00","value":15}]}]}]}}]}`)
+	batch := NumericBatch{FirstPointIndex: 0, PointCount: 1, RawResponse: raw}
+
+	values, _, absences, err := NormalizeNumeric(batch, []Point{{Longitude: -8.5, Latitude: 43.2}})
+	if err != nil {
+		t.Fatalf("NormalizeNumeric: %v", err)
+	}
+	if len(values) != 0 {
+		t.Fatalf("expected no values for a malformed timestamp, got %+v", values)
+	}
+	assertSingleAbsence(t, absences, forecast.CauseNormalizationRejected, "invalid_timestamp")
+}
+
+func TestNormalizeNumericRejectsMismatchedModel(t *testing.T) {
+	raw := []byte(`{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"properties":{"days":[{"variables":[{"name":"temperature","model":"GFS","grid":"1km","units":"degC","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"values":[{"timeInstant":"2026-09-20T00:00:00+00:00","modelRun":"2026-09-20T00:00:00+00:00","value":15}]}]}]}}]}`)
+	batch := NumericBatch{FirstPointIndex: 0, PointCount: 1, RawResponse: raw}
+
+	values, _, absences, err := NormalizeNumeric(batch, []Point{{Longitude: -8.5, Latitude: 43.2}})
+	if err != nil {
+		t.Fatalf("NormalizeNumeric: %v", err)
+	}
+	if len(values) != 0 {
+		t.Fatalf("expected no values for a mismatched model, got %+v", values)
+	}
+	assertSingleAbsence(t, absences, forecast.CauseNormalizationRejected, "invalid_model_grid")
+}
+
+func TestNormalizeNumericRejectsMismatchedUnit(t *testing.T) {
+	raw := []byte(`{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"properties":{"days":[{"variables":[{"name":"temperature","model":"WRF","grid":"1km","units":"degF","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"values":[{"timeInstant":"2026-09-20T00:00:00+00:00","modelRun":"2026-09-20T00:00:00+00:00","value":15}]}]}]}}]}`)
+	batch := NumericBatch{FirstPointIndex: 0, PointCount: 1, RawResponse: raw}
+
+	values, _, absences, err := NormalizeNumeric(batch, []Point{{Longitude: -8.5, Latitude: 43.2}})
+	if err != nil {
+		t.Fatalf("NormalizeNumeric: %v", err)
+	}
+	if len(values) != 0 {
+		t.Fatalf("expected no values for a mismatched unit, got %+v", values)
+	}
+	assertSingleAbsence(t, absences, forecast.CauseNormalizationRejected, "invalid_unit")
+}
+
+// TestNormalizeNumericMixedFixturePreservesValidSiblings is the FC-05
+// cross-cutting proof: one response combining a whole-point provider error,
+// a whole-variable absence, per-instant absences (scalar and wind) and a
+// malformed-geometry rejection must still normalize every unaffected
+// sibling value and sky condition, each tagged with the right cause.
+func TestNormalizeNumericMixedFixturePreservesValidSiblings(t *testing.T) {
+	raw, err := os.ReadFile("testdata/numeric-mixed.json")
+	if err != nil {
+		t.Fatalf("read fixture: %v", err)
+	}
+	batch := NumericBatch{FirstPointIndex: 0, PointCount: 2, RawResponse: raw}
+	points := []Point{{Longitude: -8.5, Latitude: 43.2}, {Longitude: -8.6, Latitude: 43.3}}
+
+	values, skyConditions, absences, err := NormalizeNumeric(batch, points)
+	if err != nil {
+		t.Fatalf("NormalizeNumeric: %v", err)
+	}
+
+	wantVariables := map[forecast.CanonicalVariable]float64{
+		forecast.VariableAirTemperature: 15,
+		forecast.VariableWindSpeed:      10,
+		forecast.VariableWindDirection:  180,
+	}
+	if len(values) != len(wantVariables) {
+		t.Fatalf("expected %d surviving values, got %+v", len(wantVariables), values)
+	}
+	for _, value := range values {
+		want, ok := wantVariables[value.Variable]
+		if !ok {
+			t.Errorf("unexpected surviving variable %q", value.Variable)
+			continue
+		}
+		if value.Value != want {
+			t.Errorf("%s = %v, want %v", value.Variable, value.Value, want)
+		}
+	}
+
+	if len(skyConditions) != 1 || skyConditions[0].Code != "SUNNY" {
+		t.Fatalf("expected exactly one surviving SUNNY sky condition, got %+v", skyConditions)
+	}
+
+	byCause := map[forecast.AbsenceCause]int{}
+	for _, absence := range absences {
+		byCause[absence.Cause]++
+	}
+	wantCauses := map[forecast.AbsenceCause]int{
+		forecast.CauseSourceAbsent:          3, // temperature hour, wind hour, snow_level whole-variable
+		forecast.CauseNormalizationRejected: 1, // precipitation_amount malformed geometry
+		forecast.CauseTargetError:           1, // point[1]'s provider exception
+	}
+	if len(absences) != 5 {
+		t.Fatalf("expected 5 absences total, got %d: %+v", len(absences), absences)
+	}
+	for cause, want := range wantCauses {
+		if byCause[cause] != want {
+			t.Errorf("absences with cause %q = %d, want %d", cause, byCause[cause], want)
+		}
+	}
+}
+
+func TestNormalizeNumericKeepsExtremeButFiniteValues(t *testing.T) {
+	raw := []byte(`{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"properties":{"days":[{"variables":[{"name":"temperature","model":"WRF","grid":"1km","units":"degC","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"values":[{"timeInstant":"2026-09-20T00:00:00+00:00","modelRun":"2026-09-20T00:00:00+00:00","value":-60}]},{"name":"precipitation_amount","model":"WRF","grid":"1km","units":"lm2","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"values":[{"timeInstant":"2026-09-20T00:00:00+00:00","modelRun":"2026-09-20T00:00:00+00:00","value":500}]}]}]}}]}`)
+	batch := NumericBatch{FirstPointIndex: 0, PointCount: 1, RawResponse: raw}
+
+	values, _, absences, err := NormalizeNumeric(batch, []Point{{Longitude: -8.5, Latitude: 43.2}})
+	if err != nil {
+		t.Fatalf("NormalizeNumeric: %v", err)
+	}
+	if len(absences) != 0 {
+		t.Fatalf("expected no absences for extreme-but-finite values, got %+v", absences)
+	}
+	if len(values) != 2 {
+		t.Fatalf("expected both extreme values to survive, got %+v", values)
 	}
 }

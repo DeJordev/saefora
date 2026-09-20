@@ -87,3 +87,40 @@ type SkyCondition struct {
 	EffectivePoint Point
 	Provenance     Provenance
 }
+
+// AbsenceCause classifies why an expected value, sky condition or whole
+// target is missing. A cause is recorded instead of a fabricated zero,
+// bad-weather value or unqualified null.
+type AbsenceCause string
+
+const (
+	// CauseSourceAbsent is the source returning no value for an expected
+	// element.
+	CauseSourceAbsent AbsenceCause = "source_absent"
+	// CauseTargetError is the source reporting a localized coordinate error.
+	CauseTargetError AbsenceCause = "target_error"
+	// CauseNormalizationRejected is an element that violated the provider
+	// contract (bad type, timestamp, unit, non-finite number, geometry or
+	// model/grid).
+	CauseNormalizationRejected AbsenceCause = "normalization_rejected"
+	// CauseUnprocessed is an attempt that produced no usable result before
+	// normalization. No producer in this package returns it yet; it is
+	// reserved for the future ingestion/job layer that can observe an
+	// attempt failing before a response exists.
+	CauseUnprocessed AbsenceCause = "unprocessed"
+)
+
+// NumericAbsence is one explicit, known-cause gap left in place of a
+// NumericValue or SkyCondition. SourceField is empty only for
+// CauseTargetError, which affects the whole requested point rather than one
+// variable. ValidInstant is the zero time.Time when the absence is not
+// attributable to a single instant (CauseTargetError, or a whole
+// variable-day absence). Detail is a short, safe diagnostic code, never
+// provider free text beyond the source's own short exception code.
+type NumericAbsence struct {
+	Cause          AbsenceCause
+	SourceField    string
+	RequestedPoint Point
+	ValidInstant   time.Time
+	Detail         string
+}

@@ -3,27 +3,28 @@ package meteosix
 import (
 	"encoding/json"
 	"fmt"
-	"time"
+	"math"
 
 	"github.com/DeJordev/saefora/internal/forecast"
 )
 
 const sourceContractVersion = "meteosix_v5"
 
-// scalarMapping is the fixed canonical variable and unit for one MeteoSIX
-// source field that is not wind or sky_state.
+// scalarMapping is the fixed canonical variable, unit and expected provider
+// unit literal for one MeteoSIX source field that is not wind or sky_state.
 type scalarMapping struct {
-	variable forecast.CanonicalVariable
-	unit     forecast.Unit
+	variable     forecast.CanonicalVariable
+	unit         forecast.Unit
+	providerUnit string
 }
 
 var scalarMappings = map[string]scalarMapping{
-	"temperature":               {forecast.VariableAirTemperature, forecast.UnitDegreesCelsius},
-	"precipitation_amount":      {forecast.VariableHourlyPrecipitation, forecast.UnitMillimetres},
-	"relative_humidity":         {forecast.VariableRelativeHumidity, forecast.UnitPercent},
-	"cloud_area_fraction":       {forecast.VariableCloudCover, forecast.UnitPercent},
-	"air_pressure_at_sea_level": {forecast.VariableSeaLevelPressure, forecast.UnitHectopascals},
-	"snow_level":                {forecast.VariableSnowLevel, forecast.UnitMetres},
+	"temperature":               {forecast.VariableAirTemperature, forecast.UnitDegreesCelsius, "degC"},
+	"precipitation_amount":      {forecast.VariableHourlyPrecipitation, forecast.UnitMillimetres, "lm2"},
+	"relative_humidity":         {forecast.VariableRelativeHumidity, forecast.UnitPercent, "perc"},
+	"cloud_area_fraction":       {forecast.VariableCloudCover, forecast.UnitPercent, "perc"},
+	"air_pressure_at_sea_level": {forecast.VariableSeaLevelPressure, forecast.UnitHectopascals, "hpa"},
+	"snow_level":                {forecast.VariableSnowLevel, forecast.UnitMetres, "m"},
 }
 
 const (
@@ -31,9 +32,19 @@ const (
 	skyStateSourceField = "sky_state"
 
 	windToMetresPerSecond = 3.6
+	windProviderUnit      = "kmh_deg"
 
 	wrfModel   = "WRF"
 	wrf1KmGrid = "1km"
+
+	// Safe diagnostic codes for forecast.CauseNormalizationRejected. Never a
+	// provider value, coordinate or free-text message.
+	detailInvalidType      = "invalid_type"
+	detailInvalidTimestamp = "invalid_timestamp"
+	detailNonFiniteNumber  = "non_finite_number"
+	detailInvalidGeometry  = "invalid_geometry"
+	detailInvalidUnit      = "invalid_unit"
+	detailInvalidModelGrid = "invalid_model_grid"
 )
 
 type numericFeatureCollection struct {
@@ -42,6 +53,16 @@ type numericFeatureCollection struct {
 
 type numericFeature struct {
 	Properties numericProperties `json:"properties"`
+	Exception  *numericException `json:"exception"`
+}
+
+// numericException is MeteoSIX's per-location error shape (manual §4.6.2):
+// present only when the whole requested point could not be served. Only
+// Code is ever surfaced; Message is provider free text and is never
+// propagated past this package.
+type numericException struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
 }
 
 type numericProperties struct {
@@ -53,226 +74,165 @@ type numericDay struct {
 }
 
 type numericVariable struct {
-	Name     string          `json:"name"`
-	Geometry numericGeometry `json:"geometry"`
-	Values   []numericValue  `json:"values"`
+	Name           string           `json:"name"`
+	Model          *string          `json:"model"`
+	Grid           *string          `json:"grid"`
+	Units          *string          `json:"units"`
+	ModuleUnits    *string          `json:"moduleUnits"`
+	DirectionUnits *string          `json:"directionUnits"`
+	Geometry       *numericGeometry `json:"geometry"`
+	Values         []numericValue   `json:"values"`
 }
 
+// numericGeometry keeps Coordinates as raw bytes rather than []float64:
+// unmarshaling a single malformed coordinate anywhere in a multi-point,
+// multi-day response would otherwise fail NormalizeNumeric's one top-level
+// json.Unmarshal, aborting the whole batch instead of isolating the one
+// affected variable.
 type numericGeometry struct {
-	Coordinates []float64 `json:"coordinates"`
+	Coordinates json.RawMessage `json:"coordinates"`
 }
 
+// numericValue keeps every value field as raw bytes for the same reason:
+// a per-instant decode is deferred so one malformed value cannot fail the
+// top-level decode and take down unrelated instants, variables or points.
 type numericValue struct {
 	TimeInstant    string          `json:"timeInstant"`
-	ModelRun       string          `json:"modelRun"`
+	ModelRun       *string         `json:"modelRun"`
 	Value          json.RawMessage `json:"value"`
-	ModuleValue    *float64        `json:"moduleValue"`
-	DirectionValue *float64        `json:"directionValue"`
+	ModuleValue    json.RawMessage `json:"moduleValue"`
+	DirectionValue json.RawMessage `json:"directionValue"`
 }
 
 // NormalizeNumeric decodes one successful NumericBatch's raw response into
-// canonical values and sky conditions. points must be the exact, ordered
-// point slice the batch was requested with (batch.PointCount entries); the
-// i-th response feature is associated with points[i].
+// canonical values, sky conditions and absences. points must be the exact,
+// ordered point slice the batch was requested with (batch.PointCount
+// entries); the i-th response feature is associated with points[i].
 //
-// NormalizeNumeric is contracted only for a fully valid response: every
-// requested feature, day, variable and value present and well-formed. Its
-// behaviour on a missing feature, absent value or malformed element is
-// undefined in FC-04 and is defined by FC-05.
-func NormalizeNumeric(batch NumericBatch, points []Point) ([]forecast.NumericValue, []forecast.SkyCondition, error) {
+// A malformed element or a documented provider absence/error excludes only
+// its own element or block and is reported as a forecast.NumericAbsence;
+// every unaffected sibling value and sky condition still normalizes.
+// error is reserved for structural conditions that make the whole batch
+// unusable: a point-count mismatch, fewer response features than points, or
+// a source field name outside the eight approved WRF variables.
+func NormalizeNumeric(batch NumericBatch, points []Point) ([]forecast.NumericValue, []forecast.SkyCondition, []forecast.NumericAbsence, error) {
 	if len(points) != batch.PointCount {
-		return nil, nil, fmt.Errorf("meteosix: normalize numeric: got %d points, batch reports %d", len(points), batch.PointCount)
+		return nil, nil, nil, fmt.Errorf("meteosix: normalize numeric: got %d points, batch reports %d", len(points), batch.PointCount)
 	}
 
 	var collection numericFeatureCollection
 	if err := json.Unmarshal(batch.RawResponse, &collection); err != nil {
-		return nil, nil, fmt.Errorf("meteosix: normalize numeric: decode response: %w", err)
+		return nil, nil, nil, fmt.Errorf("meteosix: normalize numeric: decode response: %w", err)
 	}
 	if len(collection.Features) < len(points) {
-		return nil, nil, fmt.Errorf("meteosix: normalize numeric: got %d features, expected at least %d", len(collection.Features), len(points))
+		return nil, nil, nil, fmt.Errorf("meteosix: normalize numeric: got %d features, expected at least %d", len(collection.Features), len(points))
 	}
 
 	var values []forecast.NumericValue
 	var skyConditions []forecast.SkyCondition
+	var absences []forecast.NumericAbsence
 
 	for i, point := range points {
 		requestedPoint := forecast.Point{Longitude: point.Longitude, Latitude: point.Latitude}
+		feature := collection.Features[i]
 
-		for _, day := range collection.Features[i].Properties.Days {
+		if feature.Exception != nil {
+			absences = append(absences, forecast.NumericAbsence{
+				Cause:          forecast.CauseTargetError,
+				RequestedPoint: requestedPoint,
+				Detail:         feature.Exception.Code,
+			})
+			continue
+		}
+
+		for _, day := range feature.Properties.Days {
 			for _, variable := range day.Variables {
-				variableValues, variableSkyConditions, err := normalizeVariable(variable, requestedPoint)
+				variableValues, variableSkyConditions, variableAbsences, err := normalizeVariable(variable, requestedPoint)
 				if err != nil {
-					return nil, nil, err
+					return nil, nil, nil, err
 				}
 				values = append(values, variableValues...)
 				skyConditions = append(skyConditions, variableSkyConditions...)
+				absences = append(absences, variableAbsences...)
 			}
 		}
 	}
 
-	return values, skyConditions, nil
+	return values, skyConditions, absences, nil
 }
 
 // normalizeVariable dispatches one day's variable object to its mapping and
-// returns the NumericValue and/or SkyCondition entries it produces. On
-// success, at most one of the two returned slices is non-empty.
+// returns the NumericValue/SkyCondition entries it produces plus any
+// absence recorded for it. On success, at most one of the two value slices
+// is non-empty. error is returned only for a source field outside the eight
+// approved WRF variables, which remains a structural, whole-batch defect.
 func normalizeVariable(
 	variable numericVariable,
 	requestedPoint forecast.Point,
-) ([]forecast.NumericValue, []forecast.SkyCondition, error) {
-	if len(variable.Geometry.Coordinates) != 2 {
-		return nil, nil, fmt.Errorf("meteosix: normalize numeric: %s geometry has %d coordinates, want 2", variable.Name, len(variable.Geometry.Coordinates))
+) ([]forecast.NumericValue, []forecast.SkyCondition, []forecast.NumericAbsence, error) {
+	if len(variable.Values) == 0 {
+		// The manual documents this shape (both geometry and values null)
+		// as "no data for this variable on this day", not a defect: do not
+		// evaluate geometry/model/grid/units for it.
+		return nil, nil, []forecast.NumericAbsence{{
+			Cause:          forecast.CauseSourceAbsent,
+			SourceField:    variable.Name,
+			RequestedPoint: requestedPoint,
+		}}, nil
 	}
-	effectivePoint := forecast.Point{
-		Longitude: variable.Geometry.Coordinates[0],
-		Latitude:  variable.Geometry.Coordinates[1],
+
+	if variable.Geometry == nil {
+		return nil, nil, rejectedVariable(variable.Name, requestedPoint, detailInvalidGeometry), nil
 	}
+	var coordinates []float64
+	if err := json.Unmarshal(variable.Geometry.Coordinates, &coordinates); err != nil || len(coordinates) != 2 {
+		return nil, nil, rejectedVariable(variable.Name, requestedPoint, detailInvalidGeometry), nil
+	}
+	longitude, latitude := coordinates[0], coordinates[1]
+	if math.IsNaN(longitude) || math.IsInf(longitude, 0) || math.IsNaN(latitude) || math.IsInf(latitude, 0) {
+		return nil, nil, rejectedVariable(variable.Name, requestedPoint, detailInvalidGeometry), nil
+	}
+	if variable.Model != nil && *variable.Model != wrfModel {
+		return nil, nil, rejectedVariable(variable.Name, requestedPoint, detailInvalidModelGrid), nil
+	}
+	if variable.Grid != nil && *variable.Grid != wrf1KmGrid {
+		return nil, nil, rejectedVariable(variable.Name, requestedPoint, detailInvalidModelGrid), nil
+	}
+	effectivePoint := forecast.Point{Longitude: longitude, Latitude: latitude}
 
 	switch variable.Name {
 	case windSourceField:
-		values, err := normalizeWindValues(variable.Values, requestedPoint, effectivePoint)
-		return values, nil, err
+		if variable.ModuleUnits != nil && *variable.ModuleUnits != windProviderUnit {
+			return nil, nil, rejectedVariable(variable.Name, requestedPoint, detailInvalidUnit), nil
+		}
+		if variable.DirectionUnits != nil && *variable.DirectionUnits != windProviderUnit {
+			return nil, nil, rejectedVariable(variable.Name, requestedPoint, detailInvalidUnit), nil
+		}
+		values, absences := normalizeWindValues(variable.Values, requestedPoint, effectivePoint)
+		return values, nil, absences, nil
 	case skyStateSourceField:
-		skyConditions, err := normalizeSkyStateValues(variable.Values, requestedPoint, effectivePoint)
-		return nil, skyConditions, err
+		skyConditions, absences := normalizeSkyStateValues(variable.Values, requestedPoint, effectivePoint)
+		return nil, skyConditions, absences, nil
 	default:
 		mapping, ok := scalarMappings[variable.Name]
 		if !ok {
-			return nil, nil, fmt.Errorf("meteosix: normalize numeric: unrecognized source field %q", variable.Name)
+			return nil, nil, nil, fmt.Errorf("meteosix: normalize numeric: unrecognized source field %q", variable.Name)
 		}
-		values, err := normalizeScalarValues(variable.Name, mapping, variable.Values, requestedPoint, effectivePoint)
-		return values, nil, err
+		if variable.Units != nil && *variable.Units != mapping.providerUnit {
+			return nil, nil, rejectedVariable(variable.Name, requestedPoint, detailInvalidUnit), nil
+		}
+		values, absences := normalizeScalarValues(variable.Name, mapping, variable.Values, requestedPoint, effectivePoint)
+		return values, nil, absences, nil
 	}
 }
 
-func normalizeScalarValues(
-	sourceField string,
-	mapping scalarMapping,
-	rawValues []numericValue,
-	requestedPoint, effectivePoint forecast.Point,
-) ([]forecast.NumericValue, error) {
-	results := make([]forecast.NumericValue, 0, len(rawValues))
-	for _, raw := range rawValues {
-		validInstant, modelRun, err := parseInstants(raw)
-		if err != nil {
-			return nil, err
-		}
-
-		var value *float64
-		if err := json.Unmarshal(raw.Value, &value); err != nil {
-			return nil, fmt.Errorf("meteosix: normalize numeric: decode %s value: %w", sourceField, err)
-		}
-		if value == nil {
-			return nil, fmt.Errorf("meteosix: normalize numeric: %s value is absent", sourceField)
-		}
-
-		results = append(results, forecast.NumericValue{
-			Model:          wrfModel,
-			Grid:           wrf1KmGrid,
-			ModelRun:       modelRun,
-			ValidInstant:   validInstant,
-			Variable:       mapping.variable,
-			Unit:           mapping.unit,
-			Value:          *value,
-			RequestedPoint: requestedPoint,
-			EffectivePoint: effectivePoint,
-			Provenance:     newProvenance(sourceField),
-		})
-	}
-	return results, nil
-}
-
-func normalizeWindValues(
-	rawValues []numericValue,
-	requestedPoint, effectivePoint forecast.Point,
-) ([]forecast.NumericValue, error) {
-	results := make([]forecast.NumericValue, 0, len(rawValues)*2)
-	for _, raw := range rawValues {
-		validInstant, modelRun, err := parseInstants(raw)
-		if err != nil {
-			return nil, err
-		}
-		if raw.ModuleValue == nil || raw.DirectionValue == nil {
-			return nil, fmt.Errorf("meteosix: normalize numeric: wind value missing moduleValue or directionValue")
-		}
-
-		provenance := newProvenance(windSourceField)
-
-		results = append(results,
-			forecast.NumericValue{
-				Model:          wrfModel,
-				Grid:           wrf1KmGrid,
-				ModelRun:       modelRun,
-				ValidInstant:   validInstant,
-				Variable:       forecast.VariableWindSpeed,
-				Unit:           forecast.UnitMetresPerSecond,
-				Value:          *raw.ModuleValue / windToMetresPerSecond,
-				RequestedPoint: requestedPoint,
-				EffectivePoint: effectivePoint,
-				Provenance:     provenance,
-			},
-			forecast.NumericValue{
-				Model:          wrfModel,
-				Grid:           wrf1KmGrid,
-				ModelRun:       modelRun,
-				ValidInstant:   validInstant,
-				Variable:       forecast.VariableWindDirection,
-				Unit:           forecast.UnitDegrees,
-				Value:          *raw.DirectionValue,
-				RequestedPoint: requestedPoint,
-				EffectivePoint: effectivePoint,
-				Provenance:     provenance,
-			},
-		)
-	}
-	return results, nil
-}
-
-func normalizeSkyStateValues(
-	rawValues []numericValue,
-	requestedPoint, effectivePoint forecast.Point,
-) ([]forecast.SkyCondition, error) {
-	results := make([]forecast.SkyCondition, 0, len(rawValues))
-	for _, raw := range rawValues {
-		validInstant, modelRun, err := parseInstants(raw)
-		if err != nil {
-			return nil, err
-		}
-
-		var code *string
-		if err := json.Unmarshal(raw.Value, &code); err != nil {
-			return nil, fmt.Errorf("meteosix: normalize numeric: decode sky_state value: %w", err)
-		}
-		if code == nil {
-			return nil, fmt.Errorf("meteosix: normalize numeric: sky_state value is absent")
-		}
-
-		results = append(results, forecast.SkyCondition{
-			Model:          wrfModel,
-			Grid:           wrf1KmGrid,
-			ModelRun:       modelRun,
-			ValidInstant:   validInstant,
-			Code:           *code,
-			RequestedPoint: requestedPoint,
-			EffectivePoint: effectivePoint,
-			Provenance:     newProvenance(skyStateSourceField),
-		})
-	}
-	return results, nil
-}
-
-func newProvenance(sourceField string) forecast.Provenance {
-	return forecast.Provenance{SourceField: sourceField, SourceVersion: sourceContractVersion}
-}
-
-func parseInstants(raw numericValue) (validInstant, modelRun time.Time, err error) {
-	validInstant, err = time.Parse(time.RFC3339, raw.TimeInstant)
-	if err != nil {
-		return time.Time{}, time.Time{}, fmt.Errorf("meteosix: normalize numeric: parse timeInstant: %w", err)
-	}
-	modelRun, err = time.Parse(time.RFC3339, raw.ModelRun)
-	if err != nil {
-		return time.Time{}, time.Time{}, fmt.Errorf("meteosix: normalize numeric: parse modelRun: %w", err)
-	}
-	return validInstant.UTC(), modelRun.UTC(), nil
+// rejectedVariable builds the single normalization_rejected absence that
+// invalidates every instant of one variable-day block.
+func rejectedVariable(sourceField string, requestedPoint forecast.Point, detail string) []forecast.NumericAbsence {
+	return []forecast.NumericAbsence{{
+		Cause:          forecast.CauseNormalizationRejected,
+		SourceField:    sourceField,
+		RequestedPoint: requestedPoint,
+		Detail:         detail,
+	}}
 }
