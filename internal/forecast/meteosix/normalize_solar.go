@@ -183,14 +183,17 @@ func parseSolarInstants(sunrise, midday, sunset string) (sunriseTime, middayTime
 }
 
 // parseSolarDuration parses the documented "Xh Xm" format (manual §8.4,
-// e.g. "14h 2m"). Any other shape, including a negative component, is
-// rejected.
+// e.g. "14h 2m"). Any other shape, including a negative component or extra
+// leading/trailing content, is rejected. fmt.Sscanf alone would not catch
+// trailing content: it stops as soon as the format is satisfied and never
+// requires the whole string to be consumed, so the round-trip reformat below
+// is what actually enforces the exact "Xh Xm" shape.
 func parseSolarDuration(raw string) (time.Duration, error) {
 	var hours, minutes int
 	if n, err := fmt.Sscanf(raw, "%dh %dm", &hours, &minutes); err != nil || n != 2 {
 		return 0, fmt.Errorf("meteosix: invalid solar duration %q", raw)
 	}
-	if hours < 0 || minutes < 0 {
+	if hours < 0 || minutes < 0 || fmt.Sprintf("%dh %dm", hours, minutes) != raw {
 		return 0, fmt.Errorf("meteosix: invalid solar duration %q", raw)
 	}
 

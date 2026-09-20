@@ -187,17 +187,37 @@ func TestNormalizeSolarRejectsMalformedTimestamp(t *testing.T) {
 }
 
 func TestNormalizeSolarRejectsMalformedDuration(t *testing.T) {
-	raw := []byte(`{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"days":[{"timePeriod":{"begin":{"timeInstant":"2026-03-07T00:00:00+00:00"}},"variables":[{"name":"solar","sunrise":"2026-03-07T07:28:18+00:00","midday":"2026-03-07T14:29:32+00:00","sunset":"2026-03-07T21:30:46+00:00","duration":"not-a-duration"}]}]}}]}`)
-	batch := SolarBatch{FirstPointIndex: 0, PointCount: 1, RawResponse: raw}
+	testCases := []struct {
+		name     string
+		duration string
+	}{
+		{name: "not a duration at all", duration: "not-a-duration"},
+		{name: "negative hours", duration: "-1h 2m"},
+		{name: "negative minutes", duration: "14h -2m"},
+		// fmt.Sscanf stops once the format is satisfied; it does not require
+		// the whole string to be consumed, so a naive %dh %dm scan alone
+		// would silently accept trailing or leading garbage around an
+		// otherwise well-formed value.
+		{name: "trailing content after a valid value", duration: "14h 2m and then some"},
+		{name: "leading content before a valid value", duration: "prefix 14h 2m"},
+		{name: "double space between components", duration: "14h  2m"},
+	}
 
-	days, absences, err := NormalizeSolar(batch, []Point{{Longitude: -8, Latitude: 42}})
-	if err != nil {
-		t.Fatalf("NormalizeSolar: %v", err)
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			raw := []byte(`{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"days":[{"timePeriod":{"begin":{"timeInstant":"2026-03-07T00:00:00+00:00"}},"variables":[{"name":"solar","sunrise":"2026-03-07T07:28:18+00:00","midday":"2026-03-07T14:29:32+00:00","sunset":"2026-03-07T21:30:46+00:00","duration":"` + testCase.duration + `"}]}]}}]}`)
+			batch := SolarBatch{FirstPointIndex: 0, PointCount: 1, RawResponse: raw}
+
+			days, absences, err := NormalizeSolar(batch, []Point{{Longitude: -8, Latitude: 42}})
+			if err != nil {
+				t.Fatalf("NormalizeSolar: %v", err)
+			}
+			if len(days) != 0 {
+				t.Fatalf("expected no surviving day, got %+v", days)
+			}
+			assertSingleSolarAbsence(t, absences, forecast.CauseNormalizationRejected, detailInvalidDuration)
+		})
 	}
-	if len(days) != 0 {
-		t.Fatalf("expected no surviving day, got %+v", days)
-	}
-	assertSingleSolarAbsence(t, absences, forecast.CauseNormalizationRejected, detailInvalidDuration)
 }
 
 // TestNormalizeSolarMixedFixturePreservesValidSiblings is the cross-cutting
