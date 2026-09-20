@@ -100,3 +100,32 @@ func TestRunRejectsShortHelpFlag(t *testing.T) {
 		t.Fatalf("expected help with error, got %q", stderr.String())
 	}
 }
+
+func TestRunDelegatesForecastCommandsToAdminApp(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+
+	status := run([]string{"forecast", "--help"}, &stdout, &stderr)
+
+	if status != 0 {
+		t.Fatalf("expected status 0, got %d", status)
+	}
+	if !strings.Contains(stdout.String(), "target register") || !strings.Contains(stdout.String(), "target list") {
+		t.Fatalf("expected the forecast target help delegated from adminapp, got %q", stdout.String())
+	}
+	if stderr.Len() != 0 {
+		t.Fatalf("expected no error output, got %q", stderr.String())
+	}
+}
+
+func TestRunAdvertisesForecastInTopLevelHelp(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+
+	status := run(nil, &stdout, &stderr)
+
+	if status != 0 {
+		t.Fatalf("expected status 0, got %d", status)
+	}
+	if !strings.Contains(stdout.String(), "forecast") {
+		t.Fatalf("expected the forecast command advertised in top-level help, got %q", stdout.String())
+	}
+}

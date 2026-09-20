@@ -1,10 +1,12 @@
-// Command admin exposes the future catalogue-administration command surface.
+// Command admin exposes the catalogue-administration command surface.
 package main
 
 import (
 	"fmt"
 	"io"
 	"os"
+
+	"github.com/DeJordev/saefora/internal/forecast/adminapp"
 )
 
 func main() {
@@ -16,6 +18,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 		printHelp(stdout)
 		return 0
 	}
+	if args[0] == "forecast" {
+		return adminapp.Run(args[1:], stdout, stderr)
+	}
 
 	fmt.Fprintln(stderr, "error: unsupported command")
 	printHelp(stderr)
@@ -23,5 +28,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 }
 
 func printHelp(writer io.Writer) {
-	fmt.Fprint(writer, "Usage: admin [--help]\n\nAdmin commands are not yet available.\n")
+	fmt.Fprint(writer, "Usage: admin [--help] <command>\n\n"+
+		"Commands:\n"+
+		"  forecast   Forecast-core target administration (see 'admin forecast --help')\n\n"+
+		"Other admin commands are not yet available.\n")
 }
