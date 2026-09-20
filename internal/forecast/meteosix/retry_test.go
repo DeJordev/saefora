@@ -13,39 +13,39 @@ import (
 	"time"
 )
 
-func TestRetryableNumericErrorClassifiesKinds(t *testing.T) {
+func TestRetryableProviderErrorClassifiesKinds(t *testing.T) {
 	testCases := []struct {
 		name       string
-		kind       NumericErrorKind
+		kind       ErrorKind
 		statusCode int
 		want       bool
 	}{
-		{name: "transport is retryable", kind: NumericErrorTransport, want: true},
-		{name: "http status 429 is retryable", kind: NumericErrorHTTPStatus, statusCode: http.StatusTooManyRequests, want: true},
-		{name: "http status 500 is retryable", kind: NumericErrorHTTPStatus, statusCode: http.StatusInternalServerError, want: true},
-		{name: "http status 599 is retryable", kind: NumericErrorHTTPStatus, statusCode: 599, want: true},
-		{name: "http status 400 is not retryable", kind: NumericErrorHTTPStatus, statusCode: http.StatusBadRequest, want: false},
-		{name: "http status 401 is not retryable", kind: NumericErrorHTTPStatus, statusCode: http.StatusUnauthorized, want: false},
-		{name: "http status 404 is not retryable", kind: NumericErrorHTTPStatus, statusCode: http.StatusNotFound, want: false},
-		{name: "canceled is not retryable", kind: NumericErrorCanceled, want: false},
-		{name: "deadline exceeded is not retryable", kind: NumericErrorDeadlineExceeded, want: false},
-		{name: "response read is not retryable", kind: NumericErrorResponseRead, want: false},
-		{name: "response too large is not retryable", kind: NumericErrorResponseTooLarge, want: false},
-		{name: "invalid response is not retryable", kind: NumericErrorInvalidResponse, want: false},
-		{name: "provider exception is not retryable", kind: NumericErrorProviderException, want: false},
-		{name: "invalid input is not retryable", kind: NumericErrorInvalidInput, want: false},
+		{name: "transport is retryable", kind: ErrorTransport, want: true},
+		{name: "http status 429 is retryable", kind: ErrorHTTPStatus, statusCode: http.StatusTooManyRequests, want: true},
+		{name: "http status 500 is retryable", kind: ErrorHTTPStatus, statusCode: http.StatusInternalServerError, want: true},
+		{name: "http status 599 is retryable", kind: ErrorHTTPStatus, statusCode: 599, want: true},
+		{name: "http status 400 is not retryable", kind: ErrorHTTPStatus, statusCode: http.StatusBadRequest, want: false},
+		{name: "http status 401 is not retryable", kind: ErrorHTTPStatus, statusCode: http.StatusUnauthorized, want: false},
+		{name: "http status 404 is not retryable", kind: ErrorHTTPStatus, statusCode: http.StatusNotFound, want: false},
+		{name: "canceled is not retryable", kind: ErrorCanceled, want: false},
+		{name: "deadline exceeded is not retryable", kind: ErrorDeadlineExceeded, want: false},
+		{name: "response read is not retryable", kind: ErrorResponseRead, want: false},
+		{name: "response too large is not retryable", kind: ErrorResponseTooLarge, want: false},
+		{name: "invalid response is not retryable", kind: ErrorInvalidResponse, want: false},
+		{name: "provider exception is not retryable", kind: ErrorProviderException, want: false},
+		{name: "invalid input is not retryable", kind: ErrorInvalidInput, want: false},
 	}
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
 			err := newNumericError(testCase.kind, 1, testCase.statusCode)
-			if got := retryableNumericError(err); got != testCase.want {
-				t.Errorf("retryableNumericError(%s/%d) = %v, want %v", testCase.kind, testCase.statusCode, got, testCase.want)
+			if got := retryableProviderError(err); got != testCase.want {
+				t.Errorf("retryableProviderError(%s/%d) = %v, want %v", testCase.kind, testCase.statusCode, got, testCase.want)
 			}
 		})
 	}
 
-	if retryableNumericError(nil) {
+	if retryableProviderError(nil) {
 		t.Error("expected a nil error to be non-retryable")
 	}
 }
@@ -137,7 +137,7 @@ func TestRetryEventuallySucceedsWithinThreeAttempts(t *testing.T) {
 	}
 
 	var attempts atomic.Int32
-	client, err := NewClient(testEndpoint, newTestHTTPClient(roundTripFunc(func(*http.Request) (*http.Response, error) {
+	client, err := NewClient(testEndpoint, testSolarEndpoint, newTestHTTPClient(roundTripFunc(func(*http.Request) (*http.Response, error) {
 		switch attempts.Add(1) {
 		case 1:
 			return &http.Response{StatusCode: http.StatusServiceUnavailable, Header: make(http.Header), Body: newStubbedBody(nil)}, nil
@@ -173,7 +173,7 @@ func TestRetryEventuallySucceedsWithinThreeAttempts(t *testing.T) {
 
 func TestRetryExhaustsAttemptsAndReturnsFinalError(t *testing.T) {
 	var attempts atomic.Int32
-	client, err := NewClient(testEndpoint, newTestHTTPClient(roundTripFunc(func(*http.Request) (*http.Response, error) {
+	client, err := NewClient(testEndpoint, testSolarEndpoint, newTestHTTPClient(roundTripFunc(func(*http.Request) (*http.Response, error) {
 		n := attempts.Add(1)
 		if n > 3 {
 			return nil, fmt.Errorf("unexpected attempt %d", n)
@@ -188,9 +188,9 @@ func TestRetryExhaustsAttemptsAndReturnsFinalError(t *testing.T) {
 	client.sleep = recordingSleep(&waits)
 
 	_, err = client.FetchNumeric(context.Background(), numericRequestForTest())
-	assertNumericErrorKind(t, err, NumericErrorHTTPStatus)
+	assertNumericErrorKind(t, err, ErrorHTTPStatus)
 
-	var numericError *NumericError
+	var numericError *ProviderError
 	if !errors.As(err, &numericError) || numericError.StatusCode != http.StatusServiceUnavailable || numericError.BatchNumber != 1 {
 		t.Fatalf("unexpected final error: %v", err)
 	}
@@ -204,7 +204,7 @@ func TestRetryExhaustsAttemptsAndReturnsFinalError(t *testing.T) {
 
 func TestRetrySkipsNonRetryableStatus(t *testing.T) {
 	var attempts atomic.Int32
-	client, err := NewClient(testEndpoint, newTestHTTPClient(roundTripFunc(func(*http.Request) (*http.Response, error) {
+	client, err := NewClient(testEndpoint, testSolarEndpoint, newTestHTTPClient(roundTripFunc(func(*http.Request) (*http.Response, error) {
 		attempts.Add(1)
 		return &http.Response{StatusCode: http.StatusBadRequest, Header: make(http.Header), Body: newStubbedBody(nil)}, nil
 	})), apiKeyForTest())
@@ -216,7 +216,7 @@ func TestRetrySkipsNonRetryableStatus(t *testing.T) {
 	client.sleep = recordingSleep(&waits)
 
 	_, err = client.FetchNumeric(context.Background(), numericRequestForTest())
-	assertNumericErrorKind(t, err, NumericErrorHTTPStatus)
+	assertNumericErrorKind(t, err, ErrorHTTPStatus)
 	if got := attempts.Load(); got != 1 {
 		t.Fatalf("expected exactly one attempt, got %d", got)
 	}
@@ -232,7 +232,7 @@ func TestRetryHonorsRetryAfterHeader(t *testing.T) {
 	}
 
 	var attempts atomic.Int32
-	client, err := NewClient(testEndpoint, newTestHTTPClient(roundTripFunc(func(*http.Request) (*http.Response, error) {
+	client, err := NewClient(testEndpoint, testSolarEndpoint, newTestHTTPClient(roundTripFunc(func(*http.Request) (*http.Response, error) {
 		if attempts.Add(1) == 1 {
 			header := make(http.Header)
 			header.Set("Retry-After", "5")
@@ -258,7 +258,7 @@ func TestRetryHonorsRetryAfterHeader(t *testing.T) {
 
 func TestRetryCancellationDuringWaitStopsPromptly(t *testing.T) {
 	var attempts atomic.Int32
-	client, err := NewClient(testEndpoint, newTestHTTPClient(roundTripFunc(func(*http.Request) (*http.Response, error) {
+	client, err := NewClient(testEndpoint, testSolarEndpoint, newTestHTTPClient(roundTripFunc(func(*http.Request) (*http.Response, error) {
 		if attempts.Add(1) > 1 {
 			return nil, fmt.Errorf("unexpected second attempt")
 		}
@@ -285,7 +285,7 @@ func TestRetryCancellationDuringWaitStopsPromptly(t *testing.T) {
 	cancel()
 
 	fetchErr := <-result
-	assertNumericErrorKind(t, fetchErr, NumericErrorCanceled)
+	assertNumericErrorKind(t, fetchErr, ErrorCanceled)
 	if !errors.Is(fetchErr, context.Canceled) {
 		t.Fatal("expected cancellation during a retry wait to remain detectable")
 	}
@@ -296,7 +296,7 @@ func TestRetryCancellationDuringWaitStopsPromptly(t *testing.T) {
 
 func TestRetryDeadlineDuringWaitStopsPromptly(t *testing.T) {
 	var attempts atomic.Int32
-	client, err := NewClient(testEndpoint, newTestHTTPClient(roundTripFunc(func(*http.Request) (*http.Response, error) {
+	client, err := NewClient(testEndpoint, testSolarEndpoint, newTestHTTPClient(roundTripFunc(func(*http.Request) (*http.Response, error) {
 		if attempts.Add(1) > 1 {
 			return nil, fmt.Errorf("unexpected second attempt")
 		}
@@ -324,7 +324,7 @@ func TestRetryDeadlineDuringWaitStopsPromptly(t *testing.T) {
 	cancel()
 
 	fetchErr := <-result
-	assertNumericErrorKind(t, fetchErr, NumericErrorDeadlineExceeded)
+	assertNumericErrorKind(t, fetchErr, ErrorDeadlineExceeded)
 	if !errors.Is(fetchErr, context.DeadlineExceeded) {
 		t.Fatal("expected a deadline during a retry wait to remain detectable")
 	}

@@ -32,12 +32,12 @@ func newTestHTTPClient(transport http.RoundTripper) *http.Client {
 	return &http.Client{Transport: transport, Timeout: time.Second}
 }
 
-func assertNumericErrorKind(t *testing.T, err error, want NumericErrorKind) {
+func assertNumericErrorKind(t *testing.T, err error, want ErrorKind) {
 	t.Helper()
 
-	var numericError *NumericError
+	var numericError *ProviderError
 	if !errors.As(err, &numericError) {
-		t.Fatalf("expected NumericError, got %T", err)
+		t.Fatalf("expected ProviderError, got %T", err)
 	}
 	if numericError.Kind != want {
 		t.Errorf("expected kind %q, got %q", want, numericError.Kind)
@@ -51,35 +51,43 @@ func TestNumericClientRejectsInvalidInput(t *testing.T) {
 	}))
 	defer server.Close()
 
-	validClient, err := NewClient(server.URL+numericPath, newTestHTTPClient(server.Client().Transport), apiKeyForTest())
+	validClient, err := NewClient(server.URL+numericPath, server.URL+solarPath, newTestHTTPClient(server.Client().Transport), apiKeyForTest())
 	if err != nil {
 		t.Fatalf("construct valid client: %v", err)
 	}
 
+	validNumericEndpointForTest := "https://example.com" + numericPath
+	validSolarEndpointForTest := "https://example.com" + solarPath
+
 	constructorCases := []struct {
-		name       string
-		endpoint   string
-		httpClient *http.Client
-		apiKey     forecastconfig.APIKey
+		name            string
+		numericEndpoint string
+		solarEndpoint   string
+		httpClient      *http.Client
+		apiKey          forecastconfig.APIKey
 	}{
-		{"empty endpoint", "", newTestHTTPClient(nil), apiKeyForTest()},
-		{"relative endpoint", numericPath, newTestHTTPClient(nil), apiKeyForTest()},
-		{"unparsable endpoint", "https://%zz.example" + numericPath, newTestHTTPClient(nil), apiKeyForTest()},
-		{"endpoint with an unsupported scheme", "ftp://example.com" + numericPath, newTestHTTPClient(nil), apiKeyForTest()},
-		{"public HTTP endpoint", "http://example.com" + numericPath, newTestHTTPClient(nil), apiKeyForTest()},
-		{"endpoint with user info", "https://user@example.com" + numericPath, newTestHTTPClient(nil), apiKeyForTest()},
-		{"endpoint with query", "https://example.com" + numericPath + "?format=application/json", newTestHTTPClient(nil), apiKeyForTest()},
-		{"endpoint with fragment", "https://example.com" + numericPath + "#fragment", newTestHTTPClient(nil), apiKeyForTest()},
-		{"wrong endpoint path", "https://example.com/apiv5/getSolarInfo", newTestHTTPClient(nil), apiKeyForTest()},
-		{"nil HTTP client", "https://example.com" + numericPath, nil, apiKeyForTest()},
-		{"HTTP client without timeout", "https://example.com" + numericPath, &http.Client{}, apiKeyForTest()},
-		{"blank API key", "https://example.com" + numericPath, newTestHTTPClient(nil), forecastconfig.APIKey(" \t\n")},
+		{"empty numeric endpoint", "", validSolarEndpointForTest, newTestHTTPClient(nil), apiKeyForTest()},
+		{"empty solar endpoint", validNumericEndpointForTest, "", newTestHTTPClient(nil), apiKeyForTest()},
+		{"relative numeric endpoint", numericPath, validSolarEndpointForTest, newTestHTTPClient(nil), apiKeyForTest()},
+		{"relative solar endpoint", validNumericEndpointForTest, solarPath, newTestHTTPClient(nil), apiKeyForTest()},
+		{"unparsable numeric endpoint", "https://%zz.example" + numericPath, validSolarEndpointForTest, newTestHTTPClient(nil), apiKeyForTest()},
+		{"unparsable solar endpoint", validNumericEndpointForTest, "https://%zz.example" + solarPath, newTestHTTPClient(nil), apiKeyForTest()},
+		{"numeric endpoint with an unsupported scheme", "ftp://example.com" + numericPath, validSolarEndpointForTest, newTestHTTPClient(nil), apiKeyForTest()},
+		{"public HTTP numeric endpoint", "http://example.com" + numericPath, validSolarEndpointForTest, newTestHTTPClient(nil), apiKeyForTest()},
+		{"numeric endpoint with user info", "https://user@example.com" + numericPath, validSolarEndpointForTest, newTestHTTPClient(nil), apiKeyForTest()},
+		{"numeric endpoint with query", "https://example.com" + numericPath + "?format=application/json", validSolarEndpointForTest, newTestHTTPClient(nil), apiKeyForTest()},
+		{"numeric endpoint with fragment", "https://example.com" + numericPath + "#fragment", validSolarEndpointForTest, newTestHTTPClient(nil), apiKeyForTest()},
+		{"numeric endpoint carries the solar path", validSolarEndpointForTest, validSolarEndpointForTest, newTestHTTPClient(nil), apiKeyForTest()},
+		{"solar endpoint carries the numeric path", validNumericEndpointForTest, validNumericEndpointForTest, newTestHTTPClient(nil), apiKeyForTest()},
+		{"nil HTTP client", validNumericEndpointForTest, validSolarEndpointForTest, nil, apiKeyForTest()},
+		{"HTTP client without timeout", validNumericEndpointForTest, validSolarEndpointForTest, &http.Client{}, apiKeyForTest()},
+		{"blank API key", validNumericEndpointForTest, validSolarEndpointForTest, newTestHTTPClient(nil), forecastconfig.APIKey(" \t\n")},
 	}
 
 	for _, testCase := range constructorCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			_, err := NewClient(testCase.endpoint, testCase.httpClient, testCase.apiKey)
-			assertNumericErrorKind(t, err, NumericErrorInvalidInput)
+			_, err := NewClient(testCase.numericEndpoint, testCase.solarEndpoint, testCase.httpClient, testCase.apiKey)
+			assertNumericErrorKind(t, err, ErrorInvalidInput)
 		})
 	}
 
@@ -106,7 +114,7 @@ func TestNumericClientRejectsInvalidInput(t *testing.T) {
 	for _, testCase := range requestCases {
 		t.Run(testCase.name, func(t *testing.T) {
 			_, err := validClient.FetchNumeric(testCase.context, testCase.request)
-			assertNumericErrorKind(t, err, NumericErrorInvalidInput)
+			assertNumericErrorKind(t, err, ErrorInvalidInput)
 		})
 	}
 
@@ -237,7 +245,7 @@ func TestNumericClientFetchesOneBatch(t *testing.T) {
 			}))
 			defer server.Close()
 
-			client, err := NewClient(server.URL+numericPath, newTestHTTPClient(server.Client().Transport), apiKeyForTest())
+			client, err := NewClient(server.URL+numericPath, server.URL+solarPath, newTestHTTPClient(server.Client().Transport), apiKeyForTest())
 			if err != nil {
 				t.Fatalf("construct client: %v", err)
 			}
@@ -269,7 +277,7 @@ func TestNumericClientFetchesOneBatch(t *testing.T) {
 
 func TestNumericClientKeepsCredentialOutOfTransportError(t *testing.T) {
 	endpoint := "https://provider.example" + numericPath
-	client, err := NewClient(endpoint, newTestHTTPClient(roundTripFunc(func(request *http.Request) (*http.Response, error) {
+	client, err := NewClient(endpoint, testSolarEndpoint, newTestHTTPClient(roundTripFunc(func(request *http.Request) (*http.Response, error) {
 		return nil, fmt.Errorf("connection failed for %s", request.URL.String())
 	})), apiKeyForTest())
 	if err != nil {
@@ -281,7 +289,7 @@ func TestNumericClientKeepsCredentialOutOfTransportError(t *testing.T) {
 		Points:    []Point{{Longitude: -8, Latitude: 42}},
 		Variables: []Variable{"temperature"},
 	})
-	assertNumericErrorKind(t, err, NumericErrorTransport)
+	assertNumericErrorKind(t, err, ErrorTransport)
 
 	for current := err; current != nil; current = errors.Unwrap(current) {
 		rendered := current.Error()

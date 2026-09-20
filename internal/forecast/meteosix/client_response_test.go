@@ -15,6 +15,7 @@ import (
 
 const (
 	testEndpoint          = "https://provider.example" + numericPath
+	testSolarEndpoint     = "https://provider.example" + solarPath
 	validNumericEnvelope  = `{"type":"FeatureCollection","features":[]}`
 	responseContentMarker = "unexposed-body-content"
 )
@@ -61,7 +62,7 @@ func newEnvelopeClient(t *testing.T, body, contentType string) *Client {
 	}))
 	t.Cleanup(server.Close)
 
-	client, err := NewClient(server.URL+numericPath, newTestHTTPClient(server.Client().Transport), apiKeyForTest())
+	client, err := NewClient(server.URL+numericPath, server.URL+solarPath, newTestHTTPClient(server.Client().Transport), apiKeyForTest())
 	if err != nil {
 		t.Fatalf("construct client: %v", err)
 	}
@@ -102,7 +103,7 @@ func newStubbedBody(body []byte) *stubbedBody {
 func newStubbedClient(t *testing.T, status int, body *stubbedBody) *Client {
 	t.Helper()
 
-	client, err := NewClient(testEndpoint, newTestHTTPClient(roundTripFunc(func(*http.Request) (*http.Response, error) {
+	client, err := NewClient(testEndpoint, testSolarEndpoint, newTestHTTPClient(roundTripFunc(func(*http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: status, Header: make(http.Header), Body: body}, nil
 	})), apiKeyForTest())
 	if err != nil {
@@ -138,24 +139,24 @@ func TestNumericClientValidatesResponseEnvelope(t *testing.T) {
 		name        string
 		body        string
 		contentType string
-		wantKind    NumericErrorKind
+		wantKind    ErrorKind
 	}{
 		{name: "valid data envelope", body: validNumericEnvelope, contentType: "application/json"},
 		{name: "surrounding whitespace is preserved", body: "  \n" + validNumericEnvelope + "\n  ", contentType: "application/json"},
 		{name: "unknown top-level fields are allowed", body: `{"type":"FeatureCollection","features":[],"units":{"temperature":"degC"}}`, contentType: "application/json"},
 		{name: "misleading content type does not override valid bytes", body: validNumericEnvelope, contentType: "text/html"},
 		{name: "missing content type does not override valid bytes", body: validNumericEnvelope},
-		{name: "empty body", contentType: "application/json", wantKind: NumericErrorInvalidResponse},
-		{name: "whitespace-only body", body: "   \n", contentType: "application/json", wantKind: NumericErrorInvalidResponse},
-		{name: "malformed json", body: `{"type":"FeatureCollection","features":`, contentType: "application/json", wantKind: NumericErrorInvalidResponse},
-		{name: "trailing content after the envelope", body: validNumericEnvelope + " oops", contentType: "application/json", wantKind: NumericErrorInvalidResponse},
-		{name: "json array instead of an envelope", body: `[]`, contentType: "application/json", wantKind: NumericErrorInvalidResponse},
-		{name: "json null instead of an envelope", body: `null`, contentType: "application/json", wantKind: NumericErrorInvalidResponse},
-		{name: "missing type", body: `{"features":[]}`, contentType: "application/json", wantKind: NumericErrorInvalidResponse},
-		{name: "wrong type", body: `{"type":"Feature","features":[]}`, contentType: "application/json", wantKind: NumericErrorInvalidResponse},
-		{name: "missing features", body: `{"type":"FeatureCollection"}`, contentType: "application/json", wantKind: NumericErrorInvalidResponse},
-		{name: "features is not an array", body: `{"type":"FeatureCollection","features":{}}`, contentType: "application/json", wantKind: NumericErrorInvalidResponse},
-		{name: "features is null", body: `{"type":"FeatureCollection","features":null}`, contentType: "application/json", wantKind: NumericErrorInvalidResponse},
+		{name: "empty body", contentType: "application/json", wantKind: ErrorInvalidResponse},
+		{name: "whitespace-only body", body: "   \n", contentType: "application/json", wantKind: ErrorInvalidResponse},
+		{name: "malformed json", body: `{"type":"FeatureCollection","features":`, contentType: "application/json", wantKind: ErrorInvalidResponse},
+		{name: "trailing content after the envelope", body: validNumericEnvelope + " oops", contentType: "application/json", wantKind: ErrorInvalidResponse},
+		{name: "json array instead of an envelope", body: `[]`, contentType: "application/json", wantKind: ErrorInvalidResponse},
+		{name: "json null instead of an envelope", body: `null`, contentType: "application/json", wantKind: ErrorInvalidResponse},
+		{name: "missing type", body: `{"features":[]}`, contentType: "application/json", wantKind: ErrorInvalidResponse},
+		{name: "wrong type", body: `{"type":"Feature","features":[]}`, contentType: "application/json", wantKind: ErrorInvalidResponse},
+		{name: "missing features", body: `{"type":"FeatureCollection"}`, contentType: "application/json", wantKind: ErrorInvalidResponse},
+		{name: "features is not an array", body: `{"type":"FeatureCollection","features":{}}`, contentType: "application/json", wantKind: ErrorInvalidResponse},
+		{name: "features is null", body: `{"type":"FeatureCollection","features":null}`, contentType: "application/json", wantKind: ErrorInvalidResponse},
 	}
 
 	for _, testCase := range testCases {
@@ -195,13 +196,13 @@ func TestNumericClientClassifiesProviderException(t *testing.T) {
 	testCases := []struct {
 		name     string
 		body     string
-		wantKind NumericErrorKind
+		wantKind ErrorKind
 	}{
-		{name: "documented global exception", body: globalException, wantKind: NumericErrorProviderException},
+		{name: "documented global exception", body: globalException, wantKind: ErrorProviderException},
 		{
 			name:     "global exception takes precedence over a data envelope",
 			body:     fmt.Sprintf(`{"type":"FeatureCollection","features":[],"exception":{"code":"AuthError","message":%q}}`, providerDetail),
-			wantKind: NumericErrorProviderException,
+			wantKind: ErrorProviderException,
 		},
 		{name: "localized feature exception remains data", body: localizedException},
 		{name: "null exception is not a documented exception", body: `{"type":"FeatureCollection","features":[],"exception":null}`},
@@ -253,7 +254,7 @@ func TestNumericClientBoundsResponseBody(t *testing.T) {
 
 		batches, err := newStubbedClient(t, http.StatusOK, newStubbedBody(body)).
 			FetchNumeric(context.Background(), numericRequestForTest())
-		assertNumericErrorKind(t, err, NumericErrorResponseTooLarge)
+		assertNumericErrorKind(t, err, ErrorResponseTooLarge)
 		assertErrorChainExcludes(t, err, responseContentMarker, "FeatureCollection")
 		if batches != nil {
 			t.Error("expected no batch alongside an oversized body")
@@ -265,7 +266,7 @@ func TestNumericClientBoundsResponseBody(t *testing.T) {
 
 		batches, err := newStubbedClient(t, http.StatusOK, &stubbedBody{readErr: readFailure}).
 			FetchNumeric(context.Background(), numericRequestForTest())
-		assertNumericErrorKind(t, err, NumericErrorResponseRead)
+		assertNumericErrorKind(t, err, ErrorResponseRead)
 		assertErrorChainExcludes(t, err, responseContentMarker, testEndpoint, apiKeyForTest().Reveal())
 		if batches != nil {
 			t.Error("expected no batch alongside an unreadable body")
@@ -281,15 +282,15 @@ func TestNumericClientClosesResponseBody(t *testing.T) {
 		status   int
 		body     []byte
 		readErr  error
-		wantKind NumericErrorKind
+		wantKind ErrorKind
 	}{
 		{name: "success", status: http.StatusOK, body: []byte(validNumericEnvelope)},
-		{name: "non-2xx status", status: http.StatusUnauthorized, body: []byte(validNumericEnvelope), wantKind: NumericErrorHTTPStatus},
-		{name: "oversized body", status: http.StatusOK, body: oversized, wantKind: NumericErrorResponseTooLarge},
-		{name: "invalid json", status: http.StatusOK, body: []byte(`{"type":`), wantKind: NumericErrorInvalidResponse},
-		{name: "empty body", status: http.StatusOK, wantKind: NumericErrorInvalidResponse},
-		{name: "provider exception", status: http.StatusOK, body: []byte(`{"exception":{"code":"AuthError","message":"denied"}}`), wantKind: NumericErrorProviderException},
-		{name: "read failure", status: http.StatusOK, readErr: errors.New("read failed"), wantKind: NumericErrorResponseRead},
+		{name: "non-2xx status", status: http.StatusUnauthorized, body: []byte(validNumericEnvelope), wantKind: ErrorHTTPStatus},
+		{name: "oversized body", status: http.StatusOK, body: oversized, wantKind: ErrorResponseTooLarge},
+		{name: "invalid json", status: http.StatusOK, body: []byte(`{"type":`), wantKind: ErrorInvalidResponse},
+		{name: "empty body", status: http.StatusOK, wantKind: ErrorInvalidResponse},
+		{name: "provider exception", status: http.StatusOK, body: []byte(`{"exception":{"code":"AuthError","message":"denied"}}`), wantKind: ErrorProviderException},
+		{name: "read failure", status: http.StatusOK, readErr: errors.New("read failed"), wantKind: ErrorResponseRead},
 	}
 
 	for _, testCase := range testCases {

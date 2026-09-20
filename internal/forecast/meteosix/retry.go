@@ -20,19 +20,19 @@ const (
 // attempts of a batch, indexed by the number of attempts already made.
 var defaultBackoff = [...]time.Duration{time.Second, 2 * time.Second}
 
-// retryableNumericError reports whether a failed attempt may be retried:
+// retryableProviderError reports whether a failed attempt may be retried:
 // transport failures and HTTP 429/5xx responses. Every other category,
 // including cancellation, a failed body read and another 4xx status, is
 // terminal after one attempt.
-func retryableNumericError(err *NumericError) bool {
+func retryableProviderError(err *ProviderError) bool {
 	if err == nil {
 		return false
 	}
 
 	switch err.Kind {
-	case NumericErrorTransport:
+	case ErrorTransport:
 		return true
-	case NumericErrorHTTPStatus:
+	case ErrorHTTPStatus:
 		return err.StatusCode == http.StatusTooManyRequests || (err.StatusCode >= 500 && err.StatusCode <= 599)
 	default:
 		return false

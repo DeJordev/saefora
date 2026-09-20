@@ -112,7 +112,7 @@ func TestNumericBatchesSplitAtTwenty(t *testing.T) {
 			}))
 			defer server.Close()
 
-			client, err := NewClient(server.URL+numericPath, newTestHTTPClient(server.Client().Transport), apiKeyForTest())
+			client, err := NewClient(server.URL+numericPath, server.URL+solarPath, newTestHTTPClient(server.Client().Transport), apiKeyForTest())
 			if err != nil {
 				t.Fatalf("construct client: %v", err)
 			}
@@ -179,7 +179,7 @@ func TestNumericBatchesPreserveOrderAndDuplicates(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, err := NewClient(server.URL+numericPath, newTestHTTPClient(server.Client().Transport), apiKeyForTest())
+	client, err := NewClient(server.URL+numericPath, server.URL+solarPath, newTestHTTPClient(server.Client().Transport), apiKeyForTest())
 	if err != nil {
 		t.Fatalf("construct client: %v", err)
 	}

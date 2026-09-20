@@ -22,30 +22,30 @@ func TestNumericClientClassifiesFailures(t *testing.T) {
 	testCases := []struct {
 		name       string
 		client     *Client
-		wantKind   NumericErrorKind
+		wantKind   ErrorKind
 		wantStatus int
 	}{
 		{
 			name:       "authentication status",
 			client:     newStubbedClient(t, http.StatusUnauthorized, newStubbedBody([]byte(providerDetail))),
-			wantKind:   NumericErrorHTTPStatus,
+			wantKind:   ErrorHTTPStatus,
 			wantStatus: http.StatusUnauthorized,
 		},
 		{
 			name:       "other HTTP status",
 			client:     newStubbedClient(t, http.StatusBadGateway, newStubbedBody(fixture)),
-			wantKind:   NumericErrorHTTPStatus,
+			wantKind:   ErrorHTTPStatus,
 			wantStatus: http.StatusBadGateway,
 		},
 		{
 			name:     "transport failure",
 			client:   newFailureClient(fmt.Errorf("transport failed for %s", testEndpoint)),
-			wantKind: NumericErrorTransport,
+			wantKind: ErrorTransport,
 		},
 		{
 			name:     "response read failure",
 			client:   newStubbedClient(t, http.StatusOK, &stubbedBody{readErr: fmt.Errorf("read failed for %s", providerDetail)}),
-			wantKind: NumericErrorResponseRead,
+			wantKind: ErrorResponseRead,
 		},
 	}
 
@@ -54,7 +54,7 @@ func TestNumericClientClassifiesFailures(t *testing.T) {
 			_, err := testCase.client.FetchNumeric(context.Background(), numericRequestForTest())
 			assertNumericErrorKind(t, err, testCase.wantKind)
 
-			var numericError *NumericError
+			var numericError *ProviderError
 			if !errors.As(err, &numericError) {
 				t.Fatal("expected typed numeric error")
 			}
@@ -74,7 +74,7 @@ func TestNumericClientHonorsCancellation(t *testing.T) {
 		client := newFailureClient(context.Canceled)
 		_, err := client.FetchNumeric(ctx, numericRequestForTest())
 
-		assertNumericErrorKind(t, err, NumericErrorCanceled)
+		assertNumericErrorKind(t, err, ErrorCanceled)
 		if !errors.Is(err, context.Canceled) {
 			t.Fatal("expected cancellation to remain detectable")
 		}
@@ -82,7 +82,7 @@ func TestNumericClientHonorsCancellation(t *testing.T) {
 
 	t.Run("in-flight cancellation", func(t *testing.T) {
 		started := make(chan struct{})
-		client, err := NewClient(testEndpoint, newTestHTTPClient(roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		client, err := NewClient(testEndpoint, testSolarEndpoint, newTestHTTPClient(roundTripFunc(func(request *http.Request) (*http.Response, error) {
 			close(started)
 			<-request.Context().Done()
 			return nil, request.Context().Err()
@@ -101,7 +101,7 @@ func TestNumericClientHonorsCancellation(t *testing.T) {
 		cancel()
 
 		fetchErr := <-result
-		assertNumericErrorKind(t, fetchErr, NumericErrorCanceled)
+		assertNumericErrorKind(t, fetchErr, ErrorCanceled)
 		if !errors.Is(fetchErr, context.Canceled) {
 			t.Fatal("expected in-flight cancellation to remain detectable")
 		}
@@ -110,7 +110,7 @@ func TestNumericClientHonorsCancellation(t *testing.T) {
 	t.Run("cancellation while reading response", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		body := newContextBody(ctx)
-		client, err := NewClient(testEndpoint, newTestHTTPClient(roundTripFunc(func(*http.Request) (*http.Response, error) {
+		client, err := NewClient(testEndpoint, testSolarEndpoint, newTestHTTPClient(roundTripFunc(func(*http.Request) (*http.Response, error) {
 			return &http.Response{StatusCode: http.StatusOK, Body: body}, nil
 		})), apiKeyForTest())
 		if err != nil {
@@ -126,7 +126,7 @@ func TestNumericClientHonorsCancellation(t *testing.T) {
 		cancel()
 
 		fetchErr := <-result
-		assertNumericErrorKind(t, fetchErr, NumericErrorCanceled)
+		assertNumericErrorKind(t, fetchErr, ErrorCanceled)
 		if !errors.Is(fetchErr, context.Canceled) {
 			t.Fatal("expected body-read cancellation to remain detectable")
 		}
@@ -142,7 +142,7 @@ func TestNumericClientHonorsCancellation(t *testing.T) {
 		client := newFailureClient(context.DeadlineExceeded)
 		_, err := client.FetchNumeric(ctx, numericRequestForTest())
 
-		assertNumericErrorKind(t, err, NumericErrorDeadlineExceeded)
+		assertNumericErrorKind(t, err, ErrorDeadlineExceeded)
 		if !errors.Is(err, context.DeadlineExceeded) {
 			t.Fatal("expected deadline to remain detectable")
 		}
@@ -152,7 +152,7 @@ func TestNumericClientHonorsCancellation(t *testing.T) {
 		baseContext, cancel := context.WithCancel(context.Background())
 		ctx := deadlineContext{Context: baseContext}
 		body := newContextBody(ctx)
-		client, err := NewClient(testEndpoint, newTestHTTPClient(roundTripFunc(func(*http.Request) (*http.Response, error) {
+		client, err := NewClient(testEndpoint, testSolarEndpoint, newTestHTTPClient(roundTripFunc(func(*http.Request) (*http.Response, error) {
 			return &http.Response{StatusCode: http.StatusOK, Body: body}, nil
 		})), apiKeyForTest())
 		if err != nil {
@@ -168,7 +168,7 @@ func TestNumericClientHonorsCancellation(t *testing.T) {
 		cancel()
 
 		fetchErr := <-result
-		assertNumericErrorKind(t, fetchErr, NumericErrorDeadlineExceeded)
+		assertNumericErrorKind(t, fetchErr, ErrorDeadlineExceeded)
 		if !errors.Is(fetchErr, context.DeadlineExceeded) {
 			t.Fatal("expected body-read deadline to remain detectable")
 		}
@@ -191,7 +191,7 @@ func TestNumericBatchesStopAfterFailure(t *testing.T) {
 	var attempts atomic.Int32
 	firstBody := newStubbedBody(fixture)
 	secondBody := newStubbedBody([]byte("provider body"))
-	client, err := NewClient(testEndpoint, newTestHTTPClient(roundTripFunc(func(*http.Request) (*http.Response, error) {
+	client, err := NewClient(testEndpoint, testSolarEndpoint, newTestHTTPClient(roundTripFunc(func(*http.Request) (*http.Response, error) {
 		switch attempts.Add(1) {
 		case 1:
 			return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: firstBody}, nil
@@ -210,11 +210,11 @@ func TestNumericBatchesStopAfterFailure(t *testing.T) {
 		Points:    distinctPointsForTest(41),
 		Variables: []Variable{"temperature"},
 	})
-	assertNumericErrorKind(t, err, NumericErrorHTTPStatus)
+	assertNumericErrorKind(t, err, ErrorHTTPStatus)
 	if batches != nil {
 		t.Fatal("expected no partial batches after a later failure")
 	}
-	var numericError *NumericError
+	var numericError *ProviderError
 	if !errors.As(err, &numericError) || numericError.BatchNumber != 2 || numericError.StatusCode != http.StatusBadRequest {
 		t.Fatalf("unexpected batch failure context: %v", err)
 	}
@@ -230,7 +230,7 @@ func TestNumericBatchesStopAfterFailure(t *testing.T) {
 // stubbed so a retryable failure (a transport error) never sleeps the real
 // clock across its retried attempts.
 func newFailureClient(failure error) *Client {
-	client, err := NewClient(testEndpoint, newTestHTTPClient(roundTripFunc(func(*http.Request) (*http.Response, error) {
+	client, err := NewClient(testEndpoint, testSolarEndpoint, newTestHTTPClient(roundTripFunc(func(*http.Request) (*http.Response, error) {
 		return nil, failure
 	})), apiKeyForTest())
 	if err != nil {

@@ -20,6 +20,7 @@ import (
 
 const (
 	numericPath      = "/apiv5/getNumericForecastInfo"
+	solarPath        = "/apiv5/getSolarInfo"
 	maximumBatchSize = 20
 	// maximumResponseBytes bounds one accepted provider body at 32 MiB.
 	maximumResponseBytes = 32 << 20
@@ -27,26 +28,36 @@ const (
 	featureCollectionType = "FeatureCollection"
 )
 
-// Client fetches raw MeteoSIX numeric forecast response batches.
+// Client fetches raw MeteoSIX response batches for every operation this
+// package exposes (numeric and solar), sharing one transport, retry and
+// redaction boundary.
 type Client struct {
-	endpoint   *url.URL
-	httpClient *http.Client
-	apiKey     forecastconfig.APIKey
+	numericEndpoint *url.URL
+	solarEndpoint   *url.URL
+	httpClient      *http.Client
+	apiKey          forecastconfig.APIKey
 	// sleep waits before a retried attempt. It defaults to a real timer and
 	// is overridden by tests so retries never depend on the wall clock.
 	sleep func(context.Context, time.Duration) error
 }
 
-// NewClient validates the injected numeric endpoint and HTTP dependency before
-// constructing a MeteoSIX client. HTTP endpoints are permitted only for
-// syntactically loopback test servers.
-func NewClient(endpoint string, httpClient *http.Client, apiKey forecastconfig.APIKey) (*Client, error) {
-	parsedEndpoint, valid := validatedEndpoint(endpoint)
-	if !valid || httpClient == nil || httpClient.Timeout <= 0 || strings.TrimSpace(apiKey.Reveal()) == "" {
-		return nil, newNumericError(NumericErrorInvalidInput, 0, 0)
+// NewClient validates the injected numeric and solar endpoints and HTTP
+// dependency before constructing a MeteoSIX client. HTTP endpoints are
+// permitted only for syntactically loopback test servers.
+func NewClient(numericEndpoint, solarEndpoint string, httpClient *http.Client, apiKey forecastconfig.APIKey) (*Client, error) {
+	parsedNumericEndpoint, numericValid := validatedEndpoint(numericEndpoint, numericPath)
+	parsedSolarEndpoint, solarValid := validatedEndpoint(solarEndpoint, solarPath)
+	if !numericValid || !solarValid || httpClient == nil || httpClient.Timeout <= 0 || strings.TrimSpace(apiKey.Reveal()) == "" {
+		return nil, newNumericError(ErrorInvalidInput, 0, 0)
 	}
 
-	return &Client{endpoint: parsedEndpoint, httpClient: httpClient, apiKey: apiKey, sleep: defaultSleep}, nil
+	return &Client{
+		numericEndpoint: parsedNumericEndpoint,
+		solarEndpoint:   parsedSolarEndpoint,
+		httpClient:      httpClient,
+		apiKey:          apiKey,
+		sleep:           defaultSleep,
+	}, nil
 }
 
 // FetchNumeric returns the raw responses for the caller's WGS 84 points,
@@ -62,17 +73,18 @@ func NewClient(endpoint string, httpClient *http.Client, apiKey forecastconfig.A
 // deadline reached during a retry wait, stops after one attempt.
 func (c *Client) FetchNumeric(ctx context.Context, request NumericRequest) ([]NumericBatch, error) {
 	if !validNumericRequest(ctx, request) {
-		return nil, newNumericError(NumericErrorInvalidInput, 0, 0)
+		return nil, newNumericError(ErrorInvalidInput, 0, 0)
 	}
 
 	pointCount := len(request.Points)
 	batches := make([]NumericBatch, 0, (pointCount+maximumBatchSize-1)/maximumBatchSize)
 	for firstPointIndex := 0; firstPointIndex < pointCount; firstPointIndex += maximumBatchSize {
 		batchSize := min(maximumBatchSize, pointCount-firstPointIndex)
-		response, err := c.fetchBatchWithRetry(ctx, NumericRequest{
-			Points:    request.Points[firstPointIndex : firstPointIndex+batchSize],
-			Variables: request.Variables,
-		}, len(batches)+1)
+		batchNumber := len(batches) + 1
+		batchPoints := request.Points[firstPointIndex : firstPointIndex+batchSize]
+		response, err := c.fetchBatchWithRetry(ctx, batchNumber, func(ctx context.Context) ([]byte, error) {
+			return c.fetchOneNumericBatch(ctx, NumericRequest{Points: batchPoints, Variables: request.Variables}, batchNumber)
+		})
 		if err != nil {
 			return nil, err
 		}
@@ -87,9 +99,13 @@ func (c *Client) FetchNumeric(ctx context.Context, request NumericRequest) ([]Nu
 	return batches, nil
 }
 
-func validatedEndpoint(raw string) (*url.URL, bool) {
+// validatedEndpoint parses raw and accepts it only when it is an absolute
+// numeric or solar MeteoSIX endpoint ending in expectedPathSuffix, with no
+// user info, query or fragment. HTTP endpoints are permitted only for
+// syntactically loopback test servers.
+func validatedEndpoint(raw, expectedPathSuffix string) (*url.URL, bool) {
 	parsed, err := url.Parse(raw)
-	if err != nil || !parsed.IsAbs() || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" || !strings.HasSuffix(parsed.Path, numericPath) {
+	if err != nil || !parsed.IsAbs() || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" || !strings.HasSuffix(parsed.Path, expectedPathSuffix) {
 		return nil, false
 	}
 
@@ -132,26 +148,28 @@ func validNumericRequest(ctx context.Context, request NumericRequest) bool {
 	return true
 }
 
-// fetchBatchWithRetry attempts one batch up to maximumAttempts times,
-// retrying only a transport failure or an HTTP 429/5xx response. Every other
-// failure, including cancellation, stops after its first attempt. A wait
-// between attempts honours a valid Retry-After from the previous response and
-// stops promptly if the caller's context is done first.
-func (c *Client) fetchBatchWithRetry(ctx context.Context, request NumericRequest, batchNumber int) ([]byte, error) {
-	for attempt := 1; ; attempt++ {
-		response, err := c.fetchOneBatch(ctx, request, batchNumber)
+// fetchBatchWithRetry attempts one batch up to maximumAttempts times by
+// calling attempt, retrying only a transport failure or an HTTP 429/5xx
+// response. Every other failure, including cancellation, stops after its
+// first attempt. A wait between attempts honours a valid Retry-After from the
+// previous response and stops promptly if the caller's context is done
+// first. attempt performs exactly one try for any MeteoSIX operation; the
+// retry policy itself is operation-agnostic.
+func (c *Client) fetchBatchWithRetry(ctx context.Context, batchNumber int, attempt func(context.Context) ([]byte, error)) ([]byte, error) {
+	for attemptNumber := 1; ; attemptNumber++ {
+		response, err := attempt(ctx)
 		if err == nil {
 			return response, nil
 		}
 
-		numericErr, isNumericErr := err.(*NumericError)
-		if attempt == maximumAttempts || !isNumericErr || !retryableNumericError(numericErr) {
+		providerErr, isProviderErr := err.(*ProviderError)
+		if attemptNumber == maximumAttempts || !isProviderErr || !retryableProviderError(providerErr) {
 			return nil, err
 		}
 
-		wait := retryWait(attempt, numericErr.retryAfter, numericErr.hasRetryAfter)
+		wait := retryWait(attemptNumber, providerErr.retryAfter, providerErr.hasRetryAfter)
 		if sleepErr := c.sleep(ctx, wait); sleepErr != nil {
-			if contextErr := numericContextError(ctx, batchNumber); contextErr != nil {
+			if contextErr := providerContextError(providerErr.operation, ctx, batchNumber); contextErr != nil {
 				return nil, contextErr
 			}
 			return nil, err
@@ -159,8 +177,8 @@ func (c *Client) fetchBatchWithRetry(ctx context.Context, request NumericRequest
 	}
 }
 
-func (c *Client) fetchOneBatch(ctx context.Context, request NumericRequest, batchNumber int) ([]byte, error) {
-	requestURL := *c.endpoint
+func (c *Client) fetchOneNumericBatch(ctx context.Context, request NumericRequest, batchNumber int) ([]byte, error) {
+	requestURL := *c.numericEndpoint
 	query := url.Values{}
 	query.Set("coords", formattedCoordinates(request.Points))
 	query.Set("variables", joinVariables(request.Variables))
@@ -176,44 +194,44 @@ func (c *Client) fetchOneBatch(ctx context.Context, request NumericRequest, batc
 
 	httpRequest, err := http.NewRequestWithContext(ctx, http.MethodGet, requestURL.String(), nil)
 	if err != nil {
-		return nil, newNumericError(NumericErrorTransport, batchNumber, 0)
+		return nil, newNumericError(ErrorTransport, batchNumber, 0)
 	}
 	httpRequest.Header.Set("Accept", "application/json")
 
 	response, err := c.httpClient.Do(httpRequest)
 	if err != nil {
-		if contextError := numericContextError(ctx, batchNumber); contextError != nil {
+		if contextError := providerContextError("numeric", ctx, batchNumber); contextError != nil {
 			return nil, contextError
 		}
-		return nil, newNumericError(NumericErrorTransport, batchNumber, 0)
+		return nil, newNumericError(ErrorTransport, batchNumber, 0)
 	}
 	defer response.Body.Close()
 
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
 		retryAfter, hasRetryAfter := parseRetryAfter(response.Header)
-		return nil, newHTTPStatusError(batchNumber, response.StatusCode, retryAfter, hasRetryAfter)
+		return nil, newHTTPStatusError("numeric", batchNumber, response.StatusCode, retryAfter, hasRetryAfter)
 	}
 
-	rawResponse, err := readBoundedBody(response.Body, batchNumber)
+	rawResponse, err := readBoundedBody(response.Body, "numeric", batchNumber)
 	if err != nil {
-		if contextError := numericContextError(ctx, batchNumber); contextError != nil {
+		if contextError := providerContextError("numeric", ctx, batchNumber); contextError != nil {
 			return nil, contextError
 		}
 		return nil, err
 	}
-	if err := validateNumericEnvelope(rawResponse, batchNumber); err != nil {
+	if err := validateEnvelope(rawResponse, "numeric", batchNumber); err != nil {
 		return nil, err
 	}
 
 	return rawResponse, nil
 }
 
-func numericContextError(ctx context.Context, batchNumber int) *NumericError {
+func providerContextError(operation string, ctx context.Context, batchNumber int) *ProviderError {
 	switch ctx.Err() {
 	case context.Canceled:
-		return &NumericError{Kind: NumericErrorCanceled, BatchNumber: batchNumber, cause: context.Canceled}
+		return &ProviderError{operation: operation, Kind: ErrorCanceled, BatchNumber: batchNumber, cause: context.Canceled}
 	case context.DeadlineExceeded:
-		return &NumericError{Kind: NumericErrorDeadlineExceeded, BatchNumber: batchNumber, cause: context.DeadlineExceeded}
+		return &ProviderError{operation: operation, Kind: ErrorDeadlineExceeded, BatchNumber: batchNumber, cause: context.DeadlineExceeded}
 	default:
 		return nil
 	}
@@ -222,34 +240,35 @@ func numericContextError(ctx context.Context, batchNumber int) *NumericError {
 // readBoundedBody takes at most one sentinel byte beyond the accepted maximum,
 // so an oversized body is rejected without buffering all of it. It returns the
 // accepted bytes exactly as read.
-func readBoundedBody(body io.Reader, batchNumber int) ([]byte, error) {
+func readBoundedBody(body io.Reader, operation string, batchNumber int) ([]byte, error) {
 	rawResponse, err := io.ReadAll(io.LimitReader(body, maximumResponseBytes+1))
 	if err != nil {
-		return nil, newNumericError(NumericErrorResponseRead, batchNumber, 0)
+		return nil, newProviderError(operation, ErrorResponseRead, batchNumber, 0)
 	}
 	if len(rawResponse) > maximumResponseBytes {
-		return nil, newNumericError(NumericErrorResponseTooLarge, batchNumber, 0)
+		return nil, newProviderError(operation, ErrorResponseTooLarge, batchNumber, 0)
 	}
 	if len(rawResponse) == 0 {
-		return nil, newNumericError(NumericErrorInvalidResponse, batchNumber, 0)
+		return nil, newProviderError(operation, ErrorInvalidResponse, batchNumber, 0)
 	}
 
 	return rawResponse, nil
 }
 
-// validateNumericEnvelope accepts only a documented numeric data envelope,
-// reporting a global provider exception as its own category. Unknown top-level
-// fields are allowed, and no provider content reaches the returned error.
-func validateNumericEnvelope(rawResponse []byte, batchNumber int) error {
-	var envelope numericEnvelope
+// validateEnvelope accepts only a documented FeatureCollection data envelope,
+// shared by every MeteoSIX operation (manual §4.5), reporting a global
+// provider exception as its own category. Unknown top-level fields are
+// allowed, and no provider content reaches the returned error.
+func validateEnvelope(rawResponse []byte, operation string, batchNumber int) error {
+	var envelope providerEnvelope
 	if err := json.Unmarshal(rawResponse, &envelope); err != nil {
-		return newNumericError(NumericErrorInvalidResponse, batchNumber, 0)
+		return newProviderError(operation, ErrorInvalidResponse, batchNumber, 0)
 	}
 	if jsonValueStartsWith(envelope.Exception, '{') {
-		return newNumericError(NumericErrorProviderException, batchNumber, 0)
+		return newProviderError(operation, ErrorProviderException, batchNumber, 0)
 	}
 	if envelope.Type != featureCollectionType || !jsonValueStartsWith(envelope.Features, '[') {
-		return newNumericError(NumericErrorInvalidResponse, batchNumber, 0)
+		return newProviderError(operation, ErrorInvalidResponse, batchNumber, 0)
 	}
 
 	return nil
