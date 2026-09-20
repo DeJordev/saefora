@@ -56,12 +56,9 @@ func normalizeScalarValues(
 	var absences []forecast.NumericAbsence
 
 	for _, raw := range rawValues {
-		validInstant, ok, rejected := parseTimeInstant(raw.TimeInstant, sourceField, requestedPoint)
+		validInstant, rejected := parseRFC3339(raw.TimeInstant, sourceField, requestedPoint, time.Time{})
 		if rejected != nil {
 			absences = append(absences, *rejected)
-			continue
-		}
-		if !ok {
 			continue
 		}
 
@@ -70,7 +67,7 @@ func normalizeScalarValues(
 			continue
 		}
 
-		modelRun, rejected := parseModelRun(*raw.ModelRun, sourceField, requestedPoint, validInstant)
+		modelRun, rejected := parseRFC3339(*raw.ModelRun, sourceField, requestedPoint, validInstant)
 		if rejected != nil {
 			absences = append(absences, *rejected)
 			continue
@@ -110,12 +107,9 @@ func normalizeWindValues(
 	var absences []forecast.NumericAbsence
 
 	for _, raw := range rawValues {
-		validInstant, ok, rejected := parseTimeInstant(raw.TimeInstant, windSourceField, requestedPoint)
+		validInstant, rejected := parseRFC3339(raw.TimeInstant, windSourceField, requestedPoint, time.Time{})
 		if rejected != nil {
 			absences = append(absences, *rejected)
-			continue
-		}
-		if !ok {
 			continue
 		}
 
@@ -124,7 +118,7 @@ func normalizeWindValues(
 			continue
 		}
 
-		modelRun, rejected := parseModelRun(*raw.ModelRun, windSourceField, requestedPoint, validInstant)
+		modelRun, rejected := parseRFC3339(*raw.ModelRun, windSourceField, requestedPoint, validInstant)
 		if rejected != nil {
 			absences = append(absences, *rejected)
 			continue
@@ -182,12 +176,9 @@ func normalizeSkyStateValues(
 	var absences []forecast.NumericAbsence
 
 	for _, raw := range rawValues {
-		validInstant, ok, rejected := parseTimeInstant(raw.TimeInstant, skyStateSourceField, requestedPoint)
+		validInstant, rejected := parseRFC3339(raw.TimeInstant, skyStateSourceField, requestedPoint, time.Time{})
 		if rejected != nil {
 			absences = append(absences, *rejected)
-			continue
-		}
-		if !ok {
 			continue
 		}
 
@@ -196,7 +187,7 @@ func normalizeSkyStateValues(
 			continue
 		}
 
-		modelRun, rejected := parseModelRun(*raw.ModelRun, skyStateSourceField, requestedPoint, validInstant)
+		modelRun, rejected := parseRFC3339(*raw.ModelRun, skyStateSourceField, requestedPoint, validInstant)
 		if rejected != nil {
 			absences = append(absences, *rejected)
 			continue
@@ -230,36 +221,22 @@ func newProvenance(sourceField string) forecast.Provenance {
 	return forecast.Provenance{SourceField: sourceField, SourceVersion: sourceContractVersion}
 }
 
-// parseTimeInstant parses a value's always-present timeInstant. ok is false
-// only alongside a non-nil rejected, signalling the caller to skip this
-// instant entirely (it never appears alongside a nil rejected and false).
-func parseTimeInstant(raw, sourceField string, requestedPoint forecast.Point) (instant time.Time, ok bool, rejected *forecast.NumericAbsence) {
-	instant, err := time.Parse(time.RFC3339, raw)
-	if err != nil {
-		return time.Time{}, false, &forecast.NumericAbsence{
-			Cause:          forecast.CauseNormalizationRejected,
-			SourceField:    sourceField,
-			RequestedPoint: requestedPoint,
-			Detail:         detailInvalidTimestamp,
-		}
-	}
-	return instant.UTC(), true, nil
-}
-
-// parseModelRun parses a value's modelRun once absentInstant has already
-// ruled out the null-modelRun absence shape.
-func parseModelRun(raw, sourceField string, requestedPoint forecast.Point, validInstant time.Time) (time.Time, *forecast.NumericAbsence) {
-	modelRun, err := time.Parse(time.RFC3339, raw)
+// parseRFC3339 parses one of a value's RFC3339 instants (timeInstant or
+// modelRun). knownInstant is the zero time.Time when parsing timeInstant
+// itself (not yet known), or the already-parsed ValidInstant when parsing
+// modelRun, so a rejection can carry it when available.
+func parseRFC3339(raw, sourceField string, requestedPoint forecast.Point, knownInstant time.Time) (time.Time, *forecast.NumericAbsence) {
+	parsed, err := time.Parse(time.RFC3339, raw)
 	if err != nil {
 		return time.Time{}, &forecast.NumericAbsence{
 			Cause:          forecast.CauseNormalizationRejected,
 			SourceField:    sourceField,
 			RequestedPoint: requestedPoint,
-			ValidInstant:   validInstant,
+			ValidInstant:   knownInstant,
 			Detail:         detailInvalidTimestamp,
 		}
 	}
-	return modelRun.UTC(), nil
+	return parsed.UTC(), nil
 }
 
 func sourceAbsentInstant(sourceField string, requestedPoint forecast.Point, validInstant time.Time) forecast.NumericAbsence {

@@ -181,31 +181,17 @@ func normalizeVariable(
 		}}, nil
 	}
 
-	if variable.Geometry == nil {
+	effectivePoint, ok := decodeEffectivePoint(variable.Geometry)
+	if !ok {
 		return nil, nil, rejectedVariable(variable.Name, requestedPoint, detailInvalidGeometry), nil
 	}
-	var coordinates []float64
-	if err := json.Unmarshal(variable.Geometry.Coordinates, &coordinates); err != nil || len(coordinates) != 2 {
-		return nil, nil, rejectedVariable(variable.Name, requestedPoint, detailInvalidGeometry), nil
-	}
-	longitude, latitude := coordinates[0], coordinates[1]
-	if math.IsNaN(longitude) || math.IsInf(longitude, 0) || math.IsNaN(latitude) || math.IsInf(latitude, 0) {
-		return nil, nil, rejectedVariable(variable.Name, requestedPoint, detailInvalidGeometry), nil
-	}
-	if variable.Model != nil && *variable.Model != wrfModel {
+	if mismatched(variable.Model, wrfModel) || mismatched(variable.Grid, wrf1KmGrid) {
 		return nil, nil, rejectedVariable(variable.Name, requestedPoint, detailInvalidModelGrid), nil
 	}
-	if variable.Grid != nil && *variable.Grid != wrf1KmGrid {
-		return nil, nil, rejectedVariable(variable.Name, requestedPoint, detailInvalidModelGrid), nil
-	}
-	effectivePoint := forecast.Point{Longitude: longitude, Latitude: latitude}
 
 	switch variable.Name {
 	case windSourceField:
-		if variable.ModuleUnits != nil && *variable.ModuleUnits != windProviderUnit {
-			return nil, nil, rejectedVariable(variable.Name, requestedPoint, detailInvalidUnit), nil
-		}
-		if variable.DirectionUnits != nil && *variable.DirectionUnits != windProviderUnit {
+		if mismatched(variable.ModuleUnits, windProviderUnit) || mismatched(variable.DirectionUnits, windProviderUnit) {
 			return nil, nil, rejectedVariable(variable.Name, requestedPoint, detailInvalidUnit), nil
 		}
 		values, absences := normalizeWindValues(variable.Values, requestedPoint, effectivePoint)
@@ -218,12 +204,35 @@ func normalizeVariable(
 		if !ok {
 			return nil, nil, nil, fmt.Errorf("meteosix: normalize numeric: unrecognized source field %q", variable.Name)
 		}
-		if variable.Units != nil && *variable.Units != mapping.providerUnit {
+		if mismatched(variable.Units, mapping.providerUnit) {
 			return nil, nil, rejectedVariable(variable.Name, requestedPoint, detailInvalidUnit), nil
 		}
 		values, absences := normalizeScalarValues(variable.Name, mapping, variable.Values, requestedPoint, effectivePoint)
 		return values, nil, absences, nil
 	}
+}
+
+// decodeEffectivePoint decodes a variable's geometry.coordinates into a
+// Point. ok is false when the geometry is missing, malformed (not exactly
+// two coordinates) or non-finite.
+func decodeEffectivePoint(geometry *numericGeometry) (point forecast.Point, ok bool) {
+	if geometry == nil {
+		return forecast.Point{}, false
+	}
+	var coordinates []float64
+	if err := json.Unmarshal(geometry.Coordinates, &coordinates); err != nil || len(coordinates) != 2 {
+		return forecast.Point{}, false
+	}
+	longitude, latitude := coordinates[0], coordinates[1]
+	if math.IsNaN(longitude) || math.IsInf(longitude, 0) || math.IsNaN(latitude) || math.IsInf(latitude, 0) {
+		return forecast.Point{}, false
+	}
+	return forecast.Point{Longitude: longitude, Latitude: latitude}, true
+}
+
+// mismatched reports whether value is present and differs from want.
+func mismatched(value *string, want string) bool {
+	return value != nil && *value != want
 }
 
 // rejectedVariable builds the single normalization_rejected absence that
