@@ -92,6 +92,10 @@ func TestForecastTargetRevisionsShareExactCoordinate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("insert exact-coordinate repeat: %v", err)
 	}
+	// Registered even though `second` is expected to equal `first`: if this
+	// assertion ever regresses, `second` is a real extra row that needs its
+	// own cleanup. Deleting the same id twice is a harmless no-op.
+	t.Cleanup(func() { deleteForecastTargetRevision(t, pool, second) })
 	if second != first {
 		t.Fatalf("expected the exact same coordinate to share revision %d, got %d", first, second)
 	}
@@ -130,6 +134,30 @@ func TestForecastTargetRevisionsRejectOutOfRangeCoordinates(t *testing.T) {
 			if !errors.As(err, &pgErr) || pgErr.Code != "23514" {
 				t.Fatalf("expected a check_violation (23514), got %v", err)
 			}
+		})
+	}
+}
+
+// TestForecastTargetRevisionsAcceptBoundaryCoordinates proves the range
+// CHECK constraints are inclusive of the exact WGS84 boundary, the other
+// half of the contract TestForecastTargetRevisionsRejectOutOfRangeCoordinates
+// proves by rejecting just past it.
+func TestForecastTargetRevisionsAcceptBoundaryCoordinates(t *testing.T) {
+	queries, pool := forecastTargetQueries(t)
+
+	tests := map[string]struct {
+		latitude  float64
+		longitude float64
+	}{
+		"latitude at 90":    {latitude: 90.0, longitude: 10.0},
+		"latitude at -90":   {latitude: -90.0, longitude: 11.0},
+		"longitude at 180":  {latitude: 43.0, longitude: 180.0},
+		"longitude at -180": {latitude: 44.0, longitude: -180.0},
+	}
+
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			mustCreateRevision(t, queries, pool, test.latitude, test.longitude)
 		})
 	}
 }

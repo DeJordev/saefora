@@ -3,7 +3,10 @@
 -- A target revision is the exact-coordinate identity forecast-core archives
 -- against. Multiple provenance references at the same coordinate share one
 -- revision (ADR 0029); a coordinate change never rewrites this row, it opens
--- a new one (ADR 0035). No column here is ever updated by application code.
+-- a new one (ADR 0035). latitude/longitude never change value once written;
+-- the get-or-create upsert (see db/queries/forecast/targets.sql) can still
+-- issue a same-value UPDATE on conflict, which is the accepted cost of the
+-- concurrency-safe ON CONFLICT DO UPDATE idiom.
 CREATE TABLE forecast_target_revisions (
 	id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
 	latitude DOUBLE PRECISION NOT NULL CHECK (latitude BETWEEN -90 AND 90),

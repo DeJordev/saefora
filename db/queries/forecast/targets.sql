@@ -1,8 +1,15 @@
 -- name: UpsertForecastTargetRevision :one
 -- Returns the existing revision id when the exact coordinate already has one
 -- (ADR 0029: several references at the same coordinate share a revision),
--- or inserts a new revision otherwise. Never updates latitude/longitude on
--- an existing row.
+-- or inserts a new revision otherwise. latitude/longitude never change
+-- value on conflict; the DO UPDATE clause exists only so RETURNING gives
+-- back the existing id. A DO NOTHING + fallback SELECT was tried and
+-- rejected: under a genuine concurrent conflict, the losing statement's
+-- fallback SELECT can miss the winner's not-yet-visible commit and return
+-- no row at all (confirmed by forcing the race directly against Postgres).
+-- ON CONFLICT DO UPDATE is the documented safe idiom precisely because
+-- Postgres re-reads the committed row before evaluating it, at the cost of
+-- writing a same-value tuple on every conflict.
 INSERT INTO forecast_target_revisions (latitude, longitude)
 VALUES ($1, $2)
 ON CONFLICT (latitude, longitude) DO UPDATE
