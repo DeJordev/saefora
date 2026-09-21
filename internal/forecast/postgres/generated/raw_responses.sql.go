@@ -11,16 +11,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const deleteExpiredForecastRawResponses = `-- name: DeleteExpiredForecastRawResponses :execrows
+const deleteForecastRawResponsesOlderThan = `-- name: DeleteForecastRawResponsesOlderThan :execrows
 DELETE FROM forecast_raw_responses
 WHERE retrieved_at < $1::timestamptz
 `
 
 // Removes every artifact retrieved strictly before cutoff. The caller
 // decides the cutoff (FC-30 computes now - 90 days with its own injected
-// clock); this query only enforces the exact comparison.
-func (q *Queries) DeleteExpiredForecastRawResponses(ctx context.Context, cutoff pgtype.Timestamptz) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteExpiredForecastRawResponses, cutoff)
+// clock); this query only enforces the exact comparison and has no notion
+// of "expiry" of its own.
+func (q *Queries) DeleteForecastRawResponsesOlderThan(ctx context.Context, cutoff pgtype.Timestamptz) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteForecastRawResponsesOlderThan, cutoff)
 	if err != nil {
 		return 0, err
 	}

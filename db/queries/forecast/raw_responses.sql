@@ -11,9 +11,10 @@ SELECT id, model, grid, model_run, retrieved_at, compressed_response
 FROM forecast_raw_responses
 WHERE id = sqlc.arg(id);
 
--- name: DeleteExpiredForecastRawResponses :execrows
+-- name: DeleteForecastRawResponsesOlderThan :execrows
 -- Removes every artifact retrieved strictly before cutoff. The caller
 -- decides the cutoff (FC-30 computes now - 90 days with its own injected
--- clock); this query only enforces the exact comparison.
+-- clock); this query only enforces the exact comparison and has no notion
+-- of "expiry" of its own.
 DELETE FROM forecast_raw_responses
 WHERE retrieved_at < sqlc.arg(cutoff)::timestamptz;

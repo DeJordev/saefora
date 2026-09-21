@@ -77,7 +77,7 @@ func (s *RawResponseStore) Get(ctx context.Context, id forecast.RawResponseID) (
 
 // DeleteOlderThan implements forecast.RawResponseStore.
 func (s *RawResponseStore) DeleteOlderThan(ctx context.Context, cutoff time.Time) (int64, error) {
-	removed, err := s.queries.DeleteExpiredForecastRawResponses(ctx, toTimestamptz(cutoff))
+	removed, err := s.queries.DeleteForecastRawResponsesOlderThan(ctx, toTimestamptz(cutoff))
 	if err != nil {
 		return 0, fmt.Errorf("delete expired forecast raw responses: %w", err)
 	}
