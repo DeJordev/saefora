@@ -36,6 +36,21 @@ SELECT id, source_capability, source_reference, target_revision_id, valid_from, 
 FROM forecast_target_references
 WHERE source_capability = $1 AND source_reference = $2 AND valid_until IS NULL;
 
+-- name: GetLatestForecastTargetReference :one
+-- Reads a reference's most recent association, open or closed, ordered by
+-- valid_from descending, joined to its revision's coordinate. Resolves
+-- Reactivate's target revision (the last closed row's) and reports state for
+-- an idempotent Deactivate or a not-found check.
+SELECT
+	r.id, r.source_capability, r.source_reference, r.target_revision_id,
+	r.valid_from, r.valid_until,
+	v.latitude, v.longitude
+FROM forecast_target_references r
+JOIN forecast_target_revisions v ON v.id = r.target_revision_id
+WHERE r.source_capability = $1 AND r.source_reference = $2
+ORDER BY r.valid_from DESC
+LIMIT 1;
+
 -- name: ListForecastTargetReferences :many
 -- Lists every reference row, joined to its revision's coordinate.
 -- include_inactive = false restricts the result to currently-open

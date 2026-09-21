@@ -28,6 +28,54 @@ func (q *Queries) CloseForecastTargetReference(ctx context.Context, arg CloseFor
 	return err
 }
 
+const getLatestForecastTargetReference = `-- name: GetLatestForecastTargetReference :one
+SELECT
+	r.id, r.source_capability, r.source_reference, r.target_revision_id,
+	r.valid_from, r.valid_until,
+	v.latitude, v.longitude
+FROM forecast_target_references r
+JOIN forecast_target_revisions v ON v.id = r.target_revision_id
+WHERE r.source_capability = $1 AND r.source_reference = $2
+ORDER BY r.valid_from DESC
+LIMIT 1
+`
+
+type GetLatestForecastTargetReferenceParams struct {
+	SourceCapability string
+	SourceReference  string
+}
+
+type GetLatestForecastTargetReferenceRow struct {
+	ID               int64
+	SourceCapability string
+	SourceReference  string
+	TargetRevisionID int64
+	ValidFrom        pgtype.Timestamptz
+	ValidUntil       pgtype.Timestamptz
+	Latitude         float64
+	Longitude        float64
+}
+
+// Reads a reference's most recent association, open or closed, ordered by
+// valid_from descending, joined to its revision's coordinate. Resolves
+// Reactivate's target revision (the last closed row's) and reports state for
+// an idempotent Deactivate or a not-found check.
+func (q *Queries) GetLatestForecastTargetReference(ctx context.Context, arg GetLatestForecastTargetReferenceParams) (GetLatestForecastTargetReferenceRow, error) {
+	row := q.db.QueryRow(ctx, getLatestForecastTargetReference, arg.SourceCapability, arg.SourceReference)
+	var i GetLatestForecastTargetReferenceRow
+	err := row.Scan(
+		&i.ID,
+		&i.SourceCapability,
+		&i.SourceReference,
+		&i.TargetRevisionID,
+		&i.ValidFrom,
+		&i.ValidUntil,
+		&i.Latitude,
+		&i.Longitude,
+	)
+	return i, err
+}
+
 const getOpenForecastTargetReference = `-- name: GetOpenForecastTargetReference :one
 SELECT id, source_capability, source_reference, target_revision_id, valid_from, valid_until
 FROM forecast_target_references
