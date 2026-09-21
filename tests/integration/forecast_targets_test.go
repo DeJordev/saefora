@@ -302,6 +302,30 @@ func findReference(t *testing.T, refs []forecast.TargetReference, sourceCapabili
 	return ref
 }
 
+// runConcurrently calls op attempts times in parallel (each invocation
+// getting its own index, for a caller that records a per-attempt result) and
+// fails the test if any call errors. Used by FC-11's concurrency tests to
+// prove a repeated lifecycle command is race-safe.
+func runConcurrently(t *testing.T, attempts int, label string, op func(i int) error) {
+	t.Helper()
+
+	var wg sync.WaitGroup
+	errs := make([]error, attempts)
+	for i := 0; i < attempts; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			errs[i] = op(i)
+		}(i)
+	}
+	wg.Wait()
+	for i, err := range errs {
+		if err != nil {
+			t.Fatalf("concurrent %s %d failed: %v", label, i, err)
+		}
+	}
+}
+
 func TestForecastTargetRegisterRejectsInvalidInput(t *testing.T) {
 	registry, _ := forecastTargetRegistry(t)
 	ctx := context.Background()
@@ -484,22 +508,10 @@ func TestForecastTargetConcurrencyRepeatedDeactivateDoesNotCorruptState(t *testi
 		t.Fatalf("register: %v", err)
 	}
 
-	const attempts = 8
-	var wg sync.WaitGroup
-	errs := make([]error, attempts)
-	for i := 0; i < attempts; i++ {
-		wg.Add(1)
-		go func(i int) {
-			defer wg.Done()
-			_, errs[i] = registry.Deactivate(ctx, sourceCapability, sourceReference)
-		}(i)
-	}
-	wg.Wait()
-	for i, err := range errs {
-		if err != nil {
-			t.Fatalf("concurrent deactivate %d failed: %v", i, err)
-		}
-	}
+	runConcurrently(t, 8, "deactivate", func(int) error {
+		_, err := registry.Deactivate(ctx, sourceCapability, sourceReference)
+		return err
+	})
 
 	var count int
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM forecast_target_references WHERE source_capability = $1 AND source_reference = $2 AND valid_until IS NULL`, sourceCapability, sourceReference).Scan(&count); err != nil {
@@ -526,22 +538,10 @@ func TestForecastTargetConcurrencyRepeatedReactivateOpensExactlyOneAssociation(t
 		t.Fatalf("deactivate: %v", err)
 	}
 
-	const attempts = 8
-	var wg sync.WaitGroup
-	errs := make([]error, attempts)
-	for i := 0; i < attempts; i++ {
-		wg.Add(1)
-		go func(i int) {
-			defer wg.Done()
-			_, errs[i] = registry.Reactivate(ctx, sourceCapability, sourceReference)
-		}(i)
-	}
-	wg.Wait()
-	for i, err := range errs {
-		if err != nil {
-			t.Fatalf("concurrent reactivate %d failed: %v", i, err)
-		}
-	}
+	runConcurrently(t, 8, "reactivate", func(int) error {
+		_, err := registry.Reactivate(ctx, sourceCapability, sourceReference)
+		return err
+	})
 
 	var openCount int
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM forecast_target_references WHERE source_capability = $1 AND source_reference = $2 AND valid_until IS NULL`, sourceCapability, sourceReference).Scan(&openCount); err != nil {
@@ -570,23 +570,15 @@ func TestForecastTargetConcurrencyRepeatedMoveOpensExactlyOneAssociationAtNewRev
 	moved := forecast.Point{Latitude: newLat, Longitude: newLon}
 
 	const attempts = 8
-	var wg sync.WaitGroup
 	results := make([]forecast.TargetReference, attempts)
-	errs := make([]error, attempts)
-	for i := 0; i < attempts; i++ {
-		wg.Add(1)
-		go func(i int) {
-			defer wg.Done()
-			results[i], errs[i] = registry.Register(ctx, sourceCapability, sourceReference, moved)
-		}(i)
-	}
-	wg.Wait()
-	for i, err := range errs {
-		if err != nil {
-			t.Fatalf("concurrent move %d failed: %v", i, err)
-		}
-		if results[i].Point != moved || !results[i].Active() {
-			t.Fatalf("concurrent move %d returned an unexpected result: %+v", i, results[i])
+	runConcurrently(t, attempts, "move", func(i int) error {
+		var err error
+		results[i], err = registry.Register(ctx, sourceCapability, sourceReference, moved)
+		return err
+	})
+	for i, result := range results {
+		if result.Point != moved || !result.Active() {
+			t.Fatalf("concurrent move %d returned an unexpected result: %+v", i, result)
 		}
 	}
 

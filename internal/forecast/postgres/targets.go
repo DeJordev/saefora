@@ -94,11 +94,7 @@ func (r *TargetRegistry) Register(ctx context.Context, sourceCapability, sourceR
 
 // Deactivate implements forecast.TargetRegistry.
 func (r *TargetRegistry) Deactivate(ctx context.Context, sourceCapability, sourceReference string) (forecast.TargetReference, error) {
-	if err := forecast.ValidateTargetReference(sourceCapability, sourceReference); err != nil {
-		return forecast.TargetReference{}, err
-	}
-
-	latest, err := r.getLatestReference(ctx, sourceCapability, sourceReference)
+	latest, err := r.validatedLatestReference(ctx, sourceCapability, sourceReference)
 	if err != nil {
 		return forecast.TargetReference{}, err
 	}
@@ -110,21 +106,12 @@ func (r *TargetRegistry) Deactivate(ctx context.Context, sourceCapability, sourc
 	if err := r.closeOpenReference(ctx, sourceCapability, sourceReference); err != nil {
 		return forecast.TargetReference{}, fmt.Errorf("close forecast target reference: %w", err)
 	}
-
-	closed, err := r.getLatestReference(ctx, sourceCapability, sourceReference)
-	if err != nil {
-		return forecast.TargetReference{}, err
-	}
-	return toDomainReferenceFromLatest(closed), nil
+	return r.refreshedLatestReference(ctx, sourceCapability, sourceReference)
 }
 
 // Reactivate implements forecast.TargetRegistry.
 func (r *TargetRegistry) Reactivate(ctx context.Context, sourceCapability, sourceReference string) (forecast.TargetReference, error) {
-	if err := forecast.ValidateTargetReference(sourceCapability, sourceReference); err != nil {
-		return forecast.TargetReference{}, err
-	}
-
-	latest, err := r.getLatestReference(ctx, sourceCapability, sourceReference)
+	latest, err := r.validatedLatestReference(ctx, sourceCapability, sourceReference)
 	if err != nil {
 		return forecast.TargetReference{}, err
 	}
@@ -144,12 +131,7 @@ func (r *TargetRegistry) Reactivate(ctx context.Context, sourceCapability, sourc
 		// Lost a concurrent race to reopen the same reference: resolve
 		// exactly as if the now-open row had been observed up front.
 	}
-
-	reopened, err := r.getLatestReference(ctx, sourceCapability, sourceReference)
-	if err != nil {
-		return forecast.TargetReference{}, err
-	}
-	return toDomainReferenceFromLatest(reopened), nil
+	return r.refreshedLatestReference(ctx, sourceCapability, sourceReference)
 }
 
 // closeOpenReference closes sourceCapability/sourceReference's current open
@@ -159,6 +141,29 @@ func (r *TargetRegistry) closeOpenReference(ctx context.Context, sourceCapabilit
 		SourceCapability: sourceCapability,
 		SourceReference:  sourceReference,
 	})
+}
+
+// validatedLatestReference validates provenance, then reads
+// sourceCapability/sourceReference's most recent association (open or
+// closed). Shared entry point for Deactivate/Reactivate, which both inspect
+// the current state before deciding whether to act.
+func (r *TargetRegistry) validatedLatestReference(ctx context.Context, sourceCapability, sourceReference string) (generated.GetLatestForecastTargetReferenceRow, error) {
+	if err := forecast.ValidateTargetReference(sourceCapability, sourceReference); err != nil {
+		return generated.GetLatestForecastTargetReferenceRow{}, err
+	}
+	return r.getLatestReference(ctx, sourceCapability, sourceReference)
+}
+
+// refreshedLatestReference re-reads sourceCapability/sourceReference's latest
+// association after a mutation and converts it to a domain TargetReference.
+// Shared exit point for Deactivate/Reactivate, which both report the row
+// their own mutation just produced rather than fabricate it locally.
+func (r *TargetRegistry) refreshedLatestReference(ctx context.Context, sourceCapability, sourceReference string) (forecast.TargetReference, error) {
+	latest, err := r.getLatestReference(ctx, sourceCapability, sourceReference)
+	if err != nil {
+		return forecast.TargetReference{}, err
+	}
+	return toDomainReferenceFromLatest(latest), nil
 }
 
 // getLatestReference reads a reference's most recent association, open or
