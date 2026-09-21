@@ -12,14 +12,16 @@ func TestCompressRawResponseRoundTripsExactBytes(t *testing.T) {
 		"binary content":    {0x00, 0xff, 0x10, 0x00, 0xff},
 	}
 
+	gzipMagic := []byte{0x1f, 0x8b}
+
 	for name, original := range tests {
 		t.Run(name, func(t *testing.T) {
 			compressed, err := compressRawResponse(original)
 			if err != nil {
 				t.Fatalf("compress: %v", err)
 			}
-			if bytes.Equal(compressed, original) && len(original) > 32 {
-				t.Fatalf("expected compression to change representative input")
+			if !bytes.HasPrefix(compressed, gzipMagic) {
+				t.Fatalf("expected gzip-compressed output, got %v", compressed)
 			}
 
 			decompressed, err := decompressRawResponse(compressed)

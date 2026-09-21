@@ -51,16 +51,26 @@ func mustStoreRawResponse(t *testing.T, store *postgres.RawResponseStore, pool *
 	return id
 }
 
+// rawResponseArtifact builds a valid WRF/1km artifact for modelRun/retrievedAt,
+// so each test only has to state the timing/content its case is about.
+func rawResponseArtifact(modelRun, retrievedAt time.Time, response string) forecast.RawResponseArtifact {
+	return forecast.RawResponseArtifact{
+		Model:       "WRF",
+		Grid:        "1km",
+		ModelRun:    modelRun,
+		RetrievedAt: retrievedAt,
+		Response:    []byte(response),
+	}
+}
+
 func TestForecastRawResponseRoundTripsExactBytes(t *testing.T) {
 	store, pool := rawResponseStore(t)
 
-	want := forecast.RawResponseArtifact{
-		Model:       "WRF",
-		Grid:        "1km",
-		ModelRun:    time.Date(2026, 9, 21, 0, 0, 0, 0, time.UTC),
-		RetrievedAt: time.Date(2026, 9, 21, 7, 30, 0, 0, time.UTC),
-		Response:    []byte(`{"type":"FeatureCollection","features":[{"id":1}]}`),
-	}
+	want := rawResponseArtifact(
+		time.Date(2026, 9, 21, 0, 0, 0, 0, time.UTC),
+		time.Date(2026, 9, 21, 7, 30, 0, 0, time.UTC),
+		`{"type":"FeatureCollection","features":[{"id":1}]}`,
+	)
 
 	id := mustStoreRawResponse(t, store, pool, want)
 
@@ -88,24 +98,12 @@ func TestForecastRawResponseDeleteOlderThanRemovesOnlyExpired(t *testing.T) {
 	ctx := context.Background()
 
 	base := time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)
-	older := mustStoreRawResponse(t, store, pool, forecast.RawResponseArtifact{
-		Model: "WRF", Grid: "1km",
-		ModelRun:    base,
-		RetrievedAt: base.Add(-100 * 24 * time.Hour),
-		Response:    []byte("older"),
-	})
-	alsoOlder := mustStoreRawResponse(t, store, pool, forecast.RawResponseArtifact{
-		Model: "WRF", Grid: "1km",
-		ModelRun:    base,
-		RetrievedAt: base.Add(-91 * 24 * time.Hour),
-		Response:    []byte("also-older"),
-	})
-	newer := mustStoreRawResponse(t, store, pool, forecast.RawResponseArtifact{
-		Model: "WRF", Grid: "1km",
-		ModelRun:    base,
-		RetrievedAt: base.Add(-1 * time.Hour),
-		Response:    []byte("newer"),
-	})
+	older := mustStoreRawResponse(t, store, pool,
+		rawResponseArtifact(base, base.Add(-100*24*time.Hour), "older"))
+	alsoOlder := mustStoreRawResponse(t, store, pool,
+		rawResponseArtifact(base, base.Add(-91*24*time.Hour), "also-older"))
+	newer := mustStoreRawResponse(t, store, pool,
+		rawResponseArtifact(base, base.Add(-1*time.Hour), "newer"))
 
 	cutoff := base.Add(-90 * 24 * time.Hour)
 	removed, err := store.DeleteOlderThan(ctx, cutoff)
@@ -131,12 +129,8 @@ func TestForecastRawResponseDeleteOlderThanIsIdempotent(t *testing.T) {
 	ctx := context.Background()
 
 	base := time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)
-	mustStoreRawResponse(t, store, pool, forecast.RawResponseArtifact{
-		Model: "WRF", Grid: "1km",
-		ModelRun:    base,
-		RetrievedAt: base.Add(-200 * 24 * time.Hour),
-		Response:    []byte("expired"),
-	})
+	mustStoreRawResponse(t, store, pool,
+		rawResponseArtifact(base, base.Add(-200*24*time.Hour), "expired"))
 
 	cutoff := base.Add(-90 * 24 * time.Hour)
 	first, err := store.DeleteOlderThan(ctx, cutoff)
