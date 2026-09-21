@@ -3,6 +3,7 @@ package forecast
 import (
 	"context"
 	"fmt"
+	"time"
 )
 
 // IngestTarget fetches, normalizes and archives one active target's numeric
@@ -98,6 +99,55 @@ func IngestTarget(
 		Corrections:    corrections,
 		Absences:       len(response.Absences),
 	}, nil
+}
+
+// solarCoverageRange derives the inclusive civil-date range to request solar
+// information for from response's own confirmed ValidInstants (UTC): every
+// value, sky condition and absence whose ValidInstant is non-zero. ok is
+// false when response confirmed no instant at all (e.g. a whole-point
+// target_error), meaning nothing is requested.
+func solarCoverageRange(response NumericForecast) (start, end CivilDate, ok bool) {
+	extend := func(instant time.Time) {
+		if instant.IsZero() {
+			return
+		}
+		date := civilDateOf(instant)
+		if !ok {
+			start, end, ok = date, date, true
+			return
+		}
+		if civilDateBefore(date, start) {
+			start = date
+		}
+		if civilDateBefore(end, date) {
+			end = date
+		}
+	}
+
+	for _, value := range response.Values {
+		extend(value.ValidInstant)
+	}
+	for _, condition := range response.SkyConditions {
+		extend(condition.ValidInstant)
+	}
+	for _, absence := range response.Absences {
+		extend(absence.ValidInstant)
+	}
+
+	return start, end, ok
+}
+
+// civilDateOf returns d's UTC calendar day.
+func civilDateOf(t time.Time) CivilDate {
+	utc := t.UTC()
+	return CivilDate{Year: utc.Year(), Month: utc.Month(), Day: utc.Day()}
+}
+
+// civilDateBefore reports whether a is strictly earlier than b.
+func civilDateBefore(a, b CivilDate) bool {
+	at := time.Date(a.Year, a.Month, a.Day, 0, 0, 0, 0, time.UTC)
+	bt := time.Date(b.Year, b.Month, b.Day, 0, 0, 0, 0, time.UTC)
+	return at.Before(bt)
 }
 
 // validateNumericForecast checks response before any storage effect. A

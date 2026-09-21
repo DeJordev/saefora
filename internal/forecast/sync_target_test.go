@@ -372,6 +372,66 @@ func TestReconcileCorrectionCountsZeroForNewAndUnchangedValues(t *testing.T) {
 	}
 }
 
+func TestSolarCoverageRangeDerivesMinMaxDate(t *testing.T) {
+	point := Point{Longitude: -8.5, Latitude: 43.2}
+	day1 := time.Date(2026, 9, 20, 0, 0, 0, 0, time.UTC)
+	day2 := time.Date(2026, 9, 21, 0, 0, 0, 0, time.UTC)
+	day3 := time.Date(2026, 9, 22, 0, 0, 0, 0, time.UTC)
+
+	tests := map[string]struct {
+		response  NumericForecast
+		wantStart CivilDate
+		wantEnd   CivilDate
+		wantOK    bool
+	}{
+		"single value instant": {
+			response:  NumericForecast{Values: []NumericValue{{ValidInstant: day2.Add(6 * time.Hour)}}},
+			wantStart: CivilDate{Year: 2026, Month: 9, Day: 21},
+			wantEnd:   CivilDate{Year: 2026, Month: 9, Day: 21},
+			wantOK:    true,
+		},
+		"values and sky conditions span multiple days": {
+			response: NumericForecast{
+				Values:        []NumericValue{{ValidInstant: day2.Add(6 * time.Hour)}, {ValidInstant: day1.Add(3 * time.Hour)}},
+				SkyConditions: []SkyCondition{{ValidInstant: day3.Add(9 * time.Hour)}},
+			},
+			wantStart: CivilDate{Year: 2026, Month: 9, Day: 20},
+			wantEnd:   CivilDate{Year: 2026, Month: 9, Day: 22},
+			wantOK:    true,
+		},
+		"absence with a real instant extends coverage": {
+			response: NumericForecast{
+				Values:   []NumericValue{{ValidInstant: day2.Add(6 * time.Hour)}},
+				Absences: []NumericAbsence{{Cause: CauseSourceAbsent, RequestedPoint: point, ValidInstant: day3.Add(1 * time.Hour)}},
+			},
+			wantStart: CivilDate{Year: 2026, Month: 9, Day: 21},
+			wantEnd:   CivilDate{Year: 2026, Month: 9, Day: 22},
+			wantOK:    true,
+		},
+		"wholly unconfirmed response has no coverage": {
+			response: NumericForecast{
+				Absences: []NumericAbsence{{Cause: CauseTargetError, RequestedPoint: point}},
+			},
+			wantOK: false,
+		},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			start, end, ok := solarCoverageRange(tc.response)
+			if ok != tc.wantOK {
+				t.Fatalf("expected ok=%v, got %v (start=%+v end=%+v)", tc.wantOK, ok, start, end)
+			}
+			if !ok {
+				return
+			}
+			if start != tc.wantStart || end != tc.wantEnd {
+				t.Fatalf("expected range [%+v, %+v], got [%+v, %+v]", tc.wantStart, tc.wantEnd, start, end)
+			}
+		})
+	}
+}
+
 func validNumericForecast() NumericForecast {
 	modelRun := time.Date(2026, 9, 21, 0, 0, 0, 0, time.UTC)
 	point := Point{Longitude: -8.5, Latitude: 43.2}
