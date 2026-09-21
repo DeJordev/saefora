@@ -24,8 +24,9 @@ func (p *fakeNumericProvider) FetchNumeric(_ context.Context, point Point) (Nume
 }
 
 type fakeRawResponseStore struct {
-	artifacts []RawResponseArtifact
-	err       error
+	artifacts  []RawResponseArtifact
+	err        error
+	afterStore func()
 }
 
 func (s *fakeRawResponseStore) Store(_ context.Context, artifact RawResponseArtifact) (RawResponseID, error) {
@@ -33,6 +34,9 @@ func (s *fakeRawResponseStore) Store(_ context.Context, artifact RawResponseArti
 		return 0, s.err
 	}
 	s.artifacts = append(s.artifacts, artifact)
+	if s.afterStore != nil {
+		s.afterStore()
+	}
 	return RawResponseID(len(s.artifacts)), nil
 }
 
@@ -146,6 +150,58 @@ func TestIngestTargetStopsBeforeArchiveWhenRawStoreFails(t *testing.T) {
 	}
 	if len(valueStore.values) != 0 || len(valueStore.sky) != 0 {
 		t.Fatalf("expected no archive writes after raw store failure")
+	}
+}
+
+func TestIngestTargetStopsAfterNumericStoreFailure(t *testing.T) {
+	storeErr := errors.New("numeric store failed")
+	valueStore := &fakeValueStore{valueErr: storeErr}
+
+	_, err := IngestTarget(context.Background(), TargetReference{Revision: 7, Point: Point{Longitude: -8.5, Latitude: 43.2}}, &fakeNumericProvider{response: validNumericForecast()}, &fakeRawResponseStore{}, valueStore, fixedClock())
+	if !errors.Is(err, storeErr) {
+		t.Fatalf("expected numeric store error, got %v", err)
+	}
+	if len(valueStore.values) != 0 || len(valueStore.sky) != 0 {
+		t.Fatalf("expected no archive values after numeric store failure")
+	}
+}
+
+func TestIngestTargetStopsAfterSkyConditionStoreFailure(t *testing.T) {
+	storeErr := errors.New("sky condition store failed")
+	valueStore := &fakeValueStore{skyCondErr: storeErr}
+	response := validNumericForecast()
+	response.SkyConditions = []SkyCondition{{
+		Model:          response.Model,
+		Grid:           response.Grid,
+		ModelRun:       response.ModelRun,
+		ValidInstant:   response.ModelRun.Add(time.Hour),
+		Code:           "SUNNY",
+		RequestedPoint: response.Values[0].RequestedPoint,
+		EffectivePoint: response.Values[0].EffectivePoint,
+		Provenance:     Provenance{SourceField: "sky_state", SourceVersion: "meteosix_v5"},
+	}}
+
+	_, err := IngestTarget(context.Background(), TargetReference{Revision: 7, Point: Point{Longitude: -8.5, Latitude: 43.2}}, &fakeNumericProvider{response: response}, &fakeRawResponseStore{}, valueStore, fixedClock())
+	if !errors.Is(err, storeErr) {
+		t.Fatalf("expected sky condition store error, got %v", err)
+	}
+	if len(valueStore.values) != 1 || len(valueStore.sky) != 0 {
+		t.Fatalf("expected numeric value before sky condition failure, got %d/%d", len(valueStore.values), len(valueStore.sky))
+	}
+}
+
+func TestIngestTargetStopsArchiveAfterRawStoreCancellation(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	valueStore := &fakeValueStore{}
+	rawStore := &fakeRawResponseStore{afterStore: cancel}
+
+	_, err := IngestTarget(ctx, TargetReference{Revision: 7, Point: Point{Longitude: -8.5, Latitude: 43.2}}, &fakeNumericProvider{response: validNumericForecast()}, rawStore, valueStore, fixedClock())
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected cancellation after raw storage, got %v", err)
+	}
+	if len(valueStore.values) != 0 || len(valueStore.sky) != 0 {
+		t.Fatalf("expected no archive writes after cancellation")
 	}
 }
 
