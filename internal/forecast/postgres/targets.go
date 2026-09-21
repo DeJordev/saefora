@@ -49,6 +49,12 @@ func (r *TargetRegistry) Register(ctx context.Context, sourceCapability, sourceR
 		return forecast.TargetReference{}, fmt.Errorf("upsert forecast target revision: %w", err)
 	}
 
+	// movingFromRevisionID is set only when this call closed an active
+	// association to move it; a subsequent open failure then attempts to
+	// restore that prior association instead of leaving the reference dark.
+	var movingFromRevisionID int64
+	var wasMoving bool
+
 	existing, err := r.getOpenReference(ctx, sourceCapability, sourceReference)
 	switch {
 	case err == nil:
@@ -60,22 +66,26 @@ func (r *TargetRegistry) Register(ctx context.Context, sourceCapability, sourceR
 		if err := r.closeOpenReference(ctx, sourceCapability, sourceReference); err != nil {
 			return forecast.TargetReference{}, fmt.Errorf("close forecast target reference for move: %w", err)
 		}
+		movingFromRevisionID, wasMoving = existing.TargetRevisionID, true
 	case errors.Is(err, pgx.ErrNoRows):
 		// No open association yet; fall through to open one.
 	default:
 		return forecast.TargetReference{}, fmt.Errorf("read open forecast target reference: %w", err)
 	}
 
-	if _, err := r.queries.OpenForecastTargetReference(ctx, generated.OpenForecastTargetReferenceParams{
-		SourceCapability: sourceCapability,
-		SourceReference:  sourceReference,
-		TargetRevisionID: revisionID,
-	}); err != nil {
-		if !isActiveReferenceConflict(err) {
-			return forecast.TargetReference{}, fmt.Errorf("open forecast target reference: %w", err)
+	if err := r.reopenAtRevision(ctx, sourceCapability, sourceReference, revisionID); err != nil {
+		if wasMoving {
+			// The move's close already committed; without this, the
+			// reference would be left with no active association at all
+			// until some caller notices and retries. Best-effort restore a
+			// new association at the original revision so it keeps being
+			// ingested even though this call's move failed.
+			if restoreErr := r.reopenAtRevision(ctx, sourceCapability, sourceReference, movingFromRevisionID); restoreErr != nil {
+				return forecast.TargetReference{}, fmt.Errorf("open forecast target reference for move: %w (restoring the prior association also failed: %v)", err, restoreErr)
+			}
+			return forecast.TargetReference{}, fmt.Errorf("open forecast target reference for move (prior association at the original coordinate was restored): %w", err)
 		}
-		// Lost a concurrent race to open the same reference: resolve exactly
-		// as if the now-open row had been observed up front.
+		return forecast.TargetReference{}, fmt.Errorf("open forecast target reference: %w", err)
 	}
 
 	opened, err := r.getOpenReference(ctx, sourceCapability, sourceReference)
@@ -120,16 +130,8 @@ func (r *TargetRegistry) Reactivate(ctx context.Context, sourceCapability, sourc
 		return toDomainReferenceFromLatest(latest), nil
 	}
 
-	if _, err := r.queries.OpenForecastTargetReference(ctx, generated.OpenForecastTargetReferenceParams{
-		SourceCapability: sourceCapability,
-		SourceReference:  sourceReference,
-		TargetRevisionID: latest.TargetRevisionID,
-	}); err != nil {
-		if !isActiveReferenceConflict(err) {
-			return forecast.TargetReference{}, fmt.Errorf("open forecast target reference for reactivate: %w", err)
-		}
-		// Lost a concurrent race to reopen the same reference: resolve
-		// exactly as if the now-open row had been observed up front.
+	if err := r.reopenAtRevision(ctx, sourceCapability, sourceReference, latest.TargetRevisionID); err != nil {
+		return forecast.TargetReference{}, fmt.Errorf("open forecast target reference for reactivate: %w", err)
 	}
 	return r.refreshedLatestReference(ctx, sourceCapability, sourceReference)
 }
@@ -141,6 +143,21 @@ func (r *TargetRegistry) closeOpenReference(ctx context.Context, sourceCapabilit
 		SourceCapability: sourceCapability,
 		SourceReference:  sourceReference,
 	})
+}
+
+// reopenAtRevision opens a new association for sourceCapability/sourceReference
+// at revisionID, tolerating (as a no-op) the case where a concurrent caller
+// already opened one: the active-unique-index guarantees at most one open
+// association survives either way, so the caller can treat this as done.
+func (r *TargetRegistry) reopenAtRevision(ctx context.Context, sourceCapability, sourceReference string, revisionID int64) error {
+	if _, err := r.queries.OpenForecastTargetReference(ctx, generated.OpenForecastTargetReferenceParams{
+		SourceCapability: sourceCapability,
+		SourceReference:  sourceReference,
+		TargetRevisionID: revisionID,
+	}); err != nil && !isActiveReferenceConflict(err) {
+		return err
+	}
+	return nil
 }
 
 // validatedLatestReference validates provenance, then reads

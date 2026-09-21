@@ -6,14 +6,17 @@ import (
 	"context"
 	"errors"
 	"os"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/DeJordev/saefora/internal/forecast"
 	forecastpostgres "github.com/DeJordev/saefora/internal/forecast/postgres"
+	"github.com/DeJordev/saefora/internal/forecast/postgres/generated"
 )
 
 func forecastTargetRegistry(t *testing.T) (*forecastpostgres.TargetRegistry, *pgxpool.Pool) {
@@ -183,6 +186,97 @@ func TestForecastTargetLifecycleMoveClosesPriorAndOpensNewRevision(t *testing.T)
 	if priorRevisionID != int64(first.Revision) || !priorValidFrom.Equal(first.ValidFrom) {
 		t.Fatalf("expected the prior association to be closed at revision %d/valid_from %v unchanged, got revision %d/valid_from %v",
 			first.Revision, first.ValidFrom, priorRevisionID, priorValidFrom)
+	}
+}
+
+// failOnceDBTX wraps a real generated.DBTX and fails the first QueryRow call
+// whose SQL text contains match, returning an error from Scan without the
+// statement ever reaching the database. Every other call, including a later
+// QueryRow with the same text, passes through unchanged. This simulates a
+// statement that never reached the database (a dropped connection, a
+// cancelled context) rather than one that committed but whose acknowledgment
+// was lost — the failure class Register's move-restore path exists to
+// recover from.
+type failOnceDBTX struct {
+	generated.DBTX
+	match string
+
+	mu     sync.Mutex
+	failed bool
+}
+
+func (f *failOnceDBTX) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
+	f.mu.Lock()
+	shouldFail := !f.failed && strings.Contains(sql, f.match)
+	if shouldFail {
+		f.failed = true
+	}
+	f.mu.Unlock()
+
+	if shouldFail {
+		return failingRow{err: errInjectedQueryRowFailure}
+	}
+	return f.DBTX.QueryRow(ctx, sql, args...)
+}
+
+type failingRow struct{ err error }
+
+func (r failingRow) Scan(...any) error { return r.err }
+
+var errInjectedQueryRowFailure = errors.New("injected: statement never reached the database")
+
+func TestForecastTargetLifecycleMoveRestoresPriorAssociationWhenOpenFails(t *testing.T) {
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, os.Getenv("DATABASE_URL"))
+	if err != nil {
+		t.Fatalf("configure database pool: %v", err)
+	}
+	t.Cleanup(pool.Close)
+
+	originalLat, originalLon := uniqueCoordinate(t)
+	t.Cleanup(func() { deleteForecastTargetRevisionAtPoint(t, pool, originalLat, originalLon) })
+	sourceCapability := "route-catalog"
+	sourceReference := uniqueSourceReference(t)
+	original := forecast.Point{Latitude: originalLat, Longitude: originalLon}
+
+	registry := forecastpostgres.NewTargetRegistry(pool)
+	first, err := registry.Register(ctx, sourceCapability, sourceReference, original)
+	if err != nil {
+		t.Fatalf("register original: %v", err)
+	}
+
+	newLat, newLon := uniqueCoordinate(t)
+	t.Cleanup(func() { deleteForecastTargetRevisionAtPoint(t, pool, newLat, newLon) })
+	moved := forecast.Point{Latitude: newLat, Longitude: newLon}
+
+	// The wrapped pool fails the move's own open (an INSERT ... RETURNING id
+	// against forecast_target_references) exactly once; the registry's own
+	// restore attempt is a second, identical-shaped call that this wrapper
+	// lets through, so it exercises the real compensating reopen against
+	// real PostgreSQL rather than a mock.
+	failing := &failOnceDBTX{DBTX: pool, match: "INSERT INTO forecast_target_references"}
+	movingRegistry := forecastpostgres.NewTargetRegistry(failing)
+	if _, err := movingRegistry.Register(ctx, sourceCapability, sourceReference, moved); err == nil {
+		t.Fatal("expected the injected open failure to surface as an error")
+	} else if !strings.Contains(err.Error(), "restored") {
+		t.Fatalf("expected the error to report that the prior association was restored, got %v", err)
+	}
+
+	active, err := registry.List(ctx, false)
+	if err != nil {
+		t.Fatalf("list active: %v", err)
+	}
+	restored := findReference(t, active, sourceCapability, sourceReference)
+	if restored.Revision != first.Revision || restored.Point != original {
+		t.Fatalf("expected the reference to be restored active at the original revision/point, got %+v", restored)
+	}
+
+	var historyCount int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM forecast_target_references WHERE source_capability = $1 AND source_reference = $2`, sourceCapability, sourceReference).Scan(&historyCount); err != nil {
+		t.Fatalf("count history rows: %v", err)
+	}
+	if historyCount != 2 {
+		t.Fatalf("expected two history rows (original closed, restored reopened), got %d", historyCount)
 	}
 }
 
