@@ -130,3 +130,53 @@ func ValidateNumericAbsence(absence NumericAbsence) error {
 	}
 	return nil
 }
+
+// ValidateSolarDay rejects a zero Date, an out-of-range Point, or an
+// incomplete Provenance, before any database I/O. Unlike NumericValue, a
+// SolarDay carries no Model/Grid/ModelRun (ADR 0033).
+func ValidateSolarDay(day SolarDay) error {
+	if err := validatePoint(day.Point); err != nil {
+		return err
+	}
+	if day.Date == (CivilDate{}) {
+		return ArchiveValidationError{Reason: "civil date must not be zero"}
+	}
+	if day.Provenance.SourceField == "" {
+		return ArchiveValidationError{Reason: "provenance source field must not be blank"}
+	}
+	if day.Provenance.SourceVersion == "" {
+		return ArchiveValidationError{Reason: "provenance source version must not be blank"}
+	}
+	return nil
+}
+
+// ValidateSolarAbsence rejects an absence with an unrecognized cause, an
+// out-of-range Point, or a zero Date for any cause other than
+// CauseTargetError (the only cause describing a whole requested point
+// rather than one civil date), before any database I/O.
+func ValidateSolarAbsence(absence SolarAbsence) error {
+	switch absence.Cause {
+	case CauseSourceAbsent, CauseTargetError, CauseNormalizationRejected, CauseUnprocessed:
+	default:
+		return ArchiveValidationError{Reason: "absence cause is not recognized"}
+	}
+	if err := validatePoint(absence.Point); err != nil {
+		return err
+	}
+	if absence.Date == (CivilDate{}) && absence.Cause != CauseTargetError {
+		return ArchiveValidationError{Reason: "civil date must not be zero outside target_error"}
+	}
+	return nil
+}
+
+// validatePoint rejects a Point outside the WGS 84 range. The negated range
+// form also rejects NaN, matching validateSeriesIdentity.
+func validatePoint(point Point) error {
+	if !(point.Latitude >= -90 && point.Latitude <= 90) {
+		return ArchiveValidationError{Reason: "latitude must be between -90 and 90"}
+	}
+	if !(point.Longitude >= -180 && point.Longitude <= 180) {
+		return ArchiveValidationError{Reason: "longitude must be between -180 and 180"}
+	}
+	return nil
+}

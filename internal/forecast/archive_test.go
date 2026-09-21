@@ -199,3 +199,112 @@ func TestValidateSkyConditionRejectsInvalidInput(t *testing.T) {
 		})
 	}
 }
+
+func validSolarDay() forecast.SolarDay {
+	return forecast.SolarDay{
+		Point:      forecast.Point{Latitude: 43.2, Longitude: -8.5},
+		Date:       forecast.CivilDate{Year: 2026, Month: 9, Day: 21},
+		Sunrise:    time.Date(2026, 9, 21, 6, 30, 0, 0, time.UTC),
+		SolarNoon:  time.Date(2026, 9, 21, 12, 0, 0, 0, time.UTC),
+		Sunset:     time.Date(2026, 9, 21, 18, 30, 0, 0, time.UTC),
+		Duration:   12 * time.Hour,
+		Provenance: forecast.Provenance{SourceField: "solar", SourceVersion: "v1"},
+	}
+}
+
+func validSolarAbsence() forecast.SolarAbsence {
+	return forecast.SolarAbsence{
+		Cause: forecast.CauseSourceAbsent,
+		Point: forecast.Point{Latitude: 43.2, Longitude: -8.5},
+		Date:  forecast.CivilDate{Year: 2026, Month: 9, Day: 21},
+	}
+}
+
+func TestValidateSolarDayAcceptsValidInput(t *testing.T) {
+	if err := forecast.ValidateSolarDay(validSolarDay()); err != nil {
+		t.Fatalf("expected valid solar day to be accepted, got %v", err)
+	}
+}
+
+func TestValidateSolarDayRejectsInvalidInput(t *testing.T) {
+	tests := map[string]func(*forecast.SolarDay){
+		"zero civil date":          func(d *forecast.SolarDay) { d.Date = forecast.CivilDate{} },
+		"point latitude too low":   func(d *forecast.SolarDay) { d.Point.Latitude = -90.1 },
+		"point latitude too high":  func(d *forecast.SolarDay) { d.Point.Latitude = 90.1 },
+		"point longitude too low":  func(d *forecast.SolarDay) { d.Point.Longitude = -180.1 },
+		"point longitude too high": func(d *forecast.SolarDay) { d.Point.Longitude = 180.1 },
+		"blank source field":       func(d *forecast.SolarDay) { d.Provenance.SourceField = "" },
+		"blank source version":     func(d *forecast.SolarDay) { d.Provenance.SourceVersion = "" },
+	}
+
+	for name, mutate := range tests {
+		t.Run(name, func(t *testing.T) {
+			day := validSolarDay()
+			mutate(&day)
+
+			err := forecast.ValidateSolarDay(day)
+			if err == nil {
+				t.Fatalf("expected %q to be rejected", name)
+			}
+			var validationErr forecast.ArchiveValidationError
+			if !errors.As(err, &validationErr) {
+				t.Fatalf("expected an ArchiveValidationError, got %T: %v", err, err)
+			}
+		})
+	}
+}
+
+func TestValidateSolarAbsenceAcceptsEveryKnownCause(t *testing.T) {
+	for _, cause := range []forecast.AbsenceCause{
+		forecast.CauseSourceAbsent,
+		forecast.CauseTargetError,
+		forecast.CauseNormalizationRejected,
+		forecast.CauseUnprocessed,
+	} {
+		t.Run(string(cause), func(t *testing.T) {
+			absence := validSolarAbsence()
+			absence.Cause = cause
+			if err := forecast.ValidateSolarAbsence(absence); err != nil {
+				t.Fatalf("expected cause %q to be accepted, got %v", cause, err)
+			}
+		})
+	}
+}
+
+func TestValidateSolarAbsenceAcceptsTargetErrorWithZeroCivilDate(t *testing.T) {
+	absence := forecast.SolarAbsence{
+		Cause:  forecast.CauseTargetError,
+		Point:  forecast.Point{Latitude: 43.2, Longitude: -8.5},
+		Detail: "TARGET_ERROR",
+	}
+	if err := forecast.ValidateSolarAbsence(absence); err != nil {
+		t.Fatalf("expected target_error with a zero civil date to be accepted, got %v", err)
+	}
+}
+
+func TestValidateSolarAbsenceRejectsInvalidInput(t *testing.T) {
+	tests := map[string]func(*forecast.SolarAbsence){
+		"unrecognized cause":       func(a *forecast.SolarAbsence) { a.Cause = "not_a_real_cause" },
+		"zero civil date":          func(a *forecast.SolarAbsence) { a.Date = forecast.CivilDate{} },
+		"point latitude too low":   func(a *forecast.SolarAbsence) { a.Point.Latitude = -90.1 },
+		"point latitude too high":  func(a *forecast.SolarAbsence) { a.Point.Latitude = 90.1 },
+		"point longitude too low":  func(a *forecast.SolarAbsence) { a.Point.Longitude = -180.1 },
+		"point longitude too high": func(a *forecast.SolarAbsence) { a.Point.Longitude = 180.1 },
+	}
+
+	for name, mutate := range tests {
+		t.Run(name, func(t *testing.T) {
+			absence := validSolarAbsence()
+			mutate(&absence)
+
+			err := forecast.ValidateSolarAbsence(absence)
+			if err == nil {
+				t.Fatalf("expected %q to be rejected", name)
+			}
+			var validationErr forecast.ArchiveValidationError
+			if !errors.As(err, &validationErr) {
+				t.Fatalf("expected an ArchiveValidationError, got %T: %v", err, err)
+			}
+		})
+	}
+}
