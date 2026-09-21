@@ -48,33 +48,26 @@ func (s *fakeRawResponseStore) DeleteOlderThan(_ context.Context, _ time.Time) (
 }
 
 type fakeValueStore struct {
-	values      []NumericValue
-	sky         []SkyCondition
-	valueErr    error
-	skyCondErr  error
-	storedAfter []string
+	values     []NumericValue
+	sky        []SkyCondition
+	valueErr   error
+	skyCondErr error
 }
 
-func (s *fakeValueStore) StoreValue(_ context.Context, revision TargetRevisionID, value NumericValue) error {
+func (s *fakeValueStore) StoreValue(_ context.Context, _ TargetRevisionID, value NumericValue) error {
 	if s.valueErr != nil {
 		return s.valueErr
 	}
 	s.values = append(s.values, value)
-	s.storedAfter = append(s.storedAfter, "value:"+string(value.Variable)+":"+revisionString(revision))
 	return nil
 }
 
-func (s *fakeValueStore) StoreSkyCondition(_ context.Context, revision TargetRevisionID, condition SkyCondition) error {
+func (s *fakeValueStore) StoreSkyCondition(_ context.Context, _ TargetRevisionID, condition SkyCondition) error {
 	if s.skyCondErr != nil {
 		return s.skyCondErr
 	}
 	s.sky = append(s.sky, condition)
-	s.storedAfter = append(s.storedAfter, "sky:"+condition.Code+":"+revisionString(revision))
 	return nil
-}
-
-func revisionString(revision TargetRevisionID) string {
-	return time.Unix(int64(revision), 0).UTC().Format("2006-01-02")
 }
 
 func TestIngestTargetStoresRawAndNormalizedValues(t *testing.T) {
