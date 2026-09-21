@@ -116,9 +116,6 @@ func TestForecastIngestOneTarget(t *testing.T) {
 		t.Fatalf("expected 9 normalized values after replay, got %d", len(values))
 	}
 	for _, value := range values {
-		if value.EffectiveLatitude == point.Latitude && value.EffectiveLongitude == point.Longitude {
-			continue
-		}
 		if value.SourceField == "" || value.SourceVersion == "" {
 			t.Fatalf("normalized value lost provenance: %+v", value)
 		}
