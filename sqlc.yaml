@@ -4,6 +4,7 @@ sql:
     schema: "db/migrations"
     queries:
       - "db/queries/forecast/targets.sql"
+      - "db/queries/forecast/raw_responses.sql"
     gen:
       go:
         package: "generated"

@@ -8,6 +8,15 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type ForecastRawResponse struct {
+	ID                 int64
+	Model              string
+	Grid               string
+	ModelRun           pgtype.Timestamptz
+	RetrievedAt        pgtype.Timestamptz
+	CompressedResponse []byte
+}
+
 type ForecastTargetReference struct {
 	ID               int64
 	SourceCapability string
