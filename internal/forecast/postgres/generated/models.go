@@ -31,6 +31,26 @@ type ForecastSkyCondition struct {
 	SourceVersion      string
 }
 
+type ForecastSolarAbsence struct {
+	ID               int64
+	TargetRevisionID int64
+	CivilDate        pgtype.Date
+	Cause            string
+	Detail           string
+}
+
+type ForecastSolarDay struct {
+	ID               int64
+	TargetRevisionID int64
+	CivilDate        pgtype.Date
+	Sunrise          pgtype.Timestamptz
+	SolarNoon        pgtype.Timestamptz
+	Sunset           pgtype.Timestamptz
+	DurationSeconds  int32
+	SourceField      string
+	SourceVersion    string
+}
+
 type ForecastTargetReference struct {
 	ID               int64
 	SourceCapability string
