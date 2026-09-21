@@ -52,26 +52,28 @@ func (s *fakeRawResponseStore) DeleteOlderThan(_ context.Context, _ time.Time) (
 }
 
 type fakeValueStore struct {
-	values     []NumericValue
-	sky        []SkyCondition
-	valueErr   error
-	skyCondErr error
+	values         []NumericValue
+	sky            []SkyCondition
+	valueErr       error
+	skyCondErr     error
+	correctedValue bool
+	correctedSky   bool
 }
 
-func (s *fakeValueStore) StoreValue(_ context.Context, _ TargetRevisionID, value NumericValue) error {
+func (s *fakeValueStore) StoreValue(_ context.Context, _ TargetRevisionID, value NumericValue) (bool, error) {
 	if s.valueErr != nil {
-		return s.valueErr
+		return false, s.valueErr
 	}
 	s.values = append(s.values, value)
-	return nil
+	return s.correctedValue, nil
 }
 
-func (s *fakeValueStore) StoreSkyCondition(_ context.Context, _ TargetRevisionID, condition SkyCondition) error {
+func (s *fakeValueStore) StoreSkyCondition(_ context.Context, _ TargetRevisionID, condition SkyCondition) (bool, error) {
 	if s.skyCondErr != nil {
-		return s.skyCondErr
+		return false, s.skyCondErr
 	}
 	s.sky = append(s.sky, condition)
-	return nil
+	return s.correctedSky, nil
 }
 
 func TestIngestTargetStoresRawAndNormalizedValues(t *testing.T) {
@@ -214,6 +216,53 @@ func TestIngestTargetPropagatesCancellationToProvider(t *testing.T) {
 	_, err := IngestTarget(ctx, TargetReference{Revision: 7, Point: Point{Longitude: -8.5, Latitude: 43.2}}, provider, &fakeRawResponseStore{}, &fakeValueStore{}, fixedClock())
 	if !errors.Is(err, providerErr) {
 		t.Fatalf("expected cancellation, got %v", err)
+	}
+}
+
+func TestReconcileCorrectionCountsChangedValue(t *testing.T) {
+	valueStore := &fakeValueStore{correctedValue: true}
+
+	result, err := IngestTarget(context.Background(), TargetReference{Revision: 7, Point: Point{Longitude: -8.5, Latitude: 43.2}}, &fakeNumericProvider{response: validNumericForecast()}, &fakeRawResponseStore{}, valueStore, fixedClock())
+	if err != nil {
+		t.Fatalf("ingest target: %v", err)
+	}
+	if result.Corrections != 1 {
+		t.Fatalf("expected 1 correction for a changed value, got %d", result.Corrections)
+	}
+}
+
+func TestReconcileCorrectionCountsChangedSkyCondition(t *testing.T) {
+	valueStore := &fakeValueStore{correctedSky: true}
+	response := validNumericForecast()
+	response.SkyConditions = []SkyCondition{{
+		Model:          response.Model,
+		Grid:           response.Grid,
+		ModelRun:       response.ModelRun,
+		ValidInstant:   response.ModelRun.Add(time.Hour),
+		Code:           "SUNNY",
+		RequestedPoint: response.Values[0].RequestedPoint,
+		EffectivePoint: response.Values[0].EffectivePoint,
+		Provenance:     Provenance{SourceField: "sky_state", SourceVersion: "meteosix_v5"},
+	}}
+
+	result, err := IngestTarget(context.Background(), TargetReference{Revision: 7, Point: Point{Longitude: -8.5, Latitude: 43.2}}, &fakeNumericProvider{response: response}, &fakeRawResponseStore{}, valueStore, fixedClock())
+	if err != nil {
+		t.Fatalf("ingest target: %v", err)
+	}
+	if result.Corrections != 1 {
+		t.Fatalf("expected 1 correction for a changed sky condition, got %d", result.Corrections)
+	}
+}
+
+func TestReconcileCorrectionCountsZeroForNewAndUnchangedValues(t *testing.T) {
+	valueStore := &fakeValueStore{}
+
+	result, err := IngestTarget(context.Background(), TargetReference{Revision: 7, Point: Point{Longitude: -8.5, Latitude: 43.2}}, &fakeNumericProvider{response: validNumericForecast()}, &fakeRawResponseStore{}, valueStore, fixedClock())
+	if err != nil {
+		t.Fatalf("ingest target: %v", err)
+	}
+	if result.Corrections != 0 {
+		t.Fatalf("expected 0 corrections for a first-time insert or unchanged replay, got %d", result.Corrections)
 	}
 }
 

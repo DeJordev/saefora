@@ -116,7 +116,7 @@ func TestForecastArchiveRoundTripsNumericValue(t *testing.T) {
 	want := archiveNumericValue(point, validInstant, 18.4)
 	ctx := context.Background()
 
-	if err := store.StoreValue(ctx, revision, want); err != nil {
+	if _, err := store.StoreValue(ctx, revision, want); err != nil {
 		t.Fatalf("store value: %v", err)
 	}
 
@@ -155,7 +155,7 @@ func TestForecastArchiveRoundTripsSkyCondition(t *testing.T) {
 	want := archiveSkyCondition(point, validInstant, "clear_sky")
 	ctx := context.Background()
 
-	if err := store.StoreSkyCondition(ctx, revision, want); err != nil {
+	if _, err := store.StoreSkyCondition(ctx, revision, want); err != nil {
 		t.Fatalf("store sky condition: %v", err)
 	}
 
@@ -191,7 +191,7 @@ func TestForecastArchiveReplayingIdenticalValueChangesNoRow(t *testing.T) {
 	value := archiveNumericValue(point, validInstant, 18.4)
 	ctx := context.Background()
 
-	if err := store.StoreValue(ctx, revision, value); err != nil {
+	if _, err := store.StoreValue(ctx, revision, value); err != nil {
 		t.Fatalf("first store: %v", err)
 	}
 	first, err := queries.ListForecastValuesForTargetRevision(ctx, int64(revision))
@@ -202,7 +202,7 @@ func TestForecastArchiveReplayingIdenticalValueChangesNoRow(t *testing.T) {
 		t.Fatalf("expected exactly 1 row after first store, got %d", len(first))
 	}
 
-	if err := store.StoreValue(ctx, revision, value); err != nil {
+	if _, err := store.StoreValue(ctx, revision, value); err != nil {
 		t.Fatalf("second (replay) store: %v", err)
 	}
 	second, err := queries.ListForecastValuesForTargetRevision(ctx, int64(revision))
@@ -224,10 +224,10 @@ func TestForecastArchiveLatestValueWins(t *testing.T) {
 	validInstant := time.Date(2026, 9, 21, 6, 0, 0, 0, time.UTC)
 	ctx := context.Background()
 
-	if err := store.StoreValue(ctx, revision, archiveNumericValue(point, validInstant, 18.4)); err != nil {
+	if _, err := store.StoreValue(ctx, revision, archiveNumericValue(point, validInstant, 18.4)); err != nil {
 		t.Fatalf("store original value: %v", err)
 	}
-	if err := store.StoreValue(ctx, revision, archiveNumericValue(point, validInstant, 19.1)); err != nil {
+	if _, err := store.StoreValue(ctx, revision, archiveNumericValue(point, validInstant, 19.1)); err != nil {
 		t.Fatalf("store corrected value: %v", err)
 	}
 
@@ -260,13 +260,13 @@ func TestForecastArchiveKeepsDistinctSeriesIdentitiesSeparate(t *testing.T) {
 	later.ValidInstant = validInstant.Add(time.Hour)
 	later.Value = 17.9
 
-	if err := store.StoreValue(ctx, revision, temperature); err != nil {
+	if _, err := store.StoreValue(ctx, revision, temperature); err != nil {
 		t.Fatalf("store temperature: %v", err)
 	}
-	if err := store.StoreValue(ctx, revision, windSpeed); err != nil {
+	if _, err := store.StoreValue(ctx, revision, windSpeed); err != nil {
 		t.Fatalf("store wind speed: %v", err)
 	}
-	if err := store.StoreValue(ctx, revision, later); err != nil {
+	if _, err := store.StoreValue(ctx, revision, later); err != nil {
 		t.Fatalf("store later instant: %v", err)
 	}
 

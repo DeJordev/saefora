@@ -140,3 +140,118 @@ func TestForecastIngestOneTarget(t *testing.T) {
 		t.Fatalf("expected one diagnostic raw artifact per execution, got %d", rawCount)
 	}
 }
+
+// TestForecastIngestCorrectionCountsChangedValue proves ADR 0036's "latest
+// value wins" correction count: a second sync that changes an
+// already-archived value at the same series identity reports exactly one
+// correction, the archive holds the new value, and a third, identical
+// replay of the second response reports zero further corrections.
+func TestForecastIngestCorrectionCountsChangedValue(t *testing.T) {
+	original, err := os.ReadFile("../../internal/forecast/meteosix/testdata/numeric-valid.json")
+	if err != nil {
+		t.Fatalf("read numeric fixture: %v", err)
+	}
+	const originalLine = `{ "timeInstant": "2026-09-20T00:00:00+00:00", "modelRun": "2026-09-20T00:00:00+00:00", "value": 15 }`
+	const correctedLine = `{ "timeInstant": "2026-09-20T00:00:00+00:00", "modelRun": "2026-09-20T00:00:00+00:00", "value": 21 }`
+	if !strings.Contains(string(original), originalLine) {
+		t.Fatalf("fixture no longer contains the expected temperature line")
+	}
+	corrected := strings.Replace(string(original), originalLine, correctedLine, 1)
+
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		writer.Header().Set("Content-Type", "application/json")
+		if requests.Add(1) == 1 {
+			_, _ = writer.Write(original)
+			return
+		}
+		_, _ = writer.Write([]byte(corrected))
+	}))
+	defer server.Close()
+
+	client, err := meteosix.NewClient(
+		server.URL+"/apiv5/getNumericForecastInfo",
+		server.URL+"/apiv5/getSolarInfo",
+		&http.Client{Transport: server.Client().Transport, Timeout: time.Second},
+		forecastconfig.APIKey(strings.Join([]string{"example", "meteosix", "key"}, "-")),
+	)
+	if err != nil {
+		t.Fatalf("construct MeteoSIX client: %v", err)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	pool, err := pgxpool.New(ctx, os.Getenv("DATABASE_URL"))
+	if err != nil {
+		t.Fatalf("configure database pool: %v", err)
+	}
+	defer pool.Close()
+	modelRun := time.Date(2026, 9, 20, 0, 0, 0, 0, time.UTC)
+	retrievedAt := time.Date(2040, 9, 20, 8, 0, 0, 0, time.UTC)
+	if _, err := pool.Exec(ctx, `DELETE FROM forecast_raw_responses WHERE model_run = $1 AND retrieved_at = $2`, modelRun, retrievedAt); err != nil {
+		t.Fatalf("clear prior fixture artifacts: %v", err)
+	}
+
+	registry := forecastpostgres.NewTargetRegistry(pool)
+	rawStore := forecastpostgres.NewRawResponseStore(pool)
+	valueStore := forecastpostgres.NewValueStore(pool)
+	queries := generated.New(pool)
+	point := forecast.Point{Longitude: -8.62, Latitude: 43.32}
+	reference := "ingest-correction-v1"
+	target, err := registry.Register(ctx, "forecast-ingestion-test", reference, point)
+	if err != nil {
+		t.Fatalf("register target: %v", err)
+	}
+	t.Cleanup(func() {
+		cleanupCtx := context.Background()
+		_, _ = pool.Exec(cleanupCtx, `DELETE FROM forecast_values WHERE target_revision_id = $1`, int64(target.Revision))
+		_, _ = pool.Exec(cleanupCtx, `DELETE FROM forecast_sky_conditions WHERE target_revision_id = $1`, int64(target.Revision))
+		_, _ = pool.Exec(cleanupCtx, `DELETE FROM forecast_raw_responses WHERE model_run = $1 AND retrieved_at = $2`, modelRun, retrievedAt)
+		_, _ = pool.Exec(cleanupCtx, `DELETE FROM forecast_target_references WHERE source_capability = $1 AND source_reference = $2`, "forecast-ingestion-test", reference)
+		_, _ = pool.Exec(cleanupCtx, `DELETE FROM forecast_target_revisions WHERE id = $1`, int64(target.Revision))
+	})
+
+	provider := meteosix.NewNumericProvider(client)
+	clock := func() time.Time { return retrievedAt }
+
+	first, err := forecast.IngestTarget(ctx, target, provider, rawStore, valueStore, clock)
+	if err != nil {
+		t.Fatalf("first ingestion: %v", err)
+	}
+	if first.Corrections != 0 {
+		t.Fatalf("expected 0 corrections on the first-ever ingestion, got %d", first.Corrections)
+	}
+
+	second, err := forecast.IngestTarget(ctx, target, provider, rawStore, valueStore, clock)
+	if err != nil {
+		t.Fatalf("second (changed) ingestion: %v", err)
+	}
+	if second.Corrections != 1 {
+		t.Fatalf("expected exactly 1 correction for the changed value, got %d", second.Corrections)
+	}
+
+	values, err := queries.ListForecastValuesForTargetRevision(ctx, int64(target.Revision))
+	if err != nil {
+		t.Fatalf("list normalized values: %v", err)
+	}
+	var foundCorrected bool
+	for _, value := range values {
+		if value.Variable == string(forecast.VariableAirTemperature) && value.ValidInstant.Time.Equal(modelRun) {
+			if value.Value != 21 {
+				t.Fatalf("expected the corrected value 21 to win, got %v", value.Value)
+			}
+			foundCorrected = true
+		}
+	}
+	if !foundCorrected {
+		t.Fatalf("expected the corrected temperature row to exist")
+	}
+
+	third, err := forecast.IngestTarget(ctx, target, provider, rawStore, valueStore, clock)
+	if err != nil {
+		t.Fatalf("third (identical replay) ingestion: %v", err)
+	}
+	if third.Corrections != 0 {
+		t.Fatalf("expected 0 corrections for an identical replay of the corrected response, got %d", third.Corrections)
+	}
+}

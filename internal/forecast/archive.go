@@ -30,10 +30,15 @@ func ValidateTargetRevisionID(revision TargetRevisionID) error {
 // with an identical value or code changes no row; a differing value or code
 // at the same key replaces it in place (latest value wins).
 type ValueStore interface {
-	// StoreValue persists value against revision.
-	StoreValue(ctx context.Context, revision TargetRevisionID, value NumericValue) error
-	// StoreSkyCondition persists condition against revision.
-	StoreSkyCondition(ctx context.Context, revision TargetRevisionID, condition SkyCondition) error
+	// StoreValue persists value against revision. corrected is true only
+	// when a differing value already existed at the same series identity
+	// (ADR 0036); it is false for both a first-time insert and a no-op
+	// identical replay.
+	StoreValue(ctx context.Context, revision TargetRevisionID, value NumericValue) (corrected bool, err error)
+	// StoreSkyCondition persists condition against revision. corrected is
+	// true only when a differing code already existed at the same series
+	// identity.
+	StoreSkyCondition(ctx context.Context, revision TargetRevisionID, condition SkyCondition) (corrected bool, err error)
 }
 
 // ValidateNumericValue rejects incomplete input, an out-of-range effective

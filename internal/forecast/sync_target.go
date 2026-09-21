@@ -55,20 +55,29 @@ func IngestTarget(
 		return IngestTargetResult{}, fmt.Errorf("ingest forecast target: store raw response: %w", err)
 	}
 
+	corrections := 0
 	for _, value := range response.Values {
 		if err := ctx.Err(); err != nil {
 			return IngestTargetResult{}, fmt.Errorf("ingest forecast target: store numeric values: %w", err)
 		}
-		if err := valueStore.StoreValue(ctx, target.Revision, value); err != nil {
+		corrected, err := valueStore.StoreValue(ctx, target.Revision, value)
+		if err != nil {
 			return IngestTargetResult{}, fmt.Errorf("ingest forecast target: store numeric value: %w", err)
+		}
+		if corrected {
+			corrections++
 		}
 	}
 	for _, condition := range response.SkyConditions {
 		if err := ctx.Err(); err != nil {
 			return IngestTargetResult{}, fmt.Errorf("ingest forecast target: store sky conditions: %w", err)
 		}
-		if err := valueStore.StoreSkyCondition(ctx, target.Revision, condition); err != nil {
+		corrected, err := valueStore.StoreSkyCondition(ctx, target.Revision, condition)
+		if err != nil {
 			return IngestTargetResult{}, fmt.Errorf("ingest forecast target: store sky condition: %w", err)
+		}
+		if corrected {
+			corrections++
 		}
 	}
 
@@ -78,6 +87,7 @@ func IngestTarget(
 		RawArtifacts:   1,
 		NumericValues:  len(response.Values),
 		SkyConditions:  len(response.SkyConditions),
+		Corrections:    corrections,
 	}, nil
 }
 

@@ -36,4 +36,9 @@ type IngestTargetResult struct {
 	RawArtifacts   int
 	NumericValues  int
 	SkyConditions  int
+	// Corrections counts NumericValue/SkyCondition stores that replaced a
+	// differing already-archived value at the same series identity
+	// (ADR 0036). It excludes first-time inserts and no-op identical
+	// replays.
+	Corrections int
 }

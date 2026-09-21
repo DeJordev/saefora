@@ -94,15 +94,26 @@ func (q *Queries) ListForecastValuesForTargetRevision(ctx context.Context, targe
 	return items, nil
 }
 
-const upsertForecastSkyCondition = `-- name: UpsertForecastSkyCondition :execrows
-INSERT INTO forecast_sky_conditions (
-	target_revision_id, model, grid, model_run, valid_instant,
-	code, effective_latitude, effective_longitude,
-	source_field, source_version
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-ON CONFLICT (target_revision_id, model, grid, model_run, effective_latitude, effective_longitude, valid_instant)
-DO UPDATE SET code = EXCLUDED.code, source_field = EXCLUDED.source_field, source_version = EXCLUDED.source_version
-WHERE forecast_sky_conditions.code IS DISTINCT FROM EXCLUDED.code
+const upsertForecastSkyCondition = `-- name: UpsertForecastSkyCondition :one
+WITH existing AS (
+	SELECT 1 FROM forecast_sky_conditions sc
+	WHERE sc.target_revision_id = $1 AND sc.model = $2 AND sc.grid = $3 AND sc.model_run = $4
+		AND sc.valid_instant = $5 AND sc.effective_latitude = $7 AND sc.effective_longitude = $8
+),
+upserted AS (
+	INSERT INTO forecast_sky_conditions (
+		target_revision_id, model, grid, model_run, valid_instant,
+		code, effective_latitude, effective_longitude,
+		source_field, source_version
+	) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+	ON CONFLICT (target_revision_id, model, grid, model_run, effective_latitude, effective_longitude, valid_instant)
+	DO UPDATE SET code = EXCLUDED.code, source_field = EXCLUDED.source_field, source_version = EXCLUDED.source_version
+	WHERE forecast_sky_conditions.code IS DISTINCT FROM EXCLUDED.code
+	RETURNING 1
+)
+SELECT
+	EXISTS (SELECT 1 FROM existing) AS existed,
+	EXISTS (SELECT 1 FROM upserted) AS touched
 `
 
 type UpsertForecastSkyConditionParams struct {
@@ -118,11 +129,16 @@ type UpsertForecastSkyConditionParams struct {
 	SourceVersion      string
 }
 
+type UpsertForecastSkyConditionRow struct {
+	Existed bool
+	Touched bool
+}
+
 // Inserts one normalized sky condition, or replaces it in place when the
 // code at the same series identity/valid instant changed. Mirrors
-// UpsertForecastValue's idempotent-replay guard.
-func (q *Queries) UpsertForecastSkyCondition(ctx context.Context, arg UpsertForecastSkyConditionParams) (int64, error) {
-	result, err := q.db.Exec(ctx, upsertForecastSkyCondition,
+// UpsertForecastValue's idempotent-replay guard and existed/touched shape.
+func (q *Queries) UpsertForecastSkyCondition(ctx context.Context, arg UpsertForecastSkyConditionParams) (UpsertForecastSkyConditionRow, error) {
+	row := q.db.QueryRow(ctx, upsertForecastSkyCondition,
 		arg.TargetRevisionID,
 		arg.Model,
 		arg.Grid,
@@ -134,21 +150,32 @@ func (q *Queries) UpsertForecastSkyCondition(ctx context.Context, arg UpsertFore
 		arg.SourceField,
 		arg.SourceVersion,
 	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+	var i UpsertForecastSkyConditionRow
+	err := row.Scan(&i.Existed, &i.Touched)
+	return i, err
 }
 
-const upsertForecastValue = `-- name: UpsertForecastValue :execrows
-INSERT INTO forecast_values (
-	target_revision_id, model, grid, model_run, valid_instant,
-	variable, unit, value, effective_latitude, effective_longitude,
-	source_field, source_version
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-ON CONFLICT (target_revision_id, model, grid, model_run, variable, unit, effective_latitude, effective_longitude, valid_instant)
-DO UPDATE SET value = EXCLUDED.value, source_field = EXCLUDED.source_field, source_version = EXCLUDED.source_version
-WHERE forecast_values.value IS DISTINCT FROM EXCLUDED.value
+const upsertForecastValue = `-- name: UpsertForecastValue :one
+WITH existing AS (
+	SELECT 1 FROM forecast_values fv
+	WHERE fv.target_revision_id = $1 AND fv.model = $2 AND fv.grid = $3 AND fv.model_run = $4
+		AND fv.valid_instant = $5 AND fv.variable = $6 AND fv.unit = $7
+		AND fv.effective_latitude = $9 AND fv.effective_longitude = $10
+),
+upserted AS (
+	INSERT INTO forecast_values (
+		target_revision_id, model, grid, model_run, valid_instant,
+		variable, unit, value, effective_latitude, effective_longitude,
+		source_field, source_version
+	) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+	ON CONFLICT (target_revision_id, model, grid, model_run, variable, unit, effective_latitude, effective_longitude, valid_instant)
+	DO UPDATE SET value = EXCLUDED.value, source_field = EXCLUDED.source_field, source_version = EXCLUDED.source_version
+	WHERE forecast_values.value IS DISTINCT FROM EXCLUDED.value
+	RETURNING 1
+)
+SELECT
+	EXISTS (SELECT 1 FROM existing) AS existed,
+	EXISTS (SELECT 1 FROM upserted) AS touched
 `
 
 type UpsertForecastValueParams struct {
@@ -166,13 +193,21 @@ type UpsertForecastValueParams struct {
 	SourceVersion      string
 }
 
+type UpsertForecastValueRow struct {
+	Existed bool
+	Touched bool
+}
+
 // Inserts one normalized numeric value, or replaces it in place when the
 // value at the same series identity/valid instant changed (ADR 0036,
-// "latest value wins"). The WHERE guard makes an identical replay affect
-// zero rows, so FC-14's own idempotency acceptance criterion holds without
-// the caller having to check first.
-func (q *Queries) UpsertForecastValue(ctx context.Context, arg UpsertForecastValueParams) (int64, error) {
-	result, err := q.db.Exec(ctx, upsertForecastValue,
+// "latest value wins"). The WHERE guard makes an identical replay touch no
+// row, so FC-14's own idempotency acceptance criterion holds without the
+// caller having to check first. existed/touched let the caller (FC-16)
+// derive corrected = existed AND touched, distinguishing a genuine
+// correction from a first-time insert (existed = false) and a no-op replay
+// (touched = false), without relying on the xmax system column.
+func (q *Queries) UpsertForecastValue(ctx context.Context, arg UpsertForecastValueParams) (UpsertForecastValueRow, error) {
+	row := q.db.QueryRow(ctx, upsertForecastValue,
 		arg.TargetRevisionID,
 		arg.Model,
 		arg.Grid,
@@ -186,8 +221,7 @@ func (q *Queries) UpsertForecastValue(ctx context.Context, arg UpsertForecastVal
 		arg.SourceField,
 		arg.SourceVersion,
 	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+	var i UpsertForecastValueRow
+	err := row.Scan(&i.Existed, &i.Touched)
+	return i, err
 }

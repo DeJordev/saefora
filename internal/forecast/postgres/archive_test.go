@@ -32,10 +32,10 @@ func TestValueStoreRejectsInvalidRevisionBeforeDatabaseIO(t *testing.T) {
 	db := &archiveDB{}
 	store := forecastpostgres.NewValueStore(db)
 
-	if err := store.StoreValue(context.Background(), 0, forecast.NumericValue{}); err == nil {
+	if _, err := store.StoreValue(context.Background(), 0, forecast.NumericValue{}); err == nil {
 		t.Fatal("expected invalid target revision error")
 	}
-	if err := store.StoreSkyCondition(context.Background(), -1, forecast.SkyCondition{}); err == nil {
+	if _, err := store.StoreSkyCondition(context.Background(), -1, forecast.SkyCondition{}); err == nil {
 		t.Fatal("expected invalid target revision error")
 	}
 	if db.execCalls != 0 {

@@ -23,15 +23,15 @@ func NewValueStore(db generated.DBTX) *ValueStore {
 var _ forecast.ValueStore = (*ValueStore)(nil)
 
 // StoreValue implements forecast.ValueStore.
-func (s *ValueStore) StoreValue(ctx context.Context, revision forecast.TargetRevisionID, value forecast.NumericValue) error {
+func (s *ValueStore) StoreValue(ctx context.Context, revision forecast.TargetRevisionID, value forecast.NumericValue) (bool, error) {
 	if err := forecast.ValidateTargetRevisionID(revision); err != nil {
-		return err
+		return false, err
 	}
 	if err := forecast.ValidateNumericValue(value); err != nil {
-		return err
+		return false, err
 	}
 
-	if _, err := s.queries.UpsertForecastValue(ctx, generated.UpsertForecastValueParams{
+	row, err := s.queries.UpsertForecastValue(ctx, generated.UpsertForecastValueParams{
 		TargetRevisionID:   int64(revision),
 		Model:              value.Model,
 		Grid:               value.Grid,
@@ -44,22 +44,23 @@ func (s *ValueStore) StoreValue(ctx context.Context, revision forecast.TargetRev
 		EffectiveLongitude: value.EffectivePoint.Longitude,
 		SourceField:        value.Provenance.SourceField,
 		SourceVersion:      value.Provenance.SourceVersion,
-	}); err != nil {
-		return fmt.Errorf("upsert forecast value: %w", err)
+	})
+	if err != nil {
+		return false, fmt.Errorf("upsert forecast value: %w", err)
 	}
-	return nil
+	return row.Existed && row.Touched, nil
 }
 
 // StoreSkyCondition implements forecast.ValueStore.
-func (s *ValueStore) StoreSkyCondition(ctx context.Context, revision forecast.TargetRevisionID, condition forecast.SkyCondition) error {
+func (s *ValueStore) StoreSkyCondition(ctx context.Context, revision forecast.TargetRevisionID, condition forecast.SkyCondition) (bool, error) {
 	if err := forecast.ValidateTargetRevisionID(revision); err != nil {
-		return err
+		return false, err
 	}
 	if err := forecast.ValidateSkyCondition(condition); err != nil {
-		return err
+		return false, err
 	}
 
-	if _, err := s.queries.UpsertForecastSkyCondition(ctx, generated.UpsertForecastSkyConditionParams{
+	row, err := s.queries.UpsertForecastSkyCondition(ctx, generated.UpsertForecastSkyConditionParams{
 		TargetRevisionID:   int64(revision),
 		Model:              condition.Model,
 		Grid:               condition.Grid,
@@ -70,8 +71,9 @@ func (s *ValueStore) StoreSkyCondition(ctx context.Context, revision forecast.Ta
 		EffectiveLongitude: condition.EffectivePoint.Longitude,
 		SourceField:        condition.Provenance.SourceField,
 		SourceVersion:      condition.Provenance.SourceVersion,
-	}); err != nil {
-		return fmt.Errorf("upsert forecast sky condition: %w", err)
+	})
+	if err != nil {
+		return false, fmt.Errorf("upsert forecast sky condition: %w", err)
 	}
-	return nil
+	return row.Existed && row.Touched, nil
 }
