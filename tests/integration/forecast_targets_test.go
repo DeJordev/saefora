@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"sync"
 	"testing"
 	"time"
 
@@ -133,7 +134,7 @@ func TestForecastTargetRegisterSharesRevisionAcrossReferences(t *testing.T) {
 	}
 }
 
-func TestForecastTargetRegisterRejectsCoordinateChange(t *testing.T) {
+func TestForecastTargetLifecycleMoveClosesPriorAndOpensNewRevision(t *testing.T) {
 	registry, pool := forecastTargetRegistry(t)
 	ctx := context.Background()
 	lat, lon := uniqueCoordinate(t)
@@ -150,17 +151,81 @@ func TestForecastTargetRegisterRejectsCoordinateChange(t *testing.T) {
 	otherLat, otherLon := uniqueCoordinate(t)
 	t.Cleanup(func() { deleteForecastTargetRevisionAtPoint(t, pool, otherLat, otherLon) })
 	moved := forecast.Point{Latitude: otherLat, Longitude: otherLon}
-	_, err = registry.Register(ctx, sourceCapability, sourceReference, moved)
-	if !errors.Is(err, forecast.ErrTargetRevisionChangeNotSupported) {
-		t.Fatalf("expected ErrTargetRevisionChangeNotSupported, got %v", err)
+	after, err := registry.Register(ctx, sourceCapability, sourceReference, moved)
+	if err != nil {
+		t.Fatalf("move to new coordinate: %v", err)
+	}
+	if after.Revision == first.Revision {
+		t.Fatalf("expected the move to open a different revision, got the same one %d", after.Revision)
+	}
+	if after.Point != moved || !after.Active() {
+		t.Fatalf("expected the moved reference to be active at the new point, got %+v", after)
 	}
 
-	after, err := registry.Register(ctx, sourceCapability, sourceReference, original)
-	if err != nil {
-		t.Fatalf("re-register at the original coordinate: %v", err)
+	var historyCount int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM forecast_target_references WHERE source_capability = $1 AND source_reference = $2`, sourceCapability, sourceReference).Scan(&historyCount); err != nil {
+		t.Fatalf("count history rows: %v", err)
 	}
-	if after.Revision != first.Revision || after.ValidFrom != first.ValidFrom {
-		t.Fatalf("expected the rejected coordinate change to leave the original association untouched, got %+v", after)
+	if historyCount != 2 {
+		t.Fatalf("expected exactly two history rows for the moved reference, got %d", historyCount)
+	}
+
+	var priorRevisionID int64
+	var priorValidFrom, priorValidUntil time.Time
+	if err := pool.QueryRow(ctx, `
+		SELECT target_revision_id, valid_from, valid_until
+		FROM forecast_target_references
+		WHERE source_capability = $1 AND source_reference = $2 AND valid_until IS NOT NULL`,
+		sourceCapability, sourceReference,
+	).Scan(&priorRevisionID, &priorValidFrom, &priorValidUntil); err != nil {
+		t.Fatalf("read the closed prior association: %v", err)
+	}
+	if priorRevisionID != int64(first.Revision) || !priorValidFrom.Equal(first.ValidFrom) {
+		t.Fatalf("expected the prior association to be closed at revision %d/valid_from %v unchanged, got revision %d/valid_from %v",
+			first.Revision, first.ValidFrom, priorRevisionID, priorValidFrom)
+	}
+}
+
+func TestForecastTargetSharingSurvivesOneReferenceMovingAway(t *testing.T) {
+	registry, pool := forecastTargetRegistry(t)
+	ctx := context.Background()
+	sharedLat, sharedLon := uniqueCoordinate(t)
+	t.Cleanup(func() { deleteForecastTargetRevisionAtPoint(t, pool, sharedLat, sharedLon) })
+	sharedPoint := forecast.Point{Latitude: sharedLat, Longitude: sharedLon}
+
+	stayingCapability, stayingReference := "route-catalog", uniqueSourceReference(t)
+	movingCapability, movingReference := "location-experience", uniqueSourceReference(t)
+
+	staying, err := registry.Register(ctx, stayingCapability, stayingReference, sharedPoint)
+	if err != nil {
+		t.Fatalf("register staying reference: %v", err)
+	}
+	moving, err := registry.Register(ctx, movingCapability, movingReference, sharedPoint)
+	if err != nil {
+		t.Fatalf("register moving reference: %v", err)
+	}
+	if staying.Revision != moving.Revision {
+		t.Fatalf("expected both references to share a revision, got %d and %d", staying.Revision, moving.Revision)
+	}
+
+	newLat, newLon := uniqueCoordinate(t)
+	t.Cleanup(func() { deleteForecastTargetRevisionAtPoint(t, pool, newLat, newLon) })
+	newPoint := forecast.Point{Latitude: newLat, Longitude: newLon}
+	moved, err := registry.Register(ctx, movingCapability, movingReference, newPoint)
+	if err != nil {
+		t.Fatalf("move one reference away: %v", err)
+	}
+	if moved.Revision == staying.Revision {
+		t.Fatalf("expected the mover to leave the shared revision, got the same one %d", moved.Revision)
+	}
+
+	active, err := registry.List(ctx, false)
+	if err != nil {
+		t.Fatalf("list active: %v", err)
+	}
+	stayingNow := findReference(t, active, stayingCapability, stayingReference)
+	if !stayingNow.Active() || stayingNow.Revision != staying.Revision || stayingNow.Point != sharedPoint {
+		t.Fatalf("expected the staying reference to remain active on the shared revision, got %+v", stayingNow)
 	}
 }
 
@@ -245,5 +310,244 @@ func TestForecastTargetRegisterRejectsInvalidInput(t *testing.T) {
 	var validationErr forecast.TargetValidationError
 	if !errors.As(err, &validationErr) {
 		t.Fatalf("expected a TargetValidationError, got %v", err)
+	}
+}
+
+func TestForecastTargetLifecycleDeactivateClosesActiveAssociation(t *testing.T) {
+	registry, pool := forecastTargetRegistry(t)
+	ctx := context.Background()
+	lat, lon := uniqueCoordinate(t)
+	t.Cleanup(func() { deleteForecastTargetRevisionAtPoint(t, pool, lat, lon) })
+	sourceCapability := "route-catalog"
+	sourceReference := uniqueSourceReference(t)
+	point := forecast.Point{Latitude: lat, Longitude: lon}
+
+	registered, err := registry.Register(ctx, sourceCapability, sourceReference, point)
+	if err != nil {
+		t.Fatalf("register: %v", err)
+	}
+
+	deactivated, err := registry.Deactivate(ctx, sourceCapability, sourceReference)
+	if err != nil {
+		t.Fatalf("deactivate: %v", err)
+	}
+	if deactivated.Active() {
+		t.Fatalf("expected the deactivated reference to be inactive, got %+v", deactivated)
+	}
+	if deactivated.Revision != registered.Revision || deactivated.ValidFrom != registered.ValidFrom || deactivated.Point != point {
+		t.Fatalf("expected deactivate to leave the association's identity unchanged, got %+v", deactivated)
+	}
+
+	active, err := registry.List(ctx, false)
+	if err != nil {
+		t.Fatalf("list active: %v", err)
+	}
+	if containsReference(active, sourceCapability, sourceReference) {
+		t.Fatalf("expected the deactivated reference to be excluded from List(false), got %+v", active)
+	}
+}
+
+func TestForecastTargetLifecycleDeactivateIsIdempotent(t *testing.T) {
+	registry, pool := forecastTargetRegistry(t)
+	ctx := context.Background()
+	lat, lon := uniqueCoordinate(t)
+	t.Cleanup(func() { deleteForecastTargetRevisionAtPoint(t, pool, lat, lon) })
+	sourceCapability := "route-catalog"
+	sourceReference := uniqueSourceReference(t)
+	point := forecast.Point{Latitude: lat, Longitude: lon}
+
+	if _, err := registry.Register(ctx, sourceCapability, sourceReference, point); err != nil {
+		t.Fatalf("register: %v", err)
+	}
+	first, err := registry.Deactivate(ctx, sourceCapability, sourceReference)
+	if err != nil {
+		t.Fatalf("deactivate first: %v", err)
+	}
+	second, err := registry.Deactivate(ctx, sourceCapability, sourceReference)
+	if err != nil {
+		t.Fatalf("deactivate repeat: %v", err)
+	}
+	if second.Active() || second.Revision != first.Revision || second.ValidFrom != first.ValidFrom || !second.ValidUntil.Equal(*first.ValidUntil) {
+		t.Fatalf("expected the repeated deactivate to return the same closed state, got first=%+v second=%+v", first, second)
+	}
+
+	var count int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM forecast_target_references WHERE source_capability = $1 AND source_reference = $2`, sourceCapability, sourceReference).Scan(&count); err != nil {
+		t.Fatalf("count reference rows: %v", err)
+	}
+	if count != 1 {
+		t.Fatalf("expected exactly one reference row after repeating deactivate, got %d", count)
+	}
+}
+
+func TestForecastTargetLifecycleDeactivateUnknownReferenceFails(t *testing.T) {
+	registry, _ := forecastTargetRegistry(t)
+	ctx := context.Background()
+
+	_, err := registry.Deactivate(ctx, "route-catalog", uniqueSourceReference(t))
+	if !errors.Is(err, forecast.ErrTargetReferenceNotFound) {
+		t.Fatalf("expected ErrTargetReferenceNotFound, got %v", err)
+	}
+}
+
+func TestForecastTargetLifecycleReactivateResumesLastCoordinate(t *testing.T) {
+	registry, pool := forecastTargetRegistry(t)
+	ctx := context.Background()
+	lat, lon := uniqueCoordinate(t)
+	t.Cleanup(func() { deleteForecastTargetRevisionAtPoint(t, pool, lat, lon) })
+	sourceCapability := "route-catalog"
+	sourceReference := uniqueSourceReference(t)
+	point := forecast.Point{Latitude: lat, Longitude: lon}
+
+	original, err := registry.Register(ctx, sourceCapability, sourceReference, point)
+	if err != nil {
+		t.Fatalf("register: %v", err)
+	}
+	if _, err := registry.Deactivate(ctx, sourceCapability, sourceReference); err != nil {
+		t.Fatalf("deactivate: %v", err)
+	}
+
+	reactivated, err := registry.Reactivate(ctx, sourceCapability, sourceReference)
+	if err != nil {
+		t.Fatalf("reactivate: %v", err)
+	}
+	if !reactivated.Active() {
+		t.Fatalf("expected the reactivated reference to be active, got %+v", reactivated)
+	}
+	if reactivated.Revision != original.Revision || reactivated.Point != point {
+		t.Fatalf("expected reactivate to resume the original revision/point, got %+v", reactivated)
+	}
+	if !reactivated.ValidFrom.After(original.ValidFrom) {
+		t.Fatalf("expected reactivate to open a new row starting after the original, got %+v", reactivated)
+	}
+
+	var count int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM forecast_target_references WHERE source_capability = $1 AND source_reference = $2`, sourceCapability, sourceReference).Scan(&count); err != nil {
+		t.Fatalf("count reference rows: %v", err)
+	}
+	if count != 2 {
+		t.Fatalf("expected two history rows (original closed, reactivated open), got %d", count)
+	}
+}
+
+func TestForecastTargetLifecycleReactivateIsIdempotent(t *testing.T) {
+	registry, pool := forecastTargetRegistry(t)
+	ctx := context.Background()
+	lat, lon := uniqueCoordinate(t)
+	t.Cleanup(func() { deleteForecastTargetRevisionAtPoint(t, pool, lat, lon) })
+	sourceCapability := "route-catalog"
+	sourceReference := uniqueSourceReference(t)
+	point := forecast.Point{Latitude: lat, Longitude: lon}
+
+	first, err := registry.Register(ctx, sourceCapability, sourceReference, point)
+	if err != nil {
+		t.Fatalf("register: %v", err)
+	}
+
+	second, err := registry.Reactivate(ctx, sourceCapability, sourceReference)
+	if err != nil {
+		t.Fatalf("reactivate an already-active reference: %v", err)
+	}
+	if second.Revision != first.Revision || second.ValidFrom != first.ValidFrom || !second.Active() {
+		t.Fatalf("expected reactivating an active reference to be a no-op, got first=%+v second=%+v", first, second)
+	}
+
+	var count int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM forecast_target_references WHERE source_capability = $1 AND source_reference = $2`, sourceCapability, sourceReference).Scan(&count); err != nil {
+		t.Fatalf("count reference rows: %v", err)
+	}
+	if count != 1 {
+		t.Fatalf("expected exactly one reference row after a no-op reactivate, got %d", count)
+	}
+}
+
+func TestForecastTargetLifecycleReactivateUnknownReferenceFails(t *testing.T) {
+	registry, _ := forecastTargetRegistry(t)
+	ctx := context.Background()
+
+	_, err := registry.Reactivate(ctx, "route-catalog", uniqueSourceReference(t))
+	if !errors.Is(err, forecast.ErrTargetReferenceNotFound) {
+		t.Fatalf("expected ErrTargetReferenceNotFound, got %v", err)
+	}
+}
+
+func TestForecastTargetConcurrencyRepeatedDeactivateDoesNotCorruptState(t *testing.T) {
+	registry, pool := forecastTargetRegistry(t)
+	ctx := context.Background()
+	lat, lon := uniqueCoordinate(t)
+	t.Cleanup(func() { deleteForecastTargetRevisionAtPoint(t, pool, lat, lon) })
+	sourceCapability := "route-catalog"
+	sourceReference := uniqueSourceReference(t)
+	point := forecast.Point{Latitude: lat, Longitude: lon}
+
+	if _, err := registry.Register(ctx, sourceCapability, sourceReference, point); err != nil {
+		t.Fatalf("register: %v", err)
+	}
+
+	const attempts = 8
+	var wg sync.WaitGroup
+	errs := make([]error, attempts)
+	for i := 0; i < attempts; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			_, errs[i] = registry.Deactivate(ctx, sourceCapability, sourceReference)
+		}(i)
+	}
+	wg.Wait()
+	for i, err := range errs {
+		if err != nil {
+			t.Fatalf("concurrent deactivate %d failed: %v", i, err)
+		}
+	}
+
+	var count int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM forecast_target_references WHERE source_capability = $1 AND source_reference = $2 AND valid_until IS NULL`, sourceCapability, sourceReference).Scan(&count); err != nil {
+		t.Fatalf("count open rows: %v", err)
+	}
+	if count != 0 {
+		t.Fatalf("expected no open association after concurrent deactivate, got %d", count)
+	}
+}
+
+func TestForecastTargetConcurrencyRepeatedReactivateOpensExactlyOneAssociation(t *testing.T) {
+	registry, pool := forecastTargetRegistry(t)
+	ctx := context.Background()
+	lat, lon := uniqueCoordinate(t)
+	t.Cleanup(func() { deleteForecastTargetRevisionAtPoint(t, pool, lat, lon) })
+	sourceCapability := "route-catalog"
+	sourceReference := uniqueSourceReference(t)
+	point := forecast.Point{Latitude: lat, Longitude: lon}
+
+	if _, err := registry.Register(ctx, sourceCapability, sourceReference, point); err != nil {
+		t.Fatalf("register: %v", err)
+	}
+	if _, err := registry.Deactivate(ctx, sourceCapability, sourceReference); err != nil {
+		t.Fatalf("deactivate: %v", err)
+	}
+
+	const attempts = 8
+	var wg sync.WaitGroup
+	errs := make([]error, attempts)
+	for i := 0; i < attempts; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			_, errs[i] = registry.Reactivate(ctx, sourceCapability, sourceReference)
+		}(i)
+	}
+	wg.Wait()
+	for i, err := range errs {
+		if err != nil {
+			t.Fatalf("concurrent reactivate %d failed: %v", i, err)
+		}
+	}
+
+	var openCount int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM forecast_target_references WHERE source_capability = $1 AND source_reference = $2 AND valid_until IS NULL`, sourceCapability, sourceReference).Scan(&openCount); err != nil {
+		t.Fatalf("count open rows: %v", err)
+	}
+	if openCount != 1 {
+		t.Fatalf("expected exactly one open association after concurrent reactivate, got %d", openCount)
 	}
 }
