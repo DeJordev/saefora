@@ -141,6 +141,129 @@ func TestForecastIngestOneTarget(t *testing.T) {
 	}
 }
 
+// TestForecastIngestPartialPersistsAbsences proves FC-16's absence
+// persistence end to end: every explicit, known-cause gap in a partially
+// valid response round-trips beside the values/sky conditions that did
+// normalize, carries the response's own Model/Grid/ModelRun, and never
+// mixes across two distinct target revisions ingesting the identical
+// provider response.
+func TestForecastIngestPartialPersistsAbsences(t *testing.T) {
+	fixture, err := os.ReadFile("../../internal/forecast/meteosix/testdata/numeric-mixed.json")
+	if err != nil {
+		t.Fatalf("read mixed numeric fixture: %v", err)
+	}
+
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writer.Header().Set("Content-Type", "application/json")
+		_, _ = writer.Write(fixture)
+	}))
+	defer server.Close()
+
+	client, err := meteosix.NewClient(
+		server.URL+"/apiv5/getNumericForecastInfo",
+		server.URL+"/apiv5/getSolarInfo",
+		&http.Client{Transport: server.Client().Transport, Timeout: time.Second},
+		forecastconfig.APIKey(strings.Join([]string{"example", "meteosix", "key"}, "-")),
+	)
+	if err != nil {
+		t.Fatalf("construct MeteoSIX client: %v", err)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	pool, err := pgxpool.New(ctx, os.Getenv("DATABASE_URL"))
+	if err != nil {
+		t.Fatalf("configure database pool: %v", err)
+	}
+	t.Cleanup(pool.Close)
+
+	registry := forecastpostgres.NewTargetRegistry(pool)
+	rawStore := forecastpostgres.NewRawResponseStore(pool)
+	valueStore := forecastpostgres.NewValueStore(pool)
+	queries := generated.New(pool)
+	provider := meteosix.NewNumericProvider(client)
+	retrievedAt := time.Date(2040, 9, 20, 9, 0, 0, 0, time.UTC)
+	clock := func() time.Time { return retrievedAt }
+
+	registerTarget := func(reference string, point forecast.Point) forecast.TargetRevisionID {
+		target, err := registry.Register(ctx, "forecast-ingestion-test", reference, point)
+		if err != nil {
+			t.Fatalf("register target %s: %v", reference, err)
+		}
+		t.Cleanup(func() {
+			cleanupCtx := context.Background()
+			_, _ = pool.Exec(cleanupCtx, `DELETE FROM forecast_values WHERE target_revision_id = $1`, int64(target.Revision))
+			_, _ = pool.Exec(cleanupCtx, `DELETE FROM forecast_sky_conditions WHERE target_revision_id = $1`, int64(target.Revision))
+			_, _ = pool.Exec(cleanupCtx, `DELETE FROM forecast_value_absences WHERE target_revision_id = $1`, int64(target.Revision))
+			_, _ = pool.Exec(cleanupCtx, `DELETE FROM forecast_target_references WHERE source_capability = $1 AND source_reference = $2`, "forecast-ingestion-test", reference)
+			_, _ = pool.Exec(cleanupCtx, `DELETE FROM forecast_target_revisions WHERE id = $1`, int64(target.Revision))
+		})
+		return target.Revision
+	}
+
+	firstRevision := registerTarget("ingest-partial-first", forecast.Point{Longitude: -8.63, Latitude: 43.33})
+	secondRevision := registerTarget("ingest-partial-second", forecast.Point{Longitude: -8.64, Latitude: 43.34})
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM forecast_raw_responses WHERE retrieved_at = $1`, retrievedAt)
+	})
+
+	firstTarget := forecast.TargetReference{Revision: firstRevision, Point: forecast.Point{Longitude: -8.63, Latitude: 43.33}}
+	firstResult, err := forecast.IngestTarget(ctx, firstTarget, provider, rawStore, valueStore, clock)
+	if err != nil {
+		t.Fatalf("ingest first target: %v", err)
+	}
+	if firstResult.Absences != 4 {
+		t.Fatalf("expected 4 stored absences (temperature@01:00, wind@00:00, precipitation_amount, snow_level), got %d", firstResult.Absences)
+	}
+	if firstResult.NumericValues == 0 {
+		t.Fatalf("expected the valid sibling values to still be stored, got 0")
+	}
+
+	secondTarget := forecast.TargetReference{Revision: secondRevision, Point: forecast.Point{Longitude: -8.64, Latitude: 43.34}}
+	if _, err := forecast.IngestTarget(ctx, secondTarget, provider, rawStore, valueStore, clock); err != nil {
+		t.Fatalf("ingest second target: %v", err)
+	}
+
+	firstAbsences, err := queries.ListForecastValueAbsencesForTargetRevision(ctx, int64(firstRevision))
+	if err != nil {
+		t.Fatalf("list first target's absences: %v", err)
+	}
+	if len(firstAbsences) != 4 {
+		t.Fatalf("expected exactly 4 archived absences for the first target, got %d", len(firstAbsences))
+	}
+	seenCauses := map[string]bool{}
+	for _, absence := range firstAbsences {
+		if absence.Model != "WRF" || absence.Grid != "1km" {
+			t.Fatalf("expected every absence to carry the response's WRF/1km identity, got %+v", absence)
+		}
+		if !absence.ModelRun.Time.Equal(time.Date(2026, 9, 20, 0, 0, 0, 0, time.UTC)) {
+			t.Fatalf("expected every absence to carry the confirmed model run, got %+v", absence)
+		}
+		seenCauses[absence.Cause] = true
+	}
+	if !seenCauses[string(forecast.CauseSourceAbsent)] || !seenCauses[string(forecast.CauseNormalizationRejected)] {
+		t.Fatalf("expected both source_absent and normalization_rejected causes, got %+v", firstAbsences)
+	}
+
+	secondAbsences, err := queries.ListForecastValueAbsencesForTargetRevision(ctx, int64(secondRevision))
+	if err != nil {
+		t.Fatalf("list second target's absences: %v", err)
+	}
+	if len(secondAbsences) != 4 {
+		t.Fatalf("expected the second target's identical response to archive its own 4 absences, got %d", len(secondAbsences))
+	}
+	for _, absence := range firstAbsences {
+		if absence.TargetRevisionID != int64(firstRevision) {
+			t.Fatalf("expected the first target's absence to stay scoped to its own revision, got %+v", absence)
+		}
+	}
+	for _, absence := range secondAbsences {
+		if absence.TargetRevisionID != int64(secondRevision) {
+			t.Fatalf("expected the second target's absence to stay scoped to its own revision, got %+v", absence)
+		}
+	}
+}
+
 // TestForecastIngestCorrectionCountsChangedValue proves ADR 0036's "latest
 // value wins" correction count: a second sync that changes an
 // already-archived value at the same series identity reports exactly one
@@ -185,7 +308,7 @@ func TestForecastIngestCorrectionCountsChangedValue(t *testing.T) {
 	if err != nil {
 		t.Fatalf("configure database pool: %v", err)
 	}
-	defer pool.Close()
+	t.Cleanup(pool.Close)
 	modelRun := time.Date(2026, 9, 20, 0, 0, 0, 0, time.UTC)
 	retrievedAt := time.Date(2040, 9, 20, 8, 0, 0, 0, time.UTC)
 	if _, err := pool.Exec(ctx, `DELETE FROM forecast_raw_responses WHERE model_run = $1 AND retrieved_at = $2`, modelRun, retrievedAt); err != nil {

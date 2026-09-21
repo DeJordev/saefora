@@ -15,6 +15,7 @@ type NumericForecast struct {
 	RawResponse   []byte
 	Values        []NumericValue
 	SkyConditions []SkyCondition
+	Absences      []NumericAbsence
 }
 
 // NumericProvider fetches and normalizes one target's numeric forecast. The
@@ -41,4 +42,6 @@ type IngestTargetResult struct {
 	// (ADR 0036). It excludes first-time inserts and no-op identical
 	// replays.
 	Corrections int
+	// Absences counts explicit, known-cause gaps stored for this execution.
+	Absences int
 }

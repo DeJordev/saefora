@@ -62,3 +62,15 @@ type ForecastValue struct {
 	SourceField        string
 	SourceVersion      string
 }
+
+type ForecastValueAbsence struct {
+	ID               int64
+	TargetRevisionID int64
+	Model            string
+	Grid             string
+	ModelRun         pgtype.Timestamptz
+	ValidInstant     pgtype.Timestamptz
+	SourceField      string
+	Cause            string
+	Detail           string
+}

@@ -25,10 +25,11 @@ func ValidateTargetRevisionID(revision TargetRevisionID) error {
 }
 
 // ValueStore persists the longitudinal normalized forecast archive
-// (SPEC.md "Normalized archive"; ADR 0032, ADR 0036). Storing the same
-// target revision/run/model/grid/variable/unit/effective-point/valid-instant
-// with an identical value or code changes no row; a differing value or code
-// at the same key replaces it in place (latest value wins).
+// (SPEC.md "Normalized archive"/"Missing data"; ADR 0032, ADR 0036).
+// Storing the same target revision/run/model/grid/variable/unit/effective-
+// point/valid-instant with an identical value or code changes no row; a
+// differing value or code at the same key replaces it in place (latest
+// value/cause wins).
 type ValueStore interface {
 	// StoreValue persists value against revision. corrected is true only
 	// when a differing value already existed at the same series identity
@@ -39,6 +40,11 @@ type ValueStore interface {
 	// true only when a differing code already existed at the same series
 	// identity.
 	StoreSkyCondition(ctx context.Context, revision TargetRevisionID, condition SkyCondition) (corrected bool, err error)
+	// StoreAbsence persists one explicit, known-cause gap against revision.
+	// model, grid and modelRun describe the response the absence was
+	// observed in; modelRun is the zero time.Time when no sibling value or
+	// sky condition in that response confirmed a run instant.
+	StoreAbsence(ctx context.Context, revision TargetRevisionID, model, grid string, modelRun time.Time, absence NumericAbsence) error
 }
 
 // ValidateNumericValue rejects incomplete input, an out-of-range effective
@@ -99,6 +105,28 @@ func validateSeriesIdentity(model, grid string, modelRun, validInstant time.Time
 	}
 	if provenance.SourceVersion == "" {
 		return ArchiveValidationError{Reason: "provenance source version must not be blank"}
+	}
+	return nil
+}
+
+// ValidateNumericAbsence rejects an absence with an unrecognized cause, an
+// out-of-range requested point, or a blank SourceField for any cause other
+// than CauseTargetError (the only cause describing a whole requested point
+// rather than one source field), before any database I/O.
+func ValidateNumericAbsence(absence NumericAbsence) error {
+	switch absence.Cause {
+	case CauseSourceAbsent, CauseTargetError, CauseNormalizationRejected, CauseUnprocessed:
+	default:
+		return ArchiveValidationError{Reason: "absence cause is not recognized"}
+	}
+	if absence.SourceField == "" && absence.Cause != CauseTargetError {
+		return ArchiveValidationError{Reason: "source field must not be blank outside target_error"}
+	}
+	if !(absence.RequestedPoint.Latitude >= -90 && absence.RequestedPoint.Latitude <= 90) {
+		return ArchiveValidationError{Reason: "requested latitude must be between -90 and 90"}
+	}
+	if !(absence.RequestedPoint.Longitude >= -180 && absence.RequestedPoint.Longitude <= 180) {
+		return ArchiveValidationError{Reason: "requested longitude must be between -180 and 180"}
 	}
 	return nil
 }

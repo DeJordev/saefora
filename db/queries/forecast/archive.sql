@@ -66,3 +66,23 @@ SELECT id, target_revision_id, model, grid, model_run, valid_instant, code, effe
 FROM forecast_sky_conditions
 WHERE target_revision_id = sqlc.arg(target_revision_id)
 ORDER BY valid_instant;
+
+-- name: UpsertForecastValueAbsence :exec
+-- Inserts one explicit absence, or replaces its cause/detail in place when
+-- either changed at the same key (latest cause wins, mirroring the value
+-- upserts' idempotency; not counted as a correction, per FC-16's task
+-- contract).
+INSERT INTO forecast_value_absences (
+	target_revision_id, model, grid, model_run, valid_instant, source_field, cause, detail
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+ON CONFLICT (target_revision_id, model, grid, model_run, source_field, valid_instant)
+DO UPDATE SET cause = EXCLUDED.cause, detail = EXCLUDED.detail
+WHERE forecast_value_absences.cause IS DISTINCT FROM EXCLUDED.cause
+	OR forecast_value_absences.detail IS DISTINCT FROM EXCLUDED.detail;
+
+-- name: ListForecastValueAbsencesForTargetRevision :many
+-- This task's own round-trip primitive, not the FC-23/24 read contract.
+SELECT id, target_revision_id, model, grid, model_run, valid_instant, source_field, cause, detail
+FROM forecast_value_absences
+WHERE target_revision_id = sqlc.arg(target_revision_id)
+ORDER BY source_field, valid_instant;

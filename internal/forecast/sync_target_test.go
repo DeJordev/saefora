@@ -51,11 +51,20 @@ func (s *fakeRawResponseStore) DeleteOlderThan(_ context.Context, _ time.Time) (
 	return 0, nil
 }
 
+type storedAbsence struct {
+	model    string
+	grid     string
+	modelRun time.Time
+	absence  NumericAbsence
+}
+
 type fakeValueStore struct {
 	values         []NumericValue
 	sky            []SkyCondition
+	absences       []storedAbsence
 	valueErr       error
 	skyCondErr     error
+	absenceErr     error
 	correctedValue bool
 	correctedSky   bool
 }
@@ -74,6 +83,14 @@ func (s *fakeValueStore) StoreSkyCondition(_ context.Context, _ TargetRevisionID
 	}
 	s.sky = append(s.sky, condition)
 	return s.correctedSky, nil
+}
+
+func (s *fakeValueStore) StoreAbsence(_ context.Context, _ TargetRevisionID, model, grid string, modelRun time.Time, absence NumericAbsence) error {
+	if s.absenceErr != nil {
+		return s.absenceErr
+	}
+	s.absences = append(s.absences, storedAbsence{model: model, grid: grid, modelRun: modelRun, absence: absence})
+	return nil
 }
 
 func TestIngestTargetStoresRawAndNormalizedValues(t *testing.T) {
@@ -216,6 +233,95 @@ func TestIngestTargetPropagatesCancellationToProvider(t *testing.T) {
 	_, err := IngestTarget(ctx, TargetReference{Revision: 7, Point: Point{Longitude: -8.5, Latitude: 43.2}}, provider, &fakeRawResponseStore{}, &fakeValueStore{}, fixedClock())
 	if !errors.Is(err, providerErr) {
 		t.Fatalf("expected cancellation, got %v", err)
+	}
+}
+
+func TestReconcilePartialStoresEveryAbsenceCause(t *testing.T) {
+	requested := Point{Longitude: -8.5, Latitude: 43.2}
+	response := validNumericForecast()
+	response.Absences = []NumericAbsence{
+		{Cause: CauseSourceAbsent, SourceField: "wind", RequestedPoint: requested, ValidInstant: response.ModelRun.Add(2 * time.Hour)},
+		{Cause: CauseNormalizationRejected, SourceField: "cloud_area_fraction", RequestedPoint: requested, ValidInstant: response.ModelRun.Add(3 * time.Hour), Detail: "invalid_unit"},
+		{Cause: CauseUnprocessed, SourceField: "snow_level", RequestedPoint: requested, ValidInstant: response.ModelRun.Add(4 * time.Hour)},
+	}
+	valueStore := &fakeValueStore{}
+
+	result, err := IngestTarget(context.Background(), TargetReference{Revision: 7, Point: requested}, &fakeNumericProvider{response: response}, &fakeRawResponseStore{}, valueStore, fixedClock())
+	if err != nil {
+		t.Fatalf("ingest target: %v", err)
+	}
+	if result.Absences != 3 {
+		t.Fatalf("expected 3 stored absences, got %d", result.Absences)
+	}
+	if len(valueStore.absences) != 3 {
+		t.Fatalf("expected 3 recorded absences, got %d", len(valueStore.absences))
+	}
+	seenCauses := map[AbsenceCause]bool{}
+	for _, stored := range valueStore.absences {
+		if stored.model != response.Model || stored.grid != response.Grid || !stored.modelRun.Equal(response.ModelRun) {
+			t.Fatalf("expected absence to carry the response's run identity, got %+v", stored)
+		}
+		seenCauses[stored.absence.Cause] = true
+	}
+	for _, cause := range []AbsenceCause{CauseSourceAbsent, CauseNormalizationRejected, CauseUnprocessed} {
+		if !seenCauses[cause] {
+			t.Fatalf("expected cause %q to be stored, got %+v", cause, valueStore.absences)
+		}
+	}
+	if len(valueStore.values) != 1 {
+		t.Fatalf("expected the valid sibling value to still be stored, got %d", len(valueStore.values))
+	}
+}
+
+func TestReconcilePartialAcceptsAWhollyAbsentResponse(t *testing.T) {
+	requested := Point{Longitude: -8.5, Latitude: 43.2}
+	response := NumericForecast{
+		Model:       "WRF",
+		Grid:        "1km",
+		RawResponse: []byte(`{"type":"FeatureCollection"}`),
+		Absences:    []NumericAbsence{{Cause: CauseTargetError, RequestedPoint: requested, Detail: "TARGET_ERROR"}},
+	}
+	valueStore := &fakeValueStore{}
+
+	result, err := IngestTarget(context.Background(), TargetReference{Revision: 7, Point: requested}, &fakeNumericProvider{response: response}, &fakeRawResponseStore{}, valueStore, fixedClock())
+	if err != nil {
+		t.Fatalf("expected a wholly-absent response to succeed, got %v", err)
+	}
+	if result.Absences != 1 || result.NumericValues != 0 || result.SkyConditions != 0 {
+		t.Fatalf("unexpected result: %+v", result)
+	}
+	if len(valueStore.absences) != 1 || !valueStore.absences[0].modelRun.IsZero() {
+		t.Fatalf("expected one absence with a zero (unknown) model run, got %+v", valueStore.absences)
+	}
+}
+
+func TestReconcilePartialRejectsAbsenceWithWrongRequestedPoint(t *testing.T) {
+	response := validNumericForecast()
+	response.Absences = []NumericAbsence{{
+		Cause:          CauseSourceAbsent,
+		SourceField:    "wind",
+		RequestedPoint: Point{Longitude: -9.9, Latitude: 40.1},
+		ValidInstant:   response.ModelRun.Add(time.Hour),
+	}}
+
+	_, err := IngestTarget(context.Background(), TargetReference{Revision: 7, Point: Point{Longitude: -8.5, Latitude: 43.2}}, &fakeNumericProvider{response: response}, &fakeRawResponseStore{}, &fakeValueStore{}, fixedClock())
+	if err == nil {
+		t.Fatal("expected an inconsistent absence requested point to be rejected")
+	}
+}
+
+func TestReconcilePartialStopsAfterAbsenceStoreFailure(t *testing.T) {
+	storeErr := errors.New("absence store failed")
+	response := validNumericForecast()
+	response.Absences = []NumericAbsence{{Cause: CauseSourceAbsent, SourceField: "wind", RequestedPoint: response.Values[0].RequestedPoint, ValidInstant: response.ModelRun.Add(time.Hour)}}
+	valueStore := &fakeValueStore{absenceErr: storeErr}
+
+	_, err := IngestTarget(context.Background(), TargetReference{Revision: 7, Point: Point{Longitude: -8.5, Latitude: 43.2}}, &fakeNumericProvider{response: response}, &fakeRawResponseStore{}, valueStore, fixedClock())
+	if !errors.Is(err, storeErr) {
+		t.Fatalf("expected absence store error, got %v", err)
+	}
+	if len(valueStore.values) != 1 {
+		t.Fatalf("expected the numeric value to be stored before the absence failure, got %d", len(valueStore.values))
 	}
 }
 

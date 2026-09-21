@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/DeJordev/saefora/internal/forecast"
 	"github.com/DeJordev/saefora/internal/forecast/postgres/generated"
@@ -76,4 +77,34 @@ func (s *ValueStore) StoreSkyCondition(ctx context.Context, revision forecast.Ta
 		return false, fmt.Errorf("upsert forecast sky condition: %w", err)
 	}
 	return row.Existed && row.Touched, nil
+}
+
+// StoreAbsence implements forecast.ValueStore.
+func (s *ValueStore) StoreAbsence(ctx context.Context, revision forecast.TargetRevisionID, model, grid string, modelRun time.Time, absence forecast.NumericAbsence) error {
+	if err := forecast.ValidateTargetRevisionID(revision); err != nil {
+		return err
+	}
+	if model == "" {
+		return forecast.ArchiveValidationError{Reason: "model must not be blank"}
+	}
+	if grid == "" {
+		return forecast.ArchiveValidationError{Reason: "grid must not be blank"}
+	}
+	if err := forecast.ValidateNumericAbsence(absence); err != nil {
+		return err
+	}
+
+	if err := s.queries.UpsertForecastValueAbsence(ctx, generated.UpsertForecastValueAbsenceParams{
+		TargetRevisionID: int64(revision),
+		Model:            model,
+		Grid:             grid,
+		ModelRun:         toTimestamptz(modelRun),
+		ValidInstant:     toTimestamptz(absence.ValidInstant),
+		SourceField:      absence.SourceField,
+		Cause:            string(absence.Cause),
+		Detail:           absence.Detail,
+	}); err != nil {
+		return fmt.Errorf("upsert forecast value absence: %w", err)
+	}
+	return nil
 }

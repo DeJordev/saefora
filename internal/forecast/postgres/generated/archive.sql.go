@@ -51,6 +51,44 @@ func (q *Queries) ListForecastSkyConditionsForTargetRevision(ctx context.Context
 	return items, nil
 }
 
+const listForecastValueAbsencesForTargetRevision = `-- name: ListForecastValueAbsencesForTargetRevision :many
+SELECT id, target_revision_id, model, grid, model_run, valid_instant, source_field, cause, detail
+FROM forecast_value_absences
+WHERE target_revision_id = $1
+ORDER BY source_field, valid_instant
+`
+
+// This task's own round-trip primitive, not the FC-23/24 read contract.
+func (q *Queries) ListForecastValueAbsencesForTargetRevision(ctx context.Context, targetRevisionID int64) ([]ForecastValueAbsence, error) {
+	rows, err := q.db.Query(ctx, listForecastValueAbsencesForTargetRevision, targetRevisionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ForecastValueAbsence
+	for rows.Next() {
+		var i ForecastValueAbsence
+		if err := rows.Scan(
+			&i.ID,
+			&i.TargetRevisionID,
+			&i.Model,
+			&i.Grid,
+			&i.ModelRun,
+			&i.ValidInstant,
+			&i.SourceField,
+			&i.Cause,
+			&i.Detail,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listForecastValuesForTargetRevision = `-- name: ListForecastValuesForTargetRevision :many
 SELECT id, target_revision_id, model, grid, model_run, valid_instant, variable, unit, value, effective_latitude, effective_longitude, source_field, source_version
 FROM forecast_values
@@ -224,4 +262,43 @@ func (q *Queries) UpsertForecastValue(ctx context.Context, arg UpsertForecastVal
 	var i UpsertForecastValueRow
 	err := row.Scan(&i.Existed, &i.Touched)
 	return i, err
+}
+
+const upsertForecastValueAbsence = `-- name: UpsertForecastValueAbsence :exec
+INSERT INTO forecast_value_absences (
+	target_revision_id, model, grid, model_run, valid_instant, source_field, cause, detail
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+ON CONFLICT (target_revision_id, model, grid, model_run, source_field, valid_instant)
+DO UPDATE SET cause = EXCLUDED.cause, detail = EXCLUDED.detail
+WHERE forecast_value_absences.cause IS DISTINCT FROM EXCLUDED.cause
+	OR forecast_value_absences.detail IS DISTINCT FROM EXCLUDED.detail
+`
+
+type UpsertForecastValueAbsenceParams struct {
+	TargetRevisionID int64
+	Model            string
+	Grid             string
+	ModelRun         pgtype.Timestamptz
+	ValidInstant     pgtype.Timestamptz
+	SourceField      string
+	Cause            string
+	Detail           string
+}
+
+// Inserts one explicit absence, or replaces its cause/detail in place when
+// either changed at the same key (latest cause wins, mirroring the value
+// upserts' idempotency; not counted as a correction, per FC-16's task
+// contract).
+func (q *Queries) UpsertForecastValueAbsence(ctx context.Context, arg UpsertForecastValueAbsenceParams) error {
+	_, err := q.db.Exec(ctx, upsertForecastValueAbsence,
+		arg.TargetRevisionID,
+		arg.Model,
+		arg.Grid,
+		arg.ModelRun,
+		arg.ValidInstant,
+		arg.SourceField,
+		arg.Cause,
+		arg.Detail,
+	)
+	return err
 }

@@ -46,17 +46,19 @@ type RawResponseStore interface {
 	DeleteOlderThan(ctx context.Context, cutoff time.Time) (int64, error)
 }
 
-// ValidateRawResponseArtifact rejects blank Model/Grid, a zero ModelRun or
-// RetrievedAt, and an empty Response before any query.
+// ValidateRawResponseArtifact rejects blank Model/Grid, a zero RetrievedAt,
+// and an empty Response before any query. ModelRun may be the zero
+// time.Time: a whole-point target_error (FC-16) leaves no value or sky
+// condition to confirm a run instant from, mirroring the same "zero means
+// not attributable" convention forecast.NumericAbsence already documents
+// for its own ValidInstant. The raw exception body is still worth archiving
+// diagnostically even when no run was ever confirmed for it.
 func ValidateRawResponseArtifact(artifact RawResponseArtifact) error {
 	if artifact.Model == "" {
 		return RawResponseValidationError{Reason: "model must not be blank"}
 	}
 	if artifact.Grid == "" {
 		return RawResponseValidationError{Reason: "grid must not be blank"}
-	}
-	if artifact.ModelRun.IsZero() {
-		return RawResponseValidationError{Reason: "model run must not be zero"}
 	}
 	if artifact.RetrievedAt.IsZero() {
 		return RawResponseValidationError{Reason: "retrieved at must not be zero"}

@@ -24,11 +24,21 @@ func TestValidateRawResponseArtifactAcceptsValidInput(t *testing.T) {
 	}
 }
 
+// TestValidateRawResponseArtifactAcceptsZeroModelRun proves the FC-16
+// relaxation: a whole-point target_error response, which never confirms a
+// run instant, may still be archived diagnostically.
+func TestValidateRawResponseArtifactAcceptsZeroModelRun(t *testing.T) {
+	artifact := validRawResponseArtifact()
+	artifact.ModelRun = time.Time{}
+	if err := forecast.ValidateRawResponseArtifact(artifact); err != nil {
+		t.Fatalf("expected a zero model run to be accepted, got %v", err)
+	}
+}
+
 func TestValidateRawResponseArtifactRejectsInvalidInput(t *testing.T) {
 	tests := map[string]func(*forecast.RawResponseArtifact){
 		"blank model":          func(a *forecast.RawResponseArtifact) { a.Model = "" },
 		"blank grid":           func(a *forecast.RawResponseArtifact) { a.Grid = "" },
-		"zero model run":       func(a *forecast.RawResponseArtifact) { a.ModelRun = time.Time{} },
 		"zero retrieved at":    func(a *forecast.RawResponseArtifact) { a.RetrievedAt = time.Time{} },
 		"nil response":         func(a *forecast.RawResponseArtifact) { a.Response = nil },
 		"zero-length response": func(a *forecast.RawResponseArtifact) { a.Response = []byte{} },

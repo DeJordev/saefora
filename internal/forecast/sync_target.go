@@ -80,6 +80,14 @@ func IngestTarget(
 			corrections++
 		}
 	}
+	for _, absence := range response.Absences {
+		if err := ctx.Err(); err != nil {
+			return IngestTargetResult{}, fmt.Errorf("ingest forecast target: store absences: %w", err)
+		}
+		if err := valueStore.StoreAbsence(ctx, target.Revision, response.Model, response.Grid, response.ModelRun, absence); err != nil {
+			return IngestTargetResult{}, fmt.Errorf("ingest forecast target: store absence: %w", err)
+		}
+	}
 
 	return IngestTargetResult{
 		TargetRevision: target.Revision,
@@ -88,18 +96,28 @@ func IngestTarget(
 		NumericValues:  len(response.Values),
 		SkyConditions:  len(response.SkyConditions),
 		Corrections:    corrections,
+		Absences:       len(response.Absences),
 	}, nil
 }
 
+// validateNumericForecast checks response before any storage effect. A
+// response is valid whenever it carries at least one value, sky condition or
+// absence (SPEC.md "Missing data"): a whole-point target_error, which
+// produces only an absence, is a legitimate outcome, not a use-case failure.
+// response.ModelRun is the zero time.Time exactly when no value or sky
+// condition exists to have confirmed one.
 func validateNumericForecast(response NumericForecast, requestedPoint Point) error {
-	if response.Model == "" || response.Grid == "" || response.ModelRun.IsZero() {
+	if response.Model == "" || response.Grid == "" {
 		return fmt.Errorf("normalized response has incomplete run identity")
 	}
 	if len(response.RawResponse) == 0 {
 		return fmt.Errorf("normalized response has empty raw body")
 	}
-	if len(response.Values) == 0 && len(response.SkyConditions) == 0 {
+	if len(response.Values) == 0 && len(response.SkyConditions) == 0 && len(response.Absences) == 0 {
 		return fmt.Errorf("normalized response has no values")
+	}
+	if (len(response.Values) > 0 || len(response.SkyConditions) > 0) && response.ModelRun.IsZero() {
+		return fmt.Errorf("normalized response has incomplete run identity")
 	}
 	for _, value := range response.Values {
 		if value.Model != response.Model || value.Grid != response.Grid || !value.ModelRun.Equal(response.ModelRun) {
@@ -120,6 +138,14 @@ func validateNumericForecast(response NumericForecast, requestedPoint Point) err
 			return fmt.Errorf("sky condition has inconsistent requested point")
 		}
 		if err := ValidateSkyCondition(condition); err != nil {
+			return err
+		}
+	}
+	for _, absence := range response.Absences {
+		if absence.RequestedPoint != requestedPoint {
+			return fmt.Errorf("absence has inconsistent requested point")
+		}
+		if err := ValidateNumericAbsence(absence); err != nil {
 			return err
 		}
 	}

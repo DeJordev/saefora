@@ -21,10 +21,14 @@ func NewNumericProvider(client *Client) *NumericProvider {
 
 var _ forecast.NumericProvider = (*NumericProvider)(nil)
 
-// FetchNumeric requests all monitored WRF 1 km variables for one exact point,
-// normalizes the response and returns both the original bytes and canonical
-// values. Incomplete elements are rejected here until FC-16 adds persistence
-// for explicit absences.
+// FetchNumeric requests all monitored WRF 1 km variables for one exact
+// point, normalizes the response and returns the original bytes, canonical
+// values and any explicit absence (FC-16). Model and Grid are always the
+// fixed WRF/1 km request constants — true of the request regardless of what
+// the source returned — so a response that is entirely absent (e.g. one
+// target_error) still carries a valid Model/Grid. Only ModelRun is
+// data-dependent: it is the zero time.Time when no value or sky condition
+// confirmed one.
 func (p *NumericProvider) FetchNumeric(ctx context.Context, point forecast.Point) (forecast.NumericForecast, error) {
 	if p == nil || p.client == nil {
 		return forecast.NumericForecast{}, fmt.Errorf("meteosix: numeric provider is not configured")
@@ -56,51 +60,50 @@ func (p *NumericProvider) FetchNumeric(ctx context.Context, point forecast.Point
 	if err != nil {
 		return forecast.NumericForecast{}, err
 	}
-	if len(absences) != 0 {
-		return forecast.NumericForecast{}, fmt.Errorf("meteosix: numeric response contains incomplete elements")
+	if len(values) == 0 && len(skyConditions) == 0 && len(absences) == 0 {
+		return forecast.NumericForecast{}, fmt.Errorf("meteosix: normalized response contains no values")
 	}
-	model, grid, modelRun, err := normalizedRunIdentity(values, skyConditions)
+	modelRun, err := normalizedModelRun(values, skyConditions)
 	if err != nil {
 		return forecast.NumericForecast{}, err
 	}
 
 	return forecast.NumericForecast{
-		Model:         model,
-		Grid:          grid,
+		Model:         wrfModel,
+		Grid:          wrf1KmGrid,
 		ModelRun:      modelRun,
 		RawResponse:   batch.RawResponse,
 		Values:        values,
 		SkyConditions: skyConditions,
+		Absences:      absences,
 	}, nil
 }
 
-func normalizedRunIdentity(values []forecast.NumericValue, skyConditions []forecast.SkyCondition) (string, string, time.Time, error) {
-	if len(values) == 0 && len(skyConditions) == 0 {
-		return "", "", time.Time{}, fmt.Errorf("meteosix: normalized response contains no values")
-	}
-
-	var model, grid string
+// normalizedModelRun proves every successful value/sky condition agrees on
+// one ModelRun and returns it, or the zero time.Time when none exist (a
+// response that is entirely absences never confirms a run instant).
+func normalizedModelRun(values []forecast.NumericValue, skyConditions []forecast.SkyCondition) (time.Time, error) {
 	var modelRun time.Time
-	set := func(candidateModel, candidateGrid string, candidateRun time.Time) error {
-		if model == "" {
-			model, grid, modelRun = candidateModel, candidateGrid, candidateRun
+	set := func(candidateRun time.Time) error {
+		if modelRun.IsZero() {
+			modelRun = candidateRun
 			return nil
 		}
-		if model != candidateModel || grid != candidateGrid || !modelRun.Equal(candidateRun) {
+		if !modelRun.Equal(candidateRun) {
 			return fmt.Errorf("meteosix: normalized response has inconsistent run identity")
 		}
 		return nil
 	}
 
 	for _, value := range values {
-		if err := set(value.Model, value.Grid, value.ModelRun); err != nil {
-			return "", "", time.Time{}, err
+		if err := set(value.ModelRun); err != nil {
+			return time.Time{}, err
 		}
 	}
 	for _, condition := range skyConditions {
-		if err := set(condition.Model, condition.Grid, condition.ModelRun); err != nil {
-			return "", "", time.Time{}, err
+		if err := set(condition.ModelRun); err != nil {
+			return time.Time{}, err
 		}
 	}
-	return model, grid, modelRun, nil
+	return modelRun, nil
 }

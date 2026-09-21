@@ -38,6 +38,69 @@ func validSkyCondition() forecast.SkyCondition {
 	}
 }
 
+func validNumericAbsence() forecast.NumericAbsence {
+	return forecast.NumericAbsence{
+		Cause:          forecast.CauseSourceAbsent,
+		SourceField:    "temperature",
+		RequestedPoint: forecast.Point{Latitude: 43.2, Longitude: -8.5},
+		ValidInstant:   time.Date(2026, 9, 21, 6, 0, 0, 0, time.UTC),
+	}
+}
+
+func TestValidateNumericAbsenceAcceptsEveryKnownCause(t *testing.T) {
+	for _, cause := range []forecast.AbsenceCause{
+		forecast.CauseSourceAbsent,
+		forecast.CauseNormalizationRejected,
+		forecast.CauseUnprocessed,
+	} {
+		t.Run(string(cause), func(t *testing.T) {
+			absence := validNumericAbsence()
+			absence.Cause = cause
+			if err := forecast.ValidateNumericAbsence(absence); err != nil {
+				t.Fatalf("expected cause %q to be accepted, got %v", cause, err)
+			}
+		})
+	}
+}
+
+func TestValidateNumericAbsenceAcceptsTargetErrorWithBlankSourceField(t *testing.T) {
+	absence := forecast.NumericAbsence{
+		Cause:          forecast.CauseTargetError,
+		RequestedPoint: forecast.Point{Latitude: 43.2, Longitude: -8.5},
+		Detail:         "TARGET_ERROR",
+	}
+	if err := forecast.ValidateNumericAbsence(absence); err != nil {
+		t.Fatalf("expected target_error with a blank source field to be accepted, got %v", err)
+	}
+}
+
+func TestValidateNumericAbsenceRejectsInvalidInput(t *testing.T) {
+	tests := map[string]func(*forecast.NumericAbsence){
+		"unrecognized cause":           func(a *forecast.NumericAbsence) { a.Cause = "not_a_real_cause" },
+		"blank source field":           func(a *forecast.NumericAbsence) { a.SourceField = "" },
+		"requested latitude too low":   func(a *forecast.NumericAbsence) { a.RequestedPoint.Latitude = -90.1 },
+		"requested latitude too high":  func(a *forecast.NumericAbsence) { a.RequestedPoint.Latitude = 90.1 },
+		"requested longitude too low":  func(a *forecast.NumericAbsence) { a.RequestedPoint.Longitude = -180.1 },
+		"requested longitude too high": func(a *forecast.NumericAbsence) { a.RequestedPoint.Longitude = 180.1 },
+	}
+
+	for name, mutate := range tests {
+		t.Run(name, func(t *testing.T) {
+			absence := validNumericAbsence()
+			mutate(&absence)
+
+			err := forecast.ValidateNumericAbsence(absence)
+			if err == nil {
+				t.Fatalf("expected %q to be rejected", name)
+			}
+			var validationErr forecast.ArchiveValidationError
+			if !errors.As(err, &validationErr) {
+				t.Fatalf("expected an ArchiveValidationError, got %T: %v", err, err)
+			}
+		})
+	}
+}
+
 func TestValidateNumericValueAcceptsValidInput(t *testing.T) {
 	if err := forecast.ValidateNumericValue(validNumericValue()); err != nil {
 		t.Fatalf("expected valid value to be accepted, got %v", err)
