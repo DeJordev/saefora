@@ -141,6 +141,30 @@ func TestForecastIngestOneTarget(t *testing.T) {
 	}
 }
 
+// newFixtureMeteosixClient builds a MeteoSIX client against server using the
+// same non-secret placeholder credential every fixture-backed test in this
+// file uses.
+func newFixtureMeteosixClient(t *testing.T, server *httptest.Server) *meteosix.Client {
+	t.Helper()
+
+	client, err := meteosix.NewClient(
+		server.URL+"/apiv5/getNumericForecastInfo",
+		server.URL+"/apiv5/getSolarInfo",
+		&http.Client{Transport: server.Client().Transport, Timeout: time.Second},
+		forecastconfig.APIKey(strings.Join([]string{"example", "meteosix", "key"}, "-")),
+	)
+	if err != nil {
+		t.Fatalf("construct MeteoSIX client: %v", err)
+	}
+	return client
+}
+
+// forecastAdapters builds the concrete FC-13/14 adapters and the generated
+// query set a test needs to run ingestion and inspect its results.
+func forecastAdapters(pool *pgxpool.Pool) (*forecastpostgres.TargetRegistry, *forecastpostgres.RawResponseStore, *forecastpostgres.ValueStore, *generated.Queries) {
+	return forecastpostgres.NewTargetRegistry(pool), forecastpostgres.NewRawResponseStore(pool), forecastpostgres.NewValueStore(pool), generated.New(pool)
+}
+
 // TestForecastIngestPartialPersistsAbsences proves FC-16's absence
 // persistence end to end: every explicit, known-cause gap in a partially
 // valid response round-trips beside the values/sky conditions that did
@@ -158,16 +182,7 @@ func TestForecastIngestPartialPersistsAbsences(t *testing.T) {
 		_, _ = writer.Write(fixture)
 	}))
 	defer server.Close()
-
-	client, err := meteosix.NewClient(
-		server.URL+"/apiv5/getNumericForecastInfo",
-		server.URL+"/apiv5/getSolarInfo",
-		&http.Client{Transport: server.Client().Transport, Timeout: time.Second},
-		forecastconfig.APIKey(strings.Join([]string{"example", "meteosix", "key"}, "-")),
-	)
-	if err != nil {
-		t.Fatalf("construct MeteoSIX client: %v", err)
-	}
+	client := newFixtureMeteosixClient(t, server)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -177,15 +192,12 @@ func TestForecastIngestPartialPersistsAbsences(t *testing.T) {
 	}
 	t.Cleanup(pool.Close)
 
-	registry := forecastpostgres.NewTargetRegistry(pool)
-	rawStore := forecastpostgres.NewRawResponseStore(pool)
-	valueStore := forecastpostgres.NewValueStore(pool)
-	queries := generated.New(pool)
+	registry, rawStore, valueStore, queries := forecastAdapters(pool)
 	provider := meteosix.NewNumericProvider(client)
 	retrievedAt := time.Date(2040, 9, 20, 9, 0, 0, 0, time.UTC)
 	clock := func() time.Time { return retrievedAt }
 
-	registerTarget := func(reference string, point forecast.Point) forecast.TargetRevisionID {
+	registerTarget := func(reference string, point forecast.Point) forecast.TargetReference {
 		target, err := registry.Register(ctx, "forecast-ingestion-test", reference, point)
 		if err != nil {
 			t.Fatalf("register target %s: %v", reference, err)
@@ -198,16 +210,15 @@ func TestForecastIngestPartialPersistsAbsences(t *testing.T) {
 			_, _ = pool.Exec(cleanupCtx, `DELETE FROM forecast_target_references WHERE source_capability = $1 AND source_reference = $2`, "forecast-ingestion-test", reference)
 			_, _ = pool.Exec(cleanupCtx, `DELETE FROM forecast_target_revisions WHERE id = $1`, int64(target.Revision))
 		})
-		return target.Revision
+		return target
 	}
 
-	firstRevision := registerTarget("ingest-partial-first", forecast.Point{Longitude: -8.63, Latitude: 43.33})
-	secondRevision := registerTarget("ingest-partial-second", forecast.Point{Longitude: -8.64, Latitude: 43.34})
+	firstTarget := registerTarget("ingest-partial-first", forecast.Point{Longitude: -8.63, Latitude: 43.33})
+	secondTarget := registerTarget("ingest-partial-second", forecast.Point{Longitude: -8.64, Latitude: 43.34})
 	t.Cleanup(func() {
 		_, _ = pool.Exec(context.Background(), `DELETE FROM forecast_raw_responses WHERE retrieved_at = $1`, retrievedAt)
 	})
 
-	firstTarget := forecast.TargetReference{Revision: firstRevision, Point: forecast.Point{Longitude: -8.63, Latitude: 43.33}}
 	firstResult, err := forecast.IngestTarget(ctx, firstTarget, provider, rawStore, valueStore, clock)
 	if err != nil {
 		t.Fatalf("ingest first target: %v", err)
@@ -219,12 +230,11 @@ func TestForecastIngestPartialPersistsAbsences(t *testing.T) {
 		t.Fatalf("expected the valid sibling values to still be stored, got 0")
 	}
 
-	secondTarget := forecast.TargetReference{Revision: secondRevision, Point: forecast.Point{Longitude: -8.64, Latitude: 43.34}}
 	if _, err := forecast.IngestTarget(ctx, secondTarget, provider, rawStore, valueStore, clock); err != nil {
 		t.Fatalf("ingest second target: %v", err)
 	}
 
-	firstAbsences, err := queries.ListForecastValueAbsencesForTargetRevision(ctx, int64(firstRevision))
+	firstAbsences, err := queries.ListForecastValueAbsencesForTargetRevision(ctx, int64(firstTarget.Revision))
 	if err != nil {
 		t.Fatalf("list first target's absences: %v", err)
 	}
@@ -245,7 +255,7 @@ func TestForecastIngestPartialPersistsAbsences(t *testing.T) {
 		t.Fatalf("expected both source_absent and normalization_rejected causes, got %+v", firstAbsences)
 	}
 
-	secondAbsences, err := queries.ListForecastValueAbsencesForTargetRevision(ctx, int64(secondRevision))
+	secondAbsences, err := queries.ListForecastValueAbsencesForTargetRevision(ctx, int64(secondTarget.Revision))
 	if err != nil {
 		t.Fatalf("list second target's absences: %v", err)
 	}
@@ -253,12 +263,12 @@ func TestForecastIngestPartialPersistsAbsences(t *testing.T) {
 		t.Fatalf("expected the second target's identical response to archive its own 4 absences, got %d", len(secondAbsences))
 	}
 	for _, absence := range firstAbsences {
-		if absence.TargetRevisionID != int64(firstRevision) {
+		if absence.TargetRevisionID != int64(firstTarget.Revision) {
 			t.Fatalf("expected the first target's absence to stay scoped to its own revision, got %+v", absence)
 		}
 	}
 	for _, absence := range secondAbsences {
-		if absence.TargetRevisionID != int64(secondRevision) {
+		if absence.TargetRevisionID != int64(secondTarget.Revision) {
 			t.Fatalf("expected the second target's absence to stay scoped to its own revision, got %+v", absence)
 		}
 	}
@@ -291,16 +301,7 @@ func TestForecastIngestCorrectionCountsChangedValue(t *testing.T) {
 		_, _ = writer.Write([]byte(corrected))
 	}))
 	defer server.Close()
-
-	client, err := meteosix.NewClient(
-		server.URL+"/apiv5/getNumericForecastInfo",
-		server.URL+"/apiv5/getSolarInfo",
-		&http.Client{Transport: server.Client().Transport, Timeout: time.Second},
-		forecastconfig.APIKey(strings.Join([]string{"example", "meteosix", "key"}, "-")),
-	)
-	if err != nil {
-		t.Fatalf("construct MeteoSIX client: %v", err)
-	}
+	client := newFixtureMeteosixClient(t, server)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -315,10 +316,7 @@ func TestForecastIngestCorrectionCountsChangedValue(t *testing.T) {
 		t.Fatalf("clear prior fixture artifacts: %v", err)
 	}
 
-	registry := forecastpostgres.NewTargetRegistry(pool)
-	rawStore := forecastpostgres.NewRawResponseStore(pool)
-	valueStore := forecastpostgres.NewValueStore(pool)
-	queries := generated.New(pool)
+	registry, rawStore, valueStore, queries := forecastAdapters(pool)
 	point := forecast.Point{Longitude: -8.62, Latitude: 43.32}
 	reference := "ingest-correction-v1"
 	target, err := registry.Register(ctx, "forecast-ingestion-test", reference, point)
