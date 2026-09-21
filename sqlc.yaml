@@ -5,6 +5,7 @@ sql:
     queries:
       - "db/queries/forecast/targets.sql"
       - "db/queries/forecast/raw_responses.sql"
+      - "db/queries/forecast/archive.sql"
     gen:
       go:
         package: "generated"

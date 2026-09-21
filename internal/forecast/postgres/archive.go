@@ -1,0 +1,71 @@
+package postgres
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/DeJordev/saefora/internal/forecast"
+	"github.com/DeJordev/saefora/internal/forecast/postgres/generated"
+)
+
+// ValueStore implements forecast.ValueStore against the FC-14
+// forecast_values/forecast_sky_conditions schema.
+type ValueStore struct {
+	queries *generated.Queries
+}
+
+// NewValueStore builds a ValueStore over db, which may be a *pgxpool.Pool or
+// any other generated.DBTX.
+func NewValueStore(db generated.DBTX) *ValueStore {
+	return &ValueStore{queries: generated.New(db)}
+}
+
+var _ forecast.ValueStore = (*ValueStore)(nil)
+
+// StoreValue implements forecast.ValueStore.
+func (s *ValueStore) StoreValue(ctx context.Context, revision forecast.TargetRevisionID, value forecast.NumericValue) error {
+	if err := forecast.ValidateNumericValue(value); err != nil {
+		return err
+	}
+
+	if _, err := s.queries.UpsertForecastValue(ctx, generated.UpsertForecastValueParams{
+		TargetRevisionID:   int64(revision),
+		Model:              value.Model,
+		Grid:               value.Grid,
+		ModelRun:           toTimestamptz(value.ModelRun),
+		ValidInstant:       toTimestamptz(value.ValidInstant),
+		Variable:           string(value.Variable),
+		Unit:               string(value.Unit),
+		Value:              value.Value,
+		EffectiveLatitude:  value.EffectivePoint.Latitude,
+		EffectiveLongitude: value.EffectivePoint.Longitude,
+		SourceField:        value.Provenance.SourceField,
+		SourceVersion:      value.Provenance.SourceVersion,
+	}); err != nil {
+		return fmt.Errorf("upsert forecast value: %w", err)
+	}
+	return nil
+}
+
+// StoreSkyCondition implements forecast.ValueStore.
+func (s *ValueStore) StoreSkyCondition(ctx context.Context, revision forecast.TargetRevisionID, condition forecast.SkyCondition) error {
+	if err := forecast.ValidateSkyCondition(condition); err != nil {
+		return err
+	}
+
+	if _, err := s.queries.UpsertForecastSkyCondition(ctx, generated.UpsertForecastSkyConditionParams{
+		TargetRevisionID:   int64(revision),
+		Model:              condition.Model,
+		Grid:               condition.Grid,
+		ModelRun:           toTimestamptz(condition.ModelRun),
+		ValidInstant:       toTimestamptz(condition.ValidInstant),
+		Code:               condition.Code,
+		EffectiveLatitude:  condition.EffectivePoint.Latitude,
+		EffectiveLongitude: condition.EffectivePoint.Longitude,
+		SourceField:        condition.Provenance.SourceField,
+		SourceVersion:      condition.Provenance.SourceVersion,
+	}); err != nil {
+		return fmt.Errorf("upsert forecast sky condition: %w", err)
+	}
+	return nil
+}

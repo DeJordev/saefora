@@ -17,6 +17,20 @@ type ForecastRawResponse struct {
 	CompressedResponse []byte
 }
 
+type ForecastSkyCondition struct {
+	ID                 int64
+	TargetRevisionID   int64
+	Model              string
+	Grid               string
+	ModelRun           pgtype.Timestamptz
+	ValidInstant       pgtype.Timestamptz
+	Code               string
+	EffectiveLatitude  float64
+	EffectiveLongitude float64
+	SourceField        string
+	SourceVersion      string
+}
+
 type ForecastTargetReference struct {
 	ID               int64
 	SourceCapability string
@@ -31,4 +45,20 @@ type ForecastTargetRevision struct {
 	Latitude  float64
 	Longitude float64
 	CreatedAt pgtype.Timestamptz
+}
+
+type ForecastValue struct {
+	ID                 int64
+	TargetRevisionID   int64
+	Model              string
+	Grid               string
+	ModelRun           pgtype.Timestamptz
+	ValidInstant       pgtype.Timestamptz
+	Variable           string
+	Unit               string
+	Value              float64
+	EffectiveLatitude  float64
+	EffectiveLongitude float64
+	SourceField        string
+	SourceVersion      string
 }
