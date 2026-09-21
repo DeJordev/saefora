@@ -30,36 +30,34 @@ func archiveStores(t *testing.T) (*forecastpostgres.ValueStore, *generated.Queri
 	return forecastpostgres.NewValueStore(pool), generated.New(pool), forecastpostgres.NewTargetRegistry(pool), pool
 }
 
+// mustExec runs sql against pool, failing the test on error. Used from
+// t.Cleanup closures, where a failed teardown query should still fail the
+// test rather than pass silently.
+func mustExec(t *testing.T, pool *pgxpool.Pool, sql string, args ...any) {
+	t.Helper()
+
+	if _, err := pool.Exec(context.Background(), sql, args...); err != nil {
+		t.Fatalf("exec %q: %v", sql, err)
+	}
+}
+
 // archiveTargetRevision registers a fresh reference at a coordinate unique
 // to the calling test and returns its target revision id, removing both
 // rows on cleanup.
 func archiveTargetRevision(t *testing.T, registry *forecastpostgres.TargetRegistry, pool *pgxpool.Pool, sourceReference string, point forecast.Point) forecast.TargetRevisionID {
 	t.Helper()
 
-	ctx := context.Background()
-	ref, err := registry.Register(ctx, "forecast-archive-test", sourceReference, point)
+	ref, err := registry.Register(context.Background(), "forecast-archive-test", sourceReference, point)
 	if err != nil {
 		t.Fatalf("register forecast target: %v", err)
 	}
 	t.Cleanup(func() {
-		if _, err := pool.Exec(context.Background(),
-			`DELETE FROM forecast_values WHERE target_revision_id = $1`, int64(ref.Revision)); err != nil {
-			t.Fatalf("remove forecast values: %v", err)
-		}
-		if _, err := pool.Exec(context.Background(),
-			`DELETE FROM forecast_sky_conditions WHERE target_revision_id = $1`, int64(ref.Revision)); err != nil {
-			t.Fatalf("remove forecast sky conditions: %v", err)
-		}
-		if _, err := pool.Exec(context.Background(),
-			`DELETE FROM forecast_target_references WHERE source_capability = $1 AND source_reference = $2`,
-			"forecast-archive-test", sourceReference); err != nil {
-			t.Fatalf("remove forecast target reference: %v", err)
-		}
-		if _, err := pool.Exec(context.Background(),
-			`DELETE FROM forecast_target_revisions WHERE latitude = $1 AND longitude = $2`,
-			point.Latitude, point.Longitude); err != nil {
-			t.Fatalf("remove forecast target revision: %v", err)
-		}
+		mustExec(t, pool, `DELETE FROM forecast_values WHERE target_revision_id = $1`, int64(ref.Revision))
+		mustExec(t, pool, `DELETE FROM forecast_sky_conditions WHERE target_revision_id = $1`, int64(ref.Revision))
+		mustExec(t, pool, `DELETE FROM forecast_target_references WHERE source_capability = $1 AND source_reference = $2`,
+			"forecast-archive-test", sourceReference)
+		mustExec(t, pool, `DELETE FROM forecast_target_revisions WHERE latitude = $1 AND longitude = $2`,
+			point.Latitude, point.Longitude)
 	})
 	return ref.Revision
 }
@@ -75,6 +73,26 @@ func archiveNumericValue(effectivePoint forecast.Point, validInstant time.Time, 
 		Value:          value,
 		EffectivePoint: effectivePoint,
 		Provenance:     forecast.Provenance{SourceField: "temperature", SourceVersion: "v1"},
+	}
+}
+
+// assertEffectivePoint fails the test unless gotLatitude/gotLongitude
+// match want exactly.
+func assertEffectivePoint(t *testing.T, want forecast.Point, gotLatitude, gotLongitude float64) {
+	t.Helper()
+
+	if gotLatitude != want.Latitude || gotLongitude != want.Longitude {
+		t.Fatalf("expected effective point %v, got (%v, %v)", want, gotLatitude, gotLongitude)
+	}
+}
+
+// assertProvenance fails the test unless gotSourceField/gotSourceVersion
+// match want exactly.
+func assertProvenance(t *testing.T, want forecast.Provenance, gotSourceField, gotSourceVersion string) {
+	t.Helper()
+
+	if gotSourceField != want.SourceField || gotSourceVersion != want.SourceVersion {
+		t.Fatalf("expected provenance %+v, got %s/%s", want, gotSourceField, gotSourceVersion)
 	}
 }
 
@@ -96,12 +114,13 @@ func TestForecastArchiveRoundTripsNumericValue(t *testing.T) {
 	revision := archiveTargetRevision(t, registry, pool, "round-trip-numeric", point)
 	validInstant := time.Date(2026, 9, 21, 6, 0, 0, 0, time.UTC)
 	want := archiveNumericValue(point, validInstant, 18.4)
+	ctx := context.Background()
 
-	if err := store.StoreValue(context.Background(), revision, want); err != nil {
+	if err := store.StoreValue(ctx, revision, want); err != nil {
 		t.Fatalf("store value: %v", err)
 	}
 
-	rows, err := queries.ListForecastValuesForTargetRevision(context.Background(), int64(revision))
+	rows, err := queries.ListForecastValuesForTargetRevision(ctx, int64(revision))
 	if err != nil {
 		t.Fatalf("list values: %v", err)
 	}
@@ -124,12 +143,8 @@ func TestForecastArchiveRoundTripsNumericValue(t *testing.T) {
 	if got.Value != want.Value {
 		t.Fatalf("expected value %v, got %v", want.Value, got.Value)
 	}
-	if got.EffectiveLatitude != want.EffectivePoint.Latitude || got.EffectiveLongitude != want.EffectivePoint.Longitude {
-		t.Fatalf("expected effective point %v, got (%v, %v)", want.EffectivePoint, got.EffectiveLatitude, got.EffectiveLongitude)
-	}
-	if got.SourceField != want.Provenance.SourceField || got.SourceVersion != want.Provenance.SourceVersion {
-		t.Fatalf("expected provenance %+v, got %s/%s", want.Provenance, got.SourceField, got.SourceVersion)
-	}
+	assertEffectivePoint(t, want.EffectivePoint, got.EffectiveLatitude, got.EffectiveLongitude)
+	assertProvenance(t, want.Provenance, got.SourceField, got.SourceVersion)
 }
 
 func TestForecastArchiveRoundTripsSkyCondition(t *testing.T) {
@@ -138,12 +153,13 @@ func TestForecastArchiveRoundTripsSkyCondition(t *testing.T) {
 	revision := archiveTargetRevision(t, registry, pool, "round-trip-sky", point)
 	validInstant := time.Date(2026, 9, 21, 6, 0, 0, 0, time.UTC)
 	want := archiveSkyCondition(point, validInstant, "clear_sky")
+	ctx := context.Background()
 
-	if err := store.StoreSkyCondition(context.Background(), revision, want); err != nil {
+	if err := store.StoreSkyCondition(ctx, revision, want); err != nil {
 		t.Fatalf("store sky condition: %v", err)
 	}
 
-	rows, err := queries.ListForecastSkyConditionsForTargetRevision(context.Background(), int64(revision))
+	rows, err := queries.ListForecastSkyConditionsForTargetRevision(ctx, int64(revision))
 	if err != nil {
 		t.Fatalf("list sky conditions: %v", err)
 	}
@@ -154,12 +170,8 @@ func TestForecastArchiveRoundTripsSkyCondition(t *testing.T) {
 	if got.Code != want.Code {
 		t.Fatalf("expected code %s, got %s", want.Code, got.Code)
 	}
-	if got.EffectiveLatitude != want.EffectivePoint.Latitude || got.EffectiveLongitude != want.EffectivePoint.Longitude {
-		t.Fatalf("expected effective point %v, got (%v, %v)", want.EffectivePoint, got.EffectiveLatitude, got.EffectiveLongitude)
-	}
-	if got.SourceField != want.Provenance.SourceField || got.SourceVersion != want.Provenance.SourceVersion {
-		t.Fatalf("expected provenance %+v, got %s/%s", want.Provenance, got.SourceField, got.SourceVersion)
-	}
+	assertEffectivePoint(t, want.EffectivePoint, got.EffectiveLatitude, got.EffectiveLongitude)
+	assertProvenance(t, want.Provenance, got.SourceField, got.SourceVersion)
 }
 
 func TestForecastArchiveReplayingIdenticalValueChangesNoRow(t *testing.T) {
