@@ -1,0 +1,90 @@
+package forecast
+
+import (
+	"context"
+	"math"
+	"time"
+)
+
+// ArchiveValidationError reports archive input rejected before any database
+// I/O.
+type ArchiveValidationError struct{ Reason string }
+
+// Error implements error.
+func (e ArchiveValidationError) Error() string {
+	return "invalid forecast archive value: " + e.Reason
+}
+
+// ValueStore persists the longitudinal normalized forecast archive
+// (SPEC.md "Normalized archive"; ADR 0032, ADR 0036). Storing the same
+// target revision/run/model/grid/variable/unit/effective-point/valid-instant
+// with an identical value or code changes no row; a differing value or code
+// at the same key replaces it in place (latest value wins).
+type ValueStore interface {
+	// StoreValue persists value against revision.
+	StoreValue(ctx context.Context, revision TargetRevisionID, value NumericValue) error
+	// StoreSkyCondition persists condition against revision.
+	StoreSkyCondition(ctx context.Context, revision TargetRevisionID, condition SkyCondition) error
+}
+
+// ValidateNumericValue rejects incomplete input, an out-of-range effective
+// point, or a non-finite Value, before any database I/O.
+func ValidateNumericValue(value NumericValue) error {
+	if err := validateSeriesIdentity(value.Model, value.Grid, value.ModelRun, value.ValidInstant, value.EffectivePoint, value.Provenance); err != nil {
+		return err
+	}
+	if value.Variable == "" {
+		return ArchiveValidationError{Reason: "variable must not be blank"}
+	}
+	if value.Unit == "" {
+		return ArchiveValidationError{Reason: "unit must not be blank"}
+	}
+	if math.IsNaN(value.Value) || math.IsInf(value.Value, 0) {
+		return ArchiveValidationError{Reason: "value must be finite"}
+	}
+	return nil
+}
+
+// ValidateSkyCondition rejects incomplete input or an out-of-range
+// effective point, before any database I/O.
+func ValidateSkyCondition(condition SkyCondition) error {
+	if err := validateSeriesIdentity(condition.Model, condition.Grid, condition.ModelRun, condition.ValidInstant, condition.EffectivePoint, condition.Provenance); err != nil {
+		return err
+	}
+	if condition.Code == "" {
+		return ArchiveValidationError{Reason: "code must not be blank"}
+	}
+	return nil
+}
+
+// validateSeriesIdentity checks the fields NumericValue and SkyCondition
+// share as part of the archive's series identity (SPEC.md "Normalized
+// archive").
+func validateSeriesIdentity(model, grid string, modelRun, validInstant time.Time, effectivePoint Point, provenance Provenance) error {
+	if model == "" {
+		return ArchiveValidationError{Reason: "model must not be blank"}
+	}
+	if grid == "" {
+		return ArchiveValidationError{Reason: "grid must not be blank"}
+	}
+	if modelRun.IsZero() {
+		return ArchiveValidationError{Reason: "model run must not be zero"}
+	}
+	if validInstant.IsZero() {
+		return ArchiveValidationError{Reason: "valid instant must not be zero"}
+	}
+	// The negated range form also rejects NaN, matching ValidateTargetInput.
+	if !(effectivePoint.Latitude >= -90 && effectivePoint.Latitude <= 90) {
+		return ArchiveValidationError{Reason: "effective latitude must be between -90 and 90"}
+	}
+	if !(effectivePoint.Longitude >= -180 && effectivePoint.Longitude <= 180) {
+		return ArchiveValidationError{Reason: "effective longitude must be between -180 and 180"}
+	}
+	if provenance.SourceField == "" {
+		return ArchiveValidationError{Reason: "provenance source field must not be blank"}
+	}
+	if provenance.SourceVersion == "" {
+		return ArchiveValidationError{Reason: "provenance source version must not be blank"}
+	}
+	return nil
+}
