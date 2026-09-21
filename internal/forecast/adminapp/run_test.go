@@ -86,8 +86,9 @@ func TestDispatchPrintsForecastHelpWithoutArguments(t *testing.T) {
 	if status != 0 {
 		t.Fatalf("expected status 0, got %d", status)
 	}
-	if !strings.Contains(stdout.String(), "target register") || !strings.Contains(stdout.String(), "target list") {
-		t.Fatalf("expected forecast help listing target commands, got %q", stdout.String())
+	if !strings.Contains(stdout.String(), "target register") || !strings.Contains(stdout.String(), "target list") ||
+		!strings.Contains(stdout.String(), "target deactivate") || !strings.Contains(stdout.String(), "target reactivate") {
+		t.Fatalf("expected forecast help listing all target commands, got %q", stdout.String())
 	}
 	if stderr.Len() != 0 {
 		t.Fatalf("expected no error output, got %q", stderr.String())
@@ -102,7 +103,7 @@ func TestDispatchPrintsForecastHelpForHelpFlag(t *testing.T) {
 	if status != 0 {
 		t.Fatalf("expected status 0, got %d", status)
 	}
-	if !strings.Contains(stdout.String(), "target register") {
+	if !strings.Contains(stdout.String(), "target register") || !strings.Contains(stdout.String(), "target deactivate") {
 		t.Fatalf("expected forecast help, got %q", stdout.String())
 	}
 }
@@ -131,8 +132,9 @@ func TestDispatchPrintsTargetHelpWithoutSubcommand(t *testing.T) {
 	if status != 0 {
 		t.Fatalf("expected status 0, got %d", status)
 	}
-	if !strings.Contains(stdout.String(), "register") || !strings.Contains(stdout.String(), "list") {
-		t.Fatalf("expected target help listing register/list, got %q", stdout.String())
+	if !strings.Contains(stdout.String(), "register") || !strings.Contains(stdout.String(), "list") ||
+		!strings.Contains(stdout.String(), "deactivate") || !strings.Contains(stdout.String(), "reactivate") {
+		t.Fatalf("expected target help listing all commands, got %q", stdout.String())
 	}
 }
 
