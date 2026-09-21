@@ -98,14 +98,19 @@ func TestForecastRawResponseDeleteOlderThanRemovesOnlyExpired(t *testing.T) {
 	ctx := context.Background()
 
 	base := time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)
+	cutoff := base.Add(-90 * 24 * time.Hour)
+
 	older := mustStoreRawResponse(t, store, pool,
 		rawResponseArtifact(base, base.Add(-100*24*time.Hour), "older"))
 	alsoOlder := mustStoreRawResponse(t, store, pool,
 		rawResponseArtifact(base, base.Add(-91*24*time.Hour), "also-older"))
+	// atCutoff proves the comparison is strictly-before, not on-or-before: a
+	// row retrieved at the exact cutoff instant must survive.
+	atCutoff := mustStoreRawResponse(t, store, pool,
+		rawResponseArtifact(base, cutoff, "at-cutoff"))
 	newer := mustStoreRawResponse(t, store, pool,
 		rawResponseArtifact(base, base.Add(-1*time.Hour), "newer"))
 
-	cutoff := base.Add(-90 * 24 * time.Hour)
 	removed, err := store.DeleteOlderThan(ctx, cutoff)
 	if err != nil {
 		t.Fatalf("delete older than cutoff: %v", err)
@@ -119,8 +124,10 @@ func TestForecastRawResponseDeleteOlderThanRemovesOnlyExpired(t *testing.T) {
 			t.Fatalf("expected artifact %d to be deleted", id)
 		}
 	}
-	if _, err := store.Get(ctx, newer); err != nil {
-		t.Fatalf("expected artifact %d to survive, got %v", newer, err)
+	for _, id := range []forecast.RawResponseID{atCutoff, newer} {
+		if _, err := store.Get(ctx, id); err != nil {
+			t.Fatalf("expected artifact %d to survive, got %v", id, err)
+		}
 	}
 }
 
