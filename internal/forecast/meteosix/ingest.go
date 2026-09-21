@@ -30,8 +30,9 @@ func (p *NumericProvider) FetchNumeric(ctx context.Context, point forecast.Point
 		return forecast.NumericForecast{}, fmt.Errorf("meteosix: numeric provider is not configured")
 	}
 
+	requestedPoint := Point{Longitude: point.Longitude, Latitude: point.Latitude}
 	batches, err := p.client.FetchNumeric(ctx, NumericRequest{
-		Points: []Point{{Longitude: point.Longitude, Latitude: point.Latitude}},
+		Points: []Point{requestedPoint},
 		Variables: []Variable{
 			temperatureVariable,
 			precipitationAmountVariable,
@@ -51,7 +52,7 @@ func (p *NumericProvider) FetchNumeric(ctx context.Context, point forecast.Point
 	}
 
 	batch := batches[0]
-	values, skyConditions, absences, err := NormalizeNumeric(batch, []Point{{Longitude: point.Longitude, Latitude: point.Latitude}})
+	values, skyConditions, absences, err := NormalizeNumeric(batch, []Point{requestedPoint})
 	if err != nil {
 		return forecast.NumericForecast{}, err
 	}
