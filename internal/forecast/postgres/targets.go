@@ -52,7 +52,14 @@ func (r *TargetRegistry) Register(ctx context.Context, sourceCapability, sourceR
 	existing, err := r.getOpenReference(ctx, sourceCapability, sourceReference)
 	switch {
 	case err == nil:
-		return resolveExistingReference(existing, revisionID, point)
+		if existing.TargetRevisionID == revisionID {
+			return toDomainReference(existing, point), nil
+		}
+		// A coordinate move: close the prior association so the loop below
+		// can open the new/shared one. History is preserved, never rewritten.
+		if err := r.closeOpenReference(ctx, sourceCapability, sourceReference); err != nil {
+			return forecast.TargetReference{}, fmt.Errorf("close forecast target reference for move: %w", err)
+		}
 	case errors.Is(err, pgx.ErrNoRows):
 		// No open association yet; fall through to open one.
 	default:
@@ -75,7 +82,100 @@ func (r *TargetRegistry) Register(ctx context.Context, sourceCapability, sourceR
 	if err != nil {
 		return forecast.TargetReference{}, fmt.Errorf("read forecast target reference after opening: %w", err)
 	}
-	return resolveExistingReference(opened, revisionID, point)
+	if opened.TargetRevisionID != revisionID {
+		// A concurrent caller moved this reference to a different
+		// destination than the one this call requested. The concurrent
+		// winner's state stands; report the conflict rather than fabricate
+		// this call's requested point against a revision it does not match.
+		return forecast.TargetReference{}, fmt.Errorf("forecast: %s/%s was concurrently moved to a different coordinate", sourceCapability, sourceReference)
+	}
+	return toDomainReference(opened, point), nil
+}
+
+// Deactivate implements forecast.TargetRegistry.
+func (r *TargetRegistry) Deactivate(ctx context.Context, sourceCapability, sourceReference string) (forecast.TargetReference, error) {
+	if err := forecast.ValidateTargetReference(sourceCapability, sourceReference); err != nil {
+		return forecast.TargetReference{}, err
+	}
+
+	latest, err := r.getLatestReference(ctx, sourceCapability, sourceReference)
+	if err != nil {
+		return forecast.TargetReference{}, err
+	}
+	if latest.ValidUntil.Valid {
+		// Already inactive: idempotent no-op.
+		return toDomainReferenceFromLatest(latest), nil
+	}
+
+	if err := r.closeOpenReference(ctx, sourceCapability, sourceReference); err != nil {
+		return forecast.TargetReference{}, fmt.Errorf("close forecast target reference: %w", err)
+	}
+
+	closed, err := r.getLatestReference(ctx, sourceCapability, sourceReference)
+	if err != nil {
+		return forecast.TargetReference{}, err
+	}
+	return toDomainReferenceFromLatest(closed), nil
+}
+
+// Reactivate implements forecast.TargetRegistry.
+func (r *TargetRegistry) Reactivate(ctx context.Context, sourceCapability, sourceReference string) (forecast.TargetReference, error) {
+	if err := forecast.ValidateTargetReference(sourceCapability, sourceReference); err != nil {
+		return forecast.TargetReference{}, err
+	}
+
+	latest, err := r.getLatestReference(ctx, sourceCapability, sourceReference)
+	if err != nil {
+		return forecast.TargetReference{}, err
+	}
+	if !latest.ValidUntil.Valid {
+		// Already active: idempotent no-op.
+		return toDomainReferenceFromLatest(latest), nil
+	}
+
+	if _, err := r.queries.OpenForecastTargetReference(ctx, generated.OpenForecastTargetReferenceParams{
+		SourceCapability: sourceCapability,
+		SourceReference:  sourceReference,
+		TargetRevisionID: latest.TargetRevisionID,
+	}); err != nil {
+		if !isActiveReferenceConflict(err) {
+			return forecast.TargetReference{}, fmt.Errorf("open forecast target reference for reactivate: %w", err)
+		}
+		// Lost a concurrent race to reopen the same reference: resolve
+		// exactly as if the now-open row had been observed up front.
+	}
+
+	reopened, err := r.getLatestReference(ctx, sourceCapability, sourceReference)
+	if err != nil {
+		return forecast.TargetReference{}, err
+	}
+	return toDomainReferenceFromLatest(reopened), nil
+}
+
+// closeOpenReference closes sourceCapability/sourceReference's current open
+// association. Naturally idempotent: a racing closer affects zero rows.
+func (r *TargetRegistry) closeOpenReference(ctx context.Context, sourceCapability, sourceReference string) error {
+	return r.queries.CloseForecastTargetReference(ctx, generated.CloseForecastTargetReferenceParams{
+		SourceCapability: sourceCapability,
+		SourceReference:  sourceReference,
+	})
+}
+
+// getLatestReference reads a reference's most recent association, open or
+// closed. Returns forecast.ErrTargetReferenceNotFound when the reference has
+// no registration history.
+func (r *TargetRegistry) getLatestReference(ctx context.Context, sourceCapability, sourceReference string) (generated.GetLatestForecastTargetReferenceRow, error) {
+	row, err := r.queries.GetLatestForecastTargetReference(ctx, generated.GetLatestForecastTargetReferenceParams{
+		SourceCapability: sourceCapability,
+		SourceReference:  sourceReference,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return generated.GetLatestForecastTargetReferenceRow{}, forecast.ErrTargetReferenceNotFound
+	}
+	if err != nil {
+		return generated.GetLatestForecastTargetReferenceRow{}, fmt.Errorf("read latest forecast target reference: %w", err)
+	}
+	return row, nil
 }
 
 // getOpenReference reads a reference's current (open) association, if any.
@@ -108,16 +208,6 @@ func (r *TargetRegistry) List(ctx context.Context, includeInactive bool) ([]fore
 	return references, nil
 }
 
-// resolveExistingReference reconciles an already-open reference row with the
-// revision the caller's requested point resolved to: a match is the
-// idempotent-repeat case, a mismatch is an unsupported coordinate change.
-func resolveExistingReference(row generated.ForecastTargetReference, revisionID int64, point forecast.Point) (forecast.TargetReference, error) {
-	if row.TargetRevisionID != revisionID {
-		return forecast.TargetReference{}, forecast.ErrTargetRevisionChangeNotSupported
-	}
-	return toDomainReference(row, point), nil
-}
-
 // isActiveReferenceConflict reports whether err is the unique-violation the
 // FC-08 partial active-association index raises for a concurrent open.
 func isActiveReferenceConflict(err error) bool {
@@ -131,6 +221,20 @@ func toDomainReference(row generated.ForecastTargetReference, point forecast.Poi
 		SourceReference:  row.SourceReference,
 		Revision:         forecast.TargetRevisionID(row.TargetRevisionID),
 		Point:            point,
+		ValidFrom:        row.ValidFrom.Time,
+		ValidUntil:       validUntilPointer(row.ValidUntil),
+	}
+}
+
+// toDomainReferenceFromLatest converts a joined latest-reference row (which
+// carries its own point, unlike ForecastTargetReference) into a domain
+// TargetReference.
+func toDomainReferenceFromLatest(row generated.GetLatestForecastTargetReferenceRow) forecast.TargetReference {
+	return forecast.TargetReference{
+		SourceCapability: row.SourceCapability,
+		SourceReference:  row.SourceReference,
+		Revision:         forecast.TargetRevisionID(row.TargetRevisionID),
+		Point:            forecast.Point{Latitude: row.Latitude, Longitude: row.Longitude},
 		ValidFrom:        row.ValidFrom.Time,
 		ValidUntil:       validUntilPointer(row.ValidUntil),
 	}

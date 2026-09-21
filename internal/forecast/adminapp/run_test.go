@@ -32,6 +32,17 @@ func (f *fakeRegistry) List(ctx context.Context, includeInactive bool) ([]foreca
 	return f.listFunc(ctx, includeInactive)
 }
 
+// Deactivate and Reactivate are unused by this package's tests: FC-10 wires
+// only register/list into admin. They exist so fakeRegistry keeps satisfying
+// forecast.TargetRegistry; FC-12 gives them real fakeRegistry fields.
+func (f *fakeRegistry) Deactivate(context.Context, string, string) (forecast.TargetReference, error) {
+	panic("fakeRegistry.Deactivate: not exercised by adminapp tests (FC-12)")
+}
+
+func (f *fakeRegistry) Reactivate(context.Context, string, string) (forecast.TargetReference, error) {
+	panic("fakeRegistry.Reactivate: not exercised by adminapp tests (FC-12)")
+}
+
 var _ forecast.TargetRegistry = (*fakeRegistry)(nil)
 
 // connectingTo returns a connectFunc that hands dispatch registry and
@@ -202,32 +213,6 @@ func TestTargetRegisterMapsValidationErrorToUsageExit(t *testing.T) {
 	}
 	if !strings.Contains(stderr.String(), "latitude") {
 		t.Fatalf("expected the validation reason in stderr, got %q", stderr.String())
-	}
-	if !closed {
-		t.Fatal("expected the registry connection to be released")
-	}
-}
-
-func TestTargetRegisterMapsRevisionChangeErrorToUsageExit(t *testing.T) {
-	var stdout, stderr bytes.Buffer
-	var closed bool
-	registry := &fakeRegistry{registerFunc: func(context.Context, string, string, forecast.Point) (forecast.TargetReference, error) {
-		return forecast.TargetReference{}, forecast.ErrTargetRevisionChangeNotSupported
-	}}
-
-	status := dispatch([]string{
-		"target", "register",
-		"--source-capability", "route-catalog",
-		"--source-reference", "trial",
-		"--latitude", "42",
-		"--longitude", "-8",
-	}, &stdout, &stderr, connectingTo(registry, &closed))
-
-	if status != 2 {
-		t.Fatalf("expected status 2, got %d", status)
-	}
-	if !strings.Contains(stderr.String(), "not supported") {
-		t.Fatalf("expected the revision-change error in stderr, got %q", stderr.String())
 	}
 	if !closed {
 		t.Fatal("expected the registry connection to be released")

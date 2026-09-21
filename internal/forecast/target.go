@@ -31,12 +31,9 @@ type TargetValidationError struct{ Reason string }
 // Error implements error.
 func (e TargetValidationError) Error() string { return "invalid forecast target: " + e.Reason }
 
-// ErrTargetRevisionChangeNotSupported is returned by a TargetRegistry's
-// Register when an already-active reference is registered again at a
-// different coordinate. Coordinate changes are a revision transition, which
-// this task does not implement (FC-11).
-var ErrTargetRevisionChangeNotSupported = errors.New(
-	"forecast: changing an active reference's coordinate is not supported yet")
+// ErrTargetReferenceNotFound is returned by Deactivate/Reactivate when
+// sourceCapability/sourceReference has no registration history.
+var ErrTargetReferenceNotFound = errors.New("forecast: target reference not found")
 
 // ValidateTargetInput rejects blank provenance and out-of-range WGS 84
 // coordinates before any query. It is the entire coverage contract a
@@ -45,11 +42,8 @@ var ErrTargetRevisionChangeNotSupported = errors.New(
 // FC-09 task contract), and Galicia/editorial eligibility belongs to the
 // source capability, never forecast-core.
 func ValidateTargetInput(sourceCapability, sourceReference string, point Point) error {
-	if sourceCapability == "" {
-		return TargetValidationError{Reason: "source capability must not be blank"}
-	}
-	if sourceReference == "" {
-		return TargetValidationError{Reason: "source reference must not be blank"}
+	if err := ValidateTargetReference(sourceCapability, sourceReference); err != nil {
+		return err
 	}
 	// The negated range form (rather than lat < -90 || lat > 90) also rejects
 	// NaN: every comparison against NaN is false, so the non-negated form
@@ -59,6 +53,19 @@ func ValidateTargetInput(sourceCapability, sourceReference string, point Point) 
 	}
 	if !(point.Longitude >= -180 && point.Longitude <= 180) {
 		return TargetValidationError{Reason: "longitude must be between -180 and 180"}
+	}
+	return nil
+}
+
+// ValidateTargetReference rejects blank provenance before any query. It is
+// the entire input contract a lifecycle command (Deactivate/Reactivate)
+// enforces: unlike Register, it takes no coordinate to range-check.
+func ValidateTargetReference(sourceCapability, sourceReference string) error {
+	if sourceCapability == "" {
+		return TargetValidationError{Reason: "source capability must not be blank"}
+	}
+	if sourceReference == "" {
+		return TargetValidationError{Reason: "source reference must not be blank"}
 	}
 	return nil
 }

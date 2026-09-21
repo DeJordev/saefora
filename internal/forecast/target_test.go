@@ -88,6 +88,42 @@ func TestValidateTargetInputRejectsInvalidInput(t *testing.T) {
 	}
 }
 
+func TestTargetLifecycleRejectsBlankProvenance(t *testing.T) {
+	tests := map[string]struct {
+		sourceCapability string
+		sourceReference  string
+	}{
+		"blank source capability": {sourceCapability: "", sourceReference: "trial-reference"},
+		"blank source reference":  {sourceCapability: "route-catalog", sourceReference: ""},
+	}
+
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			err := forecast.ValidateTargetReference(test.sourceCapability, test.sourceReference)
+			var validationErr forecast.TargetValidationError
+			if !errors.As(err, &validationErr) {
+				t.Fatalf("expected a TargetValidationError, got %T: %v", err, err)
+			}
+		})
+	}
+}
+
+func TestTargetLifecycleAcceptsValidProvenance(t *testing.T) {
+	if err := forecast.ValidateTargetReference("route-catalog", "trial-reference"); err != nil {
+		t.Fatalf("expected valid provenance to be accepted, got %v", err)
+	}
+}
+
+func TestTargetLifecycleErrTargetReferenceNotFoundIsDistinctFromValidationError(t *testing.T) {
+	var validationErr forecast.TargetValidationError
+	if errors.As(forecast.ErrTargetReferenceNotFound, &validationErr) {
+		t.Fatal("expected ErrTargetReferenceNotFound not to be a TargetValidationError")
+	}
+	if !errors.Is(forecast.ErrTargetReferenceNotFound, forecast.ErrTargetReferenceNotFound) {
+		t.Fatal("expected ErrTargetReferenceNotFound to match itself via errors.Is")
+	}
+}
+
 func TestTargetReferenceActive(t *testing.T) {
 	active := forecast.TargetReference{ValidUntil: nil}
 	if !active.Active() {

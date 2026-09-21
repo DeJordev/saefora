@@ -185,18 +185,15 @@ func connectOrReportError(connect connectFunc, stderr io.Writer) (registry forec
 }
 
 // reportTargetError classifies a forecast.TargetRegistry failure into the
-// documented exit statuses. A validation or revision-change rejection is safe
-// to show verbatim; any other error is a database/operational failure and is
-// never shown verbatim, so a raw connection string or internal detail cannot
-// reach stderr.
+// documented exit statuses. A validation rejection is safe to show verbatim;
+// any other error (including a rare concurrent-move conflict from Register)
+// is a database/operational failure and is never shown verbatim, so a raw
+// connection string or internal detail cannot reach stderr.
 func reportTargetError(stderr io.Writer, err error) int {
 	var validationErr forecast.TargetValidationError
 	switch {
 	case errors.As(err, &validationErr):
 		fmt.Fprintf(stderr, "error: %v\n", validationErr)
-		return exitUsage
-	case errors.Is(err, forecast.ErrTargetRevisionChangeNotSupported):
-		fmt.Fprintf(stderr, "error: %v\n", err)
 		return exitUsage
 	default:
 		fmt.Fprintln(stderr, "error: forecast target operation failed")
