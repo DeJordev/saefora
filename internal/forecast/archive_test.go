@@ -2,6 +2,7 @@ package forecast_test
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"testing"
 	"time"
@@ -40,6 +41,21 @@ func validSkyCondition() forecast.SkyCondition {
 func TestValidateNumericValueAcceptsValidInput(t *testing.T) {
 	if err := forecast.ValidateNumericValue(validNumericValue()); err != nil {
 		t.Fatalf("expected valid value to be accepted, got %v", err)
+	}
+}
+
+func TestValidateTargetRevisionIDRejectsNonPositiveValues(t *testing.T) {
+	for _, revision := range []forecast.TargetRevisionID{0, -1} {
+		t.Run(fmt.Sprintf("revision_%d", revision), func(t *testing.T) {
+			err := forecast.ValidateTargetRevisionID(revision)
+			if err == nil {
+				t.Fatalf("expected revision %d to be rejected", revision)
+			}
+			var validationErr forecast.ArchiveValidationError
+			if !errors.As(err, &validationErr) {
+				t.Fatalf("expected an ArchiveValidationError, got %T: %v", err, err)
+			}
+		})
 	}
 }
 

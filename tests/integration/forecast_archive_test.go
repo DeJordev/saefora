@@ -167,6 +167,15 @@ func TestForecastArchiveRoundTripsSkyCondition(t *testing.T) {
 		t.Fatalf("expected exactly 1 row, got %d", len(rows))
 	}
 	got := rows[0]
+	if got.Model != want.Model || got.Grid != want.Grid {
+		t.Fatalf("expected model/grid %s/%s, got %s/%s", want.Model, want.Grid, got.Model, got.Grid)
+	}
+	if !got.ModelRun.Time.Equal(want.ModelRun) {
+		t.Fatalf("expected model run %v, got %v", want.ModelRun, got.ModelRun.Time)
+	}
+	if !got.ValidInstant.Time.Equal(want.ValidInstant) {
+		t.Fatalf("expected valid instant %v, got %v", want.ValidInstant, got.ValidInstant.Time)
+	}
 	if got.Code != want.Code {
 		t.Fatalf("expected code %s, got %s", want.Code, got.Code)
 	}

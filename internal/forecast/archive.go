@@ -15,6 +15,15 @@ func (e ArchiveValidationError) Error() string {
 	return "invalid forecast archive value: " + e.Reason
 }
 
+// ValidateTargetRevisionID rejects an archive target revision that cannot
+// identify a persisted target-revision row.
+func ValidateTargetRevisionID(revision TargetRevisionID) error {
+	if revision <= 0 {
+		return ArchiveValidationError{Reason: "target revision must be positive"}
+	}
+	return nil
+}
+
 // ValueStore persists the longitudinal normalized forecast archive
 // (SPEC.md "Normalized archive"; ADR 0032, ADR 0036). Storing the same
 // target revision/run/model/grid/variable/unit/effective-point/valid-instant

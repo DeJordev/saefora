@@ -24,6 +24,9 @@ var _ forecast.ValueStore = (*ValueStore)(nil)
 
 // StoreValue implements forecast.ValueStore.
 func (s *ValueStore) StoreValue(ctx context.Context, revision forecast.TargetRevisionID, value forecast.NumericValue) error {
+	if err := forecast.ValidateTargetRevisionID(revision); err != nil {
+		return err
+	}
 	if err := forecast.ValidateNumericValue(value); err != nil {
 		return err
 	}
@@ -49,6 +52,9 @@ func (s *ValueStore) StoreValue(ctx context.Context, revision forecast.TargetRev
 
 // StoreSkyCondition implements forecast.ValueStore.
 func (s *ValueStore) StoreSkyCondition(ctx context.Context, revision forecast.TargetRevisionID, condition forecast.SkyCondition) error {
+	if err := forecast.ValidateTargetRevisionID(revision); err != nil {
+		return err
+	}
 	if err := forecast.ValidateSkyCondition(condition); err != nil {
 		return err
 	}
