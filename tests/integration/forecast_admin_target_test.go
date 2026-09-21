@@ -21,6 +21,23 @@ func runForecastAdmin(args ...string) (stdout, stderr string, status int) {
 	return out.String(), errOut.String(), status
 }
 
+// expectForecastAdminSuccess runs a forecast admin command, fails the test
+// naming step if it did not exit 0, and fails it if stdout is missing any
+// string in wantContains.
+func expectForecastAdminSuccess(t *testing.T, step string, wantContains []string, args ...string) {
+	t.Helper()
+
+	out, errOut, status := runForecastAdmin(args...)
+	if status != 0 {
+		t.Fatalf("%s: expected status 0, got %d; stderr=%q", step, status, errOut)
+	}
+	for _, want := range wantContains {
+		if !strings.Contains(out, want) {
+			t.Fatalf("%s: expected output to contain %q, got %q", step, want, out)
+		}
+	}
+}
+
 // TestForecastAdminTargetLifecycleRegisterMoveDeactivateReactivate proves
 // FC-12's documented command surface end to end against real PostgreSQL: a
 // coordinate change through register performs the revision move (FC-11's
@@ -30,105 +47,64 @@ func TestForecastAdminTargetLifecycleRegisterMoveDeactivateReactivate(t *testing
 	_, pool := forecastTargetRegistry(t)
 	sourceCapability := "route-catalog"
 	sourceReference := uniqueSourceReference(t)
+	activeRef := "active " + sourceCapability + "/" + sourceReference
+	inactiveRef := "inactive " + sourceCapability + "/" + sourceReference
 
 	originalLat, originalLon := uniqueCoordinate(t)
 	t.Cleanup(func() { deleteForecastTargetRevisionAtPoint(t, pool, originalLat, originalLon) })
 	movedLat, movedLon := uniqueCoordinate(t)
 	t.Cleanup(func() { deleteForecastTargetRevisionAtPoint(t, pool, movedLat, movedLon) })
+	originalPoint := fmt.Sprintf("point=%f,%f", originalLat, originalLon)
+	movedPoint := fmt.Sprintf("point=%f,%f", movedLat, movedLon)
 
 	// register: opens the original active association.
-	out, errOut, status := runForecastAdmin(
+	expectForecastAdminSuccess(t, "register", []string{activeRef, originalPoint},
 		"target", "register",
 		"--source-capability", sourceCapability,
 		"--source-reference", sourceReference,
 		"--latitude", fmt.Sprintf("%f", originalLat),
 		"--longitude", fmt.Sprintf("%f", originalLon),
 	)
-	if status != 0 {
-		t.Fatalf("register: expected status 0, got %d; stderr=%q", status, errOut)
-	}
-	if !strings.Contains(out, "active "+sourceCapability+"/"+sourceReference) {
-		t.Fatalf("register: expected an active reference, got %q", out)
-	}
-	if !strings.Contains(out, fmt.Sprintf("point=%f,%f", originalLat, originalLon)) {
-		t.Fatalf("register: expected the original point, got %q", out)
-	}
 
 	// register again at a different coordinate: an explicit move.
-	out, errOut, status = runForecastAdmin(
+	expectForecastAdminSuccess(t, "move", []string{activeRef, movedPoint},
 		"target", "register",
 		"--source-capability", sourceCapability,
 		"--source-reference", sourceReference,
 		"--latitude", fmt.Sprintf("%f", movedLat),
 		"--longitude", fmt.Sprintf("%f", movedLon),
 	)
-	if status != 0 {
-		t.Fatalf("move: expected status 0, got %d; stderr=%q", status, errOut)
-	}
-	if !strings.Contains(out, "active "+sourceCapability+"/"+sourceReference) {
-		t.Fatalf("move: expected an active reference, got %q", out)
-	}
-	if !strings.Contains(out, fmt.Sprintf("point=%f,%f", movedLat, movedLon)) {
-		t.Fatalf("move: expected the moved point, got %q", out)
-	}
 
 	// deactivate: closes the current (moved) association.
-	out, errOut, status = runForecastAdmin(
+	expectForecastAdminSuccess(t, "deactivate", []string{inactiveRef},
 		"target", "deactivate",
 		"--source-capability", sourceCapability,
 		"--source-reference", sourceReference,
 	)
-	if status != 0 {
-		t.Fatalf("deactivate: expected status 0, got %d; stderr=%q", status, errOut)
-	}
-	if !strings.Contains(out, "inactive "+sourceCapability+"/"+sourceReference) {
-		t.Fatalf("deactivate: expected an inactive reference, got %q", out)
-	}
 
 	// deactivate again: idempotent no-op, still inactive.
-	out, errOut, status = runForecastAdmin(
+	expectForecastAdminSuccess(t, "repeated deactivate", []string{inactiveRef},
 		"target", "deactivate",
 		"--source-capability", sourceCapability,
 		"--source-reference", sourceReference,
 	)
-	if status != 0 {
-		t.Fatalf("repeated deactivate: expected status 0, got %d; stderr=%q", status, errOut)
-	}
-	if !strings.Contains(out, "inactive "+sourceCapability+"/"+sourceReference) {
-		t.Fatalf("repeated deactivate: expected an inactive reference, got %q", out)
-	}
 
 	// reactivate: resumes at the last registered (moved) coordinate.
-	out, errOut, status = runForecastAdmin(
+	expectForecastAdminSuccess(t, "reactivate", []string{activeRef, movedPoint},
 		"target", "reactivate",
 		"--source-capability", sourceCapability,
 		"--source-reference", sourceReference,
 	)
-	if status != 0 {
-		t.Fatalf("reactivate: expected status 0, got %d; stderr=%q", status, errOut)
-	}
-	if !strings.Contains(out, "active "+sourceCapability+"/"+sourceReference) {
-		t.Fatalf("reactivate: expected an active reference, got %q", out)
-	}
-	if !strings.Contains(out, fmt.Sprintf("point=%f,%f", movedLat, movedLon)) {
-		t.Fatalf("reactivate: expected the moved point resumed, got %q", out)
-	}
 
 	// reactivate again: idempotent no-op, still active at the same point.
-	out, errOut, status = runForecastAdmin(
+	expectForecastAdminSuccess(t, "repeated reactivate", []string{activeRef},
 		"target", "reactivate",
 		"--source-capability", sourceCapability,
 		"--source-reference", sourceReference,
 	)
-	if status != 0 {
-		t.Fatalf("repeated reactivate: expected status 0, got %d; stderr=%q", status, errOut)
-	}
-	if !strings.Contains(out, "active "+sourceCapability+"/"+sourceReference) {
-		t.Fatalf("repeated reactivate: expected an active reference, got %q", out)
-	}
 
 	// deactivate an unregistered reference: safe not-found usage error.
-	_, errOut, status = runForecastAdmin(
+	_, errOut, status := runForecastAdmin(
 		"target", "deactivate",
 		"--source-capability", sourceCapability,
 		"--source-reference", uniqueSourceReference(t),

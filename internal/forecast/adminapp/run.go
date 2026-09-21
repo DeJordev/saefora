@@ -140,9 +140,10 @@ func runTargetList(args []string, stdout, stderr io.Writer, connect connectFunc)
 	return exitSuccess
 }
 
-// lifecycleFunc invokes a forecast.TargetRegistry provenance-only lifecycle
-// method (Deactivate or Reactivate).
-type lifecycleFunc func(ctx context.Context, registry forecast.TargetRegistry, sourceCapability, sourceReference string) (forecast.TargetReference, error)
+// lifecycleFunc is a forecast.TargetRegistry provenance-only lifecycle
+// method (Deactivate or Reactivate) called as a method expression, with the
+// receiver as its first argument.
+type lifecycleFunc func(registry forecast.TargetRegistry, ctx context.Context, sourceCapability, sourceReference string) (forecast.TargetReference, error)
 
 // runTargetLifecycleCommand implements the shared shape of deactivate and
 // reactivate: both take only --source-capability/--source-reference and
@@ -164,7 +165,7 @@ func runTargetLifecycleCommand(args []string, stdout, stderr io.Writer, connect 
 	}
 	defer closeRegistry()
 
-	ref, err := act(context.Background(), registry, *sourceCapability, *sourceReference)
+	ref, err := act(registry, context.Background(), *sourceCapability, *sourceReference)
 	if err != nil {
 		return reportTargetError(stderr, err)
 	}
@@ -174,17 +175,11 @@ func runTargetLifecycleCommand(args []string, stdout, stderr io.Writer, connect 
 }
 
 func runTargetDeactivate(args []string, stdout, stderr io.Writer, connect connectFunc) int {
-	return runTargetLifecycleCommand(args, stdout, stderr, connect, "forecast target deactivate", printTargetDeactivateHelp,
-		func(ctx context.Context, registry forecast.TargetRegistry, sourceCapability, sourceReference string) (forecast.TargetReference, error) {
-			return registry.Deactivate(ctx, sourceCapability, sourceReference)
-		})
+	return runTargetLifecycleCommand(args, stdout, stderr, connect, "forecast target deactivate", printTargetDeactivateHelp, forecast.TargetRegistry.Deactivate)
 }
 
 func runTargetReactivate(args []string, stdout, stderr io.Writer, connect connectFunc) int {
-	return runTargetLifecycleCommand(args, stdout, stderr, connect, "forecast target reactivate", printTargetReactivateHelp,
-		func(ctx context.Context, registry forecast.TargetRegistry, sourceCapability, sourceReference string) (forecast.TargetReference, error) {
-			return registry.Reactivate(ctx, sourceCapability, sourceReference)
-		})
+	return runTargetLifecycleCommand(args, stdout, stderr, connect, "forecast target reactivate", printTargetReactivateHelp, forecast.TargetRegistry.Reactivate)
 }
 
 // parseState maps the --state flag to TargetRegistry.List's includeInactive
@@ -244,17 +239,13 @@ func connectOrReportError(connect connectFunc, stderr io.Writer) (registry forec
 // internal detail cannot reach stderr.
 func reportTargetError(stderr io.Writer, err error) int {
 	var validationErr forecast.TargetValidationError
-	switch {
-	case errors.As(err, &validationErr):
-		fmt.Fprintf(stderr, "error: %v\n", validationErr)
-		return exitUsage
-	case errors.Is(err, forecast.ErrTargetReferenceNotFound):
+	isSafeCallerInputError := errors.As(err, &validationErr) || errors.Is(err, forecast.ErrTargetReferenceNotFound)
+	if isSafeCallerInputError {
 		fmt.Fprintf(stderr, "error: %v\n", err)
 		return exitUsage
-	default:
-		fmt.Fprintln(stderr, "error: forecast target operation failed")
-		return exitFailure
 	}
+	fmt.Fprintln(stderr, "error: forecast target operation failed")
+	return exitFailure
 }
 
 // formatReference renders one reference as a single safe, human-readable
