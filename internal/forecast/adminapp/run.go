@@ -64,6 +64,10 @@ func dispatch(args []string, stdout, stderr io.Writer, connect connectFunc) int 
 		return runTargetRegister(targetArgs[1:], stdout, stderr, connect)
 	case "list":
 		return runTargetList(targetArgs[1:], stdout, stderr, connect)
+	case "deactivate":
+		return runTargetDeactivate(targetArgs[1:], stdout, stderr, connect)
+	case "reactivate":
+		return runTargetReactivate(targetArgs[1:], stdout, stderr, connect)
 	default:
 		fmt.Fprintf(stderr, "error: unsupported forecast target command %q\n", targetArgs[0])
 		printTargetHelp(stderr)
@@ -136,6 +140,53 @@ func runTargetList(args []string, stdout, stderr io.Writer, connect connectFunc)
 	return exitSuccess
 }
 
+// lifecycleFunc invokes a forecast.TargetRegistry provenance-only lifecycle
+// method (Deactivate or Reactivate).
+type lifecycleFunc func(ctx context.Context, registry forecast.TargetRegistry, sourceCapability, sourceReference string) (forecast.TargetReference, error)
+
+// runTargetLifecycleCommand implements the shared shape of deactivate and
+// reactivate: both take only --source-capability/--source-reference and
+// differ solely in which TargetRegistry method they call and their help
+// text.
+func runTargetLifecycleCommand(args []string, stdout, stderr io.Writer, connect connectFunc, fsName string, printHelp func(io.Writer), act lifecycleFunc) int {
+	fs := flag.NewFlagSet(fsName, flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	sourceCapability := fs.String("source-capability", "", "owning capability that registered this target")
+	sourceReference := fs.String("source-reference", "", "capability-scoped identifier for this target")
+
+	if status, handled := parseFlags(fs, args, stdout, stderr, printHelp); handled {
+		return status
+	}
+
+	registry, closeRegistry, status, handled := connectOrReportError(connect, stderr)
+	if handled {
+		return status
+	}
+	defer closeRegistry()
+
+	ref, err := act(context.Background(), registry, *sourceCapability, *sourceReference)
+	if err != nil {
+		return reportTargetError(stderr, err)
+	}
+
+	fmt.Fprintln(stdout, formatReference(ref))
+	return exitSuccess
+}
+
+func runTargetDeactivate(args []string, stdout, stderr io.Writer, connect connectFunc) int {
+	return runTargetLifecycleCommand(args, stdout, stderr, connect, "forecast target deactivate", printTargetDeactivateHelp,
+		func(ctx context.Context, registry forecast.TargetRegistry, sourceCapability, sourceReference string) (forecast.TargetReference, error) {
+			return registry.Deactivate(ctx, sourceCapability, sourceReference)
+		})
+}
+
+func runTargetReactivate(args []string, stdout, stderr io.Writer, connect connectFunc) int {
+	return runTargetLifecycleCommand(args, stdout, stderr, connect, "forecast target reactivate", printTargetReactivateHelp,
+		func(ctx context.Context, registry forecast.TargetRegistry, sourceCapability, sourceReference string) (forecast.TargetReference, error) {
+			return registry.Reactivate(ctx, sourceCapability, sourceReference)
+		})
+}
+
 // parseState maps the --state flag to TargetRegistry.List's includeInactive
 // parameter, the only two documented values (SPEC.md).
 func parseState(state string) (includeInactive bool, err error) {
@@ -185,15 +236,20 @@ func connectOrReportError(connect connectFunc, stderr io.Writer) (registry forec
 }
 
 // reportTargetError classifies a forecast.TargetRegistry failure into the
-// documented exit statuses. A validation rejection is safe to show verbatim;
-// any other error (including a rare concurrent-move conflict from Register)
-// is a database/operational failure and is never shown verbatim, so a raw
-// connection string or internal detail cannot reach stderr.
+// documented exit statuses. A validation rejection and an unknown-reference
+// rejection are both safe caller-input problems shown verbatim (neither can
+// carry a credential or connection string); any other error (including a
+// rare concurrent-move conflict from Register) is a database/operational
+// failure and is never shown verbatim, so a raw connection string or
+// internal detail cannot reach stderr.
 func reportTargetError(stderr io.Writer, err error) int {
 	var validationErr forecast.TargetValidationError
 	switch {
 	case errors.As(err, &validationErr):
 		fmt.Fprintf(stderr, "error: %v\n", validationErr)
+		return exitUsage
+	case errors.Is(err, forecast.ErrTargetReferenceNotFound):
+		fmt.Fprintf(stderr, "error: %v\n", err)
 		return exitUsage
 	default:
 		fmt.Fprintln(stderr, "error: forecast target operation failed")
@@ -218,50 +274,6 @@ func formatReference(ref forecast.TargetReference) string {
 		ref.Point.Latitude, ref.Point.Longitude,
 		ref.ValidFrom.UTC().Format(time.RFC3339), validUntil,
 	)
-}
-
-func printForecastHelp(w io.Writer) {
-	fmt.Fprint(w, `Usage: admin forecast <command>
-
-Commands:
-  target register --source-capability <s> --source-reference <s> --latitude <f> --longitude <f>
-  target list [--state active|all]
-
-Run 'admin forecast target <command> --help' for a command's flags.
-`)
-}
-
-func printTargetHelp(w io.Writer) {
-	fmt.Fprint(w, `Usage: admin forecast target <command>
-
-Commands:
-  register --source-capability <s> --source-reference <s> --latitude <f> --longitude <f>
-  list [--state active|all]
-`)
-}
-
-func printTargetRegisterHelp(w io.Writer) {
-	fmt.Fprint(w, `Usage: admin forecast target register --source-capability <s> --source-reference <s> --latitude <f> --longitude <f>
-
-Idempotently registers a forecast target for one source reference. Repeating
-the same source/coordinate pair returns the same association.
-
-Flags:
-  --source-capability string   owning capability registering this target
-  --source-reference string    capability-scoped identifier for this target
-  --latitude float             WGS 84 latitude, between -90 and 90
-  --longitude float            WGS 84 longitude, between -180 and 180
-`)
-}
-
-func printTargetListHelp(w io.Writer) {
-	fmt.Fprint(w, `Usage: admin forecast target list [--state active|all]
-
-Lists known forecast target references.
-
-Flags:
-  --state string   which references to list: "active" (default) or "all"
-`)
 }
 
 // connectPostgresRegistry is the production connectFunc: it loads
