@@ -551,3 +551,50 @@ func TestForecastTargetConcurrencyRepeatedReactivateOpensExactlyOneAssociation(t
 		t.Fatalf("expected exactly one open association after concurrent reactivate, got %d", openCount)
 	}
 }
+
+func TestForecastTargetConcurrencyRepeatedMoveOpensExactlyOneAssociationAtNewRevision(t *testing.T) {
+	registry, pool := forecastTargetRegistry(t)
+	ctx := context.Background()
+	originalLat, originalLon := uniqueCoordinate(t)
+	t.Cleanup(func() { deleteForecastTargetRevisionAtPoint(t, pool, originalLat, originalLon) })
+	sourceCapability := "route-catalog"
+	sourceReference := uniqueSourceReference(t)
+	original := forecast.Point{Latitude: originalLat, Longitude: originalLon}
+
+	if _, err := registry.Register(ctx, sourceCapability, sourceReference, original); err != nil {
+		t.Fatalf("register: %v", err)
+	}
+
+	newLat, newLon := uniqueCoordinate(t)
+	t.Cleanup(func() { deleteForecastTargetRevisionAtPoint(t, pool, newLat, newLon) })
+	moved := forecast.Point{Latitude: newLat, Longitude: newLon}
+
+	const attempts = 8
+	var wg sync.WaitGroup
+	results := make([]forecast.TargetReference, attempts)
+	errs := make([]error, attempts)
+	for i := 0; i < attempts; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			results[i], errs[i] = registry.Register(ctx, sourceCapability, sourceReference, moved)
+		}(i)
+	}
+	wg.Wait()
+	for i, err := range errs {
+		if err != nil {
+			t.Fatalf("concurrent move %d failed: %v", i, err)
+		}
+		if results[i].Point != moved || !results[i].Active() {
+			t.Fatalf("concurrent move %d returned an unexpected result: %+v", i, results[i])
+		}
+	}
+
+	var openCount int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM forecast_target_references WHERE source_capability = $1 AND source_reference = $2 AND valid_until IS NULL`, sourceCapability, sourceReference).Scan(&openCount); err != nil {
+		t.Fatalf("count open rows: %v", err)
+	}
+	if openCount != 1 {
+		t.Fatalf("expected exactly one open association after concurrent repeated move, got %d", openCount)
+	}
+}
