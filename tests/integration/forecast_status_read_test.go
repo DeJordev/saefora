@@ -32,7 +32,7 @@ func TestForecastStatusReadsLatestJobsRunsAndGaps(t *testing.T) {
 
 	gapsBefore := readStatus(t, reader).GapCount
 	observed := observeStatusRun(t, store, model, statusReadBase.Add(25*time.Hour), statusReadBase)
-	promoted := forecast.RunID(0)
+	var promoted forecast.RunID
 	if err := pool.QueryRow(ctx, `SELECT id FROM forecast_runs WHERE model = $1 AND model_run = $2`, model, statusReadBase).Scan(&promoted); err != nil {
 		t.Fatalf("read first run id: %v", err)
 	}
@@ -41,7 +41,7 @@ func TestForecastStatusReadsLatestJobsRunsAndGaps(t *testing.T) {
 	jobs := statusJobSeeder{t: t, pool: pool, store: store, observed: observed}
 	jobs.finish(0, time.Minute, forecastoperations.SyncOutcomeComplete, nil)
 	successful := jobs.finish(time.Minute, 2*time.Minute, forecastoperations.SyncOutcomePartial, nil)
-	hiddenUnfinished := jobs.start(30 * time.Second)
+	jobs.start(30 * time.Second) // unfinished but older than the last completed job
 	provider := forecastoperations.FailureProvider
 	jobs.finish(2*time.Minute, 3*time.Minute, forecastoperations.SyncOutcomeFailed, &provider)
 	tiedLater := jobs.finish(150*time.Second, 3*time.Minute, forecastoperations.SyncOutcomeFailed, &provider)
@@ -63,8 +63,7 @@ func TestForecastStatusReadsLatestJobsRunsAndGaps(t *testing.T) {
 		summary.Targets != 2 || summary.Failed != 1 || summary.Corrections != 1 || summary.Gaps != 1 {
 		t.Fatalf("unexpected successful summary: %+v", summary)
 	}
-	if status.Unfinished == nil || status.Unfinished.ID != unfinished || status.Unfinished.ID == hiddenUnfinished ||
-		status.Unfinished.RunID == nil || *status.Unfinished.RunID != observed {
+	if status.Unfinished == nil || status.Unfinished.ID != unfinished || status.Unfinished.RunID == nil || *status.Unfinished.RunID != observed {
 		t.Fatalf("expected unfinished job %d with run %d, got %+v", unfinished, observed, status.Unfinished)
 	}
 	assertStatusRunState(t, status.Runs, model, observed, promoted)
