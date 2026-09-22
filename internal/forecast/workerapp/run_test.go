@@ -92,3 +92,31 @@ func TestForecastSyncOperationalFailureExitsOneWithoutRawError(t *testing.T) {
 		t.Fatalf("status=%d stdout=%q stderr=%q", status, stdout.String(), stderr.String())
 	}
 }
+
+func TestForecastSyncNoTargetsExitsZeroWithoutRunIdentity(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	status := run(context.Background(), []string{"sync"}, &stdout, &stderr,
+		func() (config.Provider, error) { return config.Provider{}, nil },
+		func(context.Context, config.Provider) (forecastsync.SyncPassResult, error) {
+			return forecastsync.SyncPassResult{}, nil
+		})
+	if status != 0 || stdout.Len() != 0 || !strings.Contains(stderr.String(), `"outcome":"no_targets"`) {
+		t.Fatalf("status=%d stdout=%q stderr=%q", status, stdout.String(), stderr.String())
+	}
+	if strings.Contains(stderr.String(), "observed_run") || strings.Contains(stderr.String(), "promoted_run") {
+		t.Fatalf("no-target event exposed a run identity: %q", stderr.String())
+	}
+}
+
+func TestForecastSyncSummaryFailureExitsOneAfterPromotion(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	result := forecastsync.SyncPassResult{RunID: 3, ObservedRunID: 3, Promoted: true}
+	status := run(context.Background(), []string{"sync"}, &stdout, &stderr,
+		func() (config.Provider, error) { return config.Provider{}, nil },
+		func(context.Context, config.Provider) (forecastsync.SyncPassResult, error) {
+			return result, errors.New("secret-summary-write-failure")
+		})
+	if status != 1 || stdout.Len() != 0 || !strings.Contains(stderr.String(), `"outcome":"failed"`) || strings.Contains(stderr.String(), "secret-summary-write-failure") {
+		t.Fatalf("status=%d stdout=%q stderr=%q", status, stdout.String(), stderr.String())
+	}
+}

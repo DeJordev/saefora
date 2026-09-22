@@ -1,0 +1,148 @@
+//go:build integration
+
+package integration_test
+
+import (
+	"bytes"
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"os/exec"
+	"os/signal"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/DeJordev/saefora/internal/forecast"
+	"github.com/DeJordev/saefora/internal/forecast/workerapp"
+)
+
+func TestForecastWorkerSyncHelper(t *testing.T) {
+	if os.Getenv("SAEFORA_WORKER_TEST_HELPER") != "1" {
+		return
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	status := workerapp.RunWithProvider(ctx, []string{"sync"}, os.Stdout, os.Stderr,
+		workerapp.ProviderEndpoints{
+			Numeric: os.Getenv("SAEFORA_WORKER_TEST_NUMERIC"),
+			Solar:   os.Getenv("SAEFORA_WORKER_TEST_SOLAR"),
+		}, &http.Client{Timeout: 5 * time.Second})
+	stop()
+	os.Exit(status)
+}
+
+func TestForecastWorkerSyncProcessReplaysIdempotently(t *testing.T) {
+	pool := syncPool(t)
+	target := registerSyncTarget(t, pool, "worker-process", forecast.Point{Longitude: -8.71, Latitude: 43.41})
+	cleanupSyncRunState(t, pool)
+	server := syncFixtureServer(t)
+
+	first := runWorkerHelper(t, server.URL)
+	second := runWorkerHelper(t, server.URL)
+	for _, output := range []string{first, second} {
+		if !strings.Contains(output, `"outcome":"complete"`) || strings.Count(output, "forecast sync finished") != 1 {
+			t.Fatalf("unexpected worker result: %q", output)
+		}
+	}
+	if !strings.Contains(first, `"promoted":true`) || !strings.Contains(second, `"promoted":false`) {
+		t.Fatalf("expected promotion then replay, first=%q second=%q", first, second)
+	}
+
+	var values, jobs int
+	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM forecast_values WHERE target_revision_id = $1`, int64(target.Revision)).Scan(&values); err != nil {
+		t.Fatalf("count archived values: %v", err)
+	}
+	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM forecast_sync_jobs WHERE run_id IN (
+		SELECT id FROM forecast_runs WHERE model_run = $1) AND outcome = 'complete'`, syncFixtureModelRun).Scan(&jobs); err != nil {
+		t.Fatalf("count terminal jobs: %v", err)
+	}
+	if values != 9 || jobs != 2 {
+		t.Fatalf("expected 9 values and 2 terminal jobs, got values=%d jobs=%d", values, jobs)
+	}
+}
+
+func TestForecastWorkerSyncProcessCancelsAndCloses(t *testing.T) {
+	pool := syncPool(t)
+	registerSyncTarget(t, pool, "worker-cancel", forecast.Point{Longitude: -8.71, Latitude: 43.41})
+	var latestJobID int64
+	if err := pool.QueryRow(context.Background(), `SELECT COALESCE(MAX(id), 0) FROM forecast_sync_jobs`).Scan(&latestJobID); err != nil {
+		t.Fatalf("read latest job id: %v", err)
+	}
+	t.Cleanup(func() {
+		mustExec(t, pool, `DELETE FROM forecast_sync_jobs WHERE id > $1 AND run_id IS NULL`, latestJobID)
+	})
+
+	requestStarted := make(chan struct{}, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		requestStarted <- struct{}{}
+		<-request.Context().Done()
+	}))
+	t.Cleanup(server.Close)
+
+	databaseURL, err := url.Parse(os.Getenv("DATABASE_URL"))
+	if err != nil {
+		t.Fatalf("parse local database URL: %v", err)
+	}
+	query := databaseURL.Query()
+	query.Set("application_name", "fc21-worker-cancel")
+	databaseURL.RawQuery = query.Encode()
+	t.Setenv("DATABASE_URL", databaseURL.String())
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	cmd := workerHelperCommand(ctx, server.URL)
+	var output bytes.Buffer
+	cmd.Stdout = &output
+	cmd.Stderr = &output
+	if err := cmd.Start(); err != nil {
+		t.Fatalf("start worker: %v", err)
+	}
+	select {
+	case <-requestStarted:
+	case <-ctx.Done():
+		t.Fatal("worker never requested the numeric fixture")
+	}
+	if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
+		t.Fatalf("signal worker: %v", err)
+	}
+	err = cmd.Wait()
+	if err == nil || !strings.Contains(output.String(), `"outcome":"canceled"`) {
+		t.Fatalf("expected canceled exit and event, err=%v output=%q", err, output.String())
+	}
+	var active, canceledJobs int
+	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM pg_stat_activity WHERE application_name = 'fc21-worker-cancel'`).Scan(&active); err != nil {
+		t.Fatalf("count worker connections: %v", err)
+	}
+	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM forecast_sync_jobs WHERE id > $1 AND outcome = 'canceled'`, latestJobID).Scan(&canceledJobs); err != nil {
+		t.Fatalf("count canceled jobs: %v", err)
+	}
+	if active != 0 || canceledJobs != 1 {
+		t.Fatalf("expected closed pool and one canceled summary, active=%d jobs=%d", active, canceledJobs)
+	}
+}
+
+func runWorkerHelper(t *testing.T, baseURL string) string {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	cmd := workerHelperCommand(ctx, baseURL)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("worker helper: %v; output=%q", err, output)
+	}
+	return string(output)
+}
+
+func workerHelperCommand(ctx context.Context, baseURL string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestForecastWorkerSyncHelper$")
+	cmd.Env = append(os.Environ(),
+		"SAEFORA_WORKER_TEST_HELPER=1",
+		"SAEFORA_WORKER_TEST_NUMERIC="+baseURL+"/apiv5/getNumericForecastInfo",
+		"SAEFORA_WORKER_TEST_SOLAR="+baseURL+"/apiv5/getSolarInfo",
+		"METEOSIX_API_KEY="+strings.Join([]string{"test", "placeholder"}, "-"),
+	)
+	return cmd
+}

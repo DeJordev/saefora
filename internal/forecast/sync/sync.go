@@ -136,6 +136,9 @@ func (c *SyncCoordinator) Run(ctx context.Context) (passResult SyncPassResult, r
 		}
 
 		result, ingestErr := ingestion.IngestTarget(ctx, target, c.Provider, c.Solar, c.RawStore, c.Values, c.Clock)
+		if err := ctx.Err(); err != nil {
+			return SyncPassResult{}, fmt.Errorf("sync active targets: %w", err)
+		}
 		if begun && ingestErr == nil && !result.ModelRun.IsZero() &&
 			(result.Model != identity.Model || result.Grid != identity.Grid || !result.ModelRun.Equal(identity.ModelRun)) {
 			ingestErr = errRunIdentityMismatch

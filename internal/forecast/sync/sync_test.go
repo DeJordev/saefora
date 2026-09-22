@@ -8,6 +8,7 @@ import (
 
 	"github.com/DeJordev/saefora/internal/forecast"
 	"github.com/DeJordev/saefora/internal/forecast/ingestion"
+	"github.com/DeJordev/saefora/internal/forecast/operations"
 )
 
 type fakeSolarProvider struct{}
@@ -623,6 +624,27 @@ func TestSyncCoordinatorStopsOnCancellationBeforePassBegins(t *testing.T) {
 	}
 	if runs.beginCalls != 0 {
 		t.Fatalf("expected BeginPass never called, got %d", runs.beginCalls)
+	}
+}
+
+func TestSyncCoordinatorRecordsCancellationDuringFirstProviderFetch(t *testing.T) {
+	point := Point{Longitude: -8.5, Latitude: 43.2}
+	ctx, cancel := context.WithCancel(context.Background())
+	provider := &sequencedNumericProvider{
+		errs:      map[int]error{0: context.Canceled},
+		afterCall: func(int) { cancel() },
+	}
+	store := &fakeOperationalStore{}
+	coordinator := newCoordinator(
+		&fakeTargetRegistry{active: []TargetReference{activeReference(1, point)}},
+		provider,
+		&fakePassCoordinatorStore{},
+	)
+	coordinator.Operations = store
+
+	_, err := coordinator.Run(ctx)
+	if !errors.Is(err, context.Canceled) || store.finished.Outcome != operations.SyncOutcomeCanceled {
+		t.Fatalf("expected canceled error and summary, err=%v summary=%+v", err, store.finished)
 	}
 }
 
