@@ -67,13 +67,14 @@ func failingNumericServer(t *testing.T) *httptest.Server {
 func syncCoordinator(pool *pgxpool.Pool, server *httptest.Server) *forecast.SyncCoordinator {
 	client := &meteosixClientBuilder{}
 	return &forecast.SyncCoordinator{
-		Targets:  forecastpostgres.NewTargetRegistry(pool),
-		Provider: meteosix.NewNumericProvider(client.build(server)),
-		Solar:    meteosix.NewSolarProvider(client.build(server)),
-		RawStore: forecastpostgres.NewRawResponseStore(pool),
-		Values:   forecastpostgres.NewValueStore(pool),
-		Runs:     forecastpostgres.NewRunStore(pool),
-		Clock:    func() time.Time { return time.Date(2040, 9, 22, 12, 0, 0, 0, time.UTC) },
+		Targets:    forecastpostgres.NewTargetRegistry(pool),
+		Provider:   meteosix.NewNumericProvider(client.build(server)),
+		Solar:      meteosix.NewSolarProvider(client.build(server)),
+		RawStore:   forecastpostgres.NewRawResponseStore(pool),
+		Values:     forecastpostgres.NewValueStore(pool),
+		Runs:       forecastpostgres.NewRunStore(pool),
+		Operations: forecastpostgres.NewOperationalStore(pool),
+		Clock:      func() time.Time { return time.Date(2040, 9, 22, 12, 0, 0, 0, time.UTC) },
 	}
 }
 
@@ -121,6 +122,9 @@ func registerSyncTarget(t *testing.T, pool *pgxpool.Pool, reference string, poin
 func cleanupSyncRunState(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
 	t.Cleanup(func() {
+		mustExec(t, pool, `DELETE FROM forecast_sync_jobs WHERE run_id IN (
+			SELECT id FROM forecast_runs WHERE model = 'WRF' AND grid = '1km' AND model_run = $1)`, syncFixtureModelRun)
+		mustExec(t, pool, `DELETE FROM forecast_archive_gaps WHERE model = 'WRF' AND grid = '1km'`)
 		mustExec(t, pool, `DELETE FROM forecast_sync_pass_targets WHERE pass_id IN (
 			SELECT sp.id FROM forecast_sync_passes sp JOIN forecast_runs r ON r.id = sp.run_id
 			WHERE r.model = 'WRF' AND r.grid = '1km' AND r.model_run = $1)`, syncFixtureModelRun)

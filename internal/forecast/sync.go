@@ -14,13 +14,14 @@ import (
 // through its injected dependencies, each already proven in isolation by
 // FC-09/15/16/17/18.
 type SyncCoordinator struct {
-	Targets  TargetRegistry
-	Provider NumericProvider
-	Solar    SolarProvider
-	RawStore RawResponseStore
-	Values   ValueStore
-	Runs     PassCoordinatorStore
-	Clock    Clock
+	Targets    TargetRegistry
+	Provider   NumericProvider
+	Solar      SolarProvider
+	RawStore   RawResponseStore
+	Values     ValueStore
+	Runs       PassCoordinatorStore
+	Operations OperationalStore
+	Clock      Clock
 }
 
 // SyncTargetAttempt reports one target revision's outcome within a pass.
@@ -72,9 +73,19 @@ var errRunIdentityMismatch = errors.New("forecast: target confirmed a different 
 // one (an idempotent replay). A non-nil error means a global failure or
 // cancellation — Run stops immediately, never promotes an incomplete pass,
 // and the prior promoted run remains current.
-func (c *SyncCoordinator) Run(ctx context.Context) (SyncPassResult, error) {
+func (c *SyncCoordinator) Run(ctx context.Context) (passResult SyncPassResult, runErr error) {
 	if ctx == nil {
 		return SyncPassResult{}, fmt.Errorf("sync active targets: context must not be nil")
+	}
+
+	var job SyncJobID
+	startedAt := c.Clock()
+	if c.Operations != nil {
+		job, runErr = c.Operations.StartJob(ctx, startedAt)
+		if runErr != nil {
+			return SyncPassResult{}, fmt.Errorf("sync active targets: start job: %w", runErr)
+		}
+		defer func() { c.finishJob(ctx, job, startedAt, passResult, runErr) }()
 	}
 
 	targets, err := c.activeTargets(ctx)
@@ -115,6 +126,11 @@ func (c *SyncCoordinator) Run(ctx context.Context) (SyncPassResult, error) {
 			if err := c.Runs.RecordAttempt(ctx, passID, target.Revision, ingestErr == nil); err != nil {
 				return SyncPassResult{}, fmt.Errorf("sync active targets: record attempt: %w", err)
 			}
+			if ingestErr != nil && c.Operations != nil {
+				if err := c.Operations.RecordAttemptFailure(ctx, passID, target.Revision, syncFailureCategory(ingestErr)); err != nil {
+					return SyncPassResult{}, fmt.Errorf("sync active targets: record attempt failure: %w", err)
+				}
+			}
 			continue
 		}
 
@@ -123,15 +139,30 @@ func (c *SyncCoordinator) Run(ctx context.Context) (SyncPassResult, error) {
 		}
 
 		identity = NumericForecast{Model: result.Model, Grid: result.Grid, ModelRun: result.ModelRun}
+		if c.Operations != nil {
+			if _, _, err := c.Operations.ObserveRunAndRecordGap(ctx, identity.Model, identity.Grid, identity.ModelRun); err != nil {
+				return SyncPassResult{}, fmt.Errorf("sync active targets: observe run: %w", err)
+			}
+		}
 		passID, runID, err = c.Runs.BeginPass(ctx, identity.Model, identity.Grid, identity.ModelRun, revisionIDs)
 		if err != nil {
 			return SyncPassResult{}, fmt.Errorf("sync active targets: begin pass: %w", err)
+		}
+		if c.Operations != nil {
+			if err := c.Operations.AttachJobRun(ctx, job, runID); err != nil {
+				return SyncPassResult{}, fmt.Errorf("sync active targets: attach job run: %w", err)
+			}
 		}
 		begun = true
 
 		for _, buffered := range attempts {
 			if err := c.Runs.RecordAttempt(ctx, passID, buffered.Revision, buffered.Err == nil); err != nil {
 				return SyncPassResult{}, fmt.Errorf("sync active targets: record attempt: %w", err)
+			}
+			if buffered.Err != nil && c.Operations != nil {
+				if err := c.Operations.RecordAttemptFailure(ctx, passID, buffered.Revision, syncFailureCategory(buffered.Err)); err != nil {
+					return SyncPassResult{}, fmt.Errorf("sync active targets: record attempt failure: %w", err)
+				}
 			}
 		}
 	}
@@ -154,6 +185,58 @@ func (c *SyncCoordinator) Run(ctx context.Context) (SyncPassResult, error) {
 		Attempts: attempts,
 		Promoted: promoted,
 	}, nil
+}
+
+func (c *SyncCoordinator) finishJob(ctx context.Context, job SyncJobID, startedAt time.Time, result SyncPassResult, runErr error) {
+	finishedAt := c.Clock()
+	summary := SyncJobSummary{StartedAt: startedAt, FinishedAt: finishedAt}
+	if runErr != nil {
+		category := syncFailureCategory(runErr)
+		summary.Outcome = SyncOutcomeFailed
+		summary.FailureCategory = &category
+		if errors.Is(runErr, context.Canceled) || errors.Is(runErr, context.DeadlineExceeded) {
+			summary.Outcome = SyncOutcomeCanceled
+			category = FailureCanceled
+			summary.FailureCategory = &category
+			canceledContext, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+			defer cancel()
+			_ = c.Operations.FinishJob(canceledContext, job, summary)
+			return
+		}
+		_ = c.Operations.FinishJob(ctx, job, summary)
+		return
+	}
+	if len(result.Attempts) == 0 {
+		summary.Outcome = SyncOutcomeNoTargets
+		_ = c.Operations.FinishJob(ctx, job, summary)
+		return
+	}
+	runID := result.RunID
+	summary.RunID = &runID
+	summary.Targets = len(result.Attempts)
+	summary.Succeeded = result.Succeeded()
+	summary.Failed = result.Failed()
+	for _, attempt := range result.Attempts {
+		summary.Values += attempt.Result.NumericValues + attempt.Result.SkyConditions
+		summary.Absences += attempt.Result.Absences
+		summary.Corrections += attempt.Result.Corrections
+	}
+	if summary.Failed > 0 || summary.Absences > 0 {
+		summary.Outcome = SyncOutcomePartial
+	} else {
+		summary.Outcome = SyncOutcomeComplete
+	}
+	_ = c.Operations.FinishJob(ctx, job, summary)
+}
+
+func syncFailureCategory(err error) FailureCategory {
+	if errors.Is(err, ErrNoRunIdentityConfirmed) || errors.Is(err, errRunIdentityMismatch) {
+		return FailureRunIdentity
+	}
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return FailureCanceled
+	}
+	return FailureProvider
 }
 
 // activeTargets returns every currently active target reference,

@@ -57,6 +57,7 @@ type OperationalStore interface {
 	AttachJobRun(ctx context.Context, job SyncJobID, run RunID) error
 	FinishJob(ctx context.Context, job SyncJobID, summary SyncJobSummary) error
 	ObserveRunAndRecordGap(ctx context.Context, model, grid string, modelRun time.Time) (RunID, bool, error)
+	RecordAttemptFailure(ctx context.Context, pass PassID, revision TargetRevisionID, category FailureCategory) error
 }
 
 // ValidateSyncJobSummary rejects a terminal state that cannot be represented

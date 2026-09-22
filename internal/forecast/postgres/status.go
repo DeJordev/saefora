@@ -104,3 +104,22 @@ func (s *OperationalStore) ObserveRunAndRecordGap(ctx context.Context, model, gr
 	}
 	return forecast.RunID(runID), result.GapRecorded, nil
 }
+
+// RecordAttemptFailure implements forecast.OperationalStore.
+func (s *OperationalStore) RecordAttemptFailure(ctx context.Context, pass forecast.PassID, revision forecast.TargetRevisionID, category forecast.FailureCategory) error {
+	if pass <= 0 || revision <= 0 || !category.Valid() {
+		return fmt.Errorf("record forecast sync pass attempt failure: invalid input")
+	}
+	rows, err := s.queries.RecordForecastSyncPassAttemptFailure(ctx, generated.RecordForecastSyncPassAttemptFailureParams{
+		FailureCategory:  pgtype.Text{String: string(category), Valid: true},
+		PassID:           int64(pass),
+		TargetRevisionID: int64(revision),
+	})
+	if err != nil {
+		return fmt.Errorf("record forecast sync pass attempt failure: %w", err)
+	}
+	if rows == 0 {
+		return fmt.Errorf("record forecast sync pass attempt failure: attempt is not a pending failed target")
+	}
+	return nil
+}
