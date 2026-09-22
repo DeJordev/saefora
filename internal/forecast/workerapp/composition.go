@@ -3,6 +3,7 @@ package workerapp
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"time"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/DeJordev/saefora/internal/forecast/config"
 	"github.com/DeJordev/saefora/internal/forecast/meteosix"
+	"github.com/DeJordev/saefora/internal/forecast/operations"
 	forecastpostgres "github.com/DeJordev/saefora/internal/forecast/postgres"
 	forecastsync "github.com/DeJordev/saefora/internal/forecast/sync"
 )
@@ -50,11 +52,11 @@ func executeSyncAt(ctx context.Context, cfg config.Provider, endpoints ProviderE
 	defer cancel()
 	pool, err := pgxpool.New(connectCtx, cfg.URL)
 	if err != nil {
-		return forecastsync.SyncPassResult{}, errors.New("forecast database configuration failed")
+		return forecastsync.SyncPassResult{}, fmt.Errorf("forecast database configuration failed: %w", operations.ErrPersistence)
 	}
 	defer pool.Close()
 	if err := pool.Ping(connectCtx); err != nil {
-		return forecastsync.SyncPassResult{}, errors.New("forecast database connection failed")
+		return forecastsync.SyncPassResult{}, fmt.Errorf("forecast database connection failed: %w", operations.ErrPersistence)
 	}
 
 	coordinator := forecastsync.SyncCoordinator{

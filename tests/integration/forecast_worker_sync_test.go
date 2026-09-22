@@ -125,8 +125,9 @@ func testWorkerCancellation(t *testing.T, sig os.Signal) {
 		t.Fatalf("signal worker: %v", err)
 	}
 	err = cmd.Wait()
-	if err == nil || !strings.Contains(output.String(), `"outcome":"canceled"`) {
-		t.Fatalf("expected canceled exit and event, err=%v output=%q", err, output.String())
+	if cmd.ProcessState.ExitCode() != 1 || !strings.Contains(output.String(), `"outcome":"canceled"`) ||
+		!strings.Contains(output.String(), `"failure_category":"canceled"`) {
+		t.Fatalf("expected exit 1 with canceled event, err=%v output=%q", err, output.String())
 	}
 	var active, canceledJobs int
 	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM pg_stat_activity WHERE application_name = $1`, applicationName).Scan(&active); err != nil {

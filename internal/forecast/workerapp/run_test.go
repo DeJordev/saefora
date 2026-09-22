@@ -4,11 +4,15 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/DeJordev/saefora/internal/forecast"
 	"github.com/DeJordev/saefora/internal/forecast/config"
+	"github.com/DeJordev/saefora/internal/forecast/operations"
 	forecastsync "github.com/DeJordev/saefora/internal/forecast/sync"
 )
 
@@ -114,9 +118,50 @@ func TestForecastSyncSummaryFailureExitsOneAfterPromotion(t *testing.T) {
 	status := run(context.Background(), []string{"sync"}, &stdout, &stderr,
 		func() (config.Provider, error) { return config.Provider{}, nil },
 		func(context.Context, config.Provider) (forecastsync.SyncPassResult, error) {
-			return result, errors.New("secret-summary-write-failure")
+			return result, fmt.Errorf("finish job: %w: %w", operations.ErrPersistence, errors.New("secret-summary-write-failure"))
 		})
-	if status != 1 || stdout.Len() != 0 || !strings.Contains(stderr.String(), `"outcome":"failed"`) || strings.Contains(stderr.String(), "secret-summary-write-failure") {
+	if status != 1 || stdout.Len() != 0 || !strings.Contains(stderr.String(), `"outcome":"failed"`) ||
+		!strings.Contains(stderr.String(), `"failure_category":"persistence"`) || strings.Contains(stderr.String(), "secret-summary-write-failure") {
 		t.Fatalf("status=%d stdout=%q stderr=%q", status, stdout.String(), stderr.String())
+	}
+}
+
+func TestForecastSyncFailureReportsPersistedCategory(t *testing.T) {
+	cases := []struct {
+		name         string
+		err          error
+		wantOutcome  string
+		wantCategory string
+	}{
+		{"run identity", fmt.Errorf("sync: %w", forecastsync.ErrNoRunIdentityConfirmed), "failed", "run_identity"},
+		{"persistence", fmt.Errorf("sync: %w: db", operations.ErrPersistence), "failed", "persistence"},
+		{"provider", errors.New("transport failed"), "failed", "provider"},
+		{"canceled", fmt.Errorf("sync: %w", context.Canceled), "canceled", "canceled"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			status := run(context.Background(), []string{"sync"}, &stdout, &stderr,
+				func() (config.Provider, error) { return config.Provider{}, nil },
+				func(context.Context, config.Provider) (forecastsync.SyncPassResult, error) {
+					return forecastsync.SyncPassResult{}, tc.err
+				})
+			want := fmt.Sprintf(`"outcome":%q`, tc.wantOutcome)
+			wantCategory := fmt.Sprintf(`"failure_category":%q`, tc.wantCategory)
+			if status != 1 || !strings.Contains(stderr.String(), want) || !strings.Contains(stderr.String(), wantCategory) {
+				t.Fatalf("status=%d stderr=%q, want %s and %s", status, stderr.String(), want, wantCategory)
+			}
+		})
+	}
+}
+
+func TestForecastSyncDatabaseSetupFailureIsPersistence(t *testing.T) {
+	key := config.APIKey(strings.Join([]string{"test", "placeholder"}, "-"))
+	cfg := config.Provider{Database: config.Database{URL: "://not-a-database-url"}, APIKey: key}
+	endpoints := ProviderEndpoints{Numeric: "http://127.0.0.1/apiv5/getNumericForecastInfo", Solar: "http://127.0.0.1/apiv5/getSolarInfo"}
+
+	_, err := executeSyncAt(context.Background(), cfg, endpoints, &http.Client{Timeout: time.Second})
+	if !errors.Is(err, operations.ErrPersistence) || strings.Contains(err.Error(), "not-a-database-url") {
+		t.Fatalf("expected safe persistence failure, got %v", err)
 	}
 }

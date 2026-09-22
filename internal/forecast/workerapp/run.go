@@ -82,11 +82,7 @@ func logOutcome(writer io.Writer, result forecastsync.SyncPassResult, runErr err
 		"duration_ms", duration.Milliseconds(),
 	}
 	if runErr != nil {
-		category := operations.FailureUnknown
-		if outcome == operations.SyncOutcomeCanceled {
-			category = operations.FailureCanceled
-		}
-		attrs = append(attrs, "failure_category", category)
+		attrs = append(attrs, "failure_category", forecastsync.ClassifyFailure(runErr))
 	}
 	if result.ObservedRunID != 0 {
 		attrs = append(attrs, "observed_run", result.ObservedRunID)
@@ -99,7 +95,7 @@ func logOutcome(writer io.Writer, result forecastsync.SyncPassResult, runErr err
 
 func terminalOutcome(result forecastsync.SyncPassResult, runErr error, absences int) operations.SyncOutcome {
 	if runErr != nil {
-		if errors.Is(runErr, context.Canceled) || errors.Is(runErr, context.DeadlineExceeded) {
+		if forecastsync.ClassifyFailure(runErr) == operations.FailureCanceled {
 			return operations.SyncOutcomeCanceled
 		}
 		return operations.SyncOutcomeFailed
