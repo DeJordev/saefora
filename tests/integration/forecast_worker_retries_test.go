@@ -4,7 +4,6 @@ package integration_test
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -98,26 +97,30 @@ func latestSyncJobID(t *testing.T, pool *pgxpool.Pool) int64 {
 	return id
 }
 
-func assertPersistedRetries(t *testing.T, pool *pgxpool.Pool, after int64, outcome string, want int) {
+type persistedJob struct {
+	outcome string
+	retries int
+}
+
+func assertPersistedRetries(t *testing.T, pool *pgxpool.Pool, after int64, outcome string, retries int) {
 	t.Helper()
-	var got []string
+	var got []persistedJob
 	rows, err := pool.Query(context.Background(), `SELECT outcome, retry_count FROM forecast_sync_jobs WHERE id > $1 ORDER BY id`, after)
 	if err != nil {
 		t.Fatalf("read new jobs: %v", err)
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var jobOutcome string
-		var retries int
-		if err := rows.Scan(&jobOutcome, &retries); err != nil {
+		var job persistedJob
+		if err := rows.Scan(&job.outcome, &job.retries); err != nil {
 			t.Fatalf("scan job: %v", err)
 		}
-		got = append(got, fmt.Sprintf("%s/%d", jobOutcome, retries))
+		got = append(got, job)
 	}
 	if err := rows.Err(); err != nil {
 		t.Fatalf("iterate jobs: %v", err)
 	}
-	if wantJob := fmt.Sprintf("%s/%d", outcome, want); len(got) != 1 || got[0] != wantJob {
-		t.Fatalf("expected one job %s, got %v", wantJob, got)
+	if want := (persistedJob{outcome: outcome, retries: retries}); len(got) != 1 || got[0] != want {
+		t.Fatalf("expected one job %+v, got %+v", want, got)
 	}
 }

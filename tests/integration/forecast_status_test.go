@@ -241,16 +241,13 @@ func TestForecastSyncJobRetryCountDefaultsToZero(t *testing.T) {
 	ctx := context.Background()
 
 	var id int64
+	var retries int
 	if err := pool.QueryRow(ctx, `INSERT INTO forecast_sync_jobs (started_at, finished_at, outcome, failure_category)
-		VALUES (now(), now(), 'failed', 'provider') RETURNING id`).Scan(&id); err != nil {
+		VALUES (now(), now(), 'failed', 'provider') RETURNING id, retry_count`).Scan(&id, &retries); err != nil {
 		t.Fatalf("insert job without retry count: %v", err)
 	}
 	t.Cleanup(func() { mustExec(t, pool, `DELETE FROM forecast_sync_jobs WHERE id = $1`, id) })
 
-	var retries int
-	if err := pool.QueryRow(ctx, `SELECT retry_count FROM forecast_sync_jobs WHERE id = $1`, id).Scan(&retries); err != nil {
-		t.Fatalf("read retry count: %v", err)
-	}
 	if retries != 0 {
 		t.Fatalf("expected retry count 0, got %d", retries)
 	}
