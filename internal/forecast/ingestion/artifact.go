@@ -1,4 +1,4 @@
-package forecast
+package ingestion
 
 import (
 	"context"

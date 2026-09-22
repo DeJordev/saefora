@@ -1,15 +1,15 @@
-package forecast_test
+package ingestion_test
 
 import (
 	"errors"
 	"testing"
 	"time"
 
-	"github.com/DeJordev/saefora/internal/forecast"
+	"github.com/DeJordev/saefora/internal/forecast/ingestion"
 )
 
-func validRawResponseArtifact() forecast.RawResponseArtifact {
-	return forecast.RawResponseArtifact{
+func validRawResponseArtifact() ingestion.RawResponseArtifact {
+	return ingestion.RawResponseArtifact{
 		Model:       "WRF",
 		Grid:        "1km",
 		ModelRun:    time.Date(2026, 9, 21, 0, 0, 0, 0, time.UTC),
@@ -19,7 +19,7 @@ func validRawResponseArtifact() forecast.RawResponseArtifact {
 }
 
 func TestValidateRawResponseArtifactAcceptsValidInput(t *testing.T) {
-	if err := forecast.ValidateRawResponseArtifact(validRawResponseArtifact()); err != nil {
+	if err := ingestion.ValidateRawResponseArtifact(validRawResponseArtifact()); err != nil {
 		t.Fatalf("expected valid artifact to be accepted, got %v", err)
 	}
 }
@@ -30,18 +30,18 @@ func TestValidateRawResponseArtifactAcceptsValidInput(t *testing.T) {
 func TestValidateRawResponseArtifactAcceptsZeroModelRun(t *testing.T) {
 	artifact := validRawResponseArtifact()
 	artifact.ModelRun = time.Time{}
-	if err := forecast.ValidateRawResponseArtifact(artifact); err != nil {
+	if err := ingestion.ValidateRawResponseArtifact(artifact); err != nil {
 		t.Fatalf("expected a zero model run to be accepted, got %v", err)
 	}
 }
 
 func TestValidateRawResponseArtifactRejectsInvalidInput(t *testing.T) {
-	tests := map[string]func(*forecast.RawResponseArtifact){
-		"blank model":          func(a *forecast.RawResponseArtifact) { a.Model = "" },
-		"blank grid":           func(a *forecast.RawResponseArtifact) { a.Grid = "" },
-		"zero retrieved at":    func(a *forecast.RawResponseArtifact) { a.RetrievedAt = time.Time{} },
-		"nil response":         func(a *forecast.RawResponseArtifact) { a.Response = nil },
-		"zero-length response": func(a *forecast.RawResponseArtifact) { a.Response = []byte{} },
+	tests := map[string]func(*ingestion.RawResponseArtifact){
+		"blank model":          func(a *ingestion.RawResponseArtifact) { a.Model = "" },
+		"blank grid":           func(a *ingestion.RawResponseArtifact) { a.Grid = "" },
+		"zero retrieved at":    func(a *ingestion.RawResponseArtifact) { a.RetrievedAt = time.Time{} },
+		"nil response":         func(a *ingestion.RawResponseArtifact) { a.Response = nil },
+		"zero-length response": func(a *ingestion.RawResponseArtifact) { a.Response = []byte{} },
 	}
 
 	for name, mutate := range tests {
@@ -49,11 +49,11 @@ func TestValidateRawResponseArtifactRejectsInvalidInput(t *testing.T) {
 			artifact := validRawResponseArtifact()
 			mutate(&artifact)
 
-			err := forecast.ValidateRawResponseArtifact(artifact)
+			err := ingestion.ValidateRawResponseArtifact(artifact)
 			if err == nil {
 				t.Fatalf("expected %q to be rejected", name)
 			}
-			var validationErr forecast.RawResponseValidationError
+			var validationErr ingestion.RawResponseValidationError
 			if !errors.As(err, &validationErr) {
 				t.Fatalf("expected a RawResponseValidationError, got %T: %v", err, err)
 			}

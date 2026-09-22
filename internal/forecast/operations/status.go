@@ -1,9 +1,12 @@
-package forecast
+// Package operations owns durable, privacy-safe evidence for monitored syncs.
+package operations
 
 import (
 	"context"
 	"fmt"
 	"time"
+
+	"github.com/DeJordev/saefora/internal/forecast"
 )
 
 // SyncJobID identifies one durable monitored-sync invocation summary.
@@ -35,7 +38,7 @@ const (
 // SyncJobSummary is the permanent, privacy-safe outcome of one monitored
 // sync. Its closed shape intentionally cannot carry arbitrary detail.
 type SyncJobSummary struct {
-	RunID           *RunID
+	RunID           *forecast.RunID
 	StartedAt       time.Time
 	FinishedAt      time.Time
 	Outcome         SyncOutcome
@@ -54,10 +57,10 @@ type SyncJobSummary struct {
 // monitored sync and later status reporting.
 type OperationalStore interface {
 	StartJob(ctx context.Context, startedAt time.Time) (SyncJobID, error)
-	AttachJobRun(ctx context.Context, job SyncJobID, run RunID) error
+	AttachJobRun(ctx context.Context, job SyncJobID, run forecast.RunID) error
 	FinishJob(ctx context.Context, job SyncJobID, summary SyncJobSummary) error
-	ObserveRunAndRecordGap(ctx context.Context, model, grid string, modelRun time.Time) (RunID, bool, error)
-	RecordAttemptFailure(ctx context.Context, pass PassID, revision TargetRevisionID, category FailureCategory) error
+	ObserveRunAndRecordGap(ctx context.Context, model, grid string, modelRun time.Time) (forecast.RunID, bool, error)
+	RecordAttemptFailure(ctx context.Context, pass forecast.PassID, revision forecast.TargetRevisionID, category FailureCategory) error
 }
 
 // ValidateSyncJobSummary rejects a terminal state that cannot be represented

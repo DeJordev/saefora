@@ -1,10 +1,15 @@
-package forecast
+// Package sync coordinates a complete monitored forecast pass and promotion.
+package sync
 
 import (
 	"context"
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/DeJordev/saefora/internal/forecast"
+	"github.com/DeJordev/saefora/internal/forecast/ingestion"
+	"github.com/DeJordev/saefora/internal/forecast/operations"
 )
 
 // SyncCoordinator reconciles every currently active target revision against
@@ -14,22 +19,22 @@ import (
 // through its injected dependencies, each already proven in isolation by
 // FC-09/15/16/17/18.
 type SyncCoordinator struct {
-	Targets    TargetRegistry
-	Provider   NumericProvider
-	Solar      SolarProvider
-	RawStore   RawResponseStore
-	Values     ValueStore
-	Runs       PassCoordinatorStore
-	Operations OperationalStore
-	Clock      Clock
+	Targets    forecast.TargetRegistry
+	Provider   forecast.NumericProvider
+	Solar      forecast.SolarProvider
+	RawStore   ingestion.RawResponseStore
+	Values     ingestion.ValueStore
+	Runs       forecast.PassCoordinatorStore
+	Operations operations.OperationalStore
+	Clock      forecast.Clock
 }
 
 // SyncTargetAttempt reports one target revision's outcome within a pass.
 // Err is already a safe, contextual error from IngestTarget — never a raw
 // provider/transport cause.
 type SyncTargetAttempt struct {
-	Revision TargetRevisionID
-	Result   IngestTargetResult
+	Revision forecast.TargetRevisionID
+	Result   forecast.IngestTargetResult
 	Err      error
 }
 
@@ -38,8 +43,8 @@ type SyncPassResult struct {
 	Model    string
 	Grid     string
 	ModelRun time.Time
-	RunID    RunID
-	PassID   PassID
+	RunID    forecast.RunID
+	PassID   forecast.PassID
 	Attempts []SyncTargetAttempt
 	Promoted bool
 	Gaps     int
@@ -86,7 +91,7 @@ func (c *SyncCoordinator) Run(ctx context.Context) (passResult SyncPassResult, r
 		return SyncPassResult{}, fmt.Errorf("sync active targets: context must not be nil")
 	}
 
-	var job SyncJobID
+	var job operations.SyncJobID
 	startedAt := c.Clock()
 	if c.Operations != nil {
 		job, runErr = c.Operations.StartJob(ctx, startedAt)
@@ -104,16 +109,16 @@ func (c *SyncCoordinator) Run(ctx context.Context) (passResult SyncPassResult, r
 		return SyncPassResult{}, nil
 	}
 
-	revisionIDs := make([]TargetRevisionID, len(targets))
+	revisionIDs := make([]forecast.TargetRevisionID, len(targets))
 	for i, target := range targets {
 		revisionIDs[i] = target.Revision
 	}
 
 	var (
 		attempts []SyncTargetAttempt
-		passID   PassID
-		runID    RunID
-		identity NumericForecast
+		passID   forecast.PassID
+		runID    forecast.RunID
+		identity forecast.NumericForecast
 		begun    bool
 		gaps     int
 	)
@@ -123,7 +128,7 @@ func (c *SyncCoordinator) Run(ctx context.Context) (passResult SyncPassResult, r
 			return SyncPassResult{}, fmt.Errorf("sync active targets: %w", err)
 		}
 
-		result, ingestErr := IngestTarget(ctx, target, c.Provider, c.Solar, c.RawStore, c.Values, c.Clock)
+		result, ingestErr := ingestion.IngestTarget(ctx, target, c.Provider, c.Solar, c.RawStore, c.Values, c.Clock)
 		if begun && ingestErr == nil && !result.ModelRun.IsZero() &&
 			(result.Model != identity.Model || result.Grid != identity.Grid || !result.ModelRun.Equal(identity.ModelRun)) {
 			ingestErr = errRunIdentityMismatch
@@ -142,7 +147,7 @@ func (c *SyncCoordinator) Run(ctx context.Context) (passResult SyncPassResult, r
 			continue
 		}
 
-		identity = NumericForecast{Model: result.Model, Grid: result.Grid, ModelRun: result.ModelRun}
+		identity = forecast.NumericForecast{Model: result.Model, Grid: result.Grid, ModelRun: result.ModelRun}
 		passID, runID, gaps, err = c.beginPass(ctx, job, identity, revisionIDs, attempts)
 		if err != nil {
 			return SyncPassResult{}, err
@@ -171,25 +176,25 @@ func (c *SyncCoordinator) Run(ctx context.Context) (passResult SyncPassResult, r
 	}, nil
 }
 
-func (c *SyncCoordinator) finishJob(ctx context.Context, job SyncJobID, startedAt time.Time, result SyncPassResult, runErr error) {
+func (c *SyncCoordinator) finishJob(ctx context.Context, job operations.SyncJobID, startedAt time.Time, result SyncPassResult, runErr error) {
 	finishedAt := c.Clock()
-	summary := SyncJobSummary{StartedAt: startedAt, FinishedAt: finishedAt}
+	summary := operations.SyncJobSummary{StartedAt: startedAt, FinishedAt: finishedAt}
 	if runErr != nil {
 		category := syncFailureCategory(runErr)
 		summary.FailureCategory = &category
-		if category == FailureCanceled {
-			summary.Outcome = SyncOutcomeCanceled
+		if category == operations.FailureCanceled {
+			summary.Outcome = operations.SyncOutcomeCanceled
 			canceledContext, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
 			defer cancel()
 			_ = c.Operations.FinishJob(canceledContext, job, summary)
 			return
 		}
-		summary.Outcome = SyncOutcomeFailed
+		summary.Outcome = operations.SyncOutcomeFailed
 		_ = c.Operations.FinishJob(ctx, job, summary)
 		return
 	}
 	if len(result.Attempts) == 0 {
-		summary.Outcome = SyncOutcomeNoTargets
+		summary.Outcome = operations.SyncOutcomeNoTargets
 		_ = c.Operations.FinishJob(ctx, job, summary)
 		return
 	}
@@ -206,9 +211,9 @@ func (c *SyncCoordinator) finishJob(ctx context.Context, job SyncJobID, startedA
 	}
 	summary.Gaps = result.Gaps
 	if summary.Failed > 0 || summary.Absences > 0 {
-		summary.Outcome = SyncOutcomePartial
+		summary.Outcome = operations.SyncOutcomePartial
 	} else {
-		summary.Outcome = SyncOutcomeComplete
+		summary.Outcome = operations.SyncOutcomeComplete
 	}
 	_ = c.Operations.FinishJob(ctx, job, summary)
 }
@@ -217,7 +222,7 @@ func (c *SyncCoordinator) finishJob(ctx context.Context, job SyncJobID, startedA
 // identity: it observes the run (recording a gap if the cadence jumped),
 // begins the pass, attaches it to the operational job, and replays every
 // attempt buffered before the identity was known.
-func (c *SyncCoordinator) beginPass(ctx context.Context, job SyncJobID, identity NumericForecast, revisionIDs []TargetRevisionID, buffered []SyncTargetAttempt) (passID PassID, runID RunID, gaps int, err error) {
+func (c *SyncCoordinator) beginPass(ctx context.Context, job operations.SyncJobID, identity forecast.NumericForecast, revisionIDs []forecast.TargetRevisionID, buffered []SyncTargetAttempt) (passID forecast.PassID, runID forecast.RunID, gaps int, err error) {
 	if c.Operations != nil {
 		var recordedGap bool
 		if _, recordedGap, err = c.Operations.ObserveRunAndRecordGap(ctx, identity.Model, identity.Grid, identity.ModelRun); err != nil {
@@ -246,7 +251,7 @@ func (c *SyncCoordinator) beginPass(ctx context.Context, job SyncJobID, identity
 
 // recordAttempt records one target revision's terminal attempt on the open
 // pass and, on a localized failure, its safe failure category.
-func (c *SyncCoordinator) recordAttempt(ctx context.Context, passID PassID, revision TargetRevisionID, attemptErr error) error {
+func (c *SyncCoordinator) recordAttempt(ctx context.Context, passID forecast.PassID, revision forecast.TargetRevisionID, attemptErr error) error {
 	if err := c.Runs.RecordAttempt(ctx, passID, revision, attemptErr == nil); err != nil {
 		return fmt.Errorf("sync active targets: record attempt: %w", err)
 	}
@@ -258,14 +263,14 @@ func (c *SyncCoordinator) recordAttempt(ctx context.Context, passID PassID, revi
 	return nil
 }
 
-func syncFailureCategory(err error) FailureCategory {
+func syncFailureCategory(err error) operations.FailureCategory {
 	if errors.Is(err, ErrNoRunIdentityConfirmed) || errors.Is(err, errRunIdentityMismatch) {
-		return FailureRunIdentity
+		return operations.FailureRunIdentity
 	}
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-		return FailureCanceled
+		return operations.FailureCanceled
 	}
-	return FailureProvider
+	return operations.FailureProvider
 }
 
 // activeTargets returns every currently active target reference,
@@ -273,14 +278,14 @@ func syncFailureCategory(err error) FailureCategory {
 // references can carry the same revision — SPEC.md; ADR 0029/0035), keeping
 // the first reference encountered per revision and preserving the
 // registry's own order.
-func (c *SyncCoordinator) activeTargets(ctx context.Context) ([]TargetReference, error) {
+func (c *SyncCoordinator) activeTargets(ctx context.Context) ([]forecast.TargetReference, error) {
 	all, err := c.Targets.List(ctx, false)
 	if err != nil {
 		return nil, err
 	}
 
-	seen := make(map[TargetRevisionID]bool, len(all))
-	deduped := make([]TargetReference, 0, len(all))
+	seen := make(map[forecast.TargetRevisionID]bool, len(all))
+	deduped := make([]forecast.TargetReference, 0, len(all))
 	for _, ref := range all {
 		if seen[ref.Revision] {
 			continue

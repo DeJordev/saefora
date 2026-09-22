@@ -1,12 +1,15 @@
-package forecast
+package operations
 
 import (
-	"context"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/DeJordev/saefora/internal/forecast"
 )
+
+type RunID = forecast.RunID
 
 func TestValidateSyncJobSummaryAcceptsTerminalOutcomes(t *testing.T) {
 	started := time.Date(2026, 9, 22, 7, 30, 0, 0, time.UTC)
@@ -112,42 +115,6 @@ func TestSyncJobSummaryHasOnlySafeFields(t *testing.T) {
 			}
 		}
 	}
-}
-
-func TestSyncCoordinatorFinishJobAggregatesCorrections(t *testing.T) {
-	clock := time.Date(2026, 9, 22, 7, 30, 0, 0, time.UTC)
-	runID := RunID(7)
-	store := &capturingOperationalStore{}
-	coordinator := &SyncCoordinator{Operations: store, Clock: func() time.Time { return clock }}
-
-	coordinator.finishJob(context.Background(), 1, clock, SyncPassResult{
-		RunID: runID,
-		Attempts: []SyncTargetAttempt{
-			{Result: IngestTargetResult{NumericValues: 2, Corrections: 1, Rejected: 1}},
-			{Result: IngestTargetResult{SkyConditions: 1, Corrections: 2}},
-		},
-	}, nil)
-
-	if store.summary.Corrections != 3 || store.summary.Values != 3 || store.summary.Rejected != 1 || store.summary.Outcome != SyncOutcomeComplete {
-		t.Fatalf("unexpected aggregated summary: %+v", store.summary)
-	}
-}
-
-type capturingOperationalStore struct{ summary SyncJobSummary }
-
-func (s *capturingOperationalStore) StartJob(context.Context, time.Time) (SyncJobID, error) {
-	return 1, nil
-}
-func (s *capturingOperationalStore) AttachJobRun(context.Context, SyncJobID, RunID) error { return nil }
-func (s *capturingOperationalStore) FinishJob(_ context.Context, _ SyncJobID, summary SyncJobSummary) error {
-	s.summary = summary
-	return nil
-}
-func (s *capturingOperationalStore) ObserveRunAndRecordGap(context.Context, string, string, time.Time) (RunID, bool, error) {
-	return 1, false, nil
-}
-func (s *capturingOperationalStore) RecordAttemptFailure(context.Context, PassID, TargetRevisionID, FailureCategory) error {
-	return nil
 }
 
 func failureCategory(category FailureCategory) *FailureCategory {

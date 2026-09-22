@@ -1,4 +1,4 @@
-package forecast_test
+package ingestion_test
 
 import (
 	"errors"
@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/DeJordev/saefora/internal/forecast"
+	"github.com/DeJordev/saefora/internal/forecast/ingestion"
 )
 
 func validNumericValue() forecast.NumericValue {
@@ -56,7 +57,7 @@ func TestValidateNumericAbsenceAcceptsEveryKnownCause(t *testing.T) {
 		t.Run(string(cause), func(t *testing.T) {
 			absence := validNumericAbsence()
 			absence.Cause = cause
-			if err := forecast.ValidateNumericAbsence(absence); err != nil {
+			if err := ingestion.ValidateNumericAbsence(absence); err != nil {
 				t.Fatalf("expected cause %q to be accepted, got %v", cause, err)
 			}
 		})
@@ -69,7 +70,7 @@ func TestValidateNumericAbsenceAcceptsTargetErrorWithBlankSourceField(t *testing
 		RequestedPoint: forecast.Point{Latitude: 43.2, Longitude: -8.5},
 		Detail:         "TARGET_ERROR",
 	}
-	if err := forecast.ValidateNumericAbsence(absence); err != nil {
+	if err := ingestion.ValidateNumericAbsence(absence); err != nil {
 		t.Fatalf("expected target_error with a blank source field to be accepted, got %v", err)
 	}
 }
@@ -89,11 +90,11 @@ func TestValidateNumericAbsenceRejectsInvalidInput(t *testing.T) {
 			absence := validNumericAbsence()
 			mutate(&absence)
 
-			err := forecast.ValidateNumericAbsence(absence)
+			err := ingestion.ValidateNumericAbsence(absence)
 			if err == nil {
 				t.Fatalf("expected %q to be rejected", name)
 			}
-			var validationErr forecast.ArchiveValidationError
+			var validationErr ingestion.ArchiveValidationError
 			if !errors.As(err, &validationErr) {
 				t.Fatalf("expected an ArchiveValidationError, got %T: %v", err, err)
 			}
@@ -102,7 +103,7 @@ func TestValidateNumericAbsenceRejectsInvalidInput(t *testing.T) {
 }
 
 func TestValidateNumericValueAcceptsValidInput(t *testing.T) {
-	if err := forecast.ValidateNumericValue(validNumericValue()); err != nil {
+	if err := ingestion.ValidateNumericValue(validNumericValue()); err != nil {
 		t.Fatalf("expected valid value to be accepted, got %v", err)
 	}
 }
@@ -110,11 +111,11 @@ func TestValidateNumericValueAcceptsValidInput(t *testing.T) {
 func TestValidateTargetRevisionIDRejectsNonPositiveValues(t *testing.T) {
 	for _, revision := range []forecast.TargetRevisionID{0, -1} {
 		t.Run(fmt.Sprintf("revision_%d", revision), func(t *testing.T) {
-			err := forecast.ValidateTargetRevisionID(revision)
+			err := ingestion.ValidateTargetRevisionID(revision)
 			if err == nil {
 				t.Fatalf("expected revision %d to be rejected", revision)
 			}
-			var validationErr forecast.ArchiveValidationError
+			var validationErr ingestion.ArchiveValidationError
 			if !errors.As(err, &validationErr) {
 				t.Fatalf("expected an ArchiveValidationError, got %T: %v", err, err)
 			}
@@ -148,11 +149,11 @@ func TestValidateNumericValueRejectsInvalidInput(t *testing.T) {
 			value := validNumericValue()
 			mutate(&value)
 
-			err := forecast.ValidateNumericValue(value)
+			err := ingestion.ValidateNumericValue(value)
 			if err == nil {
 				t.Fatalf("expected %q to be rejected", name)
 			}
-			var validationErr forecast.ArchiveValidationError
+			var validationErr ingestion.ArchiveValidationError
 			if !errors.As(err, &validationErr) {
 				t.Fatalf("expected an ArchiveValidationError, got %T: %v", err, err)
 			}
@@ -161,7 +162,7 @@ func TestValidateNumericValueRejectsInvalidInput(t *testing.T) {
 }
 
 func TestValidateSkyConditionAcceptsValidInput(t *testing.T) {
-	if err := forecast.ValidateSkyCondition(validSkyCondition()); err != nil {
+	if err := ingestion.ValidateSkyCondition(validSkyCondition()); err != nil {
 		t.Fatalf("expected valid condition to be accepted, got %v", err)
 	}
 }
@@ -188,11 +189,11 @@ func TestValidateSkyConditionRejectsInvalidInput(t *testing.T) {
 			condition := validSkyCondition()
 			mutate(&condition)
 
-			err := forecast.ValidateSkyCondition(condition)
+			err := ingestion.ValidateSkyCondition(condition)
 			if err == nil {
 				t.Fatalf("expected %q to be rejected", name)
 			}
-			var validationErr forecast.ArchiveValidationError
+			var validationErr ingestion.ArchiveValidationError
 			if !errors.As(err, &validationErr) {
 				t.Fatalf("expected an ArchiveValidationError, got %T: %v", err, err)
 			}
@@ -221,7 +222,7 @@ func validSolarAbsence() forecast.SolarAbsence {
 }
 
 func TestValidateSolarDayAcceptsValidInput(t *testing.T) {
-	if err := forecast.ValidateSolarDay(validSolarDay()); err != nil {
+	if err := ingestion.ValidateSolarDay(validSolarDay()); err != nil {
 		t.Fatalf("expected valid solar day to be accepted, got %v", err)
 	}
 }
@@ -243,11 +244,11 @@ func TestValidateSolarDayRejectsInvalidInput(t *testing.T) {
 			day := validSolarDay()
 			mutate(&day)
 
-			err := forecast.ValidateSolarDay(day)
+			err := ingestion.ValidateSolarDay(day)
 			if err == nil {
 				t.Fatalf("expected %q to be rejected", name)
 			}
-			var validationErr forecast.ArchiveValidationError
+			var validationErr ingestion.ArchiveValidationError
 			if !errors.As(err, &validationErr) {
 				t.Fatalf("expected an ArchiveValidationError, got %T: %v", err, err)
 			}
@@ -265,7 +266,7 @@ func TestValidateSolarAbsenceAcceptsEveryKnownCause(t *testing.T) {
 		t.Run(string(cause), func(t *testing.T) {
 			absence := validSolarAbsence()
 			absence.Cause = cause
-			if err := forecast.ValidateSolarAbsence(absence); err != nil {
+			if err := ingestion.ValidateSolarAbsence(absence); err != nil {
 				t.Fatalf("expected cause %q to be accepted, got %v", cause, err)
 			}
 		})
@@ -278,7 +279,7 @@ func TestValidateSolarAbsenceAcceptsTargetErrorWithZeroCivilDate(t *testing.T) {
 		Point:  forecast.Point{Latitude: 43.2, Longitude: -8.5},
 		Detail: "TARGET_ERROR",
 	}
-	if err := forecast.ValidateSolarAbsence(absence); err != nil {
+	if err := ingestion.ValidateSolarAbsence(absence); err != nil {
 		t.Fatalf("expected target_error with a zero civil date to be accepted, got %v", err)
 	}
 }
@@ -298,11 +299,11 @@ func TestValidateSolarAbsenceRejectsInvalidInput(t *testing.T) {
 			absence := validSolarAbsence()
 			mutate(&absence)
 
-			err := forecast.ValidateSolarAbsence(absence)
+			err := ingestion.ValidateSolarAbsence(absence)
 			if err == nil {
 				t.Fatalf("expected %q to be rejected", name)
 			}
-			var validationErr forecast.ArchiveValidationError
+			var validationErr ingestion.ArchiveValidationError
 			if !errors.As(err, &validationErr) {
 				t.Fatalf("expected an ArchiveValidationError, got %T: %v", err, err)
 			}

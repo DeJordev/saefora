@@ -1,9 +1,12 @@
-package forecast
+// Package ingestion owns one-target forecast normalization and archiving.
+package ingestion
 
 import (
 	"context"
 	"math"
 	"time"
+
+	"github.com/DeJordev/saefora/internal/forecast"
 )
 
 // ArchiveValidationError reports archive input rejected before any database
@@ -17,7 +20,7 @@ func (e ArchiveValidationError) Error() string {
 
 // ValidateTargetRevisionID rejects an archive target revision that cannot
 // identify a persisted target-revision row.
-func ValidateTargetRevisionID(revision TargetRevisionID) error {
+func ValidateTargetRevisionID(revision forecast.TargetRevisionID) error {
 	if revision <= 0 {
 		return ArchiveValidationError{Reason: "target revision must be positive"}
 	}
@@ -35,30 +38,30 @@ type ValueStore interface {
 	// when a differing value already existed at the same series identity
 	// (ADR 0036); it is false for both a first-time insert and a no-op
 	// identical replay.
-	StoreValue(ctx context.Context, revision TargetRevisionID, value NumericValue) (corrected bool, err error)
+	StoreValue(ctx context.Context, revision forecast.TargetRevisionID, value forecast.NumericValue) (corrected bool, err error)
 	// StoreSkyCondition persists condition against revision. corrected is
 	// true only when a differing code already existed at the same series
 	// identity.
-	StoreSkyCondition(ctx context.Context, revision TargetRevisionID, condition SkyCondition) (corrected bool, err error)
+	StoreSkyCondition(ctx context.Context, revision forecast.TargetRevisionID, condition forecast.SkyCondition) (corrected bool, err error)
 	// StoreAbsence persists one explicit, known-cause gap against revision.
 	// model, grid and modelRun describe the response the absence was
 	// observed in; modelRun is the zero time.Time when no sibling value or
 	// sky condition in that response confirmed a run instant.
-	StoreAbsence(ctx context.Context, revision TargetRevisionID, model, grid string, modelRun time.Time, absence NumericAbsence) error
+	StoreAbsence(ctx context.Context, revision forecast.TargetRevisionID, model, grid string, modelRun time.Time, absence forecast.NumericAbsence) error
 	// StoreSolarDay persists day against revision, keyed by its civil date.
 	// A later call for the same target revision/date replaces the row in
 	// place when any field differs (latest wins, mirroring StoreValue); it
 	// is not counted as a correction (SPEC.md defines correction only for
 	// model-run values, ADR 0036).
-	StoreSolarDay(ctx context.Context, revision TargetRevisionID, day SolarDay) error
+	StoreSolarDay(ctx context.Context, revision forecast.TargetRevisionID, day forecast.SolarDay) error
 	// StoreSolarAbsence persists one explicit, known-cause gap in place of a
-	// SolarDay, replacing a prior cause/detail at the same key in place.
-	StoreSolarAbsence(ctx context.Context, revision TargetRevisionID, absence SolarAbsence) error
+	// forecast.SolarDay, replacing a prior cause/detail at the same key in place.
+	StoreSolarAbsence(ctx context.Context, revision forecast.TargetRevisionID, absence forecast.SolarAbsence) error
 }
 
 // ValidateNumericValue rejects incomplete input, an out-of-range effective
 // point, or a non-finite Value, before any database I/O.
-func ValidateNumericValue(value NumericValue) error {
+func ValidateNumericValue(value forecast.NumericValue) error {
 	if err := validateSeriesIdentity(value.Model, value.Grid, value.ModelRun, value.ValidInstant, value.EffectivePoint, value.Provenance); err != nil {
 		return err
 	}
@@ -76,7 +79,7 @@ func ValidateNumericValue(value NumericValue) error {
 
 // ValidateSkyCondition rejects incomplete input or an out-of-range
 // effective point, before any database I/O.
-func ValidateSkyCondition(condition SkyCondition) error {
+func ValidateSkyCondition(condition forecast.SkyCondition) error {
 	if err := validateSeriesIdentity(condition.Model, condition.Grid, condition.ModelRun, condition.ValidInstant, condition.EffectivePoint, condition.Provenance); err != nil {
 		return err
 	}
@@ -86,10 +89,10 @@ func ValidateSkyCondition(condition SkyCondition) error {
 	return nil
 }
 
-// validateSeriesIdentity checks the fields NumericValue and SkyCondition
+// validateSeriesIdentity checks the fields forecast.NumericValue and forecast.SkyCondition
 // share as part of the archive's series identity (SPEC.md "Normalized
 // archive").
-func validateSeriesIdentity(model, grid string, modelRun, validInstant time.Time, effectivePoint Point, provenance Provenance) error {
+func validateSeriesIdentity(model, grid string, modelRun, validInstant time.Time, effectivePoint forecast.Point, provenance forecast.Provenance) error {
 	if model == "" {
 		return ArchiveValidationError{Reason: "model must not be blank"}
 	}
@@ -120,15 +123,15 @@ func validateSeriesIdentity(model, grid string, modelRun, validInstant time.Time
 
 // ValidateNumericAbsence rejects an absence with an unrecognized cause, an
 // out-of-range requested point, or a blank SourceField for any cause other
-// than CauseTargetError (the only cause describing a whole requested point
+// than forecast.CauseTargetError (the only cause describing a whole requested point
 // rather than one source field), before any database I/O.
-func ValidateNumericAbsence(absence NumericAbsence) error {
+func ValidateNumericAbsence(absence forecast.NumericAbsence) error {
 	switch absence.Cause {
-	case CauseSourceAbsent, CauseTargetError, CauseNormalizationRejected, CauseUnprocessed:
+	case forecast.CauseSourceAbsent, forecast.CauseTargetError, forecast.CauseNormalizationRejected, forecast.CauseUnprocessed:
 	default:
 		return ArchiveValidationError{Reason: "absence cause is not recognized"}
 	}
-	if absence.SourceField == "" && absence.Cause != CauseTargetError {
+	if absence.SourceField == "" && absence.Cause != forecast.CauseTargetError {
 		return ArchiveValidationError{Reason: "source field must not be blank outside target_error"}
 	}
 	if !(absence.RequestedPoint.Latitude >= -90 && absence.RequestedPoint.Latitude <= 90) {
@@ -140,14 +143,14 @@ func ValidateNumericAbsence(absence NumericAbsence) error {
 	return nil
 }
 
-// ValidateSolarDay rejects a zero Date, an out-of-range Point, or an
-// incomplete Provenance, before any database I/O. Unlike NumericValue, a
-// SolarDay carries no Model/Grid/ModelRun (ADR 0033).
-func ValidateSolarDay(day SolarDay) error {
+// ValidateSolarDay rejects a zero Date, an out-of-range forecast.Point, or an
+// incomplete forecast.Provenance, before any database I/O. Unlike forecast.NumericValue, a
+// forecast.SolarDay carries no Model/Grid/ModelRun (ADR 0033).
+func ValidateSolarDay(day forecast.SolarDay) error {
 	if err := validatePoint(day.Point); err != nil {
 		return err
 	}
-	if day.Date == (CivilDate{}) {
+	if day.Date == (forecast.CivilDate{}) {
 		return ArchiveValidationError{Reason: "civil date must not be zero"}
 	}
 	if day.Duration < 0 {
@@ -163,27 +166,27 @@ func ValidateSolarDay(day SolarDay) error {
 }
 
 // ValidateSolarAbsence rejects an absence with an unrecognized cause, an
-// out-of-range Point, or a zero Date for any cause other than
-// CauseTargetError (the only cause describing a whole requested point
+// out-of-range forecast.Point, or a zero Date for any cause other than
+// forecast.CauseTargetError (the only cause describing a whole requested point
 // rather than one civil date), before any database I/O.
-func ValidateSolarAbsence(absence SolarAbsence) error {
+func ValidateSolarAbsence(absence forecast.SolarAbsence) error {
 	switch absence.Cause {
-	case CauseSourceAbsent, CauseTargetError, CauseNormalizationRejected, CauseUnprocessed:
+	case forecast.CauseSourceAbsent, forecast.CauseTargetError, forecast.CauseNormalizationRejected, forecast.CauseUnprocessed:
 	default:
 		return ArchiveValidationError{Reason: "absence cause is not recognized"}
 	}
 	if err := validatePoint(absence.Point); err != nil {
 		return err
 	}
-	if absence.Date == (CivilDate{}) && absence.Cause != CauseTargetError {
+	if absence.Date == (forecast.CivilDate{}) && absence.Cause != forecast.CauseTargetError {
 		return ArchiveValidationError{Reason: "civil date must not be zero outside target_error"}
 	}
 	return nil
 }
 
-// validatePoint rejects a Point outside the WGS 84 range. The negated range
+// validatePoint rejects a forecast.Point outside the WGS 84 range. The negated range
 // form also rejects NaN, matching validateSeriesIdentity.
-func validatePoint(point Point) error {
+func validatePoint(point forecast.Point) error {
 	if !(point.Latitude >= -90 && point.Latitude <= 90) {
 		return ArchiveValidationError{Reason: "latitude must be between -90 and 90"}
 	}

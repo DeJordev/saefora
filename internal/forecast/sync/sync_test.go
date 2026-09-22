@@ -1,11 +1,56 @@
-package forecast
+package sync
 
 import (
 	"context"
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/DeJordev/saefora/internal/forecast"
+	"github.com/DeJordev/saefora/internal/forecast/ingestion"
 )
+
+type fakeSolarProvider struct{}
+
+func (*fakeSolarProvider) FetchSolar(context.Context, Point, forecast.CivilDate, forecast.CivilDate) ([]forecast.SolarDay, []forecast.SolarAbsence, error) {
+	return nil, nil, nil
+}
+
+type fakeRawResponseStore struct{}
+
+func (*fakeRawResponseStore) Store(context.Context, ingestion.RawResponseArtifact) (ingestion.RawResponseID, error) {
+	return 1, nil
+}
+
+func (*fakeRawResponseStore) Get(context.Context, ingestion.RawResponseID) (ingestion.RawResponseArtifact, error) {
+	return ingestion.RawResponseArtifact{}, nil
+}
+
+func (*fakeRawResponseStore) DeleteOlderThan(context.Context, time.Time) (int64, error) {
+	return 0, nil
+}
+
+type fakeValueStore struct{}
+
+func (*fakeValueStore) StoreValue(context.Context, TargetRevisionID, NumericValue) (bool, error) {
+	return false, nil
+}
+func (*fakeValueStore) StoreSkyCondition(context.Context, TargetRevisionID, forecast.SkyCondition) (bool, error) {
+	return false, nil
+}
+func (*fakeValueStore) StoreAbsence(context.Context, TargetRevisionID, string, string, time.Time, NumericAbsence) error {
+	return nil
+}
+func (*fakeValueStore) StoreSolarDay(context.Context, TargetRevisionID, forecast.SolarDay) error {
+	return nil
+}
+func (*fakeValueStore) StoreSolarAbsence(context.Context, TargetRevisionID, forecast.SolarAbsence) error {
+	return nil
+}
+
+func fixedClock() forecast.Clock {
+	return func() time.Time { return time.Date(2026, 9, 21, 7, 30, 0, 0, time.UTC) }
+}
 
 // sequencedNumericProvider returns a distinct response or error per call, in
 // call order, so a test can make different active targets confirm different

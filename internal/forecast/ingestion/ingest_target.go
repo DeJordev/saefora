@@ -1,9 +1,11 @@
-package forecast
+package ingestion
 
 import (
 	"context"
 	"fmt"
 	"time"
+
+	"github.com/DeJordev/saefora/internal/forecast"
 )
 
 // IngestTarget fetches, normalizes and archives one active target's numeric
@@ -12,38 +14,38 @@ import (
 // idempotently by its database implementation.
 func IngestTarget(
 	ctx context.Context,
-	target TargetReference,
-	provider NumericProvider,
-	solarProvider SolarProvider,
+	target forecast.TargetReference,
+	provider forecast.NumericProvider,
+	solarProvider forecast.SolarProvider,
 	rawStore RawResponseStore,
 	valueStore ValueStore,
-	clock Clock,
-) (IngestTargetResult, error) {
+	clock forecast.Clock,
+) (forecast.IngestTargetResult, error) {
 	if ctx == nil {
-		return IngestTargetResult{}, fmt.Errorf("ingest forecast target: context must not be nil")
+		return forecast.IngestTargetResult{}, fmt.Errorf("ingest forecast target: context must not be nil")
 	}
 	if !target.Active() {
-		return IngestTargetResult{}, fmt.Errorf("ingest forecast target: target reference is inactive")
+		return forecast.IngestTargetResult{}, fmt.Errorf("ingest forecast target: target reference is inactive")
 	}
-	if err := ValidateTargetInput("forecast-core", "ingest", target.Point); err != nil {
-		return IngestTargetResult{}, fmt.Errorf("ingest forecast target: invalid target: %w", err)
+	if err := forecast.ValidateTargetInput("forecast-core", "ingest", target.Point); err != nil {
+		return forecast.IngestTargetResult{}, fmt.Errorf("ingest forecast target: invalid target: %w", err)
 	}
 	if target.Revision <= 0 {
-		return IngestTargetResult{}, fmt.Errorf("ingest forecast target: target revision must be positive")
+		return forecast.IngestTargetResult{}, fmt.Errorf("ingest forecast target: target revision must be positive")
 	}
 	if provider == nil || solarProvider == nil || rawStore == nil || valueStore == nil || clock == nil {
-		return IngestTargetResult{}, fmt.Errorf("ingest forecast target: dependencies must not be nil")
+		return forecast.IngestTargetResult{}, fmt.Errorf("ingest forecast target: dependencies must not be nil")
 	}
 
 	response, err := provider.FetchNumeric(ctx, target.Point)
 	if err != nil {
-		return IngestTargetResult{}, fmt.Errorf("ingest forecast target: fetch numeric forecast: %w", err)
+		return forecast.IngestTargetResult{}, fmt.Errorf("ingest forecast target: fetch numeric forecast: %w", err)
 	}
 	if err := ctx.Err(); err != nil {
-		return IngestTargetResult{}, fmt.Errorf("ingest forecast target: fetch numeric forecast: %w", err)
+		return forecast.IngestTargetResult{}, fmt.Errorf("ingest forecast target: fetch numeric forecast: %w", err)
 	}
 	if err := validateNumericForecast(response, target.Point); err != nil {
-		return IngestTargetResult{}, fmt.Errorf("ingest forecast target: validate numeric forecast: %w", err)
+		return forecast.IngestTargetResult{}, fmt.Errorf("ingest forecast target: validate numeric forecast: %w", err)
 	}
 
 	artifact := RawResponseArtifact{
@@ -54,17 +56,17 @@ func IngestTarget(
 		Response:    response.RawResponse,
 	}
 	if _, err := rawStore.Store(ctx, artifact); err != nil {
-		return IngestTargetResult{}, fmt.Errorf("ingest forecast target: store raw response: %w", err)
+		return forecast.IngestTargetResult{}, fmt.Errorf("ingest forecast target: store raw response: %w", err)
 	}
 
 	corrections := 0
 	for _, value := range response.Values {
 		if err := ctx.Err(); err != nil {
-			return IngestTargetResult{}, fmt.Errorf("ingest forecast target: store numeric values: %w", err)
+			return forecast.IngestTargetResult{}, fmt.Errorf("ingest forecast target: store numeric values: %w", err)
 		}
 		corrected, err := valueStore.StoreValue(ctx, target.Revision, value)
 		if err != nil {
-			return IngestTargetResult{}, fmt.Errorf("ingest forecast target: store numeric value: %w", err)
+			return forecast.IngestTargetResult{}, fmt.Errorf("ingest forecast target: store numeric value: %w", err)
 		}
 		if corrected {
 			corrections++
@@ -72,11 +74,11 @@ func IngestTarget(
 	}
 	for _, condition := range response.SkyConditions {
 		if err := ctx.Err(); err != nil {
-			return IngestTargetResult{}, fmt.Errorf("ingest forecast target: store sky conditions: %w", err)
+			return forecast.IngestTargetResult{}, fmt.Errorf("ingest forecast target: store sky conditions: %w", err)
 		}
 		corrected, err := valueStore.StoreSkyCondition(ctx, target.Revision, condition)
 		if err != nil {
-			return IngestTargetResult{}, fmt.Errorf("ingest forecast target: store sky condition: %w", err)
+			return forecast.IngestTargetResult{}, fmt.Errorf("ingest forecast target: store sky condition: %w", err)
 		}
 		if corrected {
 			corrections++
@@ -85,17 +87,17 @@ func IngestTarget(
 	rejected := 0
 	for _, absence := range response.Absences {
 		if err := ctx.Err(); err != nil {
-			return IngestTargetResult{}, fmt.Errorf("ingest forecast target: store absences: %w", err)
+			return forecast.IngestTargetResult{}, fmt.Errorf("ingest forecast target: store absences: %w", err)
 		}
 		if err := valueStore.StoreAbsence(ctx, target.Revision, response.Model, response.Grid, response.ModelRun, absence); err != nil {
-			return IngestTargetResult{}, fmt.Errorf("ingest forecast target: store absence: %w", err)
+			return forecast.IngestTargetResult{}, fmt.Errorf("ingest forecast target: store absence: %w", err)
 		}
-		if absence.Cause == CauseNormalizationRejected {
+		if absence.Cause == forecast.CauseNormalizationRejected {
 			rejected++
 		}
 	}
 
-	result := IngestTargetResult{
+	result := forecast.IngestTargetResult{
 		TargetRevision: target.Revision,
 		Model:          response.Model,
 		Grid:           response.Grid,
@@ -117,18 +119,18 @@ func IngestTarget(
 // pass. A non-nil outcome.Err never invalidates the atmospheric result it is
 // attached to: the caller always returns (result, nil) regardless of this
 // outcome (SPEC.md "Solar information"; ADR 0033).
-func ingestSolar(ctx context.Context, target TargetReference, solarProvider SolarProvider, valueStore ValueStore, response NumericForecast) SolarIngestOutcome {
+func ingestSolar(ctx context.Context, target forecast.TargetReference, solarProvider forecast.SolarProvider, valueStore ValueStore, response forecast.NumericForecast) forecast.SolarIngestOutcome {
 	start, end, ok := solarCoverageRange(response)
 	if !ok {
-		return SolarIngestOutcome{}
+		return forecast.SolarIngestOutcome{}
 	}
 
 	days, absences, err := solarProvider.FetchSolar(ctx, target.Point, start, end)
 	if err != nil {
-		return SolarIngestOutcome{Err: fmt.Errorf("fetch solar: %w", err)}
+		return forecast.SolarIngestOutcome{Err: fmt.Errorf("fetch solar: %w", err)}
 	}
 
-	var outcome SolarIngestOutcome
+	var outcome forecast.SolarIngestOutcome
 	for _, day := range days {
 		if err := ctx.Err(); err != nil {
 			outcome.Err = fmt.Errorf("store solar days: %w", err)
@@ -167,7 +169,7 @@ func ingestSolar(ctx context.Context, target TargetReference, solarProvider Sola
 // value, sky condition and absence whose ValidInstant is non-zero. ok is
 // false when response confirmed no instant at all (e.g. a whole-point
 // target_error), meaning nothing is requested.
-func solarCoverageRange(response NumericForecast) (start, end CivilDate, ok bool) {
+func solarCoverageRange(response forecast.NumericForecast) (start, end forecast.CivilDate, ok bool) {
 	extend := func(instant time.Time) {
 		if instant.IsZero() {
 			return
@@ -199,13 +201,13 @@ func solarCoverageRange(response NumericForecast) (start, end CivilDate, ok bool
 }
 
 // civilDateOf returns d's UTC calendar day.
-func civilDateOf(t time.Time) CivilDate {
+func civilDateOf(t time.Time) forecast.CivilDate {
 	utc := t.UTC()
-	return CivilDate{Year: utc.Year(), Month: utc.Month(), Day: utc.Day()}
+	return forecast.CivilDate{Year: utc.Year(), Month: utc.Month(), Day: utc.Day()}
 }
 
 // civilDateBefore reports whether a is strictly earlier than b.
-func civilDateBefore(a, b CivilDate) bool {
+func civilDateBefore(a, b forecast.CivilDate) bool {
 	if a.Year != b.Year {
 		return a.Year < b.Year
 	}
@@ -221,7 +223,7 @@ func civilDateBefore(a, b CivilDate) bool {
 // produces only an absence, is a legitimate outcome, not a use-case failure.
 // response.ModelRun is the zero time.Time exactly when no value or sky
 // condition exists to have confirmed one.
-func validateNumericForecast(response NumericForecast, requestedPoint Point) error {
+func validateNumericForecast(response forecast.NumericForecast, requestedPoint forecast.Point) error {
 	if response.Model == "" || response.Grid == "" {
 		return fmt.Errorf("normalized response has incomplete run identity")
 	}
