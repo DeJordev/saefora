@@ -42,6 +42,7 @@ type SyncPassResult struct {
 	PassID   PassID
 	Attempts []SyncTargetAttempt
 	Promoted bool
+	Gaps     int
 }
 
 // Succeeded returns the count of attempts that completed without error.
@@ -107,6 +108,7 @@ func (c *SyncCoordinator) Run(ctx context.Context) (passResult SyncPassResult, r
 		runID    RunID
 		identity NumericForecast
 		begun    bool
+		gaps     int
 	)
 
 	for _, target := range targets {
@@ -140,8 +142,10 @@ func (c *SyncCoordinator) Run(ctx context.Context) (passResult SyncPassResult, r
 
 		identity = NumericForecast{Model: result.Model, Grid: result.Grid, ModelRun: result.ModelRun}
 		if c.Operations != nil {
-			if _, _, err := c.Operations.ObserveRunAndRecordGap(ctx, identity.Model, identity.Grid, identity.ModelRun); err != nil {
+			if _, recordedGap, err := c.Operations.ObserveRunAndRecordGap(ctx, identity.Model, identity.Grid, identity.ModelRun); err != nil {
 				return SyncPassResult{}, fmt.Errorf("sync active targets: observe run: %w", err)
+			} else if recordedGap {
+				gaps = 1
 			}
 		}
 		passID, runID, err = c.Runs.BeginPass(ctx, identity.Model, identity.Grid, identity.ModelRun, revisionIDs)
@@ -184,6 +188,7 @@ func (c *SyncCoordinator) Run(ctx context.Context) (passResult SyncPassResult, r
 		PassID:   passID,
 		Attempts: attempts,
 		Promoted: promoted,
+		Gaps:     gaps,
 	}, nil
 }
 
@@ -221,6 +226,7 @@ func (c *SyncCoordinator) finishJob(ctx context.Context, job SyncJobID, startedA
 		summary.Absences += attempt.Result.Absences
 		summary.Corrections += attempt.Result.Corrections
 	}
+	summary.Gaps = result.Gaps
 	if summary.Failed > 0 || summary.Absences > 0 {
 		summary.Outcome = SyncOutcomePartial
 	} else {
