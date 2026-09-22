@@ -27,6 +27,10 @@ import (
 // forecast_runs row this file owns and cleans up.
 var syncFixtureModelRun = time.Date(2026, 9, 20, 0, 0, 0, 0, time.UTC)
 
+// syncFixtureClock is the coordinator clock for this file. It also identifies
+// sync jobs that failed before a run was attached, which carry no run_id.
+var syncFixtureClock = time.Date(2040, 9, 22, 12, 0, 0, 0, time.UTC)
+
 // syncFixtureServer serves numeric-valid.json for numeric requests and an
 // empty (harmless) solar response, matching forecast_ingestion_test.go's own
 // fixture-backed pattern.
@@ -75,7 +79,7 @@ func syncCoordinator(pool *pgxpool.Pool, server *httptest.Server) *forecastsync.
 		Values:     forecastpostgres.NewValueStore(pool),
 		Runs:       forecastpostgres.NewRunStore(pool),
 		Operations: forecastpostgres.NewOperationalStore(pool),
-		Clock:      func() time.Time { return time.Date(2040, 9, 22, 12, 0, 0, 0, time.UTC) },
+		Clock:      func() time.Time { return syncFixtureClock },
 	}
 }
 
@@ -125,6 +129,7 @@ func cleanupSyncRunState(t *testing.T, pool *pgxpool.Pool) {
 	t.Cleanup(func() {
 		mustExec(t, pool, `DELETE FROM forecast_sync_jobs WHERE run_id IN (
 			SELECT id FROM forecast_runs WHERE model = 'WRF' AND grid = '1km' AND model_run = $1)`, syncFixtureModelRun)
+		mustExec(t, pool, `DELETE FROM forecast_sync_jobs WHERE run_id IS NULL AND started_at = $1`, syncFixtureClock)
 		mustExec(t, pool, `DELETE FROM forecast_archive_gaps WHERE model = 'WRF' AND grid = '1km'`)
 		mustExec(t, pool, `DELETE FROM forecast_sync_pass_targets WHERE pass_id IN (
 			SELECT sp.id FROM forecast_sync_passes sp JOIN forecast_runs r ON r.id = sp.run_id
