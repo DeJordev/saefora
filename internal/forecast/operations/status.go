@@ -3,6 +3,7 @@ package operations
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -34,6 +35,11 @@ const (
 	FailureCanceled    FailureCategory = "canceled"
 	FailureUnknown     FailureCategory = "unknown"
 )
+
+// ErrPersistence marks a failure of a forecast store or its database
+// connection. Callers wrap it alongside the underlying cause so the pass can
+// record FailurePersistence without inspecting adapter-specific errors.
+var ErrPersistence = errors.New("forecast persistence failed")
 
 // SyncJobSummary is the permanent, privacy-safe outcome of one monitored
 // sync. Its closed shape intentionally cannot carry arbitrary detail.

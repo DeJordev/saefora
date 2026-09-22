@@ -3,6 +3,7 @@ package sync
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -126,6 +127,7 @@ type fakePassCoordinatorStore struct {
 	attempts       []recordedAttempt
 	beginCalls     int
 	promoteCalls   int
+	beforePromote  func()
 }
 
 func (s *fakePassCoordinatorStore) ObserveRun(context.Context, string, string, time.Time) (RunID, bool, error) {
@@ -155,6 +157,9 @@ func (s *fakePassCoordinatorStore) RecordAttempt(_ context.Context, pass PassID,
 
 func (s *fakePassCoordinatorStore) PromotePass(_ context.Context, _ PassID) (bool, error) {
 	s.promoteCalls++
+	if s.beforePromote != nil {
+		s.beforePromote()
+	}
 	if s.promoteErr != nil {
 		return false, s.promoteErr
 	}
@@ -753,5 +758,93 @@ func TestSyncCoordinatorReturnsErrorOnListFailure(t *testing.T) {
 	_, err := coordinator.Run(context.Background())
 	if !errors.Is(err, listErr) {
 		t.Fatalf("expected wrapped list error, got %v", err)
+	}
+}
+
+func TestClassifyFailure(t *testing.T) {
+	cases := []struct {
+		name string
+		err  error
+		want FailureCategory
+	}{
+		{"no run identity", fmt.Errorf("sync: %w", ErrNoRunIdentityConfirmed), operations.FailureRunIdentity},
+		{"run identity mismatch", errRunIdentityMismatch, operations.FailureRunIdentity},
+		{"canceled", fmt.Errorf("sync: %w", context.Canceled), operations.FailureCanceled},
+		{"deadline", fmt.Errorf("sync: %w", context.DeadlineExceeded), operations.FailureCanceled},
+		{"canceled persistence call", fmt.Errorf("%w: %w", operations.ErrPersistence, context.Canceled), operations.FailureCanceled},
+		{"persistence", fmt.Errorf("sync: %w: db down", operations.ErrPersistence), operations.FailurePersistence},
+		{"provider", errors.New("transport failed"), operations.FailureProvider},
+	}
+	for _, tc := range cases {
+		if got := ClassifyFailure(tc.err); got != tc.want {
+			t.Errorf("%s: ClassifyFailure = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+// TestSyncCoordinatorRecordsPersistenceCategoryForStoreFailures proves every
+// global store failure is summarized as persistence rather than provider.
+func TestSyncCoordinatorRecordsPersistenceCategoryForStoreFailures(t *testing.T) {
+	modelRun := time.Date(2026, 9, 22, 0, 0, 0, 0, time.UTC)
+	pointA := Point{Longitude: -8.5, Latitude: 43.2}
+	pointB := Point{Longitude: -8.6, Latitude: 43.3}
+	storeErr := errors.New("store failed")
+	cases := []struct {
+		name     string
+		registry *fakeTargetRegistry
+		runs     *fakePassCoordinatorStore
+	}{
+		{"list targets", &fakeTargetRegistry{err: storeErr}, &fakePassCoordinatorStore{}},
+		{"begin pass", &fakeTargetRegistry{active: []TargetReference{activeReference(1, pointA)}}, &fakePassCoordinatorStore{beginErr: storeErr}},
+		{"record attempt", &fakeTargetRegistry{active: []TargetReference{activeReference(1, pointA), activeReference(2, pointB)}}, &fakePassCoordinatorStore{recordErr: storeErr}},
+		{"promote pass", &fakeTargetRegistry{active: []TargetReference{activeReference(1, pointA)}}, &fakePassCoordinatorStore{promoteErr: storeErr}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			provider := &sequencedNumericProvider{responses: []NumericForecast{confirmingForecast(modelRun, pointA), confirmingForecast(modelRun, pointB)}}
+			store := &fakeOperationalStore{}
+			coordinator := newCoordinator(tc.registry, provider, tc.runs)
+			coordinator.Operations = store
+
+			_, err := coordinator.Run(context.Background())
+			if !errors.Is(err, storeErr) || ClassifyFailure(err) != operations.FailurePersistence {
+				t.Fatalf("expected persistence failure wrapping the store cause, got %v", err)
+			}
+			if store.finished.FailureCategory == nil || *store.finished.FailureCategory != operations.FailurePersistence {
+				t.Fatalf("expected persisted persistence category, got %+v", store.finished)
+			}
+		})
+	}
+}
+
+func TestSyncCoordinatorClassifiesSummaryFailureAsPersistence(t *testing.T) {
+	point := Point{Longitude: -8.5, Latitude: 43.2}
+	coordinator := newCoordinator(
+		&fakeTargetRegistry{active: []TargetReference{activeReference(1, point)}},
+		&sequencedNumericProvider{responses: []NumericForecast{confirmingForecast(time.Date(2026, 9, 22, 0, 0, 0, 0, time.UTC), point)}},
+		&fakePassCoordinatorStore{promoted: true},
+	)
+	coordinator.Operations = &fakeOperationalStore{finishErr: errors.New("finish failed")}
+
+	result, err := coordinator.Run(context.Background())
+	if !result.Promoted || ClassifyFailure(err) != operations.FailurePersistence {
+		t.Fatalf("expected promoted result with persistence failure, got result=%+v err=%v", result, err)
+	}
+}
+
+func TestSyncCoordinatorSummarizesInterruptedStoreFailureAsCanceled(t *testing.T) {
+	modelRun := time.Date(2026, 9, 22, 0, 0, 0, 0, time.UTC)
+	point := Point{Longitude: -8.5, Latitude: 43.2}
+	ctx, cancel := context.WithCancel(context.Background())
+	runs := &fakePassCoordinatorStore{promoteErr: errors.New("connection closed")}
+	store := &fakeOperationalStore{}
+	provider := &sequencedNumericProvider{responses: []NumericForecast{confirmingForecast(modelRun, point)}}
+	coordinator := newCoordinator(&fakeTargetRegistry{active: []TargetReference{activeReference(1, point)}}, provider, runs)
+	coordinator.Operations = store
+	runs.beforePromote = cancel
+
+	_, err := coordinator.Run(ctx)
+	if ClassifyFailure(err) != operations.FailureCanceled || store.finished.Outcome != operations.SyncOutcomeCanceled {
+		t.Fatalf("expected canceled error and summary, err=%v summary=%+v", err, store.finished)
 	}
 }

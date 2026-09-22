@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/DeJordev/saefora/internal/forecast"
+	"github.com/DeJordev/saefora/internal/forecast/operations"
 )
 
 // IngestTarget fetches, normalizes and archives one active target's numeric
@@ -56,7 +57,7 @@ func IngestTarget(
 		Response:    response.RawResponse,
 	}
 	if _, err := rawStore.Store(ctx, artifact); err != nil {
-		return forecast.IngestTargetResult{}, fmt.Errorf("ingest forecast target: store raw response: %w", err)
+		return forecast.IngestTargetResult{}, fmt.Errorf("ingest forecast target: store raw response: %w: %w", operations.ErrPersistence, err)
 	}
 
 	corrections := 0
@@ -66,7 +67,7 @@ func IngestTarget(
 		}
 		corrected, err := valueStore.StoreValue(ctx, target.Revision, value)
 		if err != nil {
-			return forecast.IngestTargetResult{}, fmt.Errorf("ingest forecast target: store numeric value: %w", err)
+			return forecast.IngestTargetResult{}, fmt.Errorf("ingest forecast target: store numeric value: %w: %w", operations.ErrPersistence, err)
 		}
 		if corrected {
 			corrections++
@@ -78,7 +79,7 @@ func IngestTarget(
 		}
 		corrected, err := valueStore.StoreSkyCondition(ctx, target.Revision, condition)
 		if err != nil {
-			return forecast.IngestTargetResult{}, fmt.Errorf("ingest forecast target: store sky condition: %w", err)
+			return forecast.IngestTargetResult{}, fmt.Errorf("ingest forecast target: store sky condition: %w: %w", operations.ErrPersistence, err)
 		}
 		if corrected {
 			corrections++
@@ -90,7 +91,7 @@ func IngestTarget(
 			return forecast.IngestTargetResult{}, fmt.Errorf("ingest forecast target: store absences: %w", err)
 		}
 		if err := valueStore.StoreAbsence(ctx, target.Revision, response.Model, response.Grid, response.ModelRun, absence); err != nil {
-			return forecast.IngestTargetResult{}, fmt.Errorf("ingest forecast target: store absence: %w", err)
+			return forecast.IngestTargetResult{}, fmt.Errorf("ingest forecast target: store absence: %w: %w", operations.ErrPersistence, err)
 		}
 		if absence.Cause == forecast.CauseNormalizationRejected {
 			rejected++

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/DeJordev/saefora/internal/forecast/operations"
 )
 
 type fakeNumericProvider struct {
@@ -641,4 +643,51 @@ func validNumericForecast() NumericForecast {
 
 func fixedClock() Clock {
 	return func() time.Time { return time.Date(2026, 9, 21, 7, 30, 0, 0, time.UTC) }
+}
+
+// TestIngestTargetMarksOnlyStoreFailuresAsPersistence proves store failures
+// carry operations.ErrPersistence so the pass records a persistence category,
+// while provider failures stay unmarked.
+func TestIngestTargetMarksOnlyStoreFailuresAsPersistence(t *testing.T) {
+	response := validNumericForecast()
+	response.SkyConditions = []SkyCondition{{
+		Model:          response.Model,
+		Grid:           response.Grid,
+		ModelRun:       response.ModelRun,
+		ValidInstant:   response.ModelRun.Add(time.Hour),
+		Code:           "SUNNY",
+		RequestedPoint: response.Values[0].RequestedPoint,
+		EffectivePoint: response.Values[0].EffectivePoint,
+		Provenance:     Provenance{SourceField: "sky_state", SourceVersion: "meteosix_v5"},
+	}}
+	response.Absences = []NumericAbsence{{Cause: CauseSourceAbsent, SourceField: "wind", RequestedPoint: response.Values[0].RequestedPoint, ValidInstant: response.ModelRun.Add(time.Hour)}}
+	storeErr := errors.New("store failed")
+
+	cases := []struct {
+		name        string
+		provider    *fakeNumericProvider
+		rawStore    *fakeRawResponseStore
+		valueStore  *fakeValueStore
+		persistence bool
+	}{
+		{"raw response", &fakeNumericProvider{response: response}, &fakeRawResponseStore{err: storeErr}, &fakeValueStore{}, true},
+		{"numeric value", &fakeNumericProvider{response: response}, &fakeRawResponseStore{}, &fakeValueStore{valueErr: storeErr}, true},
+		{"sky condition", &fakeNumericProvider{response: response}, &fakeRawResponseStore{}, &fakeValueStore{skyCondErr: storeErr}, true},
+		{"absence", &fakeNumericProvider{response: response}, &fakeRawResponseStore{}, &fakeValueStore{absenceErr: storeErr}, true},
+		{"provider", &fakeNumericProvider{err: errors.New("provider failed")}, &fakeRawResponseStore{}, &fakeValueStore{}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := IngestTarget(context.Background(), TargetReference{Revision: 7, Point: Point{Longitude: -8.5, Latitude: 43.2}}, tc.provider, &fakeSolarProvider{}, tc.rawStore, tc.valueStore, fixedClock())
+			if err == nil {
+				t.Fatal("expected an ingestion error")
+			}
+			if errors.Is(err, operations.ErrPersistence) != tc.persistence {
+				t.Fatalf("persistence marker = %v, want %v (err=%v)", errors.Is(err, operations.ErrPersistence), tc.persistence, err)
+			}
+			if tc.persistence && !errors.Is(err, storeErr) {
+				t.Fatalf("expected the store cause to remain wrapped, got %v", err)
+			}
+		})
+	}
 }
