@@ -125,13 +125,8 @@ func (c *SyncCoordinator) Run(ctx context.Context) (passResult SyncPassResult, r
 		attempts = append(attempts, attempt)
 
 		if begun {
-			if err := c.Runs.RecordAttempt(ctx, passID, target.Revision, ingestErr == nil); err != nil {
-				return SyncPassResult{}, fmt.Errorf("sync active targets: record attempt: %w", err)
-			}
-			if ingestErr != nil && c.Operations != nil {
-				if err := c.Operations.RecordAttemptFailure(ctx, passID, target.Revision, syncFailureCategory(ingestErr)); err != nil {
-					return SyncPassResult{}, fmt.Errorf("sync active targets: record attempt failure: %w", err)
-				}
+			if err := c.recordAttempt(ctx, passID, target.Revision, ingestErr); err != nil {
+				return SyncPassResult{}, err
 			}
 			continue
 		}
@@ -160,13 +155,8 @@ func (c *SyncCoordinator) Run(ctx context.Context) (passResult SyncPassResult, r
 		begun = true
 
 		for _, buffered := range attempts {
-			if err := c.Runs.RecordAttempt(ctx, passID, buffered.Revision, buffered.Err == nil); err != nil {
-				return SyncPassResult{}, fmt.Errorf("sync active targets: record attempt: %w", err)
-			}
-			if buffered.Err != nil && c.Operations != nil {
-				if err := c.Operations.RecordAttemptFailure(ctx, passID, buffered.Revision, syncFailureCategory(buffered.Err)); err != nil {
-					return SyncPassResult{}, fmt.Errorf("sync active targets: record attempt failure: %w", err)
-				}
+			if err := c.recordAttempt(ctx, passID, buffered.Revision, buffered.Err); err != nil {
+				return SyncPassResult{}, err
 			}
 		}
 	}
@@ -197,17 +187,15 @@ func (c *SyncCoordinator) finishJob(ctx context.Context, job SyncJobID, startedA
 	summary := SyncJobSummary{StartedAt: startedAt, FinishedAt: finishedAt}
 	if runErr != nil {
 		category := syncFailureCategory(runErr)
-		summary.Outcome = SyncOutcomeFailed
 		summary.FailureCategory = &category
-		if errors.Is(runErr, context.Canceled) || errors.Is(runErr, context.DeadlineExceeded) {
+		if category == FailureCanceled {
 			summary.Outcome = SyncOutcomeCanceled
-			category = FailureCanceled
-			summary.FailureCategory = &category
 			canceledContext, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
 			defer cancel()
 			_ = c.Operations.FinishJob(canceledContext, job, summary)
 			return
 		}
+		summary.Outcome = SyncOutcomeFailed
 		_ = c.Operations.FinishJob(ctx, job, summary)
 		return
 	}
@@ -233,6 +221,20 @@ func (c *SyncCoordinator) finishJob(ctx context.Context, job SyncJobID, startedA
 		summary.Outcome = SyncOutcomeComplete
 	}
 	_ = c.Operations.FinishJob(ctx, job, summary)
+}
+
+// recordAttempt records one target revision's terminal attempt on the open
+// pass and, on a localized failure, its safe failure category.
+func (c *SyncCoordinator) recordAttempt(ctx context.Context, passID PassID, revision TargetRevisionID, attemptErr error) error {
+	if err := c.Runs.RecordAttempt(ctx, passID, revision, attemptErr == nil); err != nil {
+		return fmt.Errorf("sync active targets: record attempt: %w", err)
+	}
+	if attemptErr != nil && c.Operations != nil {
+		if err := c.Operations.RecordAttemptFailure(ctx, passID, revision, syncFailureCategory(attemptErr)); err != nil {
+			return fmt.Errorf("sync active targets: record attempt failure: %w", err)
+		}
+	}
+	return nil
 }
 
 func syncFailureCategory(err error) FailureCategory {

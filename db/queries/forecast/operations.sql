@@ -23,15 +23,6 @@ SET finished_at = sqlc.arg(finished_at),
 	gap_count = sqlc.arg(gap_count)
 WHERE id = sqlc.arg(id) AND finished_at IS NULL;
 
--- name: InsertForecastArchiveGap :exec
-INSERT INTO forecast_archive_gaps (
-	model, grid, previous_run_id, next_run_id, starts_at, ends_at, cause
-) VALUES (
-	sqlc.arg(model), sqlc.arg(grid), sqlc.arg(previous_run_id),
-	sqlc.arg(next_run_id), sqlc.arg(starts_at), sqlc.arg(ends_at), 'unknown'
-)
-ON CONFLICT (model, grid, previous_run_id, next_run_id) DO NOTHING;
-
 -- name: AdvanceObservedForecastRunAndRecordGap :one
 -- Advances the observed pointer and writes its possible unknown-cause cadence
 -- gap in the same statement. The candidate run must already exist.

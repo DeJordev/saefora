@@ -137,37 +137,6 @@ func (q *Queries) FinishForecastSyncJob(ctx context.Context, arg FinishForecastS
 	return result.RowsAffected(), nil
 }
 
-const insertForecastArchiveGap = `-- name: InsertForecastArchiveGap :exec
-INSERT INTO forecast_archive_gaps (
-	model, grid, previous_run_id, next_run_id, starts_at, ends_at, cause
-) VALUES (
-	$1, $2, $3,
-	$4, $5, $6, 'unknown'
-)
-ON CONFLICT (model, grid, previous_run_id, next_run_id) DO NOTHING
-`
-
-type InsertForecastArchiveGapParams struct {
-	Model         string
-	Grid          string
-	PreviousRunID int64
-	NextRunID     int64
-	StartsAt      pgtype.Timestamptz
-	EndsAt        pgtype.Timestamptz
-}
-
-func (q *Queries) InsertForecastArchiveGap(ctx context.Context, arg InsertForecastArchiveGapParams) error {
-	_, err := q.db.Exec(ctx, insertForecastArchiveGap,
-		arg.Model,
-		arg.Grid,
-		arg.PreviousRunID,
-		arg.NextRunID,
-		arg.StartsAt,
-		arg.EndsAt,
-	)
-	return err
-}
-
 const recordForecastSyncPassAttemptFailure = `-- name: RecordForecastSyncPassAttemptFailure :execrows
 UPDATE forecast_sync_pass_targets
 SET failure_category = $1
