@@ -115,8 +115,52 @@ func (s *fakePassCoordinatorStore) PromotePass(_ context.Context, _ PassID) (boo
 	return s.promoted, nil
 }
 
+// fakeOperationalStore records every OperationalStore call so a coordinator
+// test can assert exactly what Run wired through it, without a real database.
+type fakeOperationalStore struct {
+	job         SyncJobID
+	attachedJob SyncJobID
+	attachedRun RunID
+	failures    []recordedFailure
+	finishCalls int
+	finished    SyncJobSummary
+}
+
+type recordedFailure struct {
+	pass     PassID
+	revision TargetRevisionID
+	category FailureCategory
+}
+
+func (s *fakeOperationalStore) StartJob(context.Context, time.Time) (SyncJobID, error) {
+	s.job = 1
+	return s.job, nil
+}
+
+func (s *fakeOperationalStore) AttachJobRun(_ context.Context, job SyncJobID, run RunID) error {
+	s.attachedJob = job
+	s.attachedRun = run
+	return nil
+}
+
+func (s *fakeOperationalStore) ObserveRunAndRecordGap(context.Context, string, string, time.Time) (RunID, bool, error) {
+	return 1, false, nil
+}
+
+func (s *fakeOperationalStore) RecordAttemptFailure(_ context.Context, pass PassID, revision TargetRevisionID, category FailureCategory) error {
+	s.failures = append(s.failures, recordedFailure{pass: pass, revision: revision, category: category})
+	return nil
+}
+
+func (s *fakeOperationalStore) FinishJob(_ context.Context, _ SyncJobID, summary SyncJobSummary) error {
+	s.finishCalls++
+	s.finished = summary
+	return nil
+}
+
 var _ TargetRegistry = (*fakeTargetRegistry)(nil)
 var _ PassCoordinatorStore = (*fakePassCoordinatorStore)(nil)
+var _ OperationalStore = (*fakeOperationalStore)(nil)
 
 func activeReference(revision TargetRevisionID, point Point) TargetReference {
 	return TargetReference{
@@ -286,6 +330,89 @@ func TestSyncCoordinatorPromotesAfterLocalizedFailure(t *testing.T) {
 	}
 	if result.Succeeded() != 1 || result.Failed() != 1 {
 		t.Fatalf("unexpected attempt counts: succeeded=%d failed=%d", result.Succeeded(), result.Failed())
+	}
+}
+
+// TestSyncCoordinatorRecordsOperationalOutcomeOnLocalizedFailure proves that
+// Run's Operations wiring persists a safe failure category for the one
+// failed target and a partial job summary — the RecordAttemptFailure/
+// FinishJob path the review found untested through the real Run() method.
+func TestSyncCoordinatorRecordsOperationalOutcomeOnLocalizedFailure(t *testing.T) {
+	modelRun := time.Date(2026, 9, 22, 0, 0, 0, 0, time.UTC)
+	pointA := Point{Longitude: -8.5, Latitude: 43.2}
+	pointB := Point{Longitude: -8.6, Latitude: 43.3}
+	registry := &fakeTargetRegistry{active: []TargetReference{
+		activeReference(1, pointA),
+		activeReference(2, pointB),
+	}}
+	transportErr := errors.New("transport failed")
+	provider := &sequencedNumericProvider{
+		responses: []NumericForecast{confirmingForecast(modelRun, pointA)},
+		errs:      map[int]error{1: transportErr},
+	}
+	runs := &fakePassCoordinatorStore{promoted: true}
+	operations := &fakeOperationalStore{}
+	coordinator := newCoordinator(registry, provider, runs)
+	coordinator.Operations = operations
+
+	result, err := coordinator.Run(context.Background())
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if !result.Promoted || result.Succeeded() != 1 || result.Failed() != 1 {
+		t.Fatalf("unexpected result: %+v", result)
+	}
+	if operations.attachedRun == 0 {
+		t.Fatalf("expected the job to be attached to the confirmed run")
+	}
+	if len(operations.failures) != 1 || operations.failures[0].revision != 2 || operations.failures[0].category != FailureProvider {
+		t.Fatalf("expected exactly one recorded provider failure for revision 2, got %+v", operations.failures)
+	}
+	if operations.finishCalls != 1 {
+		t.Fatalf("expected exactly one finish call, got %d", operations.finishCalls)
+	}
+	if operations.finished.Outcome != SyncOutcomePartial || operations.finished.Succeeded != 1 || operations.finished.Failed != 1 {
+		t.Fatalf("unexpected finished summary: %+v", operations.finished)
+	}
+}
+
+// TestSyncCoordinatorRecordsFailedJobWhenNoRunConfirmed proves the global
+// failure path finishes exactly one job with a run_identity category and no
+// attached run, since Run's own error wraps ErrNoRunIdentityConfirmed.
+func TestSyncCoordinatorRecordsFailedJobWhenNoRunConfirmed(t *testing.T) {
+	pointA := Point{Longitude: -8.5, Latitude: 43.2}
+	pointB := Point{Longitude: -8.6, Latitude: 43.3}
+	registry := &fakeTargetRegistry{active: []TargetReference{
+		activeReference(1, pointA),
+		activeReference(2, pointB),
+	}}
+	provider := &sequencedNumericProvider{responses: []NumericForecast{
+		unconfirmedForecast(pointA),
+		unconfirmedForecast(pointB),
+	}}
+	runs := &fakePassCoordinatorStore{}
+	operations := &fakeOperationalStore{}
+	coordinator := newCoordinator(registry, provider, runs)
+	coordinator.Operations = operations
+
+	_, err := coordinator.Run(context.Background())
+	if !errors.Is(err, ErrNoRunIdentityConfirmed) {
+		t.Fatalf("expected ErrNoRunIdentityConfirmed, got %v", err)
+	}
+	if operations.attachedRun != 0 {
+		t.Fatalf("expected no run ever attached, got %d", operations.attachedRun)
+	}
+	if len(operations.failures) != 0 {
+		t.Fatalf("expected no per-target failure recorded (no pass was ever opened), got %+v", operations.failures)
+	}
+	if operations.finishCalls != 1 {
+		t.Fatalf("expected exactly one finish call, got %d", operations.finishCalls)
+	}
+	if operations.finished.Outcome != SyncOutcomeFailed || operations.finished.RunID != nil {
+		t.Fatalf("unexpected finished summary: %+v", operations.finished)
+	}
+	if operations.finished.FailureCategory == nil || *operations.finished.FailureCategory != FailureRunIdentity {
+		t.Fatalf("expected FailureRunIdentity category, got %+v", operations.finished.FailureCategory)
 	}
 }
 
