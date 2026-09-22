@@ -41,10 +41,12 @@ type SyncTargetAttempt struct {
 
 // SyncPassResult reports what one coordinated pass did.
 type SyncPassResult struct {
-	Model         string
-	Grid          string
-	ModelRun      time.Time
-	RunID         forecast.RunID
+	Model    string
+	Grid     string
+	ModelRun time.Time
+	RunID    forecast.RunID
+	// ObservedRunID is the globally observed run returned by the operational
+	// store; an older replay can differ from RunID.
 	ObservedRunID forecast.RunID
 	PassID        forecast.PassID
 	Attempts      []SyncTargetAttempt
@@ -78,9 +80,10 @@ var errRunIdentityMismatch = errors.New("forecast: target confirmed a different 
 // Run executes one coordinated pass over every currently active target
 // revision. A nil error with Promoted == false is not a failure: it means
 // the pass completed but its run was not newer than the already-promoted
-// one (an idempotent replay). A non-nil error means a global failure or
-// cancellation — Run stops immediately, never promotes an incomplete pass,
-// and the prior promoted run remains current.
+// one (an idempotent replay). A global failure or cancellation stops the
+// pass without promoting an incomplete run. A summary-finalization error
+// can accompany an already completed and promoted pass; callers report the
+// error without undoing that promotion.
 //
 // Run stays over AGENTS.md's 40-logical-line guideline (job bootstrap,
 // pass-opening via beginPass, and result assembly are already extracted):
