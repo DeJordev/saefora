@@ -14,6 +14,7 @@ import (
 
 	"github.com/DeJordev/saefora/internal/forecast"
 	"github.com/DeJordev/saefora/internal/forecast/postgres/generated"
+	"github.com/DeJordev/saefora/internal/forecast/targets"
 )
 
 // activeReferenceUniqueViolationConstraint is the FC-08 partial unique index
@@ -21,7 +22,7 @@ import (
 // already opened an association for the same reference.
 const activeReferenceUniqueViolationConstraint = "forecast_target_references_active_idx"
 
-// TargetRegistry implements forecast.TargetRegistry against the FC-08
+// TargetRegistry implements targets.TargetRegistry against the FC-08
 // forecast_target_revisions/forecast_target_references schema.
 type TargetRegistry struct {
 	queries *generated.Queries
@@ -33,9 +34,9 @@ func NewTargetRegistry(db generated.DBTX) *TargetRegistry {
 	return &TargetRegistry{queries: generated.New(db)}
 }
 
-var _ forecast.TargetRegistry = (*TargetRegistry)(nil)
+var _ targets.TargetRegistry = (*TargetRegistry)(nil)
 
-// Register implements forecast.TargetRegistry.
+// Register implements targets.TargetRegistry.
 func (r *TargetRegistry) Register(ctx context.Context, sourceCapability, sourceReference string, point forecast.Point) (forecast.TargetReference, error) {
 	if err := forecast.ValidateTargetInput(sourceCapability, sourceReference, point); err != nil {
 		return forecast.TargetReference{}, err
@@ -102,7 +103,7 @@ func (r *TargetRegistry) Register(ctx context.Context, sourceCapability, sourceR
 	return toDomainReference(opened, point), nil
 }
 
-// Deactivate implements forecast.TargetRegistry.
+// Deactivate implements targets.TargetRegistry.
 func (r *TargetRegistry) Deactivate(ctx context.Context, sourceCapability, sourceReference string) (forecast.TargetReference, error) {
 	latest, err := r.validatedLatestReference(ctx, sourceCapability, sourceReference)
 	if err != nil {
@@ -119,7 +120,7 @@ func (r *TargetRegistry) Deactivate(ctx context.Context, sourceCapability, sourc
 	return r.refreshedLatestReference(ctx, sourceCapability, sourceReference)
 }
 
-// Reactivate implements forecast.TargetRegistry.
+// Reactivate implements targets.TargetRegistry.
 func (r *TargetRegistry) Reactivate(ctx context.Context, sourceCapability, sourceReference string) (forecast.TargetReference, error) {
 	latest, err := r.validatedLatestReference(ctx, sourceCapability, sourceReference)
 	if err != nil {
@@ -208,7 +209,7 @@ func (r *TargetRegistry) getOpenReference(ctx context.Context, sourceCapability,
 	})
 }
 
-// List implements forecast.TargetRegistry.
+// List implements targets.TargetRegistry.
 func (r *TargetRegistry) List(ctx context.Context, includeInactive bool) ([]forecast.TargetReference, error) {
 	rows, err := r.queries.ListForecastTargetReferences(ctx, includeInactive)
 	if err != nil {

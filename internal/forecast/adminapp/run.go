@@ -1,5 +1,5 @@
 // Package adminapp implements the "admin forecast" command surface over
-// forecast-core's tested domain use cases (forecast.TargetRegistry). cmd/admin
+// forecast-core's tested domain use cases (targets.TargetRegistry). cmd/admin
 // stays a thin dispatcher; this package owns forecast-specific argument
 // parsing, database resource lifecycle and safe output formatting.
 package adminapp
@@ -18,6 +18,7 @@ import (
 	"github.com/DeJordev/saefora/internal/forecast"
 	"github.com/DeJordev/saefora/internal/forecast/config"
 	forecastpostgres "github.com/DeJordev/saefora/internal/forecast/postgres"
+	"github.com/DeJordev/saefora/internal/forecast/targets"
 )
 
 // Exit statuses, matching SPEC.md's admin command-shell convention: help
@@ -33,7 +34,7 @@ const (
 // registry plus a function that releases them, or a safe configuration error.
 // Run supplies connectPostgresRegistry; tests substitute a database-free
 // fake.
-type connectFunc func() (forecast.TargetRegistry, func(), error)
+type connectFunc func() (targets.TargetRegistry, func(), error)
 
 // Run executes an "admin forecast" invocation and returns the process exit
 // status. args holds everything after "forecast" (cmd/admin strips that
@@ -140,10 +141,10 @@ func runTargetList(args []string, stdout, stderr io.Writer, connect connectFunc)
 	return exitSuccess
 }
 
-// lifecycleFunc is a forecast.TargetRegistry provenance-only lifecycle
+// lifecycleFunc is a targets.TargetRegistry provenance-only lifecycle
 // method (Deactivate or Reactivate) called as a method expression, with the
 // receiver as its first argument.
-type lifecycleFunc func(registry forecast.TargetRegistry, ctx context.Context, sourceCapability, sourceReference string) (forecast.TargetReference, error)
+type lifecycleFunc func(registry targets.TargetRegistry, ctx context.Context, sourceCapability, sourceReference string) (forecast.TargetReference, error)
 
 // runTargetLifecycleCommand implements the shared shape of deactivate and
 // reactivate: both take only --source-capability/--source-reference and
@@ -175,11 +176,11 @@ func runTargetLifecycleCommand(args []string, stdout, stderr io.Writer, connect 
 }
 
 func runTargetDeactivate(args []string, stdout, stderr io.Writer, connect connectFunc) int {
-	return runTargetLifecycleCommand(args, stdout, stderr, connect, "forecast target deactivate", printTargetDeactivateHelp, forecast.TargetRegistry.Deactivate)
+	return runTargetLifecycleCommand(args, stdout, stderr, connect, "forecast target deactivate", printTargetDeactivateHelp, targets.TargetRegistry.Deactivate)
 }
 
 func runTargetReactivate(args []string, stdout, stderr io.Writer, connect connectFunc) int {
-	return runTargetLifecycleCommand(args, stdout, stderr, connect, "forecast target reactivate", printTargetReactivateHelp, forecast.TargetRegistry.Reactivate)
+	return runTargetLifecycleCommand(args, stdout, stderr, connect, "forecast target reactivate", printTargetReactivateHelp, targets.TargetRegistry.Reactivate)
 }
 
 // parseState maps the --state flag to TargetRegistry.List's includeInactive
@@ -221,7 +222,7 @@ func parseFlags(fs *flag.FlagSet, args []string, stdout, stderr io.Writer, print
 // connectOrReportError opens a registry via connect, reporting a usage error
 // and leaving registry/closeRegistry nil on failure. handled mirrors
 // parseFlags's early-return idiom.
-func connectOrReportError(connect connectFunc, stderr io.Writer) (registry forecast.TargetRegistry, closeRegistry func(), status int, handled bool) {
+func connectOrReportError(connect connectFunc, stderr io.Writer) (registry targets.TargetRegistry, closeRegistry func(), status int, handled bool) {
 	registry, closeRegistry, err := connect()
 	if err != nil {
 		fmt.Fprintf(stderr, "error: %v\n", err)
@@ -230,7 +231,7 @@ func connectOrReportError(connect connectFunc, stderr io.Writer) (registry forec
 	return registry, closeRegistry, exitSuccess, false
 }
 
-// reportTargetError classifies a forecast.TargetRegistry failure into the
+// reportTargetError classifies a targets.TargetRegistry failure into the
 // documented exit statuses. A validation rejection and an unknown-reference
 // rejection are both safe caller-input problems shown verbatim (neither can
 // carry a credential or connection string); any other error (including a
@@ -271,7 +272,7 @@ func formatReference(ref forecast.TargetReference) string {
 // database-only configuration and opens a PostgreSQL pool, never a
 // MeteoSIX credential. On failure it returns a safe error that never
 // contains DATABASE_URL's content.
-func connectPostgresRegistry() (forecast.TargetRegistry, func(), error) {
+func connectPostgresRegistry() (targets.TargetRegistry, func(), error) {
 	cfg, err := config.LoadDatabase()
 	if err != nil {
 		return nil, nil, err

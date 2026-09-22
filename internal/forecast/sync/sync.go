@@ -10,6 +10,7 @@ import (
 	"github.com/DeJordev/saefora/internal/forecast"
 	"github.com/DeJordev/saefora/internal/forecast/ingestion"
 	"github.com/DeJordev/saefora/internal/forecast/operations"
+	"github.com/DeJordev/saefora/internal/forecast/targets"
 )
 
 // SyncCoordinator reconciles every currently active target revision against
@@ -19,7 +20,7 @@ import (
 // through its injected dependencies, each already proven in isolation by
 // FC-09/15/16/17/18.
 type SyncCoordinator struct {
-	Targets    forecast.TargetRegistry
+	Targets    targets.TargetRegistry
 	Provider   forecast.NumericProvider
 	Solar      forecast.SolarProvider
 	RawStore   ingestion.RawResponseStore

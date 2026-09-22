@@ -9,9 +9,10 @@ import (
 	"time"
 
 	"github.com/DeJordev/saefora/internal/forecast"
+	"github.com/DeJordev/saefora/internal/forecast/targets"
 )
 
-// fakeRegistry is an in-memory forecast.TargetRegistry for exercising
+// fakeRegistry is an in-memory targets.TargetRegistry for exercising
 // dispatch without a database. Register mirrors production by running the
 // real forecast.ValidateTargetInput before deferring to registerFunc, so
 // tests exercise the same validation-error shape the PostgreSQL adapter
@@ -52,12 +53,12 @@ func (f *fakeRegistry) Reactivate(ctx context.Context, sourceCapability, sourceR
 	return f.reactivateFunc(ctx, sourceCapability, sourceReference)
 }
 
-var _ forecast.TargetRegistry = (*fakeRegistry)(nil)
+var _ targets.TargetRegistry = (*fakeRegistry)(nil)
 
 // connectingTo returns a connectFunc that hands dispatch registry and
 // records whether the caller released it via the returned close function.
-func connectingTo(registry forecast.TargetRegistry, closed *bool) connectFunc {
-	return func() (forecast.TargetRegistry, func(), error) {
+func connectingTo(registry targets.TargetRegistry, closed *bool) connectFunc {
+	return func() (targets.TargetRegistry, func(), error) {
 		return registry, func() { *closed = true }, nil
 	}
 }
@@ -65,14 +66,14 @@ func connectingTo(registry forecast.TargetRegistry, closed *bool) connectFunc {
 // failingToConnect returns a connectFunc that fails before any registry is
 // reached, simulating missing configuration or a connectivity problem.
 func failingToConnect(err error) connectFunc {
-	return func() (forecast.TargetRegistry, func(), error) { return nil, nil, err }
+	return func() (targets.TargetRegistry, func(), error) { return nil, nil, err }
 }
 
 // neverConnect fails the test if dispatch ever calls connect, proving a
 // help or parse-error path stayed database-free.
 func neverConnect(t *testing.T) connectFunc {
 	t.Helper()
-	return func() (forecast.TargetRegistry, func(), error) {
+	return func() (targets.TargetRegistry, func(), error) {
 		t.Fatal("connect must not be called on this path")
 		return nil, nil, nil
 	}

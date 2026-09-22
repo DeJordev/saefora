@@ -4,10 +4,11 @@ import (
 	"github.com/DeJordev/saefora/internal/forecast"
 	"github.com/DeJordev/saefora/internal/forecast/ingestion"
 	"github.com/DeJordev/saefora/internal/forecast/operations"
+	"github.com/DeJordev/saefora/internal/forecast/targets"
 )
 
 type (
-	TargetRegistry       = forecast.TargetRegistry
+	TargetRegistry       = targets.TargetRegistry
 	NumericProvider      = forecast.NumericProvider
 	SolarProvider        = forecast.SolarProvider
 	RawResponseStore     = ingestion.RawResponseStore
