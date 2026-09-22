@@ -233,6 +233,7 @@ func TestValidateSolarDayRejectsInvalidInput(t *testing.T) {
 		"point latitude too high":  func(d *forecast.SolarDay) { d.Point.Latitude = 90.1 },
 		"point longitude too low":  func(d *forecast.SolarDay) { d.Point.Longitude = -180.1 },
 		"point longitude too high": func(d *forecast.SolarDay) { d.Point.Longitude = 180.1 },
+		"negative duration":        func(d *forecast.SolarDay) { d.Duration = -time.Second },
 		"blank source field":       func(d *forecast.SolarDay) { d.Provenance.SourceField = "" },
 		"blank source version":     func(d *forecast.SolarDay) { d.Provenance.SourceVersion = "" },
 	}

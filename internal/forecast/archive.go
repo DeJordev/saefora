@@ -45,6 +45,15 @@ type ValueStore interface {
 	// observed in; modelRun is the zero time.Time when no sibling value or
 	// sky condition in that response confirmed a run instant.
 	StoreAbsence(ctx context.Context, revision TargetRevisionID, model, grid string, modelRun time.Time, absence NumericAbsence) error
+	// StoreSolarDay persists day against revision, keyed by its civil date.
+	// A later call for the same target revision/date replaces the row in
+	// place when any field differs (latest wins, mirroring StoreValue); it
+	// is not counted as a correction (SPEC.md defines correction only for
+	// model-run values, ADR 0036).
+	StoreSolarDay(ctx context.Context, revision TargetRevisionID, day SolarDay) error
+	// StoreSolarAbsence persists one explicit, known-cause gap in place of a
+	// SolarDay, replacing a prior cause/detail at the same key in place.
+	StoreSolarAbsence(ctx context.Context, revision TargetRevisionID, absence SolarAbsence) error
 }
 
 // ValidateNumericValue rejects incomplete input, an out-of-range effective
@@ -140,6 +149,9 @@ func ValidateSolarDay(day SolarDay) error {
 	}
 	if day.Date == (CivilDate{}) {
 		return ArchiveValidationError{Reason: "civil date must not be zero"}
+	}
+	if day.Duration < 0 {
+		return ArchiveValidationError{Reason: "duration must not be negative"}
 	}
 	if day.Provenance.SourceField == "" {
 		return ArchiveValidationError{Reason: "provenance source field must not be blank"}

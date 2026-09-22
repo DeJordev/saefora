@@ -59,14 +59,18 @@ type storedAbsence struct {
 }
 
 type fakeValueStore struct {
-	values         []NumericValue
-	sky            []SkyCondition
-	absences       []storedAbsence
-	valueErr       error
-	skyCondErr     error
-	absenceErr     error
-	correctedValue bool
-	correctedSky   bool
+	values          []NumericValue
+	sky             []SkyCondition
+	absences        []storedAbsence
+	solarDays       []SolarDay
+	solarAbsences   []SolarAbsence
+	valueErr        error
+	skyCondErr      error
+	absenceErr      error
+	solarDayErr     error
+	solarAbsenceErr error
+	correctedValue  bool
+	correctedSky    bool
 }
 
 func (s *fakeValueStore) StoreValue(_ context.Context, _ TargetRevisionID, value NumericValue) (bool, error) {
@@ -90,6 +94,22 @@ func (s *fakeValueStore) StoreAbsence(_ context.Context, _ TargetRevisionID, mod
 		return s.absenceErr
 	}
 	s.absences = append(s.absences, storedAbsence{model: model, grid: grid, modelRun: modelRun, absence: absence})
+	return nil
+}
+
+func (s *fakeValueStore) StoreSolarDay(_ context.Context, _ TargetRevisionID, day SolarDay) error {
+	if s.solarDayErr != nil {
+		return s.solarDayErr
+	}
+	s.solarDays = append(s.solarDays, day)
+	return nil
+}
+
+func (s *fakeValueStore) StoreSolarAbsence(_ context.Context, _ TargetRevisionID, absence SolarAbsence) error {
+	if s.solarAbsenceErr != nil {
+		return s.solarAbsenceErr
+	}
+	s.solarAbsences = append(s.solarAbsences, absence)
 	return nil
 }
 

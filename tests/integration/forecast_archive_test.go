@@ -54,6 +54,8 @@ func archiveTargetRevision(t *testing.T, registry *forecastpostgres.TargetRegist
 	t.Cleanup(func() {
 		mustExec(t, pool, `DELETE FROM forecast_values WHERE target_revision_id = $1`, int64(ref.Revision))
 		mustExec(t, pool, `DELETE FROM forecast_sky_conditions WHERE target_revision_id = $1`, int64(ref.Revision))
+		mustExec(t, pool, `DELETE FROM forecast_solar_days WHERE target_revision_id = $1`, int64(ref.Revision))
+		mustExec(t, pool, `DELETE FROM forecast_solar_absences WHERE target_revision_id = $1`, int64(ref.Revision))
 		mustExec(t, pool, `DELETE FROM forecast_target_references WHERE source_capability = $1 AND source_reference = $2`,
 			"forecast-archive-test", sourceReference)
 		mustExec(t, pool, `DELETE FROM forecast_target_revisions WHERE latitude = $1 AND longitude = $2`,
