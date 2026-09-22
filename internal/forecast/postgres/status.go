@@ -102,7 +102,7 @@ func (s *OperationalStore) ObserveRunAndRecordGap(ctx context.Context, model, gr
 	if err != nil {
 		return 0, false, fmt.Errorf("advance observed forecast run and record gap: %w", err)
 	}
-	return forecast.RunID(runID), result.GapRecorded, nil
+	return forecast.RunID(result.CurrentRunID), result.GapRecorded, nil
 }
 
 // RecordAttemptFailure implements forecast.OperationalStore.
