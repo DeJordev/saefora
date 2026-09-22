@@ -298,6 +298,9 @@ func TestReconcilePartialStoresEveryAbsenceCause(t *testing.T) {
 	if result.Absences != 3 {
 		t.Fatalf("expected 3 stored absences, got %d", result.Absences)
 	}
+	if result.Rejected != 1 {
+		t.Fatalf("expected 1 normalization-rejected absence, got %d", result.Rejected)
+	}
 	if len(valueStore.absences) != 3 {
 		t.Fatalf("expected 3 recorded absences, got %d", len(valueStore.absences))
 	}

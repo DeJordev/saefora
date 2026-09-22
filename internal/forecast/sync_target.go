@@ -82,12 +82,16 @@ func IngestTarget(
 			corrections++
 		}
 	}
+	rejected := 0
 	for _, absence := range response.Absences {
 		if err := ctx.Err(); err != nil {
 			return IngestTargetResult{}, fmt.Errorf("ingest forecast target: store absences: %w", err)
 		}
 		if err := valueStore.StoreAbsence(ctx, target.Revision, response.Model, response.Grid, response.ModelRun, absence); err != nil {
 			return IngestTargetResult{}, fmt.Errorf("ingest forecast target: store absence: %w", err)
+		}
+		if absence.Cause == CauseNormalizationRejected {
+			rejected++
 		}
 	}
 
@@ -102,6 +106,7 @@ func IngestTarget(
 		SkyConditions:  len(response.SkyConditions),
 		Corrections:    corrections,
 		Absences:       len(response.Absences),
+		Rejected:       rejected,
 		Solar:          ingestSolar(ctx, target, solarProvider, valueStore, response),
 	}
 	return result, nil

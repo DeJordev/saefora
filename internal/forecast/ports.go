@@ -62,6 +62,8 @@ type IngestTargetResult struct {
 	Corrections int
 	// Absences counts explicit, known-cause gaps stored for this execution.
 	Absences int
+	// Rejected counts the subset of Absences caused by CauseNormalizationRejected.
+	Rejected int
 	// Solar reports what happened when solar reconciliation was attempted
 	// after this (already-successful) atmospheric pass.
 	Solar SolarIngestOutcome

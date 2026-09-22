@@ -123,12 +123,12 @@ func TestSyncCoordinatorFinishJobAggregatesCorrections(t *testing.T) {
 	coordinator.finishJob(context.Background(), 1, clock, SyncPassResult{
 		RunID: runID,
 		Attempts: []SyncTargetAttempt{
-			{Result: IngestTargetResult{NumericValues: 2, Corrections: 1}},
+			{Result: IngestTargetResult{NumericValues: 2, Corrections: 1, Rejected: 1}},
 			{Result: IngestTargetResult{SkyConditions: 1, Corrections: 2}},
 		},
 	}, nil)
 
-	if store.summary.Corrections != 3 || store.summary.Values != 3 || store.summary.Outcome != SyncOutcomeComplete {
+	if store.summary.Corrections != 3 || store.summary.Values != 3 || store.summary.Rejected != 1 || store.summary.Outcome != SyncOutcomeComplete {
 		t.Fatalf("unexpected aggregated summary: %+v", store.summary)
 	}
 }

@@ -212,6 +212,7 @@ func (c *SyncCoordinator) finishJob(ctx context.Context, job SyncJobID, startedA
 	for _, attempt := range result.Attempts {
 		summary.Values += attempt.Result.NumericValues + attempt.Result.SkyConditions
 		summary.Absences += attempt.Result.Absences
+		summary.Rejected += attempt.Result.Rejected
 		summary.Corrections += attempt.Result.Corrections
 	}
 	summary.Gaps = result.Gaps
