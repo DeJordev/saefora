@@ -1,0 +1,481 @@
+package forecast
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+)
+
+// sequencedNumericProvider returns a distinct response or error per call, in
+// call order, so a test can make different active targets confirm different
+// outcomes (unlike fakeNumericProvider, which is fixed for its lifetime).
+type sequencedNumericProvider struct {
+	responses []NumericForecast
+	errs      map[int]error
+	points    []Point
+	calls     int
+	afterCall func(callIndex int)
+}
+
+func (p *sequencedNumericProvider) FetchNumeric(_ context.Context, point Point) (NumericForecast, error) {
+	i := p.calls
+	p.calls++
+	p.points = append(p.points, point)
+	if p.afterCall != nil {
+		p.afterCall(i)
+	}
+	if err, ok := p.errs[i]; ok {
+		return NumericForecast{}, err
+	}
+	if i >= len(p.responses) {
+		return NumericForecast{}, errors.New("sequencedNumericProvider: no response configured")
+	}
+	return p.responses[i], nil
+}
+
+type fakeTargetRegistry struct {
+	active []TargetReference
+	err    error
+}
+
+func (r *fakeTargetRegistry) Register(context.Context, string, string, Point) (TargetReference, error) {
+	panic("not used by SyncCoordinator tests")
+}
+
+func (r *fakeTargetRegistry) Deactivate(context.Context, string, string) (TargetReference, error) {
+	panic("not used by SyncCoordinator tests")
+}
+
+func (r *fakeTargetRegistry) Reactivate(context.Context, string, string) (TargetReference, error) {
+	panic("not used by SyncCoordinator tests")
+}
+
+func (r *fakeTargetRegistry) List(_ context.Context, includeInactive bool) ([]TargetReference, error) {
+	if r.err != nil {
+		return nil, r.err
+	}
+	if includeInactive {
+		panic("SyncCoordinator must only list active targets")
+	}
+	return r.active, nil
+}
+
+type recordedAttempt struct {
+	pass      PassID
+	revision  TargetRevisionID
+	succeeded bool
+}
+
+type fakePassCoordinatorStore struct {
+	beginErr       error
+	recordErr      error
+	promoteErr     error
+	promoted       bool
+	begun          bool
+	beginModel     string
+	beginGrid      string
+	beginModelRun  time.Time
+	beginRevisions []TargetRevisionID
+	attempts       []recordedAttempt
+	beginCalls     int
+	promoteCalls   int
+}
+
+func (s *fakePassCoordinatorStore) ObserveRun(context.Context, string, string, time.Time) (RunID, bool, error) {
+	panic("not used by SyncCoordinator tests")
+}
+
+func (s *fakePassCoordinatorStore) BeginPass(_ context.Context, model, grid string, modelRun time.Time, activeRevisions []TargetRevisionID) (PassID, RunID, error) {
+	s.beginCalls++
+	if s.beginErr != nil {
+		return 0, 0, s.beginErr
+	}
+	s.begun = true
+	s.beginModel = model
+	s.beginGrid = grid
+	s.beginModelRun = modelRun
+	s.beginRevisions = activeRevisions
+	return 1, 1, nil
+}
+
+func (s *fakePassCoordinatorStore) RecordAttempt(_ context.Context, pass PassID, revision TargetRevisionID, succeeded bool) error {
+	if s.recordErr != nil {
+		return s.recordErr
+	}
+	s.attempts = append(s.attempts, recordedAttempt{pass: pass, revision: revision, succeeded: succeeded})
+	return nil
+}
+
+func (s *fakePassCoordinatorStore) PromotePass(_ context.Context, _ PassID) (bool, error) {
+	s.promoteCalls++
+	if s.promoteErr != nil {
+		return false, s.promoteErr
+	}
+	return s.promoted, nil
+}
+
+var _ TargetRegistry = (*fakeTargetRegistry)(nil)
+var _ PassCoordinatorStore = (*fakePassCoordinatorStore)(nil)
+
+func activeReference(revision TargetRevisionID, point Point) TargetReference {
+	return TargetReference{
+		SourceCapability: "hiking-evaluation",
+		SourceReference:  "test",
+		Revision:         revision,
+		Point:            point,
+		ValidFrom:        time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
+	}
+}
+
+func confirmingForecast(modelRun time.Time, point Point) NumericForecast {
+	return NumericForecast{
+		Model:       "WRF",
+		Grid:        "1km",
+		ModelRun:    modelRun,
+		RawResponse: []byte(`{"type":"FeatureCollection"}`),
+		Values: []NumericValue{{
+			Model: "WRF", Grid: "1km", ModelRun: modelRun,
+			ValidInstant: modelRun.Add(time.Hour), Variable: VariableAirTemperature, Unit: UnitDegreesCelsius,
+			Value: 12.5, RequestedPoint: point, EffectivePoint: point,
+			Provenance: Provenance{SourceField: "temperature", SourceVersion: "meteosix_v5"},
+		}},
+	}
+}
+
+// unconfirmedForecast is a valid response (no Go error) that never confirms
+// a run instant: a whole-point target_error, the only case ModelRun is zero
+// (see NumericProvider.FetchNumeric's own doc comment).
+func unconfirmedForecast(point Point) NumericForecast {
+	return NumericForecast{
+		Model:       "WRF",
+		Grid:        "1km",
+		RawResponse: []byte(`{"type":"FeatureCollection"}`),
+		Absences: []NumericAbsence{{
+			Cause: CauseTargetError, RequestedPoint: point,
+		}},
+	}
+}
+
+func newCoordinator(registry TargetRegistry, provider NumericProvider, runs PassCoordinatorStore) *SyncCoordinator {
+	return &SyncCoordinator{
+		Targets:  registry,
+		Provider: provider,
+		Solar:    &fakeSolarProvider{},
+		RawStore: &fakeRawResponseStore{},
+		Values:   &fakeValueStore{},
+		Runs:     runs,
+		Clock:    fixedClock(),
+	}
+}
+
+func TestSyncCoordinatorHandlesEmptyRegistry(t *testing.T) {
+	registry := &fakeTargetRegistry{}
+	runs := &fakePassCoordinatorStore{}
+	coordinator := newCoordinator(registry, &sequencedNumericProvider{}, runs)
+
+	result, err := coordinator.Run(context.Background())
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if result.Promoted || len(result.Attempts) != 0 || result.Model != "" {
+		t.Fatalf("expected zero-value result, got %+v", result)
+	}
+	if runs.beginCalls != 0 {
+		t.Fatalf("expected BeginPass never called, got %d calls", runs.beginCalls)
+	}
+}
+
+func TestSyncCoordinatorPromotesAfterFullSuccess(t *testing.T) {
+	modelRun := time.Date(2026, 9, 22, 0, 0, 0, 0, time.UTC)
+	pointA := Point{Longitude: -8.5, Latitude: 43.2}
+	pointB := Point{Longitude: -8.6, Latitude: 43.3}
+	registry := &fakeTargetRegistry{active: []TargetReference{
+		activeReference(1, pointA),
+		activeReference(2, pointB),
+	}}
+	provider := &sequencedNumericProvider{responses: []NumericForecast{
+		confirmingForecast(modelRun, pointA),
+		confirmingForecast(modelRun, pointB),
+	}}
+	runs := &fakePassCoordinatorStore{promoted: true}
+	coordinator := newCoordinator(registry, provider, runs)
+
+	result, err := coordinator.Run(context.Background())
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if !runs.begun || runs.beginModel != "WRF" || runs.beginGrid != "1km" || !runs.beginModelRun.Equal(modelRun) {
+		t.Fatalf("pass not begun with expected identity: %+v", runs)
+	}
+	if len(runs.beginRevisions) != 2 || runs.beginRevisions[0] != 1 || runs.beginRevisions[1] != 2 {
+		t.Fatalf("unexpected snapshot: %+v", runs.beginRevisions)
+	}
+	if len(runs.attempts) != 2 {
+		t.Fatalf("expected two recorded attempts, got %+v", runs.attempts)
+	}
+	for _, attempt := range runs.attempts {
+		if !attempt.succeeded {
+			t.Fatalf("expected every attempt to succeed: %+v", runs.attempts)
+		}
+	}
+	if !result.Promoted {
+		t.Fatalf("expected Promoted true, got %+v", result)
+	}
+	if result.Model != "WRF" || result.Grid != "1km" || !result.ModelRun.Equal(modelRun) {
+		t.Fatalf("unexpected result identity: %+v", result)
+	}
+	if len(result.Attempts) != 2 || result.Succeeded() != 2 || result.Failed() != 0 {
+		t.Fatalf("unexpected attempts in result: %+v", result)
+	}
+}
+
+func TestSyncCoordinatorDeduplicatesSharedRevision(t *testing.T) {
+	modelRun := time.Date(2026, 9, 22, 0, 0, 0, 0, time.UTC)
+	point := Point{Longitude: -8.5, Latitude: 43.2}
+	registry := &fakeTargetRegistry{active: []TargetReference{
+		{SourceCapability: "hiking-evaluation", SourceReference: "route-1", Revision: 5, Point: point},
+		{SourceCapability: "location-experience", SourceReference: "poi-9", Revision: 5, Point: point},
+	}}
+	provider := &sequencedNumericProvider{responses: []NumericForecast{confirmingForecast(modelRun, point)}}
+	runs := &fakePassCoordinatorStore{promoted: true}
+	coordinator := newCoordinator(registry, provider, runs)
+
+	if _, err := coordinator.Run(context.Background()); err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if provider.calls != 1 {
+		t.Fatalf("expected one provider call for the shared revision, got %d", provider.calls)
+	}
+	if len(runs.beginRevisions) != 1 || runs.beginRevisions[0] != 5 {
+		t.Fatalf("expected one snapshot entry for the shared revision, got %+v", runs.beginRevisions)
+	}
+	if len(runs.attempts) != 1 {
+		t.Fatalf("expected one recorded attempt for the shared revision, got %+v", runs.attempts)
+	}
+}
+
+func TestSyncCoordinatorPromotesAfterLocalizedFailure(t *testing.T) {
+	modelRun := time.Date(2026, 9, 22, 0, 0, 0, 0, time.UTC)
+	pointA := Point{Longitude: -8.5, Latitude: 43.2}
+	pointB := Point{Longitude: -8.6, Latitude: 43.3}
+	registry := &fakeTargetRegistry{active: []TargetReference{
+		activeReference(1, pointA),
+		activeReference(2, pointB),
+	}}
+	transportErr := errors.New("transport failed")
+	provider := &sequencedNumericProvider{
+		responses: []NumericForecast{confirmingForecast(modelRun, pointA)},
+		errs:      map[int]error{1: transportErr},
+	}
+	runs := &fakePassCoordinatorStore{promoted: true}
+	coordinator := newCoordinator(registry, provider, runs)
+
+	result, err := coordinator.Run(context.Background())
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if len(runs.attempts) != 2 {
+		t.Fatalf("expected both targets attempted, got %+v", runs.attempts)
+	}
+	if !runs.attempts[0].succeeded || runs.attempts[1].succeeded {
+		t.Fatalf("expected target 1 to succeed and target 2 to fail: %+v", runs.attempts)
+	}
+	if !result.Promoted {
+		t.Fatalf("expected a partial pass to still be promotable, got %+v", result)
+	}
+	if result.Succeeded() != 1 || result.Failed() != 1 {
+		t.Fatalf("unexpected attempt counts: succeeded=%d failed=%d", result.Succeeded(), result.Failed())
+	}
+}
+
+func TestSyncCoordinatorRecoversRunIdentityFromLaterTarget(t *testing.T) {
+	modelRun := time.Date(2026, 9, 22, 0, 0, 0, 0, time.UTC)
+	pointA := Point{Longitude: -8.5, Latitude: 43.2}
+	pointB := Point{Longitude: -8.6, Latitude: 43.3}
+	registry := &fakeTargetRegistry{active: []TargetReference{
+		activeReference(1, pointA),
+		activeReference(2, pointB),
+	}}
+	provider := &sequencedNumericProvider{responses: []NumericForecast{
+		unconfirmedForecast(pointA),
+		confirmingForecast(modelRun, pointB),
+	}}
+	runs := &fakePassCoordinatorStore{promoted: true}
+	coordinator := newCoordinator(registry, provider, runs)
+
+	result, err := coordinator.Run(context.Background())
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if !runs.beginModelRun.Equal(modelRun) {
+		t.Fatalf("expected pass to use target 2's confirmed run, got %v", runs.beginModelRun)
+	}
+	if len(runs.attempts) != 2 || runs.attempts[0].revision != 1 || !runs.attempts[0].succeeded {
+		t.Fatalf("expected target 1's already-fetched outcome to be recorded as succeeded: %+v", runs.attempts)
+	}
+	if runs.attempts[1].revision != 2 || !runs.attempts[1].succeeded {
+		t.Fatalf("expected target 2 recorded as succeeded: %+v", runs.attempts)
+	}
+	if provider.calls != 2 {
+		t.Fatalf("expected exactly one fetch per target (no re-fetch), got %d", provider.calls)
+	}
+	if !result.Promoted {
+		t.Fatalf("expected the pass to promote, got %+v", result)
+	}
+}
+
+func TestSyncCoordinatorSkipsPassWhenNoRunConfirmed(t *testing.T) {
+	pointA := Point{Longitude: -8.5, Latitude: 43.2}
+	pointB := Point{Longitude: -8.6, Latitude: 43.3}
+	registry := &fakeTargetRegistry{active: []TargetReference{
+		activeReference(1, pointA),
+		activeReference(2, pointB),
+	}}
+	provider := &sequencedNumericProvider{responses: []NumericForecast{
+		unconfirmedForecast(pointA),
+		unconfirmedForecast(pointB),
+	}}
+	runs := &fakePassCoordinatorStore{}
+	coordinator := newCoordinator(registry, provider, runs)
+
+	result, err := coordinator.Run(context.Background())
+	if !errors.Is(err, ErrNoRunIdentityConfirmed) {
+		t.Fatalf("expected ErrNoRunIdentityConfirmed, got %v", err)
+	}
+	if result.Promoted || len(result.Attempts) != 0 || result.Model != "" {
+		t.Fatalf("expected zero-value result, got %+v", result)
+	}
+	if runs.beginCalls != 0 || runs.promoteCalls != 0 {
+		t.Fatalf("expected no pass to have been begun or promoted, got %+v", runs)
+	}
+}
+
+func TestSyncCoordinatorStopsOnCancellationBeforePassBegins(t *testing.T) {
+	registry := &fakeTargetRegistry{active: []TargetReference{activeReference(1, Point{Longitude: -8.5, Latitude: 43.2})}}
+	provider := &sequencedNumericProvider{}
+	runs := &fakePassCoordinatorStore{}
+	coordinator := newCoordinator(registry, provider, runs)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	_, err := coordinator.Run(ctx)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected context.Canceled, got %v", err)
+	}
+	if provider.calls != 0 {
+		t.Fatalf("expected no provider call once already cancelled, got %d", provider.calls)
+	}
+	if runs.beginCalls != 0 {
+		t.Fatalf("expected BeginPass never called, got %d", runs.beginCalls)
+	}
+}
+
+func TestSyncCoordinatorStopsOnCancellationDuringPass(t *testing.T) {
+	modelRun := time.Date(2026, 9, 22, 0, 0, 0, 0, time.UTC)
+	pointA := Point{Longitude: -8.5, Latitude: 43.2}
+	pointB := Point{Longitude: -8.6, Latitude: 43.3}
+	registry := &fakeTargetRegistry{active: []TargetReference{
+		activeReference(1, pointA),
+		activeReference(2, pointB),
+	}}
+	ctx, cancel := context.WithCancel(context.Background())
+	provider := &sequencedNumericProvider{
+		responses: []NumericForecast{confirmingForecast(modelRun, pointA)},
+		afterCall: func(callIndex int) {
+			if callIndex == 0 {
+				cancel()
+			}
+		},
+	}
+	runs := &fakePassCoordinatorStore{promoted: true}
+	coordinator := newCoordinator(registry, provider, runs)
+
+	_, err := coordinator.Run(ctx)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected context.Canceled, got %v", err)
+	}
+	if provider.calls != 1 {
+		t.Fatalf("expected the walk to stop before fetching target 2, got %d calls", provider.calls)
+	}
+	if runs.promoteCalls != 0 {
+		t.Fatalf("expected PromotePass never called after cancellation, got %d", runs.promoteCalls)
+	}
+}
+
+func TestSyncCoordinatorReturnsErrorOnBeginPassFailure(t *testing.T) {
+	modelRun := time.Date(2026, 9, 22, 0, 0, 0, 0, time.UTC)
+	point := Point{Longitude: -8.5, Latitude: 43.2}
+	registry := &fakeTargetRegistry{active: []TargetReference{activeReference(1, point)}}
+	provider := &sequencedNumericProvider{responses: []NumericForecast{confirmingForecast(modelRun, point)}}
+	beginErr := errors.New("begin pass failed")
+	runs := &fakePassCoordinatorStore{beginErr: beginErr}
+	coordinator := newCoordinator(registry, provider, runs)
+
+	_, err := coordinator.Run(context.Background())
+	if !errors.Is(err, beginErr) {
+		t.Fatalf("expected wrapped begin pass error, got %v", err)
+	}
+	if len(runs.attempts) != 0 || runs.promoteCalls != 0 {
+		t.Fatalf("expected no attempt recorded and no promotion, got %+v", runs)
+	}
+}
+
+func TestSyncCoordinatorReturnsErrorOnRecordAttemptFailure(t *testing.T) {
+	modelRun := time.Date(2026, 9, 22, 0, 0, 0, 0, time.UTC)
+	pointA := Point{Longitude: -8.5, Latitude: 43.2}
+	pointB := Point{Longitude: -8.6, Latitude: 43.3}
+	registry := &fakeTargetRegistry{active: []TargetReference{
+		activeReference(1, pointA),
+		activeReference(2, pointB),
+	}}
+	provider := &sequencedNumericProvider{responses: []NumericForecast{
+		confirmingForecast(modelRun, pointA),
+		confirmingForecast(modelRun, pointB),
+	}}
+	recordErr := errors.New("record attempt failed")
+	runs := &fakePassCoordinatorStore{recordErr: recordErr}
+	coordinator := newCoordinator(registry, provider, runs)
+
+	_, err := coordinator.Run(context.Background())
+	if !errors.Is(err, recordErr) {
+		t.Fatalf("expected wrapped record attempt error, got %v", err)
+	}
+	if provider.calls != 1 {
+		t.Fatalf("expected the walk to stop after the first failed record, got %d calls", provider.calls)
+	}
+	if runs.promoteCalls != 0 {
+		t.Fatalf("expected no promotion attempt, got %d", runs.promoteCalls)
+	}
+}
+
+func TestSyncCoordinatorReturnsErrorOnPromotePassFailure(t *testing.T) {
+	modelRun := time.Date(2026, 9, 22, 0, 0, 0, 0, time.UTC)
+	point := Point{Longitude: -8.5, Latitude: 43.2}
+	registry := &fakeTargetRegistry{active: []TargetReference{activeReference(1, point)}}
+	provider := &sequencedNumericProvider{responses: []NumericForecast{confirmingForecast(modelRun, point)}}
+	promoteErr := errors.New("promote pass failed")
+	runs := &fakePassCoordinatorStore{promoteErr: promoteErr}
+	coordinator := newCoordinator(registry, provider, runs)
+
+	_, err := coordinator.Run(context.Background())
+	if !errors.Is(err, promoteErr) {
+		t.Fatalf("expected wrapped promote pass error, got %v", err)
+	}
+	if len(runs.attempts) != 1 {
+		t.Fatalf("expected the one target to still be recorded as attempted, got %+v", runs.attempts)
+	}
+}
+
+func TestSyncCoordinatorReturnsErrorOnListFailure(t *testing.T) {
+	listErr := errors.New("list failed")
+	registry := &fakeTargetRegistry{err: listErr}
+	runs := &fakePassCoordinatorStore{}
+	coordinator := newCoordinator(registry, &sequencedNumericProvider{}, runs)
+
+	_, err := coordinator.Run(context.Background())
+	if !errors.Is(err, listErr) {
+		t.Fatalf("expected wrapped list error, got %v", err)
+	}
+}
