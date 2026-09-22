@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/http"
 	"time"
 
 	"github.com/DeJordev/saefora/internal/forecast/config"
@@ -21,7 +22,9 @@ type executeSync func(context.Context, config.Provider) (forecastsync.SyncPassRe
 // adapters. Help and argument validation complete before any provider or
 // database resource is opened.
 func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	return run(ctx, args, stdout, stderr, config.LoadProvider, executeProductionSync)
+	return RunWithProvider(ctx, args, stdout, stderr,
+		ProviderEndpoints{Numeric: numericEndpoint, Solar: solarEndpoint},
+		&http.Client{Timeout: 30 * time.Second})
 }
 
 func run(ctx context.Context, args []string, stdout, stderr io.Writer, load loadProvider, execute executeSync) int {
@@ -95,7 +98,6 @@ func logOutcome(writer io.Writer, result forecastsync.SyncPassResult, runErr err
 }
 
 func terminalOutcome(result forecastsync.SyncPassResult, runErr error, absences int) operations.SyncOutcome {
-	outcome := operations.SyncOutcomeComplete
 	if runErr != nil {
 		if errors.Is(runErr, context.Canceled) || errors.Is(runErr, context.DeadlineExceeded) {
 			return operations.SyncOutcomeCanceled
@@ -108,7 +110,7 @@ func terminalOutcome(result forecastsync.SyncPassResult, runErr error, absences 
 	if result.Failed() > 0 || absences > 0 {
 		return operations.SyncOutcomePartial
 	}
-	return outcome
+	return operations.SyncOutcomeComplete
 }
 
 type attemptCounts struct {

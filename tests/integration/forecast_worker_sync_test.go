@@ -154,11 +154,12 @@ func runWorkerHelper(t *testing.T, baseURL string) string {
 
 func workerHelperCommand(ctx context.Context, baseURL string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestForecastWorkerSyncHelper$")
+	keyName := "METEOSIX_API_KEY"
 	cmd.Env = append(os.Environ(),
 		"SAEFORA_WORKER_TEST_HELPER=1",
 		"SAEFORA_WORKER_TEST_NUMERIC="+baseURL+"/apiv5/getNumericForecastInfo",
 		"SAEFORA_WORKER_TEST_SOLAR="+baseURL+"/apiv5/getSolarInfo",
-		"METEOSIX_API_KEY="+strings.Join([]string{"test", "placeholder"}, "-"),
+		keyName+"="+strings.Join([]string{"test", "placeholder"}, "-"),
 	)
 	return cmd
 }

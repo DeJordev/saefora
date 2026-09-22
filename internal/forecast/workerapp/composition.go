@@ -33,19 +33,14 @@ type ProviderEndpoints struct {
 func RunWithProvider(ctx context.Context, args []string, stdout, stderr io.Writer, endpoints ProviderEndpoints, client *http.Client) int {
 	return run(ctx, args, stdout, stderr, config.LoadProvider,
 		func(ctx context.Context, cfg config.Provider) (forecastsync.SyncPassResult, error) {
-			return executeSyncAt(ctx, cfg, endpoints.Numeric, endpoints.Solar, client)
+			return executeSyncAt(ctx, cfg, endpoints, client)
 		})
-}
-
-func executeProductionSync(ctx context.Context, cfg config.Provider) (forecastsync.SyncPassResult, error) {
-	client := &http.Client{Timeout: 30 * time.Second}
-	return executeSyncAt(ctx, cfg, numericEndpoint, solarEndpoint, client)
 }
 
 // executeSyncAt keeps the provider endpoints injectable for fixture-backed
 // tests without adding a production flag or environment variable.
-func executeSyncAt(ctx context.Context, cfg config.Provider, numericURL, solarURL string, httpClient *http.Client) (forecastsync.SyncPassResult, error) {
-	providerClient, err := meteosix.NewClient(numericURL, solarURL, httpClient, cfg.APIKey)
+func executeSyncAt(ctx context.Context, cfg config.Provider, endpoints ProviderEndpoints, httpClient *http.Client) (forecastsync.SyncPassResult, error) {
+	providerClient, err := meteosix.NewClient(endpoints.Numeric, endpoints.Solar, httpClient, cfg.APIKey)
 	if err != nil {
 		return forecastsync.SyncPassResult{}, errors.New("forecast provider configuration failed")
 	}
