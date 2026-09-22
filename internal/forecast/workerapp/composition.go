@@ -68,6 +68,7 @@ func executeSyncAt(ctx context.Context, cfg config.Provider, endpoints ProviderE
 		Runs:       forecastpostgres.NewRunStore(pool),
 		Operations: forecastpostgres.NewOperationalStore(pool),
 		Clock:      time.Now,
+		Retries:    providerClient,
 	}
 	return coordinator.Run(ctx)
 }

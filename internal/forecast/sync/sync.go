@@ -28,6 +28,17 @@ type SyncCoordinator struct {
 	Runs       forecast.PassCoordinatorStore
 	Operations operations.OperationalStore
 	Clock      forecast.Clock
+	// Retries reads the provider client's retry counter. It is optional; a
+	// nil counter reports zero retries. One counter must not serve concurrent
+	// jobs, since each job reports the counter's change while it ran.
+	Retries RetryCounter
+}
+
+// RetryCounter reports how many provider attempts have been retried so far.
+// The value only grows; the coordinator reports the difference between the
+// start and the end of a job.
+type RetryCounter interface {
+	Retries() int64
 }
 
 // SyncTargetAttempt reports one target revision's outcome within a pass.
@@ -52,6 +63,9 @@ type SyncPassResult struct {
 	Attempts      []SyncTargetAttempt
 	Promoted      bool
 	Gaps          int
+	// Retries counts the provider attempts retried during the job. Unlike the
+	// other fields it is also set when Run returns an error.
+	Retries int
 }
 
 // Succeeded returns the count of attempts that completed without error.
@@ -115,6 +129,11 @@ func (c *SyncCoordinator) Run(ctx context.Context) (passResult SyncPassResult, r
 			}
 		}()
 	}
+
+	// Registered after the job's finalization so it runs first (defers are
+	// LIFO): the summary then persists the same count the caller logs.
+	retriesBefore := c.providerRetries()
+	defer func() { passResult.Retries = int(c.providerRetries() - retriesBefore) }()
 
 	targets, err := c.activeTargets(ctx)
 	if err != nil {
@@ -198,7 +217,7 @@ func (c *SyncCoordinator) Run(ctx context.Context) (passResult SyncPassResult, r
 
 func (c *SyncCoordinator) finishJob(ctx context.Context, job operations.SyncJobID, startedAt time.Time, result SyncPassResult, runErr error) error {
 	finishedAt := c.Clock()
-	summary := operations.SyncJobSummary{StartedAt: startedAt, FinishedAt: finishedAt}
+	summary := operations.SyncJobSummary{StartedAt: startedAt, FinishedAt: finishedAt, Retries: result.Retries}
 	if runErr != nil {
 		category := ClassifyFailure(runErr)
 		summary.FailureCategory = &category
@@ -233,6 +252,13 @@ func (c *SyncCoordinator) finishJob(ctx context.Context, job operations.SyncJobI
 		summary.Outcome = operations.SyncOutcomeComplete
 	}
 	return c.Operations.FinishJob(ctx, job, summary)
+}
+
+func (c *SyncCoordinator) providerRetries() int64 {
+	if c.Retries == nil {
+		return 0
+	}
+	return c.Retries.Retries()
 }
 
 // beginPass opens the pass once the first target has confirmed a run

@@ -77,6 +77,7 @@ func logOutcome(writer io.Writer, result forecastsync.SyncPassResult, runErr err
 		"values", counts.values,
 		"absences", counts.absences,
 		"rejected", counts.rejected,
+		"retries", result.Retries,
 		"corrections", counts.corrections,
 		"gaps", result.Gaps,
 		"duration_ms", duration.Milliseconds(),

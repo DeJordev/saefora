@@ -63,7 +63,7 @@ func TestForecastSyncReportsMissingConfigurationWithoutExecuting(t *testing.T) {
 func TestForecastSyncCompletedPartialPassExitsZeroWithSafeLog(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	result := forecastsync.SyncPassResult{
-		RunID: 3, ObservedRunID: 5, Promoted: true,
+		RunID: 3, ObservedRunID: 5, Promoted: true, Retries: 2,
 		Attempts: []forecastsync.SyncTargetAttempt{
 			{Result: forecast.IngestTargetResult{NumericValues: 2, Absences: 1}},
 			{Err: errors.New("secret-provider-detail")},
@@ -75,7 +75,7 @@ func TestForecastSyncCompletedPartialPassExitsZeroWithSafeLog(t *testing.T) {
 	if status != 0 || stdout.Len() != 0 || strings.Count(stderr.String(), "\n") != 1 {
 		t.Fatalf("status=%d stdout=%q stderr=%q", status, stdout.String(), stderr.String())
 	}
-	for _, want := range []string{`"outcome":"partial"`, `"observed_run":5`, `"promoted_run":3`, `"targets":2`, `"values":2`, `"absences":1`} {
+	for _, want := range []string{`"outcome":"partial"`, `"observed_run":5`, `"promoted_run":3`, `"targets":2`, `"values":2`, `"absences":1`, `"retries":2`} {
 		if !strings.Contains(stderr.String(), want) {
 			t.Errorf("missing %s in %q", want, stderr.String())
 		}
@@ -90,10 +90,13 @@ func TestForecastSyncOperationalFailureExitsOneWithoutRawError(t *testing.T) {
 	status := run(context.Background(), []string{"sync"}, &stdout, &stderr,
 		func() (config.Provider, error) { return config.Provider{}, nil },
 		func(context.Context, config.Provider) (forecastsync.SyncPassResult, error) {
-			return forecastsync.SyncPassResult{}, errors.New("secret-database-url")
+			return forecastsync.SyncPassResult{Retries: 6}, errors.New("secret-database-url")
 		})
 	if status != 1 || stdout.Len() != 0 || strings.Count(stderr.String(), "\n") != 1 || strings.Contains(stderr.String(), "secret-database-url") {
 		t.Fatalf("status=%d stdout=%q stderr=%q", status, stdout.String(), stderr.String())
+	}
+	if !strings.Contains(stderr.String(), `"retries":6`) {
+		t.Fatalf("expected a failed job to log its retries, got %q", stderr.String())
 	}
 }
 
