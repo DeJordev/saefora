@@ -8,10 +8,11 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/DeJordev/saefora/internal/forecast"
+	"github.com/DeJordev/saefora/internal/forecast/operations"
 	"github.com/DeJordev/saefora/internal/forecast/postgres/generated"
 )
 
-// OperationalStore implements forecast.OperationalStore with the FC-20
+// OperationalStore implements operations.OperationalStore with the FC-20
 // operational archive tables.
 type OperationalStore struct {
 	queries *generated.Queries
@@ -22,10 +23,10 @@ func NewOperationalStore(db generated.DBTX) *OperationalStore {
 	return &OperationalStore{queries: generated.New(db)}
 }
 
-var _ forecast.OperationalStore = (*OperationalStore)(nil)
+var _ operations.OperationalStore = (*OperationalStore)(nil)
 
-// StartJob implements forecast.OperationalStore.
-func (s *OperationalStore) StartJob(ctx context.Context, startedAt time.Time) (forecast.SyncJobID, error) {
+// StartJob implements operations.OperationalStore.
+func (s *OperationalStore) StartJob(ctx context.Context, startedAt time.Time) (operations.SyncJobID, error) {
 	if startedAt.IsZero() {
 		return 0, fmt.Errorf("start forecast sync job: started at must not be zero")
 	}
@@ -33,11 +34,11 @@ func (s *OperationalStore) StartJob(ctx context.Context, startedAt time.Time) (f
 	if err != nil {
 		return 0, fmt.Errorf("start forecast sync job: %w", err)
 	}
-	return forecast.SyncJobID(id), nil
+	return operations.SyncJobID(id), nil
 }
 
-// AttachJobRun implements forecast.OperationalStore.
-func (s *OperationalStore) AttachJobRun(ctx context.Context, job forecast.SyncJobID, run forecast.RunID) error {
+// AttachJobRun implements operations.OperationalStore.
+func (s *OperationalStore) AttachJobRun(ctx context.Context, job operations.SyncJobID, run forecast.RunID) error {
 	if job <= 0 || run <= 0 {
 		return fmt.Errorf("attach forecast sync job run: ids must be positive")
 	}
@@ -54,12 +55,12 @@ func (s *OperationalStore) AttachJobRun(ctx context.Context, job forecast.SyncJo
 	return nil
 }
 
-// FinishJob implements forecast.OperationalStore.
-func (s *OperationalStore) FinishJob(ctx context.Context, job forecast.SyncJobID, summary forecast.SyncJobSummary) error {
+// FinishJob implements operations.OperationalStore.
+func (s *OperationalStore) FinishJob(ctx context.Context, job operations.SyncJobID, summary operations.SyncJobSummary) error {
 	if job <= 0 {
 		return fmt.Errorf("finish forecast sync job: id must be positive")
 	}
-	if err := forecast.ValidateSyncJobSummary(summary); err != nil {
+	if err := operations.ValidateSyncJobSummary(summary); err != nil {
 		return err
 	}
 	category := pgtype.Text{}
@@ -89,7 +90,7 @@ func (s *OperationalStore) FinishJob(ctx context.Context, job forecast.SyncJobID
 	return nil
 }
 
-// ObserveRunAndRecordGap implements forecast.OperationalStore.
+// ObserveRunAndRecordGap implements operations.OperationalStore.
 func (s *OperationalStore) ObserveRunAndRecordGap(ctx context.Context, model, grid string, modelRun time.Time) (forecast.RunID, bool, error) {
 	if err := forecast.ValidateRunIdentity(model, grid, modelRun); err != nil {
 		return 0, false, err
@@ -105,8 +106,8 @@ func (s *OperationalStore) ObserveRunAndRecordGap(ctx context.Context, model, gr
 	return forecast.RunID(result.CurrentRunID), result.GapRecorded, nil
 }
 
-// RecordAttemptFailure implements forecast.OperationalStore.
-func (s *OperationalStore) RecordAttemptFailure(ctx context.Context, pass forecast.PassID, revision forecast.TargetRevisionID, category forecast.FailureCategory) error {
+// RecordAttemptFailure implements operations.OperationalStore.
+func (s *OperationalStore) RecordAttemptFailure(ctx context.Context, pass forecast.PassID, revision forecast.TargetRevisionID, category operations.FailureCategory) error {
 	if pass <= 0 || revision <= 0 || !category.Valid() {
 		return fmt.Errorf("record forecast sync pass attempt failure: invalid input")
 	}

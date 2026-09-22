@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/DeJordev/saefora/internal/forecast"
+	"github.com/DeJordev/saefora/internal/forecast/ingestion"
 	"github.com/DeJordev/saefora/internal/forecast/postgres/generated"
 )
 
@@ -52,7 +53,7 @@ func (s *RunStore) BeginPass(ctx context.Context, model, grid string, modelRun t
 		return 0, 0, err
 	}
 	for _, revision := range activeRevisions {
-		if err := forecast.ValidateTargetRevisionID(revision); err != nil {
+		if err := ingestion.ValidateTargetRevisionID(revision); err != nil {
 			return 0, 0, err
 		}
 	}
@@ -79,7 +80,7 @@ func (s *RunStore) BeginPass(ctx context.Context, model, grid string, modelRun t
 
 // RecordAttempt implements forecast.PassCoordinatorStore.
 func (s *RunStore) RecordAttempt(ctx context.Context, pass forecast.PassID, revision forecast.TargetRevisionID, succeeded bool) error {
-	if err := forecast.ValidateTargetRevisionID(revision); err != nil {
+	if err := ingestion.ValidateTargetRevisionID(revision); err != nil {
 		return err
 	}
 

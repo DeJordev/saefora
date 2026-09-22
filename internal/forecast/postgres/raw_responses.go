@@ -10,13 +10,13 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/DeJordev/saefora/internal/forecast"
+	"github.com/DeJordev/saefora/internal/forecast/ingestion"
 	"github.com/DeJordev/saefora/internal/forecast/postgres/generated"
 )
 
-// RawResponseStore implements forecast.RawResponseStore against the FC-13
+// RawResponseStore implements ingestion.RawResponseStore against the FC-13
 // forecast_raw_responses schema. Response bytes are gzip-compressed before
-// INSERT and decompressed after SELECT; forecast.RawResponseArtifact itself
+// INSERT and decompressed after SELECT; ingestion.RawResponseArtifact itself
 // never carries a compressed representation.
 type RawResponseStore struct {
 	queries *generated.Queries
@@ -28,11 +28,11 @@ func NewRawResponseStore(db generated.DBTX) *RawResponseStore {
 	return &RawResponseStore{queries: generated.New(db)}
 }
 
-var _ forecast.RawResponseStore = (*RawResponseStore)(nil)
+var _ ingestion.RawResponseStore = (*RawResponseStore)(nil)
 
-// Store implements forecast.RawResponseStore.
-func (s *RawResponseStore) Store(ctx context.Context, artifact forecast.RawResponseArtifact) (forecast.RawResponseID, error) {
-	if err := forecast.ValidateRawResponseArtifact(artifact); err != nil {
+// Store implements ingestion.RawResponseStore.
+func (s *RawResponseStore) Store(ctx context.Context, artifact ingestion.RawResponseArtifact) (ingestion.RawResponseID, error) {
+	if err := ingestion.ValidateRawResponseArtifact(artifact); err != nil {
 		return 0, err
 	}
 
@@ -51,22 +51,22 @@ func (s *RawResponseStore) Store(ctx context.Context, artifact forecast.RawRespo
 	if err != nil {
 		return 0, fmt.Errorf("insert forecast raw response: %w", err)
 	}
-	return forecast.RawResponseID(id), nil
+	return ingestion.RawResponseID(id), nil
 }
 
-// Get implements forecast.RawResponseStore.
-func (s *RawResponseStore) Get(ctx context.Context, id forecast.RawResponseID) (forecast.RawResponseArtifact, error) {
+// Get implements ingestion.RawResponseStore.
+func (s *RawResponseStore) Get(ctx context.Context, id ingestion.RawResponseID) (ingestion.RawResponseArtifact, error) {
 	row, err := s.queries.GetForecastRawResponse(ctx, int64(id))
 	if err != nil {
-		return forecast.RawResponseArtifact{}, fmt.Errorf("read forecast raw response: %w", err)
+		return ingestion.RawResponseArtifact{}, fmt.Errorf("read forecast raw response: %w", err)
 	}
 
 	response, err := decompressRawResponse(row.CompressedResponse)
 	if err != nil {
-		return forecast.RawResponseArtifact{}, fmt.Errorf("decompress forecast raw response: %w", err)
+		return ingestion.RawResponseArtifact{}, fmt.Errorf("decompress forecast raw response: %w", err)
 	}
 
-	return forecast.RawResponseArtifact{
+	return ingestion.RawResponseArtifact{
 		Model:       row.Model,
 		Grid:        row.Grid,
 		ModelRun:    row.ModelRun.Time,
@@ -75,7 +75,7 @@ func (s *RawResponseStore) Get(ctx context.Context, id forecast.RawResponseID) (
 	}, nil
 }
 
-// DeleteOlderThan implements forecast.RawResponseStore.
+// DeleteOlderThan implements ingestion.RawResponseStore.
 func (s *RawResponseStore) DeleteOlderThan(ctx context.Context, cutoff time.Time) (int64, error) {
 	removed, err := s.queries.DeleteForecastRawResponsesOlderThan(ctx, toTimestamptz(cutoff))
 	if err != nil {

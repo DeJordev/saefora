@@ -8,15 +8,16 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/DeJordev/saefora/internal/forecast"
+	"github.com/DeJordev/saefora/internal/forecast/ingestion"
 	"github.com/DeJordev/saefora/internal/forecast/postgres/generated"
 )
 
 // StoreSolarDay implements forecast.ValueStore.
 func (s *ValueStore) StoreSolarDay(ctx context.Context, revision forecast.TargetRevisionID, day forecast.SolarDay) error {
-	if err := forecast.ValidateTargetRevisionID(revision); err != nil {
+	if err := ingestion.ValidateTargetRevisionID(revision); err != nil {
 		return err
 	}
-	if err := forecast.ValidateSolarDay(day); err != nil {
+	if err := ingestion.ValidateSolarDay(day); err != nil {
 		return err
 	}
 
@@ -37,10 +38,10 @@ func (s *ValueStore) StoreSolarDay(ctx context.Context, revision forecast.Target
 
 // StoreSolarAbsence implements forecast.ValueStore.
 func (s *ValueStore) StoreSolarAbsence(ctx context.Context, revision forecast.TargetRevisionID, absence forecast.SolarAbsence) error {
-	if err := forecast.ValidateTargetRevisionID(revision); err != nil {
+	if err := ingestion.ValidateTargetRevisionID(revision); err != nil {
 		return err
 	}
-	if err := forecast.ValidateSolarAbsence(absence); err != nil {
+	if err := ingestion.ValidateSolarAbsence(absence); err != nil {
 		return err
 	}
 

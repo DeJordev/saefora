@@ -6,10 +6,11 @@ import (
 	"time"
 
 	"github.com/DeJordev/saefora/internal/forecast"
+	"github.com/DeJordev/saefora/internal/forecast/ingestion"
 	"github.com/DeJordev/saefora/internal/forecast/postgres/generated"
 )
 
-// ValueStore implements forecast.ValueStore against the FC-14
+// ValueStore implements ingestion.ValueStore against the FC-14
 // forecast_values/forecast_sky_conditions schema.
 type ValueStore struct {
 	queries *generated.Queries
@@ -21,14 +22,14 @@ func NewValueStore(db generated.DBTX) *ValueStore {
 	return &ValueStore{queries: generated.New(db)}
 }
 
-var _ forecast.ValueStore = (*ValueStore)(nil)
+var _ ingestion.ValueStore = (*ValueStore)(nil)
 
-// StoreValue implements forecast.ValueStore.
+// StoreValue implements ingestion.ValueStore.
 func (s *ValueStore) StoreValue(ctx context.Context, revision forecast.TargetRevisionID, value forecast.NumericValue) (bool, error) {
-	if err := forecast.ValidateTargetRevisionID(revision); err != nil {
+	if err := ingestion.ValidateTargetRevisionID(revision); err != nil {
 		return false, err
 	}
-	if err := forecast.ValidateNumericValue(value); err != nil {
+	if err := ingestion.ValidateNumericValue(value); err != nil {
 		return false, err
 	}
 
@@ -52,12 +53,12 @@ func (s *ValueStore) StoreValue(ctx context.Context, revision forecast.TargetRev
 	return row.Existed && row.Touched, nil
 }
 
-// StoreSkyCondition implements forecast.ValueStore.
+// StoreSkyCondition implements ingestion.ValueStore.
 func (s *ValueStore) StoreSkyCondition(ctx context.Context, revision forecast.TargetRevisionID, condition forecast.SkyCondition) (bool, error) {
-	if err := forecast.ValidateTargetRevisionID(revision); err != nil {
+	if err := ingestion.ValidateTargetRevisionID(revision); err != nil {
 		return false, err
 	}
-	if err := forecast.ValidateSkyCondition(condition); err != nil {
+	if err := ingestion.ValidateSkyCondition(condition); err != nil {
 		return false, err
 	}
 
@@ -79,18 +80,18 @@ func (s *ValueStore) StoreSkyCondition(ctx context.Context, revision forecast.Ta
 	return row.Existed && row.Touched, nil
 }
 
-// StoreAbsence implements forecast.ValueStore.
+// StoreAbsence implements ingestion.ValueStore.
 func (s *ValueStore) StoreAbsence(ctx context.Context, revision forecast.TargetRevisionID, model, grid string, modelRun time.Time, absence forecast.NumericAbsence) error {
-	if err := forecast.ValidateTargetRevisionID(revision); err != nil {
+	if err := ingestion.ValidateTargetRevisionID(revision); err != nil {
 		return err
 	}
 	if model == "" {
-		return forecast.ArchiveValidationError{Reason: "model must not be blank"}
+		return ingestion.ArchiveValidationError{Reason: "model must not be blank"}
 	}
 	if grid == "" {
-		return forecast.ArchiveValidationError{Reason: "grid must not be blank"}
+		return ingestion.ArchiveValidationError{Reason: "grid must not be blank"}
 	}
-	if err := forecast.ValidateNumericAbsence(absence); err != nil {
+	if err := ingestion.ValidateNumericAbsence(absence); err != nil {
 		return err
 	}
 
