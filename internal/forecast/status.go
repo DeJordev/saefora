@@ -1,6 +1,7 @@
 package forecast
 
 import (
+	"context"
 	"fmt"
 	"time"
 )
@@ -47,6 +48,15 @@ type SyncJobSummary struct {
 	Rejected        int
 	Corrections     int
 	Gaps            int
+}
+
+// OperationalStore owns the permanent, safe operational records used by a
+// monitored sync and later status reporting.
+type OperationalStore interface {
+	StartJob(ctx context.Context, startedAt time.Time) (SyncJobID, error)
+	AttachJobRun(ctx context.Context, job SyncJobID, run RunID) error
+	FinishJob(ctx context.Context, job SyncJobID, summary SyncJobSummary) error
+	ObserveRunAndRecordGap(ctx context.Context, model, grid string, modelRun time.Time) (RunID, bool, error)
 }
 
 // ValidateSyncJobSummary rejects a terminal state that cannot be represented

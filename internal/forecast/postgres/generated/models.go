@@ -8,6 +8,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type ForecastArchiveGap struct {
+	ID            int64
+	Model         string
+	Grid          string
+	PreviousRunID int64
+	NextRunID     int64
+	StartsAt      pgtype.Timestamptz
+	EndsAt        pgtype.Timestamptz
+	Cause         string
+}
+
 type ForecastObservedRun struct {
 	Model        string
 	Grid         string
@@ -73,6 +84,23 @@ type ForecastSolarDay struct {
 	SourceVersion    string
 }
 
+type ForecastSyncJob struct {
+	ID                   int64
+	RunID                pgtype.Int8
+	StartedAt            pgtype.Timestamptz
+	FinishedAt           pgtype.Timestamptz
+	Outcome              pgtype.Text
+	FailureCategory      pgtype.Text
+	TargetCount          int32
+	SucceededTargetCount int32
+	FailedTargetCount    int32
+	ValueCount           int32
+	AbsenceCount         int32
+	RejectedCount        int32
+	CorrectionCount      int32
+	GapCount             int32
+}
+
 type ForecastSyncPass struct {
 	ID        int64
 	RunID     int64
@@ -85,6 +113,7 @@ type ForecastSyncPassTarget struct {
 	TargetRevisionID int64
 	AttemptedAt      pgtype.Timestamptz
 	Succeeded        bool
+	FailureCategory  pgtype.Text
 }
 
 type ForecastTargetReference struct {

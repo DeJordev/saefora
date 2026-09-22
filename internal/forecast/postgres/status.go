@@ -1,0 +1,106 @@
+package postgres
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/DeJordev/saefora/internal/forecast"
+	"github.com/DeJordev/saefora/internal/forecast/postgres/generated"
+)
+
+// OperationalStore implements forecast.OperationalStore with the FC-20
+// operational archive tables.
+type OperationalStore struct {
+	queries *generated.Queries
+}
+
+// NewOperationalStore builds an OperationalStore over db.
+func NewOperationalStore(db generated.DBTX) *OperationalStore {
+	return &OperationalStore{queries: generated.New(db)}
+}
+
+var _ forecast.OperationalStore = (*OperationalStore)(nil)
+
+// StartJob implements forecast.OperationalStore.
+func (s *OperationalStore) StartJob(ctx context.Context, startedAt time.Time) (forecast.SyncJobID, error) {
+	if startedAt.IsZero() {
+		return 0, fmt.Errorf("start forecast sync job: started at must not be zero")
+	}
+	id, err := s.queries.StartForecastSyncJob(ctx, toTimestamptz(startedAt))
+	if err != nil {
+		return 0, fmt.Errorf("start forecast sync job: %w", err)
+	}
+	return forecast.SyncJobID(id), nil
+}
+
+// AttachJobRun implements forecast.OperationalStore.
+func (s *OperationalStore) AttachJobRun(ctx context.Context, job forecast.SyncJobID, run forecast.RunID) error {
+	if job <= 0 || run <= 0 {
+		return fmt.Errorf("attach forecast sync job run: ids must be positive")
+	}
+	rows, err := s.queries.AttachForecastSyncJobRun(ctx, generated.AttachForecastSyncJobRunParams{
+		RunID: pgtype.Int8{Int64: int64(run), Valid: true},
+		ID:    int64(job),
+	})
+	if err != nil {
+		return fmt.Errorf("attach forecast sync job run: %w", err)
+	}
+	if rows == 0 {
+		return fmt.Errorf("attach forecast sync job run: job is terminal or already attached")
+	}
+	return nil
+}
+
+// FinishJob implements forecast.OperationalStore.
+func (s *OperationalStore) FinishJob(ctx context.Context, job forecast.SyncJobID, summary forecast.SyncJobSummary) error {
+	if job <= 0 {
+		return fmt.Errorf("finish forecast sync job: id must be positive")
+	}
+	if err := forecast.ValidateSyncJobSummary(summary); err != nil {
+		return err
+	}
+	category := pgtype.Text{}
+	if summary.FailureCategory != nil {
+		category = pgtype.Text{String: string(*summary.FailureCategory), Valid: true}
+	}
+	rows, err := s.queries.FinishForecastSyncJob(ctx, generated.FinishForecastSyncJobParams{
+		FinishedAt:           toTimestamptz(summary.FinishedAt),
+		Outcome:              pgtype.Text{String: string(summary.Outcome), Valid: true},
+		FailureCategory:      category,
+		TargetCount:          int32(summary.Targets),
+		SucceededTargetCount: int32(summary.Succeeded),
+		FailedTargetCount:    int32(summary.Failed),
+		ValueCount:           int32(summary.Values),
+		AbsenceCount:         int32(summary.Absences),
+		RejectedCount:        int32(summary.Rejected),
+		CorrectionCount:      int32(summary.Corrections),
+		GapCount:             int32(summary.Gaps),
+		ID:                   int64(job),
+	})
+	if err != nil {
+		return fmt.Errorf("finish forecast sync job: %w", err)
+	}
+	if rows == 0 {
+		return fmt.Errorf("finish forecast sync job: job is already terminal or missing")
+	}
+	return nil
+}
+
+// ObserveRunAndRecordGap implements forecast.OperationalStore.
+func (s *OperationalStore) ObserveRunAndRecordGap(ctx context.Context, model, grid string, modelRun time.Time) (forecast.RunID, bool, error) {
+	if err := forecast.ValidateRunIdentity(model, grid, modelRun); err != nil {
+		return 0, false, err
+	}
+	runID, err := s.queries.UpsertForecastRun(ctx, generated.UpsertForecastRunParams{Model: model, Grid: grid, ModelRun: toTimestamptz(modelRun)})
+	if err != nil {
+		return 0, false, fmt.Errorf("upsert observed forecast run: %w", err)
+	}
+	result, err := s.queries.AdvanceObservedForecastRunAndRecordGap(ctx, generated.AdvanceObservedForecastRunAndRecordGapParams{Model: model, Grid: grid, CandidateRunID: runID})
+	if err != nil {
+		return 0, false, fmt.Errorf("advance observed forecast run and record gap: %w", err)
+	}
+	return forecast.RunID(runID), result.GapRecorded, nil
+}
