@@ -85,6 +85,17 @@ func (q *Queries) AttachForecastSyncJobRun(ctx context.Context, arg AttachForeca
 	return result.RowsAffected(), nil
 }
 
+const countForecastArchiveGaps = `-- name: CountForecastArchiveGaps :one
+SELECT count(*) FROM forecast_archive_gaps
+`
+
+func (q *Queries) CountForecastArchiveGaps(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countForecastArchiveGaps)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const finishForecastSyncJob = `-- name: FinishForecastSyncJob :execrows
 UPDATE forecast_sync_jobs
 SET finished_at = $1,
@@ -135,6 +146,174 @@ func (q *Queries) FinishForecastSyncJob(ctx context.Context, arg FinishForecastS
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const getLatestFinishedForecastSyncJob = `-- name: GetLatestFinishedForecastSyncJob :one
+SELECT id, run_id, started_at, finished_at, outcome, failure_category, target_count, succeeded_target_count, failed_target_count, value_count, absence_count, rejected_count, correction_count, gap_count FROM forecast_sync_jobs
+WHERE outcome IS NOT NULL
+ORDER BY finished_at DESC, id DESC
+LIMIT 1
+`
+
+func (q *Queries) GetLatestFinishedForecastSyncJob(ctx context.Context) (ForecastSyncJob, error) {
+	row := q.db.QueryRow(ctx, getLatestFinishedForecastSyncJob)
+	var i ForecastSyncJob
+	err := row.Scan(
+		&i.ID,
+		&i.RunID,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.Outcome,
+		&i.FailureCategory,
+		&i.TargetCount,
+		&i.SucceededTargetCount,
+		&i.FailedTargetCount,
+		&i.ValueCount,
+		&i.AbsenceCount,
+		&i.RejectedCount,
+		&i.CorrectionCount,
+		&i.GapCount,
+	)
+	return i, err
+}
+
+const getLatestForecastArchiveGap = `-- name: GetLatestForecastArchiveGap :one
+SELECT model, grid, starts_at, ends_at FROM forecast_archive_gaps
+ORDER BY ends_at DESC, id DESC
+LIMIT 1
+`
+
+type GetLatestForecastArchiveGapRow struct {
+	Model    string
+	Grid     string
+	StartsAt pgtype.Timestamptz
+	EndsAt   pgtype.Timestamptz
+}
+
+func (q *Queries) GetLatestForecastArchiveGap(ctx context.Context) (GetLatestForecastArchiveGapRow, error) {
+	row := q.db.QueryRow(ctx, getLatestForecastArchiveGap)
+	var i GetLatestForecastArchiveGapRow
+	err := row.Scan(
+		&i.Model,
+		&i.Grid,
+		&i.StartsAt,
+		&i.EndsAt,
+	)
+	return i, err
+}
+
+const getLatestSuccessfulForecastSyncJob = `-- name: GetLatestSuccessfulForecastSyncJob :one
+SELECT id, run_id, started_at, finished_at, outcome, failure_category, target_count, succeeded_target_count, failed_target_count, value_count, absence_count, rejected_count, correction_count, gap_count FROM forecast_sync_jobs
+WHERE outcome IN ('complete', 'partial')
+ORDER BY finished_at DESC, id DESC
+LIMIT 1
+`
+
+func (q *Queries) GetLatestSuccessfulForecastSyncJob(ctx context.Context) (ForecastSyncJob, error) {
+	row := q.db.QueryRow(ctx, getLatestSuccessfulForecastSyncJob)
+	var i ForecastSyncJob
+	err := row.Scan(
+		&i.ID,
+		&i.RunID,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.Outcome,
+		&i.FailureCategory,
+		&i.TargetCount,
+		&i.SucceededTargetCount,
+		&i.FailedTargetCount,
+		&i.ValueCount,
+		&i.AbsenceCount,
+		&i.RejectedCount,
+		&i.CorrectionCount,
+		&i.GapCount,
+	)
+	return i, err
+}
+
+const getLatestUnfinishedForecastSyncJob = `-- name: GetLatestUnfinishedForecastSyncJob :one
+WITH last_finished AS (
+	SELECT started_at, id FROM forecast_sync_jobs
+	WHERE outcome IS NOT NULL
+	ORDER BY finished_at DESC, id DESC
+	LIMIT 1
+)
+SELECT job.id, job.started_at, job.run_id
+FROM forecast_sync_jobs job
+WHERE job.outcome IS NULL
+	AND NOT EXISTS (
+		SELECT 1 FROM last_finished
+		WHERE (last_finished.started_at, last_finished.id) >= (job.started_at, job.id)
+	)
+ORDER BY job.started_at DESC, job.id DESC
+LIMIT 1
+`
+
+type GetLatestUnfinishedForecastSyncJobRow struct {
+	ID        int64
+	StartedAt pgtype.Timestamptz
+	RunID     pgtype.Int8
+}
+
+// The newest job without an outcome, only when it started after the latest
+// finished job; older rows were interrupted and are superseded.
+func (q *Queries) GetLatestUnfinishedForecastSyncJob(ctx context.Context) (GetLatestUnfinishedForecastSyncJobRow, error) {
+	row := q.db.QueryRow(ctx, getLatestUnfinishedForecastSyncJob)
+	var i GetLatestUnfinishedForecastSyncJobRow
+	err := row.Scan(&i.ID, &i.StartedAt, &i.RunID)
+	return i, err
+}
+
+const listForecastRunStates = `-- name: ListForecastRunStates :many
+SELECT COALESCE(observed.model, promoted.model)::text AS model,
+	COALESCE(observed.grid, promoted.grid)::text AS grid,
+	observed.current_run_id AS observed_run_id,
+	observed_run.model_run AS observed_model_run,
+	promoted.current_run_id AS promoted_run_id,
+	promoted_run.model_run AS promoted_model_run
+FROM forecast_observed_runs observed
+FULL OUTER JOIN forecast_promoted_runs promoted
+	ON promoted.model = observed.model AND promoted.grid = observed.grid
+LEFT JOIN forecast_runs observed_run ON observed_run.id = observed.current_run_id
+LEFT JOIN forecast_runs promoted_run ON promoted_run.id = promoted.current_run_id
+ORDER BY 1, 2
+`
+
+type ListForecastRunStatesRow struct {
+	Model            string
+	Grid             string
+	ObservedRunID    pgtype.Int8
+	ObservedModelRun pgtype.Timestamptz
+	PromotedRunID    pgtype.Int8
+	PromotedModelRun pgtype.Timestamptz
+}
+
+// One row per model and grid with its observed and promoted run, if any.
+func (q *Queries) ListForecastRunStates(ctx context.Context) ([]ListForecastRunStatesRow, error) {
+	rows, err := q.db.Query(ctx, listForecastRunStates)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListForecastRunStatesRow
+	for rows.Next() {
+		var i ListForecastRunStatesRow
+		if err := rows.Scan(
+			&i.Model,
+			&i.Grid,
+			&i.ObservedRunID,
+			&i.ObservedModelRun,
+			&i.PromotedRunID,
+			&i.PromotedModelRun,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const recordForecastSyncPassAttemptFailure = `-- name: RecordForecastSyncPassAttemptFailure :execrows

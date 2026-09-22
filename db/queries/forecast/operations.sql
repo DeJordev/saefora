@@ -67,3 +67,57 @@ WHERE pass_id = sqlc.arg(pass_id)
 	AND attempted_at IS NOT NULL
 	AND succeeded = false
 	AND failure_category IS NULL;
+
+-- name: ListForecastRunStates :many
+-- One row per model and grid with its observed and promoted run, if any.
+SELECT COALESCE(observed.model, promoted.model)::text AS model,
+	COALESCE(observed.grid, promoted.grid)::text AS grid,
+	observed.current_run_id AS observed_run_id,
+	observed_run.model_run AS observed_model_run,
+	promoted.current_run_id AS promoted_run_id,
+	promoted_run.model_run AS promoted_model_run
+FROM forecast_observed_runs observed
+FULL OUTER JOIN forecast_promoted_runs promoted
+	ON promoted.model = observed.model AND promoted.grid = observed.grid
+LEFT JOIN forecast_runs observed_run ON observed_run.id = observed.current_run_id
+LEFT JOIN forecast_runs promoted_run ON promoted_run.id = promoted.current_run_id
+ORDER BY 1, 2;
+
+-- name: GetLatestFinishedForecastSyncJob :one
+SELECT * FROM forecast_sync_jobs
+WHERE outcome IS NOT NULL
+ORDER BY finished_at DESC, id DESC
+LIMIT 1;
+
+-- name: GetLatestSuccessfulForecastSyncJob :one
+SELECT * FROM forecast_sync_jobs
+WHERE outcome IN ('complete', 'partial')
+ORDER BY finished_at DESC, id DESC
+LIMIT 1;
+
+-- name: GetLatestUnfinishedForecastSyncJob :one
+-- The newest job without an outcome, only when it started after the latest
+-- finished job; older rows were interrupted and are superseded.
+WITH last_finished AS (
+	SELECT started_at, id FROM forecast_sync_jobs
+	WHERE outcome IS NOT NULL
+	ORDER BY finished_at DESC, id DESC
+	LIMIT 1
+)
+SELECT job.id, job.started_at, job.run_id
+FROM forecast_sync_jobs job
+WHERE job.outcome IS NULL
+	AND NOT EXISTS (
+		SELECT 1 FROM last_finished
+		WHERE (last_finished.started_at, last_finished.id) >= (job.started_at, job.id)
+	)
+ORDER BY job.started_at DESC, job.id DESC
+LIMIT 1;
+
+-- name: CountForecastArchiveGaps :one
+SELECT count(*) FROM forecast_archive_gaps;
+
+-- name: GetLatestForecastArchiveGap :one
+SELECT model, grid, starts_at, ends_at FROM forecast_archive_gaps
+ORDER BY ends_at DESC, id DESC
+LIMIT 1;
