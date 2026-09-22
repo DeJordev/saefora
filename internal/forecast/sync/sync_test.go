@@ -164,6 +164,8 @@ func (s *fakePassCoordinatorStore) PromotePass(_ context.Context, _ PassID) (boo
 // test can assert exactly what Run wired through it, without a real database.
 type fakeOperationalStore struct {
 	job         SyncJobID
+	observedRun RunID
+	finishErr   error
 	attachedJob SyncJobID
 	attachedRun RunID
 	failures    []recordedFailure
@@ -189,6 +191,9 @@ func (s *fakeOperationalStore) AttachJobRun(_ context.Context, job SyncJobID, ru
 }
 
 func (s *fakeOperationalStore) ObserveRunAndRecordGap(context.Context, string, string, time.Time) (RunID, bool, error) {
+	if s.observedRun != 0 {
+		return s.observedRun, false, nil
+	}
 	return 1, false, nil
 }
 
@@ -200,7 +205,53 @@ func (s *fakeOperationalStore) RecordAttemptFailure(_ context.Context, pass Pass
 func (s *fakeOperationalStore) FinishJob(_ context.Context, _ SyncJobID, summary SyncJobSummary) error {
 	s.finishCalls++
 	s.finished = summary
-	return nil
+	return s.finishErr
+}
+
+func TestSyncCoordinatorReportsActualObservedRun(t *testing.T) {
+	point := Point{Longitude: -8.5, Latitude: 43.2}
+	coordinator := newCoordinator(
+		&fakeTargetRegistry{active: []TargetReference{activeReference(1, point)}},
+		&sequencedNumericProvider{responses: []NumericForecast{confirmingForecast(time.Date(2026, 9, 22, 0, 0, 0, 0, time.UTC), point)}},
+		&fakePassCoordinatorStore{promoted: false},
+	)
+	coordinator.Operations = &fakeOperationalStore{observedRun: 42}
+
+	result, err := coordinator.Run(context.Background())
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if result.ObservedRunID != 42 || result.Promoted {
+		t.Fatalf("expected actual observed run without promotion, got %+v", result)
+	}
+}
+
+func TestSyncCoordinatorReturnsSummaryFailureAfterSuccessfulPass(t *testing.T) {
+	point := Point{Longitude: -8.5, Latitude: 43.2}
+	finishErr := errors.New("finish failed")
+	coordinator := newCoordinator(
+		&fakeTargetRegistry{active: []TargetReference{activeReference(1, point)}},
+		&sequencedNumericProvider{responses: []NumericForecast{confirmingForecast(time.Date(2026, 9, 22, 0, 0, 0, 0, time.UTC), point)}},
+		&fakePassCoordinatorStore{promoted: true},
+	)
+	coordinator.Operations = &fakeOperationalStore{finishErr: finishErr}
+
+	result, err := coordinator.Run(context.Background())
+	if !errors.Is(err, finishErr) || !result.Promoted {
+		t.Fatalf("expected promoted result and summary failure, got result=%+v err=%v", result, err)
+	}
+}
+
+func TestSyncCoordinatorPreservesOriginalFailureWhenSummaryAlsoFails(t *testing.T) {
+	listErr := errors.New("list failed")
+	finishErr := errors.New("finish failed")
+	coordinator := newCoordinator(&fakeTargetRegistry{err: listErr}, &sequencedNumericProvider{}, &fakePassCoordinatorStore{})
+	coordinator.Operations = &fakeOperationalStore{finishErr: finishErr}
+
+	_, err := coordinator.Run(context.Background())
+	if !errors.Is(err, listErr) || !errors.Is(err, finishErr) {
+		t.Fatalf("expected both causes, got %v", err)
+	}
 }
 
 var _ TargetRegistry = (*fakeTargetRegistry)(nil)

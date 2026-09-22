@@ -41,14 +41,15 @@ type SyncTargetAttempt struct {
 
 // SyncPassResult reports what one coordinated pass did.
 type SyncPassResult struct {
-	Model    string
-	Grid     string
-	ModelRun time.Time
-	RunID    forecast.RunID
-	PassID   forecast.PassID
-	Attempts []SyncTargetAttempt
-	Promoted bool
-	Gaps     int
+	Model         string
+	Grid          string
+	ModelRun      time.Time
+	RunID         forecast.RunID
+	ObservedRunID forecast.RunID
+	PassID        forecast.PassID
+	Attempts      []SyncTargetAttempt
+	Promoted      bool
+	Gaps          int
 }
 
 // Succeeded returns the count of attempts that completed without error.
@@ -99,7 +100,11 @@ func (c *SyncCoordinator) Run(ctx context.Context) (passResult SyncPassResult, r
 		if runErr != nil {
 			return SyncPassResult{}, fmt.Errorf("sync active targets: start job: %w", runErr)
 		}
-		defer func() { c.finishJob(ctx, job, startedAt, passResult, runErr) }()
+		defer func() {
+			if err := c.finishJob(ctx, job, startedAt, passResult, runErr); err != nil {
+				runErr = errors.Join(runErr, fmt.Errorf("sync active targets: finish job: %w", err))
+			}
+		}()
 	}
 
 	targets, err := c.activeTargets(ctx)
@@ -116,12 +121,13 @@ func (c *SyncCoordinator) Run(ctx context.Context) (passResult SyncPassResult, r
 	}
 
 	var (
-		attempts []SyncTargetAttempt
-		passID   forecast.PassID
-		runID    forecast.RunID
-		identity forecast.NumericForecast
-		begun    bool
-		gaps     int
+		attempts      []SyncTargetAttempt
+		passID        forecast.PassID
+		runID         forecast.RunID
+		observedRunID forecast.RunID
+		identity      forecast.NumericForecast
+		begun         bool
+		gaps          int
 	)
 
 	for _, target := range targets {
@@ -149,7 +155,7 @@ func (c *SyncCoordinator) Run(ctx context.Context) (passResult SyncPassResult, r
 		}
 
 		identity = forecast.NumericForecast{Model: result.Model, Grid: result.Grid, ModelRun: result.ModelRun}
-		passID, runID, gaps, err = c.beginPass(ctx, job, identity, revisionIDs, attempts)
+		passID, runID, observedRunID, gaps, err = c.beginPass(ctx, job, identity, revisionIDs, attempts)
 		if err != nil {
 			return SyncPassResult{}, err
 		}
@@ -166,18 +172,19 @@ func (c *SyncCoordinator) Run(ctx context.Context) (passResult SyncPassResult, r
 	}
 
 	return SyncPassResult{
-		Model:    identity.Model,
-		Grid:     identity.Grid,
-		ModelRun: identity.ModelRun,
-		RunID:    runID,
-		PassID:   passID,
-		Attempts: attempts,
-		Promoted: promoted,
-		Gaps:     gaps,
+		Model:         identity.Model,
+		Grid:          identity.Grid,
+		ModelRun:      identity.ModelRun,
+		RunID:         runID,
+		ObservedRunID: observedRunID,
+		PassID:        passID,
+		Attempts:      attempts,
+		Promoted:      promoted,
+		Gaps:          gaps,
 	}, nil
 }
 
-func (c *SyncCoordinator) finishJob(ctx context.Context, job operations.SyncJobID, startedAt time.Time, result SyncPassResult, runErr error) {
+func (c *SyncCoordinator) finishJob(ctx context.Context, job operations.SyncJobID, startedAt time.Time, result SyncPassResult, runErr error) error {
 	finishedAt := c.Clock()
 	summary := operations.SyncJobSummary{StartedAt: startedAt, FinishedAt: finishedAt}
 	if runErr != nil {
@@ -187,17 +194,14 @@ func (c *SyncCoordinator) finishJob(ctx context.Context, job operations.SyncJobI
 			summary.Outcome = operations.SyncOutcomeCanceled
 			canceledContext, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
 			defer cancel()
-			_ = c.Operations.FinishJob(canceledContext, job, summary)
-			return
+			return c.Operations.FinishJob(canceledContext, job, summary)
 		}
 		summary.Outcome = operations.SyncOutcomeFailed
-		_ = c.Operations.FinishJob(ctx, job, summary)
-		return
+		return c.Operations.FinishJob(ctx, job, summary)
 	}
 	if len(result.Attempts) == 0 {
 		summary.Outcome = operations.SyncOutcomeNoTargets
-		_ = c.Operations.FinishJob(ctx, job, summary)
-		return
+		return c.Operations.FinishJob(ctx, job, summary)
 	}
 	runID := result.RunID
 	summary.RunID = &runID
@@ -216,18 +220,18 @@ func (c *SyncCoordinator) finishJob(ctx context.Context, job operations.SyncJobI
 	} else {
 		summary.Outcome = operations.SyncOutcomeComplete
 	}
-	_ = c.Operations.FinishJob(ctx, job, summary)
+	return c.Operations.FinishJob(ctx, job, summary)
 }
 
 // beginPass opens the pass once the first target has confirmed a run
 // identity: it observes the run (recording a gap if the cadence jumped),
 // begins the pass, attaches it to the operational job, and replays every
 // attempt buffered before the identity was known.
-func (c *SyncCoordinator) beginPass(ctx context.Context, job operations.SyncJobID, identity forecast.NumericForecast, revisionIDs []forecast.TargetRevisionID, buffered []SyncTargetAttempt) (passID forecast.PassID, runID forecast.RunID, gaps int, err error) {
+func (c *SyncCoordinator) beginPass(ctx context.Context, job operations.SyncJobID, identity forecast.NumericForecast, revisionIDs []forecast.TargetRevisionID, buffered []SyncTargetAttempt) (passID forecast.PassID, runID forecast.RunID, observedRunID forecast.RunID, gaps int, err error) {
 	if c.Operations != nil {
 		var recordedGap bool
-		if _, recordedGap, err = c.Operations.ObserveRunAndRecordGap(ctx, identity.Model, identity.Grid, identity.ModelRun); err != nil {
-			return 0, 0, 0, fmt.Errorf("sync active targets: observe run: %w", err)
+		if observedRunID, recordedGap, err = c.Operations.ObserveRunAndRecordGap(ctx, identity.Model, identity.Grid, identity.ModelRun); err != nil {
+			return 0, 0, 0, 0, fmt.Errorf("sync active targets: observe run: %w", err)
 		}
 		if recordedGap {
 			gaps = 1
@@ -235,19 +239,19 @@ func (c *SyncCoordinator) beginPass(ctx context.Context, job operations.SyncJobI
 	}
 	passID, runID, err = c.Runs.BeginPass(ctx, identity.Model, identity.Grid, identity.ModelRun, revisionIDs)
 	if err != nil {
-		return 0, 0, gaps, fmt.Errorf("sync active targets: begin pass: %w", err)
+		return 0, 0, 0, gaps, fmt.Errorf("sync active targets: begin pass: %w", err)
 	}
 	if c.Operations != nil {
 		if err := c.Operations.AttachJobRun(ctx, job, runID); err != nil {
-			return 0, 0, gaps, fmt.Errorf("sync active targets: attach job run: %w", err)
+			return 0, 0, 0, gaps, fmt.Errorf("sync active targets: attach job run: %w", err)
 		}
 	}
 	for _, attempt := range buffered {
 		if err := c.recordAttempt(ctx, passID, attempt.Revision, attempt.Err); err != nil {
-			return 0, 0, gaps, err
+			return 0, 0, 0, gaps, err
 		}
 	}
-	return passID, runID, gaps, nil
+	return passID, runID, observedRunID, gaps, nil
 }
 
 // recordAttempt records one target revision's terminal attempt on the open
