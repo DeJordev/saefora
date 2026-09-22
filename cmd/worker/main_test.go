@@ -17,8 +17,8 @@ func TestRunPrintsHelpWithoutArguments(t *testing.T) {
 	if !strings.Contains(stdout.String(), "worker") {
 		t.Fatalf("expected worker help, got %q", stdout.String())
 	}
-	if !strings.Contains(stdout.String(), "not yet available") {
-		t.Fatalf("expected placeholder status in help, got %q", stdout.String())
+	if !strings.Contains(stdout.String(), "forecast") {
+		t.Fatalf("expected forecast command in help, got %q", stdout.String())
 	}
 	if !strings.Contains(stdout.String(), "--help") {
 		t.Fatalf("expected --help in help output, got %q", stdout.String())
@@ -98,5 +98,15 @@ func TestRunRejectsShortHelpFlag(t *testing.T) {
 	}
 	if !strings.Contains(stderr.String(), "worker") {
 		t.Fatalf("expected help with error, got %q", stderr.String())
+	}
+}
+
+func TestRunDispatchesForecastSyncHelpWithoutConfiguration(t *testing.T) {
+	t.Setenv("DATABASE_URL", "")
+	t.Setenv("METEOSIX_API_KEY", "")
+	var stdout, stderr bytes.Buffer
+	status := run([]string{"forecast", "sync", "--help"}, &stdout, &stderr)
+	if status != 0 || !strings.Contains(stdout.String(), "worker forecast sync") || stderr.Len() != 0 {
+		t.Fatalf("status=%d stdout=%q stderr=%q", status, stdout.String(), stderr.String())
 	}
 }
