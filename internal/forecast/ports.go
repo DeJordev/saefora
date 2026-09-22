@@ -25,6 +25,13 @@ type NumericProvider interface {
 	FetchNumeric(ctx context.Context, point Point) (NumericForecast, error)
 }
 
+// SolarProvider fetches and normalizes one point's solar information for an
+// inclusive civil-date range. The provider adapter owns HTTP and provider
+// DTOs; this boundary exposes only source-independent days/absences.
+type SolarProvider interface {
+	FetchSolar(ctx context.Context, point Point, startDate, endDate CivilDate) ([]SolarDay, []SolarAbsence, error)
+}
+
 // Clock supplies the retrieval time used for diagnostic raw-response
 // metadata. Production callers may use time.Now; tests inject a fixed value.
 type Clock func() time.Time
@@ -44,4 +51,21 @@ type IngestTargetResult struct {
 	Corrections int
 	// Absences counts explicit, known-cause gaps stored for this execution.
 	Absences int
+	// Solar reports what happened when solar reconciliation was attempted
+	// after this (already-successful) atmospheric pass.
+	Solar SolarIngestOutcome
+}
+
+// SolarIngestOutcome reports what happened when IngestTarget attempted solar
+// reconciliation after a successful atmospheric response. A non-nil Err
+// never erases or invalidates the atmospheric IngestTargetResult it is
+// nested in (ADR 0033; SPEC.md "Solar information") — the caller decides
+// what to do with a partial pass.
+type SolarIngestOutcome struct {
+	Days     int
+	Absences int
+	// Err is nil only when every requested civil date's solar retrieval and
+	// storage succeeded. It is also nil, with Days == Absences == 0, when
+	// the atmospheric response confirmed no civil date to request.
+	Err error
 }
