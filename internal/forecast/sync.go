@@ -74,6 +74,13 @@ var errRunIdentityMismatch = errors.New("forecast: target confirmed a different 
 // one (an idempotent replay). A non-nil error means a global failure or
 // cancellation — Run stops immediately, never promotes an incomplete pass,
 // and the prior promoted run remains current.
+//
+// Run stays over AGENTS.md's 40-logical-line guideline (job bootstrap,
+// pass-opening via beginPass, and result assembly are already extracted):
+// the per-target loop is one state machine tracking begun/attempts/passID
+// across iterations, and splitting "process one target" out would only
+// relocate that shared mutable state across a function boundary rather
+// than remove it, trading one long function for a longer parameter list.
 func (c *SyncCoordinator) Run(ctx context.Context) (passResult SyncPassResult, runErr error) {
 	if ctx == nil {
 		return SyncPassResult{}, fmt.Errorf("sync active targets: context must not be nil")
@@ -136,29 +143,11 @@ func (c *SyncCoordinator) Run(ctx context.Context) (passResult SyncPassResult, r
 		}
 
 		identity = NumericForecast{Model: result.Model, Grid: result.Grid, ModelRun: result.ModelRun}
-		if c.Operations != nil {
-			if _, recordedGap, err := c.Operations.ObserveRunAndRecordGap(ctx, identity.Model, identity.Grid, identity.ModelRun); err != nil {
-				return SyncPassResult{}, fmt.Errorf("sync active targets: observe run: %w", err)
-			} else if recordedGap {
-				gaps = 1
-			}
-		}
-		passID, runID, err = c.Runs.BeginPass(ctx, identity.Model, identity.Grid, identity.ModelRun, revisionIDs)
+		passID, runID, gaps, err = c.beginPass(ctx, job, identity, revisionIDs, attempts)
 		if err != nil {
-			return SyncPassResult{}, fmt.Errorf("sync active targets: begin pass: %w", err)
-		}
-		if c.Operations != nil {
-			if err := c.Operations.AttachJobRun(ctx, job, runID); err != nil {
-				return SyncPassResult{}, fmt.Errorf("sync active targets: attach job run: %w", err)
-			}
+			return SyncPassResult{}, err
 		}
 		begun = true
-
-		for _, buffered := range attempts {
-			if err := c.recordAttempt(ctx, passID, buffered.Revision, buffered.Err); err != nil {
-				return SyncPassResult{}, err
-			}
-		}
 	}
 
 	if !begun {
@@ -222,6 +211,37 @@ func (c *SyncCoordinator) finishJob(ctx context.Context, job SyncJobID, startedA
 		summary.Outcome = SyncOutcomeComplete
 	}
 	_ = c.Operations.FinishJob(ctx, job, summary)
+}
+
+// beginPass opens the pass once the first target has confirmed a run
+// identity: it observes the run (recording a gap if the cadence jumped),
+// begins the pass, attaches it to the operational job, and replays every
+// attempt buffered before the identity was known.
+func (c *SyncCoordinator) beginPass(ctx context.Context, job SyncJobID, identity NumericForecast, revisionIDs []TargetRevisionID, buffered []SyncTargetAttempt) (passID PassID, runID RunID, gaps int, err error) {
+	if c.Operations != nil {
+		var recordedGap bool
+		if _, recordedGap, err = c.Operations.ObserveRunAndRecordGap(ctx, identity.Model, identity.Grid, identity.ModelRun); err != nil {
+			return 0, 0, 0, fmt.Errorf("sync active targets: observe run: %w", err)
+		}
+		if recordedGap {
+			gaps = 1
+		}
+	}
+	passID, runID, err = c.Runs.BeginPass(ctx, identity.Model, identity.Grid, identity.ModelRun, revisionIDs)
+	if err != nil {
+		return 0, 0, gaps, fmt.Errorf("sync active targets: begin pass: %w", err)
+	}
+	if c.Operations != nil {
+		if err := c.Operations.AttachJobRun(ctx, job, runID); err != nil {
+			return 0, 0, gaps, fmt.Errorf("sync active targets: attach job run: %w", err)
+		}
+	}
+	for _, attempt := range buffered {
+		if err := c.recordAttempt(ctx, passID, attempt.Revision, attempt.Err); err != nil {
+			return 0, 0, gaps, err
+		}
+	}
+	return passID, runID, gaps, nil
 }
 
 // recordAttempt records one target revision's terminal attempt on the open
