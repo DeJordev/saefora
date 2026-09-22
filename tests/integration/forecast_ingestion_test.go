@@ -78,7 +78,7 @@ func TestForecastIngestOneTarget(t *testing.T) {
 	if err != nil {
 		t.Fatalf("configure database pool: %v", err)
 	}
-	defer pool.Close()
+	t.Cleanup(pool.Close)
 	modelRun := time.Date(2026, 9, 20, 0, 0, 0, 0, time.UTC)
 	retrievedAt := time.Date(2040, 9, 20, 7, 30, 0, 0, time.UTC)
 	if _, err := pool.Exec(ctx, `DELETE FROM forecast_raw_responses WHERE model_run = $1 AND retrieved_at = $2`, modelRun, retrievedAt); err != nil {
