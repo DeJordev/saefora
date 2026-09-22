@@ -17,14 +17,23 @@ WHERE id = sqlc.arg(id);
 -- the candidate run is strictly newer than the currently observed one.
 -- Returns the pointer's current run id (which may be unchanged from before
 -- the call), so the caller compares it against the candidate to learn
--- whether it advanced.
-INSERT INTO forecast_observed_runs (model, grid, current_run_id)
-VALUES ($1, $2, $3)
-ON CONFLICT (model, grid) DO UPDATE
-	SET current_run_id = EXCLUDED.current_run_id, updated_at = now()
-	WHERE (SELECT model_run FROM forecast_runs WHERE id = EXCLUDED.current_run_id)
-		> (SELECT model_run FROM forecast_runs WHERE id = forecast_observed_runs.current_run_id)
-RETURNING current_run_id;
+-- whether it advanced. The WHERE guard makes an unsuccessful advance touch
+-- no row, so the outer SELECT falls back to reading the pointer's
+-- unaffected value (same "always return exactly one row" shape as
+-- PromoteForecastSyncPass, avoiding a "no rows in result set" error).
+WITH upserted AS (
+	INSERT INTO forecast_observed_runs (model, grid, current_run_id)
+	VALUES ($1, $2, $3)
+	ON CONFLICT (model, grid) DO UPDATE
+		SET current_run_id = EXCLUDED.current_run_id, updated_at = now()
+		WHERE (SELECT model_run FROM forecast_runs WHERE id = EXCLUDED.current_run_id)
+			> (SELECT model_run FROM forecast_runs WHERE id = forecast_observed_runs.current_run_id)
+	RETURNING current_run_id
+)
+SELECT COALESCE(
+	(SELECT current_run_id FROM upserted),
+	(SELECT o.current_run_id FROM forecast_observed_runs o WHERE o.model = $1 AND o.grid = $2)
+)::bigint AS current_run_id;
 
 -- name: GetObservedForecastRun :one
 SELECT current_run_id FROM forecast_observed_runs WHERE model = $1 AND grid = $2;
