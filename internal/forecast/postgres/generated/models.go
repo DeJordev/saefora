@@ -8,6 +8,20 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type ForecastObservedRun struct {
+	Model        string
+	Grid         string
+	CurrentRunID int64
+	UpdatedAt    pgtype.Timestamptz
+}
+
+type ForecastPromotedRun struct {
+	Model        string
+	Grid         string
+	CurrentRunID int64
+	UpdatedAt    pgtype.Timestamptz
+}
+
 type ForecastRawResponse struct {
 	ID                 int64
 	Model              string
@@ -15,6 +29,14 @@ type ForecastRawResponse struct {
 	ModelRun           pgtype.Timestamptz
 	RetrievedAt        pgtype.Timestamptz
 	CompressedResponse []byte
+}
+
+type ForecastRun struct {
+	ID         int64
+	Model      string
+	Grid       string
+	ModelRun   pgtype.Timestamptz
+	ObservedAt pgtype.Timestamptz
 }
 
 type ForecastSkyCondition struct {
@@ -49,6 +71,20 @@ type ForecastSolarDay struct {
 	DurationSeconds  int32
 	SourceField      string
 	SourceVersion    string
+}
+
+type ForecastSyncPass struct {
+	ID        int64
+	RunID     int64
+	StartedAt pgtype.Timestamptz
+}
+
+type ForecastSyncPassTarget struct {
+	ID               int64
+	PassID           int64
+	TargetRevisionID int64
+	AttemptedAt      pgtype.Timestamptz
+	Succeeded        bool
 }
 
 type ForecastTargetReference struct {

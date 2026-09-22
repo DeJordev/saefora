@@ -7,6 +7,7 @@ sql:
       - "db/queries/forecast/raw_responses.sql"
       - "db/queries/forecast/archive.sql"
       - "db/queries/forecast/solar.sql"
+      - "db/queries/forecast/runs.sql"
     gen:
       go:
         package: "generated"

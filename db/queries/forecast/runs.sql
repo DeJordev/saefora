@@ -1,0 +1,79 @@
+-- name: UpsertForecastRun :one
+-- Get-or-create idiom identical to UpsertForecastTargetRevision: returns the
+-- existing row's id when (model, grid, model_run) already exists.
+INSERT INTO forecast_runs (model, grid, model_run)
+VALUES ($1, $2, $3)
+ON CONFLICT (model, grid, model_run) DO UPDATE
+	SET model = forecast_runs.model
+RETURNING id;
+
+-- name: GetForecastRun :one
+SELECT id, model, grid, model_run, observed_at
+FROM forecast_runs
+WHERE id = sqlc.arg(id);
+
+-- name: AdvanceObservedForecastRun :one
+-- Inserts the pointer row on first observation, or advances it only when
+-- the candidate run is strictly newer than the currently observed one.
+-- Returns the pointer's current run id (which may be unchanged from before
+-- the call), so the caller compares it against the candidate to learn
+-- whether it advanced.
+INSERT INTO forecast_observed_runs (model, grid, current_run_id)
+VALUES ($1, $2, $3)
+ON CONFLICT (model, grid) DO UPDATE
+	SET current_run_id = EXCLUDED.current_run_id, updated_at = now()
+	WHERE (SELECT model_run FROM forecast_runs WHERE id = EXCLUDED.current_run_id)
+		> (SELECT model_run FROM forecast_runs WHERE id = forecast_observed_runs.current_run_id)
+RETURNING current_run_id;
+
+-- name: GetObservedForecastRun :one
+SELECT current_run_id FROM forecast_observed_runs WHERE model = $1 AND grid = $2;
+
+-- name: GetPromotedForecastRun :one
+SELECT current_run_id FROM forecast_promoted_runs WHERE model = $1 AND grid = $2;
+
+-- name: BeginForecastSyncPass :one
+INSERT INTO forecast_sync_passes (run_id) VALUES ($1) RETURNING id;
+
+-- name: SnapshotForecastSyncPassTarget :exec
+INSERT INTO forecast_sync_pass_targets (pass_id, target_revision_id)
+VALUES ($1, $2);
+
+-- name: RecordForecastSyncPassAttempt :execrows
+-- Rows affected is 0 when target_revision_id is not part of the pass's own
+-- snapshot; the caller treats that as "unknown revision for this pass".
+UPDATE forecast_sync_pass_targets
+SET attempted_at = now(), succeeded = $3
+WHERE pass_id = $1 AND target_revision_id = $2 AND attempted_at IS NULL;
+
+-- name: PromoteForecastSyncPass :one
+-- Atomically advances the promoted pointer for the pass's (model, grid) to
+-- the pass's run_id, but only when: (a) no snapshot row for the pass is
+-- still pending, and (b) the pass's run is strictly newer than the
+-- currently promoted one, or nothing is promoted yet. Returns whether the
+-- pointer moved.
+WITH pass AS (
+	SELECT sp.id AS pass_id, sp.run_id, r.model, r.grid, r.model_run
+	FROM forecast_sync_passes sp
+	JOIN forecast_runs r ON r.id = sp.run_id
+	WHERE sp.id = sqlc.arg(pass_id)
+),
+eligible AS (
+	SELECT pass.*
+	FROM pass
+	WHERE NOT EXISTS (
+		SELECT 1 FROM forecast_sync_pass_targets
+		WHERE pass_id = pass.pass_id AND attempted_at IS NULL
+	)
+),
+promotion AS (
+	INSERT INTO forecast_promoted_runs (model, grid, current_run_id)
+	SELECT eligible.model, eligible.grid, eligible.run_id
+	FROM eligible
+	ON CONFLICT (model, grid) DO UPDATE
+		SET current_run_id = EXCLUDED.current_run_id, updated_at = now()
+		WHERE (SELECT model_run FROM forecast_runs WHERE id = EXCLUDED.current_run_id)
+			> (SELECT model_run FROM forecast_runs WHERE id = forecast_promoted_runs.current_run_id)
+	RETURNING 1
+)
+SELECT EXISTS (SELECT 1 FROM promotion) AS promoted;

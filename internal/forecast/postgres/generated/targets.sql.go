@@ -102,6 +102,36 @@ func (q *Queries) GetOpenForecastTargetReference(ctx context.Context, arg GetOpe
 	return i, err
 }
 
+const listActiveForecastTargetRevisions = `-- name: ListActiveForecastTargetRevisions :many
+SELECT DISTINCT target_revision_id
+FROM forecast_target_references
+WHERE valid_until IS NULL
+ORDER BY target_revision_id
+`
+
+// The FC-18 sync-pass snapshot source: every target revision with at least
+// one currently open provenance reference (SPEC.md "a shared revision
+// remains active while at least one provenance reference is active").
+func (q *Queries) ListActiveForecastTargetRevisions(ctx context.Context) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listActiveForecastTargetRevisions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var target_revision_id int64
+		if err := rows.Scan(&target_revision_id); err != nil {
+			return nil, err
+		}
+		items = append(items, target_revision_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listForecastTargetReferences = `-- name: ListForecastTargetReferences :many
 SELECT
 	r.id, r.source_capability, r.source_reference, r.target_revision_id,

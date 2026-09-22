@@ -63,3 +63,12 @@ FROM forecast_target_references r
 JOIN forecast_target_revisions v ON v.id = r.target_revision_id
 WHERE sqlc.arg(include_inactive)::boolean OR r.valid_until IS NULL
 ORDER BY r.source_capability, r.source_reference, r.valid_from;
+
+-- name: ListActiveForecastTargetRevisions :many
+-- The FC-18 sync-pass snapshot source: every target revision with at least
+-- one currently open provenance reference (SPEC.md "a shared revision
+-- remains active while at least one provenance reference is active").
+SELECT DISTINCT target_revision_id
+FROM forecast_target_references
+WHERE valid_until IS NULL
+ORDER BY target_revision_id;
