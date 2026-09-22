@@ -64,6 +64,8 @@ func (r SyncPassResult) Failed() int {
 // run remains current.
 var ErrNoRunIdentityConfirmed = errors.New("forecast: no active target confirmed a run identity")
 
+var errRunIdentityMismatch = errors.New("forecast: target confirmed a different run identity")
+
 // Run executes one coordinated pass over every currently active target
 // revision. A nil error with Promoted == false is not a failure: it means
 // the pass completed but its run was not newer than the already-promoted
@@ -102,6 +104,10 @@ func (c *SyncCoordinator) Run(ctx context.Context) (SyncPassResult, error) {
 		}
 
 		result, ingestErr := IngestTarget(ctx, target, c.Provider, c.Solar, c.RawStore, c.Values, c.Clock)
+		if begun && ingestErr == nil && !result.ModelRun.IsZero() &&
+			(result.Model != identity.Model || result.Grid != identity.Grid || !result.ModelRun.Equal(identity.ModelRun)) {
+			ingestErr = errRunIdentityMismatch
+		}
 		attempt := SyncTargetAttempt{Revision: target.Revision, Result: result, Err: ingestErr}
 		attempts = append(attempts, attempt)
 

@@ -289,6 +289,37 @@ func TestSyncCoordinatorPromotesAfterLocalizedFailure(t *testing.T) {
 	}
 }
 
+func TestSyncCoordinatorRecordsLaterRunMismatchAsLocalizedFailure(t *testing.T) {
+	firstRun := time.Date(2026, 9, 22, 0, 0, 0, 0, time.UTC)
+	laterRun := firstRun.Add(24 * time.Hour)
+	pointA := Point{Longitude: -8.5, Latitude: 43.2}
+	pointB := Point{Longitude: -8.6, Latitude: 43.3}
+	registry := &fakeTargetRegistry{active: []TargetReference{
+		activeReference(1, pointA),
+		activeReference(2, pointB),
+	}}
+	provider := &sequencedNumericProvider{responses: []NumericForecast{
+		confirmingForecast(firstRun, pointA),
+		confirmingForecast(laterRun, pointB),
+	}}
+	runs := &fakePassCoordinatorStore{promoted: true}
+	coordinator := newCoordinator(registry, provider, runs)
+
+	result, err := coordinator.Run(context.Background())
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if !result.Promoted {
+		t.Fatalf("expected the partial pass to remain promotable, got %+v", result)
+	}
+	if result.Succeeded() != 1 || result.Failed() != 1 {
+		t.Fatalf("expected one successful and one failed attempt, got %+v", result)
+	}
+	if len(runs.attempts) != 2 || runs.attempts[1].succeeded {
+		t.Fatalf("expected the later run to be recorded as a failed attempt, got %+v", runs.attempts)
+	}
+}
+
 func TestSyncCoordinatorRecoversRunIdentityFromLaterTarget(t *testing.T) {
 	modelRun := time.Date(2026, 9, 22, 0, 0, 0, 0, time.UTC)
 	pointA := Point{Longitude: -8.5, Latitude: 43.2}
