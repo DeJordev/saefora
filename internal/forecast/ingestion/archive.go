@@ -55,7 +55,7 @@ type ValueStore interface {
 	// model-run values, ADR 0036).
 	StoreSolarDay(ctx context.Context, revision forecast.TargetRevisionID, day forecast.SolarDay) error
 	// StoreSolarAbsence persists one explicit, known-cause gap in place of a
-	// forecast.SolarDay, replacing a prior cause/detail at the same key in place.
+	// SolarDay, replacing a prior cause/detail at the same key in place.
 	StoreSolarAbsence(ctx context.Context, revision forecast.TargetRevisionID, absence forecast.SolarAbsence) error
 }
 
@@ -89,7 +89,7 @@ func ValidateSkyCondition(condition forecast.SkyCondition) error {
 	return nil
 }
 
-// validateSeriesIdentity checks the fields forecast.NumericValue and forecast.SkyCondition
+// validateSeriesIdentity checks the fields NumericValue and SkyCondition
 // share as part of the archive's series identity (SPEC.md "Normalized
 // archive").
 func validateSeriesIdentity(model, grid string, modelRun, validInstant time.Time, effectivePoint forecast.Point, provenance forecast.Provenance) error {
@@ -123,7 +123,7 @@ func validateSeriesIdentity(model, grid string, modelRun, validInstant time.Time
 
 // ValidateNumericAbsence rejects an absence with an unrecognized cause, an
 // out-of-range requested point, or a blank SourceField for any cause other
-// than forecast.CauseTargetError (the only cause describing a whole requested point
+// than CauseTargetError (the only cause describing a whole requested point
 // rather than one source field), before any database I/O.
 func ValidateNumericAbsence(absence forecast.NumericAbsence) error {
 	switch absence.Cause {
@@ -143,9 +143,9 @@ func ValidateNumericAbsence(absence forecast.NumericAbsence) error {
 	return nil
 }
 
-// ValidateSolarDay rejects a zero Date, an out-of-range forecast.Point, or an
-// incomplete forecast.Provenance, before any database I/O. Unlike forecast.NumericValue, a
-// forecast.SolarDay carries no Model/Grid/ModelRun (ADR 0033).
+// ValidateSolarDay rejects a zero Date, an out-of-range Point, or an
+// incomplete Provenance, before any database I/O. Unlike NumericValue, a
+// SolarDay carries no Model/Grid/ModelRun (ADR 0033).
 func ValidateSolarDay(day forecast.SolarDay) error {
 	if err := validatePoint(day.Point); err != nil {
 		return err
@@ -166,8 +166,8 @@ func ValidateSolarDay(day forecast.SolarDay) error {
 }
 
 // ValidateSolarAbsence rejects an absence with an unrecognized cause, an
-// out-of-range forecast.Point, or a zero Date for any cause other than
-// forecast.CauseTargetError (the only cause describing a whole requested point
+// out-of-range Point, or a zero Date for any cause other than
+// CauseTargetError (the only cause describing a whole requested point
 // rather than one civil date), before any database I/O.
 func ValidateSolarAbsence(absence forecast.SolarAbsence) error {
 	switch absence.Cause {
@@ -184,7 +184,7 @@ func ValidateSolarAbsence(absence forecast.SolarAbsence) error {
 	return nil
 }
 
-// validatePoint rejects a forecast.Point outside the WGS 84 range. The negated range
+// validatePoint rejects a Point outside the WGS 84 range. The negated range
 // form also rejects NaN, matching validateSeriesIdentity.
 func validatePoint(point forecast.Point) error {
 	if !(point.Latitude >= -90 && point.Latitude <= 90) {
