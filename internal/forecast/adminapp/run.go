@@ -1,8 +1,8 @@
 // Package adminapp implements the "admin forecast" command surface over
 // forecast-core's tested use cases (targets.TargetRegistry and
-// operations.StatusReader). cmd/admin
-// stays a thin dispatcher; this package owns forecast-specific argument
-// parsing, database resource lifecycle and safe output formatting.
+// operations.StatusReader). cmd/admin stays a thin dispatcher; this package
+// owns forecast-specific argument parsing, database resource lifecycle and
+// safe output formatting.
 package adminapp
 
 import (
