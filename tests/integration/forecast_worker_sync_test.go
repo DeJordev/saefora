@@ -50,6 +50,15 @@ func TestForecastWorkerSyncProcessReplaysIdempotently(t *testing.T) {
 	if !strings.Contains(first, `"promoted":true`) || !strings.Contains(second, `"promoted":false`) {
 		t.Fatalf("expected promotion then replay, first=%q second=%q", first, second)
 	}
+	if !strings.Contains(first, `"observed_run":`) || !strings.Contains(first, `"promoted_run":`) ||
+		!strings.Contains(second, `"observed_run":`) || strings.Contains(second, `"promoted_run":`) {
+		t.Fatalf("unexpected run labels, first=%q second=%q", first, second)
+	}
+	for _, output := range []string{first, second} {
+		if strings.Contains(output, "-8.71") || strings.Contains(output, "test-placeholder") || strings.Contains(output, server.URL) {
+			t.Fatalf("worker output exposed input or provider detail: %q", output)
+		}
+	}
 
 	var values, jobs int
 	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM forecast_values WHERE target_revision_id = $1`, int64(target.Revision)).Scan(&values); err != nil {
@@ -65,8 +74,14 @@ func TestForecastWorkerSyncProcessReplaysIdempotently(t *testing.T) {
 }
 
 func TestForecastWorkerSyncProcessCancelsAndCloses(t *testing.T) {
+	for _, sig := range []os.Signal{os.Interrupt, syscall.SIGTERM} {
+		t.Run(sig.String(), func(t *testing.T) { testWorkerCancellation(t, sig) })
+	}
+}
+
+func testWorkerCancellation(t *testing.T, sig os.Signal) {
 	pool := syncPool(t)
-	registerSyncTarget(t, pool, "worker-cancel", forecast.Point{Longitude: -8.71, Latitude: 43.41})
+	registerSyncTarget(t, pool, "worker-cancel-"+sig.String(), forecast.Point{Longitude: -8.71, Latitude: 43.41})
 	var latestJobID int64
 	if err := pool.QueryRow(context.Background(), `SELECT COALESCE(MAX(id), 0) FROM forecast_sync_jobs`).Scan(&latestJobID); err != nil {
 		t.Fatalf("read latest job id: %v", err)
@@ -87,7 +102,8 @@ func TestForecastWorkerSyncProcessCancelsAndCloses(t *testing.T) {
 		t.Fatalf("parse local database URL: %v", err)
 	}
 	query := databaseURL.Query()
-	query.Set("application_name", "fc21-worker-cancel")
+	applicationName := "fc21-worker-cancel-" + sig.String()
+	query.Set("application_name", applicationName)
 	databaseURL.RawQuery = query.Encode()
 	t.Setenv("DATABASE_URL", databaseURL.String())
 
@@ -105,7 +121,7 @@ func TestForecastWorkerSyncProcessCancelsAndCloses(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("worker never requested the numeric fixture")
 	}
-	if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
+	if err := cmd.Process.Signal(sig); err != nil {
 		t.Fatalf("signal worker: %v", err)
 	}
 	err = cmd.Wait()
@@ -113,7 +129,7 @@ func TestForecastWorkerSyncProcessCancelsAndCloses(t *testing.T) {
 		t.Fatalf("expected canceled exit and event, err=%v output=%q", err, output.String())
 	}
 	var active, canceledJobs int
-	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM pg_stat_activity WHERE application_name = 'fc21-worker-cancel'`).Scan(&active); err != nil {
+	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM pg_stat_activity WHERE application_name = $1`, applicationName).Scan(&active); err != nil {
 		t.Fatalf("count worker connections: %v", err)
 	}
 	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM forecast_sync_jobs WHERE id > $1 AND outcome = 'canceled'`, latestJobID).Scan(&canceledJobs); err != nil {
