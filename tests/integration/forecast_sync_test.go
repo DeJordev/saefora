@@ -19,6 +19,7 @@ import (
 	forecastconfig "github.com/DeJordev/saefora/internal/forecast/config"
 	"github.com/DeJordev/saefora/internal/forecast/meteosix"
 	forecastpostgres "github.com/DeJordev/saefora/internal/forecast/postgres"
+	forecastsync "github.com/DeJordev/saefora/internal/forecast/sync"
 )
 
 // syncFixtureModelRun is numeric-valid.json's confirmed run identity, reused
@@ -64,9 +65,9 @@ func failingNumericServer(t *testing.T) *httptest.Server {
 	return server
 }
 
-func syncCoordinator(pool *pgxpool.Pool, server *httptest.Server) *forecast.SyncCoordinator {
+func syncCoordinator(pool *pgxpool.Pool, server *httptest.Server) *forecastsync.SyncCoordinator {
 	client := &meteosixClientBuilder{}
-	return &forecast.SyncCoordinator{
+	return &forecastsync.SyncCoordinator{
 		Targets:    forecastpostgres.NewTargetRegistry(pool),
 		Provider:   meteosix.NewNumericProvider(client.build(server)),
 		Solar:      meteosix.NewSolarProvider(client.build(server)),
@@ -227,7 +228,7 @@ func TestForecastSyncCoordinatorGlobalFailureLeavesPriorPromotedRunCurrent(t *te
 	}
 
 	_, err = syncCoordinator(pool, failingNumericServer(t)).Run(ctx)
-	if !errors.Is(err, forecast.ErrNoRunIdentityConfirmed) {
+	if !errors.Is(err, forecastsync.ErrNoRunIdentityConfirmed) {
 		t.Fatalf("expected ErrNoRunIdentityConfirmed, got %v", err)
 	}
 
@@ -257,7 +258,7 @@ func TestForecastSyncCoordinatorOverlapNeverMixesPromotedRun(t *testing.T) {
 
 	var wg sync.WaitGroup
 	errs := make([]error, 2)
-	results := make([]forecast.SyncPassResult, 2)
+	results := make([]forecastsync.SyncPassResult, 2)
 	for i := range 2 {
 		wg.Add(1)
 		go func(i int) {

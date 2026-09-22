@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/DeJordev/saefora/internal/forecast"
+	forecastoperations "github.com/DeJordev/saefora/internal/forecast/operations"
 	forecastpostgres "github.com/DeJordev/saefora/internal/forecast/postgres"
 )
 
@@ -51,11 +52,11 @@ func TestForecastGapAndJobSummaryPersistSafely(t *testing.T) {
 	if err := store.AttachJobRun(ctx, job, second); err != nil {
 		t.Fatalf("attach job run: %v", err)
 	}
-	if err := store.FinishJob(ctx, job, forecast.SyncJobSummary{
+	if err := store.FinishJob(ctx, job, forecastoperations.SyncJobSummary{
 		RunID:       &second,
 		StartedAt:   base,
 		FinishedAt:  base.Add(time.Minute),
-		Outcome:     forecast.SyncOutcomePartial,
+		Outcome:     forecastoperations.SyncOutcomePartial,
 		Targets:     2,
 		Succeeded:   1,
 		Failed:      1,
@@ -81,7 +82,7 @@ func TestForecastGapAndJobSummaryPersistSafely(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT run_id, outcome, correction_count, gap_count FROM forecast_sync_jobs WHERE id = $1`, int64(job)).Scan(&runID, &outcome, &corrections, &gaps); err != nil {
 		t.Fatalf("read job summary: %v", err)
 	}
-	if runID != int64(second) || outcome != string(forecast.SyncOutcomePartial) || corrections != 1 || gaps != 1 {
+	if runID != int64(second) || outcome != string(forecastoperations.SyncOutcomePartial) || corrections != 1 || gaps != 1 {
 		t.Fatalf("unexpected persisted summary: run=%d outcome=%q corrections=%d gaps=%d", runID, outcome, corrections, gaps)
 	}
 	if first == second {
@@ -261,7 +262,7 @@ func TestForecastRecordAttemptFailurePersistsSafeCategory(t *testing.T) {
 		t.Fatalf("record failed attempt: %v", err)
 	}
 
-	if err := operations.RecordAttemptFailure(ctx, pass, revB, forecast.FailureProvider); err != nil {
+	if err := operations.RecordAttemptFailure(ctx, pass, revB, forecastoperations.FailureProvider); err != nil {
 		t.Fatalf("record attempt failure: %v", err)
 	}
 
@@ -286,11 +287,11 @@ func TestForecastRecordAttemptFailurePersistsSafeCategory(t *testing.T) {
 	if categories[int64(revA)] != nil {
 		t.Fatalf("expected the successful target to have no failure category, got %q", *categories[int64(revA)])
 	}
-	if cat := categories[int64(revB)]; cat == nil || *cat != string(forecast.FailureProvider) {
+	if cat := categories[int64(revB)]; cat == nil || *cat != string(forecastoperations.FailureProvider) {
 		t.Fatalf("expected the failed target to carry the provider category, got %+v", cat)
 	}
 
-	if err := operations.RecordAttemptFailure(ctx, pass, revB, forecast.FailureCanceled); err == nil {
+	if err := operations.RecordAttemptFailure(ctx, pass, revB, forecastoperations.FailureCanceled); err == nil {
 		t.Fatal("expected a second call for an already-categorized target to fail")
 	}
 }

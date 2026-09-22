@@ -16,6 +16,7 @@ import (
 
 	"github.com/DeJordev/saefora/internal/forecast"
 	forecastconfig "github.com/DeJordev/saefora/internal/forecast/config"
+	"github.com/DeJordev/saefora/internal/forecast/ingestion"
 	"github.com/DeJordev/saefora/internal/forecast/meteosix"
 	forecastpostgres "github.com/DeJordev/saefora/internal/forecast/postgres"
 	"github.com/DeJordev/saefora/internal/forecast/postgres/generated"
@@ -108,11 +109,11 @@ func TestForecastIngestOneTarget(t *testing.T) {
 	provider := meteosix.NewNumericProvider(client)
 	solarProvider := meteosix.NewSolarProvider(client)
 	clock := func() time.Time { return retrievedAt }
-	first, err := forecast.IngestTarget(ctx, target, provider, solarProvider, rawStore, valueStore, clock)
+	first, err := ingestion.IngestTarget(ctx, target, provider, solarProvider, rawStore, valueStore, clock)
 	if err != nil {
 		t.Fatalf("first ingestion: %v", err)
 	}
-	second, err := forecast.IngestTarget(ctx, target, provider, solarProvider, rawStore, valueStore, clock)
+	second, err := ingestion.IngestTarget(ctx, target, provider, solarProvider, rawStore, valueStore, clock)
 	if err != nil {
 		t.Fatalf("replayed ingestion: %v", err)
 	}
@@ -241,7 +242,7 @@ func TestForecastIngestPartialPersistsAbsences(t *testing.T) {
 		_, _ = pool.Exec(context.Background(), `DELETE FROM forecast_raw_responses WHERE retrieved_at = $1`, retrievedAt)
 	})
 
-	firstResult, err := forecast.IngestTarget(ctx, firstTarget, provider, solarProvider, rawStore, valueStore, clock)
+	firstResult, err := ingestion.IngestTarget(ctx, firstTarget, provider, solarProvider, rawStore, valueStore, clock)
 	if err != nil {
 		t.Fatalf("ingest first target: %v", err)
 	}
@@ -252,7 +253,7 @@ func TestForecastIngestPartialPersistsAbsences(t *testing.T) {
 		t.Fatalf("expected the valid sibling values to still be stored, got 0")
 	}
 
-	if _, err := forecast.IngestTarget(ctx, secondTarget, provider, solarProvider, rawStore, valueStore, clock); err != nil {
+	if _, err := ingestion.IngestTarget(ctx, secondTarget, provider, solarProvider, rawStore, valueStore, clock); err != nil {
 		t.Fatalf("ingest second target: %v", err)
 	}
 
@@ -363,7 +364,7 @@ func TestForecastIngestCorrectionCountsChangedValue(t *testing.T) {
 	solarProvider := meteosix.NewSolarProvider(client)
 	clock := func() time.Time { return retrievedAt }
 
-	first, err := forecast.IngestTarget(ctx, target, provider, solarProvider, rawStore, valueStore, clock)
+	first, err := ingestion.IngestTarget(ctx, target, provider, solarProvider, rawStore, valueStore, clock)
 	if err != nil {
 		t.Fatalf("first ingestion: %v", err)
 	}
@@ -371,7 +372,7 @@ func TestForecastIngestCorrectionCountsChangedValue(t *testing.T) {
 		t.Fatalf("expected 0 corrections on the first-ever ingestion, got %d", first.Corrections)
 	}
 
-	second, err := forecast.IngestTarget(ctx, target, provider, solarProvider, rawStore, valueStore, clock)
+	second, err := ingestion.IngestTarget(ctx, target, provider, solarProvider, rawStore, valueStore, clock)
 	if err != nil {
 		t.Fatalf("second (changed) ingestion: %v", err)
 	}
@@ -396,7 +397,7 @@ func TestForecastIngestCorrectionCountsChangedValue(t *testing.T) {
 		t.Fatalf("expected the corrected temperature row to exist")
 	}
 
-	third, err := forecast.IngestTarget(ctx, target, provider, solarProvider, rawStore, valueStore, clock)
+	third, err := ingestion.IngestTarget(ctx, target, provider, solarProvider, rawStore, valueStore, clock)
 	if err != nil {
 		t.Fatalf("third (identical replay) ingestion: %v", err)
 	}
@@ -456,7 +457,7 @@ func TestForecastIngestKeepsAtmosphericResultOnSolarFailure(t *testing.T) {
 	solarProvider := meteosix.NewSolarProvider(client)
 	clock := func() time.Time { return time.Date(2040, 9, 20, 10, 0, 0, 0, time.UTC) }
 
-	result, err := forecast.IngestTarget(ctx, target, provider, solarProvider, rawStore, valueStore, clock)
+	result, err := ingestion.IngestTarget(ctx, target, provider, solarProvider, rawStore, valueStore, clock)
 	if err != nil {
 		t.Fatalf("expected the atmospheric pass to still succeed despite the solar failure, got %v", err)
 	}

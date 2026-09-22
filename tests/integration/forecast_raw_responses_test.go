@@ -10,7 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/DeJordev/saefora/internal/forecast"
+	"github.com/DeJordev/saefora/internal/forecast/ingestion"
 	"github.com/DeJordev/saefora/internal/forecast/postgres"
 )
 
@@ -29,7 +29,7 @@ func rawResponseStore(t *testing.T) (*postgres.RawResponseStore, *pgxpool.Pool) 
 	return postgres.NewRawResponseStore(pool), pool
 }
 
-func deleteForecastRawResponse(t *testing.T, pool *pgxpool.Pool, id forecast.RawResponseID) {
+func deleteForecastRawResponse(t *testing.T, pool *pgxpool.Pool, id ingestion.RawResponseID) {
 	t.Helper()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -40,7 +40,7 @@ func deleteForecastRawResponse(t *testing.T, pool *pgxpool.Pool, id forecast.Raw
 	}
 }
 
-func mustStoreRawResponse(t *testing.T, store *postgres.RawResponseStore, pool *pgxpool.Pool, artifact forecast.RawResponseArtifact) forecast.RawResponseID {
+func mustStoreRawResponse(t *testing.T, store *postgres.RawResponseStore, pool *pgxpool.Pool, artifact ingestion.RawResponseArtifact) ingestion.RawResponseID {
 	t.Helper()
 
 	id, err := store.Store(context.Background(), artifact)
@@ -53,8 +53,8 @@ func mustStoreRawResponse(t *testing.T, store *postgres.RawResponseStore, pool *
 
 // rawResponseArtifact builds a valid WRF/1km artifact for modelRun/retrievedAt,
 // so each test only has to state the timing/content its case is about.
-func rawResponseArtifact(modelRun, retrievedAt time.Time, response string) forecast.RawResponseArtifact {
-	return forecast.RawResponseArtifact{
+func rawResponseArtifact(modelRun, retrievedAt time.Time, response string) ingestion.RawResponseArtifact {
+	return ingestion.RawResponseArtifact{
 		Model:       "WRF",
 		Grid:        "1km",
 		ModelRun:    modelRun,
@@ -119,12 +119,12 @@ func TestForecastRawResponseDeleteOlderThanRemovesOnlyExpired(t *testing.T) {
 		t.Fatalf("expected exactly 2 rows removed, got %d", removed)
 	}
 
-	for _, id := range []forecast.RawResponseID{older, alsoOlder} {
+	for _, id := range []ingestion.RawResponseID{older, alsoOlder} {
 		if _, err := store.Get(ctx, id); err == nil {
 			t.Fatalf("expected artifact %d to be deleted", id)
 		}
 	}
-	for _, id := range []forecast.RawResponseID{atCutoff, newer} {
+	for _, id := range []ingestion.RawResponseID{atCutoff, newer} {
 		if _, err := store.Get(ctx, id); err != nil {
 			t.Fatalf("expected artifact %d to survive, got %v", id, err)
 		}
