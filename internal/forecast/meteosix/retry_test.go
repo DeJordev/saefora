@@ -169,6 +169,9 @@ func TestRetryEventuallySucceedsWithinThreeAttempts(t *testing.T) {
 	if want := []time.Duration{time.Second, 2 * time.Second}; !reflect.DeepEqual(waits, want) {
 		t.Fatalf("expected waits %v, got %v", want, waits)
 	}
+	if got := client.Retries(); got != 2 {
+		t.Fatalf("expected 2 counted retries, got %d", got)
+	}
 }
 
 func TestRetryExhaustsAttemptsAndReturnsFinalError(t *testing.T) {
@@ -200,6 +203,9 @@ func TestRetryExhaustsAttemptsAndReturnsFinalError(t *testing.T) {
 	if want := []time.Duration{time.Second, 2 * time.Second}; !reflect.DeepEqual(waits, want) {
 		t.Fatalf("expected waits %v, got %v", want, waits)
 	}
+	if got := client.Retries(); got != 2 {
+		t.Fatalf("expected 2 counted retries, got %d", got)
+	}
 }
 
 func TestRetrySkipsNonRetryableStatus(t *testing.T) {
@@ -222,6 +228,9 @@ func TestRetrySkipsNonRetryableStatus(t *testing.T) {
 	}
 	if len(waits) != 0 {
 		t.Fatalf("expected no wait for a non-retryable status, got %v", waits)
+	}
+	if got := client.Retries(); got != 0 {
+		t.Fatalf("expected no counted retry for a non-retryable status, got %d", got)
 	}
 }
 
@@ -253,6 +262,9 @@ func TestRetryHonorsRetryAfterHeader(t *testing.T) {
 	}
 	if want := []time.Duration{5 * time.Second}; !reflect.DeepEqual(waits, want) {
 		t.Fatalf("expected the Retry-After wait %v, got %v", want, waits)
+	}
+	if got := client.Retries(); got != 1 {
+		t.Fatalf("expected 1 counted retry, got %d", got)
 	}
 }
 
@@ -292,6 +304,9 @@ func TestRetryCancellationDuringWaitStopsPromptly(t *testing.T) {
 	if got := attempts.Load(); got != 1 {
 		t.Fatalf("expected exactly one attempt before the cancelled wait, got %d", got)
 	}
+	if got := client.Retries(); got != 0 {
+		t.Fatalf("expected an interrupted wait not to count as a retry, got %d", got)
+	}
 }
 
 func TestRetryDeadlineDuringWaitStopsPromptly(t *testing.T) {
@@ -330,5 +345,42 @@ func TestRetryDeadlineDuringWaitStopsPromptly(t *testing.T) {
 	}
 	if got := attempts.Load(); got != 1 {
 		t.Fatalf("expected exactly one attempt before the expired wait, got %d", got)
+	}
+}
+
+func TestRetriesAccumulateAcrossNumericAndSolarOperations(t *testing.T) {
+	numericFixture, err := os.ReadFile("testdata/numeric.json")
+	if err != nil {
+		t.Fatalf("read numeric fixture: %v", err)
+	}
+	solarFixture, err := os.ReadFile("testdata/solar.json")
+	if err != nil {
+		t.Fatalf("read solar fixture: %v", err)
+	}
+
+	var attempts atomic.Int32
+	client, err := NewClient(testEndpoint, testSolarEndpoint, newTestHTTPClient(roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		fixture := numericFixture
+		if request.URL.Path == solarPath {
+			fixture = solarFixture
+		}
+		if attempts.Add(1)%2 == 1 {
+			return &http.Response{StatusCode: http.StatusServiceUnavailable, Header: make(http.Header), Body: newStubbedBody(nil)}, nil
+		}
+		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: newStubbedBody(fixture)}, nil
+	})), apiKeyForTest())
+	if err != nil {
+		t.Fatalf("construct client: %v", err)
+	}
+	client.sleep = noWaitSleep
+
+	if _, err := client.FetchNumeric(context.Background(), numericRequestForTest()); err != nil {
+		t.Fatalf("fetch numeric forecast: %v", err)
+	}
+	if _, err := client.FetchSolar(context.Background(), validSolarRequestForTest()); err != nil {
+		t.Fatalf("fetch solar information: %v", err)
+	}
+	if got := client.Retries(); got != 2 {
+		t.Fatalf("expected one numeric and one solar retry in a single total, got %d", got)
 	}
 }

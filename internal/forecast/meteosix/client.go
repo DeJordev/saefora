@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	forecastconfig "github.com/DeJordev/saefora/internal/forecast/config"
@@ -32,6 +33,18 @@ type Client struct {
 	// sleep waits before a retried attempt. It defaults to a real timer and
 	// is overridden by tests so retries never depend on the wall clock.
 	sleep func(context.Context, time.Duration) error
+	// retries counts every retried attempt this client has started, across
+	// numeric and solar operations, for operational reporting.
+	retries atomic.Int64
+}
+
+// Retries returns how many retried attempts this client has started since it
+// was constructed. A retry counts only once its wait finished and the extra
+// attempt began; first attempts and waits interrupted by cancellation never
+// count. Callers wanting a per-job figure take the difference between two
+// readings.
+func (c *Client) Retries() int64 {
+	return c.retries.Load()
 }
 
 // NewClient validates the injected numeric and solar endpoints and HTTP
@@ -176,6 +189,7 @@ func (c *Client) fetchBatchWithRetry(ctx context.Context, batchNumber int, attem
 			}
 			return nil, err
 		}
+		c.retries.Add(1)
 	}
 }
 
