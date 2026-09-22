@@ -64,6 +64,7 @@ func TestForecastGapAndJobSummaryPersistSafely(t *testing.T) {
 		Absences:    2,
 		Corrections: 1,
 		Gaps:        1,
+		Retries:     3,
 	}); err != nil {
 		t.Fatalf("finish job: %v", err)
 	}
@@ -78,12 +79,12 @@ func TestForecastGapAndJobSummaryPersistSafely(t *testing.T) {
 
 	var runID int64
 	var outcome string
-	var corrections, gaps int
-	if err := pool.QueryRow(ctx, `SELECT run_id, outcome, correction_count, gap_count FROM forecast_sync_jobs WHERE id = $1`, int64(job)).Scan(&runID, &outcome, &corrections, &gaps); err != nil {
+	var corrections, gaps, retries int
+	if err := pool.QueryRow(ctx, `SELECT run_id, outcome, correction_count, gap_count, retry_count FROM forecast_sync_jobs WHERE id = $1`, int64(job)).Scan(&runID, &outcome, &corrections, &gaps, &retries); err != nil {
 		t.Fatalf("read job summary: %v", err)
 	}
-	if runID != int64(second) || outcome != string(forecastoperations.SyncOutcomePartial) || corrections != 1 || gaps != 1 {
-		t.Fatalf("unexpected persisted summary: run=%d outcome=%q corrections=%d gaps=%d", runID, outcome, corrections, gaps)
+	if runID != int64(second) || outcome != string(forecastoperations.SyncOutcomePartial) || corrections != 1 || gaps != 1 || retries != 3 {
+		t.Fatalf("unexpected persisted summary: run=%d outcome=%q corrections=%d gaps=%d retries=%d", runID, outcome, corrections, gaps, retries)
 	}
 	if first == second {
 		t.Fatal("expected distinct run identities")
@@ -212,6 +213,10 @@ func TestForecastSyncJobSchemaRejectsInvalidOutcomeCombinations(t *testing.T) {
 			VALUES (now(), now(), 'no_targets', 1)`,
 		"finished_at without an outcome": `INSERT INTO forecast_sync_jobs (started_at, finished_at)
 			VALUES (now(), now())`,
+		"no_targets outcome with retries": `INSERT INTO forecast_sync_jobs (started_at, finished_at, outcome, retry_count)
+			VALUES (now(), now(), 'no_targets', 1)`,
+		"negative retry count": `INSERT INTO forecast_sync_jobs (started_at, finished_at, outcome, failure_category, retry_count)
+			VALUES (now(), now(), 'failed', 'provider', -1)`,
 	}
 
 	for name, statement := range tests {
@@ -225,6 +230,29 @@ func TestForecastSyncJobSchemaRejectsInvalidOutcomeCombinations(t *testing.T) {
 				t.Fatalf("expected a check_violation (23514), got %v", err)
 			}
 		})
+	}
+}
+
+// TestForecastSyncJobRetryCountDefaultsToZero proves that a row written
+// without a retry count, as every row before migration 00009 was, reads as
+// zero retries.
+func TestForecastSyncJobRetryCountDefaultsToZero(t *testing.T) {
+	pool := syncPool(t)
+	ctx := context.Background()
+
+	var id int64
+	if err := pool.QueryRow(ctx, `INSERT INTO forecast_sync_jobs (started_at, finished_at, outcome, failure_category)
+		VALUES (now(), now(), 'failed', 'provider') RETURNING id`).Scan(&id); err != nil {
+		t.Fatalf("insert job without retry count: %v", err)
+	}
+	t.Cleanup(func() { mustExec(t, pool, `DELETE FROM forecast_sync_jobs WHERE id = $1`, id) })
+
+	var retries int
+	if err := pool.QueryRow(ctx, `SELECT retry_count FROM forecast_sync_jobs WHERE id = $1`, id).Scan(&retries); err != nil {
+		t.Fatalf("read retry count: %v", err)
+	}
+	if retries != 0 {
+		t.Fatalf("expected retry count 0, got %d", retries)
 	}
 }
 

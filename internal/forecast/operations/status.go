@@ -57,6 +57,9 @@ type SyncJobSummary struct {
 	Rejected        int
 	Corrections     int
 	Gaps            int
+	// Retries counts the provider attempts the job retried, including those
+	// of a failed or canceled job whose other counts stay zero.
+	Retries int
 }
 
 // OperationalStore owns the permanent, safe operational records used by a
@@ -90,6 +93,7 @@ func ValidateSyncJobSummary(summary SyncJobSummary) error {
 		summary.Rejected,
 		summary.Corrections,
 		summary.Gaps,
+		summary.Retries,
 	} {
 		if count < 0 {
 			return fmt.Errorf("invalid sync job summary: counts must not be negative")
@@ -135,7 +139,7 @@ func ValidateSyncJobSummary(summary SyncJobSummary) error {
 		if summary.FailureCategory != nil {
 			return fmt.Errorf("invalid sync job summary: no targets outcome must not have a failure category")
 		}
-		if summary.Targets != 0 || summary.Succeeded != 0 || summary.Failed != 0 || summary.Values != 0 || summary.Absences != 0 || summary.Rejected != 0 || summary.Corrections != 0 || summary.Gaps != 0 {
+		if summary.Targets != 0 || summary.Succeeded != 0 || summary.Failed != 0 || summary.Values != 0 || summary.Absences != 0 || summary.Rejected != 0 || summary.Corrections != 0 || summary.Gaps != 0 || summary.Retries != 0 {
 			return fmt.Errorf("invalid sync job summary: no targets outcome must have zero counts")
 		}
 	default:

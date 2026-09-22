@@ -108,8 +108,9 @@ SET finished_at = $1,
 	absence_count = $8,
 	rejected_count = $9,
 	correction_count = $10,
-	gap_count = $11
-WHERE id = $12 AND finished_at IS NULL
+	gap_count = $11,
+	retry_count = $12
+WHERE id = $13 AND finished_at IS NULL
 `
 
 type FinishForecastSyncJobParams struct {
@@ -124,6 +125,7 @@ type FinishForecastSyncJobParams struct {
 	RejectedCount        int32
 	CorrectionCount      int32
 	GapCount             int32
+	RetryCount           int32
 	ID                   int64
 }
 
@@ -140,6 +142,7 @@ func (q *Queries) FinishForecastSyncJob(ctx context.Context, arg FinishForecastS
 		arg.RejectedCount,
 		arg.CorrectionCount,
 		arg.GapCount,
+		arg.RetryCount,
 		arg.ID,
 	)
 	if err != nil {
@@ -149,7 +152,7 @@ func (q *Queries) FinishForecastSyncJob(ctx context.Context, arg FinishForecastS
 }
 
 const getLatestFinishedForecastSyncJob = `-- name: GetLatestFinishedForecastSyncJob :one
-SELECT id, run_id, started_at, finished_at, outcome, failure_category, target_count, succeeded_target_count, failed_target_count, value_count, absence_count, rejected_count, correction_count, gap_count FROM forecast_sync_jobs
+SELECT id, run_id, started_at, finished_at, outcome, failure_category, target_count, succeeded_target_count, failed_target_count, value_count, absence_count, rejected_count, correction_count, gap_count, retry_count FROM forecast_sync_jobs
 WHERE outcome IS NOT NULL
 ORDER BY finished_at DESC, id DESC
 LIMIT 1
@@ -173,6 +176,7 @@ func (q *Queries) GetLatestFinishedForecastSyncJob(ctx context.Context) (Forecas
 		&i.RejectedCount,
 		&i.CorrectionCount,
 		&i.GapCount,
+		&i.RetryCount,
 	)
 	return i, err
 }
@@ -203,7 +207,7 @@ func (q *Queries) GetLatestForecastArchiveGap(ctx context.Context) (GetLatestFor
 }
 
 const getLatestSuccessfulForecastSyncJob = `-- name: GetLatestSuccessfulForecastSyncJob :one
-SELECT id, run_id, started_at, finished_at, outcome, failure_category, target_count, succeeded_target_count, failed_target_count, value_count, absence_count, rejected_count, correction_count, gap_count FROM forecast_sync_jobs
+SELECT id, run_id, started_at, finished_at, outcome, failure_category, target_count, succeeded_target_count, failed_target_count, value_count, absence_count, rejected_count, correction_count, gap_count, retry_count FROM forecast_sync_jobs
 WHERE outcome IN ('complete', 'partial')
 ORDER BY finished_at DESC, id DESC
 LIMIT 1
@@ -227,6 +231,7 @@ func (q *Queries) GetLatestSuccessfulForecastSyncJob(ctx context.Context) (Forec
 		&i.RejectedCount,
 		&i.CorrectionCount,
 		&i.GapCount,
+		&i.RetryCount,
 	)
 	return i, err
 }

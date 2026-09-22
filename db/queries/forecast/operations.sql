@@ -20,7 +20,8 @@ SET finished_at = sqlc.arg(finished_at),
 	absence_count = sqlc.arg(absence_count),
 	rejected_count = sqlc.arg(rejected_count),
 	correction_count = sqlc.arg(correction_count),
-	gap_count = sqlc.arg(gap_count)
+	gap_count = sqlc.arg(gap_count),
+	retry_count = sqlc.arg(retry_count)
 WHERE id = sqlc.arg(id) AND finished_at IS NULL;
 
 -- name: AdvanceObservedForecastRunAndRecordGap :one

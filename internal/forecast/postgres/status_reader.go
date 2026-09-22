@@ -142,6 +142,7 @@ func completedJob(row generated.ForecastSyncJob) operations.CompletedSyncJob {
 			Rejected:        int(row.RejectedCount),
 			Corrections:     int(row.CorrectionCount),
 			Gaps:            int(row.GapCount),
+			Retries:         int(row.RetryCount),
 		},
 	}
 }

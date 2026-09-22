@@ -79,6 +79,7 @@ func (s *OperationalStore) FinishJob(ctx context.Context, job operations.SyncJob
 		RejectedCount:        int32(summary.Rejected),
 		CorrectionCount:      int32(summary.Corrections),
 		GapCount:             int32(summary.Gaps),
+		RetryCount:           int32(summary.Retries),
 		ID:                   int64(job),
 	})
 	if err != nil {

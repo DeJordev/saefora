@@ -55,12 +55,15 @@ func TestForecastStatusReadsLatestJobsRunsAndGaps(t *testing.T) {
 	if status.LastCompleted == nil || status.LastCompleted.ID != tiedLater {
 		t.Fatalf("expected last completed job %d, got %+v", tiedLater, status.LastCompleted)
 	}
+	if retries := status.LastCompleted.Summary.Retries; retries != 6 {
+		t.Fatalf("expected the failed job to keep its 6 retries, got %d", retries)
+	}
 	if status.LastSuccessful == nil || status.LastSuccessful.ID != successful {
 		t.Fatalf("expected last successful job %d, got %+v", successful, status.LastSuccessful)
 	}
 	summary := status.LastSuccessful.Summary
 	if summary.Outcome != forecastoperations.SyncOutcomePartial || summary.RunID == nil || *summary.RunID != observed ||
-		summary.Targets != 2 || summary.Failed != 1 || summary.Corrections != 1 || summary.Gaps != 1 {
+		summary.Targets != 2 || summary.Failed != 1 || summary.Corrections != 1 || summary.Gaps != 1 || summary.Retries != 2 {
 		t.Fatalf("unexpected successful summary: %+v", summary)
 	}
 	if status.Unfinished == nil || status.Unfinished.ID != unfinished || status.Unfinished.RunID == nil || *status.Unfinished.RunID != observed {
@@ -141,7 +144,10 @@ func (s *statusJobSeeder) finish(started, finished time.Duration, outcome foreca
 		summary.Targets, summary.Succeeded = 2, 2
 	}
 	if outcome == forecastoperations.SyncOutcomePartial {
-		summary.Succeeded, summary.Failed, summary.Corrections, summary.Gaps = 1, 1, 1, 1
+		summary.Succeeded, summary.Failed, summary.Corrections, summary.Gaps, summary.Retries = 1, 1, 1, 1, 2
+	}
+	if outcome == forecastoperations.SyncOutcomeFailed {
+		summary.Retries = 6
 	}
 	if err := s.store.FinishJob(context.Background(), id, summary); err != nil {
 		s.t.Fatalf("finish job: %v", err)

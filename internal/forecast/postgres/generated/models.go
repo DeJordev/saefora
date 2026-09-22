@@ -99,6 +99,7 @@ type ForecastSyncJob struct {
 	RejectedCount        int32
 	CorrectionCount      int32
 	GapCount             int32
+	RetryCount           int32
 }
 
 type ForecastSyncPass struct {

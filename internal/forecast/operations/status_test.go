@@ -29,11 +29,11 @@ func TestValidateSyncJobSummaryAcceptsTerminalOutcomes(t *testing.T) {
 		},
 		{
 			name:    "failed",
-			summary: SyncJobSummary{StartedAt: started, FinishedAt: started.Add(time.Minute), Outcome: SyncOutcomeFailed, FailureCategory: failureCategory(FailureProvider)},
+			summary: SyncJobSummary{StartedAt: started, FinishedAt: started.Add(time.Minute), Outcome: SyncOutcomeFailed, FailureCategory: failureCategory(FailureProvider), Retries: 6},
 		},
 		{
 			name:    "canceled",
-			summary: SyncJobSummary{StartedAt: started, FinishedAt: started.Add(time.Minute), Outcome: SyncOutcomeCanceled, FailureCategory: failureCategory(FailureCanceled)},
+			summary: SyncJobSummary{StartedAt: started, FinishedAt: started.Add(time.Minute), Outcome: SyncOutcomeCanceled, FailureCategory: failureCategory(FailureCanceled), Retries: 1},
 		},
 		{
 			name:    "no targets",
@@ -63,6 +63,16 @@ func TestValidateSyncJobSummaryRejectsInvalidTerminalState(t *testing.T) {
 			name:    "negative count",
 			summary: SyncJobSummary{StartedAt: started, FinishedAt: started, Outcome: SyncOutcomeNoTargets, Values: -1},
 			want:    "must not be negative",
+		},
+		{
+			name:    "negative retries",
+			summary: SyncJobSummary{StartedAt: started, FinishedAt: started, Outcome: SyncOutcomeFailed, FailureCategory: failureCategory(FailureProvider), Retries: -1},
+			want:    "must not be negative",
+		},
+		{
+			name:    "no targets has retries",
+			summary: SyncJobSummary{StartedAt: started, FinishedAt: started, Outcome: SyncOutcomeNoTargets, Retries: 1},
+			want:    "must have zero counts",
 		},
 		{
 			name:    "finished before started",
