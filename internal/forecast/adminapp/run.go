@@ -1,5 +1,6 @@
 // Package adminapp implements the "admin forecast" command surface over
-// forecast-core's tested domain use cases (targets.TargetRegistry). cmd/admin
+// forecast-core's tested use cases (targets.TargetRegistry and
+// operations.StatusReader). cmd/admin
 // stays a thin dispatcher; this package owns forecast-specific argument
 // parsing, database resource lifecycle and safe output formatting.
 package adminapp
@@ -13,11 +14,7 @@ import (
 	"math"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
 	"github.com/DeJordev/saefora/internal/forecast"
-	"github.com/DeJordev/saefora/internal/forecast/config"
-	forecastpostgres "github.com/DeJordev/saefora/internal/forecast/postgres"
 	"github.com/DeJordev/saefora/internal/forecast/targets"
 )
 
@@ -36,17 +33,27 @@ const (
 // fake.
 type connectFunc func() (targets.TargetRegistry, func(), error)
 
+// connectors holds the connection seam of each command family. Only the
+// invoked command connects, so an invocation opens at most one pool.
+type connectors struct {
+	targets connectFunc
+	status  connectStatusFunc
+}
+
 // Run executes an "admin forecast" invocation and returns the process exit
 // status. args holds everything after "forecast" (cmd/admin strips that
 // token before calling Run) — e.g. ["target", "list", "--state", "all"].
 func Run(args []string, stdout, stderr io.Writer) int {
-	return dispatch(args, stdout, stderr, connectPostgresRegistry)
+	return dispatch(args, stdout, stderr, connectors{targets: connectPostgresRegistry, status: connectPostgresStatus})
 }
 
-func dispatch(args []string, stdout, stderr io.Writer, connect connectFunc) int {
+func dispatch(args []string, stdout, stderr io.Writer, connect connectors) int {
 	if len(args) == 0 || args[0] == "--help" {
 		printForecastHelp(stdout)
 		return exitSuccess
+	}
+	if args[0] == "status" {
+		return runStatus(args[1:], stdout, stderr, connect.status)
 	}
 	if args[0] != "target" {
 		fmt.Fprintf(stderr, "error: unsupported forecast command %q\n", args[0])
@@ -62,13 +69,13 @@ func dispatch(args []string, stdout, stderr io.Writer, connect connectFunc) int 
 
 	switch targetArgs[0] {
 	case "register":
-		return runTargetRegister(targetArgs[1:], stdout, stderr, connect)
+		return runTargetRegister(targetArgs[1:], stdout, stderr, connect.targets)
 	case "list":
-		return runTargetList(targetArgs[1:], stdout, stderr, connect)
+		return runTargetList(targetArgs[1:], stdout, stderr, connect.targets)
 	case "deactivate":
-		return runTargetDeactivate(targetArgs[1:], stdout, stderr, connect)
+		return runTargetDeactivate(targetArgs[1:], stdout, stderr, connect.targets)
 	case "reactivate":
-		return runTargetReactivate(targetArgs[1:], stdout, stderr, connect)
+		return runTargetReactivate(targetArgs[1:], stdout, stderr, connect.targets)
 	default:
 		fmt.Fprintf(stderr, "error: unsupported forecast target command %q\n", targetArgs[0])
 		printTargetHelp(stderr)
@@ -266,22 +273,4 @@ func formatReference(ref forecast.TargetReference) string {
 		ref.Point.Latitude, ref.Point.Longitude,
 		ref.ValidFrom.UTC().Format(time.RFC3339), validUntil,
 	)
-}
-
-// connectPostgresRegistry is the production connectFunc: it loads
-// database-only configuration and opens a PostgreSQL pool, never a
-// MeteoSIX credential. On failure it returns a safe error that never
-// contains DATABASE_URL's content.
-func connectPostgresRegistry() (targets.TargetRegistry, func(), error) {
-	cfg, err := config.LoadDatabase()
-	if err != nil {
-		return nil, nil, err
-	}
-
-	pool, err := pgxpool.New(context.Background(), cfg.URL)
-	if err != nil {
-		return nil, nil, errors.New("connect to the forecast database: invalid configuration")
-	}
-
-	return forecastpostgres.NewTargetRegistry(pool), pool.Close, nil
 }

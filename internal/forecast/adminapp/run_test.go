@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/DeJordev/saefora/internal/forecast"
+	"github.com/DeJordev/saefora/internal/forecast/operations"
 	"github.com/DeJordev/saefora/internal/forecast/targets"
 )
 
@@ -55,27 +56,36 @@ func (f *fakeRegistry) Reactivate(ctx context.Context, sourceCapability, sourceR
 
 var _ targets.TargetRegistry = (*fakeRegistry)(nil)
 
-// connectingTo returns a connectFunc that hands dispatch registry and
-// records whether the caller released it via the returned close function.
-func connectingTo(registry targets.TargetRegistry, closed *bool) connectFunc {
-	return func() (targets.TargetRegistry, func(), error) {
+// connectingTo returns connectors that hand dispatch registry and record
+// whether the caller released it via the returned close function.
+func connectingTo(registry targets.TargetRegistry, closed *bool) connectors {
+	return connectors{targets: func() (targets.TargetRegistry, func(), error) {
 		return registry, func() { *closed = true }, nil
+	}}
+}
+
+// failingToConnect returns connectors that fail before any store is reached,
+// simulating missing configuration or a connectivity problem.
+func failingToConnect(err error) connectors {
+	return connectors{
+		targets: func() (targets.TargetRegistry, func(), error) { return nil, nil, err },
+		status:  func() (operations.StatusReader, func(), error) { return nil, nil, err },
 	}
 }
 
-// failingToConnect returns a connectFunc that fails before any registry is
-// reached, simulating missing configuration or a connectivity problem.
-func failingToConnect(err error) connectFunc {
-	return func() (targets.TargetRegistry, func(), error) { return nil, nil, err }
-}
-
-// neverConnect fails the test if dispatch ever calls connect, proving a
-// help or parse-error path stayed database-free.
-func neverConnect(t *testing.T) connectFunc {
+// neverConnect fails the test if dispatch ever connects, proving a help or
+// parse-error path stayed database-free.
+func neverConnect(t *testing.T) connectors {
 	t.Helper()
-	return func() (targets.TargetRegistry, func(), error) {
-		t.Fatal("connect must not be called on this path")
-		return nil, nil, nil
+	return connectors{
+		targets: func() (targets.TargetRegistry, func(), error) {
+			t.Fatal("connect must not be called on this path")
+			return nil, nil, nil
+		},
+		status: func() (operations.StatusReader, func(), error) {
+			t.Fatal("connect must not be called on this path")
+			return nil, nil, nil
+		},
 	}
 }
 
@@ -88,8 +98,9 @@ func TestDispatchPrintsForecastHelpWithoutArguments(t *testing.T) {
 		t.Fatalf("expected status 0, got %d", status)
 	}
 	if !strings.Contains(stdout.String(), "target register") || !strings.Contains(stdout.String(), "target list") ||
-		!strings.Contains(stdout.String(), "target deactivate") || !strings.Contains(stdout.String(), "target reactivate") {
-		t.Fatalf("expected forecast help listing all target commands, got %q", stdout.String())
+		!strings.Contains(stdout.String(), "target deactivate") || !strings.Contains(stdout.String(), "target reactivate") ||
+		!strings.Contains(stdout.String(), "  status") {
+		t.Fatalf("expected forecast help listing every command, got %q", stdout.String())
 	}
 	if stderr.Len() != 0 {
 		t.Fatalf("expected no error output, got %q", stderr.String())
@@ -112,7 +123,7 @@ func TestDispatchPrintsForecastHelpForHelpFlag(t *testing.T) {
 func TestDispatchRejectsUnsupportedForecastCommand(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
-	status := dispatch([]string{"status"}, &stdout, &stderr, neverConnect(t))
+	status := dispatch([]string{"retire"}, &stdout, &stderr, neverConnect(t))
 
 	if status != 2 {
 		t.Fatalf("expected status 2, got %d", status)

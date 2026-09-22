@@ -13,8 +13,18 @@ Commands:
   target list [--state active|all]
   target deactivate --source-capability <s> --source-reference <s>
   target reactivate --source-capability <s> --source-reference <s>
+  status
 
 Run 'admin forecast target <command> --help' for a command's flags.
+`)
+}
+
+func printStatusHelp(w io.Writer) {
+	fmt.Fprint(w, `Usage: admin forecast status
+
+Prints the persisted monitored-ingestion status: observed and promoted runs,
+the last completed and last successful sync with safe counts, any newer sync
+whose outcome was not recorded, and archive gaps. Requires DATABASE_URL.
 `)
 }
 

@@ -30,6 +30,6 @@ func run(args []string, stdout, stderr io.Writer) int {
 func printHelp(writer io.Writer) {
 	fmt.Fprint(writer, "Usage: admin [--help] <command>\n\n"+
 		"Commands:\n"+
-		"  forecast   Forecast-core target administration (see 'admin forecast --help')\n\n"+
+		"  forecast   Forecast-core targets and status (see 'admin forecast --help')\n\n"+
 		"Other admin commands are not yet available.\n")
 }
