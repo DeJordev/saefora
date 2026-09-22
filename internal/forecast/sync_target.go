@@ -14,6 +14,7 @@ func IngestTarget(
 	ctx context.Context,
 	target TargetReference,
 	provider NumericProvider,
+	solarProvider SolarProvider,
 	rawStore RawResponseStore,
 	valueStore ValueStore,
 	clock Clock,
@@ -30,7 +31,7 @@ func IngestTarget(
 	if target.Revision <= 0 {
 		return IngestTargetResult{}, fmt.Errorf("ingest forecast target: target revision must be positive")
 	}
-	if provider == nil || rawStore == nil || valueStore == nil || clock == nil {
+	if provider == nil || solarProvider == nil || rawStore == nil || valueStore == nil || clock == nil {
 		return IngestTargetResult{}, fmt.Errorf("ingest forecast target: dependencies must not be nil")
 	}
 
@@ -90,7 +91,7 @@ func IngestTarget(
 		}
 	}
 
-	return IngestTargetResult{
+	result := IngestTargetResult{
 		TargetRevision: target.Revision,
 		BatchesFetched: 1,
 		RawArtifacts:   1,
@@ -98,7 +99,51 @@ func IngestTarget(
 		SkyConditions:  len(response.SkyConditions),
 		Corrections:    corrections,
 		Absences:       len(response.Absences),
-	}, nil
+	}
+	result.Solar = ingestSolar(ctx, target, solarProvider, valueStore, response)
+	return result, nil
+}
+
+// ingestSolar fetches and stores solar information for the civil dates
+// response's own ValidInstants confirmed, after a successful atmospheric
+// pass. A non-nil outcome.Err never invalidates the atmospheric result it is
+// attached to: the caller always returns (result, nil) regardless of this
+// outcome (SPEC.md "Solar information"; ADR 0033).
+func ingestSolar(ctx context.Context, target TargetReference, solarProvider SolarProvider, valueStore ValueStore, response NumericForecast) SolarIngestOutcome {
+	start, end, ok := solarCoverageRange(response)
+	if !ok {
+		return SolarIngestOutcome{}
+	}
+
+	days, absences, err := solarProvider.FetchSolar(ctx, target.Point, start, end)
+	if err != nil {
+		return SolarIngestOutcome{Err: fmt.Errorf("fetch solar: %w", err)}
+	}
+
+	var outcome SolarIngestOutcome
+	for _, day := range days {
+		if err := ctx.Err(); err != nil {
+			outcome.Err = fmt.Errorf("store solar days: %w", err)
+			return outcome
+		}
+		if err := valueStore.StoreSolarDay(ctx, target.Revision, day); err != nil {
+			outcome.Err = fmt.Errorf("store solar day: %w", err)
+			return outcome
+		}
+		outcome.Days++
+	}
+	for _, absence := range absences {
+		if err := ctx.Err(); err != nil {
+			outcome.Err = fmt.Errorf("store solar absences: %w", err)
+			return outcome
+		}
+		if err := valueStore.StoreSolarAbsence(ctx, target.Revision, absence); err != nil {
+			outcome.Err = fmt.Errorf("store solar absence: %w", err)
+			return outcome
+		}
+		outcome.Absences++
+	}
+	return outcome
 }
 
 // solarCoverageRange derives the inclusive civil-date range to request solar

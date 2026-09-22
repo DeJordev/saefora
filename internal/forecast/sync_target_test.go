@@ -23,6 +23,31 @@ func (p *fakeNumericProvider) FetchNumeric(_ context.Context, point Point) (Nume
 	return p.response, nil
 }
 
+type fakeSolarProvider struct {
+	days      []SolarDay
+	absences  []SolarAbsence
+	err       error
+	calls     int
+	gotPoint  Point
+	gotStart  CivilDate
+	gotEnd    CivilDate
+	afterCall func()
+}
+
+func (p *fakeSolarProvider) FetchSolar(_ context.Context, point Point, startDate, endDate CivilDate) ([]SolarDay, []SolarAbsence, error) {
+	p.calls++
+	p.gotPoint = point
+	p.gotStart = startDate
+	p.gotEnd = endDate
+	if p.afterCall != nil {
+		p.afterCall()
+	}
+	if p.err != nil {
+		return nil, nil, p.err
+	}
+	return p.days, p.absences, nil
+}
+
 type fakeRawResponseStore struct {
 	artifacts  []RawResponseArtifact
 	err        error
@@ -151,7 +176,7 @@ func TestIngestTargetStoresRawAndNormalizedValues(t *testing.T) {
 	retrievedAt := time.Date(2026, 9, 21, 7, 30, 0, 0, time.UTC)
 	target := TargetReference{Revision: 42, Point: requested}
 
-	result, err := IngestTarget(context.Background(), target, provider, rawStore, valueStore, func() time.Time { return retrievedAt })
+	result, err := IngestTarget(context.Background(), target, provider, &fakeSolarProvider{}, rawStore, valueStore, func() time.Time { return retrievedAt })
 	if err != nil {
 		t.Fatalf("ingest target: %v", err)
 	}
@@ -183,7 +208,7 @@ func TestIngestTargetStopsBeforeArchiveWhenRawStoreFails(t *testing.T) {
 	rawStore := &fakeRawResponseStore{err: storeErr}
 	valueStore := &fakeValueStore{}
 
-	_, err := IngestTarget(context.Background(), TargetReference{Revision: 7, Point: Point{Longitude: -8.5, Latitude: 43.2}}, provider, rawStore, valueStore, fixedClock())
+	_, err := IngestTarget(context.Background(), TargetReference{Revision: 7, Point: Point{Longitude: -8.5, Latitude: 43.2}}, provider, &fakeSolarProvider{}, rawStore, valueStore, fixedClock())
 	if !errors.Is(err, storeErr) {
 		t.Fatalf("expected raw store error, got %v", err)
 	}
@@ -196,7 +221,7 @@ func TestIngestTargetStopsAfterNumericStoreFailure(t *testing.T) {
 	storeErr := errors.New("numeric store failed")
 	valueStore := &fakeValueStore{valueErr: storeErr}
 
-	_, err := IngestTarget(context.Background(), TargetReference{Revision: 7, Point: Point{Longitude: -8.5, Latitude: 43.2}}, &fakeNumericProvider{response: validNumericForecast()}, &fakeRawResponseStore{}, valueStore, fixedClock())
+	_, err := IngestTarget(context.Background(), TargetReference{Revision: 7, Point: Point{Longitude: -8.5, Latitude: 43.2}}, &fakeNumericProvider{response: validNumericForecast()}, &fakeSolarProvider{}, &fakeRawResponseStore{}, valueStore, fixedClock())
 	if !errors.Is(err, storeErr) {
 		t.Fatalf("expected numeric store error, got %v", err)
 	}
@@ -220,7 +245,7 @@ func TestIngestTargetStopsAfterSkyConditionStoreFailure(t *testing.T) {
 		Provenance:     Provenance{SourceField: "sky_state", SourceVersion: "meteosix_v5"},
 	}}
 
-	_, err := IngestTarget(context.Background(), TargetReference{Revision: 7, Point: Point{Longitude: -8.5, Latitude: 43.2}}, &fakeNumericProvider{response: response}, &fakeRawResponseStore{}, valueStore, fixedClock())
+	_, err := IngestTarget(context.Background(), TargetReference{Revision: 7, Point: Point{Longitude: -8.5, Latitude: 43.2}}, &fakeNumericProvider{response: response}, &fakeSolarProvider{}, &fakeRawResponseStore{}, valueStore, fixedClock())
 	if !errors.Is(err, storeErr) {
 		t.Fatalf("expected sky condition store error, got %v", err)
 	}
@@ -235,7 +260,7 @@ func TestIngestTargetStopsArchiveAfterRawStoreCancellation(t *testing.T) {
 	valueStore := &fakeValueStore{}
 	rawStore := &fakeRawResponseStore{afterStore: cancel}
 
-	_, err := IngestTarget(ctx, TargetReference{Revision: 7, Point: Point{Longitude: -8.5, Latitude: 43.2}}, &fakeNumericProvider{response: validNumericForecast()}, rawStore, valueStore, fixedClock())
+	_, err := IngestTarget(ctx, TargetReference{Revision: 7, Point: Point{Longitude: -8.5, Latitude: 43.2}}, &fakeNumericProvider{response: validNumericForecast()}, &fakeSolarProvider{}, rawStore, valueStore, fixedClock())
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected cancellation after raw storage, got %v", err)
 	}
@@ -250,7 +275,7 @@ func TestIngestTargetPropagatesCancellationToProvider(t *testing.T) {
 	providerErr := context.Canceled
 	provider := &fakeNumericProvider{err: providerErr}
 
-	_, err := IngestTarget(ctx, TargetReference{Revision: 7, Point: Point{Longitude: -8.5, Latitude: 43.2}}, provider, &fakeRawResponseStore{}, &fakeValueStore{}, fixedClock())
+	_, err := IngestTarget(ctx, TargetReference{Revision: 7, Point: Point{Longitude: -8.5, Latitude: 43.2}}, provider, &fakeSolarProvider{}, &fakeRawResponseStore{}, &fakeValueStore{}, fixedClock())
 	if !errors.Is(err, providerErr) {
 		t.Fatalf("expected cancellation, got %v", err)
 	}
@@ -266,7 +291,7 @@ func TestReconcilePartialStoresEveryAbsenceCause(t *testing.T) {
 	}
 	valueStore := &fakeValueStore{}
 
-	result, err := IngestTarget(context.Background(), TargetReference{Revision: 7, Point: requested}, &fakeNumericProvider{response: response}, &fakeRawResponseStore{}, valueStore, fixedClock())
+	result, err := IngestTarget(context.Background(), TargetReference{Revision: 7, Point: requested}, &fakeNumericProvider{response: response}, &fakeSolarProvider{}, &fakeRawResponseStore{}, valueStore, fixedClock())
 	if err != nil {
 		t.Fatalf("ingest target: %v", err)
 	}
@@ -303,7 +328,7 @@ func TestReconcilePartialAcceptsAWhollyAbsentResponse(t *testing.T) {
 	}
 	valueStore := &fakeValueStore{}
 
-	result, err := IngestTarget(context.Background(), TargetReference{Revision: 7, Point: requested}, &fakeNumericProvider{response: response}, &fakeRawResponseStore{}, valueStore, fixedClock())
+	result, err := IngestTarget(context.Background(), TargetReference{Revision: 7, Point: requested}, &fakeNumericProvider{response: response}, &fakeSolarProvider{}, &fakeRawResponseStore{}, valueStore, fixedClock())
 	if err != nil {
 		t.Fatalf("expected a wholly-absent response to succeed, got %v", err)
 	}
@@ -324,7 +349,7 @@ func TestReconcilePartialRejectsAbsenceWithWrongRequestedPoint(t *testing.T) {
 		ValidInstant:   response.ModelRun.Add(time.Hour),
 	}}
 
-	_, err := IngestTarget(context.Background(), TargetReference{Revision: 7, Point: Point{Longitude: -8.5, Latitude: 43.2}}, &fakeNumericProvider{response: response}, &fakeRawResponseStore{}, &fakeValueStore{}, fixedClock())
+	_, err := IngestTarget(context.Background(), TargetReference{Revision: 7, Point: Point{Longitude: -8.5, Latitude: 43.2}}, &fakeNumericProvider{response: response}, &fakeSolarProvider{}, &fakeRawResponseStore{}, &fakeValueStore{}, fixedClock())
 	if err == nil {
 		t.Fatal("expected an inconsistent absence requested point to be rejected")
 	}
@@ -336,7 +361,7 @@ func TestReconcilePartialStopsAfterAbsenceStoreFailure(t *testing.T) {
 	response.Absences = []NumericAbsence{{Cause: CauseSourceAbsent, SourceField: "wind", RequestedPoint: response.Values[0].RequestedPoint, ValidInstant: response.ModelRun.Add(time.Hour)}}
 	valueStore := &fakeValueStore{absenceErr: storeErr}
 
-	_, err := IngestTarget(context.Background(), TargetReference{Revision: 7, Point: Point{Longitude: -8.5, Latitude: 43.2}}, &fakeNumericProvider{response: response}, &fakeRawResponseStore{}, valueStore, fixedClock())
+	_, err := IngestTarget(context.Background(), TargetReference{Revision: 7, Point: Point{Longitude: -8.5, Latitude: 43.2}}, &fakeNumericProvider{response: response}, &fakeSolarProvider{}, &fakeRawResponseStore{}, valueStore, fixedClock())
 	if !errors.Is(err, storeErr) {
 		t.Fatalf("expected absence store error, got %v", err)
 	}
@@ -348,7 +373,7 @@ func TestReconcilePartialStopsAfterAbsenceStoreFailure(t *testing.T) {
 func TestReconcileCorrectionCountsChangedValue(t *testing.T) {
 	valueStore := &fakeValueStore{correctedValue: true}
 
-	result, err := IngestTarget(context.Background(), TargetReference{Revision: 7, Point: Point{Longitude: -8.5, Latitude: 43.2}}, &fakeNumericProvider{response: validNumericForecast()}, &fakeRawResponseStore{}, valueStore, fixedClock())
+	result, err := IngestTarget(context.Background(), TargetReference{Revision: 7, Point: Point{Longitude: -8.5, Latitude: 43.2}}, &fakeNumericProvider{response: validNumericForecast()}, &fakeSolarProvider{}, &fakeRawResponseStore{}, valueStore, fixedClock())
 	if err != nil {
 		t.Fatalf("ingest target: %v", err)
 	}
@@ -371,7 +396,7 @@ func TestReconcileCorrectionCountsChangedSkyCondition(t *testing.T) {
 		Provenance:     Provenance{SourceField: "sky_state", SourceVersion: "meteosix_v5"},
 	}}
 
-	result, err := IngestTarget(context.Background(), TargetReference{Revision: 7, Point: Point{Longitude: -8.5, Latitude: 43.2}}, &fakeNumericProvider{response: response}, &fakeRawResponseStore{}, valueStore, fixedClock())
+	result, err := IngestTarget(context.Background(), TargetReference{Revision: 7, Point: Point{Longitude: -8.5, Latitude: 43.2}}, &fakeNumericProvider{response: response}, &fakeSolarProvider{}, &fakeRawResponseStore{}, valueStore, fixedClock())
 	if err != nil {
 		t.Fatalf("ingest target: %v", err)
 	}
@@ -383,7 +408,7 @@ func TestReconcileCorrectionCountsChangedSkyCondition(t *testing.T) {
 func TestReconcileCorrectionCountsZeroForNewAndUnchangedValues(t *testing.T) {
 	valueStore := &fakeValueStore{}
 
-	result, err := IngestTarget(context.Background(), TargetReference{Revision: 7, Point: Point{Longitude: -8.5, Latitude: 43.2}}, &fakeNumericProvider{response: validNumericForecast()}, &fakeRawResponseStore{}, valueStore, fixedClock())
+	result, err := IngestTarget(context.Background(), TargetReference{Revision: 7, Point: Point{Longitude: -8.5, Latitude: 43.2}}, &fakeNumericProvider{response: validNumericForecast()}, &fakeSolarProvider{}, &fakeRawResponseStore{}, valueStore, fixedClock())
 	if err != nil {
 		t.Fatalf("ingest target: %v", err)
 	}
@@ -449,6 +474,113 @@ func TestSolarCoverageRangeDerivesMinMaxDate(t *testing.T) {
 				t.Fatalf("expected range [%+v, %+v], got [%+v, %+v]", tc.wantStart, tc.wantEnd, start, end)
 			}
 		})
+	}
+}
+
+func TestIngestTargetRequestsSolarForConfirmedCoverage(t *testing.T) {
+	requested := Point{Longitude: -8.5, Latitude: 43.2}
+	response := validNumericForecast()
+	wantStart, wantEnd, ok := solarCoverageRange(response)
+	if !ok {
+		t.Fatal("expected the fixture response to confirm a coverage range")
+	}
+	day := SolarDay{Point: requested, Date: wantStart, Provenance: Provenance{SourceField: "solar", SourceVersion: "v1"}}
+	absence := SolarAbsence{Cause: CauseSourceAbsent, Point: requested, Date: wantEnd}
+	solarProvider := &fakeSolarProvider{days: []SolarDay{day}, absences: []SolarAbsence{absence}}
+	valueStore := &fakeValueStore{}
+
+	result, err := IngestTarget(context.Background(), TargetReference{Revision: 7, Point: requested}, &fakeNumericProvider{response: response}, solarProvider, &fakeRawResponseStore{}, valueStore, fixedClock())
+	if err != nil {
+		t.Fatalf("ingest target: %v", err)
+	}
+	if solarProvider.calls != 1 || solarProvider.gotPoint != requested || solarProvider.gotStart != wantStart || solarProvider.gotEnd != wantEnd {
+		t.Fatalf("expected one FetchSolar call for %v [%+v, %+v], got %d calls for %v [%+v, %+v]",
+			requested, wantStart, wantEnd, solarProvider.calls, solarProvider.gotPoint, solarProvider.gotStart, solarProvider.gotEnd)
+	}
+	if len(valueStore.solarDays) != 1 || len(valueStore.solarAbsences) != 1 {
+		t.Fatalf("expected the returned day/absence to be stored, got %d/%d", len(valueStore.solarDays), len(valueStore.solarAbsences))
+	}
+	if result.Solar != (SolarIngestOutcome{Days: 1, Absences: 1}) {
+		t.Fatalf("unexpected solar outcome: %+v", result.Solar)
+	}
+}
+
+func TestIngestTargetSkipsSolarWhenNoDateConfirmed(t *testing.T) {
+	requested := Point{Longitude: -8.5, Latitude: 43.2}
+	response := NumericForecast{
+		Model:       "WRF",
+		Grid:        "1km",
+		RawResponse: []byte(`{"type":"FeatureCollection"}`),
+		Absences:    []NumericAbsence{{Cause: CauseTargetError, RequestedPoint: requested, Detail: "TARGET_ERROR"}},
+	}
+	solarProvider := &fakeSolarProvider{}
+
+	result, err := IngestTarget(context.Background(), TargetReference{Revision: 7, Point: requested}, &fakeNumericProvider{response: response}, solarProvider, &fakeRawResponseStore{}, &fakeValueStore{}, fixedClock())
+	if err != nil {
+		t.Fatalf("ingest target: %v", err)
+	}
+	if solarProvider.calls != 0 {
+		t.Fatalf("expected no FetchSolar call for a wholly-unconfirmed response, got %d", solarProvider.calls)
+	}
+	if result.Solar != (SolarIngestOutcome{}) {
+		t.Fatalf("expected a zero-value solar outcome, got %+v", result.Solar)
+	}
+}
+
+func TestIngestTargetKeepsAtmosphericResultOnSolarFetchFailure(t *testing.T) {
+	solarErr := errors.New("solar fetch failed")
+	solarProvider := &fakeSolarProvider{err: solarErr}
+	valueStore := &fakeValueStore{}
+
+	result, err := IngestTarget(context.Background(), TargetReference{Revision: 7, Point: Point{Longitude: -8.5, Latitude: 43.2}}, &fakeNumericProvider{response: validNumericForecast()}, solarProvider, &fakeRawResponseStore{}, valueStore, fixedClock())
+	if err != nil {
+		t.Fatalf("expected the atmospheric pass to still succeed, got %v", err)
+	}
+	if result.NumericValues != 1 {
+		t.Fatalf("expected the atmospheric result to be unaffected, got %+v", result)
+	}
+	if !errors.Is(result.Solar.Err, solarErr) {
+		t.Fatalf("expected the solar fetch failure to be recorded explicitly, got %+v", result.Solar)
+	}
+}
+
+func TestIngestTargetKeepsAtmosphericResultOnSolarStoreFailure(t *testing.T) {
+	requested := Point{Longitude: -8.5, Latitude: 43.2}
+	response := validNumericForecast()
+	start, _, _ := solarCoverageRange(response)
+	storeErr := errors.New("solar store failed")
+	solarProvider := &fakeSolarProvider{days: []SolarDay{{Point: requested, Date: start}}}
+	valueStore := &fakeValueStore{solarDayErr: storeErr}
+
+	result, err := IngestTarget(context.Background(), TargetReference{Revision: 7, Point: requested}, &fakeNumericProvider{response: response}, solarProvider, &fakeRawResponseStore{}, valueStore, fixedClock())
+	if err != nil {
+		t.Fatalf("expected the atmospheric pass to still succeed, got %v", err)
+	}
+	if result.NumericValues != 1 {
+		t.Fatalf("expected the atmospheric result to be unaffected, got %+v", result)
+	}
+	if !errors.Is(result.Solar.Err, storeErr) {
+		t.Fatalf("expected the solar store failure to be recorded explicitly, got %+v", result.Solar)
+	}
+}
+
+func TestIngestTargetStopsSolarStorageAfterCancellation(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	requested := Point{Longitude: -8.5, Latitude: 43.2}
+	response := validNumericForecast()
+	start, _, _ := solarCoverageRange(response)
+	solarProvider := &fakeSolarProvider{
+		days:      []SolarDay{{Point: requested, Date: start}},
+		afterCall: cancel,
+	}
+	valueStore := &fakeValueStore{}
+
+	_, err := IngestTarget(ctx, TargetReference{Revision: 7, Point: requested}, &fakeNumericProvider{response: response}, solarProvider, &fakeRawResponseStore{}, valueStore, fixedClock())
+	if err != nil {
+		t.Fatalf("expected the atmospheric pass to still succeed, got %v", err)
+	}
+	if len(valueStore.solarDays) != 0 {
+		t.Fatalf("expected no solar day store call after cancellation, got %+v", valueStore.solarDays)
 	}
 }
 

@@ -21,6 +21,16 @@ import (
 	"github.com/DeJordev/saefora/internal/forecast/postgres/generated"
 )
 
+// solarInfoPath is the MeteoSIX solar endpoint path, used by the
+// fixture-backed servers in this file to distinguish a solar request from a
+// numeric one so each can respond appropriately.
+const solarInfoPath = "/apiv5/getSolarInfo"
+
+// emptySolarResponse is a structurally valid MeteoSIX solar response with no
+// day data, used where a test only needs the atmospheric path exercised and
+// the resulting solar reconciliation to be a harmless no-op.
+const emptySolarResponse = `{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"days":[]}}]}`
+
 func TestForecastIngestOneTarget(t *testing.T) {
 	fixture, err := os.ReadFile("../../internal/forecast/meteosix/testdata/numeric-valid.json")
 	if err != nil {
@@ -29,6 +39,11 @@ func TestForecastIngestOneTarget(t *testing.T) {
 
 	var requests atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		writer.Header().Set("Content-Type", "application/json")
+		if request.URL.Path == solarInfoPath {
+			_, _ = writer.Write([]byte(emptySolarResponse))
+			return
+		}
 		requests.Add(1)
 		query := request.URL.Query()
 		if got := query.Get("variables"); got != strings.Join([]string{
@@ -43,7 +58,6 @@ func TestForecastIngestOneTarget(t *testing.T) {
 		}, ",") {
 			t.Errorf("expected all monitored variables, got %q", got)
 		}
-		writer.Header().Set("Content-Type", "application/json")
 		_, _ = writer.Write(fixture)
 	}))
 	defer server.Close()
@@ -85,18 +99,20 @@ func TestForecastIngestOneTarget(t *testing.T) {
 		cleanupCtx := context.Background()
 		_, _ = pool.Exec(cleanupCtx, `DELETE FROM forecast_values WHERE target_revision_id = $1`, int64(target.Revision))
 		_, _ = pool.Exec(cleanupCtx, `DELETE FROM forecast_sky_conditions WHERE target_revision_id = $1`, int64(target.Revision))
+		_, _ = pool.Exec(cleanupCtx, `DELETE FROM forecast_solar_days WHERE target_revision_id = $1`, int64(target.Revision))
 		_, _ = pool.Exec(cleanupCtx, `DELETE FROM forecast_raw_responses WHERE model_run = $1 AND retrieved_at = $2`, modelRun, retrievedAt)
 		_, _ = pool.Exec(cleanupCtx, `DELETE FROM forecast_target_references WHERE source_capability = $1 AND source_reference = $2`, "forecast-ingestion-test", reference)
 		_, _ = pool.Exec(cleanupCtx, `DELETE FROM forecast_target_revisions WHERE id = $1`, int64(target.Revision))
 	})
 
 	provider := meteosix.NewNumericProvider(client)
+	solarProvider := meteosix.NewSolarProvider(client)
 	clock := func() time.Time { return retrievedAt }
-	first, err := forecast.IngestTarget(ctx, target, provider, rawStore, valueStore, clock)
+	first, err := forecast.IngestTarget(ctx, target, provider, solarProvider, rawStore, valueStore, clock)
 	if err != nil {
 		t.Fatalf("first ingestion: %v", err)
 	}
-	second, err := forecast.IngestTarget(ctx, target, provider, rawStore, valueStore, clock)
+	second, err := forecast.IngestTarget(ctx, target, provider, solarProvider, rawStore, valueStore, clock)
 	if err != nil {
 		t.Fatalf("replayed ingestion: %v", err)
 	}
@@ -177,8 +193,12 @@ func TestForecastIngestPartialPersistsAbsences(t *testing.T) {
 		t.Fatalf("read mixed numeric fixture: %v", err)
 	}
 
-	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		writer.Header().Set("Content-Type", "application/json")
+		if request.URL.Path == solarInfoPath {
+			_, _ = writer.Write([]byte(emptySolarResponse))
+			return
+		}
 		_, _ = writer.Write(fixture)
 	}))
 	defer server.Close()
@@ -194,6 +214,7 @@ func TestForecastIngestPartialPersistsAbsences(t *testing.T) {
 
 	registry, rawStore, valueStore, queries := forecastAdapters(pool)
 	provider := meteosix.NewNumericProvider(client)
+	solarProvider := meteosix.NewSolarProvider(client)
 	retrievedAt := time.Date(2040, 9, 20, 9, 0, 0, 0, time.UTC)
 	clock := func() time.Time { return retrievedAt }
 
@@ -207,6 +228,7 @@ func TestForecastIngestPartialPersistsAbsences(t *testing.T) {
 			_, _ = pool.Exec(cleanupCtx, `DELETE FROM forecast_values WHERE target_revision_id = $1`, int64(target.Revision))
 			_, _ = pool.Exec(cleanupCtx, `DELETE FROM forecast_sky_conditions WHERE target_revision_id = $1`, int64(target.Revision))
 			_, _ = pool.Exec(cleanupCtx, `DELETE FROM forecast_value_absences WHERE target_revision_id = $1`, int64(target.Revision))
+			_, _ = pool.Exec(cleanupCtx, `DELETE FROM forecast_solar_days WHERE target_revision_id = $1`, int64(target.Revision))
 			_, _ = pool.Exec(cleanupCtx, `DELETE FROM forecast_target_references WHERE source_capability = $1 AND source_reference = $2`, "forecast-ingestion-test", reference)
 			_, _ = pool.Exec(cleanupCtx, `DELETE FROM forecast_target_revisions WHERE id = $1`, int64(target.Revision))
 		})
@@ -219,7 +241,7 @@ func TestForecastIngestPartialPersistsAbsences(t *testing.T) {
 		_, _ = pool.Exec(context.Background(), `DELETE FROM forecast_raw_responses WHERE retrieved_at = $1`, retrievedAt)
 	})
 
-	firstResult, err := forecast.IngestTarget(ctx, firstTarget, provider, rawStore, valueStore, clock)
+	firstResult, err := forecast.IngestTarget(ctx, firstTarget, provider, solarProvider, rawStore, valueStore, clock)
 	if err != nil {
 		t.Fatalf("ingest first target: %v", err)
 	}
@@ -230,7 +252,7 @@ func TestForecastIngestPartialPersistsAbsences(t *testing.T) {
 		t.Fatalf("expected the valid sibling values to still be stored, got 0")
 	}
 
-	if _, err := forecast.IngestTarget(ctx, secondTarget, provider, rawStore, valueStore, clock); err != nil {
+	if _, err := forecast.IngestTarget(ctx, secondTarget, provider, solarProvider, rawStore, valueStore, clock); err != nil {
 		t.Fatalf("ingest second target: %v", err)
 	}
 
@@ -294,6 +316,10 @@ func TestForecastIngestCorrectionCountsChangedValue(t *testing.T) {
 	var requests atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		writer.Header().Set("Content-Type", "application/json")
+		if request.URL.Path == solarInfoPath {
+			_, _ = writer.Write([]byte(emptySolarResponse))
+			return
+		}
 		if requests.Add(1) == 1 {
 			_, _ = writer.Write(original)
 			return
@@ -327,15 +353,17 @@ func TestForecastIngestCorrectionCountsChangedValue(t *testing.T) {
 		cleanupCtx := context.Background()
 		_, _ = pool.Exec(cleanupCtx, `DELETE FROM forecast_values WHERE target_revision_id = $1`, int64(target.Revision))
 		_, _ = pool.Exec(cleanupCtx, `DELETE FROM forecast_sky_conditions WHERE target_revision_id = $1`, int64(target.Revision))
+		_, _ = pool.Exec(cleanupCtx, `DELETE FROM forecast_solar_days WHERE target_revision_id = $1`, int64(target.Revision))
 		_, _ = pool.Exec(cleanupCtx, `DELETE FROM forecast_raw_responses WHERE model_run = $1 AND retrieved_at = $2`, modelRun, retrievedAt)
 		_, _ = pool.Exec(cleanupCtx, `DELETE FROM forecast_target_references WHERE source_capability = $1 AND source_reference = $2`, "forecast-ingestion-test", reference)
 		_, _ = pool.Exec(cleanupCtx, `DELETE FROM forecast_target_revisions WHERE id = $1`, int64(target.Revision))
 	})
 
 	provider := meteosix.NewNumericProvider(client)
+	solarProvider := meteosix.NewSolarProvider(client)
 	clock := func() time.Time { return retrievedAt }
 
-	first, err := forecast.IngestTarget(ctx, target, provider, rawStore, valueStore, clock)
+	first, err := forecast.IngestTarget(ctx, target, provider, solarProvider, rawStore, valueStore, clock)
 	if err != nil {
 		t.Fatalf("first ingestion: %v", err)
 	}
@@ -343,7 +371,7 @@ func TestForecastIngestCorrectionCountsChangedValue(t *testing.T) {
 		t.Fatalf("expected 0 corrections on the first-ever ingestion, got %d", first.Corrections)
 	}
 
-	second, err := forecast.IngestTarget(ctx, target, provider, rawStore, valueStore, clock)
+	second, err := forecast.IngestTarget(ctx, target, provider, solarProvider, rawStore, valueStore, clock)
 	if err != nil {
 		t.Fatalf("second (changed) ingestion: %v", err)
 	}
@@ -368,11 +396,82 @@ func TestForecastIngestCorrectionCountsChangedValue(t *testing.T) {
 		t.Fatalf("expected the corrected temperature row to exist")
 	}
 
-	third, err := forecast.IngestTarget(ctx, target, provider, rawStore, valueStore, clock)
+	third, err := forecast.IngestTarget(ctx, target, provider, solarProvider, rawStore, valueStore, clock)
 	if err != nil {
 		t.Fatalf("third (identical replay) ingestion: %v", err)
 	}
 	if third.Corrections != 0 {
 		t.Fatalf("expected 0 corrections for an identical replay of the corrected response, got %d", third.Corrections)
+	}
+}
+
+// TestForecastIngestKeepsAtmosphericResultOnSolarFailure proves FC-17's
+// "solar retrieval failure remains explicit without erasing the valid
+// atmospheric run" acceptance criterion end to end: the numeric/sky-condition
+// archive is written and readable even though the solar request itself
+// fails, and the failure surfaces on IngestTargetResult.Solar.Err rather
+// than as IngestTarget's own returned error.
+func TestForecastIngestKeepsAtmosphericResultOnSolarFailure(t *testing.T) {
+	fixture, err := os.ReadFile("../../internal/forecast/meteosix/testdata/numeric-valid.json")
+	if err != nil {
+		t.Fatalf("read numeric fixture: %v", err)
+	}
+
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path == solarInfoPath {
+			writer.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		writer.Header().Set("Content-Type", "application/json")
+		_, _ = writer.Write(fixture)
+	}))
+	defer server.Close()
+	client := newFixtureMeteosixClient(t, server)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	pool, err := pgxpool.New(ctx, os.Getenv("DATABASE_URL"))
+	if err != nil {
+		t.Fatalf("configure database pool: %v", err)
+	}
+	t.Cleanup(pool.Close)
+
+	registry, rawStore, valueStore, queries := forecastAdapters(pool)
+	point := forecast.Point{Longitude: -8.65, Latitude: 43.35}
+	reference := "ingest-solar-failure"
+	target, err := registry.Register(ctx, "forecast-ingestion-test", reference, point)
+	if err != nil {
+		t.Fatalf("register target: %v", err)
+	}
+	t.Cleanup(func() {
+		cleanupCtx := context.Background()
+		_, _ = pool.Exec(cleanupCtx, `DELETE FROM forecast_values WHERE target_revision_id = $1`, int64(target.Revision))
+		_, _ = pool.Exec(cleanupCtx, `DELETE FROM forecast_sky_conditions WHERE target_revision_id = $1`, int64(target.Revision))
+		_, _ = pool.Exec(cleanupCtx, `DELETE FROM forecast_raw_responses WHERE model_run = $1`, time.Date(2026, 9, 20, 0, 0, 0, 0, time.UTC))
+		_, _ = pool.Exec(cleanupCtx, `DELETE FROM forecast_target_references WHERE source_capability = $1 AND source_reference = $2`, "forecast-ingestion-test", reference)
+		_, _ = pool.Exec(cleanupCtx, `DELETE FROM forecast_target_revisions WHERE id = $1`, int64(target.Revision))
+	})
+
+	provider := meteosix.NewNumericProvider(client)
+	solarProvider := meteosix.NewSolarProvider(client)
+	clock := func() time.Time { return time.Date(2040, 9, 20, 10, 0, 0, 0, time.UTC) }
+
+	result, err := forecast.IngestTarget(ctx, target, provider, solarProvider, rawStore, valueStore, clock)
+	if err != nil {
+		t.Fatalf("expected the atmospheric pass to still succeed despite the solar failure, got %v", err)
+	}
+	if result.NumericValues != 9 || result.SkyConditions != 1 {
+		t.Fatalf("expected the full atmospheric result, got %+v", result)
+	}
+	if result.Solar.Err == nil {
+		t.Fatal("expected the solar failure to be recorded on the result")
+	}
+
+	values, err := queries.ListForecastValuesForTargetRevision(ctx, int64(target.Revision))
+	if err != nil {
+		t.Fatalf("list normalized values: %v", err)
+	}
+	if len(values) != 9 {
+		t.Fatalf("expected the 9 atmospheric values to be persisted despite the solar failure, got %d", len(values))
 	}
 }
