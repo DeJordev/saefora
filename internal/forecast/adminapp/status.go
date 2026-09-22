@@ -84,11 +84,12 @@ func formatCompletedJob(job *operations.CompletedSyncJob) string {
 		failure = string(*summary.FailureCategory)
 	}
 	return fmt.Sprintf(
-		"job=%d outcome=%s failure=%s run=%s started_at=%s finished_at=%s targets=%d succeeded=%d failed=%d values=%d absences=%d rejected=%d corrections=%d gaps=%d",
+		"job=%d outcome=%s failure=%s run=%s started_at=%s finished_at=%s targets=%d succeeded=%d failed=%d values=%d absences=%d rejected=%d corrections=%d gaps=%d retries=%d",
 		job.ID, summary.Outcome, failure, formatRunID(summary.RunID),
 		formatInstant(summary.StartedAt), formatInstant(summary.FinishedAt),
 		summary.Targets, summary.Succeeded, summary.Failed, summary.Values,
 		summary.Absences, summary.Rejected, summary.Corrections, summary.Gaps,
+		summary.Retries,
 	)
 }
 

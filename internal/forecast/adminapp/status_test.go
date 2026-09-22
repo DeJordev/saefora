@@ -117,12 +117,12 @@ func TestForecastStatusPrintsRunsJobsUnfinishedAndGaps(t *testing.T) {
 		},
 		LastCompleted: &operations.CompletedSyncJob{ID: 18, Summary: operations.SyncJobSummary{
 			StartedAt: base.Add(time.Hour), FinishedAt: base.Add(time.Hour + time.Minute),
-			Outcome: operations.SyncOutcomeFailed, FailureCategory: &provider,
+			Outcome: operations.SyncOutcomeFailed, FailureCategory: &provider, Retries: 6,
 		}},
 		LastSuccessful: &operations.CompletedSyncJob{ID: 17, Summary: operations.SyncJobSummary{
 			RunID: &observed, StartedAt: base, FinishedAt: base.Add(2 * time.Minute),
 			Outcome: operations.SyncOutcomePartial, Targets: 20, Succeeded: 19, Failed: 1,
-			Values: 900, Absences: 3, Rejected: 2, Corrections: 4, Gaps: 1,
+			Values: 900, Absences: 3, Rejected: 2, Corrections: 4, Gaps: 1, Retries: 2,
 		}},
 		Unfinished: &operations.UnfinishedSyncJob{ID: 19, StartedAt: base.Add(2 * time.Hour), RunID: &observed},
 		GapCount:   3,
@@ -135,9 +135,9 @@ func TestForecastStatusPrintsRunsJobsUnfinishedAndGaps(t *testing.T) {
 	want := "run: WRF/1km observed=42 (2026-09-21T22:00:00Z) promoted=41 (2026-09-21T10:00:00Z)\n" +
 		"run: WRF/4km observed=7 (2026-09-21T22:00:00Z) promoted=-\n" +
 		"last_completed: job=18 outcome=failed failure=provider run=- started_at=2026-09-21T23:00:00Z finished_at=2026-09-21T23:01:00Z" +
-		" targets=0 succeeded=0 failed=0 values=0 absences=0 rejected=0 corrections=0 gaps=0\n" +
+		" targets=0 succeeded=0 failed=0 values=0 absences=0 rejected=0 corrections=0 gaps=0 retries=6\n" +
 		"last_successful: job=17 outcome=partial failure=- run=42 started_at=2026-09-21T22:00:00Z finished_at=2026-09-21T22:02:00Z" +
-		" targets=20 succeeded=19 failed=1 values=900 absences=3 rejected=2 corrections=4 gaps=1\n" +
+		" targets=20 succeeded=19 failed=1 values=900 absences=3 rejected=2 corrections=4 gaps=1 retries=2\n" +
 		"unfinished: job=19 started_at=2026-09-22T00:00:00Z run=42 outcome not recorded (still running or interrupted)\n" +
 		"archive_gaps: total=3 latest=WRF/1km 2026-09-20T22:00:00Z..2026-09-21T10:00:00Z\n"
 	if status != 0 || stderr != "" || stdout != want {

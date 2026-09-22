@@ -20,7 +20,7 @@ import (
 
 // TestForecastWorkerSyncPersistsRetriesMatchingLog proves FC-22.1 end to end:
 // a numeric request retried once after a 503 is counted by the real client,
-// logged by the worker and persisted on the same job.
+// logged by the worker, persisted on the same job and shown by admin status.
 func TestForecastWorkerSyncPersistsRetriesMatchingLog(t *testing.T) {
 	pool := syncPool(t)
 	registerSyncTarget(t, pool, "worker-retry", forecast.Point{Longitude: -8.71, Latitude: 43.41})
@@ -34,6 +34,11 @@ func TestForecastWorkerSyncPersistsRetriesMatchingLog(t *testing.T) {
 		t.Fatalf("expected a complete job logging one retry, got %q", output)
 	}
 	assertPersistedRetries(t, pool, latestJobID, "complete", 1)
+
+	stdout, stderr, status := runForecastAdmin("status")
+	if status != 0 || stderr != "" || !strings.Contains(stdout, " gaps=0 retries=1\nlast_successful:") {
+		t.Fatalf("expected the completed job line to end with retries=1, status=%d stderr=%q stdout:\n%s", status, stderr, stdout)
+	}
 }
 
 // TestForecastWorkerSyncKeepsRetriesOfFailedJob proves that a provider outage
