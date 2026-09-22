@@ -49,11 +49,28 @@ func (q *Queries) AdvanceObservedForecastRun(ctx context.Context, arg AdvanceObs
 }
 
 const beginForecastSyncPass = `-- name: BeginForecastSyncPass :one
-INSERT INTO forecast_sync_passes (run_id) VALUES ($1) RETURNING id
+WITH pass AS (
+	INSERT INTO forecast_sync_passes (run_id)
+	VALUES ($1)
+	RETURNING id
+), snapshot AS (
+	INSERT INTO forecast_sync_pass_targets (pass_id, target_revision_id)
+	SELECT pass.id, revision.id
+	FROM pass
+	CROSS JOIN unnest($2::bigint[]) AS revision(id)
+)
+SELECT id FROM pass
 `
 
-func (q *Queries) BeginForecastSyncPass(ctx context.Context, runID int64) (int64, error) {
-	row := q.db.QueryRow(ctx, beginForecastSyncPass, runID)
+type BeginForecastSyncPassParams struct {
+	RunID             int64
+	TargetRevisionIds []int64
+}
+
+// Creates the pass and its complete target snapshot as one statement, so a
+// failed target insert cannot leave a partially-created pass behind.
+func (q *Queries) BeginForecastSyncPass(ctx context.Context, arg BeginForecastSyncPassParams) (int64, error) {
+	row := q.db.QueryRow(ctx, beginForecastSyncPass, arg.RunID, arg.TargetRevisionIds)
 	var id int64
 	err := row.Scan(&id)
 	return id, err
@@ -170,21 +187,6 @@ func (q *Queries) RecordForecastSyncPassAttempt(ctx context.Context, arg RecordF
 		return 0, err
 	}
 	return result.RowsAffected(), nil
-}
-
-const snapshotForecastSyncPassTarget = `-- name: SnapshotForecastSyncPassTarget :exec
-INSERT INTO forecast_sync_pass_targets (pass_id, target_revision_id)
-VALUES ($1, $2)
-`
-
-type SnapshotForecastSyncPassTargetParams struct {
-	PassID           int64
-	TargetRevisionID int64
-}
-
-func (q *Queries) SnapshotForecastSyncPassTarget(ctx context.Context, arg SnapshotForecastSyncPassTargetParams) error {
-	_, err := q.db.Exec(ctx, snapshotForecastSyncPassTarget, arg.PassID, arg.TargetRevisionID)
-	return err
 }
 
 const upsertForecastRun = `-- name: UpsertForecastRun :one

@@ -42,11 +42,19 @@ SELECT current_run_id FROM forecast_observed_runs WHERE model = $1 AND grid = $2
 SELECT current_run_id FROM forecast_promoted_runs WHERE model = $1 AND grid = $2;
 
 -- name: BeginForecastSyncPass :one
-INSERT INTO forecast_sync_passes (run_id) VALUES ($1) RETURNING id;
-
--- name: SnapshotForecastSyncPassTarget :exec
-INSERT INTO forecast_sync_pass_targets (pass_id, target_revision_id)
-VALUES ($1, $2);
+-- Creates the pass and its complete target snapshot as one statement, so a
+-- failed target insert cannot leave a partially-created pass behind.
+WITH pass AS (
+	INSERT INTO forecast_sync_passes (run_id)
+	VALUES (sqlc.arg(run_id))
+	RETURNING id
+), snapshot AS (
+	INSERT INTO forecast_sync_pass_targets (pass_id, target_revision_id)
+	SELECT pass.id, revision.id
+	FROM pass
+	CROSS JOIN unnest(sqlc.arg(target_revision_ids)::bigint[]) AS revision(id)
+)
+SELECT id FROM pass;
 
 -- name: RecordForecastSyncPassAttempt :execrows
 -- Rows affected is 0 when target_revision_id is not part of the pass's own

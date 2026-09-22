@@ -56,24 +56,22 @@ func (s *RunStore) BeginPass(ctx context.Context, model, grid string, modelRun t
 			return 0, 0, err
 		}
 	}
+	revisionIDs := make([]int64, len(activeRevisions))
+	for i, revision := range activeRevisions {
+		revisionIDs[i] = int64(revision)
+	}
 
 	runID, err := s.upsertRun(ctx, model, grid, modelRun)
 	if err != nil {
 		return 0, 0, err
 	}
 
-	passID, err := s.queries.BeginForecastSyncPass(ctx, int64(runID))
+	passID, err := s.queries.BeginForecastSyncPass(ctx, generated.BeginForecastSyncPassParams{
+		RunID:             int64(runID),
+		TargetRevisionIds: revisionIDs,
+	})
 	if err != nil {
 		return 0, 0, fmt.Errorf("begin forecast sync pass: %w", err)
-	}
-
-	for _, revision := range activeRevisions {
-		if err := s.queries.SnapshotForecastSyncPassTarget(ctx, generated.SnapshotForecastSyncPassTargetParams{
-			PassID:           passID,
-			TargetRevisionID: int64(revision),
-		}); err != nil {
-			return 0, 0, fmt.Errorf("snapshot forecast sync pass target: %w", err)
-		}
 	}
 
 	return forecast.PassID(passID), runID, nil

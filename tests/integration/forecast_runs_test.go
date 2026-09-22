@@ -147,7 +147,7 @@ func TestForecastSyncPassSnapshotsGivenRevisionsDurably(t *testing.T) {
 	}
 
 	// A fresh pool/store proves the snapshot is durable, not held in memory.
-	reopened, _, _, reopenedPool := runStores(t)
+	reopened, _, _, _ := runStores(t)
 	promoted, err := reopened.PromotePass(context.Background(), pass)
 	if err != nil {
 		t.Fatalf("promote pass before any attempt: %v", err)
@@ -155,7 +155,52 @@ func TestForecastSyncPassSnapshotsGivenRevisionsDurably(t *testing.T) {
 	if promoted {
 		t.Fatal("expected promotion to refuse a pass with pending attempts")
 	}
-	_ = reopenedPool
+}
+
+func TestForecastBeginPassRollsBackPartialSnapshot(t *testing.T) {
+	store, registry, _, pool := runStores(t)
+	model, grid := runModel(t), "1km"
+	ctx := context.Background()
+	modelRun := time.Date(2026, 9, 22, 6, 0, 0, 0, time.UTC)
+
+	revision := archiveTargetRevision(t, registry, pool, "pass-rollback", forecast.Point{Latitude: 43.25, Longitude: -8.25})
+	cleanupRunState(t, pool, model)
+
+	var missingRevision int64
+	if err := pool.QueryRow(ctx, `
+		SELECT COALESCE(MAX(id), 0) + 1 FROM forecast_target_revisions
+	`).Scan(&missingRevision); err != nil {
+		t.Fatalf("find missing target revision: %v", err)
+	}
+
+	if _, _, err := store.BeginPass(ctx, model, grid, modelRun, []forecast.TargetRevisionID{
+		revision,
+		forecast.TargetRevisionID(missingRevision),
+	}); err == nil {
+		t.Fatal("expected snapshot of a missing target revision to fail")
+	}
+
+	var passCount, snapshotCount int
+	if err := pool.QueryRow(ctx, `
+		SELECT count(*)
+		FROM forecast_sync_passes sp
+		JOIN forecast_runs r ON r.id = sp.run_id
+		WHERE r.model = $1
+	`, model).Scan(&passCount); err != nil {
+		t.Fatalf("count failed passes: %v", err)
+	}
+	if err := pool.QueryRow(ctx, `
+		SELECT count(*)
+		FROM forecast_sync_pass_targets pt
+		JOIN forecast_sync_passes sp ON sp.id = pt.pass_id
+		JOIN forecast_runs r ON r.id = sp.run_id
+		WHERE r.model = $1
+	`, model).Scan(&snapshotCount); err != nil {
+		t.Fatalf("count partial snapshots: %v", err)
+	}
+	if passCount != 0 || snapshotCount != 0 {
+		t.Fatalf("expected failed pass to roll back, got %d passes and %d snapshots", passCount, snapshotCount)
+	}
 }
 
 func TestForecastPromotionRequiresEveryAttempt(t *testing.T) {
@@ -168,7 +213,7 @@ func TestForecastPromotionRequiresEveryAttempt(t *testing.T) {
 	revB := archiveTargetRevision(t, registry, pool, "promotion-requires-b", forecast.Point{Latitude: 43.31, Longitude: -8.31})
 	cleanupRunState(t, pool, model) // must run before archiveTargetRevision's own cleanup; see comment above.
 
-	pass, runID, err := store.BeginPass(ctx, model, grid, modelRun, []forecast.TargetRevisionID{revA, revB})
+	pass, _, err := store.BeginPass(ctx, model, grid, modelRun, []forecast.TargetRevisionID{revA, revB})
 	if err != nil {
 		t.Fatalf("begin pass: %v", err)
 	}
@@ -196,8 +241,6 @@ func TestForecastPromotionRequiresEveryAttempt(t *testing.T) {
 	if !promoted {
 		t.Fatal("expected promotion once every snapshot revision has a terminal attempt")
 	}
-
-	_ = runID
 }
 
 func TestForecastPromotionIsMonotonic(t *testing.T) {
