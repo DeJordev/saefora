@@ -93,6 +93,9 @@ func IngestTarget(
 
 	result := IngestTargetResult{
 		TargetRevision: target.Revision,
+		Model:          response.Model,
+		Grid:           response.Grid,
+		ModelRun:       response.ModelRun,
 		BatchesFetched: 1,
 		RawArtifacts:   1,
 		NumericValues:  len(response.Values),

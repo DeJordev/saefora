@@ -40,6 +40,17 @@ type Clock func() time.Time
 // execution. Counts describe the execution, not database rows affected.
 type IngestTargetResult struct {
 	TargetRevision TargetRevisionID
+	// Model, Grid and ModelRun are the run identity this execution's
+	// response confirmed (FC-19's coordinator uses them to open a sync
+	// pass). ModelRun is the zero time.Time under the same condition
+	// NumericForecast.ModelRun already documents: no value or sky
+	// condition confirmed one (e.g. a whole-point target_error). Model and
+	// Grid are never blank even then, since the request itself always
+	// selects a fixed model/grid pair regardless of what the response
+	// confirmed.
+	Model          string
+	Grid           string
+	ModelRun       time.Time
 	BatchesFetched int
 	RawArtifacts   int
 	NumericValues  int

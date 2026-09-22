@@ -197,7 +197,7 @@ func TestIngestTargetStoresRawAndNormalizedValues(t *testing.T) {
 	if len(valueStore.sky) != 1 || valueStore.sky[0].RequestedPoint != requested || valueStore.sky[0].EffectivePoint != effective {
 		t.Fatalf("sky provenance not preserved: %+v", valueStore.sky)
 	}
-	if result != (IngestTargetResult{TargetRevision: 42, BatchesFetched: 1, RawArtifacts: 1, NumericValues: 1, SkyConditions: 1}) {
+	if result != (IngestTargetResult{TargetRevision: 42, Model: "WRF", Grid: "1km", ModelRun: modelRun, BatchesFetched: 1, RawArtifacts: 1, NumericValues: 1, SkyConditions: 1}) {
 		t.Fatalf("unexpected result: %+v", result)
 	}
 }
