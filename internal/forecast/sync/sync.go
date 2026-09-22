@@ -34,13 +34,6 @@ type SyncCoordinator struct {
 	Retries RetryCounter
 }
 
-// RetryCounter reports how many provider attempts have been retried so far.
-// The value only grows; the coordinator reports the difference between the
-// start and the end of a job.
-type RetryCounter interface {
-	Retries() int64
-}
-
 // SyncTargetAttempt reports one target revision's outcome within a pass.
 // Err is already a safe, contextual error from IngestTarget — never a raw
 // provider/transport cause.
@@ -252,13 +245,6 @@ func (c *SyncCoordinator) finishJob(ctx context.Context, job operations.SyncJobI
 		summary.Outcome = operations.SyncOutcomeComplete
 	}
 	return c.Operations.FinishJob(ctx, job, summary)
-}
-
-func (c *SyncCoordinator) providerRetries() int64 {
-	if c.Retries == nil {
-		return 0
-	}
-	return c.Retries.Retries()
 }
 
 // beginPass opens the pass once the first target has confirmed a run
