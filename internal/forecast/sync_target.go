@@ -99,8 +99,8 @@ func IngestTarget(
 		SkyConditions:  len(response.SkyConditions),
 		Corrections:    corrections,
 		Absences:       len(response.Absences),
+		Solar:          ingestSolar(ctx, target, solarProvider, valueStore, response),
 	}
-	result.Solar = ingestSolar(ctx, target, solarProvider, valueStore, response)
 	return result, nil
 }
 
@@ -126,6 +126,10 @@ func ingestSolar(ctx context.Context, target TargetReference, solarProvider Sola
 			outcome.Err = fmt.Errorf("store solar days: %w", err)
 			return outcome
 		}
+		if day.Point != target.Point {
+			outcome.Err = fmt.Errorf("store solar day: point does not match target")
+			return outcome
+		}
 		if err := valueStore.StoreSolarDay(ctx, target.Revision, day); err != nil {
 			outcome.Err = fmt.Errorf("store solar day: %w", err)
 			return outcome
@@ -135,6 +139,10 @@ func ingestSolar(ctx context.Context, target TargetReference, solarProvider Sola
 	for _, absence := range absences {
 		if err := ctx.Err(); err != nil {
 			outcome.Err = fmt.Errorf("store solar absences: %w", err)
+			return outcome
+		}
+		if absence.Point != target.Point {
+			outcome.Err = fmt.Errorf("store solar absence: point does not match target")
 			return outcome
 		}
 		if err := valueStore.StoreSolarAbsence(ctx, target.Revision, absence); err != nil {
@@ -190,9 +198,13 @@ func civilDateOf(t time.Time) CivilDate {
 
 // civilDateBefore reports whether a is strictly earlier than b.
 func civilDateBefore(a, b CivilDate) bool {
-	at := time.Date(a.Year, a.Month, a.Day, 0, 0, 0, 0, time.UTC)
-	bt := time.Date(b.Year, b.Month, b.Day, 0, 0, 0, 0, time.UTC)
-	return at.Before(bt)
+	if a.Year != b.Year {
+		return a.Year < b.Year
+	}
+	if a.Month != b.Month {
+		return a.Month < b.Month
+	}
+	return a.Day < b.Day
 }
 
 // validateNumericForecast checks response before any storage effect. A

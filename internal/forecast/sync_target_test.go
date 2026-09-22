@@ -505,6 +505,46 @@ func TestIngestTargetRequestsSolarForConfirmedCoverage(t *testing.T) {
 	}
 }
 
+func TestIngestTargetRejectsSolarPointMismatch(t *testing.T) {
+	requested := Point{Longitude: -8.5, Latitude: 43.2}
+	mismatched := Point{Longitude: -8.6, Latitude: 43.3}
+	response := validNumericForecast()
+	start, _, ok := solarCoverageRange(response)
+	if !ok {
+		t.Fatal("expected the fixture response to confirm a coverage range")
+	}
+
+	tests := map[string]struct {
+		days     []SolarDay
+		absences []SolarAbsence
+	}{
+		"day": {
+			days: []SolarDay{{Point: mismatched, Date: start}},
+		},
+		"absence": {
+			absences: []SolarAbsence{{Cause: CauseSourceAbsent, Point: mismatched, Date: start}},
+		},
+	}
+
+	for name, testCase := range tests {
+		t.Run(name, func(t *testing.T) {
+			valueStore := &fakeValueStore{}
+			solarProvider := &fakeSolarProvider{days: testCase.days, absences: testCase.absences}
+
+			result, err := IngestTarget(context.Background(), TargetReference{Revision: 7, Point: requested}, &fakeNumericProvider{response: response}, solarProvider, &fakeRawResponseStore{}, valueStore, fixedClock())
+			if err != nil {
+				t.Fatalf("expected the atmospheric pass to still succeed, got %v", err)
+			}
+			if result.Solar.Err == nil {
+				t.Fatal("expected a mismatched solar point to be rejected")
+			}
+			if len(valueStore.solarDays) != 0 || len(valueStore.solarAbsences) != 0 {
+				t.Fatalf("expected no solar writes for a mismatched point, got %d/%d", len(valueStore.solarDays), len(valueStore.solarAbsences))
+			}
+		})
+	}
+}
+
 func TestIngestTargetSkipsSolarWhenNoDateConfirmed(t *testing.T) {
 	requested := Point{Longitude: -8.5, Latitude: 43.2}
 	response := NumericForecast{
