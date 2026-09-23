@@ -10,6 +10,7 @@ sql:
       - "db/queries/forecast/runs.sql"
       - "db/queries/forecast/operations.sql"
       - "db/queries/forecast/reads.sql"
+      - "db/queries/forecast/point_grid.sql"
     gen:
       go:
         package: "generated"
