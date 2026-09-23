@@ -2,6 +2,8 @@ package meteosix
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/DeJordev/saefora/internal/forecast"
@@ -34,5 +36,27 @@ func TestNumericProviderFetchNumericReturnsAbsencesInsteadOfFailing(t *testing.T
 	}
 	if len(result.Absences) != 1 || result.Absences[0].Cause != forecast.CauseTargetError || result.Absences[0].Detail != "216" {
 		t.Fatalf("expected one target_error absence with the provider's short code, got %+v", result.Absences)
+	}
+}
+
+func TestNumericProviderFetchPointNumericRequestsOnlyPointVariables(t *testing.T) {
+	var gotVariables string
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		gotVariables = request.URL.Query().Get("variables")
+		writer.Header().Set("Content-Type", "application/json")
+		_, _ = writer.Write([]byte(`{"type":"FeatureCollection","features":[{"type":"Feature","geometry":null,"properties":null,"exception":{"code":"216","message":"unavailable"}}]}`))
+	}))
+	t.Cleanup(server.Close)
+	client, err := NewClient(server.URL+numericPath, server.URL+solarPath, newTestHTTPClient(server.Client().Transport), apiKeyForTest())
+	if err != nil {
+		t.Fatalf("construct client: %v", err)
+	}
+
+	_, err = NewNumericProvider(client).FetchPointNumeric(context.Background(), forecast.Point{Longitude: -8, Latitude: 42})
+	if err != nil {
+		t.Fatalf("fetch point numeric forecast: %v", err)
+	}
+	if gotVariables != "temperature,precipitation_amount,wind,snow_level" {
+		t.Fatalf("expected the point variable set, got %q", gotVariables)
 	}
 }

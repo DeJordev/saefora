@@ -30,23 +30,38 @@ var _ forecast.NumericProvider = (*NumericProvider)(nil)
 // data-dependent: it is the zero time.Time when no value or sky condition
 // confirmed one.
 func (p *NumericProvider) FetchNumeric(ctx context.Context, point forecast.Point) (forecast.NumericForecast, error) {
+	return p.fetchNumeric(ctx, point, []Variable{
+		temperatureVariable,
+		precipitationAmountVariable,
+		windVariable,
+		relativeHumidityVariable,
+		cloudAreaFractionVariable,
+		airPressureAtSeaLevelVariable,
+		snowLevelVariable,
+		skyStateVariable,
+	})
+}
+
+// FetchPointNumeric requests the reduced numeric variable set used by
+// ephemeral point queries.
+func (p *NumericProvider) FetchPointNumeric(ctx context.Context, point forecast.Point) (forecast.NumericForecast, error) {
+	return p.fetchNumeric(ctx, point, []Variable{
+		temperatureVariable,
+		precipitationAmountVariable,
+		windVariable,
+		snowLevelVariable,
+	})
+}
+
+func (p *NumericProvider) fetchNumeric(ctx context.Context, point forecast.Point, variables []Variable) (forecast.NumericForecast, error) {
 	if p == nil || p.client == nil {
 		return forecast.NumericForecast{}, fmt.Errorf("meteosix: numeric provider is not configured")
 	}
 
 	requestedPoint := Point{Longitude: point.Longitude, Latitude: point.Latitude}
 	batches, err := p.client.FetchNumeric(ctx, NumericRequest{
-		Points: []Point{requestedPoint},
-		Variables: []Variable{
-			temperatureVariable,
-			precipitationAmountVariable,
-			windVariable,
-			relativeHumidityVariable,
-			cloudAreaFractionVariable,
-			airPressureAtSeaLevelVariable,
-			snowLevelVariable,
-			skyStateVariable,
-		},
+		Points:    []Point{requestedPoint},
+		Variables: variables,
 	})
 	if err != nil {
 		return forecast.NumericForecast{}, err
