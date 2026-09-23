@@ -25,6 +25,11 @@ const (
 	pointSolarEndpoint   = "https://servizos.meteogalicia.gal/apiv5/getSolarInfo"
 )
 
+// errInvalidDatabaseURL reports operator configuration that pgxpool cannot
+// parse. It names the variable, never its content, and exits like a missing
+// variable.
+var errInvalidDatabaseURL = errors.New("DATABASE_URL is not a valid PostgreSQL connection string")
+
 type pointQueryer interface {
 	Query(context.Context, forecast.Point) (pointquery.Result, error)
 }
@@ -55,7 +60,7 @@ func connectPostgresPoint(ctx context.Context, numericURL, solarURL string, clie
 	pool, err := pgxpool.New(ctx, cfg.URL)
 	if err != nil {
 		client.CloseIdleConnections()
-		return nil, nil, errors.New("forecast database configuration failed")
+		return nil, nil, errInvalidDatabaseURL
 	}
 	query := pointquery.NewService(
 		forecastpostgres.NewPointGridNormalizer(pool),
@@ -86,8 +91,8 @@ func runPoint(ctx context.Context, args []string, stdout, stderr io.Writer, conn
 	query, closeQuery, err := connect(ctx)
 	if err != nil {
 		var missing config.MissingVariableError
-		if errors.As(err, &missing) {
-			fmt.Fprintf(stderr, "error: %v\n", missing)
+		if errors.As(err, &missing) || errors.Is(err, errInvalidDatabaseURL) {
+			fmt.Fprintf(stderr, "error: %v\n", err)
 			return exitUsage
 		}
 		fmt.Fprintln(stderr, "error: configure forecast provider and database")

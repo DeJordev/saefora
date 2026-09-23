@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -187,5 +188,19 @@ func TestForecastPointMissingConfigurationAndCancellation(t *testing.T) {
 		})
 	if status != exitFailure || !strings.Contains(stderr.String(), `"failure_category":"canceled"`) || strings.Contains(stderr.String(), "42.123456") || strings.Contains(stderr.String(), "-8.654321") {
 		t.Fatalf("canceled query status=%d stdout=%q stderr=%q", status, stdout.String(), stderr.String())
+	}
+}
+
+func TestForecastPointMalformedDatabaseURLIsUsageError(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://saefora:secret-password@localhost:not-a-port/saefora")
+	t.Setenv("METEOSIX_API_KEY", "fc29-test-key")
+	var stdout, stderr bytes.Buffer
+	status := runPoint(context.Background(), []string{"--latitude", "42", "--longitude", "-8"}, &stdout, &stderr,
+		func(ctx context.Context) (pointQueryer, func(), error) {
+			return connectPostgresPoint(ctx, pointNumericEndpoint, pointSolarEndpoint, &http.Client{Timeout: time.Second})
+		})
+	if status != exitUsage || stdout.Len() != 0 || strings.Contains(stderr.String(), "secret-password") ||
+		strings.Contains(stderr.String(), "fc29-test-key") || !strings.Contains(stderr.String(), "DATABASE_URL") {
+		t.Fatalf("status=%d stdout=%q stderr=%q", status, stdout.String(), stderr.String())
 	}
 }
