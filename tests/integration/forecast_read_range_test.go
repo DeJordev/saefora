@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"reflect"
 	"testing"
 	"time"
 
@@ -40,6 +41,27 @@ func TestForecastReadRangePagesEligibleRunsNewestFirst(t *testing.T) {
 	}
 	f.solarDay(revision, forecast.CivilDate{Year: 2026, Month: time.September, Day: 21})
 	f.absence(revision, rangeRun(3), forecast.NumericAbsence{Cause: forecast.CauseSourceAbsent, SourceField: "snow_level", ValidInstant: readHour2})
+	f.absence(revision, rangeRun(3), forecast.NumericAbsence{Cause: forecast.CauseTargetError, Detail: "out_of_domain"})
+	f.absence(revision, rangeRun(3), forecast.NumericAbsence{Cause: forecast.CauseNormalizationRejected, SourceField: "wind", ValidInstant: readHour1, Detail: "non_finite"})
+	f.absence(revision, rangeRun(3), forecast.NumericAbsence{Cause: forecast.CauseUnprocessed, SourceField: "relative_humidity", ValidInstant: readHour2})
+	shiftedPoint := forecast.Point{Latitude: 42.4, Longitude: -8.95}
+	f.storeValue(revision, forecast.NumericValue{
+		Model: f.model, Grid: readGrid, ModelRun: rangeRun(3), ValidInstant: readHour2.Add(24 * time.Hour),
+		Variable: forecast.VariableWindSpeed, Unit: forecast.UnitMetresPerSecond, Value: 4.5,
+		RequestedPoint: f.point(revision), EffectivePoint: shiftedPoint,
+		Provenance: forecast.Provenance{SourceField: "wind", SourceVersion: "v5"},
+	})
+	if _, err := f.values.StoreSkyCondition(context.Background(), revision, forecast.SkyCondition{
+		Model: f.model, Grid: readGrid, ModelRun: rangeRun(3), ValidInstant: readHour2,
+		Code: "103", RequestedPoint: f.point(revision), EffectivePoint: shiftedPoint,
+		Provenance: forecast.Provenance{SourceField: "sky_state", SourceVersion: "v5"},
+	}); err != nil {
+		t.Fatalf("store sky condition: %v", err)
+	}
+	f.solarAbsence(revision, forecast.SolarAbsence{Cause: forecast.CauseTargetError, Detail: "out_of_domain"})
+	f.solarAbsence(revision, forecast.SolarAbsence{
+		Cause: forecast.CauseSourceAbsent, Date: forecast.CivilDate{Year: 2026, Month: time.September, Day: 22},
+	})
 	want := []time.Time{rangeRun(4), rangeRun(3), rangeRun(2), rangeRun(1)}
 
 	for _, limit := range []int{1, 2, 3, 4} {
@@ -211,14 +233,7 @@ func assertRangeRuns(t *testing.T, page reads.RunPage, want ...time.Time) {
 
 func assertSameSeries(t *testing.T, got, want reads.Series) {
 	t.Helper()
-	assertSeriesIdentity(t, got, want.TargetRevision, want.Model, want.ModelRun, want.Coverage)
-	if got.RequestedPoint != want.RequestedPoint || len(got.SkyConditions) != len(want.SkyConditions) {
-		t.Fatalf("series = %+v, want %+v", got, want)
-	}
-	assertValues(t, got.Values, want.Values...)
-	assertAbsences(t, got.Absences, want.Absences...)
-	assertSolarDays(t, got.SolarDays, want.SolarDays...)
-	if len(got.SolarAbsences) != len(want.SolarAbsences) {
-		t.Fatalf("solar absences = %+v, want %+v", got.SolarAbsences, want.SolarAbsences)
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("range series = %+v, exact series = %+v", got, want)
 	}
 }

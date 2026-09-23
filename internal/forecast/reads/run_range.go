@@ -9,9 +9,8 @@ import (
 	"github.com/DeJordev/saefora/internal/forecast"
 )
 
-// MaxRunPageSize is the hard limit of runs in one range page, about one week
-// of runs at two per day. It bounds the work of a single read; raising it
-// needs query-plan evidence.
+// MaxRunPageSize is the hard limit of runs in one range page. It bounds the
+// work of a single read; raising it needs query-plan evidence.
 const MaxRunPageSize = 14
 
 // RunRange asks for the eligible runs of one model, grid and target revision
