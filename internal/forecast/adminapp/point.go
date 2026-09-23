@@ -74,7 +74,7 @@ func runPoint(ctx context.Context, args []string, stdout, stderr io.Writer, conn
 	fs.SetOutput(io.Discard)
 	latitude := fs.Float64("latitude", math.NaN(), "WGS 84 latitude")
 	longitude := fs.Float64("longitude", math.NaN(), "WGS 84 longitude")
-	if status, handled := parseFlags(fs, args, stdout, stderr, printPointHelp); handled {
+	if status, handled := parsePointFlags(fs, args, stdout, stderr); handled {
 		return status
 	}
 	input := forecast.Point{Latitude: *latitude, Longitude: *longitude}
@@ -112,6 +112,24 @@ func runPoint(ctx context.Context, args []string, stdout, stderr io.Writer, conn
 	}
 	writePointResult(stdout, result)
 	return exitSuccess
+}
+
+func parsePointFlags(fs *flag.FlagSet, args []string, stdout, stderr io.Writer) (int, bool) {
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			printPointHelp(stdout)
+			return exitSuccess, true
+		}
+		fmt.Fprintln(stderr, "error: invalid forecast point flags")
+		printPointHelp(stderr)
+		return exitUsage, true
+	}
+	if fs.NArg() > 0 {
+		fmt.Fprintln(stderr, "error: unexpected argument")
+		printPointHelp(stderr)
+		return exitUsage, true
+	}
+	return exitSuccess, false
 }
 
 func logPointOutcome(w io.Writer, summary pointquery.Summary, duration time.Duration, err error) {

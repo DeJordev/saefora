@@ -41,6 +41,19 @@ func TestForecastPointHelpAndInvalidInputAvoidConnection(t *testing.T) {
 	}
 }
 
+func TestForecastPointParseErrorDoesNotEchoCoordinate(t *testing.T) {
+	const canary = "42.123456"
+	var stdout, stderr bytes.Buffer
+	status := runPoint(context.Background(), []string{"--latitude", canary, "--longitude", "-8.654321", canary}, &stdout, &stderr,
+		func(context.Context) (pointQueryer, func(), error) {
+			t.Fatal("invalid point arguments must not connect")
+			return nil, nil, nil
+		})
+	if status != exitUsage || stdout.Len() != 0 || strings.Contains(stderr.String(), canary) {
+		t.Fatalf("status=%d stdout=%q stderr=%q", status, stdout.String(), stderr.String())
+	}
+}
+
 func TestForecastPointPrintsResultAndKeepsCoordinatesOffStderr(t *testing.T) {
 	center := forecast.Point{Latitude: 42.001, Longitude: -8.001}
 	result := pointquery.Result{
