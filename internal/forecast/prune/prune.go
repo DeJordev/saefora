@@ -8,7 +8,10 @@ import (
 	"time"
 )
 
-const retention = 90 * 24 * time.Hour
+const (
+	retention     = 90 * 24 * time.Hour
+	finishTimeout = 2 * time.Second
+)
 
 // JobID identifies one durable prune invocation.
 type JobID int64
@@ -105,35 +108,40 @@ func (p *Pruner) Run(ctx context.Context) (Result, error) {
 	if err != nil {
 		return Result{}, fmt.Errorf("prune forecast data: start job: %w", err)
 	}
-	cutoff := started.Add(-retention)
-	raw, point, runErr := p.Store.DeleteExpired(ctx, cutoff)
+	raw, point, deleteErr := p.Store.DeleteExpired(ctx, started.Add(-retention))
 	finished := p.Clock().UTC().Truncate(time.Microsecond)
+	summary := terminalSummary(ctx, started, finished, raw, point, deleteErr)
+	// The deletes have committed or rolled back by now, so the record must be
+	// written even if the caller was canceled in the meantime.
+	finishCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
+	defer cancel()
+	var runErr error
+	if deleteErr != nil {
+		runErr = fmt.Errorf("delete expired data: %w", deleteErr)
+	}
+	if err := p.Store.Finish(finishCtx, job, summary); err != nil {
+		runErr = errors.Join(runErr, fmt.Errorf("finish job: %w", err))
+	}
+	if runErr != nil {
+		return Result{}, fmt.Errorf("prune forecast data: %w", runErr)
+	}
+	return Result{RawResponses: raw, PointGenerations: point}, nil
+}
+
+// terminalSummary classifies one invocation. Counts are kept only on success,
+// because a failed or canceled delete transaction rolled back.
+func terminalSummary(ctx context.Context, started, finished time.Time, raw, point int64, deleteErr error) Summary {
 	if finished.Before(started) {
 		finished = started
 	}
 	summary := Summary{StartedAt: started, FinishedAt: finished, Outcome: OutcomeComplete}
-	if runErr != nil {
-		summary.Outcome = OutcomeFailed
-		summary.FailureCategory = FailurePersistence
-		if errors.Is(runErr, context.Canceled) || errors.Is(runErr, context.DeadlineExceeded) || ctx.Err() != nil {
-			summary.Outcome = OutcomeCanceled
-			summary.FailureCategory = FailureCanceled
-		}
-	} else {
-		summary.RawResponses = raw
-		summary.PointGenerations = point
+	switch {
+	case deleteErr == nil:
+		summary.RawResponses, summary.PointGenerations = raw, point
+	case errors.Is(deleteErr, context.Canceled) || errors.Is(deleteErr, context.DeadlineExceeded) || ctx.Err() != nil:
+		summary.Outcome, summary.FailureCategory = OutcomeCanceled, FailureCanceled
+	default:
+		summary.Outcome, summary.FailureCategory = OutcomeFailed, FailurePersistence
 	}
-	finishCtx := ctx
-	var cancel context.CancelFunc
-	if summary.Outcome == OutcomeCanceled {
-		finishCtx, cancel = context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
-		defer cancel()
-	}
-	if err := p.Store.Finish(finishCtx, job, summary); err != nil {
-		runErr = errors.Join(runErr, fmt.Errorf("prune forecast data: finish job: %w", err))
-	}
-	if runErr != nil {
-		return Result{}, fmt.Errorf("prune forecast data: delete expired data: %w", runErr)
-	}
-	return Result{RawResponses: raw, PointGenerations: point}, nil
+	return summary
 }

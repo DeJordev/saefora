@@ -3,26 +3,39 @@ package prune
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 )
 
 type fakeStore struct {
-	cutoff time.Time
-	raw    int64
-	point  int64
-	err    error
-	job    Summary
+	cutoff       time.Time
+	raw          int64
+	point        int64
+	startErr     error
+	err          error
+	finishErr    error
+	afterDelete  func()
+	deleted      bool
+	finished     bool
+	finishCtxErr error
+	job          Summary
 }
 
-func (s *fakeStore) Start(context.Context, time.Time) (JobID, error) { return 1, nil }
+func (s *fakeStore) Start(context.Context, time.Time) (JobID, error) { return 1, s.startErr }
 func (s *fakeStore) DeleteExpired(_ context.Context, cutoff time.Time) (int64, int64, error) {
 	s.cutoff = cutoff
+	s.deleted = true
+	if s.afterDelete != nil {
+		s.afterDelete()
+	}
 	return s.raw, s.point, s.err
 }
-func (s *fakeStore) Finish(_ context.Context, _ JobID, summary Summary) error {
+func (s *fakeStore) Finish(ctx context.Context, _ JobID, summary Summary) error {
+	s.finished = true
+	s.finishCtxErr = ctx.Err()
 	s.job = summary
-	return nil
+	return s.finishErr
 }
 
 func TestRunUsesStrictNinetyDayCutoffAndRecordsCounts(t *testing.T) {
@@ -71,5 +84,37 @@ func TestValidateSummaryRejectsUnsafeTerminalStates(t *testing.T) {
 				t.Fatal("expected invalid summary to be rejected")
 			}
 		})
+	}
+}
+
+func TestPruneRecordsCompleteJobWhenCanceledAfterCommit(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	store := &fakeStore{raw: 3, point: 2, afterDelete: cancel}
+	result, err := (&Pruner{Store: store, Clock: func() time.Time { return time.Now() }}).Run(ctx)
+	if err != nil {
+		t.Fatalf("committed prune reported an error: %v", err)
+	}
+	if store.finishCtxErr != nil {
+		t.Fatalf("finish received a canceled context: %v", store.finishCtxErr)
+	}
+	if store.job.Outcome != OutcomeComplete || store.job.RawResponses != 3 || store.job.PointGenerations != 2 || result.RawResponses != 3 {
+		t.Fatalf("unexpected committed summary: result=%+v job=%+v", result, store.job)
+	}
+}
+
+func TestPruneReportsFinishFailureSeparatelyFromDelete(t *testing.T) {
+	store := &fakeStore{raw: 1, finishErr: errors.New("finish detail")}
+	_, err := (&Pruner{Store: store, Clock: func() time.Time { return time.Now() }}).Run(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "finish job") || strings.Contains(err.Error(), "delete expired data") {
+		t.Fatalf("finish failure error = %v; want a finish error without a delete error", err)
+	}
+}
+
+func TestPruneDoesNotDeleteWhenStartFails(t *testing.T) {
+	store := &fakeStore{startErr: errors.New("start detail")}
+	_, err := (&Pruner{Store: store, Clock: func() time.Time { return time.Now() }}).Run(context.Background())
+	if err == nil || store.deleted || store.finished {
+		t.Fatalf("start failure: err=%v deleted=%v finished=%v; want error before any delete", err, store.deleted, store.finished)
 	}
 }
