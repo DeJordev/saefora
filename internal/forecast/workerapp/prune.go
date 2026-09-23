@@ -39,8 +39,11 @@ func runPrune(ctx context.Context, args []string, stdout, stderr io.Writer, load
 	}
 
 	summary, err := execute(ctx, cfg)
-	if err != nil && ctx.Err() != nil && summary.Outcome == prune.OutcomeComplete {
-		summary.Outcome, summary.FailureCategory = prune.OutcomeCanceled, prune.FailureCanceled
+	if err != nil && summary.Outcome == prune.OutcomeComplete {
+		summary.Outcome, summary.FailureCategory = prune.OutcomeFailed, prune.FailurePersistence
+		if ctx.Err() != nil {
+			summary.Outcome, summary.FailureCategory = prune.OutcomeCanceled, prune.FailureCanceled
+		}
 		summary.RawResponses, summary.PointGenerations = 0, 0
 	}
 	if summary.Outcome == "" {

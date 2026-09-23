@@ -84,3 +84,18 @@ func TestForecastPruneFailureExitsOneWithSafeCategory(t *testing.T) {
 		t.Fatalf("status=%d stdout=%q stderr=%q", status, stdout.String(), stderr.String())
 	}
 }
+
+func TestForecastPruneErrorCannotLogSuccessfulSummary(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	started := time.Now().UTC()
+	summary := prune.Summary{StartedAt: started, FinishedAt: started.Add(time.Millisecond), Outcome: prune.OutcomeComplete, RawResponses: 3, PointGenerations: 2}
+	status := runPrune(context.Background(), nil, &stdout, &stderr,
+		func() (config.Database, error) { return config.Database{}, nil },
+		func(context.Context, config.Database) (prune.Summary, error) {
+			return summary, errors.New("finish error")
+		})
+	if status != 1 || !strings.Contains(stderr.String(), `"outcome":"failed"`) || !strings.Contains(stderr.String(), `"failure_category":"persistence"`) ||
+		!strings.Contains(stderr.String(), `"raw_responses":0`) || !strings.Contains(stderr.String(), `"point_generations":0`) {
+		t.Fatalf("status=%d stderr=%q; operational error must not report successful deletions", status, stderr.String())
+	}
+}
