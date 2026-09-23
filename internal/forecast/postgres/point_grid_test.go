@@ -37,6 +37,20 @@ func TestPointGridNormalizerSafelyReturnsProjectionFailure(t *testing.T) {
 	}
 }
 
+func TestPointGridNormalizerRejectsNonFiniteProjectionAsInvalidPoint(t *testing.T) {
+	normalizer := NewPointGridNormalizer(failedPointGridDB{err: pgx.ErrNoRows})
+	_, err := normalizer.Normalize(context.Background(), forecast.Point{Latitude: 42.5, Longitude: -8.5})
+	if !errors.Is(err, forecast.ErrInvalidPoint) {
+		t.Fatalf("Normalize() error = %v, want ErrInvalidPoint", err)
+	}
+	if errors.Is(err, ErrPointGridNormalization) {
+		t.Fatal("Normalize() classified an unprojectable point as an infrastructure failure")
+	}
+	if err.Error() != forecast.ErrInvalidPoint.Error() {
+		t.Fatalf("Normalize() exposed failure details: %v", err)
+	}
+}
+
 type failedPointGridDB struct{ err error }
 
 func (failedPointGridDB) Exec(context.Context, string, ...any) (pgconn.CommandTag, error) {

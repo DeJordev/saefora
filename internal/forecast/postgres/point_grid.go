@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/DeJordev/saefora/internal/forecast"
 	"github.com/DeJordev/saefora/internal/forecast/postgres/generated"
 )
@@ -32,6 +34,9 @@ func (n *PointGridNormalizer) Normalize(ctx context.Context, point forecast.Poin
 	row, err := n.queries.NormalizeForecastPointGrid(ctx, generated.NormalizeForecastPointGridParams{
 		Latitude: point.Latitude, Longitude: point.Longitude,
 	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return forecast.PointGridCell{}, forecast.ErrInvalidPoint
+	}
 	if err != nil {
 		return forecast.PointGridCell{}, pointGridNormalizationError{cause: err}
 	}

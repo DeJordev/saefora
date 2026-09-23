@@ -20,6 +20,8 @@ WITH input AS (
 		floor(ST_X(projected) / 500)::bigint AS easting_index,
 		floor(ST_Y(projected) / 500)::bigint AS northing_index
 	FROM input
+	WHERE ST_X(projected) NOT IN ('Infinity', '-Infinity', 'NaN')
+		AND ST_Y(projected) NOT IN ('Infinity', '-Infinity', 'NaN')
 ), center AS (
 	SELECT
 		easting_index,
@@ -49,6 +51,8 @@ type NormalizeForecastPointGridRow struct {
 
 // Normalize one transient WGS 84 point to the globally aligned 500 m
 // EPSG:25829 cache grid. The caller validates coordinate ranges first.
+// A projection without finite coordinates yields no row, so the caller can
+// reject the point as invalid instead of failing the bigint cast.
 func (q *Queries) NormalizeForecastPointGrid(ctx context.Context, arg NormalizeForecastPointGridParams) (NormalizeForecastPointGridRow, error) {
 	row := q.db.QueryRow(ctx, normalizeForecastPointGrid, arg.Longitude, arg.Latitude)
 	var i NormalizeForecastPointGridRow
