@@ -26,7 +26,7 @@ func TestForecastPointGrid(t *testing.T) {
 	t.Cleanup(pool.Close)
 	normalizer := forecastpostgres.NewPointGridNormalizer(pool)
 
-	projectedPoint := func(easting, northing float64) forecast.Point {
+	projectedPoint := func(t *testing.T, easting, northing float64) forecast.Point {
 		t.Helper()
 		var latitude, longitude float64
 		if err := pool.QueryRow(ctx, `
@@ -38,8 +38,8 @@ func TestForecastPointGrid(t *testing.T) {
 		return forecast.Point{Latitude: latitude, Longitude: longitude}
 	}
 
-	center := projectedPoint(500250, 4700250)
-	nearby := projectedPoint(500300, 4700200)
+	center := projectedPoint(t, 500250, 4700250)
+	nearby := projectedPoint(t, 500300, 4700200)
 	first, err := normalizer.Normalize(ctx, center)
 	if err != nil {
 		t.Fatalf("normalize first point: %v", err)
@@ -52,7 +52,7 @@ func TestForecastPointGrid(t *testing.T) {
 		t.Fatalf("points in one cell normalized differently: first=%+v second=%+v", first, second)
 	}
 
-	adjacent, err := normalizer.Normalize(ctx, projectedPoint(500750, 4700250))
+	adjacent, err := normalizer.Normalize(ctx, projectedPoint(t, 500750, 4700250))
 	if err != nil {
 		t.Fatalf("normalize adjacent point: %v", err)
 	}
@@ -60,7 +60,7 @@ func TestForecastPointGrid(t *testing.T) {
 		t.Fatalf("adjacent cells collided: first=%+v adjacent=%+v", first, adjacent)
 	}
 
-	boundary, err := normalizer.Normalize(ctx, projectedPoint(500000, 4700000))
+	boundary, err := normalizer.Normalize(ctx, projectedPoint(t, 500000, 4700000))
 	if err != nil {
 		t.Fatalf("normalize boundary point: %v", err)
 	}
@@ -81,7 +81,7 @@ func TestForecastPointGrid(t *testing.T) {
 		{name: "positive side of origin", easting: 0.01, northing: 4700250, wantEasting: 0, wantNorthing: 9400},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			cell, err := normalizer.Normalize(ctx, projectedPoint(tc.easting, tc.northing))
+			cell, err := normalizer.Normalize(ctx, projectedPoint(t, tc.easting, tc.northing))
 			if err != nil {
 				t.Fatalf("normalize point near cell edge: %v", err)
 			}
