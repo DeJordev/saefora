@@ -1,6 +1,6 @@
 -- name: GetPromotedForecastReadRun :one
--- The queries in this file are the FC-23 internal read path (SPEC.md
--- "Internal read interfaces"). Callers run them in one read-only
+-- The queries in this file are the internal read path (SPEC.md "Internal
+-- read interfaces"). Callers run them in one read-only
 -- repeatable-read transaction, so a concurrent promotion never splits a read
 -- across two runs; list queries order by target revision first so rows group
 -- without sorting.
@@ -14,6 +14,7 @@ WHERE p.model = sqlc.arg(model) AND p.grid = sqlc.arg(grid);
 -- model/grid, or when it is not newer than that run and at least one of its
 -- passes has a terminal attempt for every snapshotted revision: the same bar
 -- PromoteForecastSyncPass requires (FC-23 task contract, decision 2).
+-- ListEligibleForecastReadRuns repeats this predicate; keep both identical.
 SELECT r.id, r.model_run
 FROM forecast_runs r
 JOIN forecast_promoted_runs p ON p.model = r.model AND p.grid = r.grid
@@ -33,6 +34,39 @@ WHERE r.model = sqlc.arg(model) AND r.grid = sqlc.arg(grid) AND r.model_run = sq
 			)
 		)
 	);
+
+-- name: ListEligibleForecastReadRuns :many
+-- The runs of model/grid in [from_run, to_run] that GetEligibleForecastReadRun
+-- would accept, newest first, optionally only those older than before_run.
+-- model_run is unique per model/grid, so the order is total and a keyset
+-- cursor on it never skips or repeats a run. Keep the eligibility predicate
+-- identical to GetEligibleForecastReadRun.
+SELECT r.id, r.model_run
+FROM forecast_runs r
+JOIN forecast_promoted_runs p ON p.model = r.model AND p.grid = r.grid
+JOIN forecast_runs promoted ON promoted.id = p.current_run_id
+WHERE r.model = sqlc.arg(model) AND r.grid = sqlc.arg(grid)
+	AND r.model_run BETWEEN sqlc.arg(from_run) AND sqlc.arg(to_run)
+	AND (sqlc.narg(before_run)::timestamptz IS NULL OR r.model_run < sqlc.narg(before_run))
+	AND (
+		r.id = promoted.id
+		OR (
+			r.model_run <= promoted.model_run
+			AND EXISTS (
+				SELECT 1 FROM forecast_sync_passes sp
+				WHERE sp.run_id = r.id
+					AND NOT EXISTS (
+						SELECT 1 FROM forecast_sync_pass_targets spt
+						WHERE spt.pass_id = sp.id AND spt.attempted_at IS NULL
+					)
+			)
+		)
+	)
+ORDER BY r.model_run DESC
+LIMIT sqlc.arg(run_limit);
+
+-- name: ForecastReadRevisionExists :one
+SELECT EXISTS (SELECT 1 FROM forecast_target_revisions WHERE id = sqlc.arg(id));
 
 -- name: ListForecastReadRevisions :many
 -- Returns each requested revision that exists once per requested run, with

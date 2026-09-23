@@ -11,6 +11,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const forecastReadRevisionExists = `-- name: ForecastReadRevisionExists :one
+SELECT EXISTS (SELECT 1 FROM forecast_target_revisions WHERE id = $1)
+`
+
+func (q *Queries) ForecastReadRevisionExists(ctx context.Context, id int64) (bool, error) {
+	row := q.db.QueryRow(ctx, forecastReadRevisionExists, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const getEligibleForecastReadRun = `-- name: GetEligibleForecastReadRun :one
 SELECT r.id, r.model_run
 FROM forecast_runs r
@@ -48,6 +59,7 @@ type GetEligibleForecastReadRunRow struct {
 // model/grid, or when it is not newer than that run and at least one of its
 // passes has a terminal attempt for every snapshotted revision: the same bar
 // PromoteForecastSyncPass requires (FC-23 task contract, decision 2).
+// ListEligibleForecastReadRuns repeats this predicate; keep both identical.
 func (q *Queries) GetEligibleForecastReadRun(ctx context.Context, arg GetEligibleForecastReadRunParams) (GetEligibleForecastReadRunRow, error) {
 	row := q.db.QueryRow(ctx, getEligibleForecastReadRun, arg.Model, arg.Grid, arg.ModelRun)
 	var i GetEligibleForecastReadRunRow
@@ -72,8 +84,8 @@ type GetPromotedForecastReadRunRow struct {
 	ModelRun pgtype.Timestamptz
 }
 
-// The queries in this file are the FC-23 internal read path (SPEC.md
-// "Internal read interfaces"). Callers run them in one read-only
+// The queries in this file are the internal read path (SPEC.md "Internal
+// read interfaces"). Callers run them in one read-only
 // repeatable-read transaction, so a concurrent promotion never splits a read
 // across two runs; list queries order by target revision first so rows group
 // without sorting.
@@ -82,6 +94,78 @@ func (q *Queries) GetPromotedForecastReadRun(ctx context.Context, arg GetPromote
 	var i GetPromotedForecastReadRunRow
 	err := row.Scan(&i.ID, &i.ModelRun)
 	return i, err
+}
+
+const listEligibleForecastReadRuns = `-- name: ListEligibleForecastReadRuns :many
+SELECT r.id, r.model_run
+FROM forecast_runs r
+JOIN forecast_promoted_runs p ON p.model = r.model AND p.grid = r.grid
+JOIN forecast_runs promoted ON promoted.id = p.current_run_id
+WHERE r.model = $1 AND r.grid = $2
+	AND r.model_run BETWEEN $3 AND $4
+	AND ($5::timestamptz IS NULL OR r.model_run < $5)
+	AND (
+		r.id = promoted.id
+		OR (
+			r.model_run <= promoted.model_run
+			AND EXISTS (
+				SELECT 1 FROM forecast_sync_passes sp
+				WHERE sp.run_id = r.id
+					AND NOT EXISTS (
+						SELECT 1 FROM forecast_sync_pass_targets spt
+						WHERE spt.pass_id = sp.id AND spt.attempted_at IS NULL
+					)
+			)
+		)
+	)
+ORDER BY r.model_run DESC
+LIMIT $6
+`
+
+type ListEligibleForecastReadRunsParams struct {
+	Model     string
+	Grid      string
+	FromRun   pgtype.Timestamptz
+	ToRun     pgtype.Timestamptz
+	BeforeRun pgtype.Timestamptz
+	RunLimit  int32
+}
+
+type ListEligibleForecastReadRunsRow struct {
+	ID       int64
+	ModelRun pgtype.Timestamptz
+}
+
+// The runs of model/grid in [from_run, to_run] that GetEligibleForecastReadRun
+// would accept, newest first, optionally only those older than before_run.
+// model_run is unique per model/grid, so the order is total and a keyset
+// cursor on it never skips or repeats a run. Keep the eligibility predicate
+// identical to GetEligibleForecastReadRun.
+func (q *Queries) ListEligibleForecastReadRuns(ctx context.Context, arg ListEligibleForecastReadRunsParams) ([]ListEligibleForecastReadRunsRow, error) {
+	rows, err := q.db.Query(ctx, listEligibleForecastReadRuns,
+		arg.Model,
+		arg.Grid,
+		arg.FromRun,
+		arg.ToRun,
+		arg.BeforeRun,
+		arg.RunLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListEligibleForecastReadRunsRow
+	for rows.Next() {
+		var i ListEligibleForecastReadRunsRow
+		if err := rows.Scan(&i.ID, &i.ModelRun); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listForecastReadAbsences = `-- name: ListForecastReadAbsences :many

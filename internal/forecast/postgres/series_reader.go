@@ -89,6 +89,89 @@ func (r *SeriesReader) ReadExact(ctx context.Context, model, grid string, modelR
 	return series[0], nil
 }
 
+// ReadRange implements reads.SeriesReader. The page's run identities and
+// rows are read in one read snapshot.
+func (r *SeriesReader) ReadRange(ctx context.Context, query reads.RunRange) (reads.RunPage, error) {
+	if err := reads.ValidateRangeRequest(query); err != nil {
+		return reads.RunPage{}, err
+	}
+	after, err := reads.DecodeRunCursor(query.After)
+	if err != nil {
+		return reads.RunPage{}, err
+	}
+	tx, err := beginReadSnapshot(ctx, r.pool)
+	if err != nil {
+		return reads.RunPage{}, fmt.Errorf("begin range forecast read: %w", err)
+	}
+	defer releaseReadSnapshot(ctx, tx)
+
+	queries := generated.New(tx)
+	if err := checkRangeSubjects(ctx, queries, query); err != nil {
+		return reads.RunPage{}, err
+	}
+	runs, next, err := listRangeRuns(ctx, queries, query, after)
+	if err != nil || len(runs) == 0 {
+		return reads.RunPage{}, err
+	}
+	series, err := readRunSeries(ctx, queries, query.Model, query.Grid, runs, []forecast.TargetRevisionID{query.Revision})
+	if err != nil {
+		return reads.RunPage{}, fmt.Errorf("read forecast run range: %w", err)
+	}
+	return reads.RunPage{Series: series, Next: next}, nil
+}
+
+// checkRangeSubjects tells an unknown model/grid or revision apart from a
+// range that merely has no eligible run.
+func checkRangeSubjects(ctx context.Context, queries *generated.Queries, query reads.RunRange) error {
+	_, err := queries.GetPromotedForecastReadRun(ctx, generated.GetPromotedForecastReadRunParams{Model: query.Model, Grid: query.Grid})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return reads.ErrNoPromotedRun
+	}
+	if err != nil {
+		return fmt.Errorf("read promoted forecast run: %w", err)
+	}
+	exists, err := queries.ForecastReadRevisionExists(ctx, int64(query.Revision))
+	if err != nil {
+		return fmt.Errorf("check forecast target revision: %w", err)
+	}
+	if !exists {
+		return reads.ErrUnknownTargetRevision
+	}
+	return nil
+}
+
+// listRangeRuns returns up to query.Limit eligible runs older than after
+// (when set) and the cursor for the next page. It lists one extra run to
+// know whether a next page exists, so the last page never points to an
+// empty one.
+func listRangeRuns(ctx context.Context, queries *generated.Queries, query reads.RunRange, after time.Time) ([]readRun, reads.RunCursor, error) {
+	before := pgtype.Timestamptz{}
+	if query.After != "" {
+		before = toTimestamptz(after)
+	}
+	rows, err := queries.ListEligibleForecastReadRuns(ctx, generated.ListEligibleForecastReadRunsParams{
+		Model:     query.Model,
+		Grid:      query.Grid,
+		FromRun:   toTimestamptz(query.From),
+		ToRun:     toTimestamptz(query.To),
+		BeforeRun: before,
+		RunLimit:  int32(query.Limit + 1),
+	})
+	if err != nil {
+		return nil, "", fmt.Errorf("list eligible forecast runs: %w", err)
+	}
+	var next reads.RunCursor
+	if len(rows) > query.Limit {
+		rows = rows[:query.Limit]
+		next = reads.EncodeRunCursor(fromReadInstant(rows[len(rows)-1].ModelRun))
+	}
+	runs := make([]readRun, len(rows))
+	for i, row := range rows {
+		runs[i] = readRun{id: row.ID, modelRun: fromReadInstant(row.ModelRun)}
+	}
+	return runs, next, nil
+}
+
 // readRun is a run of the read's model and grid that the read resolved.
 type readRun struct {
 	id       int64

@@ -81,6 +81,17 @@ type SeriesReader interface {
 	// otherwise it returns ErrRunNotFound. It returns
 	// ErrUnknownTargetRevision when revision does not exist.
 	ReadExact(ctx context.Context, model, grid string, modelRun time.Time, revision forecast.TargetRevisionID) (Series, error)
+	// ReadRange returns one page of the runs ReadExact accepts for
+	// query.Revision whose model run lies in [query.From, query.To], newest
+	// first. It returns ErrNoPromotedRun when model/grid has no promoted run
+	// and ErrUnknownTargetRevision when the revision does not exist; a range
+	// without eligible runs is an empty page.
+	//
+	// Each page is its own snapshot. Eligibility only grows, so following
+	// Next returns every run that was eligible when the first page was read
+	// exactly once. A run that becomes eligible later appears only if it is
+	// older than the cursor; restarting from the first page shows it.
+	ReadRange(ctx context.Context, query RunRange) (RunPage, error)
 }
 
 var (
