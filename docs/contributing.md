@@ -25,6 +25,8 @@ make migrate
 make test-integration
 ```
 
+Para executar só unha parte da suite, pasa un patrón de `go test -run` en `RUN`, por exemplo `make test-integration RUN='TestForecastRead(Current|Exact)'`. O target segue achegando `DATABASE_URL` e as opcións fixas da suite.
+
 ### Gate público de calidade
 
 GitHub Actions executa o gate público en cada *pull request* e en cada *push* a `main`. Só dispón do permiso de lectura `contents: read`; non recibe segredos, ambientes, capacidades de despregamento nin acceso SSH.
@@ -64,6 +66,8 @@ make dev-db
 make migrate
 make test-integration
 ```
+
+Para ejecutar solo una parte de la suite, pasa un patrón de `go test -run` en `RUN`, por ejemplo `make test-integration RUN='TestForecastRead(Current|Exact)'`. El target sigue aportando `DATABASE_URL` y las opciones fijas de la suite.
 
 ### Gate público de calidad
 

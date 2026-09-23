@@ -20,6 +20,11 @@ DATABASE_URL ?= postgres://saefora:development-only@127.0.0.1:55432/saefora?sslm
 # own fixed flags because CI does not run them.
 GO_TEST_FLAGS ?=
 
+# Optional `go test -run` pattern for `test-integration`, so a focused run still
+# receives DATABASE_URL and the suite's fixed flags. Empty runs the whole suite.
+# The pattern is single-quoted in the recipe and must not contain `'`.
+RUN ?=
+
 # Set to 0 to bootstrap without Playwright's Chromium. `check` never launches a
 # browser, so CI skips the download; the E2E suite requires the default.
 INSTALL_TEST_BROWSER ?= 1
@@ -35,7 +40,7 @@ help:
 		'migrate           Apply development database migrations' \
 		'generate          Regenerate contract and query code' \
 		'test              Run backend, frontend and script test suites' \
-		'test-integration  Run database and API integration tests' \
+		'test-integration  Run database and API integration tests (RUN=<pattern> filters)' \
 		'lint              Check Go formatting/vetting and frontend lint/types' \
 		'build             Build Go commands and prerender the web client' \
 		'check             Run generation drift, the public boundary, lint, tests and builds' \
@@ -102,7 +107,7 @@ test:
 	@if [ -f web/package.json ]; then "$(NPM)" --prefix web test; fi
 
 test-integration:
-	DATABASE_URL="$(DATABASE_URL)" $(GO) test -count=1 -tags=integration ./tests/integration/...
+	DATABASE_URL="$(DATABASE_URL)" $(GO) test -count=1 -tags=integration $(if $(RUN),-run '$(RUN)') ./tests/integration/...
 
 lint:
 	@files="$$(git ls-files '*.go')"; \
