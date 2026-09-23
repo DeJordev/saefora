@@ -3,7 +3,9 @@ package workerapp
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"maps"
 	"strings"
 	"testing"
 	"time"
@@ -68,6 +70,16 @@ func TestForecastPruneLogsOnlySafeTerminalSummary(t *testing.T) {
 		if strings.Contains(stderr.String(), forbidden) {
 			t.Errorf("event contains forbidden %q: %q", forbidden, stderr.String())
 		}
+	}
+	var event map[string]any
+	if err := json.Unmarshal(bytes.TrimSpace(stderr.Bytes()), &event); err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{"time", "level", "msg"} {
+		delete(event, field)
+	}
+	if want := map[string]any{"outcome": "complete", "raw_responses": float64(4), "point_generations": float64(2), "duration_ms": float64(25)}; !maps.Equal(event, want) {
+		t.Fatalf("event fields = %v, want exactly %v", event, want)
 	}
 }
 
