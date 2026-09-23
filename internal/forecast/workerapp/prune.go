@@ -15,9 +15,6 @@ type loadPruneDatabase func() (config.Database, error)
 type executePrune func(context.Context, config.Database) (prune.Summary, error)
 
 func runPrune(ctx context.Context, args []string, stdout, stderr io.Writer, load loadPruneDatabase, execute executePrune) int {
-	if len(args) > 0 && args[0] == "prune" {
-		args = args[1:]
-	}
 	if len(args) == 1 && args[0] == "--help" {
 		printPruneHelp(stdout)
 		return 0

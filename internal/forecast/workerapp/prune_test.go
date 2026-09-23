@@ -15,7 +15,7 @@ import (
 )
 
 func TestForecastPruneHelpNeedsNoConfiguration(t *testing.T) {
-	for _, args := range [][]string{{"--help"}, {"prune", "--help"}} {
+	for _, args := range [][]string{{"--help"}} {
 		var stdout, stderr bytes.Buffer
 		status := runPrune(context.Background(), args, &stdout, &stderr,
 			func() (config.Database, error) { t.Fatal("help loaded configuration"); return config.Database{}, nil },
@@ -27,7 +27,7 @@ func TestForecastPruneHelpNeedsNoConfiguration(t *testing.T) {
 }
 
 func TestForecastPruneRejectsArgumentsBeforeConfiguration(t *testing.T) {
-	for _, args := range [][]string{{"extra"}, {"--unknown"}, {"prune", "extra"}, {"prune", "--unknown"}} {
+	for _, args := range [][]string{{"extra"}, {"--unknown"}} {
 		var stdout, stderr bytes.Buffer
 		status := runPrune(context.Background(), args, &stdout, &stderr,
 			func() (config.Database, error) {
@@ -45,7 +45,10 @@ func TestForecastPruneDatabaseConfigurationErrorExitsTwoSafely(t *testing.T) {
 	status := runPrune(context.Background(), nil, &stdout, &stderr,
 		func() (config.Database, error) {
 			return config.Database{}, config.MissingVariableError{Variable: "DATABASE_URL"}
-		}, nil)
+		}, func(context.Context, config.Database) (prune.Summary, error) {
+			t.Fatal("missing database configuration executed prune")
+			return prune.Summary{}, nil
+		})
 	if status != 2 || stdout.Len() != 0 || !strings.Contains(stderr.String(), "DATABASE_URL") || strings.Contains(stderr.String(), "secret") {
 		t.Fatalf("status=%d stdout=%q stderr=%q", status, stdout.String(), stderr.String())
 	}

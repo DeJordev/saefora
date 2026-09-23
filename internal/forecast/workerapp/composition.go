@@ -42,7 +42,7 @@ func RunWithProvider(ctx context.Context, args []string, stdout, stderr io.Write
 					return executeSyncAt(ctx, cfg, endpoints, client)
 				})
 		case "prune":
-			return runPrune(ctx, command, stdout, stderr, config.LoadDatabase, executePruneAt)
+			return runPrune(ctx, command[1:], stdout, stderr, config.LoadDatabase, executePruneAt)
 		default:
 			return 2
 		}

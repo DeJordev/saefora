@@ -49,7 +49,8 @@ func TestForecastWorkerPruneProcessesRepeatAndClose(t *testing.T) {
 			t.Fatalf("unexpected prune worker output: %q", output)
 		}
 	}
-	firstEvent, err := pruneEvent(first)
+	var firstEvent map[string]any
+	err := json.Unmarshal([]byte(strings.TrimSpace(first)), &firstEvent)
 	rawCount, rawOK := firstEvent["raw_responses"].(float64)
 	pointCount, pointOK := firstEvent["point_generations"].(float64)
 	if err != nil || !rawOK || rawCount < 1 || !pointOK || pointCount < 1 ||
@@ -174,12 +175,6 @@ func permanentPruneInventory(rows map[string]string) map[string]string {
 	copy := maps.Clone(rows)
 	delete(copy, "forecast_prune_jobs")
 	return copy
-}
-
-func pruneEvent(output string) (map[string]any, error) {
-	var event map[string]any
-	err := json.Unmarshal([]byte(strings.TrimSpace(output)), &event)
-	return event, err
 }
 
 func assertNoWorkerConnections(t *testing.T, pool *pgxpool.Pool, appName string) {
