@@ -95,32 +95,48 @@ func (s *OperationalStore) FinishJob(ctx context.Context, job operations.SyncJob
 
 // ObserveRunAndRecordGap implements operations.OperationalStore.
 func (s *OperationalStore) ObserveRunAndRecordGap(ctx context.Context, model, grid string, modelRun time.Time) (forecast.RunID, bool, error) {
-	if err := forecast.ValidateRunIdentity(model, grid, modelRun); err != nil {
+	observation, err := s.ObservePointRunAndRecordGap(ctx, model, grid, modelRun)
+	if err != nil {
 		return 0, false, err
+	}
+	return observation.ObservedRunID, observation.GapRecorded, nil
+}
+
+// ObservePointRunAndRecordGap exposes the candidate and resulting observed
+// identities to the ephemeral point-query use case without changing the
+// monitored sync boundary.
+func (s *OperationalStore) ObservePointRunAndRecordGap(ctx context.Context, model, grid string, modelRun time.Time) (forecast.PointRunObservation, error) {
+	if err := forecast.ValidateRunIdentity(model, grid, modelRun); err != nil {
+		return forecast.PointRunObservation{}, err
 	}
 	tx, err := beginForecastTx(ctx, s.db)
 	if err != nil {
-		return 0, false, err
+		return forecast.PointRunObservation{}, err
 	}
 	defer tx.Rollback(ctx)
 	queries := generated.New(tx)
 	runID, err := upsertForecastRun(ctx, queries, model, grid, modelRun)
 	if err != nil {
-		return 0, false, fmt.Errorf("upsert observed forecast run: %w", err)
+		return forecast.PointRunObservation{}, fmt.Errorf("upsert observed forecast run: %w", err)
 	}
 	result, err := queries.AdvanceObservedForecastRunAndRecordGap(ctx, generated.AdvanceObservedForecastRunAndRecordGapParams{Model: model, Grid: grid, CandidateRunID: int64(runID)})
 	if err != nil {
-		return 0, false, fmt.Errorf("advance observed forecast run and record gap: %w", err)
+		return forecast.PointRunObservation{}, fmt.Errorf("advance observed forecast run and record gap: %w", err)
 	}
 	if result.Advanced {
 		if _, err := queries.DeleteObsoleteForecastPointGenerations(ctx, result.CurrentRunID); err != nil {
-			return 0, false, fmt.Errorf("delete obsolete point generations: %w", err)
+			return forecast.PointRunObservation{}, fmt.Errorf("delete obsolete point generations: %w", err)
 		}
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return 0, false, fmt.Errorf("commit observed forecast run and gap: %w", err)
+		return forecast.PointRunObservation{}, fmt.Errorf("commit observed forecast run and gap: %w", err)
 	}
-	return forecast.RunID(result.CurrentRunID), result.GapRecorded, nil
+	return forecast.PointRunObservation{
+		CandidateRunID: runID,
+		ObservedRunID:  forecast.RunID(result.CurrentRunID),
+		Advanced:       result.Advanced,
+		GapRecorded:    result.GapRecorded,
+	}, nil
 }
 
 // RecordAttemptFailure implements operations.OperationalStore.

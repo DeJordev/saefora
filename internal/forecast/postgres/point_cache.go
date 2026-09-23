@@ -28,6 +28,22 @@ type PointCacheStore struct {
 	db generated.DBTX
 }
 
+// CurrentObservedRun returns the current model/grid run, if one has been
+// observed. It does not acquire a lock or keep a transaction open.
+func (s *PointCacheStore) CurrentObservedRun(ctx context.Context, model, grid string) (forecast.ObservedRunIdentity, bool, error) {
+	if model == "" || grid == "" {
+		return forecast.ObservedRunIdentity{}, false, fmt.Errorf("read observed forecast run: model and grid must not be blank")
+	}
+	row, err := generated.New(s.db).GetObservedForecastRunIdentity(ctx, generated.GetObservedForecastRunIdentityParams{Model: model, Grid: grid})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return forecast.ObservedRunIdentity{}, false, nil
+	}
+	if err != nil {
+		return forecast.ObservedRunIdentity{}, false, pointCacheStorageError{cause: err}
+	}
+	return forecast.ObservedRunIdentity{ID: forecast.RunID(row.ID), ModelRun: row.ModelRun.Time}, true, nil
+}
+
 // NewPointCacheStore builds a point-cache adapter over a pool or transaction.
 func NewPointCacheStore(db generated.DBTX) *PointCacheStore {
 	return &PointCacheStore{db: db}

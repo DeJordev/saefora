@@ -135,6 +135,30 @@ func (q *Queries) GetObservedForecastRun(ctx context.Context, arg GetObservedFor
 	return current_run_id, err
 }
 
+const getObservedForecastRunIdentity = `-- name: GetObservedForecastRunIdentity :one
+SELECT r.id, r.model_run
+FROM forecast_observed_runs o
+JOIN forecast_runs r ON r.id = o.current_run_id
+WHERE o.model = $1 AND o.grid = $2
+`
+
+type GetObservedForecastRunIdentityParams struct {
+	Model string
+	Grid  string
+}
+
+type GetObservedForecastRunIdentityRow struct {
+	ID       int64
+	ModelRun pgtype.Timestamptz
+}
+
+func (q *Queries) GetObservedForecastRunIdentity(ctx context.Context, arg GetObservedForecastRunIdentityParams) (GetObservedForecastRunIdentityRow, error) {
+	row := q.db.QueryRow(ctx, getObservedForecastRunIdentity, arg.Model, arg.Grid)
+	var i GetObservedForecastRunIdentityRow
+	err := row.Scan(&i.ID, &i.ModelRun)
+	return i, err
+}
+
 const getPromotedForecastRun = `-- name: GetPromotedForecastRun :one
 SELECT current_run_id FROM forecast_promoted_runs WHERE model = $1 AND grid = $2
 `

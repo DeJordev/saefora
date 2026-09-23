@@ -41,6 +41,12 @@ EXISTS (SELECT 1 FROM upserted) AS advanced;
 -- name: GetObservedForecastRun :one
 SELECT current_run_id FROM forecast_observed_runs WHERE model = $1 AND grid = $2;
 
+-- name: GetObservedForecastRunIdentity :one
+SELECT r.id, r.model_run
+FROM forecast_observed_runs o
+JOIN forecast_runs r ON r.id = o.current_run_id
+WHERE o.model = sqlc.arg(model) AND o.grid = sqlc.arg(grid);
+
 -- name: GetPromotedForecastRun :one
 SELECT current_run_id FROM forecast_promoted_runs WHERE model = $1 AND grid = $2;
 

@@ -11,6 +11,22 @@ import (
 // sync or an arbitrary point query.
 type RunID int64
 
+// ObservedRunIdentity identifies the globally observed run for one model and
+// grid at the time it was read.
+type ObservedRunIdentity struct {
+	ID       RunID
+	ModelRun time.Time
+}
+
+// PointRunObservation records both the candidate point-query run and the
+// globally observed run after an atomic observation attempt.
+type PointRunObservation struct {
+	CandidateRunID RunID
+	ObservedRunID  RunID
+	Advanced       bool
+	GapRecorded    bool
+}
+
 // PassID identifies one sync pass: an attempt to reconcile every target
 // revision active at the moment the pass began, against one candidate run.
 type PassID int64
