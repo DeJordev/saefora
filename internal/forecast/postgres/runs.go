@@ -76,7 +76,7 @@ func (s *RunStore) BeginPass(ctx context.Context, model, grid string, modelRun t
 		revisionIDs[i] = int64(revision)
 	}
 
-	runID, err := s.upsertRun(ctx, model, grid, modelRun)
+	runID, err := upsertForecastRun(ctx, s.queries, model, grid, modelRun)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -119,11 +119,6 @@ func (s *RunStore) PromotePass(ctx context.Context, pass forecast.PassID) (bool,
 		return false, fmt.Errorf("promote forecast sync pass: %w", err)
 	}
 	return promoted, nil
-}
-
-// upsertRun get-or-creates the (model, grid, modelRun) run row.
-func (s *RunStore) upsertRun(ctx context.Context, model, grid string, modelRun time.Time) (forecast.RunID, error) {
-	return upsertForecastRun(ctx, s.queries, model, grid, modelRun)
 }
 
 func upsertForecastRun(ctx context.Context, queries *generated.Queries, model, grid string, modelRun time.Time) (forecast.RunID, error) {

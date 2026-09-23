@@ -56,11 +56,14 @@ func (s *PointCacheStore) Fill(ctx context.Context, generation forecast.PointGen
 	queries := generated.New(tx)
 
 	run, err := queries.LockCurrentObservedForecastRun(ctx, int64(generation.RunID))
-	if errors.Is(err, pgx.ErrNoRows) || err == nil && run.CurrentRunID != int64(generation.RunID) {
+	if errors.Is(err, pgx.ErrNoRows) {
 		return forecast.PointGeneration{}, forecast.ErrStalePointGeneration
 	}
 	if err != nil {
 		return forecast.PointGeneration{}, pointCacheStorageError{cause: err}
+	}
+	if run.CurrentRunID != int64(generation.RunID) {
+		return forecast.PointGeneration{}, forecast.ErrStalePointGeneration
 	}
 	if err := validateGenerationRun(normalized, run.Model, run.Grid, run.ModelRun.Time); err != nil {
 		return forecast.PointGeneration{}, err
