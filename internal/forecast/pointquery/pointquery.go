@@ -43,10 +43,15 @@ type Cache interface {
 type Outcome string
 
 const (
-	OutcomeCacheHit          Outcome = "cache_hit"
-	OutcomeCacheFilled       Outcome = "cache_filled"
-	OutcomeUncachedNoRun     Outcome = "uncached_no_run"
-	OutcomeUncachedStaleRun  Outcome = "uncached_stale_run"
+	// OutcomeCacheHit means a current immutable generation served the query.
+	OutcomeCacheHit Outcome = "cache_hit"
+	// OutcomeCacheFilled means a provider miss created or reused a generation.
+	OutcomeCacheFilled Outcome = "cache_filled"
+	// OutcomeUncachedNoRun means the provider confirmed no model run.
+	OutcomeUncachedNoRun Outcome = "uncached_no_run"
+	// OutcomeUncachedStaleRun means the provider response was older than the observed run.
+	OutcomeUncachedStaleRun Outcome = "uncached_stale_run"
+	// OutcomeUncachedSolarFail means numeric data was returned without caching after solar failed.
 	OutcomeUncachedSolarFail Outcome = "uncached_solar_failed"
 )
 
@@ -87,50 +92,71 @@ type Service struct {
 	observer RunObserver
 	cache    Cache
 	clock    forecast.Clock
+	model    string
+	gridName string
 }
 
 // NewService builds a point-query service with explicit I/O boundaries.
 func NewService(grid GridNormalizer, numeric NumericProvider, solar forecast.SolarProvider, observer RunObserver, cache Cache, clock forecast.Clock) *Service {
-	return &Service{grid: grid, numeric: numeric, solar: solar, observer: observer, cache: cache, clock: clock}
+	return &Service{grid: grid, numeric: numeric, solar: solar, observer: observer, cache: cache, clock: clock, model: modelWRF, gridName: grid1km}
 }
 
 // Query returns the current cached generation when available. On a miss it
 // requests the reduced numeric set and solar coverage for the normalized cell.
 func (s *Service) Query(ctx context.Context, input forecast.Point) (Result, error) {
-	if ctx == nil {
-		return Result{}, errors.New("forecast point query: context is required")
-	}
-	if err := forecast.ValidatePointInput(input); err != nil {
+	cell, err := s.normalizeInput(ctx, input)
+	if err != nil {
 		return Result{}, err
 	}
-	if s == nil || s.grid == nil || s.numeric == nil || s.solar == nil || s.observer == nil || s.cache == nil || s.clock == nil {
-		return Result{}, errors.New("forecast point query: dependencies are not configured")
+	cached, hit, err := s.readCache(ctx, cell)
+	if err != nil {
+		return Result{}, err
+	}
+	if hit {
+		return cached, nil
+	}
+	return s.fetchMiss(ctx, cell)
+}
+
+func (s *Service) normalizeInput(ctx context.Context, input forecast.Point) (forecast.PointGridCell, error) {
+	if ctx == nil {
+		return forecast.PointGridCell{}, errors.New("forecast point query: context is required")
+	}
+	if err := forecast.ValidatePointInput(input); err != nil {
+		return forecast.PointGridCell{}, err
+	}
+	if s == nil || s.grid == nil || s.numeric == nil || s.solar == nil || s.observer == nil || s.cache == nil || s.clock == nil || s.model == "" || s.gridName == "" {
+		return forecast.PointGridCell{}, errors.New("forecast point query: dependencies are not configured")
 	}
 	cell, err := s.grid.Normalize(ctx, input)
 	if err != nil {
-		return Result{}, safeError("normalize point", err)
+		return forecast.PointGridCell{}, safeError("normalize point", err)
 	}
 	if err := ctx.Err(); err != nil {
-		return Result{}, safeError("normalize point", err)
+		return forecast.PointGridCell{}, safeError("normalize point", err)
 	}
+	return cell, nil
+}
 
-	observed, found, err := s.cache.CurrentObservedRun(ctx, modelWRF, grid1km)
+func (s *Service) readCache(ctx context.Context, cell forecast.PointGridCell) (Result, bool, error) {
+	observed, found, err := s.cache.CurrentObservedRun(ctx, s.model, s.gridName)
 	if err != nil {
-		return Result{}, safeError("read observed run", err)
+		return Result{}, false, safeError("read observed run", err)
 	}
-	if found {
-		generation, hit, err := s.cache.Get(ctx, observed.ID, cell)
-		if err != nil {
-			return Result{}, safeError("read point cache", err)
-		}
-		if hit {
-			return resultFromGeneration(generation, modelWRF, grid1km, observed.ModelRun, cell.Center, OutcomeCacheHit, false, false), nil
-		}
+	if !found {
+		return Result{}, false, nil
 	}
-	if err := ctx.Err(); err != nil {
-		return Result{}, safeError("read point cache", err)
+	generation, hit, err := s.cache.Get(ctx, observed.ID, cell)
+	if err != nil {
+		return Result{}, false, safeError("read point cache", err)
 	}
+	if !hit {
+		return Result{}, false, nil
+	}
+	return resultFromGeneration(generation, s.model, s.gridName, observed.ModelRun, cell.Center, OutcomeCacheHit, false, false), true, nil
+}
 
+func (s *Service) fetchMiss(ctx context.Context, cell forecast.PointGridCell) (Result, error) {
 	numeric, err := s.numeric.FetchPointNumeric(ctx, cell.Center)
 	if err != nil {
 		return Result{}, safeError("fetch numeric forecast", err)
@@ -138,7 +164,7 @@ func (s *Service) Query(ctx context.Context, input forecast.Point) (Result, erro
 	if err := ctx.Err(); err != nil {
 		return Result{}, safeError("fetch numeric forecast", err)
 	}
-	if numeric.Model != modelWRF || numeric.Grid != grid1km {
+	if numeric.Model != s.model || numeric.Grid != s.gridName {
 		return Result{}, errors.New("forecast point query: provider returned an unsupported run identity")
 	}
 	if numeric.ModelRun.IsZero() {
@@ -158,10 +184,14 @@ func (s *Service) Query(ctx context.Context, input forecast.Point) (Result, erro
 	if observation.CandidateRunID != observation.ObservedRunID {
 		return resultFromNumeric(numeric, cell.Center, OutcomeUncachedStaleRun, observation.Advanced, observation.GapRecorded), nil
 	}
+	return s.fetchSolarAndFill(ctx, cell, numeric, observation)
+}
 
+func (s *Service) fetchSolarAndFill(ctx context.Context, cell forecast.PointGridCell, numeric forecast.NumericForecast, observation forecast.PointRunObservation) (Result, error) {
 	start, end, hasSolarCoverage := forecast.SolarCoverageRange(numeric)
 	var solarDays []forecast.SolarDay
 	var solarAbsences []forecast.SolarAbsence
+	var err error
 	if hasSolarCoverage {
 		solarDays, solarAbsences, err = s.solar.FetchSolar(ctx, cell.Center, start, end)
 		if err != nil {
@@ -190,7 +220,7 @@ func (s *Service) Query(ctx context.Context, input forecast.Point) (Result, erro
 	if err != nil {
 		return Result{}, safeError("store point forecast", err)
 	}
-	return resultFromGeneration(generation, modelWRF, grid1km, numeric.ModelRun, cell.Center, OutcomeCacheFilled, observation.Advanced, observation.GapRecorded), nil
+	return resultFromGeneration(generation, s.model, s.gridName, numeric.ModelRun, cell.Center, OutcomeCacheFilled, observation.Advanced, observation.GapRecorded), nil
 }
 
 func resultFromGeneration(g forecast.PointGeneration, model, grid string, modelRun time.Time, center forecast.Point, outcome Outcome, advanced, gap bool) Result {
