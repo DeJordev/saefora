@@ -10,17 +10,17 @@ import (
 	"github.com/DeJordev/saefora/internal/forecast/postgres/generated"
 )
 
-// RunStore implements forecast.PassCoordinatorStore against the FC-18
-// forecast_runs/forecast_observed_runs/forecast_promoted_runs/
-// forecast_sync_passes/forecast_sync_pass_targets schema.
+// RunStore implements forecast.PassCoordinatorStore against the run and pass
+// tables. Observing a newer run also invalidates older point-cache generations.
 type RunStore struct {
+	db      generated.DBTX
 	queries *generated.Queries
 }
 
-// NewRunStore builds a RunStore over db, which may be a *pgxpool.Pool or any
-// other generated.DBTX.
+// NewRunStore builds a RunStore over a transaction-capable generated.DBTX,
+// such as a *pgxpool.Pool or pgx.Tx.
 func NewRunStore(db generated.DBTX) *RunStore {
-	return &RunStore{queries: generated.New(db)}
+	return &RunStore{db: db, queries: generated.New(db)}
 }
 
 var _ forecast.PassCoordinatorStore = (*RunStore)(nil)
@@ -31,12 +31,18 @@ func (s *RunStore) ObserveRun(ctx context.Context, model, grid string, modelRun 
 		return 0, false, err
 	}
 
-	id, err := s.upsertRun(ctx, model, grid, modelRun)
+	tx, err := beginForecastTx(ctx, s.db)
+	if err != nil {
+		return 0, false, err
+	}
+	defer tx.Rollback(ctx)
+	queries := generated.New(tx)
+	id, err := upsertForecastRun(ctx, queries, model, grid, modelRun)
 	if err != nil {
 		return 0, false, err
 	}
 
-	current, err := s.queries.AdvanceObservedForecastRun(ctx, generated.AdvanceObservedForecastRunParams{
+	result, err := queries.AdvanceObservedForecastRun(ctx, generated.AdvanceObservedForecastRunParams{
 		Model:        model,
 		Grid:         grid,
 		CurrentRunID: int64(id),
@@ -44,7 +50,15 @@ func (s *RunStore) ObserveRun(ctx context.Context, model, grid string, modelRun 
 	if err != nil {
 		return 0, false, fmt.Errorf("advance observed forecast run: %w", err)
 	}
-	return id, current == int64(id), nil
+	if result.Advanced {
+		if _, err := queries.DeleteObsoleteForecastPointGenerations(ctx, int64(id)); err != nil {
+			return 0, false, fmt.Errorf("delete obsolete point generations: %w", err)
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, false, fmt.Errorf("commit observed forecast run: %w", err)
+	}
+	return id, result.Advanced, nil
 }
 
 // BeginPass implements forecast.PassCoordinatorStore.
@@ -109,7 +123,11 @@ func (s *RunStore) PromotePass(ctx context.Context, pass forecast.PassID) (bool,
 
 // upsertRun get-or-creates the (model, grid, modelRun) run row.
 func (s *RunStore) upsertRun(ctx context.Context, model, grid string, modelRun time.Time) (forecast.RunID, error) {
-	id, err := s.queries.UpsertForecastRun(ctx, generated.UpsertForecastRunParams{
+	return upsertForecastRun(ctx, s.queries, model, grid, modelRun)
+}
+
+func upsertForecastRun(ctx context.Context, queries *generated.Queries, model, grid string, modelRun time.Time) (forecast.RunID, error) {
+	id, err := queries.UpsertForecastRun(ctx, generated.UpsertForecastRunParams{
 		Model:    model,
 		Grid:     grid,
 		ModelRun: toTimestamptz(modelRun),

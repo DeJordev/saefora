@@ -43,7 +43,8 @@ SELECT COALESCE(
 	(SELECT current_run_id FROM advanced),
 	(SELECT observed.current_run_id FROM forecast_observed_runs observed WHERE observed.model = $1 AND observed.grid = $2)
 )::bigint AS current_run_id,
-EXISTS (SELECT 1 FROM gap) AS gap_recorded
+EXISTS (SELECT 1 FROM gap) AS gap_recorded,
+EXISTS (SELECT 1 FROM advanced) AS advanced
 `
 
 type AdvanceObservedForecastRunAndRecordGapParams struct {
@@ -55,6 +56,7 @@ type AdvanceObservedForecastRunAndRecordGapParams struct {
 type AdvanceObservedForecastRunAndRecordGapRow struct {
 	CurrentRunID int64
 	GapRecorded  bool
+	Advanced     bool
 }
 
 // Advances the observed pointer and writes its possible unknown-cause cadence
@@ -62,7 +64,7 @@ type AdvanceObservedForecastRunAndRecordGapRow struct {
 func (q *Queries) AdvanceObservedForecastRunAndRecordGap(ctx context.Context, arg AdvanceObservedForecastRunAndRecordGapParams) (AdvanceObservedForecastRunAndRecordGapRow, error) {
 	row := q.db.QueryRow(ctx, advanceObservedForecastRunAndRecordGap, arg.Model, arg.Grid, arg.CandidateRunID)
 	var i AdvanceObservedForecastRunAndRecordGapRow
-	err := row.Scan(&i.CurrentRunID, &i.GapRecorded)
+	err := row.Scan(&i.CurrentRunID, &i.GapRecorded, &i.Advanced)
 	return i, err
 }
 

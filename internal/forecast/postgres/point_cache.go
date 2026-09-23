@@ -33,16 +33,8 @@ func NewPointCacheStore(db generated.DBTX) *PointCacheStore {
 	return &PointCacheStore{db: db}
 }
 
-type pointCacheBeginner interface {
-	Begin(context.Context) (pgx.Tx, error)
-}
-
 func beginPointCacheTx(ctx context.Context, db generated.DBTX) (pgx.Tx, error) {
-	beginner, ok := db.(pointCacheBeginner)
-	if !ok {
-		return nil, pointCacheStorageError{cause: errors.New("database handle cannot begin a transaction")}
-	}
-	tx, err := beginner.Begin(ctx)
+	tx, err := beginForecastTx(ctx, db)
 	if err != nil {
 		return nil, pointCacheStorageError{cause: err}
 	}

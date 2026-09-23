@@ -13,14 +13,16 @@ import (
 )
 
 // OperationalStore implements operations.OperationalStore with the FC-20
-// operational archive tables.
+// operational archive tables and shared observed-run invalidation.
 type OperationalStore struct {
+	db      generated.DBTX
 	queries *generated.Queries
 }
 
-// NewOperationalStore builds an OperationalStore over db.
+// NewOperationalStore builds an OperationalStore over a transaction-capable
+// database pool or transaction.
 func NewOperationalStore(db generated.DBTX) *OperationalStore {
-	return &OperationalStore{queries: generated.New(db)}
+	return &OperationalStore{db: db, queries: generated.New(db)}
 }
 
 var _ operations.OperationalStore = (*OperationalStore)(nil)
@@ -96,13 +98,27 @@ func (s *OperationalStore) ObserveRunAndRecordGap(ctx context.Context, model, gr
 	if err := forecast.ValidateRunIdentity(model, grid, modelRun); err != nil {
 		return 0, false, err
 	}
-	runID, err := s.queries.UpsertForecastRun(ctx, generated.UpsertForecastRunParams{Model: model, Grid: grid, ModelRun: toTimestamptz(modelRun)})
+	tx, err := beginForecastTx(ctx, s.db)
+	if err != nil {
+		return 0, false, err
+	}
+	defer tx.Rollback(ctx)
+	queries := generated.New(tx)
+	runID, err := upsertForecastRun(ctx, queries, model, grid, modelRun)
 	if err != nil {
 		return 0, false, fmt.Errorf("upsert observed forecast run: %w", err)
 	}
-	result, err := s.queries.AdvanceObservedForecastRunAndRecordGap(ctx, generated.AdvanceObservedForecastRunAndRecordGapParams{Model: model, Grid: grid, CandidateRunID: runID})
+	result, err := queries.AdvanceObservedForecastRunAndRecordGap(ctx, generated.AdvanceObservedForecastRunAndRecordGapParams{Model: model, Grid: grid, CandidateRunID: int64(runID)})
 	if err != nil {
 		return 0, false, fmt.Errorf("advance observed forecast run and record gap: %w", err)
+	}
+	if result.Advanced {
+		if _, err := queries.DeleteObsoleteForecastPointGenerations(ctx, result.CurrentRunID); err != nil {
+			return 0, false, fmt.Errorf("delete obsolete point generations: %w", err)
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, false, fmt.Errorf("commit observed forecast run and gap: %w", err)
 	}
 	return forecast.RunID(result.CurrentRunID), result.GapRecorded, nil
 }

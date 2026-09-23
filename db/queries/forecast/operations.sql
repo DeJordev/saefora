@@ -58,7 +58,8 @@ SELECT COALESCE(
 	(SELECT current_run_id FROM advanced),
 	(SELECT observed.current_run_id FROM forecast_observed_runs observed WHERE observed.model = sqlc.arg(model) AND observed.grid = sqlc.arg(grid))
 )::bigint AS current_run_id,
-EXISTS (SELECT 1 FROM gap) AS gap_recorded;
+EXISTS (SELECT 1 FROM gap) AS gap_recorded,
+EXISTS (SELECT 1 FROM advanced) AS advanced;
 
 -- name: RecordForecastSyncPassAttemptFailure :execrows
 UPDATE forecast_sync_pass_targets

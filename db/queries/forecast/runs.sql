@@ -33,7 +33,8 @@ WITH upserted AS (
 SELECT COALESCE(
 	(SELECT current_run_id FROM upserted),
 	(SELECT o.current_run_id FROM forecast_observed_runs o WHERE o.model = $1 AND o.grid = $2)
-)::bigint AS current_run_id;
+)::bigint AS current_run_id,
+EXISTS (SELECT 1 FROM upserted) AS advanced;
 
 -- name: GetObservedForecastRun :one
 SELECT current_run_id FROM forecast_observed_runs WHERE model = $1 AND grid = $2;

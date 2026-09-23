@@ -4,8 +4,10 @@ package integration_test
 
 import (
 	"context"
+	"errors"
 	"os"
 	"reflect"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -53,7 +55,8 @@ func TestForecastPointCacheSchema(t *testing.T) {
 		if err := rows.Scan(&table, &column); err != nil {
 			t.Fatalf("read point-cache column: %v", err)
 		}
-		if column == "requested_latitude" || column == "requested_longitude" || column == "requester" {
+		switch column {
+		case "requested_latitude", "requested_longitude", "input_latitude", "input_longitude", "requested_point", "center_latitude", "center_longitude", "requester":
 			t.Errorf("private point data column %s.%s must not exist", table, column)
 		}
 	}
@@ -82,28 +85,29 @@ func TestForecastPointCachePersistsCompleteGenerationAcrossRestart(t *testing.T)
 		Center: forecast.Point{Longitude: -8.5, Latitude: 42.5},
 	}
 	validAt := modelRun.Add(time.Hour)
+	originalInput := forecast.Point{Longitude: -8.499, Latitude: 42.501}
 	generation := forecast.PointGeneration{
 		RunID: runID,
 		Cell:  cell,
 		Values: []forecast.NumericValue{{
 			Model: model, Grid: "1km", ModelRun: modelRun, ValidInstant: validAt,
 			Variable: forecast.VariableAirTemperature, Unit: forecast.UnitDegreesCelsius,
-			Value: 17.25, RequestedPoint: cell.Center,
+			Value: 17.25, RequestedPoint: originalInput,
 			EffectivePoint: forecast.Point{Longitude: -8.49, Latitude: 42.51},
 			Provenance:     forecast.Provenance{SourceField: "temperature", SourceVersion: "fixture-v1"},
 		}},
 		Absences: []forecast.NumericAbsence{{
 			Cause: forecast.CauseSourceAbsent, SourceField: "snow_level",
-			RequestedPoint: cell.Center, ValidInstant: validAt, Detail: "missing_hour",
+			RequestedPoint: originalInput, ValidInstant: validAt, Detail: "missing_hour",
 		}},
 		SolarDays: []forecast.SolarDay{{
-			Point: cell.Center, Date: forecast.CivilDate{Year: 2026, Month: time.September, Day: 23},
+			Point: originalInput, Date: forecast.CivilDate{Year: 2026, Month: time.September, Day: 23},
 			Sunrise: modelRun.Add(-time.Hour), SolarNoon: modelRun.Add(6 * time.Hour),
 			Sunset: modelRun.Add(13 * time.Hour), Duration: 12 * time.Hour,
 			Provenance: forecast.Provenance{SourceField: "solar", SourceVersion: "fixture-v1"},
 		}},
 		SolarAbsences: []forecast.SolarAbsence{{
-			Cause: forecast.CauseSourceAbsent, Point: cell.Center,
+			Cause: forecast.CauseSourceAbsent, Point: originalInput,
 			Date: forecast.CivilDate{Year: 2026, Month: time.September, Day: 24}, Detail: "not_published",
 		}},
 		RawResponses: []forecast.PointRawResponse{{
@@ -117,8 +121,17 @@ func TestForecastPointCachePersistsCompleteGenerationAcrossRestart(t *testing.T)
 	if err != nil {
 		t.Fatalf("fill point cache: %v", err)
 	}
-	if !reflect.DeepEqual(stored, generation) {
-		t.Fatalf("filled generation differs from input:\n got %#v\nwant %#v", stored, generation)
+	want := generation
+	want.Values = append([]forecast.NumericValue(nil), generation.Values...)
+	want.Values[0].RequestedPoint = cell.Center
+	want.Absences = append([]forecast.NumericAbsence(nil), generation.Absences...)
+	want.Absences[0].RequestedPoint = cell.Center
+	want.SolarDays = append([]forecast.SolarDay(nil), generation.SolarDays...)
+	want.SolarDays[0].Point = cell.Center
+	want.SolarAbsences = append([]forecast.SolarAbsence(nil), generation.SolarAbsences...)
+	want.SolarAbsences[0].Point = cell.Center
+	if !reflect.DeepEqual(stored, want) {
+		t.Fatalf("filled generation differs from normalized input:\n got %#v\nwant %#v", stored, want)
 	}
 	pool.Close()
 
@@ -132,8 +145,8 @@ func TestForecastPointCachePersistsCompleteGenerationAcrossRestart(t *testing.T)
 	if err != nil || !hit {
 		t.Fatalf("read persisted point cache: hit=%v, err=%v", hit, err)
 	}
-	if !reflect.DeepEqual(got, generation) {
-		t.Fatalf("reopened generation differs:\n got %#v\nwant %#v", got, generation)
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("reopened generation differs:\n got %#v\nwant %#v", got, want)
 	}
 }
 
@@ -198,13 +211,29 @@ func TestForecastPointCacheConcurrentSameKeyFillsOneGeneration(t *testing.T) {
 	}
 }
 
-func cleanupPointCacheRun(t *testing.T, pool *pgxpool.Pool, model string) {
-	t.Helper()
+func TestForecastPointCacheFailedChildWriteLeavesNoPartialGeneration(t *testing.T) {
 	ctx := context.Background()
-	if _, err := pool.Exec(ctx, `DELETE FROM forecast_observed_runs WHERE model = $1`, model); err != nil {
-		t.Errorf("delete observed point-cache run: %v", err)
+	pool, err := pgxpool.New(ctx, os.Getenv("DATABASE_URL"))
+	if err != nil {
+		t.Fatalf("configure database pool: %v", err)
 	}
-	if _, err := pool.Exec(ctx, `DELETE FROM forecast_runs WHERE model = $1`, model); err != nil {
-		t.Errorf("delete point-cache run: %v", err)
+	defer pool.Close()
+	model := "point-cache-rollback-" + t.Name()
+	defer cleanupPointCacheRun(t, pool, model)
+	modelRun := time.Date(2026, 9, 23, 10, 0, 0, 0, time.UTC)
+	runID, advanced, err := forecastpostgres.NewRunStore(pool).ObserveRun(ctx, model, "1km", modelRun)
+	if err != nil || !advanced {
+		t.Fatalf("observe cache run: advanced=%v err=%v", advanced, err)
 	}
+	cell := forecast.PointGridCell{EastingIndex: 345, NorthingIndex: 678, Center: forecast.Point{Longitude: -8.35, Latitude: 42.65}}
+	generation := completePointGeneration(model, runID, modelRun, cell)
+	generation.Values = append(generation.Values, generation.Values[0])
+	_, err = forecastpostgres.NewPointCacheStore(pool).Fill(ctx, generation)
+	if !errors.Is(err, forecastpostgres.ErrPointCacheStorage) {
+		t.Fatalf("duplicate child identity should fail as a safe storage error, got %v", err)
+	}
+	if strings.Contains(err.Error(), "forecast_point_values") || strings.Contains(err.Error(), "345") || strings.Contains(err.Error(), "678") {
+		t.Fatalf("storage error exposed SQL detail or cell identity: %v", err)
+	}
+	assertPointGenerationCounts(t, pool, runID, cell, 0, 0, 0, 0, 0, 0)
 }

@@ -24,13 +24,19 @@ WITH upserted AS (
 SELECT COALESCE(
 	(SELECT current_run_id FROM upserted),
 	(SELECT o.current_run_id FROM forecast_observed_runs o WHERE o.model = $1 AND o.grid = $2)
-)::bigint AS current_run_id
+)::bigint AS current_run_id,
+EXISTS (SELECT 1 FROM upserted) AS advanced
 `
 
 type AdvanceObservedForecastRunParams struct {
 	Model        string
 	Grid         string
 	CurrentRunID int64
+}
+
+type AdvanceObservedForecastRunRow struct {
+	CurrentRunID int64
+	Advanced     bool
 }
 
 // Inserts the pointer row on first observation, or advances it only when
@@ -41,11 +47,11 @@ type AdvanceObservedForecastRunParams struct {
 // no row, so the outer SELECT falls back to reading the pointer's
 // unaffected value (same "always return exactly one row" shape as
 // PromoteForecastSyncPass, avoiding a "no rows in result set" error).
-func (q *Queries) AdvanceObservedForecastRun(ctx context.Context, arg AdvanceObservedForecastRunParams) (int64, error) {
+func (q *Queries) AdvanceObservedForecastRun(ctx context.Context, arg AdvanceObservedForecastRunParams) (AdvanceObservedForecastRunRow, error) {
 	row := q.db.QueryRow(ctx, advanceObservedForecastRun, arg.Model, arg.Grid, arg.CurrentRunID)
-	var current_run_id int64
-	err := row.Scan(&current_run_id)
-	return current_run_id, err
+	var i AdvanceObservedForecastRunRow
+	err := row.Scan(&i.CurrentRunID, &i.Advanced)
+	return i, err
 }
 
 const beginForecastSyncPass = `-- name: BeginForecastSyncPass :one
