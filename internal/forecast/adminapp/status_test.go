@@ -94,12 +94,34 @@ func TestForecastStatusExplainsEmptyHistory(t *testing.T) {
 		"last_completed: none\n" +
 		"last_successful: none\n" +
 		"archive_gaps: total=0\n" +
+		"prune: never\n" +
 		"hint: no forecast sync has run; run \"worker forecast sync\"\n"
 	if status != 0 || stderr != "" || stdout != want {
 		t.Fatalf("unexpected result: status=%d stderr=%q stdout=\n%s", status, stderr, stdout)
 	}
 	if !closed {
 		t.Fatal("expected the status connection to be released")
+	}
+}
+
+func TestForecastStatusPrintsLatestAndLastSuccessfulPrune(t *testing.T) {
+	started := time.Date(2026, 9, 23, 10, 0, 0, 0, time.UTC)
+	failed := operations.PruneFailurePersistence
+	status := operations.OperationalStatus{
+		LastPrune: &operations.CompletedPruneJob{ID: 8, Summary: operations.PruneJobSummary{
+			StartedAt: started, FinishedAt: started.Add(1500 * time.Millisecond), Outcome: operations.PruneOutcomeFailed,
+			FailureCategory: &failed,
+		}},
+		LastSuccessfulPrune: &operations.CompletedPruneJob{ID: 7, Summary: operations.PruneJobSummary{
+			StartedAt: started.Add(-time.Hour), FinishedAt: started.Add(-time.Hour + time.Second),
+			Outcome: operations.PruneOutcomeComplete, RawResponses: 4, PointGenerations: 2,
+		}},
+	}
+	var out bytes.Buffer
+	writeStatus(&out, status)
+	if !strings.Contains(out.String(), "last_prune: job=8 outcome=failed failure=persistence raw_responses=0 point_generations=0 duration=1.5s") ||
+		!strings.Contains(out.String(), "last_successful_prune: job=7 outcome=complete failure=- raw_responses=4 point_generations=2 duration=1s") {
+		t.Fatalf("status omitted prune summaries: %s", out.String())
 	}
 }
 
@@ -139,7 +161,8 @@ func TestForecastStatusPrintsRunsJobsUnfinishedAndGaps(t *testing.T) {
 		"last_successful: job=17 outcome=partial failure=- run=42 started_at=2026-09-21T22:00:00Z finished_at=2026-09-21T22:02:00Z" +
 		" targets=20 succeeded=19 failed=1 values=900 absences=3 rejected=2 corrections=4 gaps=1 retries=2\n" +
 		"unfinished: job=19 started_at=2026-09-22T00:00:00Z run=42 outcome not recorded (still running or interrupted)\n" +
-		"archive_gaps: total=3 latest=WRF/1km 2026-09-20T22:00:00Z..2026-09-21T10:00:00Z\n"
+		"archive_gaps: total=3 latest=WRF/1km 2026-09-20T22:00:00Z..2026-09-21T10:00:00Z\n" +
+		"prune: never\n"
 	if status != 0 || stderr != "" || stdout != want {
 		t.Fatalf("unexpected result: status=%d stderr=%q stdout=\n%s", status, stderr, stdout)
 	}

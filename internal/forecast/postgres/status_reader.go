@@ -77,6 +77,12 @@ func readStatus(ctx context.Context, queries *generated.Queries) (operations.Ope
 	if status.LatestGap, err = optionalRow(archiveGap)(queries.GetLatestForecastArchiveGap(ctx)); err != nil {
 		return status, fmt.Errorf("latest archive gap: %w", err)
 	}
+	if status.LastPrune, err = optionalRow(completedPruneJob)(queries.GetLatestFinishedForecastPruneJob(ctx)); err != nil {
+		return status, fmt.Errorf("latest finished prune: %w", err)
+	}
+	if status.LastSuccessfulPrune, err = optionalRow(completedPruneJob)(queries.GetLatestSuccessfulForecastPruneJob(ctx)); err != nil {
+		return status, fmt.Errorf("latest successful prune: %w", err)
+	}
 	return status, nil
 }
 
@@ -151,5 +157,21 @@ func archiveGap(row generated.GetLatestForecastArchiveGapRow) operations.Archive
 		Grid:     row.Grid,
 		StartsAt: row.StartsAt.Time.UTC(),
 		EndsAt:   row.EndsAt.Time.UTC(),
+	}
+}
+
+func completedPruneJob(row generated.ForecastPruneJob) operations.CompletedPruneJob {
+	var category *operations.PruneFailureCategory
+	if row.FailureCategory.Valid {
+		value := operations.PruneFailureCategory(row.FailureCategory.String)
+		category = &value
+	}
+	return operations.CompletedPruneJob{
+		ID: operations.PruneJobID(row.ID),
+		Summary: operations.PruneJobSummary{
+			StartedAt: row.StartedAt.Time.UTC(), FinishedAt: row.FinishedAt.Time.UTC(),
+			Outcome: operations.PruneOutcome(row.Outcome.String), FailureCategory: category,
+			RawResponses: row.RawResponseCount, PointGenerations: row.PointGenerationCount,
+		},
 	}
 }

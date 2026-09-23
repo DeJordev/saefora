@@ -28,6 +28,41 @@ type CompletedSyncJob struct {
 	Summary SyncJobSummary
 }
 
+// CompletedPruneJob is one finished retention-cleanup summary.
+type CompletedPruneJob struct {
+	ID      PruneJobID
+	Summary PruneJobSummary
+}
+
+// PruneJobID identifies one durable prune invocation.
+type PruneJobID int64
+
+// PruneOutcome is a terminal prune result.
+type PruneOutcome string
+
+// PruneFailureCategory is a safe classification of a failed prune.
+type PruneFailureCategory string
+
+// Supported prune outcomes and safe failure categories.
+const (
+	PruneOutcomeComplete    PruneOutcome         = "complete"
+	PruneOutcomeFailed      PruneOutcome         = "failed"
+	PruneOutcomeCanceled    PruneOutcome         = "canceled"
+	PruneFailurePersistence PruneFailureCategory = "persistence"
+	PruneFailureCanceled    PruneFailureCategory = "canceled"
+	PruneFailureUnknown     PruneFailureCategory = "unknown"
+)
+
+// PruneJobSummary is the safe, durable result of one prune invocation.
+type PruneJobSummary struct {
+	StartedAt        time.Time
+	FinishedAt       time.Time
+	Outcome          PruneOutcome
+	FailureCategory  *PruneFailureCategory
+	RawResponses     int64
+	PointGenerations int64
+}
+
 // UnfinishedSyncJob is a sync job without a recorded outcome. It is either
 // still running or was interrupted before its summary was written; the
 // archive cannot tell the two apart.
@@ -52,17 +87,19 @@ type ArchiveGap struct {
 // recent job without an outcome started after LastCompleted, so a row left by
 // an interrupted worker never masks a later completed sync.
 type OperationalStatus struct {
-	Runs           []RunState
-	LastCompleted  *CompletedSyncJob
-	LastSuccessful *CompletedSyncJob
-	Unfinished     *UnfinishedSyncJob
-	GapCount       int
-	LatestGap      *ArchiveGap
+	Runs                []RunState
+	LastCompleted       *CompletedSyncJob
+	LastSuccessful      *CompletedSyncJob
+	Unfinished          *UnfinishedSyncJob
+	GapCount            int
+	LatestGap           *ArchiveGap
+	LastPrune           *CompletedPruneJob
+	LastSuccessfulPrune *CompletedPruneJob
 }
 
 // Empty reports whether no run, job or gap has been recorded yet.
 func (status OperationalStatus) Empty() bool {
-	return len(status.Runs) == 0 && status.LastCompleted == nil && status.Unfinished == nil && status.GapCount == 0
+	return len(status.Runs) == 0 && status.LastCompleted == nil && status.Unfinished == nil && status.GapCount == 0 && status.LastPrune == nil
 }
 
 // StatusReader reads the operational status for human operators.

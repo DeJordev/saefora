@@ -69,9 +69,27 @@ func writeStatus(w io.Writer, status operations.OperationalStatus) {
 		fmt.Fprintf(w, " latest=%s/%s %s..%s", gap.Model, gap.Grid, formatInstant(gap.StartsAt), formatInstant(gap.EndsAt))
 	}
 	fmt.Fprintln(w)
+	if status.LastPrune == nil {
+		fmt.Fprintln(w, "prune: never")
+	} else {
+		fmt.Fprintf(w, "last_prune: %s\n", formatPruneJob(status.LastPrune))
+		if status.LastSuccessfulPrune != nil && status.LastSuccessfulPrune.ID != status.LastPrune.ID {
+			fmt.Fprintf(w, "last_successful_prune: %s\n", formatPruneJob(status.LastSuccessfulPrune))
+		}
+	}
 	if status.Empty() {
 		fmt.Fprintln(w, `hint: no forecast sync has run; run "worker forecast sync"`)
 	}
+}
+
+func formatPruneJob(job *operations.CompletedPruneJob) string {
+	failure := "-"
+	if job.Summary.FailureCategory != nil {
+		failure = string(*job.Summary.FailureCategory)
+	}
+	duration := job.Summary.FinishedAt.Sub(job.Summary.StartedAt)
+	return fmt.Sprintf("job=%d outcome=%s failure=%s raw_responses=%d point_generations=%d duration=%s",
+		job.ID, job.Summary.Outcome, failure, job.Summary.RawResponses, job.Summary.PointGenerations, duration)
 }
 
 func formatCompletedJob(job *operations.CompletedSyncJob) string {
