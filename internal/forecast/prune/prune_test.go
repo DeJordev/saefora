@@ -49,16 +49,16 @@ func TestPruneUsesStrictNinetyDayCutoffAndRecordsCounts(t *testing.T) {
 	if !store.cutoff.Equal(wantCutoff) {
 		t.Fatalf("cutoff = %s, want %s", store.cutoff, wantCutoff)
 	}
-	if result.RawResponses != 3 || result.PointGenerations != 2 || store.job.Outcome != OutcomeComplete {
+	if result.RawResponses != 3 || result.PointGenerations != 2 || result.Outcome != OutcomeComplete || result.FailureCategory != "" || store.job.Outcome != OutcomeComplete {
 		t.Fatalf("unexpected result/job: result=%+v job=%+v", result, store.job)
 	}
 }
 
 func TestPruneRecordsFailureWithoutCounts(t *testing.T) {
 	store := &fakeStore{raw: 3, point: 2, err: errors.New("database detail")}
-	_, err := (&Pruner{Store: store, Clock: func() time.Time { return time.Now() }}).Run(context.Background())
-	if err == nil || store.job.Outcome != OutcomeFailed || store.job.FailureCategory != FailurePersistence || store.job.RawResponses != 0 || store.job.PointGenerations != 0 {
-		t.Fatalf("unexpected failure summary: err=%v job=%+v", err, store.job)
+	got, err := (&Pruner{Store: store, Clock: func() time.Time { return time.Now() }}).Run(context.Background())
+	if err == nil || got.Outcome != OutcomeFailed || got.FailureCategory != FailurePersistence || got.RawResponses != 0 || got.PointGenerations != 0 || store.job != got {
+		t.Fatalf("unexpected failure summary: err=%v returned=%+v persisted=%+v", err, got, store.job)
 	}
 }
 
@@ -66,9 +66,9 @@ func TestPruneRecordsCancellationWithoutCounts(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	store := &fakeStore{err: context.Canceled}
-	_, err := (&Pruner{Store: store, Clock: func() time.Time { return time.Now() }}).Run(ctx)
-	if !errors.Is(err, context.Canceled) || store.job.Outcome != OutcomeCanceled || store.job.FailureCategory != FailureCanceled {
-		t.Fatalf("unexpected cancellation summary: err=%v job=%+v", err, store.job)
+	got, err := (&Pruner{Store: store, Clock: func() time.Time { return time.Now() }}).Run(ctx)
+	if !errors.Is(err, context.Canceled) || got.Outcome != OutcomeCanceled || got.FailureCategory != FailureCanceled || store.job != got {
+		t.Fatalf("unexpected cancellation summary: err=%v returned=%+v persisted=%+v", err, got, store.job)
 	}
 }
 
@@ -105,16 +105,24 @@ func TestPruneRecordsCompleteJobWhenCanceledAfterCommit(t *testing.T) {
 
 func TestPruneReportsFinishFailureSeparatelyFromDelete(t *testing.T) {
 	store := &fakeStore{raw: 1, finishErr: errors.New("finish detail")}
-	_, err := (&Pruner{Store: store, Clock: func() time.Time { return time.Now() }}).Run(context.Background())
-	if err == nil || !strings.Contains(err.Error(), "finish job") || strings.Contains(err.Error(), "delete expired data") {
-		t.Fatalf("finish failure error = %v; want a finish error without a delete error", err)
+	got, err := (&Pruner{Store: store, Clock: func() time.Time { return time.Now() }}).Run(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "finish job") || strings.Contains(err.Error(), "delete expired data") ||
+		got.Outcome != OutcomeFailed || got.FailureCategory != FailurePersistence || got.RawResponses != 0 || got.PointGenerations != 0 {
+		t.Fatalf("finish failure summary=%+v error=%v; want failed persistence summary without a delete error", got, err)
 	}
 }
 
 func TestPruneDoesNotDeleteWhenStartFails(t *testing.T) {
 	store := &fakeStore{startErr: errors.New("start detail")}
-	_, err := (&Pruner{Store: store, Clock: func() time.Time { return time.Now() }}).Run(context.Background())
+	started := time.Date(2026, 9, 23, 12, 0, 0, 0, time.UTC)
+	finished := started.Add(20 * time.Millisecond)
+	times := []time.Time{started, finished}
+	index := 0
+	got, err := (&Pruner{Store: store, Clock: func() time.Time { value := times[index]; index++; return value }}).Run(context.Background())
 	if err == nil || store.deleted || store.finished {
 		t.Fatalf("start failure: err=%v deleted=%v finished=%v; want error before any delete", err, store.deleted, store.finished)
+	}
+	if got.Outcome != OutcomeFailed || got.FailureCategory != FailurePersistence || !got.StartedAt.Equal(started) || !got.FinishedAt.Equal(finished) || got.RawResponses != 0 || got.PointGenerations != 0 {
+		t.Fatalf("start failure summary = %+v; want safe failed summary", got)
 	}
 }

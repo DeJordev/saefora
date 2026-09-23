@@ -68,7 +68,7 @@ func TestForecastPruneRetentionInventoryAndIdempotency(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("recorded prune jobs = %d, want one per invocation", len(jobs))
 	}
-	for i, result := range []prune.Result{first, second} {
+	for i, result := range []prune.Summary{first, second} {
 		want := pruneJobRow{outcome: "complete", rawResponses: result.RawResponses, pointGenerations: result.PointGenerations, finished: true}
 		if got := jobs[i]; got != want {
 			t.Fatalf("prune job %d = %+v, want %+v", i, got, want)
@@ -262,7 +262,7 @@ func pruneJobsStartedAt(t *testing.T, pool *pgxpool.Pool, startedAt time.Time) [
 	return jobs
 }
 
-func assertPruneStatus(t *testing.T, fixture pruneFixture, latest prune.Result) {
+func assertPruneStatus(t *testing.T, fixture pruneFixture, latest prune.Summary) {
 	t.Helper()
 	stdout, stderr, status := runForecastAdmin("status")
 	want := fmt.Sprintf("outcome=complete failure=- finished_at=%s raw_responses=%d point_generations=%d",

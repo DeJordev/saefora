@@ -62,12 +62,6 @@ type Pruner struct {
 	Clock func() time.Time
 }
 
-// Result reports the top-level rows removed by a successful prune.
-type Result struct {
-	RawResponses     int64
-	PointGenerations int64
-}
-
 // ValidateSummary rejects terminal summaries that cannot be stored safely.
 func ValidateSummary(summary Summary) error {
 	if summary.StartedAt.IsZero() || summary.FinishedAt.IsZero() || summary.FinishedAt.Before(summary.StartedAt) {
@@ -99,14 +93,16 @@ func ValidateSummary(summary Summary) error {
 }
 
 // Run records one prune invocation and removes expired data.
-func (p *Pruner) Run(ctx context.Context) (Result, error) {
+func (p *Pruner) Run(ctx context.Context) (Summary, error) {
 	if ctx == nil || p.Store == nil || p.Clock == nil {
-		return Result{}, fmt.Errorf("prune forecast data: context, store and clock are required")
+		return Summary{}, fmt.Errorf("prune forecast data: context, store and clock are required")
 	}
 	started := p.Clock().UTC().Truncate(time.Microsecond)
 	job, err := p.Store.Start(ctx, started)
 	if err != nil {
-		return Result{}, fmt.Errorf("prune forecast data: start job: %w", err)
+		finished := p.Clock().UTC().Truncate(time.Microsecond)
+		summary := terminalSummary(ctx, started, finished, 0, 0, err)
+		return summary, fmt.Errorf("prune forecast data: start job: %w", err)
 	}
 	raw, point, deleteErr := p.Store.DeleteExpired(ctx, started.Add(-retention))
 	finished := p.Clock().UTC().Truncate(time.Microsecond)
@@ -121,11 +117,14 @@ func (p *Pruner) Run(ctx context.Context) (Result, error) {
 	}
 	if err := p.Store.Finish(finishCtx, job, summary); err != nil {
 		runErr = errors.Join(runErr, fmt.Errorf("finish job: %w", err))
+		summary.Outcome = OutcomeFailed
+		summary.FailureCategory = FailurePersistence
+		summary.RawResponses, summary.PointGenerations = 0, 0
 	}
 	if runErr != nil {
-		return Result{}, fmt.Errorf("prune forecast data: %w", runErr)
+		return summary, fmt.Errorf("prune forecast data: %w", runErr)
 	}
-	return Result{RawResponses: raw, PointGenerations: point}, nil
+	return summary, nil
 }
 
 // terminalSummary classifies one invocation. Counts are kept only on success,
