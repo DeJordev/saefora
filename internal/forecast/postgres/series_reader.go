@@ -50,8 +50,8 @@ func (r *SeriesReader) ReadCurrent(ctx context.Context, model, grid string, revi
 		return reads.Snapshot{}, fmt.Errorf("read promoted forecast run: %w", err)
 	}
 
-	run := readRun{id: row.ID, model: model, grid: grid, modelRun: fromReadInstant(row.ModelRun)}
-	series, err := readRunSeries(ctx, queries, run, revisions)
+	run := readRun{id: row.ID, modelRun: fromReadInstant(row.ModelRun)}
+	series, err := readRunSeries(ctx, queries, model, grid, []readRun{run}, revisions)
 	if err != nil {
 		return reads.Snapshot{}, fmt.Errorf("read current forecast: %w", err)
 	}
@@ -81,19 +81,17 @@ func (r *SeriesReader) ReadExact(ctx context.Context, model, grid string, modelR
 		return reads.Series{}, fmt.Errorf("read eligible forecast run: %w", err)
 	}
 
-	run := readRun{id: row.ID, model: model, grid: grid, modelRun: fromReadInstant(row.ModelRun)}
-	series, err := readRunSeries(ctx, queries, run, []forecast.TargetRevisionID{revision})
+	run := readRun{id: row.ID, modelRun: fromReadInstant(row.ModelRun)}
+	series, err := readRunSeries(ctx, queries, model, grid, []readRun{run}, []forecast.TargetRevisionID{revision})
 	if err != nil {
 		return reads.Series{}, fmt.Errorf("read exact forecast: %w", err)
 	}
 	return series[0], nil
 }
 
-// readRun is the run identity a read resolved.
+// readRun is a run of the read's model and grid that the read resolved.
 type readRun struct {
 	id       int64
-	model    string
-	grid     string
 	modelRun time.Time
 }
 

@@ -85,36 +85,37 @@ func (q *Queries) GetPromotedForecastReadRun(ctx context.Context, arg GetPromote
 }
 
 const listForecastReadAbsences = `-- name: ListForecastReadAbsences :many
-SELECT target_revision_id, valid_instant, source_field, cause, detail
+SELECT target_revision_id, model_run, valid_instant, source_field, cause, detail
 FROM forecast_value_absences
 WHERE target_revision_id = ANY($1::bigint[])
-	AND model = $2 AND grid = $3 AND model_run = $4
-ORDER BY target_revision_id, valid_instant, source_field
+	AND model = $2 AND grid = $3 AND model_run = ANY($4::timestamptz[])
+ORDER BY target_revision_id, model_run, valid_instant, source_field
 `
 
 type ListForecastReadAbsencesParams struct {
 	TargetRevisionIds []int64
 	Model             string
 	Grid              string
-	ModelRun          pgtype.Timestamptz
+	ModelRuns         []pgtype.Timestamptz
 }
 
 type ListForecastReadAbsencesRow struct {
 	TargetRevisionID int64
+	ModelRun         pgtype.Timestamptz
 	ValidInstant     pgtype.Timestamptz
 	SourceField      string
 	Cause            string
 	Detail           string
 }
 
-// Only absences stored under this exact run. Run-less absences carry the
+// Only absences stored under the requested runs. Run-less absences carry the
 // zero-time model_run sentinel and never match a real run.
 func (q *Queries) ListForecastReadAbsences(ctx context.Context, arg ListForecastReadAbsencesParams) ([]ListForecastReadAbsencesRow, error) {
 	rows, err := q.db.Query(ctx, listForecastReadAbsences,
 		arg.TargetRevisionIds,
 		arg.Model,
 		arg.Grid,
-		arg.ModelRun,
+		arg.ModelRuns,
 	)
 	if err != nil {
 		return nil, err
@@ -125,6 +126,7 @@ func (q *Queries) ListForecastReadAbsences(ctx context.Context, arg ListForecast
 		var i ListForecastReadAbsencesRow
 		if err := rows.Scan(
 			&i.TargetRevisionID,
+			&i.ModelRun,
 			&i.ValidInstant,
 			&i.SourceField,
 			&i.Cause,
@@ -142,26 +144,29 @@ func (q *Queries) ListForecastReadAbsences(ctx context.Context, arg ListForecast
 
 const listForecastReadRevisions = `-- name: ListForecastReadRevisions :many
 SELECT
+	runs.run_id::bigint AS run_id,
 	tr.id,
 	tr.latitude,
 	tr.longitude,
 	COALESCE(bool_or(spt.succeeded) FILTER (WHERE spt.attempted_at IS NOT NULL), false)::boolean AS any_succeeded,
 	COALESCE(bool_or(NOT spt.succeeded) FILTER (WHERE spt.attempted_at IS NOT NULL), false)::boolean AS any_failed
 FROM forecast_target_revisions tr
+CROSS JOIN unnest($1::bigint[]) WITH ORDINALITY AS runs(run_id, position)
 LEFT JOIN forecast_sync_pass_targets spt
 	ON spt.target_revision_id = tr.id
-	AND spt.pass_id IN (SELECT sp.id FROM forecast_sync_passes sp WHERE sp.run_id = $1)
+	AND spt.pass_id IN (SELECT sp.id FROM forecast_sync_passes sp WHERE sp.run_id = runs.run_id)
 WHERE tr.id = ANY($2::bigint[])
-GROUP BY tr.id
-ORDER BY tr.id
+GROUP BY runs.position, runs.run_id, tr.id
+ORDER BY runs.position, tr.id
 `
 
 type ListForecastReadRevisionsParams struct {
-	RunID             int64
+	RunIds            []int64
 	TargetRevisionIds []int64
 }
 
 type ListForecastReadRevisionsRow struct {
+	RunID        int64
 	ID           int64
 	Latitude     float64
 	Longitude    float64
@@ -169,11 +174,12 @@ type ListForecastReadRevisionsRow struct {
 	AnyFailed    bool
 }
 
-// Returns each requested revision that exists, with its requested point and
-// whether any pass for the run recorded a successful or a failed attempt
-// for it. A missing row means the revision does not exist.
+// Returns each requested revision that exists once per requested run, with
+// its requested point and whether any pass for that run recorded a
+// successful or a failed attempt for it. Rows follow the order of run_ids,
+// then ascending revision. A revision without rows does not exist.
 func (q *Queries) ListForecastReadRevisions(ctx context.Context, arg ListForecastReadRevisionsParams) ([]ListForecastReadRevisionsRow, error) {
-	rows, err := q.db.Query(ctx, listForecastReadRevisions, arg.RunID, arg.TargetRevisionIds)
+	rows, err := q.db.Query(ctx, listForecastReadRevisions, arg.RunIds, arg.TargetRevisionIds)
 	if err != nil {
 		return nil, err
 	}
@@ -182,6 +188,7 @@ func (q *Queries) ListForecastReadRevisions(ctx context.Context, arg ListForecas
 	for rows.Next() {
 		var i ListForecastReadRevisionsRow
 		if err := rows.Scan(
+			&i.RunID,
 			&i.ID,
 			&i.Latitude,
 			&i.Longitude,
@@ -199,22 +206,23 @@ func (q *Queries) ListForecastReadRevisions(ctx context.Context, arg ListForecas
 }
 
 const listForecastReadSkyConditions = `-- name: ListForecastReadSkyConditions :many
-SELECT target_revision_id, valid_instant, code, effective_latitude, effective_longitude, source_field, source_version
+SELECT target_revision_id, model_run, valid_instant, code, effective_latitude, effective_longitude, source_field, source_version
 FROM forecast_sky_conditions
 WHERE target_revision_id = ANY($1::bigint[])
-	AND model = $2 AND grid = $3 AND model_run = $4
-ORDER BY target_revision_id, valid_instant, effective_latitude, effective_longitude
+	AND model = $2 AND grid = $3 AND model_run = ANY($4::timestamptz[])
+ORDER BY target_revision_id, model_run, valid_instant, effective_latitude, effective_longitude
 `
 
 type ListForecastReadSkyConditionsParams struct {
 	TargetRevisionIds []int64
 	Model             string
 	Grid              string
-	ModelRun          pgtype.Timestamptz
+	ModelRuns         []pgtype.Timestamptz
 }
 
 type ListForecastReadSkyConditionsRow struct {
 	TargetRevisionID   int64
+	ModelRun           pgtype.Timestamptz
 	ValidInstant       pgtype.Timestamptz
 	Code               string
 	EffectiveLatitude  float64
@@ -228,7 +236,7 @@ func (q *Queries) ListForecastReadSkyConditions(ctx context.Context, arg ListFor
 		arg.TargetRevisionIds,
 		arg.Model,
 		arg.Grid,
-		arg.ModelRun,
+		arg.ModelRuns,
 	)
 	if err != nil {
 		return nil, err
@@ -239,6 +247,7 @@ func (q *Queries) ListForecastReadSkyConditions(ctx context.Context, arg ListFor
 		var i ListForecastReadSkyConditionsRow
 		if err := rows.Scan(
 			&i.TargetRevisionID,
+			&i.ModelRun,
 			&i.ValidInstant,
 			&i.Code,
 			&i.EffectiveLatitude,
@@ -279,7 +288,7 @@ type ListForecastReadSolarAbsencesRow struct {
 }
 
 // Solar absences of the (revision, civil date) pairs the caller derived from
-// the run's instants; a pair with the '0001-01-01' sentinel selects the
+// the runs' instants; a pair with the '0001-01-01' sentinel selects the
 // revision's whole-point target_error absence.
 func (q *Queries) ListForecastReadSolarAbsences(ctx context.Context, arg ListForecastReadSolarAbsencesParams) ([]ListForecastReadSolarAbsencesRow, error) {
 	rows, err := q.db.Query(ctx, listForecastReadSolarAbsences, arg.TargetRevisionIds, arg.CivilDates)
@@ -333,7 +342,7 @@ type ListForecastReadSolarDaysRow struct {
 }
 
 // Solar days of the (revision, civil date) pairs the caller derived from the
-// run's instants.
+// runs' instants.
 func (q *Queries) ListForecastReadSolarDays(ctx context.Context, arg ListForecastReadSolarDaysParams) ([]ListForecastReadSolarDaysRow, error) {
 	rows, err := q.db.Query(ctx, listForecastReadSolarDays, arg.TargetRevisionIds, arg.CivilDates)
 	if err != nil {
@@ -364,22 +373,23 @@ func (q *Queries) ListForecastReadSolarDays(ctx context.Context, arg ListForecas
 }
 
 const listForecastReadValues = `-- name: ListForecastReadValues :many
-SELECT target_revision_id, valid_instant, variable, unit, value, effective_latitude, effective_longitude, source_field, source_version
+SELECT target_revision_id, model_run, valid_instant, variable, unit, value, effective_latitude, effective_longitude, source_field, source_version
 FROM forecast_values
 WHERE target_revision_id = ANY($1::bigint[])
-	AND model = $2 AND grid = $3 AND model_run = $4
-ORDER BY target_revision_id, valid_instant, variable, unit, effective_latitude, effective_longitude
+	AND model = $2 AND grid = $3 AND model_run = ANY($4::timestamptz[])
+ORDER BY target_revision_id, model_run, valid_instant, variable, unit, effective_latitude, effective_longitude
 `
 
 type ListForecastReadValuesParams struct {
 	TargetRevisionIds []int64
 	Model             string
 	Grid              string
-	ModelRun          pgtype.Timestamptz
+	ModelRuns         []pgtype.Timestamptz
 }
 
 type ListForecastReadValuesRow struct {
 	TargetRevisionID   int64
+	ModelRun           pgtype.Timestamptz
 	ValidInstant       pgtype.Timestamptz
 	Variable           string
 	Unit               string
@@ -395,7 +405,7 @@ func (q *Queries) ListForecastReadValues(ctx context.Context, arg ListForecastRe
 		arg.TargetRevisionIds,
 		arg.Model,
 		arg.Grid,
-		arg.ModelRun,
+		arg.ModelRuns,
 	)
 	if err != nil {
 		return nil, err
@@ -406,6 +416,7 @@ func (q *Queries) ListForecastReadValues(ctx context.Context, arg ListForecastRe
 		var i ListForecastReadValuesRow
 		if err := rows.Scan(
 			&i.TargetRevisionID,
+			&i.ModelRun,
 			&i.ValidInstant,
 			&i.Variable,
 			&i.Unit,

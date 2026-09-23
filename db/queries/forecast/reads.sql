@@ -35,49 +35,52 @@ WHERE r.model = sqlc.arg(model) AND r.grid = sqlc.arg(grid) AND r.model_run = sq
 	);
 
 -- name: ListForecastReadRevisions :many
--- Returns each requested revision that exists, with its requested point and
--- whether any pass for the run recorded a successful or a failed attempt
--- for it. A missing row means the revision does not exist.
+-- Returns each requested revision that exists once per requested run, with
+-- its requested point and whether any pass for that run recorded a
+-- successful or a failed attempt for it. Rows follow the order of run_ids,
+-- then ascending revision. A revision without rows does not exist.
 SELECT
+	runs.run_id::bigint AS run_id,
 	tr.id,
 	tr.latitude,
 	tr.longitude,
 	COALESCE(bool_or(spt.succeeded) FILTER (WHERE spt.attempted_at IS NOT NULL), false)::boolean AS any_succeeded,
 	COALESCE(bool_or(NOT spt.succeeded) FILTER (WHERE spt.attempted_at IS NOT NULL), false)::boolean AS any_failed
 FROM forecast_target_revisions tr
+CROSS JOIN unnest(sqlc.arg(run_ids)::bigint[]) WITH ORDINALITY AS runs(run_id, position)
 LEFT JOIN forecast_sync_pass_targets spt
 	ON spt.target_revision_id = tr.id
-	AND spt.pass_id IN (SELECT sp.id FROM forecast_sync_passes sp WHERE sp.run_id = sqlc.arg(run_id))
+	AND spt.pass_id IN (SELECT sp.id FROM forecast_sync_passes sp WHERE sp.run_id = runs.run_id)
 WHERE tr.id = ANY(sqlc.arg(target_revision_ids)::bigint[])
-GROUP BY tr.id
-ORDER BY tr.id;
+GROUP BY runs.position, runs.run_id, tr.id
+ORDER BY runs.position, tr.id;
 
 -- name: ListForecastReadValues :many
-SELECT target_revision_id, valid_instant, variable, unit, value, effective_latitude, effective_longitude, source_field, source_version
+SELECT target_revision_id, model_run, valid_instant, variable, unit, value, effective_latitude, effective_longitude, source_field, source_version
 FROM forecast_values
 WHERE target_revision_id = ANY(sqlc.arg(target_revision_ids)::bigint[])
-	AND model = sqlc.arg(model) AND grid = sqlc.arg(grid) AND model_run = sqlc.arg(model_run)
-ORDER BY target_revision_id, valid_instant, variable, unit, effective_latitude, effective_longitude;
+	AND model = sqlc.arg(model) AND grid = sqlc.arg(grid) AND model_run = ANY(sqlc.arg(model_runs)::timestamptz[])
+ORDER BY target_revision_id, model_run, valid_instant, variable, unit, effective_latitude, effective_longitude;
 
 -- name: ListForecastReadSkyConditions :many
-SELECT target_revision_id, valid_instant, code, effective_latitude, effective_longitude, source_field, source_version
+SELECT target_revision_id, model_run, valid_instant, code, effective_latitude, effective_longitude, source_field, source_version
 FROM forecast_sky_conditions
 WHERE target_revision_id = ANY(sqlc.arg(target_revision_ids)::bigint[])
-	AND model = sqlc.arg(model) AND grid = sqlc.arg(grid) AND model_run = sqlc.arg(model_run)
-ORDER BY target_revision_id, valid_instant, effective_latitude, effective_longitude;
+	AND model = sqlc.arg(model) AND grid = sqlc.arg(grid) AND model_run = ANY(sqlc.arg(model_runs)::timestamptz[])
+ORDER BY target_revision_id, model_run, valid_instant, effective_latitude, effective_longitude;
 
 -- name: ListForecastReadAbsences :many
--- Only absences stored under this exact run. Run-less absences carry the
+-- Only absences stored under the requested runs. Run-less absences carry the
 -- zero-time model_run sentinel and never match a real run.
-SELECT target_revision_id, valid_instant, source_field, cause, detail
+SELECT target_revision_id, model_run, valid_instant, source_field, cause, detail
 FROM forecast_value_absences
 WHERE target_revision_id = ANY(sqlc.arg(target_revision_ids)::bigint[])
-	AND model = sqlc.arg(model) AND grid = sqlc.arg(grid) AND model_run = sqlc.arg(model_run)
-ORDER BY target_revision_id, valid_instant, source_field;
+	AND model = sqlc.arg(model) AND grid = sqlc.arg(grid) AND model_run = ANY(sqlc.arg(model_runs)::timestamptz[])
+ORDER BY target_revision_id, model_run, valid_instant, source_field;
 
 -- name: ListForecastReadSolarDays :many
 -- Solar days of the (revision, civil date) pairs the caller derived from the
--- run's instants.
+-- runs' instants.
 SELECT sd.target_revision_id, sd.civil_date, sd.sunrise, sd.solar_noon, sd.sunset, sd.duration_seconds, sd.source_field, sd.source_version
 FROM forecast_solar_days sd
 WHERE (sd.target_revision_id, sd.civil_date) IN (
@@ -88,7 +91,7 @@ ORDER BY sd.target_revision_id, sd.civil_date;
 
 -- name: ListForecastReadSolarAbsences :many
 -- Solar absences of the (revision, civil date) pairs the caller derived from
--- the run's instants; a pair with the '0001-01-01' sentinel selects the
+-- the runs' instants; a pair with the '0001-01-01' sentinel selects the
 -- revision's whole-point target_error absence.
 SELECT sa.target_revision_id, sa.civil_date, sa.cause, sa.detail
 FROM forecast_solar_absences sa

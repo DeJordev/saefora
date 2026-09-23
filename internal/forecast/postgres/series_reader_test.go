@@ -53,3 +53,32 @@ func TestSeriesReaderMapsInstantsAndDatesToUTC(t *testing.T) {
 		t.Fatalf("date = %+v, want %+v", got, want)
 	}
 }
+
+func TestSeriesReaderSharesSolarDatesAcrossRunsOfOneRevision(t *testing.T) {
+	older := time.Date(2026, 9, 21, 0, 0, 0, 0, time.UTC)
+	newer := time.Date(2026, 9, 22, 0, 0, 0, 0, time.UTC)
+	valueAt := func(instant time.Time) []forecast.NumericValue {
+		return []forecast.NumericValue{{ValidInstant: instant}}
+	}
+	set := &seriesSet{series: []reads.Series{
+		{TargetRevision: 7, ModelRun: newer, Values: valueAt(time.Date(2026, 9, 22, 23, 0, 0, 0, time.UTC))},
+		{TargetRevision: 7, ModelRun: older, Values: valueAt(time.Date(2026, 9, 22, 1, 0, 0, 0, time.UTC))},
+		{TargetRevision: 7, ModelRun: older.Add(-24 * time.Hour)},
+	}}
+	sept22 := forecast.CivilDate{Year: 2026, Month: time.September, Day: 22}
+
+	revisions, dates := set.solarCoverage()
+
+	if len(revisions) != 2 || len(dates) != 2 {
+		t.Fatalf("queried pairs = %v %v, want the shared day and the zero date once each", revisions, dates)
+	}
+	for _, date := range []forecast.CivilDate{sept22, {}} {
+		covering := set.coveringSolarDate(7, date)
+		if len(covering) != 2 || covering[0] != &set.series[0] || covering[1] != &set.series[1] {
+			t.Fatalf("series covering %+v = %v, want both runs with instants", date, covering)
+		}
+	}
+	if covering := set.coveringSolarDate(8, sept22); len(covering) != 0 {
+		t.Fatalf("another revision covers %d series, want none", len(covering))
+	}
+}
