@@ -76,6 +76,25 @@ func (q *Queries) BeginForecastSyncPass(ctx context.Context, arg BeginForecastSy
 	return id, err
 }
 
+const deleteObsoleteForecastPointGenerations = `-- name: DeleteObsoleteForecastPointGenerations :execrows
+DELETE FROM forecast_point_generations g
+USING forecast_runs old_run, forecast_runs current_run
+WHERE g.run_id = old_run.id
+	AND old_run.model = current_run.model
+	AND old_run.grid = current_run.grid
+	AND current_run.id = $1
+	AND old_run.model_run < current_run.model_run
+`
+
+// Called after the observed pointer advances, in the same transaction.
+func (q *Queries) DeleteObsoleteForecastPointGenerations(ctx context.Context, currentRunID int64) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteObsoleteForecastPointGenerations, currentRunID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getForecastRun = `-- name: GetForecastRun :one
 SELECT id, model, grid, model_run, observed_at
 FROM forecast_runs
@@ -122,6 +141,23 @@ type GetPromotedForecastRunParams struct {
 
 func (q *Queries) GetPromotedForecastRun(ctx context.Context, arg GetPromotedForecastRunParams) (int64, error) {
 	row := q.db.QueryRow(ctx, getPromotedForecastRun, arg.Model, arg.Grid)
+	var current_run_id int64
+	err := row.Scan(&current_run_id)
+	return current_run_id, err
+}
+
+const lockCurrentObservedForecastRun = `-- name: LockCurrentObservedForecastRun :one
+SELECT o.current_run_id
+FROM forecast_runs candidate
+JOIN forecast_observed_runs o ON o.model = candidate.model AND o.grid = candidate.grid
+WHERE candidate.id = $1
+FOR SHARE OF o
+`
+
+// A point fill holds this shared row lock through commit. An advancing
+// observation therefore waits, then deletes any generation the fill wrote.
+func (q *Queries) LockCurrentObservedForecastRun(ctx context.Context, candidateRunID int64) (int64, error) {
+	row := q.db.QueryRow(ctx, lockCurrentObservedForecastRun, candidateRunID)
 	var current_run_id int64
 	err := row.Scan(&current_run_id)
 	return current_run_id, err

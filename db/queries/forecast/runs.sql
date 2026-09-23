@@ -41,6 +41,25 @@ SELECT current_run_id FROM forecast_observed_runs WHERE model = $1 AND grid = $2
 -- name: GetPromotedForecastRun :one
 SELECT current_run_id FROM forecast_promoted_runs WHERE model = $1 AND grid = $2;
 
+-- name: LockCurrentObservedForecastRun :one
+-- A point fill holds this shared row lock through commit. An advancing
+-- observation therefore waits, then deletes any generation the fill wrote.
+SELECT o.current_run_id
+FROM forecast_runs candidate
+JOIN forecast_observed_runs o ON o.model = candidate.model AND o.grid = candidate.grid
+WHERE candidate.id = sqlc.arg(candidate_run_id)
+FOR SHARE OF o;
+
+-- name: DeleteObsoleteForecastPointGenerations :execrows
+-- Called after the observed pointer advances, in the same transaction.
+DELETE FROM forecast_point_generations g
+USING forecast_runs old_run, forecast_runs current_run
+WHERE g.run_id = old_run.id
+	AND old_run.model = current_run.model
+	AND old_run.grid = current_run.grid
+	AND current_run.id = sqlc.arg(current_run_id)
+	AND old_run.model_run < current_run.model_run;
+
 -- name: BeginForecastSyncPass :one
 -- Creates the pass and its complete target snapshot as one statement, so a
 -- failed target insert cannot leave a partially-created pass behind.

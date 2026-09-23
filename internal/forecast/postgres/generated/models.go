@@ -26,6 +26,63 @@ type ForecastObservedRun struct {
 	UpdatedAt    pgtype.Timestamptz
 }
 
+type ForecastPointGeneration struct {
+	ID            int64
+	RunID         int64
+	EastingIndex  int64
+	NorthingIndex int64
+	CreatedAt     pgtype.Timestamptz
+}
+
+type ForecastPointRawResponse struct {
+	ID                 int64
+	GenerationID       int64
+	RetrievedAt        pgtype.Timestamptz
+	CompressedResponse []byte
+}
+
+type ForecastPointSolarAbsence struct {
+	ID           int64
+	GenerationID int64
+	CivilDate    pgtype.Date
+	Cause        string
+	Detail       string
+}
+
+type ForecastPointSolarDay struct {
+	ID              int64
+	GenerationID    int64
+	CivilDate       pgtype.Date
+	Sunrise         pgtype.Timestamptz
+	SolarNoon       pgtype.Timestamptz
+	Sunset          pgtype.Timestamptz
+	DurationSeconds int32
+	SourceField     string
+	SourceVersion   string
+}
+
+type ForecastPointValue struct {
+	ID                 int64
+	GenerationID       int64
+	ValidInstant       pgtype.Timestamptz
+	Variable           string
+	Unit               string
+	Value              float64
+	EffectiveLatitude  float64
+	EffectiveLongitude float64
+	SourceField        string
+	SourceVersion      string
+}
+
+type ForecastPointValueAbsence struct {
+	ID           int64
+	GenerationID int64
+	ValidInstant pgtype.Timestamptz
+	SourceField  string
+	Cause        string
+	Detail       string
+}
+
 type ForecastPromotedRun struct {
 	Model        string
 	Grid         string

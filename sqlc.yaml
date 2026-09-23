@@ -11,6 +11,7 @@ sql:
       - "db/queries/forecast/operations.sql"
       - "db/queries/forecast/reads.sql"
       - "db/queries/forecast/point_grid.sql"
+      - "db/queries/forecast/point_cache.sql"
     gen:
       go:
         package: "generated"
