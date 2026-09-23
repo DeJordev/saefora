@@ -119,9 +119,22 @@ func TestForecastStatusPrintsLatestAndLastSuccessfulPrune(t *testing.T) {
 	}
 	var out bytes.Buffer
 	writeStatus(&out, status)
-	if !strings.Contains(out.String(), "last_prune: job=8 outcome=failed failure=persistence raw_responses=0 point_generations=0 duration=1.5s") ||
-		!strings.Contains(out.String(), "last_successful_prune: job=7 outcome=complete failure=- raw_responses=4 point_generations=2 duration=1s") {
+	if !strings.Contains(out.String(), "last_prune: job=8 outcome=failed failure=persistence finished_at=2026-09-23T10:00:01Z raw_responses=0 point_generations=0 duration=1.5s") ||
+		!strings.Contains(out.String(), "last_successful_prune: job=7 outcome=complete failure=- finished_at=2026-09-23T09:00:01Z raw_responses=4 point_generations=2 duration=1s") {
 		t.Fatalf("status omitted prune summaries: %s", out.String())
+	}
+}
+
+func TestForecastStatusPrintsOnePruneLineWhenLatestSucceeded(t *testing.T) {
+	started := time.Date(2026, 9, 23, 10, 0, 0, 0, time.UTC)
+	job := &operations.CompletedPruneJob{ID: 9, Summary: operations.PruneJobSummary{
+		StartedAt: started, FinishedAt: started.Add(time.Second), Outcome: operations.PruneOutcomeComplete, RawResponses: 1,
+	}}
+	var out bytes.Buffer
+	writeStatus(&out, operations.OperationalStatus{LastPrune: job, LastSuccessfulPrune: job})
+	if !strings.Contains(out.String(), "last_prune: job=9 outcome=complete failure=- finished_at=2026-09-23T10:00:01Z raw_responses=1 point_generations=0 duration=1s\n") ||
+		strings.Contains(out.String(), "last_successful_prune:") {
+		t.Fatalf("status should print the successful latest prune once: %s", out.String())
 	}
 }
 

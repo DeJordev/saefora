@@ -88,8 +88,9 @@ func formatPruneJob(job *operations.CompletedPruneJob) string {
 		failure = string(*job.Summary.FailureCategory)
 	}
 	duration := job.Summary.FinishedAt.Sub(job.Summary.StartedAt)
-	return fmt.Sprintf("job=%d outcome=%s failure=%s raw_responses=%d point_generations=%d duration=%s",
-		job.ID, job.Summary.Outcome, failure, job.Summary.RawResponses, job.Summary.PointGenerations, duration)
+	return fmt.Sprintf("job=%d outcome=%s failure=%s finished_at=%s raw_responses=%d point_generations=%d duration=%s",
+		job.ID, job.Summary.Outcome, failure, formatInstant(job.Summary.FinishedAt),
+		job.Summary.RawResponses, job.Summary.PointGenerations, duration)
 }
 
 func formatCompletedJob(job *operations.CompletedSyncJob) string {
