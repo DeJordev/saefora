@@ -38,7 +38,7 @@ func (s *fakeStore) Finish(ctx context.Context, _ JobID, summary Summary) error 
 	return s.finishErr
 }
 
-func TestRunUsesStrictNinetyDayCutoffAndRecordsCounts(t *testing.T) {
+func TestPruneUsesStrictNinetyDayCutoffAndRecordsCounts(t *testing.T) {
 	now := time.Date(2026, 9, 23, 12, 30, 0, 123456789, time.FixedZone("CEST", 2*60*60))
 	store := &fakeStore{raw: 3, point: 2}
 	result, err := (&Pruner{Store: store, Clock: func() time.Time { return now }}).Run(context.Background())
@@ -54,7 +54,7 @@ func TestRunUsesStrictNinetyDayCutoffAndRecordsCounts(t *testing.T) {
 	}
 }
 
-func TestRunRecordsFailureWithoutCounts(t *testing.T) {
+func TestPruneRecordsFailureWithoutCounts(t *testing.T) {
 	store := &fakeStore{raw: 3, point: 2, err: errors.New("database detail")}
 	_, err := (&Pruner{Store: store, Clock: func() time.Time { return time.Now() }}).Run(context.Background())
 	if err == nil || store.job.Outcome != OutcomeFailed || store.job.FailureCategory != FailurePersistence || store.job.RawResponses != 0 || store.job.PointGenerations != 0 {
@@ -62,7 +62,7 @@ func TestRunRecordsFailureWithoutCounts(t *testing.T) {
 	}
 }
 
-func TestRunRecordsCancellationWithoutCounts(t *testing.T) {
+func TestPruneRecordsCancellationWithoutCounts(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	store := &fakeStore{err: context.Canceled}
@@ -72,7 +72,7 @@ func TestRunRecordsCancellationWithoutCounts(t *testing.T) {
 	}
 }
 
-func TestValidateSummaryRejectsUnsafeTerminalStates(t *testing.T) {
+func TestPruneSummaryValidationRejectsUnsafeTerminalStates(t *testing.T) {
 	started := time.Date(2026, 9, 23, 0, 0, 0, 0, time.UTC)
 	for name, summary := range map[string]Summary{
 		"failure counts":    {StartedAt: started, FinishedAt: started.Add(time.Second), Outcome: OutcomeFailed, FailureCategory: FailurePersistence, RawResponses: 1},
