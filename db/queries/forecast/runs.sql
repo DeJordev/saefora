@@ -69,6 +69,18 @@ WHERE g.run_id = old_run.id
 	AND current_run.id = sqlc.arg(current_run_id)
 	AND old_run.model_run < current_run.model_run;
 
+-- name: DeleteForecastPointGenerationsNotCurrent :execrows
+-- A generation survives only while its model/grid's observed pointer names
+-- its run. Cascades remove the generation's complete ephemeral cache entry.
+DELETE FROM forecast_point_generations g
+WHERE NOT EXISTS (
+	SELECT 1
+	FROM forecast_runs r
+	JOIN forecast_observed_runs o ON o.model = r.model AND o.grid = r.grid
+		AND o.current_run_id = r.id
+	WHERE r.id = g.run_id
+);
+
 -- name: BeginForecastSyncPass :one
 -- Creates the pass and its complete target snapshot as one statement, so a
 -- failed target insert cannot leave a partially-created pass behind.

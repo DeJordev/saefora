@@ -81,6 +81,27 @@ func (q *Queries) BeginForecastSyncPass(ctx context.Context, arg BeginForecastSy
 	return id, err
 }
 
+const deleteForecastPointGenerationsNotCurrent = `-- name: DeleteForecastPointGenerationsNotCurrent :execrows
+DELETE FROM forecast_point_generations g
+WHERE NOT EXISTS (
+	SELECT 1
+	FROM forecast_runs r
+	JOIN forecast_observed_runs o ON o.model = r.model AND o.grid = r.grid
+		AND o.current_run_id = r.id
+	WHERE r.id = g.run_id
+)
+`
+
+// A generation survives only while its model/grid's observed pointer names
+// its run. Cascades remove the generation's complete ephemeral cache entry.
+func (q *Queries) DeleteForecastPointGenerationsNotCurrent(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteForecastPointGenerationsNotCurrent)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteObsoleteForecastPointGenerations = `-- name: DeleteObsoleteForecastPointGenerations :execrows
 DELETE FROM forecast_point_generations g
 USING forecast_runs old_run, forecast_runs current_run

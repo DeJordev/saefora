@@ -90,6 +90,16 @@ type ForecastPromotedRun struct {
 	UpdatedAt    pgtype.Timestamptz
 }
 
+type ForecastPruneJob struct {
+	ID                   int64
+	StartedAt            pgtype.Timestamptz
+	FinishedAt           pgtype.Timestamptz
+	Outcome              pgtype.Text
+	FailureCategory      pgtype.Text
+	RawResponseCount     int64
+	PointGenerationCount int64
+}
+
 type ForecastRawResponse struct {
 	ID                 int64
 	Model              string

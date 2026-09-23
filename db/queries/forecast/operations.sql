@@ -119,6 +119,32 @@ LIMIT 1;
 -- name: CountForecastArchiveGaps :one
 SELECT count(*) FROM forecast_archive_gaps;
 
+-- name: StartForecastPruneJob :one
+INSERT INTO forecast_prune_jobs (started_at)
+VALUES (sqlc.arg(started_at))
+RETURNING id;
+
+-- name: FinishForecastPruneJob :execrows
+UPDATE forecast_prune_jobs
+SET finished_at = sqlc.arg(finished_at),
+	outcome = sqlc.arg(outcome),
+	failure_category = sqlc.narg(failure_category),
+	raw_response_count = sqlc.arg(raw_response_count),
+	point_generation_count = sqlc.arg(point_generation_count)
+WHERE id = sqlc.arg(id) AND finished_at IS NULL;
+
+-- name: GetLatestFinishedForecastPruneJob :one
+SELECT * FROM forecast_prune_jobs
+WHERE outcome IS NOT NULL
+ORDER BY finished_at DESC, id DESC
+LIMIT 1;
+
+-- name: GetLatestSuccessfulForecastPruneJob :one
+SELECT * FROM forecast_prune_jobs
+WHERE outcome = 'complete'
+ORDER BY finished_at DESC, id DESC
+LIMIT 1;
+
 -- name: GetLatestForecastArchiveGap :one
 SELECT model, grid, starts_at, ends_at FROM forecast_archive_gaps
 ORDER BY ends_at DESC, id DESC

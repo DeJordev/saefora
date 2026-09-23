@@ -98,6 +98,40 @@ func (q *Queries) CountForecastArchiveGaps(ctx context.Context) (int64, error) {
 	return count, err
 }
 
+const finishForecastPruneJob = `-- name: FinishForecastPruneJob :execrows
+UPDATE forecast_prune_jobs
+SET finished_at = $1,
+	outcome = $2,
+	failure_category = $3,
+	raw_response_count = $4,
+	point_generation_count = $5
+WHERE id = $6 AND finished_at IS NULL
+`
+
+type FinishForecastPruneJobParams struct {
+	FinishedAt           pgtype.Timestamptz
+	Outcome              pgtype.Text
+	FailureCategory      pgtype.Text
+	RawResponseCount     int64
+	PointGenerationCount int64
+	ID                   int64
+}
+
+func (q *Queries) FinishForecastPruneJob(ctx context.Context, arg FinishForecastPruneJobParams) (int64, error) {
+	result, err := q.db.Exec(ctx, finishForecastPruneJob,
+		arg.FinishedAt,
+		arg.Outcome,
+		arg.FailureCategory,
+		arg.RawResponseCount,
+		arg.PointGenerationCount,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const finishForecastSyncJob = `-- name: FinishForecastSyncJob :execrows
 UPDATE forecast_sync_jobs
 SET finished_at = $1,
@@ -153,6 +187,28 @@ func (q *Queries) FinishForecastSyncJob(ctx context.Context, arg FinishForecastS
 	return result.RowsAffected(), nil
 }
 
+const getLatestFinishedForecastPruneJob = `-- name: GetLatestFinishedForecastPruneJob :one
+SELECT id, started_at, finished_at, outcome, failure_category, raw_response_count, point_generation_count FROM forecast_prune_jobs
+WHERE outcome IS NOT NULL
+ORDER BY finished_at DESC, id DESC
+LIMIT 1
+`
+
+func (q *Queries) GetLatestFinishedForecastPruneJob(ctx context.Context) (ForecastPruneJob, error) {
+	row := q.db.QueryRow(ctx, getLatestFinishedForecastPruneJob)
+	var i ForecastPruneJob
+	err := row.Scan(
+		&i.ID,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.Outcome,
+		&i.FailureCategory,
+		&i.RawResponseCount,
+		&i.PointGenerationCount,
+	)
+	return i, err
+}
+
 const getLatestFinishedForecastSyncJob = `-- name: GetLatestFinishedForecastSyncJob :one
 SELECT id, run_id, started_at, finished_at, outcome, failure_category, target_count, succeeded_target_count, failed_target_count, value_count, absence_count, rejected_count, correction_count, gap_count, retry_count FROM forecast_sync_jobs
 WHERE outcome IS NOT NULL
@@ -204,6 +260,28 @@ func (q *Queries) GetLatestForecastArchiveGap(ctx context.Context) (GetLatestFor
 		&i.Grid,
 		&i.StartsAt,
 		&i.EndsAt,
+	)
+	return i, err
+}
+
+const getLatestSuccessfulForecastPruneJob = `-- name: GetLatestSuccessfulForecastPruneJob :one
+SELECT id, started_at, finished_at, outcome, failure_category, raw_response_count, point_generation_count FROM forecast_prune_jobs
+WHERE outcome = 'complete'
+ORDER BY finished_at DESC, id DESC
+LIMIT 1
+`
+
+func (q *Queries) GetLatestSuccessfulForecastPruneJob(ctx context.Context) (ForecastPruneJob, error) {
+	row := q.db.QueryRow(ctx, getLatestSuccessfulForecastPruneJob)
+	var i ForecastPruneJob
+	err := row.Scan(
+		&i.ID,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.Outcome,
+		&i.FailureCategory,
+		&i.RawResponseCount,
+		&i.PointGenerationCount,
 	)
 	return i, err
 }
@@ -345,6 +423,19 @@ func (q *Queries) RecordForecastSyncPassAttemptFailure(ctx context.Context, arg 
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const startForecastPruneJob = `-- name: StartForecastPruneJob :one
+INSERT INTO forecast_prune_jobs (started_at)
+VALUES ($1)
+RETURNING id
+`
+
+func (q *Queries) StartForecastPruneJob(ctx context.Context, startedAt pgtype.Timestamptz) (int64, error) {
+	row := q.db.QueryRow(ctx, startForecastPruneJob, startedAt)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }
 
 const startForecastSyncJob = `-- name: StartForecastSyncJob :one
