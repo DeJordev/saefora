@@ -247,7 +247,7 @@ const upsertForecastRun = `-- name: UpsertForecastRun :one
 INSERT INTO forecast_runs (model, grid, model_run)
 VALUES ($1, $2, $3)
 ON CONFLICT (model, grid, model_run) DO UPDATE
-	SET model = forecast_runs.model
+	SET observed_at = forecast_runs.observed_at
 RETURNING id
 `
 
@@ -257,8 +257,11 @@ type UpsertForecastRunParams struct {
 	ModelRun pgtype.Timestamptz
 }
 
-// Get-or-create idiom identical to UpsertForecastTargetRevision: returns the
-// existing row's id when (model, grid, model_run) already exists.
+// Get-or-create idiom: returns the existing row's id when (model, grid,
+// model_run) already exists. Unlike UpsertForecastTargetRevision, the no-op
+// update targets a non-key column so the conflict lock is FOR NO KEY UPDATE:
+// a key column would take FOR UPDATE and block point-generation FK checks,
+// deadlocking a current-run re-observation against a concurrent point fill.
 func (q *Queries) UpsertForecastRun(ctx context.Context, arg UpsertForecastRunParams) (int64, error) {
 	row := q.db.QueryRow(ctx, upsertForecastRun, arg.Model, arg.Grid, arg.ModelRun)
 	var id int64
