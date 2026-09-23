@@ -14,7 +14,8 @@ JOIN forecast_observed_runs o ON o.model = r.model AND o.grid = r.grid
 	AND o.current_run_id = r.id
 WHERE g.run_id = sqlc.arg(run_id)
 	AND g.easting_index = sqlc.arg(easting_index)
-	AND g.northing_index = sqlc.arg(northing_index);
+	AND g.northing_index = sqlc.arg(northing_index)
+FOR SHARE OF o;
 
 -- name: GetForecastPointGenerationByID :one
 SELECT id, run_id, easting_index, northing_index

@@ -44,7 +44,7 @@ SELECT current_run_id FROM forecast_promoted_runs WHERE model = $1 AND grid = $2
 -- name: LockCurrentObservedForecastRun :one
 -- A point fill holds this shared row lock through commit. An advancing
 -- observation therefore waits, then deletes any generation the fill wrote.
-SELECT o.current_run_id
+SELECT o.current_run_id, candidate.model, candidate.grid, candidate.model_run
 FROM forecast_runs candidate
 JOIN forecast_observed_runs o ON o.model = candidate.model AND o.grid = candidate.grid
 WHERE candidate.id = sqlc.arg(candidate_run_id)

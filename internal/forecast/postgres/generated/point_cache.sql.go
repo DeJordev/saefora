@@ -21,6 +21,7 @@ JOIN forecast_observed_runs o ON o.model = r.model AND o.grid = r.grid
 WHERE g.run_id = $1
 	AND g.easting_index = $2
 	AND g.northing_index = $3
+FOR SHARE OF o
 `
 
 type GetForecastPointGenerationParams struct {

@@ -147,20 +147,32 @@ func (q *Queries) GetPromotedForecastRun(ctx context.Context, arg GetPromotedFor
 }
 
 const lockCurrentObservedForecastRun = `-- name: LockCurrentObservedForecastRun :one
-SELECT o.current_run_id
+SELECT o.current_run_id, candidate.model, candidate.grid, candidate.model_run
 FROM forecast_runs candidate
 JOIN forecast_observed_runs o ON o.model = candidate.model AND o.grid = candidate.grid
 WHERE candidate.id = $1
 FOR SHARE OF o
 `
 
+type LockCurrentObservedForecastRunRow struct {
+	CurrentRunID int64
+	Model        string
+	Grid         string
+	ModelRun     pgtype.Timestamptz
+}
+
 // A point fill holds this shared row lock through commit. An advancing
 // observation therefore waits, then deletes any generation the fill wrote.
-func (q *Queries) LockCurrentObservedForecastRun(ctx context.Context, candidateRunID int64) (int64, error) {
+func (q *Queries) LockCurrentObservedForecastRun(ctx context.Context, candidateRunID int64) (LockCurrentObservedForecastRunRow, error) {
 	row := q.db.QueryRow(ctx, lockCurrentObservedForecastRun, candidateRunID)
-	var current_run_id int64
-	err := row.Scan(&current_run_id)
-	return current_run_id, err
+	var i LockCurrentObservedForecastRunRow
+	err := row.Scan(
+		&i.CurrentRunID,
+		&i.Model,
+		&i.Grid,
+		&i.ModelRun,
+	)
+	return i, err
 }
 
 const promoteForecastSyncPass = `-- name: PromoteForecastSyncPass :one
