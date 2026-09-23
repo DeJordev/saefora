@@ -95,10 +95,6 @@ func (r *SeriesReader) ReadRange(ctx context.Context, query reads.RunRange) (rea
 	if err := reads.ValidateRangeRequest(query); err != nil {
 		return reads.RunPage{}, err
 	}
-	after, err := reads.DecodeRunCursor(query.After)
-	if err != nil {
-		return reads.RunPage{}, err
-	}
 	tx, err := beginReadSnapshot(ctx, r.pool)
 	if err != nil {
 		return reads.RunPage{}, fmt.Errorf("begin range forecast read: %w", err)
@@ -109,9 +105,12 @@ func (r *SeriesReader) ReadRange(ctx context.Context, query reads.RunRange) (rea
 	if err := checkRangeSubjects(ctx, queries, query); err != nil {
 		return reads.RunPage{}, err
 	}
-	runs, next, err := listRangeRuns(ctx, queries, query, after)
-	if err != nil || len(runs) == 0 {
+	runs, next, err := listRangeRuns(ctx, queries, query)
+	if err != nil {
 		return reads.RunPage{}, err
+	}
+	if len(runs) == 0 {
+		return reads.RunPage{}, nil
 	}
 	series, err := readRunSeries(ctx, queries, query.Model, query.Grid, runs, []forecast.TargetRevisionID{query.Revision})
 	if err != nil {
@@ -140,11 +139,15 @@ func checkRangeSubjects(ctx context.Context, queries *generated.Queries, query r
 	return nil
 }
 
-// listRangeRuns returns up to query.Limit eligible runs older than after
-// (when set) and the cursor for the next page. It lists one extra run to
-// know whether a next page exists, so the last page never points to an
-// empty one.
-func listRangeRuns(ctx context.Context, queries *generated.Queries, query reads.RunRange, after time.Time) ([]readRun, reads.RunCursor, error) {
+// listRangeRuns returns up to query.Limit eligible runs older than the
+// query's cursor (when set) and the cursor for the next page. It lists one
+// extra run to know whether a next page exists, so the last page never
+// points to an empty one.
+func listRangeRuns(ctx context.Context, queries *generated.Queries, query reads.RunRange) ([]readRun, reads.RunCursor, error) {
+	after, err := reads.DecodeRunCursor(query.After)
+	if err != nil {
+		return nil, "", err
+	}
 	before := pgtype.Timestamptz{}
 	if query.After != "" {
 		before = toTimestamptz(after)
