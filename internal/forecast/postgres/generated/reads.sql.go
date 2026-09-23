@@ -257,38 +257,18 @@ func (q *Queries) ListForecastReadSkyConditions(ctx context.Context, arg ListFor
 }
 
 const listForecastReadSolarAbsences = `-- name: ListForecastReadSolarAbsences :many
-WITH covered AS (
-	SELECT fv.target_revision_id, (fv.valid_instant AT TIME ZONE 'UTC')::date AS civil_date
-	FROM forecast_values fv
-	WHERE fv.target_revision_id = ANY($1::bigint[])
-		AND fv.model = $2 AND fv.grid = $3 AND fv.model_run = $4
-	UNION
-	SELECT sc.target_revision_id, (sc.valid_instant AT TIME ZONE 'UTC')::date
-	FROM forecast_sky_conditions sc
-	WHERE sc.target_revision_id = ANY($1::bigint[])
-		AND sc.model = $2 AND sc.grid = $3 AND sc.model_run = $4
-	UNION
-	SELECT va.target_revision_id, (va.valid_instant AT TIME ZONE 'UTC')::date
-	FROM forecast_value_absences va
-	WHERE va.target_revision_id = ANY($1::bigint[])
-		AND va.model = $2 AND va.grid = $3 AND va.model_run = $4
-		AND va.valid_instant <> '0001-01-01 00:00:00+00'
-)
 SELECT sa.target_revision_id, sa.civil_date, sa.cause, sa.detail
 FROM forecast_solar_absences sa
-WHERE EXISTS (
-	SELECT 1 FROM covered c
-	WHERE c.target_revision_id = sa.target_revision_id
-		AND (c.civil_date = sa.civil_date OR sa.civil_date = '0001-01-01')
+WHERE (sa.target_revision_id, sa.civil_date) IN (
+	-- Both arrays have one element per pair, so the two unnests zip together.
+	SELECT unnest($1::bigint[]), unnest($2::date[])
 )
 ORDER BY sa.target_revision_id, sa.civil_date
 `
 
 type ListForecastReadSolarAbsencesParams struct {
 	TargetRevisionIds []int64
-	Model             string
-	Grid              string
-	ModelRun          pgtype.Timestamptz
+	CivilDates        []pgtype.Date
 }
 
 type ListForecastReadSolarAbsencesRow struct {
@@ -298,15 +278,11 @@ type ListForecastReadSolarAbsencesRow struct {
 	Detail           string
 }
 
-// Solar absences on the same covered days, plus a revision's zero-date
-// target_error absence whenever the revision covers at least one day.
+// Solar absences of the (revision, civil date) pairs the caller derived from
+// the run's instants; a pair with the '0001-01-01' sentinel selects the
+// revision's whole-point target_error absence.
 func (q *Queries) ListForecastReadSolarAbsences(ctx context.Context, arg ListForecastReadSolarAbsencesParams) ([]ListForecastReadSolarAbsencesRow, error) {
-	rows, err := q.db.Query(ctx, listForecastReadSolarAbsences,
-		arg.TargetRevisionIds,
-		arg.Model,
-		arg.Grid,
-		arg.ModelRun,
-	)
+	rows, err := q.db.Query(ctx, listForecastReadSolarAbsences, arg.TargetRevisionIds, arg.CivilDates)
 	if err != nil {
 		return nil, err
 	}
@@ -331,34 +307,18 @@ func (q *Queries) ListForecastReadSolarAbsences(ctx context.Context, arg ListFor
 }
 
 const listForecastReadSolarDays = `-- name: ListForecastReadSolarDays :many
-WITH covered AS (
-	SELECT fv.target_revision_id, (fv.valid_instant AT TIME ZONE 'UTC')::date AS civil_date
-	FROM forecast_values fv
-	WHERE fv.target_revision_id = ANY($1::bigint[])
-		AND fv.model = $2 AND fv.grid = $3 AND fv.model_run = $4
-	UNION
-	SELECT sc.target_revision_id, (sc.valid_instant AT TIME ZONE 'UTC')::date
-	FROM forecast_sky_conditions sc
-	WHERE sc.target_revision_id = ANY($1::bigint[])
-		AND sc.model = $2 AND sc.grid = $3 AND sc.model_run = $4
-	UNION
-	SELECT va.target_revision_id, (va.valid_instant AT TIME ZONE 'UTC')::date
-	FROM forecast_value_absences va
-	WHERE va.target_revision_id = ANY($1::bigint[])
-		AND va.model = $2 AND va.grid = $3 AND va.model_run = $4
-		AND va.valid_instant <> '0001-01-01 00:00:00+00'
-)
 SELECT sd.target_revision_id, sd.civil_date, sd.sunrise, sd.solar_noon, sd.sunset, sd.duration_seconds, sd.source_field, sd.source_version
 FROM forecast_solar_days sd
-JOIN covered c ON c.target_revision_id = sd.target_revision_id AND c.civil_date = sd.civil_date
+WHERE (sd.target_revision_id, sd.civil_date) IN (
+	-- Both arrays have one element per pair, so the two unnests zip together.
+	SELECT unnest($1::bigint[]), unnest($2::date[])
+)
 ORDER BY sd.target_revision_id, sd.civil_date
 `
 
 type ListForecastReadSolarDaysParams struct {
 	TargetRevisionIds []int64
-	Model             string
-	Grid              string
-	ModelRun          pgtype.Timestamptz
+	CivilDates        []pgtype.Date
 }
 
 type ListForecastReadSolarDaysRow struct {
@@ -372,15 +332,10 @@ type ListForecastReadSolarDaysRow struct {
 	SourceVersion    string
 }
 
-// Solar days on the UTC calendar days of the run's instants for each
-// revision, the same days ingestion requested (ingestion.civilDateOf).
+// Solar days of the (revision, civil date) pairs the caller derived from the
+// run's instants.
 func (q *Queries) ListForecastReadSolarDays(ctx context.Context, arg ListForecastReadSolarDaysParams) ([]ListForecastReadSolarDaysRow, error) {
-	rows, err := q.db.Query(ctx, listForecastReadSolarDays,
-		arg.TargetRevisionIds,
-		arg.Model,
-		arg.Grid,
-		arg.ModelRun,
-	)
+	rows, err := q.db.Query(ctx, listForecastReadSolarDays, arg.TargetRevisionIds, arg.CivilDates)
 	if err != nil {
 		return nil, err
 	}

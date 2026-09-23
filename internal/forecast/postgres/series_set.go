@@ -24,7 +24,8 @@ type seriesSet struct {
 
 // readRunSeries reads every requested revision's rows for run with a fixed
 // number of set-based queries, whatever the number of revisions. It returns
-// ErrUnknownTargetRevision when any revision does not exist.
+// ErrUnknownTargetRevision when any revision does not exist. Solar rows load
+// last because the days they cover come from the rows loaded before them.
 func readRunSeries(ctx context.Context, queries *generated.Queries, run readRun, revisions []forecast.TargetRevisionID) ([]reads.Series, error) {
 	set := &seriesSet{run: run, ids: make([]int64, len(revisions))}
 	for i, revision := range revisions {
@@ -147,9 +148,8 @@ func (s *seriesSet) loadAbsences(ctx context.Context, queries *generated.Queries
 }
 
 func (s *seriesSet) loadSolarDays(ctx context.Context, queries *generated.Queries) error {
-	rows, err := queries.ListForecastReadSolarDays(ctx, generated.ListForecastReadSolarDaysParams{
-		TargetRevisionIds: s.ids, Model: s.run.model, Grid: s.run.grid, ModelRun: s.modelRun(),
-	})
+	revisions, dates := s.solarCoverage()
+	rows, err := queries.ListForecastReadSolarDays(ctx, generated.ListForecastReadSolarDaysParams{TargetRevisionIds: revisions, CivilDates: dates})
 	if err != nil {
 		return fmt.Errorf("list forecast solar days: %w", err)
 	}
@@ -169,9 +169,8 @@ func (s *seriesSet) loadSolarDays(ctx context.Context, queries *generated.Querie
 }
 
 func (s *seriesSet) loadSolarAbsences(ctx context.Context, queries *generated.Queries) error {
-	rows, err := queries.ListForecastReadSolarAbsences(ctx, generated.ListForecastReadSolarAbsencesParams{
-		TargetRevisionIds: s.ids, Model: s.run.model, Grid: s.run.grid, ModelRun: s.modelRun(),
-	})
+	revisions, dates := s.solarCoverage()
+	rows, err := queries.ListForecastReadSolarAbsences(ctx, generated.ListForecastReadSolarAbsencesParams{TargetRevisionIds: revisions, CivilDates: dates})
 	if err != nil {
 		return fmt.Errorf("list forecast solar absences: %w", err)
 	}
@@ -185,4 +184,40 @@ func (s *seriesSet) loadSolarAbsences(ctx context.Context, queries *generated.Qu
 		})
 	}
 	return nil
+}
+
+// solarCoverage returns the (revision, civil date) pairs whose solar rows
+// belong to the loaded series: the UTC days of every value, sky condition and
+// instant-bearing absence, the same days ingestion requested. A revision that
+// covers any day also covers the zero date holding a whole-point solar
+// target_error absence.
+func (s *seriesSet) solarCoverage() (revisions []int64, dates []pgtype.Date) {
+	for _, series := range s.series {
+		days := map[forecast.CivilDate]struct{}{}
+		for _, value := range series.Values {
+			days[utcCivilDate(value.ValidInstant)] = struct{}{}
+		}
+		for _, condition := range series.SkyConditions {
+			days[utcCivilDate(condition.ValidInstant)] = struct{}{}
+		}
+		for _, absence := range series.Absences {
+			if !absence.ValidInstant.IsZero() {
+				days[utcCivilDate(absence.ValidInstant)] = struct{}{}
+			}
+		}
+		if len(days) == 0 {
+			continue
+		}
+		days[forecast.CivilDate{}] = struct{}{}
+		for day := range days {
+			revisions = append(revisions, int64(series.TargetRevision))
+			dates = append(dates, toDate(day))
+		}
+	}
+	return revisions, dates
+}
+
+func utcCivilDate(t time.Time) forecast.CivilDate {
+	utc := t.UTC()
+	return forecast.CivilDate{Year: utc.Year(), Month: utc.Month(), Day: utc.Day()}
 }

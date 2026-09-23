@@ -76,55 +76,24 @@ WHERE target_revision_id = ANY(sqlc.arg(target_revision_ids)::bigint[])
 ORDER BY target_revision_id, valid_instant, source_field;
 
 -- name: ListForecastReadSolarDays :many
--- Solar days on the UTC calendar days of the run's instants for each
--- revision, the same days ingestion requested (ingestion.civilDateOf).
-WITH covered AS (
-	SELECT fv.target_revision_id, (fv.valid_instant AT TIME ZONE 'UTC')::date AS civil_date
-	FROM forecast_values fv
-	WHERE fv.target_revision_id = ANY(sqlc.arg(target_revision_ids)::bigint[])
-		AND fv.model = sqlc.arg(model) AND fv.grid = sqlc.arg(grid) AND fv.model_run = sqlc.arg(model_run)
-	UNION
-	SELECT sc.target_revision_id, (sc.valid_instant AT TIME ZONE 'UTC')::date
-	FROM forecast_sky_conditions sc
-	WHERE sc.target_revision_id = ANY(sqlc.arg(target_revision_ids)::bigint[])
-		AND sc.model = sqlc.arg(model) AND sc.grid = sqlc.arg(grid) AND sc.model_run = sqlc.arg(model_run)
-	UNION
-	SELECT va.target_revision_id, (va.valid_instant AT TIME ZONE 'UTC')::date
-	FROM forecast_value_absences va
-	WHERE va.target_revision_id = ANY(sqlc.arg(target_revision_ids)::bigint[])
-		AND va.model = sqlc.arg(model) AND va.grid = sqlc.arg(grid) AND va.model_run = sqlc.arg(model_run)
-		AND va.valid_instant <> '0001-01-01 00:00:00+00'
-)
+-- Solar days of the (revision, civil date) pairs the caller derived from the
+-- run's instants.
 SELECT sd.target_revision_id, sd.civil_date, sd.sunrise, sd.solar_noon, sd.sunset, sd.duration_seconds, sd.source_field, sd.source_version
 FROM forecast_solar_days sd
-JOIN covered c ON c.target_revision_id = sd.target_revision_id AND c.civil_date = sd.civil_date
+WHERE (sd.target_revision_id, sd.civil_date) IN (
+	-- Both arrays have one element per pair, so the two unnests zip together.
+	SELECT unnest(sqlc.arg(target_revision_ids)::bigint[]), unnest(sqlc.arg(civil_dates)::date[])
+)
 ORDER BY sd.target_revision_id, sd.civil_date;
 
 -- name: ListForecastReadSolarAbsences :many
--- Solar absences on the same covered days, plus a revision's zero-date
--- target_error absence whenever the revision covers at least one day.
-WITH covered AS (
-	SELECT fv.target_revision_id, (fv.valid_instant AT TIME ZONE 'UTC')::date AS civil_date
-	FROM forecast_values fv
-	WHERE fv.target_revision_id = ANY(sqlc.arg(target_revision_ids)::bigint[])
-		AND fv.model = sqlc.arg(model) AND fv.grid = sqlc.arg(grid) AND fv.model_run = sqlc.arg(model_run)
-	UNION
-	SELECT sc.target_revision_id, (sc.valid_instant AT TIME ZONE 'UTC')::date
-	FROM forecast_sky_conditions sc
-	WHERE sc.target_revision_id = ANY(sqlc.arg(target_revision_ids)::bigint[])
-		AND sc.model = sqlc.arg(model) AND sc.grid = sqlc.arg(grid) AND sc.model_run = sqlc.arg(model_run)
-	UNION
-	SELECT va.target_revision_id, (va.valid_instant AT TIME ZONE 'UTC')::date
-	FROM forecast_value_absences va
-	WHERE va.target_revision_id = ANY(sqlc.arg(target_revision_ids)::bigint[])
-		AND va.model = sqlc.arg(model) AND va.grid = sqlc.arg(grid) AND va.model_run = sqlc.arg(model_run)
-		AND va.valid_instant <> '0001-01-01 00:00:00+00'
-)
+-- Solar absences of the (revision, civil date) pairs the caller derived from
+-- the run's instants; a pair with the '0001-01-01' sentinel selects the
+-- revision's whole-point target_error absence.
 SELECT sa.target_revision_id, sa.civil_date, sa.cause, sa.detail
 FROM forecast_solar_absences sa
-WHERE EXISTS (
-	SELECT 1 FROM covered c
-	WHERE c.target_revision_id = sa.target_revision_id
-		AND (c.civil_date = sa.civil_date OR sa.civil_date = '0001-01-01')
+WHERE (sa.target_revision_id, sa.civil_date) IN (
+	-- Both arrays have one element per pair, so the two unnests zip together.
+	SELECT unnest(sqlc.arg(target_revision_ids)::bigint[]), unnest(sqlc.arg(civil_dates)::date[])
 )
 ORDER BY sa.target_revision_id, sa.civil_date;
