@@ -48,6 +48,7 @@ func TestForecastWorkerPruneProcessesRepeatAndClose(t *testing.T) {
 			strings.Contains(output, "METEOSIX_API_KEY") || strings.Contains(output, "DATABASE_URL") {
 			t.Fatalf("unexpected prune worker output: %q", output)
 		}
+		assertNoDatabaseURLInOutput(t, output)
 	}
 	var firstEvent map[string]any
 	err := json.Unmarshal([]byte(strings.TrimSpace(first)), &firstEvent)
@@ -106,6 +107,7 @@ func TestForecastWorkerPruneProcessCancelsAndCloses(t *testing.T) {
 		!strings.Contains(output.String(), `"failure_category":"canceled"`) || strings.Contains(output.String(), "DATABASE_URL") {
 		t.Fatalf("expected canceled exit 1 with safe event, err=%v output=%q", err, output.String())
 	}
+	assertNoDatabaseURLInOutput(t, output.String())
 	if err := tx.Rollback(context.Background()); err != nil {
 		t.Fatalf("release row lock: %v", err)
 	}
@@ -175,6 +177,26 @@ func permanentPruneInventory(rows map[string]string) map[string]string {
 	copy := maps.Clone(rows)
 	delete(copy, "forecast_prune_jobs")
 	return copy
+}
+
+// assertNoDatabaseURLInOutput probes the configured connection string and its
+// password, not only the variable name, so a leaked value cannot pass.
+func assertNoDatabaseURLInOutput(t *testing.T, output string) {
+	t.Helper()
+	raw := os.Getenv("DATABASE_URL")
+	databaseURL, err := url.Parse(raw)
+	if err != nil {
+		t.Fatalf("parse DATABASE_URL: invalid test configuration")
+	}
+	probes := []string{raw, databaseURL.Host}
+	if password, ok := databaseURL.User.Password(); ok && password != "" {
+		probes = append(probes, password)
+	}
+	for _, probe := range probes {
+		if probe != "" && strings.Contains(output, probe) {
+			t.Fatal("prune worker output contains database connection details")
+		}
+	}
 }
 
 // assertNoWorkerConnections waits briefly because a backend leaves
