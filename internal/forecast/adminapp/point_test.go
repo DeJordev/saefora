@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -54,6 +55,45 @@ func TestForecastPointParseErrorDoesNotEchoCoordinate(t *testing.T) {
 	}
 }
 
+func TestForecastPointUnparseableFlagValueDoesNotEchoCoordinate(t *testing.T) {
+	const canary = "42.123456x"
+	var stdout, stderr bytes.Buffer
+	status := runPoint(context.Background(), []string{"--latitude", canary, "--longitude", "-8"}, &stdout, &stderr,
+		func(context.Context) (pointQueryer, func(), error) {
+			t.Fatal("unparseable point flags must not connect")
+			return nil, nil, nil
+		})
+	if status != exitUsage || stdout.Len() != 0 || strings.Contains(stderr.String(), "42.123456") {
+		t.Fatalf("status=%d stdout=%q stderr=%q", status, stdout.String(), stderr.String())
+	}
+}
+
+func TestForecastPointUnprojectableInputIsUsageError(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	status := runPoint(context.Background(), []string{"--latitude", "42.123456", "--longitude", "-8.654321"}, &stdout, &stderr,
+		func(context.Context) (pointQueryer, func(), error) {
+			return pointQueryFunc(func(context.Context, forecast.Point) (pointquery.Result, error) {
+				return pointquery.Result{}, fmt.Errorf("forecast point query: normalize point failed: %w", forecast.ErrInvalidPoint)
+			}), func() {}, nil
+		})
+	if status != exitUsage || stdout.Len() != 0 || !strings.Contains(stderr.String(), "cannot be normalized") ||
+		strings.Count(stderr.String(), `"msg":"forecast point finished"`) != 1 ||
+		strings.Contains(stderr.String(), "42.123456") || strings.Contains(stderr.String(), "-8.654321") {
+		t.Fatalf("status=%d stdout=%q stderr=%q", status, stdout.String(), stderr.String())
+	}
+}
+
+func TestForecastPointConnectionFailureIsSafeOperationalFailure(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	status := runPoint(context.Background(), []string{"--latitude", "42", "--longitude", "-8"}, &stdout, &stderr,
+		func(context.Context) (pointQueryer, func(), error) {
+			return nil, nil, errors.New("secret provider detail")
+		})
+	if status != exitFailure || stdout.Len() != 0 || strings.Contains(stderr.String(), "secret") {
+		t.Fatalf("status=%d stdout=%q stderr=%q", status, stdout.String(), stderr.String())
+	}
+}
+
 func TestForecastPointPrintsResultAndKeepsCoordinatesOffStderr(t *testing.T) {
 	center := forecast.Point{Latitude: 42.001, Longitude: -8.001}
 	earlier := forecastTestInstant.Add(-2 * time.Hour)
@@ -83,6 +123,9 @@ func TestForecastPointPrintsResultAndKeepsCoordinatesOffStderr(t *testing.T) {
 	}
 	if strings.Contains(stderr.String(), "42.000001") || strings.Contains(stderr.String(), "-8.000001") {
 		t.Fatalf("stderr leaked input coordinates: %q", stderr.String())
+	}
+	if strings.Contains(stderr.String(), "42.001") || strings.Contains(stderr.String(), "-8.001") {
+		t.Fatalf("stderr leaked the cell centre or effective point: %q", stderr.String())
 	}
 	if strings.Count(stderr.String(), "\n") != 1 || !strings.Contains(stderr.String(), `"outcome":"cache_filled"`) {
 		t.Fatalf("expected one safe structured event, got %q", stderr.String())
