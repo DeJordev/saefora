@@ -177,11 +177,21 @@ func permanentPruneInventory(rows map[string]string) map[string]string {
 	return copy
 }
 
+// assertNoWorkerConnections waits briefly because a backend leaves
+// pg_stat_activity asynchronously after its client has exited.
 func assertNoWorkerConnections(t *testing.T, pool *pgxpool.Pool, appName string) {
 	t.Helper()
-	var active int
-	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM pg_stat_activity WHERE application_name = $1`, appName).Scan(&active); err != nil || active != 0 {
-		t.Fatalf("worker left database sessions: active=%d err=%v", active, err)
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		var active int
+		err := pool.QueryRow(context.Background(), `SELECT count(*) FROM pg_stat_activity WHERE application_name = $1`, appName).Scan(&active)
+		if err == nil && active == 0 {
+			return
+		}
+		if err != nil || time.Now().After(deadline) {
+			t.Fatalf("worker left database sessions: active=%d err=%v", active, err)
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }
 
