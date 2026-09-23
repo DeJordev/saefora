@@ -26,6 +26,8 @@ func NewSeriesReader(pool *pgxpool.Pool) *SeriesReader {
 	return &SeriesReader{pool: pool}
 }
 
+var _ reads.SeriesReader = (*SeriesReader)(nil)
+
 // ReadCurrent implements reads.SeriesReader. The promoted pointer and every
 // row are read in one read snapshot, so a promotion committing meanwhile
 // yields either the old run or the new one.
@@ -54,6 +56,37 @@ func (r *SeriesReader) ReadCurrent(ctx context.Context, model, grid string, revi
 		return reads.Snapshot{}, fmt.Errorf("read current forecast: %w", err)
 	}
 	return reads.Snapshot{Model: model, Grid: grid, ModelRun: run.modelRun, Series: series}, nil
+}
+
+// ReadExact implements reads.SeriesReader. The run must meet the promotion
+// rule in the same read snapshot its rows are read from.
+func (r *SeriesReader) ReadExact(ctx context.Context, model, grid string, modelRun time.Time, revision forecast.TargetRevisionID) (reads.Series, error) {
+	if err := reads.ValidateExactRequest(model, grid, modelRun, revision); err != nil {
+		return reads.Series{}, err
+	}
+	tx, err := beginReadSnapshot(ctx, r.pool)
+	if err != nil {
+		return reads.Series{}, fmt.Errorf("begin exact forecast read: %w", err)
+	}
+	defer releaseReadSnapshot(ctx, tx)
+
+	queries := generated.New(tx)
+	row, err := queries.GetEligibleForecastReadRun(ctx, generated.GetEligibleForecastReadRunParams{
+		Model: model, Grid: grid, ModelRun: toTimestamptz(modelRun),
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return reads.Series{}, reads.ErrRunNotFound
+	}
+	if err != nil {
+		return reads.Series{}, fmt.Errorf("read eligible forecast run: %w", err)
+	}
+
+	run := readRun{id: row.ID, model: model, grid: grid, modelRun: fromReadInstant(row.ModelRun)}
+	series, err := readRunSeries(ctx, queries, run, []forecast.TargetRevisionID{revision})
+	if err != nil {
+		return reads.Series{}, fmt.Errorf("read exact forecast: %w", err)
+	}
+	return series[0], nil
 }
 
 // readRun is the run identity a read resolved.
