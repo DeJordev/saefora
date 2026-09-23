@@ -1,4 +1,3 @@
-// Package workerapp composes the one-shot forecast worker command.
 package workerapp
 
 import (
