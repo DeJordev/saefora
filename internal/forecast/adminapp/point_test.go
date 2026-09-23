@@ -56,10 +56,14 @@ func TestForecastPointParseErrorDoesNotEchoCoordinate(t *testing.T) {
 
 func TestForecastPointPrintsResultAndKeepsCoordinatesOffStderr(t *testing.T) {
 	center := forecast.Point{Latitude: 42.001, Longitude: -8.001}
+	earlier := forecastTestInstant.Add(-2 * time.Hour)
 	result := pointquery.Result{
 		Model: "WRF", Grid: "1km", ModelRun: forecastTestInstant,
-		Center:   center,
-		Values:   []forecast.NumericValue{{Variable: forecast.VariableAirTemperature, Unit: forecast.UnitDegreesCelsius, Value: 12, ValidInstant: forecastTestInstant, EffectivePoint: center}},
+		Center: center,
+		Values: []forecast.NumericValue{
+			{Variable: forecast.VariableAirTemperature, Unit: forecast.UnitDegreesCelsius, Value: 12, ValidInstant: forecastTestInstant, EffectivePoint: center},
+			{Variable: forecast.VariableAirTemperature, Unit: forecast.UnitDegreesCelsius, Value: 10, ValidInstant: earlier, EffectivePoint: center},
+		},
 		Absences: []forecast.NumericAbsence{{Cause: forecast.CauseSourceAbsent, SourceField: "snow_level", ValidInstant: forecastTestInstant}},
 		Summary:  pointquery.Summary{Outcome: pointquery.OutcomeCacheFilled, Model: "WRF", Grid: "1km", ModelRun: forecastTestInstant, NumericValues: 1},
 	}
@@ -74,7 +78,7 @@ func TestForecastPointPrintsResultAndKeepsCoordinatesOffStderr(t *testing.T) {
 			}), func() {}, nil
 		})
 	if status != exitSuccess || !strings.Contains(stdout.String(), "air_temperature") || !strings.Contains(stdout.String(), "42.001000,-8.001000") ||
-		!strings.Contains(stdout.String(), "horizon=2026-09-23T12:00:00Z..2026-09-23T12:00:00Z") || !strings.Contains(stdout.String(), "cause=source_absent") {
+		!strings.Contains(stdout.String(), "horizon=2026-09-23T10:00:00Z..2026-09-23T12:00:00Z") || !strings.Contains(stdout.String(), "cause=source_absent") {
 		t.Fatalf("status=%d stdout=%q stderr=%q", status, stdout.String(), stderr.String())
 	}
 	if strings.Contains(stderr.String(), "42.000001") || strings.Contains(stderr.String(), "-8.000001") {

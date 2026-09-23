@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
-	"sort"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -161,14 +160,18 @@ func pointFailureCategory(err error) string {
 }
 
 func writePointResult(w io.Writer, result pointquery.Result) {
-	validInstants := make([]time.Time, 0, len(result.Values))
-	for _, value := range result.Values {
-		validInstants = append(validInstants, value.ValidInstant)
-	}
-	sort.Slice(validInstants, func(i, j int) bool { return validInstants[i].Before(validInstants[j]) })
 	horizon := "-"
-	if len(validInstants) > 0 {
-		horizon = formatInstant(validInstants[0]) + ".." + formatInstant(validInstants[len(validInstants)-1])
+	if len(result.Values) > 0 {
+		first, last := result.Values[0].ValidInstant, result.Values[0].ValidInstant
+		for _, value := range result.Values[1:] {
+			if value.ValidInstant.Before(first) {
+				first = value.ValidInstant
+			}
+			if value.ValidInstant.After(last) {
+				last = value.ValidInstant
+			}
+		}
+		horizon = formatInstant(first) + ".." + formatInstant(last)
 	}
 	run := "-"
 	if !result.ModelRun.IsZero() {
