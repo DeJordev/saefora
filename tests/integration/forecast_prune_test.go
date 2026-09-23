@@ -5,6 +5,7 @@ package integration_test
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strings"
 	"testing"
 	"time"
@@ -94,7 +95,7 @@ func TestForecastPruneRetentionInventoryAndIdempotency(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM forecast_raw_responses WHERE model = $1`, model).Scan(&rawRemaining); err != nil || rawRemaining != 2 {
 		t.Fatalf("raw responses remaining = %d, err=%v; want exact-cutoff and newer rows", rawRemaining, err)
 	}
-	if after := permanentForecastInventory(t, pool); fmt.Sprint(after) != fmt.Sprint(permanentBefore) {
+	if after := permanentForecastInventory(t, pool); !maps.Equal(after, permanentBefore) {
 		t.Fatalf("prune changed permanent forecast inventory: before=%v after=%v", permanentBefore, after)
 	}
 
@@ -124,22 +125,24 @@ func TestForecastPruneRetentionInventoryAndIdempotency(t *testing.T) {
 			t.Errorf("delete concurrent prune fixture: %v", err)
 		}
 	})
-	results := make(chan prune.Result, 2)
-	errorsSeen := make(chan error, 2)
+	type pruneRun struct {
+		result prune.Result
+		err    error
+	}
+	concurrentRuns := make(chan pruneRun, 2)
 	for range 2 {
 		go func() {
 			result, err := pruner.Run(ctx)
-			results <- result
-			errorsSeen <- err
+			concurrentRuns <- pruneRun{result: result, err: err}
 		}()
 	}
 	var concurrentDeleted int64
 	for range 2 {
-		result, err := <-results, <-errorsSeen
-		if err != nil {
-			t.Fatalf("concurrent prune failed: %v", err)
+		run := <-concurrentRuns
+		if run.err != nil {
+			t.Fatalf("concurrent prune failed: %v", run.err)
 		}
-		concurrentDeleted += result.RawResponses
+		concurrentDeleted += run.result.RawResponses
 	}
 	if concurrentDeleted != 1 {
 		t.Fatalf("concurrent prunes deleted %d raw responses, want exactly one", concurrentDeleted)
