@@ -236,9 +236,8 @@ SELECT
 	COALESCE(bool_or(NOT spt.succeeded) FILTER (WHERE spt.attempted_at IS NOT NULL), false)::boolean AS any_failed
 FROM forecast_target_revisions tr
 CROSS JOIN unnest($1::bigint[]) WITH ORDINALITY AS runs(run_id, position)
-LEFT JOIN forecast_sync_pass_targets spt
-	ON spt.target_revision_id = tr.id
-	AND spt.pass_id IN (SELECT sp.id FROM forecast_sync_passes sp WHERE sp.run_id = runs.run_id)
+LEFT JOIN (forecast_sync_passes sp JOIN forecast_sync_pass_targets spt ON spt.pass_id = sp.id)
+	ON sp.run_id = runs.run_id AND spt.target_revision_id = tr.id
 WHERE tr.id = ANY($2::bigint[])
 GROUP BY runs.position, runs.run_id, tr.id
 ORDER BY runs.position, tr.id
@@ -262,6 +261,10 @@ type ListForecastReadRevisionsRow struct {
 // its requested point and whether any pass for that run recorded a
 // successful or a failed attempt for it. Rows follow the order of run_ids,
 // then ascending revision. A revision without rows does not exist.
+// The passes join the pass targets inside the LEFT JOIN rather than through
+// a correlated IN in its ON clause: PostgreSQL cannot flatten that IN, and
+// running it once per pass-target row made the read cost grow faster than
+// the archive (FC-25 evidence).
 func (q *Queries) ListForecastReadRevisions(ctx context.Context, arg ListForecastReadRevisionsParams) ([]ListForecastReadRevisionsRow, error) {
 	rows, err := q.db.Query(ctx, listForecastReadRevisions, arg.RunIds, arg.TargetRevisionIds)
 	if err != nil {
