@@ -106,8 +106,10 @@ test:
 	./scripts/check-public-content.test.sh
 	@if [ -f web/package.json ]; then "$(NPM)" --prefix web test; fi
 
+# Integration tests live in tests/integration or, behind the `integration`
+# build tag, beside the internal use case they prove.
 test-integration:
-	DATABASE_URL="$(DATABASE_URL)" $(GO) test -count=1 -tags=integration $(if $(RUN),-run '$(RUN)') ./tests/integration/...
+	DATABASE_URL="$(DATABASE_URL)" $(GO) test -count=1 -tags=integration $(if $(RUN),-run '$(RUN)') ./tests/integration/... ./internal/...
 
 lint:
 	@files="$$(git ls-files '*.go')"; \
