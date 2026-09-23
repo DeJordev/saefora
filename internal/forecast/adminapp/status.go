@@ -23,7 +23,7 @@ type connectStatusFunc func() (operations.StatusReader, func(), error)
 // runStatus prints the persisted operational status. A read failure is
 // reported with a fixed message because the driver error may carry
 // connection detail.
-func runStatus(args []string, stdout, stderr io.Writer, connect connectStatusFunc) int {
+func runStatus(parent context.Context, args []string, stdout, stderr io.Writer, connect connectStatusFunc) int {
 	fs := flag.NewFlagSet("forecast status", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	if status, handled := parseFlags(fs, args, stdout, stderr, printStatusHelp); handled {
@@ -37,7 +37,7 @@ func runStatus(args []string, stdout, stderr io.Writer, connect connectStatusFun
 	}
 	defer closeReader()
 
-	ctx, cancel := context.WithTimeout(context.Background(), statusReadTimeout)
+	ctx, cancel := context.WithTimeout(parent, statusReadTimeout)
 	defer cancel()
 	status, err := reader.ReadStatus(ctx)
 	if err != nil {

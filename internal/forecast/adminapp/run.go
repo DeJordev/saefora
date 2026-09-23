@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"net/http"
 	"time"
 
 	"github.com/DeJordev/saefora/internal/forecast"
@@ -38,22 +39,33 @@ type connectFunc func() (targets.TargetRegistry, func(), error)
 type connectors struct {
 	targets connectFunc
 	status  connectStatusFunc
+	point   connectPointFunc
 }
 
 // Run executes an "admin forecast" invocation and returns the process exit
 // status. args holds everything after "forecast" (cmd/admin strips that
 // token before calling Run) — e.g. ["target", "list", "--state", "all"].
-func Run(args []string, stdout, stderr io.Writer) int {
-	return dispatch(args, stdout, stderr, connectors{targets: connectPostgresRegistry, status: connectPostgresStatus})
+func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	return dispatchContext(ctx, args, stdout, stderr, connectors{targets: connectPostgresRegistry, status: connectPostgresStatus,
+		point: func(ctx context.Context) (pointQueryer, func(), error) {
+			return connectPostgresPoint(ctx, pointNumericEndpoint, pointSolarEndpoint, &http.Client{Timeout: 30 * time.Second})
+		}})
 }
 
 func dispatch(args []string, stdout, stderr io.Writer, connect connectors) int {
+	return dispatchContext(context.Background(), args, stdout, stderr, connect)
+}
+
+func dispatchContext(ctx context.Context, args []string, stdout, stderr io.Writer, connect connectors) int {
 	if len(args) == 0 || args[0] == "--help" {
 		printForecastHelp(stdout)
 		return exitSuccess
 	}
 	if args[0] == "status" {
-		return runStatus(args[1:], stdout, stderr, connect.status)
+		return runStatus(ctx, args[1:], stdout, stderr, connect.status)
+	}
+	if args[0] == "point" {
+		return runPoint(ctx, args[1:], stdout, stderr, connect.point)
 	}
 	if args[0] != "target" {
 		fmt.Fprintf(stderr, "error: unsupported forecast command %q\n", args[0])
@@ -69,13 +81,13 @@ func dispatch(args []string, stdout, stderr io.Writer, connect connectors) int {
 
 	switch targetArgs[0] {
 	case "register":
-		return runTargetRegister(targetArgs[1:], stdout, stderr, connect.targets)
+		return runTargetRegister(ctx, targetArgs[1:], stdout, stderr, connect.targets)
 	case "list":
-		return runTargetList(targetArgs[1:], stdout, stderr, connect.targets)
+		return runTargetList(ctx, targetArgs[1:], stdout, stderr, connect.targets)
 	case "deactivate":
-		return runTargetDeactivate(targetArgs[1:], stdout, stderr, connect.targets)
+		return runTargetDeactivate(ctx, targetArgs[1:], stdout, stderr, connect.targets)
 	case "reactivate":
-		return runTargetReactivate(targetArgs[1:], stdout, stderr, connect.targets)
+		return runTargetReactivate(ctx, targetArgs[1:], stdout, stderr, connect.targets)
 	default:
 		fmt.Fprintf(stderr, "error: unsupported forecast target command %q\n", targetArgs[0])
 		printTargetHelp(stderr)
@@ -83,7 +95,7 @@ func dispatch(args []string, stdout, stderr io.Writer, connect connectors) int {
 	}
 }
 
-func runTargetRegister(args []string, stdout, stderr io.Writer, connect connectFunc) int {
+func runTargetRegister(ctx context.Context, args []string, stdout, stderr io.Writer, connect connectFunc) int {
 	fs := flag.NewFlagSet("forecast target register", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	sourceCapability := fs.String("source-capability", "", "owning capability registering this target")
@@ -102,7 +114,7 @@ func runTargetRegister(args []string, stdout, stderr io.Writer, connect connectF
 	defer closeRegistry()
 
 	point := forecast.Point{Latitude: *latitude, Longitude: *longitude}
-	ref, err := registry.Register(context.Background(), *sourceCapability, *sourceReference, point)
+	ref, err := registry.Register(ctx, *sourceCapability, *sourceReference, point)
 	if err != nil {
 		return reportTargetError(stderr, err)
 	}
@@ -111,7 +123,7 @@ func runTargetRegister(args []string, stdout, stderr io.Writer, connect connectF
 	return exitSuccess
 }
 
-func runTargetList(args []string, stdout, stderr io.Writer, connect connectFunc) int {
+func runTargetList(ctx context.Context, args []string, stdout, stderr io.Writer, connect connectFunc) int {
 	fs := flag.NewFlagSet("forecast target list", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	state := fs.String("state", "active", `which references to list: "active" or "all"`)
@@ -133,7 +145,7 @@ func runTargetList(args []string, stdout, stderr io.Writer, connect connectFunc)
 	}
 	defer closeRegistry()
 
-	refs, err := registry.List(context.Background(), includeInactive)
+	refs, err := registry.List(ctx, includeInactive)
 	if err != nil {
 		return reportTargetError(stderr, err)
 	}
@@ -157,7 +169,7 @@ type lifecycleFunc func(registry targets.TargetRegistry, ctx context.Context, so
 // reactivate: both take only --source-capability/--source-reference and
 // differ solely in which TargetRegistry method they call and their help
 // text.
-func runTargetLifecycleCommand(args []string, stdout, stderr io.Writer, connect connectFunc, fsName string, printHelp func(io.Writer), act lifecycleFunc) int {
+func runTargetLifecycleCommand(ctx context.Context, args []string, stdout, stderr io.Writer, connect connectFunc, fsName string, printHelp func(io.Writer), act lifecycleFunc) int {
 	fs := flag.NewFlagSet(fsName, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	sourceCapability := fs.String("source-capability", "", "owning capability that registered this target")
@@ -173,7 +185,7 @@ func runTargetLifecycleCommand(args []string, stdout, stderr io.Writer, connect 
 	}
 	defer closeRegistry()
 
-	ref, err := act(registry, context.Background(), *sourceCapability, *sourceReference)
+	ref, err := act(registry, ctx, *sourceCapability, *sourceReference)
 	if err != nil {
 		return reportTargetError(stderr, err)
 	}
@@ -182,12 +194,12 @@ func runTargetLifecycleCommand(args []string, stdout, stderr io.Writer, connect 
 	return exitSuccess
 }
 
-func runTargetDeactivate(args []string, stdout, stderr io.Writer, connect connectFunc) int {
-	return runTargetLifecycleCommand(args, stdout, stderr, connect, "forecast target deactivate", printTargetDeactivateHelp, targets.TargetRegistry.Deactivate)
+func runTargetDeactivate(ctx context.Context, args []string, stdout, stderr io.Writer, connect connectFunc) int {
+	return runTargetLifecycleCommand(ctx, args, stdout, stderr, connect, "forecast target deactivate", printTargetDeactivateHelp, targets.TargetRegistry.Deactivate)
 }
 
-func runTargetReactivate(args []string, stdout, stderr io.Writer, connect connectFunc) int {
-	return runTargetLifecycleCommand(args, stdout, stderr, connect, "forecast target reactivate", printTargetReactivateHelp, targets.TargetRegistry.Reactivate)
+func runTargetReactivate(ctx context.Context, args []string, stdout, stderr io.Writer, connect connectFunc) int {
+	return runTargetLifecycleCommand(ctx, args, stdout, stderr, connect, "forecast target reactivate", printTargetReactivateHelp, targets.TargetRegistry.Reactivate)
 }
 
 // parseState maps the --state flag to TargetRegistry.List's includeInactive

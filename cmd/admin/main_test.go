@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"strings"
 	"testing"
 )
@@ -9,7 +10,7 @@ import (
 func TestRunPrintsHelpWithoutArguments(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
-	status := run(nil, &stdout, &stderr)
+	status := run(context.Background(), nil, &stdout, &stderr)
 
 	if status != 0 {
 		t.Fatalf("expected status 0, got %d", status)
@@ -31,7 +32,7 @@ func TestRunPrintsHelpWithoutArguments(t *testing.T) {
 func TestRunPrintsHelpForHelpFlag(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
-	status := run([]string{"--help"}, &stdout, &stderr)
+	status := run(context.Background(), []string{"--help"}, &stdout, &stderr)
 
 	if status != 0 {
 		t.Fatalf("expected status 0, got %d", status)
@@ -47,7 +48,7 @@ func TestRunPrintsHelpForHelpFlag(t *testing.T) {
 func TestRunRejectsUnsupportedPositionalArgument(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
-	status := run([]string{"catalogue"}, &stdout, &stderr)
+	status := run(context.Background(), []string{"catalogue"}, &stdout, &stderr)
 
 	if status != 2 {
 		t.Fatalf("expected status 2, got %d", status)
@@ -66,7 +67,7 @@ func TestRunRejectsUnsupportedPositionalArgument(t *testing.T) {
 func TestRunRejectsUnsupportedOption(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
-	status := run([]string{"--unknown"}, &stdout, &stderr)
+	status := run(context.Background(), []string{"--unknown"}, &stdout, &stderr)
 
 	if status != 2 {
 		t.Fatalf("expected status 2, got %d", status)
@@ -85,7 +86,7 @@ func TestRunRejectsUnsupportedOption(t *testing.T) {
 func TestRunRejectsShortHelpFlag(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
-	status := run([]string{"-h"}, &stdout, &stderr)
+	status := run(context.Background(), []string{"-h"}, &stdout, &stderr)
 
 	if status != 2 {
 		t.Fatalf("expected status 2, got %d", status)
@@ -104,7 +105,7 @@ func TestRunRejectsShortHelpFlag(t *testing.T) {
 func TestRunDelegatesForecastCommandsToAdminApp(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
-	status := run([]string{"forecast", "--help"}, &stdout, &stderr)
+	status := run(context.Background(), []string{"forecast", "--help"}, &stdout, &stderr)
 
 	if status != 0 {
 		t.Fatalf("expected status 0, got %d", status)
@@ -120,7 +121,7 @@ func TestRunDelegatesForecastCommandsToAdminApp(t *testing.T) {
 func TestRunAdvertisesForecastInTopLevelHelp(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
-	status := run(nil, &stdout, &stderr)
+	status := run(context.Background(), nil, &stdout, &stderr)
 
 	if status != 0 {
 		t.Fatalf("expected status 0, got %d", status)

@@ -13,9 +13,22 @@ Commands:
   target list [--state active|all]
   target deactivate --source-capability <s> --source-reference <s>
   target reactivate --source-capability <s> --source-reference <s>
+  point --latitude <f> --longitude <f>
   status
 
 Run 'admin forecast target <command> --help' for a command's flags.
+`)
+}
+
+func printPointHelp(w io.Writer) {
+	fmt.Fprint(w, `Usage: admin forecast point --latitude <f> --longitude <f>
+
+Shows the current WRF 1 km forecast for the normalized 500 m cell.
+Requires DATABASE_URL and METEOSIX_API_KEY.
+
+Flags:
+  --latitude float    WGS 84 latitude, between -90 and 90
+  --longitude float   WGS 84 longitude, between -180 and 180
 `)
 }
 

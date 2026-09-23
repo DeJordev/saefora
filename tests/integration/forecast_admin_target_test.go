@@ -4,6 +4,7 @@ package integration_test
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"strings"
 	"testing"
@@ -17,7 +18,7 @@ import (
 // binary would dispatch it.
 func runForecastAdmin(args ...string) (stdout, stderr string, status int) {
 	var out, errOut bytes.Buffer
-	status = adminapp.Run(args, &out, &errOut)
+	status = adminapp.Run(context.Background(), args, &out, &errOut)
 	return out.String(), errOut.String(), status
 }
 

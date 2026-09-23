@@ -277,6 +277,10 @@ type pointQueryError struct {
 func (e pointQueryError) Error() string { return "forecast point query: " + e.operation + " failed" }
 func (e pointQueryError) Unwrap() error { return e.cause }
 
+// Operation identifies the safe point-query operation that failed. It never
+// includes the underlying provider, database, coordinate or request detail.
+func (e pointQueryError) Operation() string { return e.operation }
+
 func nextCivilDate(date forecast.CivilDate) forecast.CivilDate {
 	next := time.Date(date.Year, date.Month, date.Day, 0, 0, 0, 0, time.UTC).AddDate(0, 0, 1)
 	return forecast.CivilDate{Year: next.Year(), Month: next.Month(), Day: next.Day()}

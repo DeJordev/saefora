@@ -2,24 +2,29 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/DeJordev/saefora/internal/forecast/adminapp"
 )
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+	os.Exit(run(ctx, os.Args[1:], os.Stdout, os.Stderr))
 }
 
-func run(args []string, stdout, stderr io.Writer) int {
+func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 || (len(args) == 1 && args[0] == "--help") {
 		printHelp(stdout)
 		return 0
 	}
 	if args[0] == "forecast" {
-		return adminapp.Run(args[1:], stdout, stderr)
+		return adminapp.Run(ctx, args[1:], stdout, stderr)
 	}
 
 	fmt.Fprintln(stderr, "error: unsupported command")
