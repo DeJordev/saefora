@@ -58,3 +58,18 @@ func TestRunRecordsCancellationWithoutCounts(t *testing.T) {
 		t.Fatalf("unexpected cancellation summary: err=%v job=%+v", err, store.job)
 	}
 }
+
+func TestValidateSummaryRejectsUnsafeTerminalStates(t *testing.T) {
+	started := time.Date(2026, 9, 23, 0, 0, 0, 0, time.UTC)
+	for name, summary := range map[string]Summary{
+		"failure counts":    {StartedAt: started, FinishedAt: started.Add(time.Second), Outcome: OutcomeFailed, FailureCategory: FailurePersistence, RawResponses: 1},
+		"canceled category": {StartedAt: started, FinishedAt: started.Add(time.Second), Outcome: OutcomeCanceled, FailureCategory: FailureUnknown},
+		"negative count":    {StartedAt: started, FinishedAt: started.Add(time.Second), Outcome: OutcomeComplete, PointGenerations: -1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if err := ValidateSummary(summary); err == nil {
+				t.Fatal("expected invalid summary to be rejected")
+			}
+		})
+	}
+}

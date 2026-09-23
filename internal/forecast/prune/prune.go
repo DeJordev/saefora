@@ -53,6 +53,35 @@ type Result struct {
 	PointGenerations int64
 }
 
+func ValidateSummary(summary Summary) error {
+	if summary.StartedAt.IsZero() || summary.FinishedAt.IsZero() || summary.FinishedAt.Before(summary.StartedAt) {
+		return fmt.Errorf("invalid forecast prune summary: finish must not precede start")
+	}
+	if summary.RawResponses < 0 || summary.PointGenerations < 0 {
+		return fmt.Errorf("invalid forecast prune summary: counts must not be negative")
+	}
+	switch summary.Outcome {
+	case OutcomeComplete:
+		if summary.FailureCategory != "" {
+			return fmt.Errorf("invalid forecast prune summary: complete outcome must not have a failure category")
+		}
+	case OutcomeFailed:
+		if summary.FailureCategory != FailurePersistence && summary.FailureCategory != FailureUnknown {
+			return fmt.Errorf("invalid forecast prune summary: failed outcome requires a safe failure category")
+		}
+	case OutcomeCanceled:
+		if summary.FailureCategory != FailureCanceled {
+			return fmt.Errorf("invalid forecast prune summary: canceled outcome requires canceled category")
+		}
+	default:
+		return fmt.Errorf("invalid forecast prune summary: unknown outcome")
+	}
+	if summary.Outcome != OutcomeComplete && (summary.RawResponses != 0 || summary.PointGenerations != 0) {
+		return fmt.Errorf("invalid forecast prune summary: unsuccessful outcome must have zero counts")
+	}
+	return nil
+}
+
 func (p *Pruner) Run(ctx context.Context) (Result, error) {
 	if ctx == nil || p.Store == nil || p.Clock == nil {
 		return Result{}, fmt.Errorf("prune forecast data: context, store and clock are required")
@@ -65,6 +94,9 @@ func (p *Pruner) Run(ctx context.Context) (Result, error) {
 	cutoff := started.Add(-retention)
 	raw, point, runErr := p.Store.DeleteExpired(ctx, cutoff)
 	finished := p.Clock().UTC().Truncate(time.Microsecond)
+	if finished.Before(started) {
+		finished = started
+	}
 	summary := Summary{StartedAt: started, FinishedAt: finished, Outcome: OutcomeComplete}
 	if runErr != nil {
 		summary.Outcome = OutcomeFailed
