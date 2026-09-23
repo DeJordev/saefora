@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -28,30 +27,21 @@ func NewStatusReader(pool *pgxpool.Pool) *StatusReader {
 
 var _ operations.StatusReader = (*StatusReader)(nil)
 
-const statusRollbackTimeout = time.Second
-
 // ReadStatus implements operations.StatusReader. Every part is read in one
-// read-only repeatable-read transaction, so run pointers, jobs and gaps
-// describe the same moment even while a sync is writing.
+// read snapshot, so run pointers, jobs and gaps describe the same moment even
+// while a sync is writing.
 func (r *StatusReader) ReadStatus(ctx context.Context) (operations.OperationalStatus, error) {
-	tx, err := r.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	tx, err := beginReadSnapshot(ctx, r.pool)
 	if err != nil {
 		return operations.OperationalStatus{}, fmt.Errorf("begin forecast status read: %w", err)
 	}
-	// A read-only transaction has nothing to commit; rollback only releases it.
-	defer func() { _ = rollbackStatusTransaction(ctx, statusRollbackTimeout, tx.Rollback) }()
+	defer releaseReadSnapshot(ctx, tx)
 
 	status, err := readStatus(ctx, generated.New(tx))
 	if err != nil {
 		return operations.OperationalStatus{}, fmt.Errorf("read forecast status: %w", err)
 	}
 	return status, nil
-}
-
-func rollbackStatusTransaction(ctx context.Context, timeout time.Duration, rollback func(context.Context) error) error {
-	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
-	defer cancel()
-	return rollback(cleanupCtx)
 }
 
 func readStatus(ctx context.Context, queries *generated.Queries) (operations.OperationalStatus, error) {

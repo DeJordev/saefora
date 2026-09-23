@@ -7,13 +7,13 @@ import (
 	"time"
 )
 
-func TestStatusRollbackIsBoundedAfterReadCancellation(t *testing.T) {
+func TestReadSnapshotRollbackIsBoundedAfterReadCancellation(t *testing.T) {
 	readCtx, cancel := context.WithCancel(context.Background())
 	cancel()
 
 	done := make(chan error, 1)
 	go func() {
-		done <- rollbackStatusTransaction(readCtx, 5*time.Millisecond, func(ctx context.Context) error {
+		done <- rollbackReadSnapshot(readCtx, 5*time.Millisecond, func(ctx context.Context) error {
 			<-ctx.Done()
 			return ctx.Err()
 		})
@@ -25,6 +25,6 @@ func TestStatusRollbackIsBoundedAfterReadCancellation(t *testing.T) {
 			t.Fatalf("unexpected rollback result: %v", err)
 		}
 	case <-time.After(time.Second):
-		t.Fatal("status rollback remained blocked after read cancellation")
+		t.Fatal("read snapshot rollback remained blocked after read cancellation")
 	}
 }
