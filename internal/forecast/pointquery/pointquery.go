@@ -247,8 +247,11 @@ func resultFromNumericWithSolar(numeric forecast.NumericForecast, center forecas
 
 func resultWithSolarFailure(numeric forecast.NumericForecast, center forecast.Point, start, end forecast.CivilDate, observation forecast.PointRunObservation) Result {
 	var absences []forecast.SolarAbsence
-	for date := start; !civilDateAfter(date, end); date = nextCivilDate(date) {
+	for date := start; ; date = nextCivilDate(date) {
 		absences = append(absences, forecast.SolarAbsence{Cause: forecast.CauseUnprocessed, Point: center, Date: date})
+		if date == end {
+			break
+		}
 	}
 	return resultFromNumericWithSolar(numeric, center, OutcomeUncachedSolarFail, observation, nil, absences)
 }
@@ -274,15 +277,7 @@ type pointQueryError struct {
 func (e pointQueryError) Error() string { return "forecast point query: " + e.operation + " failed" }
 func (e pointQueryError) Unwrap() error { return e.cause }
 
-func civilDateAfter(a, b forecast.CivilDate) bool {
-	return civilDateToTime(a).After(civilDateToTime(b))
-}
-
 func nextCivilDate(date forecast.CivilDate) forecast.CivilDate {
-	next := civilDateToTime(date).AddDate(0, 0, 1)
+	next := time.Date(date.Year, date.Month, date.Day, 0, 0, 0, 0, time.UTC).AddDate(0, 0, 1)
 	return forecast.CivilDate{Year: next.Year(), Month: next.Month(), Day: next.Day()}
-}
-
-func civilDateToTime(date forecast.CivilDate) time.Time {
-	return time.Date(date.Year, date.Month, date.Day, 0, 0, 0, 0, time.UTC)
 }
