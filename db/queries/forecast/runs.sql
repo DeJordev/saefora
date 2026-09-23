@@ -19,10 +19,9 @@ WHERE id = sqlc.arg(id);
 -- Inserts the pointer row on first observation, or advances it only when
 -- the candidate run is strictly newer than the currently observed one.
 -- Returns the pointer's current run id (which may be unchanged from before
--- the call), so the caller compares it against the candidate to learn
--- whether it advanced. The WHERE guard makes an unsuccessful advance touch
--- no row, so the outer SELECT falls back to reading the pointer's
--- unaffected value (same "always return exactly one row" shape as
+-- the call) and whether this call advanced it. The WHERE guard makes an
+-- unsuccessful advance update no row, so the outer SELECT falls back to
+-- reading the pointer's unaffected value (same "always return exactly one row" shape as
 -- PromoteForecastSyncPass, avoiding a "no rows in result set" error).
 WITH upserted AS (
 	INSERT INTO forecast_observed_runs (model, grid, current_run_id)
