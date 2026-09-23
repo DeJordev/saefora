@@ -23,6 +23,7 @@ func NewPruneStore(pool *pgxpool.Pool) *PruneStore { return &PruneStore{pool: po
 
 var _ prune.Store = (*PruneStore)(nil)
 
+// Start implements prune.Store.
 func (s *PruneStore) Start(ctx context.Context, startedAt time.Time) (prune.JobID, error) {
 	if startedAt.IsZero() {
 		return 0, fmt.Errorf("start forecast prune job: started at must not be zero")
@@ -34,6 +35,8 @@ func (s *PruneStore) Start(ctx context.Context, startedAt time.Time) (prune.JobI
 	return prune.JobID(id), nil
 }
 
+// DeleteExpired implements prune.Store. Both deletes share one transaction,
+// so a failure leaves neither applied.
 func (s *PruneStore) DeleteExpired(ctx context.Context, cutoff time.Time) (int64, int64, error) {
 	tx, err := beginForecastTx(ctx, s.pool)
 	if err != nil {
@@ -55,6 +58,7 @@ func (s *PruneStore) DeleteExpired(ctx context.Context, cutoff time.Time) (int64
 	return raw, point, nil
 }
 
+// Finish implements prune.Store. It refuses to overwrite a terminal job.
 func (s *PruneStore) Finish(ctx context.Context, id prune.JobID, summary prune.Summary) error {
 	if id <= 0 {
 		return fmt.Errorf("finish forecast prune job: id must be positive")
