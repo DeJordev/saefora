@@ -3,7 +3,6 @@ package ingestion
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/DeJordev/saefora/internal/forecast"
 	"github.com/DeJordev/saefora/internal/forecast/operations"
@@ -121,7 +120,7 @@ func IngestTarget(
 // attached to: the caller always returns (result, nil) regardless of this
 // outcome (SPEC.md "Solar information"; ADR 0033).
 func ingestSolar(ctx context.Context, target forecast.TargetReference, solarProvider forecast.SolarProvider, valueStore ValueStore, response forecast.NumericForecast) forecast.SolarIngestOutcome {
-	start, end, ok := solarCoverageRange(response)
+	start, end, ok := forecast.SolarCoverageRange(response)
 	if !ok {
 		return forecast.SolarIngestOutcome{}
 	}
@@ -163,59 +162,6 @@ func ingestSolar(ctx context.Context, target forecast.TargetReference, solarProv
 		outcome.Absences++
 	}
 	return outcome
-}
-
-// solarCoverageRange derives the inclusive civil-date range to request solar
-// information for from response's own confirmed ValidInstants (UTC): every
-// value, sky condition and absence whose ValidInstant is non-zero. ok is
-// false when response confirmed no instant at all (e.g. a whole-point
-// target_error), meaning nothing is requested.
-func solarCoverageRange(response forecast.NumericForecast) (start, end forecast.CivilDate, ok bool) {
-	extend := func(instant time.Time) {
-		if instant.IsZero() {
-			return
-		}
-		date := civilDateOf(instant)
-		if !ok {
-			start, end, ok = date, date, true
-			return
-		}
-		if civilDateBefore(date, start) {
-			start = date
-		}
-		if civilDateBefore(end, date) {
-			end = date
-		}
-	}
-
-	for _, value := range response.Values {
-		extend(value.ValidInstant)
-	}
-	for _, condition := range response.SkyConditions {
-		extend(condition.ValidInstant)
-	}
-	for _, absence := range response.Absences {
-		extend(absence.ValidInstant)
-	}
-
-	return start, end, ok
-}
-
-// civilDateOf returns d's UTC calendar day.
-func civilDateOf(t time.Time) forecast.CivilDate {
-	utc := t.UTC()
-	return forecast.CivilDate{Year: utc.Year(), Month: utc.Month(), Day: utc.Day()}
-}
-
-// civilDateBefore reports whether a is strictly earlier than b.
-func civilDateBefore(a, b forecast.CivilDate) bool {
-	if a.Year != b.Year {
-		return a.Year < b.Year
-	}
-	if a.Month != b.Month {
-		return a.Month < b.Month
-	}
-	return a.Day < b.Day
 }
 
 // validateNumericForecast checks response before any storage effect. A

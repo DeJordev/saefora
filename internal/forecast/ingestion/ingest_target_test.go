@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/DeJordev/saefora/internal/forecast"
 	"github.com/DeJordev/saefora/internal/forecast/operations"
 )
 
@@ -468,7 +469,7 @@ func TestSolarCoverageRangeDerivesMinMaxDate(t *testing.T) {
 
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
-			start, end, ok := solarCoverageRange(tc.response)
+			start, end, ok := forecast.SolarCoverageRange(tc.response)
 			if ok != tc.wantOK {
 				t.Fatalf("expected ok=%v, got %v (start=%+v end=%+v)", tc.wantOK, ok, start, end)
 			}
@@ -485,7 +486,7 @@ func TestSolarCoverageRangeDerivesMinMaxDate(t *testing.T) {
 func TestIngestTargetRequestsSolarForConfirmedCoverage(t *testing.T) {
 	requested := Point{Longitude: -8.5, Latitude: 43.2}
 	response := validNumericForecast()
-	wantStart, wantEnd, ok := solarCoverageRange(response)
+	wantStart, wantEnd, ok := forecast.SolarCoverageRange(response)
 	if !ok {
 		t.Fatal("expected the fixture response to confirm a coverage range")
 	}
@@ -514,7 +515,7 @@ func TestIngestTargetRejectsSolarPointMismatch(t *testing.T) {
 	requested := Point{Longitude: -8.5, Latitude: 43.2}
 	mismatched := Point{Longitude: -8.6, Latitude: 43.3}
 	response := validNumericForecast()
-	start, _, ok := solarCoverageRange(response)
+	start, _, ok := forecast.SolarCoverageRange(response)
 	if !ok {
 		t.Fatal("expected the fixture response to confirm a coverage range")
 	}
@@ -592,7 +593,7 @@ func TestIngestTargetKeepsAtmosphericResultOnSolarFetchFailure(t *testing.T) {
 func TestIngestTargetKeepsAtmosphericResultOnSolarStoreFailure(t *testing.T) {
 	requested := Point{Longitude: -8.5, Latitude: 43.2}
 	response := validNumericForecast()
-	start, _, _ := solarCoverageRange(response)
+	start, _, _ := forecast.SolarCoverageRange(response)
 	storeErr := errors.New("solar store failed")
 	solarProvider := &fakeSolarProvider{days: []SolarDay{{Point: requested, Date: start}}}
 	valueStore := &fakeValueStore{solarDayErr: storeErr}
@@ -613,7 +614,7 @@ func TestIngestTargetStopsSolarStorageAfterCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	requested := Point{Longitude: -8.5, Latitude: 43.2}
 	response := validNumericForecast()
-	start, _, _ := solarCoverageRange(response)
+	start, _, _ := forecast.SolarCoverageRange(response)
 	solarProvider := &fakeSolarProvider{
 		days:      []SolarDay{{Point: requested, Date: start}},
 		afterCall: cancel,
