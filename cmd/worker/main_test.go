@@ -110,3 +110,31 @@ func TestRunDispatchesForecastSyncHelpWithoutConfiguration(t *testing.T) {
 		t.Fatalf("status=%d stdout=%q stderr=%q", status, stdout.String(), stderr.String())
 	}
 }
+
+func TestRunDispatchesForecastPruneHelpWithoutConfiguration(t *testing.T) {
+	t.Setenv("DATABASE_URL", "")
+	t.Setenv("METEOSIX_API_KEY", "")
+	var stdout, stderr bytes.Buffer
+	status := run([]string{"forecast", "prune", "--help"}, &stdout, &stderr)
+	if status != 0 || !strings.Contains(stdout.String(), "DATABASE_URL only") || stderr.Len() != 0 {
+		t.Fatalf("status=%d stdout=%q stderr=%q", status, stdout.String(), stderr.String())
+	}
+}
+
+func TestRunForecastHelpListsPrune(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	status := run([]string{"forecast", "--help"}, &stdout, &stderr)
+	if status != 0 || !strings.Contains(stdout.String(), "prune") || stderr.Len() != 0 {
+		t.Fatalf("status=%d stdout=%q stderr=%q", status, stdout.String(), stderr.String())
+	}
+}
+
+func TestRunForecastPruneDoesNotRequireProviderCredential(t *testing.T) {
+	t.Setenv("DATABASE_URL", "://not-a-database-url")
+	t.Setenv("METEOSIX_API_KEY", "")
+	var stdout, stderr bytes.Buffer
+	status := run([]string{"forecast", "prune"}, &stdout, &stderr)
+	if status != 1 || stdout.Len() != 0 || !strings.Contains(stderr.String(), `"failure_category":"persistence"`) || strings.Contains(stderr.String(), "METEOSIX_API_KEY") {
+		t.Fatalf("status=%d stdout=%q stderr=%q", status, stdout.String(), stderr.String())
+	}
+}

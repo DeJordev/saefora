@@ -14,6 +14,7 @@ import (
 	"github.com/DeJordev/saefora/internal/forecast/meteosix"
 	"github.com/DeJordev/saefora/internal/forecast/operations"
 	forecastpostgres "github.com/DeJordev/saefora/internal/forecast/postgres"
+	"github.com/DeJordev/saefora/internal/forecast/prune"
 	forecastsync "github.com/DeJordev/saefora/internal/forecast/sync"
 )
 
@@ -33,10 +34,19 @@ type ProviderEndpoints struct {
 // RunWithProvider runs the normal command path with explicitly supplied
 // provider endpoints and HTTP client. It is the integration-test seam.
 func RunWithProvider(ctx context.Context, args []string, stdout, stderr io.Writer, endpoints ProviderEndpoints, client *http.Client) int {
-	return run(ctx, args, stdout, stderr, config.LoadProvider,
-		func(ctx context.Context, cfg config.Provider) (forecastsync.SyncPassResult, error) {
-			return executeSyncAt(ctx, cfg, endpoints, client)
-		})
+	return runCommands(ctx, args, stdout, stderr, func(ctx context.Context, command []string, stdout, stderr io.Writer) int {
+		switch command[0] {
+		case "sync":
+			return run(ctx, command, stdout, stderr, config.LoadProvider,
+				func(ctx context.Context, cfg config.Provider) (forecastsync.SyncPassResult, error) {
+					return executeSyncAt(ctx, cfg, endpoints, client)
+				})
+		case "prune":
+			return runPrune(ctx, command, stdout, stderr, config.LoadDatabase, executePruneAt)
+		default:
+			return 2
+		}
+	})
 }
 
 // executeSyncAt keeps the provider endpoints injectable for fixture-backed
@@ -48,16 +58,11 @@ func executeSyncAt(ctx context.Context, cfg config.Provider, endpoints ProviderE
 	}
 	defer httpClient.CloseIdleConnections()
 
-	connectCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
-	pool, err := pgxpool.New(connectCtx, cfg.URL)
+	pool, err := openDatabasePool(ctx, cfg.URL)
 	if err != nil {
-		return forecastsync.SyncPassResult{}, fmt.Errorf("forecast database configuration failed: %w", operations.ErrPersistence)
+		return forecastsync.SyncPassResult{}, err
 	}
 	defer pool.Close()
-	if err := pool.Ping(connectCtx); err != nil {
-		return forecastsync.SyncPassResult{}, fmt.Errorf("forecast database connection failed: %w", operations.ErrPersistence)
-	}
 
 	coordinator := forecastsync.SyncCoordinator{
 		Targets:    forecastpostgres.NewTargetRegistry(pool),
@@ -71,4 +76,29 @@ func executeSyncAt(ctx context.Context, cfg config.Provider, endpoints ProviderE
 		Retries:    providerClient,
 	}
 	return coordinator.Run(ctx)
+}
+
+func executePruneAt(ctx context.Context, cfg config.Database) (prune.Summary, error) {
+	started := time.Now().UTC()
+	pool, err := openDatabasePool(ctx, cfg.URL)
+	if err != nil {
+		finished := time.Now().UTC()
+		return prune.Summary{StartedAt: started, FinishedAt: finished, Outcome: prune.OutcomeFailed, FailureCategory: prune.FailurePersistence}, err
+	}
+	defer pool.Close()
+	return (&prune.Pruner{Store: forecastpostgres.NewPruneStore(pool), Clock: time.Now}).Run(ctx)
+}
+
+func openDatabasePool(ctx context.Context, url string) (*pgxpool.Pool, error) {
+	connectCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	pool, err := pgxpool.New(connectCtx, url)
+	if err != nil {
+		return nil, fmt.Errorf("forecast database configuration failed: %w", operations.ErrPersistence)
+	}
+	if err := pool.Ping(connectCtx); err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("forecast database connection failed: %w", operations.ErrPersistence)
+	}
+	return pool, nil
 }
