@@ -67,7 +67,7 @@ Le a clave só do ambiente do proceso. Sen `METEOSIX_API_KEY`, ou coa variable b
 
 GitHub Actions executa o gate público en cada *pull request* e en cada *push* a `main`. Só dispón do permiso de lectura `contents: read`; non recibe segredos, ambientes, capacidades de despregamento nin acceso SSH.
 
-`make check` executa a comprobación de saída xerada, do límite público, o lint, as probas e as compilacións. `make check-generated` rexenera a saída e comproba que os ficheiros rastrexados non se moveron. `make check-boundary` comproba que ningún ficheiro rastrexado coincide coa lista de exclusión privada de `.gitignore`.
+`make check` executa a comprobación de saída xerada, do límite público, o lint, as probas e as compilacións. `make check-generated` rexenera a saída e comproba que os ficheiros rastrexados non se moveron. `make check-boundary` comproba que ningún nome rastrexado coincide coa lista de exclusión privada de `.gitignore` e que ningún contido rastrexado expón credenciais nin marcadores de planificación privada.
 
 ### Antes de propoñer un cambio
 
@@ -145,7 +145,7 @@ Lee la clave solo del entorno del proceso. Sin `METEOSIX_API_KEY`, o con la vari
 
 GitHub Actions ejecuta el gate público en cada *pull request* y en cada *push* a `main`. Solo dispone del permiso de lectura `contents: read`; no recibe secretos, entornos, capacidades de despliegue ni acceso SSH.
 
-`make check` ejecuta la comprobación de salida generada, del límite público, el lint, las pruebas y las compilaciones. `make check-generated` regenera la salida y comprueba que los archivos rastreados no se han movido. `make check-boundary` comprueba que ningún archivo rastreado coincide con la lista de exclusión privada de `.gitignore`.
+`make check` ejecuta la comprobación de salida generada, del límite público, el lint, las pruebas y las compilaciones. `make check-generated` regenera la salida y comprueba que los archivos rastreados no se han movido. `make check-boundary` comprueba que ningún nombre rastreado coincide con la lista de exclusión privada de `.gitignore` y que ningún contenido rastreado expone credenciales ni marcadores de planificación privada.
 
 ### Antes de proponer un cambio
 
