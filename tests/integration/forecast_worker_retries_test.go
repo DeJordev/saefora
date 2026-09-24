@@ -17,7 +17,8 @@ import (
 	"github.com/DeJordev/saefora/internal/forecast"
 )
 
-// TestForecastWorkerSyncPersistsRetriesMatchingLog proves FC-22.1 end to end:
+// TestForecastWorkerSyncPersistsRetriesMatchingLog proves the retry reporting
+// path end to end:
 // a numeric request retried once after a 503 is counted by the real client,
 // logged by the worker, persisted on the same job and shown by admin status.
 func TestForecastWorkerSyncPersistsRetriesMatchingLog(t *testing.T) {

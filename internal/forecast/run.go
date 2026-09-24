@@ -32,9 +32,9 @@ type PointRunObservation struct {
 type PassID int64
 
 // RunObserver records that a caller has learned of a run and advances the
-// globally observed pointer when it is newer (SPEC.md "Model runs and
-// promotion"). It never demotes an already-observed run and is shared by
-// monitored sync (FC-19) and point-query observation (FC-28).
+// globally observed pointer when it is newer. It never demotes an
+// already-observed run and is shared by monitored sync and point-query
+// observation.
 type RunObserver interface {
 	// ObserveRun get-or-creates the (model, grid, modelRun) run row and
 	// advances the observed pointer for (model, grid) if modelRun is newer
@@ -44,9 +44,8 @@ type RunObserver interface {
 }
 
 // PassCoordinatorStore is the persistence boundary a future multi-target
-// coordinator (FC-19) uses to snapshot active targets, record each one's
-// terminal attempt and promote atomically. FC-18 implements this store; it
-// does not implement the coordinator that calls it.
+// coordinator uses to snapshot active targets, record each one's terminal
+// attempt and promote atomically. The store does not implement that caller.
 type PassCoordinatorStore interface {
 	RunObserver
 

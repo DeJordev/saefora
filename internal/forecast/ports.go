@@ -41,8 +41,8 @@ type Clock func() time.Time
 type IngestTargetResult struct {
 	TargetRevision TargetRevisionID
 	// Model, Grid and ModelRun are the run identity this execution's
-	// response confirmed (FC-19's coordinator uses them to open a sync
-	// pass). ModelRun is the zero time.Time under the same condition
+	// response confirmed; the sync coordinator uses them to open a pass.
+	// ModelRun is the zero time.Time under the same condition
 	// NumericForecast.ModelRun already documents: no value or sky
 	// condition confirmed one (e.g. a whole-point target_error). Model and
 	// Grid are never blank even then, since the request itself always
@@ -57,7 +57,7 @@ type IngestTargetResult struct {
 	SkyConditions  int
 	// Corrections counts NumericValue/SkyCondition stores that replaced a
 	// differing already-archived value at the same series identity
-	// (ADR 0036). It excludes first-time inserts and no-op identical
+	// It excludes first-time inserts and no-op identical
 	// replays.
 	Corrections int
 	// Absences counts explicit, known-cause gaps stored for this execution.
@@ -72,7 +72,7 @@ type IngestTargetResult struct {
 // SolarIngestOutcome reports what happened when IngestTarget attempted solar
 // reconciliation after a successful atmospheric response. A non-nil Err
 // never erases or invalidates the atmospheric IngestTargetResult it is
-// nested in (ADR 0033; SPEC.md "Solar information") — the caller decides
+// nested in; the caller decides
 // what to do with a partial pass.
 type SolarIngestOutcome struct {
 	Days     int

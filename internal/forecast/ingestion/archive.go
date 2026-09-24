@@ -27,16 +27,18 @@ func ValidateTargetRevisionID(revision forecast.TargetRevisionID) error {
 	return nil
 }
 
-// ValueStore persists the longitudinal normalized forecast archive
-// (SPEC.md "Normalized archive"/"Missing data"; ADR 0032, ADR 0036).
+// ValueStore persists the longitudinal normalized forecast archive. Storing
+// the same series identity with an identical value or code changes no row;
+// a differing value or code at the same key replaces it in place (latest
+// value/cause wins).
 // Storing the same target revision/run/model/grid/variable/unit/effective-
 // point/valid-instant with an identical value or code changes no row; a
 // differing value or code at the same key replaces it in place (latest
 // value/cause wins).
 type ValueStore interface {
 	// StoreValue persists value against revision. corrected is true only
-	// when a differing value already existed at the same series identity
-	// (ADR 0036); it is false for both a first-time insert and a no-op
+	// when a differing value already existed at the same series identity.
+	// It is false for both a first-time insert and a no-op
 	// identical replay.
 	StoreValue(ctx context.Context, revision forecast.TargetRevisionID, value forecast.NumericValue) (corrected bool, err error)
 	// StoreSkyCondition persists condition against revision. corrected is
@@ -51,8 +53,7 @@ type ValueStore interface {
 	// StoreSolarDay persists day against revision, keyed by its civil date.
 	// A later call for the same target revision/date replaces the row in
 	// place when any field differs (latest wins, mirroring StoreValue); it
-	// is not counted as a correction (SPEC.md defines correction only for
-	// model-run values, ADR 0036).
+	// is not counted as a correction, which applies only to model-run values.
 	StoreSolarDay(ctx context.Context, revision forecast.TargetRevisionID, day forecast.SolarDay) error
 	// StoreSolarAbsence persists one explicit, known-cause gap in place of a
 	// SolarDay, replacing a prior cause/detail at the same key in place.
@@ -90,8 +91,7 @@ func ValidateSkyCondition(condition forecast.SkyCondition) error {
 }
 
 // validateSeriesIdentity checks the fields NumericValue and SkyCondition
-// share as part of the archive's series identity (SPEC.md "Normalized
-// archive").
+// share as part of the archive's series identity.
 func validateSeriesIdentity(model, grid string, modelRun, validInstant time.Time, effectivePoint forecast.Point, provenance forecast.Provenance) error {
 	if model == "" {
 		return ArchiveValidationError{Reason: "model must not be blank"}
@@ -145,7 +145,7 @@ func ValidateNumericAbsence(absence forecast.NumericAbsence) error {
 
 // ValidateSolarDay rejects a zero Date, an out-of-range Point, or an
 // incomplete Provenance, before any database I/O. Unlike NumericValue, a
-// SolarDay carries no Model/Grid/ModelRun (ADR 0033).
+// SolarDay carries no Model/Grid/ModelRun.
 func ValidateSolarDay(day forecast.SolarDay) error {
 	if err := validatePoint(day.Point); err != nil {
 		return err

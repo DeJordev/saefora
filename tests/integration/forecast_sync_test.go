@@ -155,8 +155,8 @@ func syncPool(t *testing.T) *pgxpool.Pool {
 	return pool
 }
 
-// TestForecastSyncCoordinatorPromotesRealPass proves FC-19's core path
-// against real PostgreSQL: two active targets both ingest successfully and
+// TestForecastSyncCoordinatorPromotesRealPass proves the coordinator's core
+// path against real PostgreSQL: two active targets both ingest successfully and
 // the pass promotes, with the promoted pointer and per-target archive rows
 // all reachable afterwards.
 func TestForecastSyncCoordinatorPromotesRealPass(t *testing.T) {
@@ -212,7 +212,7 @@ func TestForecastSyncCoordinatorPromotesRealPass(t *testing.T) {
 }
 
 // TestForecastSyncCoordinatorGlobalFailureLeavesPriorPromotedRunCurrent
-// proves FC-19's acceptance criterion that a global failure (every active
+// proves that a global failure (every active
 // target failing before any run identity is confirmed) never disturbs the
 // already-promoted run.
 func TestForecastSyncCoordinatorGlobalFailureLeavesPriorPromotedRunCurrent(t *testing.T) {
@@ -246,8 +246,8 @@ func TestForecastSyncCoordinatorGlobalFailureLeavesPriorPromotedRunCurrent(t *te
 	}
 }
 
-// TestForecastSyncCoordinatorOverlapNeverMixesPromotedRun proves FC-19's
-// acceptance criterion that overlapping coordinator invocations never leave
+// TestForecastSyncCoordinatorOverlapNeverMixesPromotedRun proves that
+// overlapping coordinator invocations never leave
 // readers observing a mixed promoted pointer: two coordinators race against
 // the same active targets and candidate run, and the promoted pointer ends
 // up at exactly one coherent run.

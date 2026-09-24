@@ -139,8 +139,8 @@ func TestForecastGapObservationBoundaryAndReplayAreNoOps(t *testing.T) {
 // TestForecastGapObservationIsSafeUnderConcurrentAdvancement proves
 // ObserveRunAndRecordGap's atomic upsert leaves exactly one coherent
 // observed pointer and no duplicate gap when several callers race the same
-// newly-confirmed run, mirroring FC-19's overlap guarantee for this task's
-// own observed-run pointer.
+// newly-confirmed run, mirroring the coordinator overlap guarantee for the
+// observed-run pointer.
 func TestForecastGapObservationIsSafeUnderConcurrentAdvancement(t *testing.T) {
 	pool := syncPool(t)
 	store := forecastpostgres.NewOperationalStore(pool)

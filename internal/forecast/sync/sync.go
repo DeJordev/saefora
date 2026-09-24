@@ -15,10 +15,8 @@ import (
 
 // SyncCoordinator reconciles every currently active target revision against
 // one WRF 1 km run and promotes it atomically only after every revision
-// active at pass start has a terminal attempt (SPEC.md "Model runs and
-// promotion"; ADR 0037). It owns no persistence itself — every effect goes
-// through its injected dependencies, each already proven in isolation by
-// FC-09/15/16/17/18.
+// active at pass start has a terminal attempt. It owns no persistence itself;
+// every effect goes through its injected dependencies.
 type SyncCoordinator struct {
 	Targets    targets.TargetRegistry
 	Provider   forecast.NumericProvider
@@ -293,10 +291,9 @@ func (c *SyncCoordinator) recordAttempt(ctx context.Context, passID forecast.Pas
 }
 
 // activeTargets returns every currently active target reference,
-// deduplicated by revision (exact-coordinate sharing means several
-// references can carry the same revision — SPEC.md; ADR 0029/0035), keeping
-// the first reference encountered per revision and preserving the
-// registry's own order.
+// deduplicated by revision because several references at an exact coordinate
+// can share one revision. It keeps the first reference encountered per
+// revision and preserves the registry's own order.
 func (c *SyncCoordinator) activeTargets(ctx context.Context) ([]forecast.TargetReference, error) {
 	all, err := c.Targets.List(ctx, false)
 	if err != nil {

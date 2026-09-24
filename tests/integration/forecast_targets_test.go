@@ -398,7 +398,7 @@ func findReference(t *testing.T, refs []forecast.TargetReference, sourceCapabili
 
 // runConcurrently calls op attempts times in parallel (each invocation
 // getting its own index, for a caller that records a per-attempt result) and
-// fails the test if any call errors. Used by FC-11's concurrency tests to
+// fails the test if any call errors. Used by lifecycle concurrency tests to
 // prove a repeated lifecycle command is race-safe.
 func runConcurrently(t *testing.T, attempts int, label string, op func(i int) error) {
 	t.Helper()

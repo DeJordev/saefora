@@ -14,7 +14,7 @@ import (
 	"github.com/DeJordev/saefora/internal/forecast/postgres/generated"
 )
 
-// RawResponseStore implements ingestion.RawResponseStore against the FC-13
+// RawResponseStore implements ingestion.RawResponseStore against the
 // forecast_raw_responses schema. Response bytes are gzip-compressed before
 // INSERT and decompressed after SELECT; ingestion.RawResponseArtifact itself
 // never carries a compressed representation.

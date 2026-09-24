@@ -24,8 +24,8 @@ func TestValidateRawResponseArtifactAcceptsValidInput(t *testing.T) {
 	}
 }
 
-// TestValidateRawResponseArtifactAcceptsZeroModelRun proves the FC-16
-// relaxation: a whole-point target_error response, which never confirms a
+// TestValidateRawResponseArtifactAcceptsZeroModelRun proves that a
+// whole-point target_error response, which never confirms a
 // run instant, may still be archived diagnostically.
 func TestValidateRawResponseArtifactAcceptsZeroModelRun(t *testing.T) {
 	artifact := validRawResponseArtifact()

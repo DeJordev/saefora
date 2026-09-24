@@ -12,7 +12,7 @@ import (
 	"github.com/DeJordev/saefora/internal/forecast/postgres/generated"
 )
 
-// OperationalStore implements operations.OperationalStore with the FC-20
+// OperationalStore implements operations.OperationalStore with the
 // operational archive tables and shared observed-run invalidation.
 type OperationalStore struct {
 	db      generated.DBTX

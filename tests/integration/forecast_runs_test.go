@@ -229,8 +229,8 @@ func TestForecastPromotionRequiresEveryAttempt(t *testing.T) {
 		t.Fatalf("expected no promotion with one of two attempts, got promoted=%v err=%v", promoted, err)
 	}
 
-	// A failed attempt still counts as terminal (SPEC.md: promotion requires
-	// every target attempted, not every target succeeded).
+	// A failed attempt still counts as terminal: promotion requires every
+	// target to be attempted, not every target to succeed.
 	if err := store.RecordAttempt(ctx, pass, revB, false); err != nil {
 		t.Fatalf("record attempt for revB: %v", err)
 	}

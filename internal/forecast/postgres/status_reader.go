@@ -14,7 +14,7 @@ import (
 	"github.com/DeJordev/saefora/internal/forecast/postgres/generated"
 )
 
-// StatusReader implements operations.StatusReader over the FC-20
+// StatusReader implements operations.StatusReader over the
 // operational archive and the run pointers.
 type StatusReader struct {
 	pool *pgxpool.Pool

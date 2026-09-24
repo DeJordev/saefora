@@ -20,9 +20,8 @@ import (
 	"github.com/DeJordev/saefora/internal/forecast/targets"
 )
 
-// Exit statuses, matching SPEC.md's admin command-shell convention: help
-// exits 0, invalid arguments or configuration exit 2, operational failure
-// exits 1.
+// Exit statuses: help exits 0, invalid arguments or configuration exit 2,
+// and operational failure exits 1.
 const (
 	exitSuccess = 0
 	exitFailure = 1
@@ -204,7 +203,7 @@ func runTargetReactivate(ctx context.Context, args []string, stdout, stderr io.W
 }
 
 // parseState maps the --state flag to TargetRegistry.List's includeInactive
-// parameter, the only two documented values (SPEC.md).
+// parameter, whose supported values are active and all.
 func parseState(state string) (includeInactive bool, err error) {
 	switch state {
 	case "active":

@@ -311,8 +311,8 @@ func rawFeatureWithCoordinates(coordinatesJSON string) []byte {
 // class of bug as a null value: Go's json.Unmarshal into a [2]float64 array
 // silently zero-fills missing elements instead of erroring, which would
 // fabricate an EffectivePoint of (0,0) — a plausible-looking coordinate —
-// instead of failing. CONTEXT.md's "Punto efectivo de pronóstico" requires
-// this provenance to be exact, never a silent default. FC-05 isolates this
+// instead of failing. The effective-forecast-point contract requires this
+// provenance to be exact, never a silent default. The normalizer isolates this
 // as a normalization_rejected absence for the one affected variable rather
 // than failing the whole batch.
 func TestNormalizeNumericRejectsShortCoordinates(t *testing.T) {
@@ -383,8 +383,8 @@ func assertSingleAbsence(t *testing.T, absences []forecast.NumericAbsence, wantC
 }
 
 // A "null" value/model run is the documented MeteoSIX shape for "no data for
-// this hour" (an hour within range that simply was not produced). FC-05
-// classifies it as a source_absent absence for that one instant, not a
+// this hour" (an hour within range that simply was not produced). It is
+// classified as a source_absent absence for that one instant, not a
 // fabricated 0 and not a whole-batch failure.
 func TestNormalizeNumericIsolatesNullScalarValueAsSourceAbsent(t *testing.T) {
 	raw := []byte(`{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"properties":{"days":[{"variables":[{"name":"temperature","model":"WRF","grid":"1km","units":"degC","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"values":[{"timeInstant":"2026-09-20T00:00:00+00:00","modelRun":null,"value":null},{"timeInstant":"2026-09-20T01:00:00+00:00","modelRun":"2026-09-20T00:00:00+00:00","value":15}]}]}]}}]}`)
@@ -471,7 +471,7 @@ func TestNormalizeNumericTreatsNullModelRunAsSourceAbsentEvenWithWindValues(t *t
 }
 
 // A whole variable with no data for the day omits both geometry and values
-// (both null), per §4.7 of the MeteoSIX manual. FC-05 records exactly one
+// (both null), per §4.7 of the MeteoSIX manual. The normalizer records one
 // source_absent absence for the variable, without misreading the (also
 // absent) geometry as a defect.
 func TestNormalizeNumericIsolatesWholeVariableAbsenceAsSourceAbsent(t *testing.T) {
@@ -616,8 +616,8 @@ func TestNormalizeNumericRejectsMismatchedWindUnit(t *testing.T) {
 	assertSingleAbsence(t, absences, forecast.CauseNormalizationRejected, "invalid_unit")
 }
 
-// TestNormalizeNumericMixedFixturePreservesValidSiblings is the FC-05
-// cross-cutting proof: one response combining a whole-point provider error,
+// TestNormalizeNumericMixedFixturePreservesValidSiblings checks one response
+// combining a whole-point provider error,
 // a whole-variable absence, per-instant absences (scalar and wind) and a
 // malformed-geometry rejection must still normalize every unaffected
 // sibling value and sky condition, each tagged with the right cause.

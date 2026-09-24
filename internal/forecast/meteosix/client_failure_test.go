@@ -187,7 +187,7 @@ func TestNumericBatchesStopAfterFailure(t *testing.T) {
 	// Batch 2 fails with a non-retryable status (400) rather than a
 	// transient one, so this test keeps proving batch-sequencing — no
 	// partial result and no third *batch* request — independently of the
-	// retry mechanics FC-06 gives a retryable failure their own tests.
+	// retryable failures have their own retry-mechanics tests.
 	var attempts atomic.Int32
 	firstBody := newStubbedBody(fixture)
 	secondBody := newStubbedBody([]byte("provider body"))

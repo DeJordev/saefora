@@ -17,12 +17,12 @@ import (
 	"github.com/DeJordev/saefora/internal/forecast/targets"
 )
 
-// activeReferenceUniqueViolationConstraint is the FC-08 partial unique index
+// activeReferenceUniqueViolationConstraint is the partial unique index
 // a concurrent OpenForecastTargetReference collides with when another caller
 // already opened an association for the same reference.
 const activeReferenceUniqueViolationConstraint = "forecast_target_references_active_idx"
 
-// TargetRegistry implements targets.TargetRegistry against the FC-08
+// TargetRegistry implements targets.TargetRegistry against the
 // forecast_target_revisions/forecast_target_references schema.
 type TargetRegistry struct {
 	queries *generated.Queries
@@ -232,7 +232,7 @@ func (r *TargetRegistry) List(ctx context.Context, includeInactive bool) ([]fore
 }
 
 // isActiveReferenceConflict reports whether err is the unique-violation the
-// FC-08 partial active-association index raises for a concurrent open.
+// partial active-association index raises for a concurrent open.
 func isActiveReferenceConflict(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == activeReferenceUniqueViolationConstraint

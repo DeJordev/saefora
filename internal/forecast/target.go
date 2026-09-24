@@ -11,7 +11,7 @@ type TargetRevisionID int64
 
 // TargetReference is one provenance reference's association with a target
 // revision, current or past. forecast-core does not interpret
-// SourceCapability or SourceReference (ADR 0029).
+// SourceCapability or SourceReference.
 type TargetReference struct {
 	SourceCapability string
 	SourceReference  string
@@ -38,9 +38,9 @@ var ErrTargetReferenceNotFound = errors.New("forecast: target reference not foun
 // ValidateTargetInput rejects blank provenance and out-of-range WGS 84
 // coordinates before any query. It is the entire coverage contract a
 // forecast target's registration enforces: forecast-core has no declared
-// provider coverage narrower than the WGS 84 range to check against (see the
-// FC-09 task contract), and Galicia/editorial eligibility belongs to the
-// source capability, never forecast-core.
+// provider coverage narrower than the WGS 84 range to check against, and
+// Galicia/editorial eligibility belongs to the source capability, never
+// forecast-core.
 func ValidateTargetInput(sourceCapability, sourceReference string, point Point) error {
 	if err := ValidateTargetReference(sourceCapability, sourceReference); err != nil {
 		return err

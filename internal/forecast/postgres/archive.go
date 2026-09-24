@@ -10,7 +10,7 @@ import (
 	"github.com/DeJordev/saefora/internal/forecast/postgres/generated"
 )
 
-// ValueStore implements ingestion.ValueStore against the FC-14
+// ValueStore implements ingestion.ValueStore against the
 // forecast_values/forecast_sky_conditions schema.
 type ValueStore struct {
 	queries *generated.Queries

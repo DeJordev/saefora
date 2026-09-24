@@ -18,7 +18,7 @@ import (
 // gaps are the latest rows regardless of what other tests leave behind.
 var statusReadBase = time.Date(2060, 1, 10, 0, 0, 0, 0, time.UTC)
 
-// TestForecastStatusReadsLatestJobsRunsAndGaps proves FC-22's read contract:
+// TestForecastStatusReadsLatestJobsRunsAndGaps proves the status read contract:
 // a job without an outcome is never completed or successful, only an
 // unfinished job newer than the last completed one is reported, finish-time
 // ties resolve by id, and run pointers and gaps come from the same snapshot.

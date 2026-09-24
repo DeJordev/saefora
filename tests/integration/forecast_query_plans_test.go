@@ -23,10 +23,10 @@ const (
 	// the test compares it with 2D. Below about 28 runs the newest run is a
 	// large enough share of forecast_values that the planner's choice between
 	// an index and a sequential scan follows ANALYZE's random sample, so the
-	// measurement would not be repeatable (FC-25 evidence).
+	// measurement would not be repeatable with the query planner's random sample.
 	queryPlanDepth = 56
-	// queryPlanTargets and queryPlanHours are the SPEC's representative
-	// width: 20-30 targets and four hourly forecast days per run.
+	// queryPlanTargets and queryPlanHours model a representative workload:
+	// 20-30 targets and four hourly forecast days per run.
 	queryPlanTargets = 30
 	queryPlanHours   = 96
 	// queryPlanDepthEnv overrides D for the manual evidence run and makes the

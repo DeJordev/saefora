@@ -10,8 +10,8 @@ import (
 )
 
 // TestNumericProviderFetchNumericReturnsAbsencesInsteadOfFailing proves the
-// FC-16 relaxation: a response that is entirely a documented per-point
-// exception (target_error) no longer fails FetchNumeric. It succeeds with
+// behavior for a response that is entirely a documented per-point exception
+// (target_error): FetchNumeric succeeds with
 // one absence, the fixed WRF/1 km request identity, and a zero (unknown)
 // ModelRun, since no value or sky condition ever confirmed one.
 func TestNumericProviderFetchNumericReturnsAbsencesInsteadOfFailing(t *testing.T) {

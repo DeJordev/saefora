@@ -23,7 +23,7 @@ var _ forecast.NumericProvider = (*NumericProvider)(nil)
 
 // FetchNumeric requests all monitored WRF 1 km variables for one exact
 // point, normalizes the response and returns the original bytes, canonical
-// values and any explicit absence (FC-16). Model and Grid are always the
+// values and any explicit absence. Model and Grid are always the
 // fixed WRF/1 km request constants — true of the request regardless of what
 // the source returned — so a response that is entirely absent (e.g. one
 // target_error) still carries a valid Model/Grid. Only ModelRun is

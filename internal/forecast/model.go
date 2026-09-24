@@ -136,7 +136,7 @@ type CivilDate struct {
 
 // SolarDay is one normalized day of solar information for a point. Solar
 // information is not a model variable: unlike NumericValue, it has no Model,
-// Grid or ModelRun (ADR 0033). It also has no separate effective point: the
+// Grid or ModelRun. It also has no separate effective point: the
 // source always returns solar values for the exact requested point.
 type SolarDay struct {
 	Point      Point

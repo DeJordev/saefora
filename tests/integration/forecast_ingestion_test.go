@@ -176,13 +176,13 @@ func newFixtureMeteosixClient(t *testing.T, server *httptest.Server) *meteosix.C
 	return client
 }
 
-// forecastAdapters builds the concrete FC-13/14 adapters and the generated
-// query set a test needs to run ingestion and inspect its results.
+// forecastAdapters builds the provider and persistence adapters and generated
+// query set needed to run ingestion and inspect its results.
 func forecastAdapters(pool *pgxpool.Pool) (*forecastpostgres.TargetRegistry, *forecastpostgres.RawResponseStore, *forecastpostgres.ValueStore, *generated.Queries) {
 	return forecastpostgres.NewTargetRegistry(pool), forecastpostgres.NewRawResponseStore(pool), forecastpostgres.NewValueStore(pool), generated.New(pool)
 }
 
-// TestForecastIngestPartialPersistsAbsences proves FC-16's absence
+// TestForecastIngestPartialPersistsAbsences proves absence
 // persistence end to end: every explicit, known-cause gap in a partially
 // valid response round-trips beside the values/sky conditions that did
 // normalize, carries the response's own Model/Grid/ModelRun, and never
@@ -297,8 +297,8 @@ func TestForecastIngestPartialPersistsAbsences(t *testing.T) {
 	}
 }
 
-// TestForecastIngestCorrectionCountsChangedValue proves ADR 0036's "latest
-// value wins" correction count: a second sync that changes an
+// TestForecastIngestCorrectionCountsChangedValue proves the "latest value
+// wins" correction count: a second sync that changes an
 // already-archived value at the same series identity reports exactly one
 // correction, the archive holds the new value, and a third, identical
 // replay of the second response reports zero further corrections.
@@ -406,8 +406,8 @@ func TestForecastIngestCorrectionCountsChangedValue(t *testing.T) {
 	}
 }
 
-// TestForecastIngestKeepsAtmosphericResultOnSolarFailure proves FC-17's
-// "solar retrieval failure remains explicit without erasing the valid
+// TestForecastIngestKeepsAtmosphericResultOnSolarFailure proves that a solar
+// retrieval failure remains explicit without erasing the valid
 // atmospheric run" acceptance criterion end to end: the numeric/sky-condition
 // archive is written and readable even though the solar request itself
 // fails, and the failure surfaces on IngestTargetResult.Solar.Err rather

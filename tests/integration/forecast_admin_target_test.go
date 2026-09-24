@@ -40,10 +40,9 @@ func expectForecastAdminSuccess(t *testing.T, step string, wantContains []string
 }
 
 // TestForecastAdminTargetLifecycleRegisterMoveDeactivateReactivate proves
-// FC-12's documented command surface end to end against real PostgreSQL: a
-// coordinate change through register performs the revision move (FC-11's
-// domain behaviour, exposed here with no dedicated "move" command), and
-// deactivate/reactivate are idempotent.
+// documented command surface end to end against real PostgreSQL: a coordinate
+// change through register performs the revision move, exposed here with no
+// dedicated "move" command, and deactivate/reactivate are idempotent.
 func TestForecastAdminTargetLifecycleRegisterMoveDeactivateReactivate(t *testing.T) {
 	_, pool := forecastTargetRegistry(t)
 	sourceCapability := "route-catalog"

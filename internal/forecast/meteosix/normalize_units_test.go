@@ -8,7 +8,7 @@ import (
 )
 
 // The live service serves `degc`, `kmh` and `deg` while the manual's variable
-// table documents `degC` and `kmh_deg` (FC-32 live run 2). Both spellings of
+// table documents `degC` and `kmh_deg`. Both spellings of
 // each field normalize; every other label, including case variants outside
 // the closed set, stays invalid_unit.
 

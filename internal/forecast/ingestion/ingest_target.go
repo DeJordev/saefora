@@ -118,7 +118,7 @@ func IngestTarget(
 // response's own ValidInstants confirmed, after a successful atmospheric
 // pass. A non-nil outcome.Err never invalidates the atmospheric result it is
 // attached to: the caller always returns (result, nil) regardless of this
-// outcome (SPEC.md "Solar information"; ADR 0033).
+// outcome.
 func ingestSolar(ctx context.Context, target forecast.TargetReference, solarProvider forecast.SolarProvider, valueStore ValueStore, response forecast.NumericForecast) forecast.SolarIngestOutcome {
 	start, end, ok := forecast.SolarCoverageRange(response)
 	if !ok {
@@ -166,7 +166,7 @@ func ingestSolar(ctx context.Context, target forecast.TargetReference, solarProv
 
 // validateNumericForecast checks response before any storage effect. A
 // response is valid whenever it carries at least one value, sky condition or
-// absence (SPEC.md "Missing data"): a whole-point target_error, which
+// absence: a whole-point target_error, which
 // produces only an absence, is a legitimate outcome, not a use-case failure.
 // response.ModelRun is the zero time.Time exactly when no value or sky
 // condition exists to have confirmed one.
