@@ -94,6 +94,12 @@ func run(runtime runtime) int {
 		return startupExitStatus
 	}
 
+	return serveUntilSignal(runtime, server, logger)
+}
+
+// serveUntilSignal serves until a shutdown signal or a server failure and
+// returns the process exit status.
+func serveUntilSignal(runtime runtime, server server, logger *slog.Logger) int {
 	signals, stopSignals := runtime.signalContext()
 	defer stopSignals()
 
