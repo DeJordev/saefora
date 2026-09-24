@@ -1,12 +1,13 @@
 #!/bin/sh
 # Reject references to private planning artifacts in tracked public content.
+# go.sum is excluded because a checksum can coincidentally contain a marker.
 set -eu
 
 capability_marker="$(printf '%s%s' capabilities /)"
 decision_prefix="$(printf '%s%s%s' A D R)"
 task_prefix="$(printf '%s-' FC)"
-spec_marker="$(printf '%s.%s' SPEC md)"
-task_list_marker="$(printf '%s.%s' todo md)"
+spec_marker="$(printf '%s\\.%s' SPEC md)"
+task_list_marker="$(printf '%s\\.%s' todo md)"
 pattern="$capability_marker|$decision_prefix|${task_prefix}[0-9]|$spec_marker|$task_list_marker"
 
 work="$(mktemp -d)"
@@ -21,7 +22,7 @@ top="$(git rev-parse --show-toplevel 2>/dev/null)" || unusable
 CDPATH= cd -- "$top" || unusable
 
 status=0
-git grep -I -l -z -E -e "$pattern" -- :/ ':(exclude).gitignore' >"$work/candidates" 2>/dev/null ||
+git grep -I -l -z -E -e "$pattern" -- :/ ':(exclude).gitignore' ':(exclude)go.sum' >"$work/candidates" 2>/dev/null ||
 	status=$?
 [ "$status" -le 1 ] || unusable
 [ -s "$work/candidates" ] || exit 0

@@ -104,6 +104,7 @@ test:
 	fi
 	./scripts/check-generated.test.sh
 	./scripts/check-public-content.test.sh
+	sh ./scripts/check-private-planning-content.test.sh
 	@if [ -f web/package.json ]; then "$(NPM)" --prefix web test; fi
 
 # Integration tests live in tests/integration or, behind the `integration`
@@ -141,6 +142,7 @@ check-generated:
 check-boundary:
 	./scripts/check-public-boundary.sh
 	./scripts/check-public-content.sh
+	./scripts/check-private-planning-content.sh
 
 check: check-generated check-boundary lint test build
 
