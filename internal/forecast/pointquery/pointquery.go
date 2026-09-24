@@ -125,7 +125,7 @@ func (s *Service) normalizeInput(ctx context.Context, input forecast.Point) (for
 	if err := forecast.ValidatePointInput(input); err != nil {
 		return forecast.PointGridCell{}, err
 	}
-	if s == nil || s.grid == nil || s.numeric == nil || s.solar == nil || s.observer == nil || s.cache == nil || s.clock == nil || s.model == "" || s.gridName == "" {
+	if !s.configured() {
 		return forecast.PointGridCell{}, errors.New("forecast point query: dependencies are not configured")
 	}
 	cell, err := s.grid.Normalize(ctx, input)
@@ -136,6 +136,13 @@ func (s *Service) normalizeInput(ctx context.Context, input forecast.Point) (for
 		return forecast.PointGridCell{}, safeError("normalize point", err)
 	}
 	return cell, nil
+}
+
+// configured reports whether s exists and has every dependency and its
+// fixed series identity.
+func (s *Service) configured() bool {
+	return s != nil && s.grid != nil && s.numeric != nil && s.solar != nil && s.observer != nil &&
+		s.cache != nil && s.clock != nil && s.model != "" && s.gridName != ""
 }
 
 func (s *Service) readCache(ctx context.Context, cell forecast.PointGridCell) (Result, bool, error) {
@@ -171,20 +178,30 @@ func (s *Service) fetchMiss(ctx context.Context, cell forecast.PointGridCell) (R
 		return resultFromNumeric(numeric, cell.Center, OutcomeUncachedNoRun, false, false), nil
 	}
 
-	observation, err := s.observer.ObservePointRunAndRecordGap(ctx, numeric.Model, numeric.Grid, numeric.ModelRun)
+	observation, err := s.observeRun(ctx, numeric)
 	if err != nil {
-		return Result{}, safeError("observe forecast run", err)
-	}
-	if err := ctx.Err(); err != nil {
-		return Result{}, safeError("observe forecast run", err)
-	}
-	if observation.CandidateRunID <= 0 || observation.ObservedRunID <= 0 {
-		return Result{}, errors.New("forecast point query: observed run identity is invalid")
+		return Result{}, err
 	}
 	if observation.CandidateRunID != observation.ObservedRunID {
 		return resultFromNumeric(numeric, cell.Center, OutcomeUncachedStaleRun, observation.Advanced, observation.GapRecorded), nil
 	}
 	return s.fetchSolarAndFill(ctx, cell, numeric, observation)
+}
+
+// observeRun registers numeric's run as a candidate and returns the
+// resulting observation, which must name valid candidate and observed runs.
+func (s *Service) observeRun(ctx context.Context, numeric forecast.NumericForecast) (forecast.PointRunObservation, error) {
+	observation, err := s.observer.ObservePointRunAndRecordGap(ctx, numeric.Model, numeric.Grid, numeric.ModelRun)
+	if err != nil {
+		return forecast.PointRunObservation{}, safeError("observe forecast run", err)
+	}
+	if err := ctx.Err(); err != nil {
+		return forecast.PointRunObservation{}, safeError("observe forecast run", err)
+	}
+	if observation.CandidateRunID <= 0 || observation.ObservedRunID <= 0 {
+		return forecast.PointRunObservation{}, errors.New("forecast point query: observed run identity is invalid")
+	}
+	return observation, nil
 }
 
 func (s *Service) fetchSolarAndFill(ctx context.Context, cell forecast.PointGridCell, numeric forecast.NumericForecast, observation forecast.PointRunObservation) (Result, error) {
