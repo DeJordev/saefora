@@ -9,6 +9,7 @@ web Nuxt e os gates de calidade.
 
 | Tipo | Documento |
 |---|---|
+| Titorial | [Cambio de extremo a extremo](../tutorials/end-to-end-change.md) |
 | Guía | [Como contribuír](../contributing.md): requisitos, probas de integración e gate público |
 | Guía | [Contorno local](../how-to/local-environment.md), [probas](../how-to/run-tests.md), [diagnóstico](../how-to/troubleshooting.md) |
 | Guía | [Migración e consulta sqlc](../how-to/add-migration-and-query.md), [contrato OpenAPI](../how-to/change-api-contract.md) |

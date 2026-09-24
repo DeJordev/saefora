@@ -7,5 +7,8 @@ estaba ou nun estado útil.
 - [Primeiro arquivo de predicións](first-forecast-archive.md): prepara unha
   copia, rexistra un obxectivo e continúa coa sincronización e unha consulta
   puntual cando teñas unha clave propia de MeteoSIX.
+- [Cambio de extremo a extremo](end-to-end-change.md): fai unha modificación
+  temporal con migración, sqlc, caso de uso, CLI e proba de integración; ao
+  final recupera unha copia limpa.
 
 Volver á [documentación](../README.md).
