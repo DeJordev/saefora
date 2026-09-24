@@ -89,43 +89,29 @@ var errRunIdentityMismatch = errors.New("forecast: target confirmed a different 
 // pass without promoting an incomplete run. A summary-finalization error
 // can accompany an already completed and promoted pass; callers report the
 // error without undoing that promotion.
-//
-// Run stays over AGENTS.md's 40-logical-line guideline (job bootstrap,
-// pass-opening via beginPass, and result assembly are already extracted):
-// the per-target loop is one state machine tracking begun/attempts/passID
-// across iterations, and splitting "process one target" out would only
-// relocate that shared mutable state across a function boundary rather
-// than remove it, trading one long function for a longer parameter list.
 func (c *SyncCoordinator) Run(ctx context.Context) (passResult SyncPassResult, runErr error) {
 	if ctx == nil {
 		return SyncPassResult{}, fmt.Errorf("sync active targets: context must not be nil")
 	}
 
-	var job operations.SyncJobID
 	startedAt := c.Clock()
-	if c.Operations != nil {
-		job, runErr = c.Operations.StartJob(ctx, startedAt)
-		if runErr != nil {
-			return SyncPassResult{}, fmt.Errorf("sync active targets: start job: %w: %w", operations.ErrPersistence, runErr)
-		}
-		defer func() {
-			if runErr != nil && ctx.Err() != nil && !errors.Is(runErr, ctx.Err()) {
-				// A store may surface an interrupted call as its own error;
-				// the pass was still canceled, and both the summary and the
-				// caller must classify it that way.
-				runErr = errors.Join(runErr, ctx.Err())
-			}
-			if err := c.finishJob(ctx, job, startedAt, passResult, runErr); err != nil {
-				runErr = errors.Join(runErr, fmt.Errorf("sync active targets: finish job: %w: %w", operations.ErrPersistence, err))
-			}
-		}()
+	job, err := c.startJob(ctx, startedAt)
+	if err != nil {
+		return SyncPassResult{}, err
 	}
+	defer func() { runErr = c.completeJob(ctx, job, startedAt, passResult, runErr) }()
 
-	// Registered after the job's finalization so it runs first (defers are
+	// Registered after the job's completion so it runs first (defers are
 	// LIFO): the summary then persists the same count the caller logs.
 	retriesBefore := c.providerRetries()
 	defer func() { passResult.Retries = int(c.providerRetries() - retriesBefore) }()
 
+	return c.runPass(ctx, job)
+}
+
+// runPass reconciles every active target, opening the pass at the first
+// confirmed run identity, and then attempts promotion.
+func (c *SyncCoordinator) runPass(ctx context.Context, job operations.SyncJobID) (SyncPassResult, error) {
 	targets, err := c.activeTargets(ctx)
 	if err != nil {
 		return SyncPassResult{}, fmt.Errorf("sync active targets: list targets: %w: %w", operations.ErrPersistence, err)
@@ -134,160 +120,21 @@ func (c *SyncCoordinator) Run(ctx context.Context) (passResult SyncPassResult, r
 		return SyncPassResult{}, nil
 	}
 
-	revisionIDs := make([]forecast.TargetRevisionID, len(targets))
-	for i, target := range targets {
-		revisionIDs[i] = target.Revision
-	}
-
-	var (
-		attempts      []SyncTargetAttempt
-		passID        forecast.PassID
-		runID         forecast.RunID
-		observedRunID forecast.RunID
-		identity      forecast.NumericForecast
-		begun         bool
-		gaps          int
-	)
-
+	pass := newPassState(targets)
 	for _, target := range targets {
-		if err := ctx.Err(); err != nil {
-			return SyncPassResult{}, fmt.Errorf("sync active targets: %w", err)
-		}
-
-		result, ingestErr := ingestion.IngestTarget(ctx, target, c.Provider, c.Solar, c.RawStore, c.Values, c.Clock)
-		if err := ctx.Err(); err != nil {
-			return SyncPassResult{}, fmt.Errorf("sync active targets: %w", err)
-		}
-		if begun && ingestErr == nil && !result.ModelRun.IsZero() &&
-			(result.Model != identity.Model || result.Grid != identity.Grid || !result.ModelRun.Equal(identity.ModelRun)) {
-			ingestErr = errRunIdentityMismatch
-		}
-		attempt := SyncTargetAttempt{Revision: target.Revision, Result: result, Err: ingestErr}
-		attempts = append(attempts, attempt)
-
-		if begun {
-			if err := c.recordAttempt(ctx, passID, target.Revision, ingestErr); err != nil {
-				return SyncPassResult{}, err
-			}
-			continue
-		}
-
-		if ingestErr != nil || result.ModelRun.IsZero() {
-			continue
-		}
-
-		identity = forecast.NumericForecast{Model: result.Model, Grid: result.Grid, ModelRun: result.ModelRun}
-		passID, runID, observedRunID, gaps, err = c.beginPass(ctx, job, identity, revisionIDs, attempts)
-		if err != nil {
+		if err := c.reconcileTarget(ctx, job, pass, target); err != nil {
 			return SyncPassResult{}, err
 		}
-		begun = true
 	}
-
-	if !begun {
+	if !pass.begun {
 		return SyncPassResult{}, fmt.Errorf("sync active targets: %w", ErrNoRunIdentityConfirmed)
 	}
 
-	promoted, err := c.Runs.PromotePass(ctx, passID)
+	promoted, err := c.Runs.PromotePass(ctx, pass.id)
 	if err != nil {
 		return SyncPassResult{}, fmt.Errorf("sync active targets: promote pass: %w: %w", operations.ErrPersistence, err)
 	}
-
-	return SyncPassResult{
-		Model:         identity.Model,
-		Grid:          identity.Grid,
-		ModelRun:      identity.ModelRun,
-		RunID:         runID,
-		ObservedRunID: observedRunID,
-		PassID:        passID,
-		Attempts:      attempts,
-		Promoted:      promoted,
-		Gaps:          gaps,
-	}, nil
-}
-
-func (c *SyncCoordinator) finishJob(ctx context.Context, job operations.SyncJobID, startedAt time.Time, result SyncPassResult, runErr error) error {
-	finishedAt := c.Clock()
-	summary := operations.SyncJobSummary{StartedAt: startedAt, FinishedAt: finishedAt, Retries: result.Retries}
-	if runErr != nil {
-		category := ClassifyFailure(runErr)
-		summary.FailureCategory = &category
-		if category == operations.FailureCanceled {
-			summary.Outcome = operations.SyncOutcomeCanceled
-			canceledContext, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
-			defer cancel()
-			return c.Operations.FinishJob(canceledContext, job, summary)
-		}
-		summary.Outcome = operations.SyncOutcomeFailed
-		return c.Operations.FinishJob(ctx, job, summary)
-	}
-	if len(result.Attempts) == 0 {
-		summary.Outcome = operations.SyncOutcomeNoTargets
-		return c.Operations.FinishJob(ctx, job, summary)
-	}
-	runID := result.RunID
-	summary.RunID = &runID
-	summary.Targets = len(result.Attempts)
-	summary.Succeeded = result.Succeeded()
-	summary.Failed = result.Failed()
-	for _, attempt := range result.Attempts {
-		summary.Values += attempt.Result.NumericValues + attempt.Result.SkyConditions
-		summary.Absences += attempt.Result.Absences
-		summary.Rejected += attempt.Result.Rejected
-		summary.Corrections += attempt.Result.Corrections
-	}
-	summary.Gaps = result.Gaps
-	if summary.Failed > 0 || summary.Absences > 0 {
-		summary.Outcome = operations.SyncOutcomePartial
-	} else {
-		summary.Outcome = operations.SyncOutcomeComplete
-	}
-	return c.Operations.FinishJob(ctx, job, summary)
-}
-
-// beginPass opens the pass once the first target has confirmed a run
-// identity: it observes the run (recording a gap if the cadence jumped),
-// begins the pass, attaches it to the operational job, and replays every
-// attempt buffered before the identity was known.
-func (c *SyncCoordinator) beginPass(ctx context.Context, job operations.SyncJobID, identity forecast.NumericForecast, revisionIDs []forecast.TargetRevisionID, buffered []SyncTargetAttempt) (passID forecast.PassID, runID forecast.RunID, observedRunID forecast.RunID, gaps int, err error) {
-	if c.Operations != nil {
-		var recordedGap bool
-		if observedRunID, recordedGap, err = c.Operations.ObserveRunAndRecordGap(ctx, identity.Model, identity.Grid, identity.ModelRun); err != nil {
-			return 0, 0, 0, 0, fmt.Errorf("sync active targets: observe run: %w: %w", operations.ErrPersistence, err)
-		}
-		if recordedGap {
-			gaps = 1
-		}
-	}
-	passID, runID, err = c.Runs.BeginPass(ctx, identity.Model, identity.Grid, identity.ModelRun, revisionIDs)
-	if err != nil {
-		return 0, 0, 0, gaps, fmt.Errorf("sync active targets: begin pass: %w: %w", operations.ErrPersistence, err)
-	}
-	if c.Operations != nil {
-		if err := c.Operations.AttachJobRun(ctx, job, runID); err != nil {
-			return 0, 0, 0, gaps, fmt.Errorf("sync active targets: attach job run: %w: %w", operations.ErrPersistence, err)
-		}
-	}
-	for _, attempt := range buffered {
-		if err := c.recordAttempt(ctx, passID, attempt.Revision, attempt.Err); err != nil {
-			return 0, 0, 0, gaps, err
-		}
-	}
-	return passID, runID, observedRunID, gaps, nil
-}
-
-// recordAttempt records one target revision's terminal attempt on the open
-// pass and, on a localized failure, its safe failure category.
-func (c *SyncCoordinator) recordAttempt(ctx context.Context, passID forecast.PassID, revision forecast.TargetRevisionID, attemptErr error) error {
-	if err := c.Runs.RecordAttempt(ctx, passID, revision, attemptErr == nil); err != nil {
-		return fmt.Errorf("sync active targets: record attempt: %w: %w", operations.ErrPersistence, err)
-	}
-	if attemptErr != nil && c.Operations != nil {
-		if err := c.Operations.RecordAttemptFailure(ctx, passID, revision, ClassifyFailure(attemptErr)); err != nil {
-			return fmt.Errorf("sync active targets: record attempt failure: %w: %w", operations.ErrPersistence, err)
-		}
-	}
-	return nil
+	return pass.result(promoted), nil
 }
 
 // activeTargets returns every currently active target reference,
