@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strings"
 	"testing"
 	"time"
 
@@ -306,6 +307,29 @@ func TestValidateSolarAbsenceRejectsInvalidInput(t *testing.T) {
 			var validationErr ingestion.ArchiveValidationError
 			if !errors.As(err, &validationErr) {
 				t.Fatalf("expected an ArchiveValidationError, got %T: %v", err, err)
+			}
+		})
+	}
+}
+
+// TestArchiveValidationNamesTheRejectedCoordinate pins each coordinate
+// reason, with the "effective " prefix only for series items.
+func TestArchiveValidationNamesTheRejectedCoordinate(t *testing.T) {
+	value := validNumericValue()
+	value.EffectivePoint.Longitude = 180.1
+	day := validSolarDay()
+	day.Point.Latitude = 90.1
+	cases := map[string]struct {
+		err  error
+		want string
+	}{
+		"effective longitude": {ingestion.ValidateNumericValue(value), "effective longitude must be between -180 and 180"},
+		"solar latitude":      {ingestion.ValidateSolarDay(day), "invalid forecast archive value: latitude must be between -90 and 90"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			if tc.err == nil || !strings.HasSuffix(tc.err.Error(), tc.want) {
+				t.Fatalf("expected reason %q, got %v", tc.want, tc.err)
 			}
 		})
 	}
