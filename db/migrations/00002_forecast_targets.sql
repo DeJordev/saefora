@@ -2,8 +2,8 @@
 
 -- A target revision is the exact-coordinate identity forecast-core archives
 -- against. Multiple provenance references at the same coordinate share one
--- revision (ADR 0029); a coordinate change never rewrites this row, it opens
--- a new one (ADR 0035). latitude/longitude never change value once written;
+-- revision; a coordinate change never rewrites this row, it opens a new one.
+-- latitude/longitude never change value once written;
 -- the get-or-create upsert (see db/queries/forecast/targets.sql) can still
 -- issue a same-value UPDATE on conflict, which is the accepted cost of the
 -- concurrency-safe ON CONFLICT DO UPDATE idiom.
@@ -34,7 +34,7 @@ CREATE TABLE forecast_target_references (
 
 -- Enforces at most one currently-active association per reference at the
 -- database level, so concurrent register/deactivate/reactivate/move attempts
--- cannot create two open rows for the same reference (FC-11).
+-- cannot create two open rows for the same reference.
 CREATE UNIQUE INDEX forecast_target_references_active_idx
 	ON forecast_target_references (source_capability, source_reference)
 	WHERE valid_until IS NULL;

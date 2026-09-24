@@ -18,7 +18,7 @@ WHERE forecast_solar_days.sunrise IS DISTINCT FROM EXCLUDED.sunrise
 	OR forecast_solar_days.duration_seconds IS DISTINCT FROM EXCLUDED.duration_seconds;
 
 -- name: ListForecastSolarDaysForTargetRevision :many
--- This task's own round-trip primitive, not the FC-23/24 read contract.
+-- Persistence primitive for reading solar days back by target revision.
 SELECT id, target_revision_id, civil_date, sunrise, solar_noon, sunset, duration_seconds, source_field, source_version
 FROM forecast_solar_days
 WHERE target_revision_id = sqlc.arg(target_revision_id)

@@ -1,6 +1,6 @@
 -- name: UpsertForecastTargetRevision :one
 -- Returns the existing revision id when the exact coordinate already has one
--- (ADR 0029: several references at the same coordinate share a revision),
+-- (several references at the same coordinate share one revision),
 -- or inserts a new revision otherwise. latitude/longitude never change
 -- value on conflict; the DO UPDATE clause exists only so RETURNING gives
 -- back the existing id. A DO NOTHING + fallback SELECT was tried and
@@ -65,9 +65,8 @@ WHERE sqlc.arg(include_inactive)::boolean OR r.valid_until IS NULL
 ORDER BY r.source_capability, r.source_reference, r.valid_from;
 
 -- name: ListActiveForecastTargetRevisions :many
--- The FC-18 sync-pass snapshot source: every target revision with at least
--- one currently open provenance reference (SPEC.md "a shared revision
--- remains active while at least one provenance reference is active").
+-- The sync-pass snapshot includes every target revision with at least one
+-- currently open provenance reference.
 SELECT DISTINCT target_revision_id
 FROM forecast_target_references
 WHERE valid_until IS NULL

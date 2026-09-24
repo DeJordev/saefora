@@ -57,8 +57,8 @@ type GetEligibleForecastReadRunRow struct {
 
 // A run qualifies for an exact read when it is the promoted run of its
 // model/grid, or when it is not newer than that run and at least one of its
-// passes has a terminal attempt for every snapshotted revision: the same bar
-// PromoteForecastSyncPass requires (FC-23 task contract, decision 2).
+// passes has a terminal attempt for every snapshotted revision, the same
+// completion threshold used when promoting a pass.
 // ListEligibleForecastReadRuns repeats this predicate; keep both identical.
 func (q *Queries) GetEligibleForecastReadRun(ctx context.Context, arg GetEligibleForecastReadRunParams) (GetEligibleForecastReadRunRow, error) {
 	row := q.db.QueryRow(ctx, getEligibleForecastReadRun, arg.Model, arg.Grid, arg.ModelRun)
@@ -84,8 +84,8 @@ type GetPromotedForecastReadRunRow struct {
 	ModelRun pgtype.Timestamptz
 }
 
-// The queries in this file are the internal read path (SPEC.md "Internal
-// read interfaces"). Callers run them in one read-only
+// The queries in this file are the internal forecast read path. Callers run
+// them in one read-only
 // repeatable-read transaction, so a concurrent promotion never splits a read
 // across two runs; list queries order by target revision first so rows group
 // without sorting.
@@ -264,7 +264,7 @@ type ListForecastReadRevisionsRow struct {
 // The passes join the pass targets inside the LEFT JOIN rather than through
 // a correlated IN in its ON clause: PostgreSQL cannot flatten that IN, and
 // running it once per pass-target row made the read cost grow faster than
-// the archive (FC-25 evidence).
+// the archive in the representative query-plan fixture.
 func (q *Queries) ListForecastReadRevisions(ctx context.Context, arg ListForecastReadRevisionsParams) ([]ListForecastReadRevisionsRow, error) {
 	rows, err := q.db.Query(ctx, listForecastReadRevisions, arg.RunIds, arg.TargetRevisionIds)
 	if err != nil {

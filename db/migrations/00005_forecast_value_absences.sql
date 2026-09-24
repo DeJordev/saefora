@@ -1,7 +1,7 @@
 -- +goose Up
 
 -- One explicit, known-cause gap left in place of a NumericValue or
--- SkyCondition (SPEC.md "Missing data"; forecast.NumericAbsence). model_run
+-- SkyCondition (forecast.NumericAbsence). model_run
 -- and valid_instant use the zero-time sentinel ('0001-01-01 00:00:00+00',
 -- matching Go's time.Time{}) when the absence is not attributable to a
 -- known run instant — never NULL, so the natural key below still

@@ -1,10 +1,10 @@
 -- +goose Up
 
 -- One normalized numeric forecast value, keyed by its complete series
--- identity (SPEC.md "Normalized archive"; ADR 0032). Repeating the same key
--- with an identical value changes no row; a differing value replaces it in
--- place (ADR 0036, "latest value wins") via the paired UpsertForecastValue
--- query — this table's UNIQUE constraint is what its ON CONFLICT targets.
+-- identity. Repeating the same key with an identical value changes no row;
+-- a differing value replaces it in place (latest value wins) via the paired
+-- UpsertForecastValue query. This table's UNIQUE constraint is what its
+-- ON CONFLICT targets.
 CREATE TABLE forecast_values (
 	id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
 	target_revision_id BIGINT NOT NULL REFERENCES forecast_target_revisions (id),

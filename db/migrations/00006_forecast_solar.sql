@@ -1,7 +1,7 @@
 -- +goose Up
 
 -- One normalized day of solar information for a monitored target revision
--- (SPEC.md "Solar information"; ADR 0033; forecast.SolarDay). No model, grid
+-- (forecast.SolarDay). No model, grid
 -- or model_run: solar is not a model variable and is retained indefinitely,
 -- independent of any WRF run. civil_date is a DATE (no time-of-day or
 -- zone), matching forecast.CivilDate's own documented shape.

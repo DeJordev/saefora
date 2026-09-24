@@ -17,9 +17,9 @@ WHERE retrieved_at < $1::timestamptz
 `
 
 // Removes every artifact retrieved strictly before cutoff. The caller
-// decides the cutoff (FC-30 computes now - 90 days with its own injected
-// clock); this query only enforces the exact comparison and has no notion
-// of "expiry" of its own.
+// decides the cutoff; the prune use case computes now - 90 days using its
+// injected clock. This query enforces the strict comparison and has no
+// notion of "expiry" of its own.
 func (q *Queries) DeleteForecastRawResponsesOlderThan(ctx context.Context, cutoff pgtype.Timestamptz) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteForecastRawResponsesOlderThan, cutoff)
 	if err != nil {
@@ -64,7 +64,8 @@ type InsertForecastRawResponseParams struct {
 }
 
 // Persists one compressed diagnostic raw-response artifact. No column can
-// carry a target revision, URL, header or key (FC-13 confirmed decision).
+// carry a target revision, URL, header or key; one batched response can cover
+// many coordinates, so it is not attributed to one target revision.
 func (q *Queries) InsertForecastRawResponse(ctx context.Context, arg InsertForecastRawResponseParams) (int64, error) {
 	row := q.db.QueryRow(ctx, insertForecastRawResponse,
 		arg.Model,

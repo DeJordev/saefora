@@ -1,8 +1,8 @@
 -- +goose Up
 
 -- One run identity this capability has learned of, whether through
--- monitored sync or an arbitrary point query (SPEC.md "Model runs and
--- promotion": the source-reported modelRun timestamp is the run identity).
+-- monitored sync or an arbitrary point query. The source-reported modelRun
+-- timestamp is the run identity.
 -- Rows are never updated after insert; distinct (model, grid, model_run)
 -- combinations each get exactly one id via get-or-create, mirroring
 -- forecast_target_revisions' UpsertForecastTargetRevision idiom.
@@ -16,7 +16,7 @@ CREATE TABLE forecast_runs (
 );
 
 -- The single current-observed-run pointer per (model, grid): the newest run
--- any caller has learned of, advanced monotonically (ADR 0037; SPEC.md).
+-- any caller has learned of, advanced monotonically.
 -- Never rewritten to an older run.
 CREATE TABLE forecast_observed_runs (
 	model TEXT NOT NULL,
@@ -28,7 +28,7 @@ CREATE TABLE forecast_observed_runs (
 
 -- The single current-promoted-run pointer per (model, grid): the newest run
 -- for which every target revision active at pass start was attempted at
--- least once (ADR 0037). Monitored current reads use this pointer, never
+-- least once. Monitored current reads use this pointer, never
 -- forecast_observed_runs.
 CREATE TABLE forecast_promoted_runs (
 	model TEXT NOT NULL,
@@ -39,8 +39,8 @@ CREATE TABLE forecast_promoted_runs (
 );
 
 -- One attempt to reconcile every target revision active at the moment sync
--- began, against one candidate run. run_id is fixed at pass creation (FC-18
--- task contract, "Open questions" 3): a pass always targets exactly one run.
+-- began, against one candidate run. run_id is fixed at pass creation, so a
+-- pass always targets exactly one run.
 CREATE TABLE forecast_sync_passes (
 	id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
 	run_id BIGINT NOT NULL REFERENCES forecast_runs (id),
@@ -49,9 +49,9 @@ CREATE TABLE forecast_sync_passes (
 
 -- The exact set of target revisions active when a pass began, and each
 -- one's terminal attempt outcome. attempted_at IS NULL means pending;
--- promotion requires every row for the pass to be non-NULL (ADR 0037).
--- succeeded distinguishes a terminal failure from a terminal success without
--- yet classifying the failure reason (FC-20 owns safe reason codes).
+-- promotion requires every row for the pass to be non-NULL.
+-- succeeded distinguishes terminal failure from success; the operational
+-- summary records a safe failure category separately.
 CREATE TABLE forecast_sync_pass_targets (
 	id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
 	pass_id BIGINT NOT NULL REFERENCES forecast_sync_passes (id),

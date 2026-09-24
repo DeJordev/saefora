@@ -58,7 +58,7 @@ WHERE target_revision_id = $1
 ORDER BY source_field, valid_instant
 `
 
-// This task's own round-trip primitive, not the FC-23/24 read contract.
+// Persistence primitive for reading absences back by target revision.
 func (q *Queries) ListForecastValueAbsencesForTargetRevision(ctx context.Context, targetRevisionID int64) ([]ForecastValueAbsence, error) {
 	rows, err := q.db.Query(ctx, listForecastValueAbsencesForTargetRevision, targetRevisionID)
 	if err != nil {
@@ -96,8 +96,8 @@ WHERE target_revision_id = $1
 ORDER BY variable, valid_instant
 `
 
-// Reads every value stored for a target revision. This is FC-14's own
-// round-trip primitive, not the FC-23/24 internal read contract.
+// Reads every value stored for a target revision. This persistence primitive
+// is separate from the consumer-facing historical read path.
 func (q *Queries) ListForecastValuesForTargetRevision(ctx context.Context, targetRevisionID int64) ([]ForecastValue, error) {
 	rows, err := q.db.Query(ctx, listForecastValuesForTargetRevision, targetRevisionID)
 	if err != nil {
@@ -237,11 +237,10 @@ type UpsertForecastValueRow struct {
 }
 
 // Inserts one normalized numeric value, or replaces it in place when the
-// value at the same series identity/valid instant changed (ADR 0036,
-// "latest value wins"). The WHERE guard makes an identical replay touch no
-// row, so FC-14's own idempotency acceptance criterion holds without the
-// caller having to check first. existed/touched let the caller (FC-16)
-// derive corrected = existed AND touched, distinguishing a genuine
+// value at the same series identity/valid instant changed (latest value
+// wins). The WHERE guard makes an identical replay touch no row, so an
+// idempotent replay needs no caller-side pre-check. The existed/touched flags
+// let the caller derive corrected = existed AND touched, distinguishing a genuine
 // correction from a first-time insert (existed = false) and a no-op replay
 // (touched = false), without relying on the xmax system column.
 func (q *Queries) UpsertForecastValue(ctx context.Context, arg UpsertForecastValueParams) (UpsertForecastValueRow, error) {
@@ -287,8 +286,7 @@ type UpsertForecastValueAbsenceParams struct {
 
 // Inserts one explicit absence, or replaces its cause/detail in place when
 // either changed at the same key (latest cause wins, mirroring the value
-// upserts' idempotency; not counted as a correction, per FC-16's task
-// contract).
+// upserts' idempotency; changes to an absence are not numeric corrections.
 func (q *Queries) UpsertForecastValueAbsence(ctx context.Context, arg UpsertForecastValueAbsenceParams) error {
 	_, err := q.db.Exec(ctx, upsertForecastValueAbsence,
 		arg.TargetRevisionID,

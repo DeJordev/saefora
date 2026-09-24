@@ -1,6 +1,6 @@
 -- name: GetPromotedForecastReadRun :one
--- The queries in this file are the internal read path (SPEC.md "Internal
--- read interfaces"). Callers run them in one read-only
+-- The queries in this file are the internal forecast read path. Callers run
+-- them in one read-only
 -- repeatable-read transaction, so a concurrent promotion never splits a read
 -- across two runs; list queries order by target revision first so rows group
 -- without sorting.
@@ -12,8 +12,8 @@ WHERE p.model = sqlc.arg(model) AND p.grid = sqlc.arg(grid);
 -- name: GetEligibleForecastReadRun :one
 -- A run qualifies for an exact read when it is the promoted run of its
 -- model/grid, or when it is not newer than that run and at least one of its
--- passes has a terminal attempt for every snapshotted revision: the same bar
--- PromoteForecastSyncPass requires (FC-23 task contract, decision 2).
+-- passes has a terminal attempt for every snapshotted revision, the same
+-- completion threshold used when promoting a pass.
 -- ListEligibleForecastReadRuns repeats this predicate; keep both identical.
 SELECT r.id, r.model_run
 FROM forecast_runs r
@@ -76,7 +76,7 @@ SELECT EXISTS (SELECT 1 FROM forecast_target_revisions WHERE id = sqlc.arg(id));
 -- The passes join the pass targets inside the LEFT JOIN rather than through
 -- a correlated IN in its ON clause: PostgreSQL cannot flatten that IN, and
 -- running it once per pass-target row made the read cost grow faster than
--- the archive (FC-25 evidence).
+-- the archive in the representative query-plan fixture.
 SELECT
 	runs.run_id::bigint AS run_id,
 	tr.id,

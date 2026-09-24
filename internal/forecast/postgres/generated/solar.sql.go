@@ -51,7 +51,7 @@ WHERE target_revision_id = $1
 ORDER BY civil_date
 `
 
-// This task's own round-trip primitive, not the FC-23/24 read contract.
+// Persistence primitive for reading solar days back by target revision.
 func (q *Queries) ListForecastSolarDaysForTargetRevision(ctx context.Context, targetRevisionID int64) ([]ForecastSolarDay, error) {
 	rows, err := q.db.Query(ctx, listForecastSolarDaysForTargetRevision, targetRevisionID)
 	if err != nil {

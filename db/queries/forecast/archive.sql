@@ -1,10 +1,9 @@
 -- name: UpsertForecastValue :one
 -- Inserts one normalized numeric value, or replaces it in place when the
--- value at the same series identity/valid instant changed (ADR 0036,
--- "latest value wins"). The WHERE guard makes an identical replay touch no
--- row, so FC-14's own idempotency acceptance criterion holds without the
--- caller having to check first. existed/touched let the caller (FC-16)
--- derive corrected = existed AND touched, distinguishing a genuine
+-- value at the same series identity/valid instant changed (latest value
+-- wins). The WHERE guard makes an identical replay touch no row, so an
+-- idempotent replay needs no caller-side pre-check. The existed/touched flags
+-- let the caller derive corrected = existed AND touched, distinguishing a genuine
 -- correction from a first-time insert (existed = false) and a no-op replay
 -- (touched = false), without relying on the xmax system column.
 WITH existing AS (
@@ -29,8 +28,8 @@ SELECT
 	EXISTS (SELECT 1 FROM upserted) AS touched;
 
 -- name: ListForecastValuesForTargetRevision :many
--- Reads every value stored for a target revision. This is FC-14's own
--- round-trip primitive, not the FC-23/24 internal read contract.
+-- Reads every value stored for a target revision. This persistence primitive
+-- is separate from the consumer-facing historical read path.
 SELECT id, target_revision_id, model, grid, model_run, valid_instant, variable, unit, value, effective_latitude, effective_longitude, source_field, source_version
 FROM forecast_values
 WHERE target_revision_id = sqlc.arg(target_revision_id)
@@ -70,8 +69,7 @@ ORDER BY valid_instant;
 -- name: UpsertForecastValueAbsence :exec
 -- Inserts one explicit absence, or replaces its cause/detail in place when
 -- either changed at the same key (latest cause wins, mirroring the value
--- upserts' idempotency; not counted as a correction, per FC-16's task
--- contract).
+-- upserts' idempotency; changes to an absence are not numeric corrections.
 INSERT INTO forecast_value_absences (
 	target_revision_id, model, grid, model_run, valid_instant, source_field, cause, detail
 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
@@ -81,7 +79,7 @@ WHERE forecast_value_absences.cause IS DISTINCT FROM EXCLUDED.cause
 	OR forecast_value_absences.detail IS DISTINCT FROM EXCLUDED.detail;
 
 -- name: ListForecastValueAbsencesForTargetRevision :many
--- This task's own round-trip primitive, not the FC-23/24 read contract.
+-- Persistence primitive for reading absences back by target revision.
 SELECT id, target_revision_id, model, grid, model_run, valid_instant, source_field, cause, detail
 FROM forecast_value_absences
 WHERE target_revision_id = sqlc.arg(target_revision_id)
