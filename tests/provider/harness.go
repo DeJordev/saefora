@@ -125,12 +125,11 @@ func Run(ctx context.Context, options Options) Result {
 
 func finish(summary Summary, failures []string, started time.Time, now func() time.Time) Result {
 	summary.Duration = now().Sub(started)
+	summary.Outcome = OutcomePass
 	if len(failures) > 0 {
 		summary.Outcome = OutcomeFail
-		return Result{Outcome: OutcomeFail, Summary: summary, Failure: strings.Join(failures, "; ")}
 	}
-	summary.Outcome = OutcomePass
-	return Result{Outcome: OutcomePass, Summary: summary}
+	return Result{Outcome: summary.Outcome, Summary: summary, Failure: strings.Join(failures, "; ")}
 }
 
 // providerStatus renders an adapter error as a safe status. A ProviderError
@@ -163,14 +162,12 @@ func checkSolar(days []forecast.SolarDay, absences []forecast.SolarAbsence, requ
 		explained[day.Date] = true
 	}
 	for _, absence := range absences {
-		switch absence.Cause {
-		case forecast.CauseSourceAbsent:
-			explained[absence.Date] = true
-		case forecast.CauseTargetError:
+		if absence.Cause == forecast.CauseTargetError {
 			return append(failures, "solar target_error: "+absence.Detail)
-		default:
+		}
+		explained[absence.Date] = true
+		if absence.Cause != forecast.CauseSourceAbsent {
 			failures = append(failures, fmt.Sprintf("solar %s (%s)", absence.Cause, absence.Detail))
-			explained[absence.Date] = true
 		}
 	}
 	for _, date := range requested {
