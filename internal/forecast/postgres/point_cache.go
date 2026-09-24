@@ -71,53 +71,69 @@ func (s *PointCacheStore) Fill(ctx context.Context, generation forecast.PointGen
 	defer tx.Rollback(ctx)
 	queries := generated.New(tx)
 
-	run, err := queries.LockCurrentObservedForecastRun(ctx, int64(generation.RunID))
-	if errors.Is(err, pgx.ErrNoRows) {
-		return forecast.PointGeneration{}, forecast.ErrStalePointGeneration
-	}
-	if err != nil {
-		return forecast.PointGeneration{}, pointCacheStorageError{cause: err}
-	}
-	if run.CurrentRunID != int64(generation.RunID) {
-		return forecast.PointGeneration{}, forecast.ErrStalePointGeneration
-	}
-	if err := validateGenerationRun(normalized, run.Model, run.Grid, run.ModelRun.Time); err != nil {
+	if err := lockGenerationRun(ctx, queries, normalized); err != nil {
 		return forecast.PointGeneration{}, err
 	}
-
 	inserted, err := queries.InsertForecastPointGeneration(ctx, generated.InsertForecastPointGenerationParams{
-		RunID: int64(generation.RunID), EastingIndex: generation.Cell.EastingIndex, NorthingIndex: generation.Cell.NorthingIndex,
+		RunID: int64(normalized.RunID), EastingIndex: normalized.Cell.EastingIndex, NorthingIndex: normalized.Cell.NorthingIndex,
 	})
 	if err != nil {
 		return forecast.PointGeneration{}, pointCacheStorageError{cause: err}
 	}
 	if inserted == 0 {
-		if err := tx.Rollback(ctx); err != nil && !errors.Is(err, pgx.ErrTxClosed) {
-			return forecast.PointGeneration{}, pointCacheStorageError{cause: err}
-		}
-		winner, hit, err := s.Get(ctx, generation.RunID, generation.Cell)
-		if err != nil {
-			return forecast.PointGeneration{}, err
-		}
-		if !hit {
-			return forecast.PointGeneration{}, forecast.ErrStalePointGeneration
-		}
-		return winner, nil
+		return s.raceWinner(ctx, tx, normalized)
 	}
-
-	header, err := queries.GetForecastPointGeneration(ctx, generated.GetForecastPointGenerationParams{
-		RunID: int64(generation.RunID), EastingIndex: generation.Cell.EastingIndex, NorthingIndex: generation.Cell.NorthingIndex,
-	})
-	if err != nil {
-		return forecast.PointGeneration{}, pointCacheStorageError{cause: err}
-	}
-	if err := storePointGenerationChildren(ctx, queries, header.ID, normalized); err != nil {
+	if err := storePointGeneration(ctx, queries, normalized); err != nil {
 		return forecast.PointGeneration{}, err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return forecast.PointGeneration{}, pointCacheStorageError{cause: err}
 	}
 	return normalized, nil
+}
+
+// lockGenerationRun holds the observed-run row for generation's run and
+// rejects a run that is no longer current or that its values do not match.
+func lockGenerationRun(ctx context.Context, queries *generated.Queries, generation forecast.PointGeneration) error {
+	run, err := queries.LockCurrentObservedForecastRun(ctx, int64(generation.RunID))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return forecast.ErrStalePointGeneration
+	}
+	if err != nil {
+		return pointCacheStorageError{cause: err}
+	}
+	if run.CurrentRunID != int64(generation.RunID) {
+		return forecast.ErrStalePointGeneration
+	}
+	return validateGenerationRun(generation, run.Model, run.Grid, run.ModelRun.Time)
+}
+
+// raceWinner abandons tx after another caller committed generation's cell
+// first, and returns that committed generation.
+func (s *PointCacheStore) raceWinner(ctx context.Context, tx pgx.Tx, generation forecast.PointGeneration) (forecast.PointGeneration, error) {
+	if err := tx.Rollback(ctx); err != nil && !errors.Is(err, pgx.ErrTxClosed) {
+		return forecast.PointGeneration{}, pointCacheStorageError{cause: err}
+	}
+	winner, hit, err := s.Get(ctx, generation.RunID, generation.Cell)
+	if err != nil {
+		return forecast.PointGeneration{}, err
+	}
+	if !hit {
+		return forecast.PointGeneration{}, forecast.ErrStalePointGeneration
+	}
+	return winner, nil
+}
+
+// storePointGeneration writes the children of generation's just-inserted
+// header.
+func storePointGeneration(ctx context.Context, queries *generated.Queries, generation forecast.PointGeneration) error {
+	header, err := queries.GetForecastPointGeneration(ctx, generated.GetForecastPointGenerationParams{
+		RunID: int64(generation.RunID), EastingIndex: generation.Cell.EastingIndex, NorthingIndex: generation.Cell.NorthingIndex,
+	})
+	if err != nil {
+		return pointCacheStorageError{cause: err}
+	}
+	return storePointGenerationChildren(ctx, queries, header.ID, generation)
 }
 
 // Get returns a cache hit only while run is the current observed run. The
@@ -154,6 +170,8 @@ func (s *PointCacheStore) Get(ctx context.Context, runID forecast.RunID, cell fo
 	return generation, true, nil
 }
 
+// normalizePointGeneration validates g and returns a copy whose items all
+// name the cell centre, sharing no slice or byte buffer with g.
 func normalizePointGeneration(g forecast.PointGeneration) (forecast.PointGeneration, error) {
 	if g.RunID <= 0 {
 		return forecast.PointGeneration{}, forecast.ErrStalePointGeneration
@@ -161,42 +179,63 @@ func normalizePointGeneration(g forecast.PointGeneration) (forecast.PointGenerat
 	if err := forecast.ValidatePointInput(g.Cell.Center); err != nil {
 		return forecast.PointGeneration{}, err
 	}
+	if err := pinNumericItems(&g); err != nil {
+		return forecast.PointGeneration{}, err
+	}
+	if err := pinSolarItems(&g); err != nil {
+		return forecast.PointGeneration{}, err
+	}
+	if err := copyRawResponses(&g); err != nil {
+		return forecast.PointGeneration{}, err
+	}
+	return g, nil
+}
+
+func pinNumericItems(g *forecast.PointGeneration) error {
 	g.Values = append([]forecast.NumericValue(nil), g.Values...)
 	for i := range g.Values {
 		g.Values[i].RequestedPoint = g.Cell.Center
 		if err := ingestion.ValidateNumericValue(g.Values[i]); err != nil {
-			return forecast.PointGeneration{}, err
+			return err
 		}
 	}
 	g.Absences = append([]forecast.NumericAbsence(nil), g.Absences...)
 	for i := range g.Absences {
 		g.Absences[i].RequestedPoint = g.Cell.Center
 		if err := ingestion.ValidateNumericAbsence(g.Absences[i]); err != nil {
-			return forecast.PointGeneration{}, err
+			return err
 		}
 	}
+	return nil
+}
+
+func pinSolarItems(g *forecast.PointGeneration) error {
 	g.SolarDays = append([]forecast.SolarDay(nil), g.SolarDays...)
 	for i := range g.SolarDays {
 		g.SolarDays[i].Point = g.Cell.Center
 		if err := ingestion.ValidateSolarDay(g.SolarDays[i]); err != nil {
-			return forecast.PointGeneration{}, err
+			return err
 		}
 	}
 	g.SolarAbsences = append([]forecast.SolarAbsence(nil), g.SolarAbsences...)
 	for i := range g.SolarAbsences {
 		g.SolarAbsences[i].Point = g.Cell.Center
 		if err := ingestion.ValidateSolarAbsence(g.SolarAbsences[i]); err != nil {
-			return forecast.PointGeneration{}, err
+			return err
 		}
 	}
+	return nil
+}
+
+func copyRawResponses(g *forecast.PointGeneration) error {
 	g.RawResponses = append([]forecast.PointRawResponse(nil), g.RawResponses...)
 	for i, response := range g.RawResponses {
 		if response.RetrievedAt.IsZero() || len(response.Response) == 0 {
-			return forecast.PointGeneration{}, fmt.Errorf("invalid point raw response at index %d", i)
+			return fmt.Errorf("invalid point raw response at index %d", i)
 		}
 		g.RawResponses[i].Response = append([]byte(nil), response.Response...)
 	}
-	return g, nil
+	return nil
 }
 
 func validateGenerationRun(g forecast.PointGeneration, model, grid string, modelRun time.Time) error {
