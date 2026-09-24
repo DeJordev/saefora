@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/DeJordev/saefora/internal/forecast"
 	forecastoperations "github.com/DeJordev/saefora/internal/forecast/operations"
@@ -45,47 +46,9 @@ func TestForecastGapAndJobSummaryPersistSafely(t *testing.T) {
 		t.Fatal("expected a gap after more than 24 hours")
 	}
 
-	job, err := store.StartJob(ctx, base)
-	if err != nil {
-		t.Fatalf("start job: %v", err)
-	}
-	if err := store.AttachJobRun(ctx, job, second); err != nil {
-		t.Fatalf("attach job run: %v", err)
-	}
-	if err := store.FinishJob(ctx, job, forecastoperations.SyncJobSummary{
-		RunID:       &second,
-		StartedAt:   base,
-		FinishedAt:  base.Add(time.Minute),
-		Outcome:     forecastoperations.SyncOutcomePartial,
-		Targets:     2,
-		Succeeded:   1,
-		Failed:      1,
-		Values:      9,
-		Absences:    2,
-		Corrections: 1,
-		Gaps:        1,
-		Retries:     3,
-	}); err != nil {
-		t.Fatalf("finish job: %v", err)
-	}
-
-	var startsAt, endsAt time.Time
-	if err := pool.QueryRow(ctx, `SELECT starts_at, ends_at FROM forecast_archive_gaps WHERE model = $1`, model).Scan(&startsAt, &endsAt); err != nil {
-		t.Fatalf("read archive gap: %v", err)
-	}
-	if !startsAt.Equal(base.Add(24*time.Hour)) || !endsAt.Equal(base.Add(25*time.Hour)) {
-		t.Fatalf("expected [%v, %v), got [%v, %v)", base.Add(24*time.Hour), base.Add(25*time.Hour), startsAt, endsAt)
-	}
-
-	var runID int64
-	var outcome string
-	var corrections, gaps, retries int
-	if err := pool.QueryRow(ctx, `SELECT run_id, outcome, correction_count, gap_count, retry_count FROM forecast_sync_jobs WHERE id = $1`, int64(job)).Scan(&runID, &outcome, &corrections, &gaps, &retries); err != nil {
-		t.Fatalf("read job summary: %v", err)
-	}
-	if runID != int64(second) || outcome != string(forecastoperations.SyncOutcomePartial) || corrections != 1 || gaps != 1 || retries != 3 {
-		t.Fatalf("unexpected persisted summary: run=%d outcome=%q corrections=%d gaps=%d retries=%d", runID, outcome, corrections, gaps, retries)
-	}
+	job := finishPartialStatusJob(ctx, t, store, base, second)
+	assertArchiveGap(ctx, t, pool, model, base.Add(24*time.Hour), base.Add(25*time.Hour))
+	assertPersistedPartialJob(ctx, t, pool, job, second)
 	if first == second {
 		t.Fatal("expected distinct run identities")
 	}
@@ -108,30 +71,15 @@ func TestForecastGapObservationBoundaryAndReplayAreNoOps(t *testing.T) {
 		mustExec(t, pool, `DELETE FROM forecast_runs WHERE model = $1`, model)
 	})
 
-	if _, gap, err := store.ObserveRunAndRecordGap(ctx, model, "1km", base); err != nil || gap {
-		t.Fatalf("observe first run: gap=%v err=%v", gap, err)
+	observeWithoutGap(ctx, t, store, "observe first run", model, base)
+	exactBoundary := observeWithoutGap(ctx, t, store, "an exactly-24-hour step must not record a gap", model, base.Add(24*time.Hour))
+	if replay := observeWithoutGap(ctx, t, store, "replaying the same run must be a no-op", model, base.Add(24*time.Hour)); replay != exactBoundary {
+		t.Fatalf("replaying the same run must be a no-op, got run=%d", replay)
 	}
-
-	exactBoundary, gap, err := store.ObserveRunAndRecordGap(ctx, model, "1km", base.Add(24*time.Hour))
-	if err != nil {
-		t.Fatalf("observe exact-24h run: %v", err)
+	if older := observeWithoutGap(ctx, t, store, "an older candidate must be a no-op", model, base); older != exactBoundary {
+		t.Fatalf("an older candidate must be a no-op, got run=%d", older)
 	}
-	if gap {
-		t.Fatal("an exactly-24-hour step must not record a gap")
-	}
-
-	if replay, gap, err := store.ObserveRunAndRecordGap(ctx, model, "1km", base.Add(24*time.Hour)); err != nil || gap || replay != exactBoundary {
-		t.Fatalf("replaying the same run must be a no-op, got run=%d gap=%v err=%v", replay, gap, err)
-	}
-	if older, gap, err := store.ObserveRunAndRecordGap(ctx, model, "1km", base); err != nil || gap || older != exactBoundary {
-		t.Fatalf("an older candidate must be a no-op, got run=%d gap=%v err=%v", older, gap, err)
-	}
-
-	var gapCount int
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM forecast_archive_gaps WHERE model = $1`, model).Scan(&gapCount); err != nil {
-		t.Fatalf("count gaps: %v", err)
-	}
-	if gapCount != 0 {
+	if gapCount := countArchiveGaps(ctx, t, pool, model); gapCount != 0 {
 		t.Fatalf("expected no gap rows, got %d", gapCount)
 	}
 }
@@ -280,17 +228,117 @@ func TestForecastRecordAttemptFailurePersistsSafeCategory(t *testing.T) {
 	if err != nil {
 		t.Fatalf("begin pass: %v", err)
 	}
-	if err := runs.RecordAttempt(ctx, pass, revA, true); err != nil {
-		t.Fatalf("record successful attempt: %v", err)
-	}
-	if err := runs.RecordAttempt(ctx, pass, revB, false); err != nil {
-		t.Fatalf("record failed attempt: %v", err)
-	}
-
+	recordAttempt(ctx, t, runs, pass, revA, true)
+	recordAttempt(ctx, t, runs, pass, revB, false)
 	if err := operations.RecordAttemptFailure(ctx, pass, revB, forecastoperations.FailureProvider); err != nil {
 		t.Fatalf("record attempt failure: %v", err)
 	}
 
+	categories := passTargetFailureCategories(ctx, t, pool, pass)
+	if len(categories) != 2 {
+		t.Fatalf("expected 2 pass targets, got %d", len(categories))
+	}
+	if categories[int64(revA)] != nil {
+		t.Fatalf("expected the successful target to have no failure category, got %q", *categories[int64(revA)])
+	}
+	if cat := categories[int64(revB)]; cat == nil || *cat != string(forecastoperations.FailureProvider) {
+		t.Fatalf("expected the failed target to carry the provider category, got %+v", cat)
+	}
+
+	if err := operations.RecordAttemptFailure(ctx, pass, revB, forecastoperations.FailureCanceled); err == nil {
+		t.Fatal("expected a second call for an already-categorized target to fail")
+	}
+}
+
+// finishPartialStatusJob starts a job at base, attaches run and finishes it
+// with a fixed partial summary.
+func finishPartialStatusJob(ctx context.Context, t *testing.T, store *forecastpostgres.OperationalStore, base time.Time, run forecast.RunID) forecastoperations.SyncJobID {
+	t.Helper()
+	job, err := store.StartJob(ctx, base)
+	if err != nil {
+		t.Fatalf("start job: %v", err)
+	}
+	if err := store.AttachJobRun(ctx, job, run); err != nil {
+		t.Fatalf("attach job run: %v", err)
+	}
+	if err := store.FinishJob(ctx, job, forecastoperations.SyncJobSummary{
+		RunID:       &run,
+		StartedAt:   base,
+		FinishedAt:  base.Add(time.Minute),
+		Outcome:     forecastoperations.SyncOutcomePartial,
+		Targets:     2,
+		Succeeded:   1,
+		Failed:      1,
+		Values:      9,
+		Absences:    2,
+		Corrections: 1,
+		Gaps:        1,
+		Retries:     3,
+	}); err != nil {
+		t.Fatalf("finish job: %v", err)
+	}
+	return job
+}
+
+// assertArchiveGap requires model's only archive gap to span
+// [startsAt, endsAt).
+func assertArchiveGap(ctx context.Context, t *testing.T, pool *pgxpool.Pool, model string, wantStartsAt, wantEndsAt time.Time) {
+	t.Helper()
+	var startsAt, endsAt time.Time
+	if err := pool.QueryRow(ctx, `SELECT starts_at, ends_at FROM forecast_archive_gaps WHERE model = $1`, model).Scan(&startsAt, &endsAt); err != nil {
+		t.Fatalf("read archive gap: %v", err)
+	}
+	if !startsAt.Equal(wantStartsAt) || !endsAt.Equal(wantEndsAt) {
+		t.Fatalf("expected [%v, %v), got [%v, %v)", wantStartsAt, wantEndsAt, startsAt, endsAt)
+	}
+}
+
+// assertPersistedPartialJob requires job's stored row to keep the run,
+// outcome and counts finishPartialStatusJob wrote.
+func assertPersistedPartialJob(ctx context.Context, t *testing.T, pool *pgxpool.Pool, job forecastoperations.SyncJobID, run forecast.RunID) {
+	t.Helper()
+	var runID int64
+	var outcome string
+	var corrections, gaps, retries int
+	if err := pool.QueryRow(ctx, `SELECT run_id, outcome, correction_count, gap_count, retry_count FROM forecast_sync_jobs WHERE id = $1`, int64(job)).Scan(&runID, &outcome, &corrections, &gaps, &retries); err != nil {
+		t.Fatalf("read job summary: %v", err)
+	}
+	if runID != int64(run) || outcome != string(forecastoperations.SyncOutcomePartial) || corrections != 1 || gaps != 1 || retries != 3 {
+		t.Fatalf("unexpected persisted summary: run=%d outcome=%q corrections=%d gaps=%d retries=%d", runID, outcome, corrections, gaps, retries)
+	}
+}
+
+// observeWithoutGap observes modelRun, requires no gap, and returns the
+// observed run.
+func observeWithoutGap(ctx context.Context, t *testing.T, store *forecastpostgres.OperationalStore, step, model string, modelRun time.Time) forecast.RunID {
+	t.Helper()
+	run, gap, err := store.ObserveRunAndRecordGap(ctx, model, "1km", modelRun)
+	if err != nil || gap {
+		t.Fatalf("%s: gap=%v err=%v", step, gap, err)
+	}
+	return run
+}
+
+func countArchiveGaps(ctx context.Context, t *testing.T, pool *pgxpool.Pool, model string) int {
+	t.Helper()
+	var gapCount int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM forecast_archive_gaps WHERE model = $1`, model).Scan(&gapCount); err != nil {
+		t.Fatalf("count gaps: %v", err)
+	}
+	return gapCount
+}
+
+func recordAttempt(ctx context.Context, t *testing.T, runs *forecastpostgres.RunStore, pass forecast.PassID, revision forecast.TargetRevisionID, succeeded bool) {
+	t.Helper()
+	if err := runs.RecordAttempt(ctx, pass, revision, succeeded); err != nil {
+		t.Fatalf("record attempt for revision %d: %v", revision, err)
+	}
+}
+
+// passTargetFailureCategories returns each of pass's target revisions with
+// its failure category, nil when it has none.
+func passTargetFailureCategories(ctx context.Context, t *testing.T, pool *pgxpool.Pool, pass forecast.PassID) map[int64]*string {
+	t.Helper()
 	rows, err := pool.Query(ctx, `SELECT target_revision_id, failure_category FROM forecast_sync_pass_targets WHERE pass_id = $1`, int64(pass))
 	if err != nil {
 		t.Fatalf("read pass targets: %v", err)
@@ -306,17 +354,5 @@ func TestForecastRecordAttemptFailurePersistsSafeCategory(t *testing.T) {
 		}
 		categories[revision] = category
 	}
-	if len(categories) != 2 {
-		t.Fatalf("expected 2 pass targets, got %d", len(categories))
-	}
-	if categories[int64(revA)] != nil {
-		t.Fatalf("expected the successful target to have no failure category, got %q", *categories[int64(revA)])
-	}
-	if cat := categories[int64(revB)]; cat == nil || *cat != string(forecastoperations.FailureProvider) {
-		t.Fatalf("expected the failed target to carry the provider category, got %+v", cat)
-	}
-
-	if err := operations.RecordAttemptFailure(ctx, pass, revB, forecastoperations.FailureCanceled); err == nil {
-		t.Fatal("expected a second call for an already-categorized target to fail")
-	}
+	return categories
 }
