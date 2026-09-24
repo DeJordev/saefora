@@ -2,6 +2,13 @@
 # these analyzers run; broader linters need their own decision.
 version: "2"
 
+run:
+  # Integration and live-provider tests sit behind build tags; without them
+  # the analyzers would silently skip those files.
+  build-tags:
+    - integration
+    - live
+
 linters:
   default: none
   enable:
