@@ -63,11 +63,15 @@ type observerFake struct {
 	modelRun    time.Time
 	observation forecast.PointRunObservation
 	err         error
+	afterCall   func()
 }
 
 func (f *observerFake) ObservePointRunAndRecordGap(_ context.Context, model, grid string, modelRun time.Time) (forecast.PointRunObservation, error) {
 	f.calls++
 	f.model, f.grid, f.modelRun = model, grid, modelRun
+	if f.afterCall != nil {
+		f.afterCall()
+	}
 	return f.observation, f.err
 }
 
