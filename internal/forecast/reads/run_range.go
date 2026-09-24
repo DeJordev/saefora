@@ -83,20 +83,33 @@ func ValidateRangeRequest(query RunRange) error {
 	if err := validateRevision(query.Revision); err != nil {
 		return err
 	}
-	if query.From.IsZero() || query.To.IsZero() {
-		return ReadValidationError{Reason: "both run bounds are required"}
-	}
-	if query.From.After(query.To) {
-		return ReadValidationError{Reason: "lower run bound must not be after the upper one"}
+	if err := validateRunBounds(query.From, query.To); err != nil {
+		return err
 	}
 	if query.Limit < 1 || query.Limit > MaxRunPageSize {
 		return ReadValidationError{Reason: "page size must be between 1 and " + strconv.Itoa(MaxRunPageSize)}
 	}
-	after, err := DecodeRunCursor(query.After)
+	return validateRunCursor(query.After, query.From, query.To)
+}
+
+func validateRunBounds(from, to time.Time) error {
+	if from.IsZero() || to.IsZero() {
+		return ReadValidationError{Reason: "both run bounds are required"}
+	}
+	if from.After(to) {
+		return ReadValidationError{Reason: "lower run bound must not be after the upper one"}
+	}
+	return nil
+}
+
+// validateRunCursor accepts an empty cursor, or a well-formed one inside
+// [from, to].
+func validateRunCursor(cursor RunCursor, from, to time.Time) error {
+	after, err := DecodeRunCursor(cursor)
 	if err != nil {
 		return err
 	}
-	if query.After != "" && (after.Before(query.From) || after.After(query.To)) {
+	if cursor != "" && (after.Before(from) || after.After(to)) {
 		return ReadValidationError{Reason: "run cursor lies outside the run bounds"}
 	}
 	return nil
