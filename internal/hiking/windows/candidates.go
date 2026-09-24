@@ -20,13 +20,13 @@ func Evaluate(forecast hiking.Forecast, duration hiking.Hours, now time.Time) hi
 	}
 	start := firstStart(now)
 	end, ok := horizonEnd(forecast)
-	switch {
-	case !ok || end.Before(start):
+	if !ok || end.Before(start) {
 		result.EmptyReason = hiking.EmptyNoHorizon
-	case start.Add(hoursOf(duration)).After(end):
+		return result
+	}
+	result.Windows = candidateWindows(start, end, duration)
+	if len(result.Windows) == 0 {
 		result.EmptyReason = hiking.EmptyHorizonShorterThanDuration
-	default:
-		result.Windows = candidateWindows(start, end, duration)
 	}
 	return result
 }
@@ -53,13 +53,13 @@ func horizonEnd(forecast hiking.Forecast) (time.Time, bool) {
 			}
 		}
 	}
-	return end.UTC(), found
+	return end, found
 }
 
 // candidateWindows lists [S, S+duration] for hourly S from first while the
 // window ends no later than horizonEnd.
 func candidateWindows(first, horizonEnd time.Time, duration hiking.Hours) []hiking.Window {
-	length := hoursOf(duration)
+	length := time.Duration(duration) * time.Hour
 	windows := []hiking.Window{}
 	for start := first; !start.Add(length).After(horizonEnd); start = start.Add(time.Hour) {
 		windows = append(windows, hiking.Window{Start: start, End: start.Add(length)})
@@ -78,8 +78,4 @@ func pointResults(points []hiking.PointForecast) []hiking.PointResult {
 		}
 	}
 	return results
-}
-
-func hoursOf(duration hiking.Hours) time.Duration {
-	return time.Duration(duration) * time.Hour
 }
