@@ -1,0 +1,279 @@
+# Esquema da base de datos
+
+Referencia das táboas que deixan as migracións de `db/migrations/`, agrupadas
+por área. As migracións son a fonte de verdade das columnas, os tipos e as
+restricións; estes diagramas mostran as claves, as columnas que relacionan
+táboas e as que axudan a identificar cada fila.
+
+`make check` comproba que os diagramas nomean exactamente as táboas que crean
+as migracións. Unha migración que engade, renomea ou elimina unha táboa debe
+actualizar este documento.
+
+## Como ler os diagramas
+
+- `PK` é a clave primaria, `FK` unha clave allea e `UK` unha columna que forma
+  parte dunha restrición `UNIQUE`.
+- Unha liña continua é unha clave allea declarada. Unha liña descontinua é
+  unha relación lóxica sen clave allea: as filas comparten modelo, malla e
+  instante de referencia da execución (`model`, `grid`, `model_run`).
+- Todos os instantes son `TIMESTAMPTZ`. Os valores enumerados gárdanse como
+  `TEXT` limitado por restricións `CHECK`.
+- Unha mesma táboa pode aparecer en varios diagramas para mostrar a relación
+  entre áreas.
+
+## Obxectivos de predición
+
+`forecast_target_revisions` garda cada coordenada solicitada unha única vez.
+`forecast_target_references` asocia unha referencia de orixe a unha revisión
+durante un período de vixencia; a referencia activa é a que ten
+`valid_until` baleiro, e só pode haber unha por referencia de orixe.
+
+```mermaid
+erDiagram
+    forecast_target_revisions ||--o{ forecast_target_references : "localiza"
+    forecast_target_revisions {
+        bigint id PK
+        float8 latitude UK
+        float8 longitude UK
+        timestamptz created_at
+    }
+    forecast_target_references {
+        bigint id PK
+        text source_capability UK
+        text source_reference UK
+        bigint target_revision_id FK
+        timestamptz valid_from UK
+        timestamptz valid_until
+    }
+```
+
+## Arquivo de predicións
+
+O arquivo é lonxitudinal: unha fila por revisión de obxectivo, execución,
+variable, punto efectivo e instante válido. As ausencias gárdanse como filas
+propias coa súa causa, nunca como valores baleiros. A información solar non
+pertence a ningunha execución e indéxase por data civil. As respostas orixinais
+monitorizadas consérvanse comprimidas e sepáranse do arquivo normalizado.
+
+```mermaid
+erDiagram
+    forecast_target_revisions ||--o{ forecast_values : "ten"
+    forecast_target_revisions ||--o{ forecast_sky_conditions : "ten"
+    forecast_target_revisions ||--o{ forecast_value_absences : "ten"
+    forecast_target_revisions ||--o{ forecast_solar_days : "ten"
+    forecast_target_revisions ||--o{ forecast_solar_absences : "ten"
+    forecast_runs ||..o{ forecast_values : "produce"
+    forecast_runs ||..o{ forecast_sky_conditions : "produce"
+    forecast_runs ||..o{ forecast_value_absences : "deixa sen valor"
+    forecast_runs ||..o{ forecast_raw_responses : "orixina"
+    forecast_values {
+        bigint id PK
+        bigint target_revision_id FK,UK
+        text model UK
+        text grid UK
+        timestamptz model_run UK
+        timestamptz valid_instant UK
+        text variable UK
+        text unit UK
+        float8 value
+        float8 effective_latitude UK
+        float8 effective_longitude UK
+        text source_field
+        text source_version
+    }
+    forecast_sky_conditions {
+        bigint id PK
+        bigint target_revision_id FK,UK
+        text model UK
+        text grid UK
+        timestamptz model_run UK
+        timestamptz valid_instant UK
+        text code
+        float8 effective_latitude UK
+        float8 effective_longitude UK
+    }
+    forecast_value_absences {
+        bigint id PK
+        bigint target_revision_id FK,UK
+        text model UK
+        text grid UK
+        timestamptz model_run UK
+        timestamptz valid_instant UK
+        text source_field UK
+        text cause
+        text detail
+    }
+    forecast_solar_days {
+        bigint id PK
+        bigint target_revision_id FK,UK
+        date civil_date UK
+        timestamptz sunrise
+        timestamptz solar_noon
+        timestamptz sunset
+        int duration_seconds
+    }
+    forecast_solar_absences {
+        bigint id PK
+        bigint target_revision_id FK,UK
+        date civil_date UK
+        text cause
+        text detail
+    }
+    forecast_raw_responses {
+        bigint id PK
+        text model
+        text grid
+        timestamptz model_run
+        timestamptz retrieved_at
+        bytea compressed_response
+    }
+```
+
+## Execucións e operacións
+
+`forecast_runs` identifica cada execución do modelo unha soa vez.
+`forecast_observed_runs` e `forecast_promoted_runs` gardan, para cada modelo e
+malla, a execución observada e a promovida. Unha pasada de sincronización
+(`forecast_sync_passes`) rexistra que obxectivos activos se intentaron para
+unha execución. `forecast_sync_jobs` e `forecast_prune_jobs` son os resumos
+operativos de cada invocación de `sync` e `prune`, e `forecast_archive_gaps`
+rexistra os ocos entre dúas execucións arquivadas.
+
+```mermaid
+erDiagram
+    forecast_runs ||--o| forecast_observed_runs : "é a observada"
+    forecast_runs ||--o| forecast_promoted_runs : "é a promovida"
+    forecast_runs ||--o{ forecast_sync_passes : "sincronízase en"
+    forecast_sync_passes ||--o{ forecast_sync_pass_targets : "intenta"
+    forecast_target_revisions ||--o{ forecast_sync_pass_targets : "é intentada en"
+    forecast_runs ||--o{ forecast_archive_gaps : "precede"
+    forecast_runs ||--o{ forecast_archive_gaps : "segue"
+    forecast_runs |o--o{ forecast_sync_jobs : "resume"
+    forecast_runs {
+        bigint id PK
+        text model UK
+        text grid UK
+        timestamptz model_run UK
+        timestamptz observed_at
+    }
+    forecast_observed_runs {
+        text model PK
+        text grid PK
+        bigint current_run_id FK
+        timestamptz updated_at
+    }
+    forecast_promoted_runs {
+        text model PK
+        text grid PK
+        bigint current_run_id FK
+        timestamptz updated_at
+    }
+    forecast_sync_passes {
+        bigint id PK
+        bigint run_id FK
+        timestamptz started_at
+    }
+    forecast_sync_pass_targets {
+        bigint id PK
+        bigint pass_id FK,UK
+        bigint target_revision_id FK,UK
+        timestamptz attempted_at
+        boolean succeeded
+        text failure_category
+    }
+    forecast_archive_gaps {
+        bigint id PK
+        text model UK
+        text grid UK
+        bigint previous_run_id FK,UK
+        bigint next_run_id FK,UK
+        timestamptz starts_at
+        timestamptz ends_at
+        text cause
+    }
+    forecast_sync_jobs {
+        bigint id PK
+        bigint run_id FK
+        timestamptz started_at
+        timestamptz finished_at
+        text outcome
+        text failure_category
+        int target_count
+        int retry_count
+    }
+    forecast_prune_jobs {
+        bigint id PK
+        timestamptz started_at
+        timestamptz finished_at
+        text outcome
+        text failure_category
+        bigint raw_response_count
+        bigint point_generation_count
+    }
+```
+
+`forecast_sync_jobs` garda ademais contadores de obxectivos correctos e
+fallidos, valores, ausencias, rexeitamentos, correccións e ocos.
+
+## Caché de consultas puntuais
+
+Unha xeración (`forecast_point_generations`) é o resultado dunha execución
+para unha cela da malla normalizada de 500 m, identificada polos seus índices.
+Non garda a coordenada consultada. Ao eliminar a execución ou a xeración,
+elimínanse en cascada todas as súas filas.
+
+```mermaid
+erDiagram
+    forecast_runs ||--o{ forecast_point_generations : "xera"
+    forecast_point_generations ||--o{ forecast_point_values : "contén"
+    forecast_point_generations ||--o{ forecast_point_value_absences : "contén"
+    forecast_point_generations ||--o{ forecast_point_solar_days : "contén"
+    forecast_point_generations ||--o{ forecast_point_solar_absences : "contén"
+    forecast_point_generations ||--o{ forecast_point_raw_responses : "conserva"
+    forecast_point_generations {
+        bigint id PK
+        bigint run_id FK,UK
+        bigint easting_index UK
+        bigint northing_index UK
+        timestamptz created_at
+    }
+    forecast_point_values {
+        bigint id PK
+        bigint generation_id FK,UK
+        timestamptz valid_instant UK
+        text variable UK
+        text unit UK
+        float8 value
+        float8 effective_latitude UK
+        float8 effective_longitude UK
+    }
+    forecast_point_value_absences {
+        bigint id PK
+        bigint generation_id FK,UK
+        timestamptz valid_instant UK
+        text source_field UK
+        text cause
+        text detail
+    }
+    forecast_point_solar_days {
+        bigint id PK
+        bigint generation_id FK,UK
+        date civil_date UK
+        timestamptz sunrise
+        timestamptz solar_noon
+        timestamptz sunset
+    }
+    forecast_point_solar_absences {
+        bigint id PK
+        bigint generation_id FK,UK
+        date civil_date UK
+        text cause
+        text detail
+    }
+    forecast_point_raw_responses {
+        bigint id PK
+        bigint generation_id FK
+        timestamptz retrieved_at
+        bytea compressed_response
+    }
+```

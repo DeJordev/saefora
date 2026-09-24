@@ -47,7 +47,7 @@ help:
 		'check             Run generation drift, the public boundary, docs, lint, tests and builds' \
 		'check-generated   Regenerate and prove the tracked output did not move' \
 		'check-boundary    Prove no tracked name or content exposes private material' \
-		'check-docs        Prove Markdown links and anchors resolve' \
+		'check-docs        Prove Markdown links resolve and schema diagrams name every table' \
 		'dev               Run local API and web development processes'
 
 bootstrap:
@@ -109,6 +109,7 @@ test:
 	./scripts/check-public-content.test.sh
 	sh ./scripts/check-private-planning-content.test.sh
 	./scripts/check-doc-links.test.sh
+	./scripts/check-schema-diagrams.test.sh
 	@if [ -f web/package.json ]; then "$(NPM)" --prefix web test; fi
 
 # Integration tests live in tests/integration or, behind the `integration`
@@ -155,6 +156,7 @@ check-boundary:
 
 check-docs:
 	./scripts/check-doc-links.sh
+	./scripts/check-schema-diagrams.sh
 
 check: check-generated check-boundary check-docs lint test build
 
