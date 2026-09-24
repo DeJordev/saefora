@@ -2,6 +2,18 @@ package hiking
 
 import "time"
 
+// Category is a hiking-v1 condition classification.
+type Category string
+
+const (
+	// CategoryFavorable means the condition satisfies the favourable range.
+	CategoryFavorable Category = "favorable"
+	// CategoryMixed means the condition falls in a mixed range.
+	CategoryMixed Category = "mixed"
+	// CategoryUnfavorable means the condition falls in an unfavourable range.
+	CategoryUnfavorable Category = "unfavorable"
+)
+
 // EmptyReason explains a result with no candidate window.
 type EmptyReason string
 
