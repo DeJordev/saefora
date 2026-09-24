@@ -31,7 +31,7 @@ INSTALL_TEST_BROWSER ?= 1
 
 .DEFAULT_GOAL := help
 
-.PHONY: help bootstrap dev-db migrate generate test test-integration lint build check check-generated check-boundary dev
+.PHONY: help bootstrap dev-db migrate generate test test-integration lint lint-go build check check-generated check-boundary dev
 
 help:
 	@printf '%s\n' \
@@ -42,6 +42,7 @@ help:
 		'test              Run backend, frontend and script test suites' \
 		'test-integration  Run database and API integration tests (RUN=<pattern> filters)' \
 		'lint              Check Go formatting/vetting and frontend lint/types' \
+		'lint-go           Check Go size and complexity with the pinned golangci-lint' \
 		'build             Build Go commands and prerender the web client' \
 		'check             Run generation drift, the public boundary, lint, tests and builds' \
 		'check-generated   Regenerate and prove the tracked output did not move' \
@@ -124,6 +125,11 @@ lint:
 		"$(NPM)" --prefix web run lint; \
 		"$(NPM)" --prefix web run typecheck; \
 	fi
+
+# The linter's dependency graph lives in its own modfile so it never enters
+# the application's go.mod/go.sum.
+lint-go:
+	$(GO) tool -modfile=tools/golangci-lint/go.mod golangci-lint run ./...
 
 build:
 	@test -d cmd || { echo 'Go commands become available in Tasks 5 and 6.' >&2; exit 2; }

@@ -1,0 +1,49 @@
+# Size and complexity thresholds from the repository's review rules. Only
+# these analyzers run; broader linters need their own decision.
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - funlen
+    - gocyclo
+    - revive
+    - nolintlint
+  settings:
+    funlen:
+      lines: 40
+      statements: -1
+      ignore-comments: true
+    gocyclo:
+      # Reports functions whose cyclomatic complexity exceeds 10.
+      min-complexity: 10
+    revive:
+      rules:
+        - name: file-length-limit
+          arguments:
+            - max: 300
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+  exclusions:
+    paths:
+      # npm installs third-party Go sources here; `./...` reaches them
+      # because the directory is inside the module, but they are not ours.
+      - (^|/)node_modules/
+    rules:
+      # Table-driven test cases are exempt from the size limits; gocyclo
+      # still applies to test helpers and test control flow.
+      - path: _test\.go
+        linters:
+          - funlen
+      - path: _test\.go
+        linters:
+          - revive
+        text: file-length-limit
+
+issues:
+  # Report every finding so the inventory is complete.
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  # A long function is usually also complex; keep both findings on its line.
+  uniq-by-line: false
