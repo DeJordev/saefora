@@ -31,7 +31,7 @@ INSTALL_TEST_BROWSER ?= 1
 
 .DEFAULT_GOAL := help
 
-.PHONY: help bootstrap dev-db migrate generate test test-integration lint lint-go build check check-generated check-boundary dev
+.PHONY: help bootstrap dev-db migrate generate test test-integration lint lint-go build check check-generated check-boundary check-docs dev
 
 help:
 	@printf '%s\n' \
@@ -44,9 +44,10 @@ help:
 		'lint              Check Go formatting, vetting, size and complexity, and frontend lint/types' \
 		'lint-go           Check only Go size and complexity with the pinned golangci-lint' \
 		'build             Build Go commands and prerender the web client' \
-		'check             Run generation drift, the public boundary, lint, tests and builds' \
+		'check             Run generation drift, the public boundary, docs, lint, tests and builds' \
 		'check-generated   Regenerate and prove the tracked output did not move' \
 		'check-boundary    Prove no tracked name or content exposes private material' \
+		'check-docs        Prove Markdown links and anchors resolve' \
 		'dev               Run local API and web development processes'
 
 bootstrap:
@@ -107,6 +108,7 @@ test:
 	./scripts/check-generated.test.sh
 	./scripts/check-public-content.test.sh
 	sh ./scripts/check-private-planning-content.test.sh
+	./scripts/check-doc-links.test.sh
 	@if [ -f web/package.json ]; then "$(NPM)" --prefix web test; fi
 
 # Integration tests live in tests/integration or, behind the `integration`
@@ -151,7 +153,10 @@ check-boundary:
 	./scripts/check-public-content.sh
 	./scripts/check-private-planning-content.sh
 
-check: check-generated check-boundary lint test build
+check-docs:
+	./scripts/check-doc-links.sh
+
+check: check-generated check-boundary check-docs lint test build
 
 dev:
 	@test -d cmd/api && test -f web/package.json || { echo 'dev becomes available after Tasks 5 and 9.' >&2; exit 2; }
