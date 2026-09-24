@@ -41,8 +41,8 @@ help:
 		'generate          Regenerate contract and query code' \
 		'test              Run backend, frontend and script test suites' \
 		'test-integration  Run database and API integration tests (RUN=<pattern> filters)' \
-		'lint              Check Go formatting/vetting and frontend lint/types' \
-		'lint-go           Check Go size and complexity with the pinned golangci-lint' \
+		'lint              Check Go formatting, vetting, size and complexity, and frontend lint/types' \
+		'lint-go           Check only Go size and complexity with the pinned golangci-lint' \
 		'build             Build Go commands and prerender the web client' \
 		'check             Run generation drift, the public boundary, lint, tests and builds' \
 		'check-generated   Regenerate and prove the tracked output did not move' \
@@ -52,6 +52,7 @@ help:
 bootstrap:
 	@command -v "$(GO)" >/dev/null 2>&1 || { echo 'Go is required (see go.mod).' >&2; exit 2; }
 	$(GO) mod download
+	$(GO) mod download -modfile=tools/golangci-lint/go.mod
 	@command -v "$(NPM)" >/dev/null 2>&1 || { echo 'npm is required (see .node-version).' >&2; exit 2; }
 	"$(NPM)" --prefix api/generation ci --ignore-scripts
 	@if [ -f web/package-lock.json ]; then \
@@ -113,7 +114,7 @@ test:
 test-integration:
 	DATABASE_URL="$(DATABASE_URL)" $(GO) test -count=1 -tags=integration $(if $(RUN),-run '$(RUN)') ./tests/integration/... ./internal/...
 
-lint:
+lint: lint-go
 	@files="$$(git ls-files '*.go')"; \
 	if [ -n "$$files" ]; then \
 		unformatted="$$(gofmt -l $$files)"; \
