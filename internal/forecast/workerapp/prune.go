@@ -2,7 +2,6 @@ package workerapp
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -26,16 +25,22 @@ func runPrune(ctx context.Context, args []string, stdout, stderr io.Writer, load
 	}
 	cfg, err := load()
 	if err != nil {
-		var missing config.MissingVariableError
-		if errors.As(err, &missing) {
-			fmt.Fprintf(stderr, "error: %v\n", missing)
-		} else {
-			fmt.Fprintln(stderr, "error: invalid forecast configuration")
-		}
+		reportConfigurationError(stderr, err)
 		return 2
 	}
 
 	summary, err := execute(ctx, cfg)
+	logPruneOutcome(stderr, safePruneSummary(ctx, summary, err))
+	if err != nil {
+		return 1
+	}
+	return 0
+}
+
+// safePruneSummary returns the summary to log. An error never logs a
+// complete outcome or its deletion counts, and a missing outcome is logged
+// as a persistence failure.
+func safePruneSummary(ctx context.Context, summary prune.Summary, err error) prune.Summary {
 	if err != nil && summary.Outcome == prune.OutcomeComplete {
 		summary.Outcome, summary.FailureCategory = prune.OutcomeFailed, prune.FailurePersistence
 		if ctx.Err() != nil {
@@ -46,11 +51,7 @@ func runPrune(ctx context.Context, args []string, stdout, stderr io.Writer, load
 	if summary.Outcome == "" {
 		summary.Outcome, summary.FailureCategory = prune.OutcomeFailed, prune.FailurePersistence
 	}
-	logPruneOutcome(stderr, summary)
-	if err != nil {
-		return 1
-	}
-	return 0
+	return summary
 }
 
 func logPruneOutcome(writer io.Writer, summary prune.Summary) {

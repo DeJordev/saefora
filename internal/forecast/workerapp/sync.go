@@ -27,29 +27,48 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		&http.Client{Timeout: 30 * time.Second})
 }
 
+// syncCommand is what the forecast worker's arguments ask for.
+type syncCommand int
+
+const (
+	forecastHelp syncCommand = iota
+	syncHelp
+	syncRun
+	unsupportedSyncCommand
+)
+
+func parseSyncCommand(args []string) syncCommand {
+	switch {
+	case len(args) == 0 || (len(args) == 1 && args[0] == "--help"):
+		return forecastHelp
+	case args[0] != "sync" || len(args) > 2:
+		return unsupportedSyncCommand
+	case len(args) == 1:
+		return syncRun
+	case args[1] == "--help":
+		return syncHelp
+	default:
+		return unsupportedSyncCommand
+	}
+}
+
 func run(ctx context.Context, args []string, stdout, stderr io.Writer, load loadProvider, execute executeSync) int {
-	if len(args) == 0 || (len(args) == 1 && args[0] == "--help") {
+	switch parseSyncCommand(args) {
+	case forecastHelp:
 		printForecastHelp(stdout)
 		return 0
-	}
-	if args[0] != "sync" || len(args) > 2 || (len(args) == 2 && args[1] != "--help") {
+	case syncHelp:
+		printSyncHelp(stdout)
+		return 0
+	case unsupportedSyncCommand:
 		fmt.Fprintln(stderr, "error: unsupported forecast worker command or argument")
 		printForecastHelp(stderr)
 		return 2
 	}
-	if len(args) == 2 {
-		printSyncHelp(stdout)
-		return 0
-	}
 
 	cfg, err := load()
 	if err != nil {
-		var missing config.MissingVariableError
-		if errors.As(err, &missing) {
-			fmt.Fprintf(stderr, "error: %v\n", missing)
-		} else {
-			fmt.Fprintln(stderr, "error: invalid forecast configuration")
-		}
+		reportConfigurationError(stderr, err)
 		return 2
 	}
 
@@ -63,6 +82,17 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, load load
 		return 1
 	}
 	return 0
+}
+
+// reportConfigurationError names a missing variable but never echoes any
+// other configuration error, which may contain a secret value.
+func reportConfigurationError(stderr io.Writer, err error) {
+	var missing config.MissingVariableError
+	if errors.As(err, &missing) {
+		fmt.Fprintf(stderr, "error: %v\n", missing)
+		return
+	}
+	fmt.Fprintln(stderr, "error: invalid forecast configuration")
 }
 
 func logOutcome(writer io.Writer, result forecastsync.SyncPassResult, runErr error, duration time.Duration) {
