@@ -11,7 +11,9 @@ import (
 )
 
 // RunStore implements forecast.PassCoordinatorStore against the run and pass
-// tables. Observing a newer run also invalidates older point-cache generations.
+// tables. It does not observe runs: OperationalStore.ObserveRunAndRecordGap
+// and ObservePointRunAndRecordGap are the only observation paths, so every
+// advance of the observed run records its cadence gap.
 type RunStore struct {
 	db      generated.DBTX
 	queries *generated.Queries
@@ -24,42 +26,6 @@ func NewRunStore(db generated.DBTX) *RunStore {
 }
 
 var _ forecast.PassCoordinatorStore = (*RunStore)(nil)
-
-// ObserveRun implements forecast.RunObserver.
-func (s *RunStore) ObserveRun(ctx context.Context, model, grid string, modelRun time.Time) (forecast.RunID, bool, error) {
-	if err := forecast.ValidateRunIdentity(model, grid, modelRun); err != nil {
-		return 0, false, err
-	}
-
-	tx, err := beginForecastTx(ctx, s.db)
-	if err != nil {
-		return 0, false, err
-	}
-	defer tx.Rollback(ctx)
-	queries := generated.New(tx)
-	id, err := upsertForecastRun(ctx, queries, model, grid, modelRun)
-	if err != nil {
-		return 0, false, err
-	}
-
-	result, err := queries.AdvanceObservedForecastRun(ctx, generated.AdvanceObservedForecastRunParams{
-		Model:        model,
-		Grid:         grid,
-		CurrentRunID: int64(id),
-	})
-	if err != nil {
-		return 0, false, fmt.Errorf("advance observed forecast run: %w", err)
-	}
-	if result.Advanced {
-		if _, err := queries.DeleteObsoleteForecastPointGenerations(ctx, int64(id)); err != nil {
-			return 0, false, fmt.Errorf("delete obsolete point generations: %w", err)
-		}
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return 0, false, fmt.Errorf("commit observed forecast run: %w", err)
-	}
-	return id, result.Advanced, nil
-}
 
 // BeginPass implements forecast.PassCoordinatorStore.
 func (s *RunStore) BeginPass(ctx context.Context, model, grid string, modelRun time.Time, activeRevisions []forecast.TargetRevisionID) (forecast.PassID, forecast.RunID, error) {

@@ -130,10 +130,6 @@ type fakePassCoordinatorStore struct {
 	beforePromote  func()
 }
 
-func (s *fakePassCoordinatorStore) ObserveRun(context.Context, string, string, time.Time) (RunID, bool, error) {
-	panic("not used by SyncCoordinator tests")
-}
-
 func (s *fakePassCoordinatorStore) BeginPass(_ context.Context, model, grid string, modelRun time.Time, activeRevisions []TargetRevisionID) (PassID, RunID, error) {
 	s.beginCalls++
 	if s.beginErr != nil {

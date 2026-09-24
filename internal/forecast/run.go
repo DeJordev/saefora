@@ -31,24 +31,10 @@ type PointRunObservation struct {
 // revision active at the moment the pass began, against one candidate run.
 type PassID int64
 
-// RunObserver records that a caller has learned of a run and advances the
-// globally observed pointer when it is newer. It never demotes an
-// already-observed run and is shared by monitored sync and point-query
-// observation.
-type RunObserver interface {
-	// ObserveRun get-or-creates the (model, grid, modelRun) run row and
-	// advances the observed pointer for (model, grid) if modelRun is newer
-	// than the currently observed one. advanced reports whether the pointer
-	// moved.
-	ObserveRun(ctx context.Context, model, grid string, modelRun time.Time) (id RunID, advanced bool, err error)
-}
-
 // PassCoordinatorStore is the persistence boundary a future multi-target
 // coordinator uses to snapshot active targets, record each one's terminal
 // attempt and promote atomically. The store does not implement that caller.
 type PassCoordinatorStore interface {
-	RunObserver
-
 	// BeginPass get-or-creates the run row for (model, grid, modelRun),
 	// opens a new pass against it, and snapshots every revision in
 	// activeRevisions as a pending attempt. activeRevisions must be the
