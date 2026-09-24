@@ -33,32 +33,17 @@ func expectedVersion(files fs.FS) (int64, error) {
 	versions := make(map[int64]struct{}, len(entries))
 	var latest int64
 	for _, entry := range entries {
-		if entry.IsDir() {
-			return 0, fmt.Errorf("embedded migration set contains directory %q", entry.Name())
-		}
-
-		matches := migrationName.FindStringSubmatch(entry.Name())
-		if matches == nil {
-			return 0, fmt.Errorf("embedded migration %q is not numeric-versioned Goose SQL", entry.Name())
-		}
-		version, err := strconv.ParseInt(matches[1], 10, 64)
+		version, err := migrationVersion(entry)
 		if err != nil {
-			return 0, fmt.Errorf("parse migration version in %q: %w", entry.Name(), err)
+			return 0, err
 		}
 		if _, exists := versions[version]; exists {
 			return 0, fmt.Errorf("duplicate migration version %d", version)
 		}
 		versions[version] = struct{}{}
 
-		contents, err := fs.ReadFile(files, path.Join(".", entry.Name()))
-		if err != nil {
-			return 0, fmt.Errorf("read embedded migration %q: %w", entry.Name(), err)
-		}
-		if !hasGooseSection(string(contents), "Up") {
-			return 0, fmt.Errorf("embedded migration %q has no Goose Up section", entry.Name())
-		}
-		if !hasGooseSection(string(contents), "Down") {
-			return 0, fmt.Errorf("embedded migration %q has no Goose Down section", entry.Name())
+		if err := validateMigrationSections(files, entry.Name()); err != nil {
+			return 0, err
 		}
 		if version > latest {
 			latest = version
@@ -66,6 +51,37 @@ func expectedVersion(files fs.FS) (int64, error) {
 	}
 
 	return latest, nil
+}
+
+// migrationVersion returns the numeric Goose version in entry's file name.
+func migrationVersion(entry fs.DirEntry) (int64, error) {
+	if entry.IsDir() {
+		return 0, fmt.Errorf("embedded migration set contains directory %q", entry.Name())
+	}
+	matches := migrationName.FindStringSubmatch(entry.Name())
+	if matches == nil {
+		return 0, fmt.Errorf("embedded migration %q is not numeric-versioned Goose SQL", entry.Name())
+	}
+	version, err := strconv.ParseInt(matches[1], 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("parse migration version in %q: %w", entry.Name(), err)
+	}
+	return version, nil
+}
+
+// validateMigrationSections requires both Goose Up and Down sections in name.
+func validateMigrationSections(files fs.FS, name string) error {
+	contents, err := fs.ReadFile(files, path.Join(".", name))
+	if err != nil {
+		return fmt.Errorf("read embedded migration %q: %w", name, err)
+	}
+	if !hasGooseSection(string(contents), "Up") {
+		return fmt.Errorf("embedded migration %q has no Goose Up section", name)
+	}
+	if !hasGooseSection(string(contents), "Down") {
+		return fmt.Errorf("embedded migration %q has no Goose Down section", name)
+	}
+	return nil
 }
 
 func hasGooseSection(contents, section string) bool {
