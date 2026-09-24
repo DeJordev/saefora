@@ -102,12 +102,8 @@ func validateSeriesIdentity(model, grid string, modelRun, validInstant time.Time
 	if validInstant.IsZero() {
 		return ArchiveValidationError{Reason: "valid instant must not be zero"}
 	}
-	// The negated range form also rejects NaN, matching ValidateTargetInput.
-	if !(effectivePoint.Latitude >= -90 && effectivePoint.Latitude <= 90) {
-		return ArchiveValidationError{Reason: "effective latitude must be between -90 and 90"}
-	}
-	if !(effectivePoint.Longitude >= -180 && effectivePoint.Longitude <= 180) {
-		return ArchiveValidationError{Reason: "effective longitude must be between -180 and 180"}
+	if err := validatePoint("effective ", effectivePoint); err != nil {
+		return err
 	}
 	if provenance.SourceField == "" {
 		return ArchiveValidationError{Reason: "provenance source field must not be blank"}
@@ -144,7 +140,7 @@ func ValidateNumericAbsence(absence forecast.NumericAbsence) error {
 // incomplete Provenance, before any database I/O. Unlike NumericValue, a
 // SolarDay carries no Model/Grid/ModelRun.
 func ValidateSolarDay(day forecast.SolarDay) error {
-	if err := validatePoint(day.Point); err != nil {
+	if err := validatePoint("", day.Point); err != nil {
 		return err
 	}
 	if day.Date == (forecast.CivilDate{}) {
@@ -172,7 +168,7 @@ func ValidateSolarAbsence(absence forecast.SolarAbsence) error {
 	default:
 		return ArchiveValidationError{Reason: "absence cause is not recognized"}
 	}
-	if err := validatePoint(absence.Point); err != nil {
+	if err := validatePoint("", absence.Point); err != nil {
 		return err
 	}
 	if absence.Date == (forecast.CivilDate{}) && absence.Cause != forecast.CauseTargetError {
@@ -181,14 +177,15 @@ func ValidateSolarAbsence(absence forecast.SolarAbsence) error {
 	return nil
 }
 
-// validatePoint rejects a Point outside the WGS 84 range. The negated range
-// form also rejects NaN, matching validateSeriesIdentity.
-func validatePoint(point forecast.Point) error {
+// validatePoint rejects a Point outside the WGS 84 range; label prefixes
+// each reason. The negated range form also rejects NaN, matching
+// ValidateTargetInput.
+func validatePoint(label string, point forecast.Point) error {
 	if !(point.Latitude >= -90 && point.Latitude <= 90) {
-		return ArchiveValidationError{Reason: "latitude must be between -90 and 90"}
+		return ArchiveValidationError{Reason: label + "latitude must be between -90 and 90"}
 	}
 	if !(point.Longitude >= -180 && point.Longitude <= 180) {
-		return ArchiveValidationError{Reason: "longitude must be between -180 and 180"}
+		return ArchiveValidationError{Reason: label + "longitude must be between -180 and 180"}
 	}
 	return nil
 }
