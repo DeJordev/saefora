@@ -76,7 +76,7 @@ GitHub Actions executa o gate público en cada *pull request* e en cada *push* a
 3. Non engadas dependencias, servizos externos ou cambios de licenza sen unha decisión explícita.
 4. Non copies a este repositorio ADR, especificacións, tarefas, skills, prompts ou materiais privados de planificación.
 
-Consulta `make help` para a superficie de comandos estable actual.
+Consulta `make help` para os targets de Make estables actuais; os comandos de predición descríbense en [Operacións de predición](#operacións-de-predición).
 
 ## Castellano
 
@@ -154,4 +154,4 @@ GitHub Actions ejecuta el gate público en cada *pull request* y en cada *push* 
 3. No añadas dependencias, servicios externos o cambios de licencia sin una decisión explícita.
 4. No copies a este repositorio ADR, especificaciones, tareas, skills, prompts ni materiales privados de planificación.
 
-Consulta `make help` para conocer la superficie actual de comandos estables.
+Consulta `make help` para conocer los targets de Make estables actuales; los comandos de predicción se describen en [Operaciones de predicción](#operaciones-de-predicción).
