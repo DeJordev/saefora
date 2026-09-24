@@ -58,26 +58,23 @@ func TestSolarBatchesSplitAtTwenty(t *testing.T) {
 				t.Fatalf("fetch solar information: %v", err)
 			}
 
-			if len(batches) != len(testCase.wantRanges) {
-				t.Fatalf("expected %d batches, got %d", len(testCase.wantRanges), len(batches))
-			}
-			for index, wantRange := range testCase.wantRanges {
-				if batches[index].FirstPointIndex != wantRange[0] || batches[index].PointCount != wantRange[1] {
-					t.Errorf("batch %d: expected range first=%d count=%d, got first=%d count=%d",
-						index+1, wantRange[0], wantRange[1], batches[index].FirstPointIndex, batches[index].PointCount)
-				}
-			}
-
-			recorded := recorder.recorded()
-			if len(recorded) != len(testCase.wantRanges) {
-				t.Fatalf("expected %d requests, got %d", len(testCase.wantRanges), len(recorded))
-			}
-			for index, coords := range recorded {
-				if sent := len(strings.Split(coords, ";")); sent > maximumBatchSize {
-					t.Errorf("request %d carried %d points, above the %d-point maximum", index+1, sent, maximumBatchSize)
-				}
-			}
+			assertSolarBatchRanges(t, batches, testCase.wantRanges)
+			assertRequestsWithinBatchMaximum(t, recorder.recorded(), len(testCase.wantRanges))
 		})
+	}
+}
+
+// assertSolarBatchRanges checks one solar batch per range, in order.
+func assertSolarBatchRanges(t *testing.T, batches []SolarBatch, wantRanges [][2]int) {
+	t.Helper()
+	if len(batches) != len(wantRanges) {
+		t.Fatalf("expected %d batches, got %d", len(wantRanges), len(batches))
+	}
+	for index, wantRange := range wantRanges {
+		if batches[index].FirstPointIndex != wantRange[0] || batches[index].PointCount != wantRange[1] {
+			t.Errorf("batch %d: expected range first=%d count=%d, got first=%d count=%d",
+				index+1, wantRange[0], wantRange[1], batches[index].FirstPointIndex, batches[index].PointCount)
+		}
 	}
 }
 

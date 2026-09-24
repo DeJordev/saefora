@@ -137,18 +137,11 @@ func TestRetryEventuallySucceedsWithinThreeAttempts(t *testing.T) {
 	}
 
 	var attempts atomic.Int32
-	client, err := NewClient(testEndpoint, testSolarEndpoint, newTestHTTPClient(roundTripFunc(func(*http.Request) (*http.Response, error) {
-		switch attempts.Add(1) {
-		case 1:
-			return &http.Response{StatusCode: http.StatusServiceUnavailable, Header: make(http.Header), Body: newStubbedBody(nil)}, nil
-		case 2:
-			return &http.Response{StatusCode: http.StatusBadGateway, Header: make(http.Header), Body: newStubbedBody(nil)}, nil
-		case 3:
-			return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: newStubbedBody(fixture)}, nil
-		default:
-			return nil, fmt.Errorf("unexpected fourth attempt")
-		}
-	})), apiKeyForTest())
+	client, err := NewClient(testEndpoint, testSolarEndpoint, newTestHTTPClient(sequencedResponses(&attempts,
+		&http.Response{StatusCode: http.StatusServiceUnavailable, Header: make(http.Header), Body: newStubbedBody(nil)},
+		&http.Response{StatusCode: http.StatusBadGateway, Header: make(http.Header), Body: newStubbedBody(nil)},
+		&http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: newStubbedBody(fixture)},
+	)), apiKeyForTest())
 	if err != nil {
 		t.Fatalf("construct client: %v", err)
 	}
@@ -171,6 +164,18 @@ func TestRetryEventuallySucceedsWithinThreeAttempts(t *testing.T) {
 	}
 	if got := client.Retries(); got != 2 {
 		t.Fatalf("expected 2 counted retries, got %d", got)
+	}
+}
+
+// sequencedResponses answers the n-th request with responses[n-1], counting
+// requests in attempts, and fails any request beyond them.
+func sequencedResponses(attempts *atomic.Int32, responses ...*http.Response) roundTripFunc {
+	return func(*http.Request) (*http.Response, error) {
+		n := int(attempts.Add(1))
+		if n > len(responses) {
+			return nil, fmt.Errorf("unexpected attempt %d", n)
+		}
+		return responses[n-1], nil
 	}
 }
 
