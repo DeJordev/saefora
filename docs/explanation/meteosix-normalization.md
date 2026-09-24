@@ -1,7 +1,7 @@
 # Normalización de MeteoSIX
 
 O adaptador acepta a serie WRF de malla `1km` e traduce os campos orixinais
-ás [variables canónicas](../../internal/forecast/model.go). Por exemplo,
+ás [variables canónicas](../reference/weather-variables.md). Por exemplo,
 o módulo do vento pasa de km/h a m/s. Cada valor conserva nome e versión do
 campo de orixe, modelo, malla e punto efectivo: este pode ser distinto do
 punto solicitado por como a fonte resolve a súa grella.

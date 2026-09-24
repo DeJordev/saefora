@@ -11,5 +11,8 @@ esquema e contratos. Consúltase, non se le de principio a fin.
 - [Variables de ambiente](environment.md): configuración dos procesos.
 - [Make e gates](make-and-quality.md): ordes estables e comprobacións.
 - [Mapa de paquetes](packages.md): responsabilidades do código.
+- [CLI](cli.md): ordes, argumentos, saída e códigos de saída.
+- [Variables meteorolóxicas](weather-variables.md): nomes e unidades canónicas.
+- [Glosario](glossary.md): termos galegos e identificadores do código.
 
 Volver á [documentación](../README.md).

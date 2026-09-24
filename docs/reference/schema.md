@@ -278,4 +278,24 @@ erDiagram
     }
 ```
 
+## Valores controlados
+
+As restricións `CHECK` das migracións admiten estes códigos. Unha fila de
+traballo aberta aínda non ten `outcome` nin `failure_category`; a categoría
+tamén queda baleira cando o resultado non é un fallo.
+
+| Columna | Valores admitidos |
+|---|---|
+| `forecast_value_absences.cause`, `forecast_solar_absences.cause`, `forecast_point_value_absences.cause`, `forecast_point_solar_absences.cause` | `source_absent`, `target_error`, `normalization_rejected`, `unprocessed` |
+| `forecast_archive_gaps.cause` | `unknown` |
+| `forecast_sync_jobs.outcome` | `complete`, `partial`, `failed`, `canceled`, `no_targets` |
+| `forecast_sync_jobs.failure_category`, `forecast_sync_pass_targets.failure_category` | `provider`, `persistence`, `run_identity`, `canceled`, `unknown` |
+| `forecast_prune_jobs.outcome` | `complete`, `failed`, `canceled` |
+| `forecast_prune_jobs.failure_category` | `persistence`, `canceled`, `unknown` |
+
+`failed` esixe categoría; `canceled` esixe `canceled`; `complete`, `partial`
+e `no_targets` non levan categoría. `no_targets` non leva execución nin
+contadores. En `prune`, só `complete` pode ter contadores de eliminación
+positivos. As migracións seguen sendo a fonte exacta destas regras.
+
 Volver á [referencia](README.md).

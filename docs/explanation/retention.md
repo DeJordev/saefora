@@ -18,5 +18,5 @@ flowchart TD
 Ambas as eliminacións comparten transacción: se unha falla, non se confirma
 ningunha. Cada invocación crea un resumo permanente con resultado e
 contadores; un fallo ou cancelación informa cero eliminacións. A referencia
-de [resultados permitidos](../reference/schema.md) procede
+de [resultados permitidos](../reference/schema.md#valores-controlados) procede
 das restricións da base de datos.

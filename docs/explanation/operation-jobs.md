@@ -26,5 +26,5 @@ stateDiagram-v2
 As categorías de fallo son códigos pechados, non mensaxes libres do provedor.
 Un `sync` parcial pode ter execución promovida; o resultado do traballo e o
 estado da execución responden preguntas distintas. A
-[referencia do esquema](../reference/schema.md) lista os
+[referencia do esquema](../reference/schema.md#valores-controlados) lista os
 códigos admitidos.

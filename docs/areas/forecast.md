@@ -10,11 +10,13 @@ desde a liña de comandos.
 
 | Tipo | Documento |
 |---|---|
-| Guía | [Operacións de predición](../contributing.md#operacións-de-predición) |
+| Referencia | [Operacións de predición](../reference/cli.md) |
 | Referencia | [Esquema: obxectivos de predición](../reference/schema.md#obxectivos-de-predición) |
 | Referencia | [Esquema: arquivo de predicións](../reference/schema.md#arquivo-de-predicións) |
 | Referencia | [Esquema: execucións e operacións](../reference/schema.md#execucións-e-operacións) |
 | Referencia | [Esquema: caché de consultas puntuais](../reference/schema.md#caché-de-consultas-puntuais) |
+| Referencia | [CLI](../reference/cli.md), [variables e unidades](../reference/weather-variables.md), [valores controlados](../reference/schema.md#valores-controlados) |
+| Referencia | [Glosario](../reference/glossary.md) |
 | Explicación | [Modelo](../explanation/forecast-model.md), [sincronización](../explanation/sync-and-promotion.md), [referencias](../explanation/target-lifecycle.md), [caché puntual](../explanation/point-cache-and-privacy.md), [retención](../explanation/retention.md), [normalización](../explanation/meteosix-normalization.md), [traballos](../explanation/operation-jobs.md) |
 
 ## Código

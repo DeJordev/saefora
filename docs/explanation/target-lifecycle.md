@@ -10,14 +10,14 @@ reactivar noutra coordenada emprégase `register`.
 stateDiagram-v2
     [*] --> Activa: register
     Activa --> Activa: register na mesma coordenada
-    Activa --> Activa: register noutra coordenada; nova revisión
+    Activa --> Activa: register noutra coordenada, nova revisión
     Activa --> Inactiva: deactivate
     Inactiva --> Inactiva: deactivate
     Inactiva --> Activa: reactivate na última revisión
-    Inactiva --> Activa: register; revisión solicitada
+    Inactiva --> Activa: register na revisión solicitada
 ```
 
 O estado pertence á **referencia de orixe**; unha revisión de coordenada pode
 seguir en uso por outra referencia. Os datos dunha revisión anterior non se
-reasignan á nova. Véxanse as [ordes CLI](../contributing.md#operacións-de-predición) e o
+reasignan á nova. Véxanse as [ordes CLI](../reference/cli.md) e o
 [esquema](../reference/schema.md).

@@ -34,7 +34,7 @@ contorno local seguindo o [README](../README.md) e consulta o
 persistencia.
 
 **Queres operar a predición.** Os comandos de predición están descritos nas
-[operacións de predición](contributing.md#operacións-de-predición).
+[referencia da CLI](reference/cli.md).
 
 **Queres entender o sistema.** Le a [área de predición](areas/forecast.md) e o
 [esquema da base de datos](reference/schema.md), que mostra como se relacionan
