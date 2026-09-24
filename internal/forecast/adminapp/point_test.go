@@ -123,14 +123,21 @@ func TestForecastPointPrintsResultAndKeepsCoordinatesOffStderr(t *testing.T) {
 		!strings.Contains(stdout.String(), "horizon=2026-09-23T10:00:00Z..2026-09-23T12:00:00Z") || !strings.Contains(stdout.String(), "cause=source_absent") {
 		t.Fatalf("status=%d stdout=%q stderr=%q", status, stdout.String(), stderr.String())
 	}
-	if strings.Contains(stderr.String(), "42.000001") || strings.Contains(stderr.String(), "-8.000001") {
-		t.Fatalf("stderr leaked input coordinates: %q", stderr.String())
-	}
-	if strings.Contains(stderr.String(), "42.001") || strings.Contains(stderr.String(), "-8.001") {
-		t.Fatalf("stderr leaked the cell centre or effective point: %q", stderr.String())
-	}
+	// Neither the input coordinates nor the cell centre or effective point
+	// may reach stderr.
+	assertStderrOmits(t, stderr.String(), "42.000001", "-8.000001", "42.001", "-8.001")
 	if strings.Count(stderr.String(), "\n") != 1 || !strings.Contains(stderr.String(), `"outcome":"cache_filled"`) {
 		t.Fatalf("expected one safe structured event, got %q", stderr.String())
+	}
+}
+
+// assertStderrOmits fails when stderr contains any of fragments.
+func assertStderrOmits(t *testing.T, stderr string, fragments ...string) {
+	t.Helper()
+	for _, fragment := range fragments {
+		if strings.Contains(stderr, fragment) {
+			t.Fatalf("stderr leaked %q: %q", fragment, stderr)
+		}
 	}
 }
 
