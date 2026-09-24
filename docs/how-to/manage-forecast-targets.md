@@ -1,7 +1,7 @@
 # Xestionar obxectivos de predición
 
-Traballa cunha base de desenvolvemento migrada e define `DATABASE_URL` no
-ambiente se non usas a URL local por defecto de Make. As ordes `go run` len o
+Traballa cunha base de desenvolvemento migrada e exporta `DATABASE_URL` no
+ambiente, como na [guía local](local-environment.md). As ordes `go run` len o
 ambiente do proceso: non cargan `.env` automaticamente. Usa unha procedencia
 real fóra das probas; `docs-example` e `walkthrough` son só para unha base
 local descartable.

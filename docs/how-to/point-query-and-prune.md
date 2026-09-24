@@ -3,7 +3,7 @@
 Para unha consulta puntual, usa unha coordenada WGS 84 autorizada para o teu
 traballo, expresada en graos decimais. Define `POINT_LATITUDE` e
 `POINT_LONGITUDE` no teu shell sen gardalas no repositorio. Precisas a base
-migrada e unha clave propia en `METEOSIX_API_KEY`:
+migrada con `DATABASE_URL` exportado e unha clave propia en `METEOSIX_API_KEY`:
 
 ```sh
 go run ./cmd/admin forecast point --latitude "$POINT_LATITUDE" --longitude "$POINT_LONGITUDE"

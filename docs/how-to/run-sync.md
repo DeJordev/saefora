@@ -1,8 +1,9 @@
 # Executar e interpretar unha sincronización
 
-Precisas a base migrada, polo menos un obxectivo activo e unha clave propia de
-MeteoSIX en `METEOSIX_API_KEY`. Confirma os obxectivos antes de iniciar unha
-pasada; a clave só debe estar no ambiente do proceso, nunca no repositorio.
+Precisas a base migrada con `DATABASE_URL` exportado, polo menos un obxectivo
+activo e unha clave propia de MeteoSIX en `METEOSIX_API_KEY`. Confirma os
+obxectivos antes de iniciar unha pasada; a clave só debe estar no ambiente do
+proceso, nunca no repositorio.
 
 ```sh
 go run ./cmd/admin forecast target list

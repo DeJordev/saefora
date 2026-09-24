@@ -17,13 +17,15 @@ arquitectura. Prepara as dependencias e a base local:
 make bootstrap
 make dev-db
 make migrate
+export DATABASE_URL='postgres://saefora:development-only@127.0.0.1:55432/saefora?sslmode=disable'
 go run ./cmd/admin forecast status
 ```
 
 `make bootstrap` non inicia servizos. `make dev-db` usa a base de desenvolvemento
 do ficheiro [`deploy/dev/compose.yaml`](../../deploy/dev/compose.yaml). O
-comando `status` debe poder ler a base aínda que non exista ningunha
-sincronización.
+`DATABASE_URL` exportado é necesario para as ordes `go run`; o valor por
+defecto de Make non se exporta ao teu shell. O comando `status` debe poder ler
+a base aínda que non exista ningunha sincronización.
 
 ## Volver a un volume baleiro
 
