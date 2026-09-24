@@ -2,6 +2,7 @@ package provider
 
 import (
 	"encoding/json"
+	"maps"
 	"net/http"
 	"strings"
 	"sync/atomic"
@@ -89,9 +90,7 @@ func numericResponse(fixture numericFixture) []byte {
 			continue
 		}
 		variable := object{"name": field, "model": model, "grid": "1km", "geometry": geometry, "values": numericValues(field, fixture, modelRun, zone)}
-		for k, v := range sampleUnits(field) {
-			variable[k] = v
-		}
+		maps.Copy(variable, sampleUnits[field])
 		variables = append(variables, variable)
 	}
 	return mustJSON(featureCollection(object{"properties": object{"days": []object{{"variables": variables}}}}))
@@ -110,9 +109,7 @@ func numericValues(field string, fixture numericFixture, modelRun time.Time, zon
 			"timeInstant": modelRun.Add(time.Duration(hour) * time.Hour).In(zone).Format(time.RFC3339),
 			"modelRun":    run.In(zone).Format(time.RFC3339),
 		}
-		for k, v := range sampleValue(field) {
-			value[k] = v
-		}
+		maps.Copy(value, sampleValue(field))
 		values = append(values, value)
 	}
 	return values
@@ -129,19 +126,17 @@ func sampleValue(field string) object {
 	}
 }
 
-func sampleUnits(field string) object {
-	units := map[string]string{
-		"temperature": "degc", "precipitation_amount": "lm2", "relative_humidity": "perc",
-		"cloud_area_fraction": "perc", "air_pressure_at_sea_level": "hpa", "snow_level": "m",
-	}
-	switch field {
-	case "wind":
-		return object{"moduleUnits": "kmh", "directionUnits": "deg"}
-	case "sky_state":
-		return object{}
-	default:
-		return object{"units": units[field]}
-	}
+// sampleUnits holds the unit fields the live service serves for each
+// approved source field; sky_state carries none.
+var sampleUnits = map[string]object{
+	"temperature":               {"units": "degc"},
+	"precipitation_amount":      {"units": "lm2"},
+	"wind":                      {"moduleUnits": "kmh", "directionUnits": "deg"},
+	"relative_humidity":         {"units": "perc"},
+	"cloud_area_fraction":       {"units": "perc"},
+	"air_pressure_at_sea_level": {"units": "hpa"},
+	"snow_level":                {"units": "m"},
+	"sky_state":                 {},
 }
 
 func solarResponse(fixture solarFixture) []byte {
