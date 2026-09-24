@@ -25,49 +25,43 @@ func TestForecastPointGrid(t *testing.T) {
 	}
 	t.Cleanup(pool.Close)
 	normalizer := forecastpostgres.NewPointGridNormalizer(pool)
-
 	projectedPoint := func(t *testing.T, easting, northing float64) forecast.Point {
 		t.Helper()
-		var latitude, longitude float64
-		if err := pool.QueryRow(ctx, `
-			SELECT ST_Y(point), ST_X(point)
-			FROM (SELECT ST_Transform(ST_SetSRID(ST_MakePoint($1, $2), 25829), 4326) AS point) p
-		`, easting, northing).Scan(&latitude, &longitude); err != nil {
-			t.Fatalf("make WGS 84 fixture point: %v", err)
-		}
-		return forecast.Point{Latitude: latitude, Longitude: longitude}
+		return projectedGridPoint(ctx, t, pool, easting, northing)
 	}
 
-	center := projectedPoint(t, 500250, 4700250)
-	nearby := projectedPoint(t, 500300, 4700200)
-	first, err := normalizer.Normalize(ctx, center)
-	if err != nil {
-		t.Fatalf("normalize first point: %v", err)
-	}
-	second, err := normalizer.Normalize(ctx, nearby)
-	if err != nil {
-		t.Fatalf("normalize nearby point: %v", err)
-	}
+	first := normalizeGridPoint(ctx, t, normalizer, "first point", projectedPoint(t, 500250, 4700250))
+	second := normalizeGridPoint(ctx, t, normalizer, "nearby point", projectedPoint(t, 500300, 4700200))
 	if first != second {
 		t.Fatalf("points in one cell normalized differently: first=%+v second=%+v", first, second)
 	}
 
-	adjacent, err := normalizer.Normalize(ctx, projectedPoint(t, 500750, 4700250))
-	if err != nil {
-		t.Fatalf("normalize adjacent point: %v", err)
-	}
+	adjacent := normalizeGridPoint(ctx, t, normalizer, "adjacent point", projectedPoint(t, 500750, 4700250))
 	if first.EastingIndex == adjacent.EastingIndex && first.NorthingIndex == adjacent.NorthingIndex {
 		t.Fatalf("adjacent cells collided: first=%+v adjacent=%+v", first, adjacent)
 	}
 
-	boundary, err := normalizer.Normalize(ctx, projectedPoint(t, 500000, 4700000))
-	if err != nil {
-		t.Fatalf("normalize boundary point: %v", err)
-	}
+	boundary := normalizeGridPoint(ctx, t, normalizer, "boundary point", projectedPoint(t, 500000, 4700000))
 	if boundary.EastingIndex != 1000 || boundary.NorthingIndex != 9400 {
 		t.Fatalf("boundary cell = (%d, %d), want floor-assigned (1000, 9400)", boundary.EastingIndex, boundary.NorthingIndex)
 	}
 
+	assertGridEdgeCells(ctx, t, normalizer, projectedPoint)
+
+	input := forecast.Point{Latitude: 42.5, Longitude: -8.5}
+	galicia := normalizeGridPoint(ctx, t, normalizer, "Galicia point", input)
+	assertWGS84Center(t, "cell centre is not WGS 84", galicia.Center)
+	if displacement := projectedDistanceMetres(ctx, t, pool, input, galicia.Center); displacement > math.Sqrt(250*250+250*250)+0.01 {
+		t.Fatalf("normalized point displacement = %f m, want at most approximately 354 m", displacement)
+	}
+
+	assertWGS84BoundaryCells(ctx, t, normalizer)
+}
+
+// assertGridEdgeCells normalizes points a centimetre either side of cell
+// edges and of the projection origin, requiring floor assignment.
+func assertGridEdgeCells(ctx context.Context, t *testing.T, normalizer *forecastpostgres.PointGridNormalizer, projectedPoint func(*testing.T, float64, float64) forecast.Point) {
+	t.Helper()
 	for _, tc := range []struct {
 		name                      string
 		easting, northing         float64
@@ -81,48 +75,69 @@ func TestForecastPointGrid(t *testing.T) {
 		{name: "positive side of origin", easting: 0.01, northing: 4700250, wantEasting: 0, wantNorthing: 9400},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			cell, err := normalizer.Normalize(ctx, projectedPoint(t, tc.easting, tc.northing))
-			if err != nil {
-				t.Fatalf("normalize point near cell edge: %v", err)
-			}
+			cell := normalizeGridPoint(ctx, t, normalizer, "point near cell edge", projectedPoint(t, tc.easting, tc.northing))
 			if cell.EastingIndex != tc.wantEasting || cell.NorthingIndex != tc.wantNorthing {
 				t.Fatalf("cell = (%d, %d), want (%d, %d)", cell.EastingIndex, cell.NorthingIndex, tc.wantEasting, tc.wantNorthing)
 			}
 		})
 	}
+}
 
-	galicia, err := normalizer.Normalize(ctx, forecast.Point{Latitude: 42.5, Longitude: -8.5})
-	if err != nil {
-		t.Fatalf("normalize Galicia point: %v", err)
-	}
-	if !(galicia.Center.Latitude >= -90 && galicia.Center.Latitude <= 90) || !(galicia.Center.Longitude >= -180 && galicia.Center.Longitude <= 180) {
-		t.Fatalf("cell centre is not WGS 84: %+v", galicia.Center)
-	}
-	var displacement float64
-	if err := pool.QueryRow(ctx, `
-		SELECT ST_Distance(
-			ST_Transform(ST_SetSRID(ST_MakePoint($1, $2), 4326), 25829),
-			ST_Transform(ST_SetSRID(ST_MakePoint($3, $4), 4326), 25829)
-		)
-	`, -8.5, 42.5, galicia.Center.Longitude, galicia.Center.Latitude).Scan(&displacement); err != nil {
-		t.Fatalf("measure normalized displacement: %v", err)
-	}
-	if displacement > math.Sqrt(250*250+250*250)+0.01 {
-		t.Fatalf("normalized point displacement = %f m, want at most approximately 354 m", displacement)
-	}
-
+// assertWGS84BoundaryCells normalizes valid extreme WGS 84 points, each of
+// which must yield a WGS 84 cell centre.
+func assertWGS84BoundaryCells(ctx context.Context, t *testing.T, normalizer *forecastpostgres.PointGridNormalizer) {
+	t.Helper()
 	for _, point := range []forecast.Point{
 		{Latitude: 90, Longitude: 0},
 		{Latitude: -90, Longitude: 0},
 		{Latitude: 0, Longitude: 180},
 		{Latitude: 0, Longitude: -180},
 	} {
-		cell, err := normalizer.Normalize(ctx, point)
-		if err != nil {
-			t.Fatalf("normalize valid WGS 84 boundary point: %v", err)
-		}
-		if !(cell.Center.Latitude >= -90 && cell.Center.Latitude <= 90) || !(cell.Center.Longitude >= -180 && cell.Center.Longitude <= 180) {
-			t.Fatalf("boundary point produced a non-WGS 84 centre: %+v", cell.Center)
-		}
+		cell := normalizeGridPoint(ctx, t, normalizer, "valid WGS 84 boundary point", point)
+		assertWGS84Center(t, "boundary point produced a non-WGS 84 centre", cell.Center)
 	}
+}
+
+// projectedGridPoint converts an ETRS89 / UTM 29N coordinate to WGS 84.
+func projectedGridPoint(ctx context.Context, t *testing.T, pool *pgxpool.Pool, easting, northing float64) forecast.Point {
+	t.Helper()
+	var latitude, longitude float64
+	if err := pool.QueryRow(ctx, `
+		SELECT ST_Y(point), ST_X(point)
+		FROM (SELECT ST_Transform(ST_SetSRID(ST_MakePoint($1, $2), 25829), 4326) AS point) p
+	`, easting, northing).Scan(&latitude, &longitude); err != nil {
+		t.Fatalf("make WGS 84 fixture point: %v", err)
+	}
+	return forecast.Point{Latitude: latitude, Longitude: longitude}
+}
+
+func normalizeGridPoint(ctx context.Context, t *testing.T, normalizer *forecastpostgres.PointGridNormalizer, name string, point forecast.Point) forecast.PointGridCell {
+	t.Helper()
+	cell, err := normalizer.Normalize(ctx, point)
+	if err != nil {
+		t.Fatalf("normalize %s: %v", name, err)
+	}
+	return cell
+}
+
+func assertWGS84Center(t *testing.T, failure string, center forecast.Point) {
+	t.Helper()
+	if !(center.Latitude >= -90 && center.Latitude <= 90) || !(center.Longitude >= -180 && center.Longitude <= 180) {
+		t.Fatalf("%s: %+v", failure, center)
+	}
+}
+
+// projectedDistanceMetres measures from and to in ETRS89 / UTM 29N.
+func projectedDistanceMetres(ctx context.Context, t *testing.T, pool *pgxpool.Pool, from, to forecast.Point) float64 {
+	t.Helper()
+	var distance float64
+	if err := pool.QueryRow(ctx, `
+		SELECT ST_Distance(
+			ST_Transform(ST_SetSRID(ST_MakePoint($1, $2), 4326), 25829),
+			ST_Transform(ST_SetSRID(ST_MakePoint($3, $4), 4326), 25829)
+		)
+	`, from.Longitude, from.Latitude, to.Longitude, to.Latitude).Scan(&distance); err != nil {
+		t.Fatalf("measure normalized displacement: %v", err)
+	}
+	return distance
 }
