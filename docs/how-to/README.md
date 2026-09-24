@@ -1,9 +1,10 @@
 # Guías prácticas
 
-Unha guía práctica resolve unha tarefa concreta para quen xa coñece o sistema:
-supón o contexto e vai directa aos pasos.
+Estas guías resolven tarefas concretas para quen xa coñece o sistema. Parte da
+[documentación](../README.md) se precisas escoller outro percorrido.
 
-Aínda non hai guías publicadas. Mentres tanto, [como contribuír](../contributing.md)
-recolle os procedementos de integración e de operación da predición.
+## Contorno e diagnóstico
 
-Volver á [documentación](../README.md).
+- [Preparar e reiniciar o contorno local](local-environment.md).
+- [Executar as probas](run-tests.md).
+- [Resolver problemas frecuentes](troubleshooting.md).

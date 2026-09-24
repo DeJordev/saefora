@@ -1,0 +1,43 @@
+# Preparar e reiniciar o contorno local
+
+Executa estas ordes desde a raíz do repositorio. Precisas as versións de Go e
+Node indicadas en `go.mod` e `.node-version`, npm, Make e Docker Compose. En
+macOS podes iniciar Colima antes de usar Docker:
+
+```sh
+colima start
+docker info
+```
+
+A imaxe PostGIS do proxecto é `linux/amd64`; en Apple Silicon Docker emúlaa.
+Non cambies a plataforma da imaxe para facer desaparecer o aviso de
+arquitectura. Prepara as dependencias e a base local:
+
+```sh
+make bootstrap
+make dev-db
+make migrate
+go run ./cmd/admin forecast status
+```
+
+`make bootstrap` non inicia servizos. `make dev-db` usa a base de desenvolvemento
+do ficheiro [`deploy/dev/compose.yaml`](../../deploy/dev/compose.yaml). O
+comando `status` debe poder ler a base aínda que non exista ningunha
+sincronización.
+
+## Volver a un volume baleiro
+
+Isto **elimina os datos da base local de desenvolvemento**. Comproba antes que
+non hai nada que queiras conservar e que estás a usar o proxecto Compose deste
+repositorio:
+
+```sh
+docker compose -f deploy/dev/compose.yaml ps
+docker compose -f deploy/dev/compose.yaml down -v
+make dev-db
+make migrate
+```
+
+Non uses `down -v` sobre un contorno compartido. Para unha base xa creada á
+que só lle faltan migracións, executa unicamente `make migrate`. Consulta a
+[configuración](../reference/environment.md) se precisas outro `DATABASE_URL`.
