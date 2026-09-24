@@ -15,29 +15,6 @@ SELECT id, model, grid, model_run, observed_at
 FROM forecast_runs
 WHERE id = sqlc.arg(id);
 
--- name: AdvanceObservedForecastRun :one
--- Inserts the pointer row on first observation, or advances it only when
--- the candidate run is strictly newer than the currently observed one.
--- Returns the pointer's current run id (which may be unchanged from before
--- the call) and whether this call advanced it. The WHERE guard makes an
--- unsuccessful advance update no row, so the outer SELECT falls back to
--- reading the pointer's unaffected value (same "always return exactly one row" shape as
--- PromoteForecastSyncPass, avoiding a "no rows in result set" error).
-WITH upserted AS (
-	INSERT INTO forecast_observed_runs (model, grid, current_run_id)
-	VALUES ($1, $2, $3)
-	ON CONFLICT (model, grid) DO UPDATE
-		SET current_run_id = EXCLUDED.current_run_id, updated_at = now()
-		WHERE (SELECT model_run FROM forecast_runs WHERE id = EXCLUDED.current_run_id)
-			> (SELECT model_run FROM forecast_runs WHERE id = forecast_observed_runs.current_run_id)
-	RETURNING current_run_id
-)
-SELECT COALESCE(
-	(SELECT current_run_id FROM upserted),
-	(SELECT o.current_run_id FROM forecast_observed_runs o WHERE o.model = $1 AND o.grid = $2)
-)::bigint AS current_run_id,
-EXISTS (SELECT 1 FROM upserted) AS advanced;
-
 -- name: GetObservedForecastRun :one
 SELECT current_run_id FROM forecast_observed_runs WHERE model = $1 AND grid = $2;
 
