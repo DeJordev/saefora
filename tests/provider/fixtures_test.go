@@ -131,12 +131,12 @@ func sampleValue(field string) object {
 
 func sampleUnits(field string) object {
 	units := map[string]string{
-		"temperature": "degC", "precipitation_amount": "lm2", "relative_humidity": "perc",
+		"temperature": "degc", "precipitation_amount": "lm2", "relative_humidity": "perc",
 		"cloud_area_fraction": "perc", "air_pressure_at_sea_level": "hpa", "snow_level": "m",
 	}
 	switch field {
 	case "wind":
-		return object{"moduleUnits": "kmh_deg", "directionUnits": "kmh_deg"}
+		return object{"moduleUnits": "kmh", "directionUnits": "deg"}
 	case "sky_state":
 		return object{}
 	default:

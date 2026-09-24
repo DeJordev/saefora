@@ -16,7 +16,7 @@
                 "name": "temperature",
                 "model": "WRF",
                 "grid": "1km",
-                "units": "degC",
+                "units": "degc",
                 "geometry": { "type": "Point", "coordinates": [-8.501, 43.201] },
                 "values": [
                   { "timeInstant": "2026-09-20T00:00:00+00:00", "modelRun": "2026-09-20T00:00:00+00:00", "value": 15 }
@@ -36,8 +36,8 @@
                 "name": "wind",
                 "model": "WRF",
                 "grid": "1km",
-                "moduleUnits": "kmh_deg",
-                "directionUnits": "kmh_deg",
+                "moduleUnits": "kmh",
+                "directionUnits": "deg",
                 "geometry": { "type": "Point", "coordinates": [-8.502, 43.202] },
                 "values": [
                   { "timeInstant": "2026-09-20T00:00:00+00:00", "modelRun": "2026-09-20T00:00:00+00:00", "moduleValue": 36, "directionValue": 180, "iconURL": "https://example.invalid/icon/wind1.png" }
@@ -104,7 +104,7 @@
                 "name": "temperature",
                 "model": "WRF",
                 "grid": "1km",
-                "units": "degC",
+                "units": "degc",
                 "geometry": { "type": "Point", "coordinates": [-8.501, 43.201] },
                 "values": [
                   { "timeInstant": "2026-09-21T00:00:00+00:00", "modelRun": "2026-09-20T00:00:00+00:00", "value": 16 }
@@ -130,7 +130,7 @@
                 "name": "temperature",
                 "model": "WRF",
                 "grid": "1km",
-                "units": "degC",
+                "units": "degc",
                 "geometry": { "type": "Point", "coordinates": [-8.5, 43.2] },
                 "values": [
                   { "timeInstant": "2026-09-20T00:00:00+00:00", "modelRun": "2026-09-20T00:00:00+00:00", "value": 99 }
