@@ -3,7 +3,8 @@
 Unha explicación axuda a entender como funciona o sistema e por que se
 deseñou así: contexto, alternativas descartadas e consecuencias.
 
-Aínda non hai explicacións publicadas. Mentres tanto, o [README](../../README.md)
-resume os principios e a base técnica do proxecto.
+- [Arquitectura](architecture.md): procesos, capacidades e portos.
+- [Vida e dispoñibilidade](readiness.md): criterio de saúde e versión do esquema.
+- [Límite público](public-boundary.md): que se publica e por que se comproba.
 
 Volver á [documentación](../README.md).
