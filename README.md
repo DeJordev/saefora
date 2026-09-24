@@ -48,6 +48,11 @@ fixados, sen iniciar servizos. Consulta [como contribuír](docs/contributing.md)
 para o procedemento de integración desde un volume baleiro e a descrición de
 toda a superficie de comandos.
 
+## Documentación
+
+A [documentación técnica](docs/README.md) reúne titoriais, guías prácticas,
+referencia e explicacións sobre o funcionamento actual do sistema.
+
 ## Base técnica
 
 - Backend en Go sobre a biblioteca estándar `net/http`.

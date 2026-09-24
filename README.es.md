@@ -48,6 +48,12 @@ prueba fijados, sin iniciar servicios. Consulta [cómo contribuir](docs/contribu
 para el procedimiento de integración desde un volumen vacío y la descripción
 de toda la superficie de comandos.
 
+## Documentación
+
+La [documentación técnica](docs/README.md) reúne tutoriales, guías prácticas,
+referencia y explicaciones sobre el funcionamiento actual del sistema. Por
+ahora solo está disponible en gallego.
+
 ## Base técnica
 
 - Backend en Go sobre la biblioteca estándar `net/http`.

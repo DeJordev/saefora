@@ -277,3 +277,5 @@ erDiagram
         bytea compressed_response
     }
 ```
+
+Volver á [referencia](README.md).

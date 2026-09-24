@@ -1,0 +1,37 @@
+# Área: predición
+
+A área de predición descarga a predición WRF de 1 km de MeteoSIX para os
+obxectivos de predición activos, normalízaa en variables canónicas e
+consérvaa nun arquivo lonxitudinal. Tamén responde consultas puntuais efémeras
+para calquera coordenada, sen gardar a coordenada consultada. Hoxe só se opera
+desde a liña de comandos.
+
+## Documentos
+
+| Tipo | Documento |
+|---|---|
+| Guía | [Operacións de predición](../contributing.md#operacións-de-predición) |
+| Referencia | [Esquema: obxectivos de predición](../reference/schema.md#obxectivos-de-predición) |
+| Referencia | [Esquema: arquivo de predicións](../reference/schema.md#arquivo-de-predicións) |
+| Referencia | [Esquema: execucións e operacións](../reference/schema.md#execucións-e-operacións) |
+| Referencia | [Esquema: caché de consultas puntuais](../reference/schema.md#caché-de-consultas-puntuais) |
+
+## Código
+
+- [`cmd/worker`](../../cmd/worker) e [`cmd/admin`](../../cmd/admin): comandos
+  de predición.
+- [`internal/forecast`](../../internal/forecast): tipos de dominio e portos
+  compartidos. Cada caso de uso é un subpaquete directo:
+  [`targets`](../../internal/forecast/targets),
+  [`ingestion`](../../internal/forecast/ingestion),
+  [`sync`](../../internal/forecast/sync),
+  [`reads`](../../internal/forecast/reads),
+  [`pointquery`](../../internal/forecast/pointquery),
+  [`operations`](../../internal/forecast/operations) e
+  [`prune`](../../internal/forecast/prune).
+- Adaptadores: [`meteosix`](../../internal/forecast/meteosix) e
+  [`postgres`](../../internal/forecast/postgres). Composición dos comandos:
+  [`adminapp`](../../internal/forecast/adminapp) e
+  [`workerapp`](../../internal/forecast/workerapp).
+
+Volver á [documentación](../README.md).
