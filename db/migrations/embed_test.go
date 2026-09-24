@@ -1,6 +1,8 @@
 package migrations
 
 import (
+	"errors"
+	"io/fs"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -91,6 +93,41 @@ func TestExpectedVersionRejectsInvalidMigrationSets(t *testing.T) {
 			}
 			if !strings.Contains(err.Error(), test.want) {
 				t.Fatalf("expected error containing %q, got %q", test.want, err)
+			}
+		})
+	}
+}
+
+// unreadableFS fails ReadDir, or only ReadFile when listing is set.
+type unreadableFS struct{ listing fstest.MapFS }
+
+func (f unreadableFS) Open(name string) (fs.File, error) {
+	if f.listing == nil || name != "." {
+		return nil, errors.New("unreadable")
+	}
+	return f.listing.Open(name)
+}
+
+func (f unreadableFS) ReadDir(name string) ([]fs.DirEntry, error) {
+	if f.listing == nil {
+		return nil, errors.New("unreadable")
+	}
+	return f.listing.ReadDir(name)
+}
+
+func TestExpectedVersionReportsUnreadableMigrations(t *testing.T) {
+	listed := fstest.MapFS{"00001_platform.sql": &fstest.MapFile{Data: []byte("-- +goose Up\n-- +goose Down\n")}}
+	cases := map[string]struct {
+		files fs.FS
+		want  string
+	}{
+		"directory": {unreadableFS{}, "read embedded migrations"},
+		"file":      {unreadableFS{listing: listed}, `read embedded migration "00001_platform.sql"`},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			if _, err := expectedVersion(tc.files); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("expected error containing %q, got %v", tc.want, err)
 			}
 		})
 	}
