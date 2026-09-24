@@ -20,11 +20,6 @@ import (
 	forecastpostgres "github.com/DeJordev/saefora/internal/forecast/postgres"
 )
 
-const (
-	pointNumericEndpoint = "https://servizos.meteogalicia.gal/apiv5/getNumericForecastInfo"
-	pointSolarEndpoint   = "https://servizos.meteogalicia.gal/apiv5/getSolarInfo"
-)
-
 // errInvalidDatabaseURL reports operator configuration that pgxpool cannot
 // parse. It names the variable, never its content, and exits like a missing
 // variable.

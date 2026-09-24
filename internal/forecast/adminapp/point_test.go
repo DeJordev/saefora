@@ -12,6 +12,7 @@ import (
 
 	"github.com/DeJordev/saefora/internal/forecast"
 	"github.com/DeJordev/saefora/internal/forecast/config"
+	"github.com/DeJordev/saefora/internal/forecast/meteosix"
 	"github.com/DeJordev/saefora/internal/forecast/pointquery"
 )
 
@@ -197,7 +198,7 @@ func TestForecastPointMalformedDatabaseURLIsUsageError(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	status := runPoint(context.Background(), []string{"--latitude", "42", "--longitude", "-8"}, &stdout, &stderr,
 		func(ctx context.Context) (pointQueryer, func(), error) {
-			return connectPostgresPoint(ctx, pointNumericEndpoint, pointSolarEndpoint, &http.Client{Timeout: time.Second})
+			return connectPostgresPoint(ctx, meteosix.OfficialNumericEndpoint, meteosix.OfficialSolarEndpoint, &http.Client{Timeout: time.Second})
 		})
 	if status != exitUsage || stdout.Len() != 0 || strings.Contains(stderr.String(), "secret-password") ||
 		strings.Contains(stderr.String(), "fc29-test-key") || !strings.Contains(stderr.String(), "DATABASE_URL") {

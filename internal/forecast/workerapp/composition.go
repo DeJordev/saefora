@@ -18,11 +18,6 @@ import (
 	forecastsync "github.com/DeJordev/saefora/internal/forecast/sync"
 )
 
-const (
-	numericEndpoint = "https://servizos.meteogalicia.gal/apiv5/getNumericForecastInfo"
-	solarEndpoint   = "https://servizos.meteogalicia.gal/apiv5/getSolarInfo"
-)
-
 // ProviderEndpoints supplies the two validated MeteoSIX operations to command
 // composition. Production uses the official endpoints; fixture-backed process
 // tests inject loopback endpoints without changing CLI or environment config.

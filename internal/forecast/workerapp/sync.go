@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/DeJordev/saefora/internal/forecast/config"
+	"github.com/DeJordev/saefora/internal/forecast/meteosix"
 	"github.com/DeJordev/saefora/internal/forecast/operations"
 	forecastsync "github.com/DeJordev/saefora/internal/forecast/sync"
 )
@@ -22,7 +23,7 @@ type executeSync func(context.Context, config.Provider) (forecastsync.SyncPassRe
 // database resource is opened.
 func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	return RunWithProvider(ctx, args, stdout, stderr,
-		ProviderEndpoints{Numeric: numericEndpoint, Solar: solarEndpoint},
+		ProviderEndpoints{Numeric: meteosix.OfficialNumericEndpoint, Solar: meteosix.OfficialSolarEndpoint},
 		&http.Client{Timeout: 30 * time.Second})
 }
 

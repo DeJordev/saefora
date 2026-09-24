@@ -20,6 +20,16 @@ const (
 	numericPath      = "/apiv5/getNumericForecastInfo"
 	solarPath        = "/apiv5/getSolarInfo"
 	maximumBatchSize = 20
+	officialHost     = "https://servizos.meteogalicia.gal"
+)
+
+// Official MeteoSIX v5 endpoints. Every command and the live smoke use these
+// values, so a verified provider assumption always applies to production.
+const (
+	// OfficialNumericEndpoint is the production numeric forecast operation.
+	OfficialNumericEndpoint = officialHost + numericPath
+	// OfficialSolarEndpoint is the production solar information operation.
+	OfficialSolarEndpoint = officialHost + solarPath
 )
 
 // Client fetches raw MeteoSIX response batches for every operation this

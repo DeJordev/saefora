@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/DeJordev/saefora/internal/forecast"
+	"github.com/DeJordev/saefora/internal/forecast/meteosix"
 	"github.com/DeJordev/saefora/internal/forecast/targets"
 )
 
@@ -48,7 +49,7 @@ type connectors struct {
 func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	return dispatchContext(ctx, args, stdout, stderr, connectors{targets: connectPostgresRegistry, status: connectPostgresStatus,
 		point: func(ctx context.Context) (pointQueryer, func(), error) {
-			return connectPostgresPoint(ctx, pointNumericEndpoint, pointSolarEndpoint, &http.Client{Timeout: 30 * time.Second})
+			return connectPostgresPoint(ctx, meteosix.OfficialNumericEndpoint, meteosix.OfficialSolarEndpoint, &http.Client{Timeout: 30 * time.Second})
 		}})
 }
 
