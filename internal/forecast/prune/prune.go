@@ -70,6 +70,17 @@ func ValidateSummary(summary Summary) error {
 	if summary.RawResponses < 0 || summary.PointGenerations < 0 {
 		return fmt.Errorf("invalid forecast prune summary: counts must not be negative")
 	}
+	if err := validateOutcomeCategory(summary); err != nil {
+		return err
+	}
+	if summary.Outcome != OutcomeComplete && (summary.RawResponses != 0 || summary.PointGenerations != 0) {
+		return fmt.Errorf("invalid forecast prune summary: unsuccessful outcome must have zero counts")
+	}
+	return nil
+}
+
+// validateOutcomeCategory checks the failure category each outcome allows.
+func validateOutcomeCategory(summary Summary) error {
 	switch summary.Outcome {
 	case OutcomeComplete:
 		if summary.FailureCategory != "" {
@@ -85,9 +96,6 @@ func ValidateSummary(summary Summary) error {
 		}
 	default:
 		return fmt.Errorf("invalid forecast prune summary: unknown outcome")
-	}
-	if summary.Outcome != OutcomeComplete && (summary.RawResponses != 0 || summary.PointGenerations != 0) {
-		return fmt.Errorf("invalid forecast prune summary: unsuccessful outcome must have zero counts")
 	}
 	return nil
 }
