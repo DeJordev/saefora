@@ -29,7 +29,7 @@ Para executar só unha parte da suite, pasa un patrón de `go test -run` en `RUN
 
 ### Operacións de predición
 
-A predición WRF de 1 km de MeteoSIX só se opera desde a liña de comandos. Non hai API pública nin interface web de predición, nin catálogo real de puntos precargado, nin programador nin despregamento: `sync` e `prune` só se executan cando alguén os invoca.
+A predición WRF de 1 km de MeteoSIX só se opera desde a liña de comandos. Non hai API pública nin interface web de predición, nin catálogo real de obxectivos de predición precargado, nin programador nin despregamento: `sync` e `prune` só se executan cando alguén os invoca.
 
 A aplicación non carga ficheiros `.env`; exporta as variables na shell. `.env.example` documenta os seus nomes.
 
@@ -42,12 +42,12 @@ Usa a túa propia clave de MeteoSIX e non a gardes en ningún ficheiro rastrexad
 
 Worker:
 
-- `go run ./cmd/worker forecast sync` fai unha pasada monitorizada sobre os puntos activos. A execución resultante pode ser parcial e só se promove despois de intentar todos os puntos activos.
-- `go run ./cmd/worker forecast prune` elimina as respostas orixinais monitorizadas con máis de 90 días e as xeracións obsoletas da caché de puntos. O histórico normalizado, os días solares e os resumos operativos permanentes consérvanse.
+- `go run ./cmd/worker forecast sync` fai unha pasada monitorizada sobre os obxectivos de predición activos. A execución resultante pode ser parcial e só se promove despois de intentar todos os obxectivos activos.
+- `go run ./cmd/worker forecast prune` elimina as respostas orixinais monitorizadas con máis de 90 días e as xeracións obsoletas da caché de consultas puntuais. O histórico normalizado, os días solares e os resumos operativos permanentes consérvanse.
 
 Administración:
 
-- `go run ./cmd/admin forecast target register --source-capability <s> --source-reference <s> --latitude <f> --longitude <f>` rexistra un punto de xeito idempotente. Se unha referencia activa cambia de coordenada, créase unha revisión.
+- `go run ./cmd/admin forecast target register --source-capability <s> --source-reference <s> --latitude <f> --longitude <f>` rexistra un obxectivo de predición de xeito idempotente. Se unha referencia activa cambia de coordenada, créase unha revisión.
 - `go run ./cmd/admin forecast target list [--state active|all]` lista as referencias; por defecto, só as activas.
 - `go run ./cmd/admin forecast target deactivate --source-capability <s> --source-reference <s>` pecha a asociación actual. `reactivate`, cos mesmos parámetros, reábrea na última coordenada rexistrada; para cambiar de coordenada usa `register`.
 - `go run ./cmd/admin forecast point --latitude <f> --longitude <f>` mostra a predición actual para a cela normalizada de 500 m. A caché invalídase cando se observa unha execución máis nova, non por caducidade. A coordenada exacta consultada non se garda nin se rexistra nos logs.
@@ -107,7 +107,7 @@ Para ejecutar solo una parte de la suite, pasa un patrón de `go test -run` en `
 
 ### Operaciones de predicción
 
-La predicción WRF de 1 km de MeteoSIX solo se opera desde la línea de comandos. No hay API pública ni interfaz web de predicción, ni catálogo real de puntos precargado, ni programador ni despliegue: `sync` y `prune` solo se ejecutan cuando alguien los invoca.
+La predicción WRF de 1 km de MeteoSIX solo se opera desde la línea de comandos. No hay API pública ni interfaz web de predicción, ni catálogo real de objetivos de pronóstico precargado, ni programador ni despliegue: `sync` y `prune` solo se ejecutan cuando alguien los invoca.
 
 La aplicación no carga archivos `.env`; exporta las variables en la shell. `.env.example` documenta sus nombres.
 
@@ -120,12 +120,12 @@ Usa tu propia clave de MeteoSIX y no la guardes en ningún archivo rastreado.
 
 Worker:
 
-- `go run ./cmd/worker forecast sync` hace una pasada monitorizada sobre los puntos activos. La ejecución resultante puede ser parcial y solo se promueve después de intentar todos los puntos activos.
-- `go run ./cmd/worker forecast prune` elimina las respuestas originales monitorizadas con más de 90 días y las generaciones obsoletas de la caché de puntos. El histórico normalizado, los días solares y los resúmenes operativos permanentes se conservan.
+- `go run ./cmd/worker forecast sync` hace una pasada monitorizada sobre los objetivos de pronóstico activos. La ejecución resultante puede ser parcial y solo se promueve después de intentar todos los objetivos activos.
+- `go run ./cmd/worker forecast prune` elimina las respuestas originales monitorizadas con más de 90 días y las generaciones obsoletas de la caché de consultas puntuales. El histórico normalizado, los días solares y los resúmenes operativos permanentes se conservan.
 
 Administración:
 
-- `go run ./cmd/admin forecast target register --source-capability <s> --source-reference <s> --latitude <f> --longitude <f>` registra un punto de forma idempotente. Si una referencia activa cambia de coordenada, se crea una revisión.
+- `go run ./cmd/admin forecast target register --source-capability <s> --source-reference <s> --latitude <f> --longitude <f>` registra un objetivo de pronóstico de forma idempotente. Si una referencia activa cambia de coordenada, se crea una revisión.
 - `go run ./cmd/admin forecast target list [--state active|all]` lista las referencias; por defecto, solo las activas.
 - `go run ./cmd/admin forecast target deactivate --source-capability <s> --source-reference <s>` cierra la asociación actual. `reactivate`, con los mismos parámetros, la reabre en la última coordenada registrada; para cambiar de coordenada usa `register`.
 - `go run ./cmd/admin forecast point --latitude <f> --longitude <f>` muestra la predicción actual para la celda normalizada de 500 m. La caché se invalida cuando se observa una ejecución más nueva, no por caducidad. La coordenada exacta consultada no se guarda ni se registra en los logs.

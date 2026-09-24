@@ -10,9 +10,9 @@ explicables e comparacións con observacións históricas.
 
 Esta base aínda non ofrece predicións nin recomendacións utilizables para as
 persoas usuarias. Xa descarga, normaliza e arquiva a predición WRF de 1 km de
-MeteoSIX, pero só desde a liña de comandos e para desenvolvemento: non
-hai API pública nin interface web de predición, catálogo real de puntos,
-programador nin despregamento. Consulta as
+MeteoSIX, pero só desde a liña de comandos e para desenvolvemento: non hai
+API pública nin interface web de predición, catálogo real de obxectivos de
+predición, programador nin despregamento. Consulta as
 [operacións de predición](docs/contributing.md#operacións-de-predición).
 
 Tampouco inclúe rutas ou estacións, valoración de condicións, contas,
