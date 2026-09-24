@@ -39,20 +39,41 @@ func TestQueryMissObservesRunFetchesFullSolarCoverageAndFillsCell(t *testing.T) 
 	if err != nil {
 		t.Fatalf("query point: %v", err)
 	}
-	if numeric.point != center || solar.point != center || solar.start != (forecast.CivilDate{Year: 2026, Month: 9, Day: 22}) || solar.end != (forecast.CivilDate{Year: 2026, Month: 9, Day: 24}) {
-		t.Fatalf("provider requests did not use normalized centre and full UTC horizon: numeric=%+v solar=%+v [%+v,%+v]", numeric.point, solar.point, solar.start, solar.end)
-	}
-	if observer.model != "WRF" || observer.grid != "1km" || !observer.modelRun.Equal(modelRun) {
-		t.Fatalf("observed wrong point run: %+v", observer)
-	}
-	if len(cache.filled) != 1 || cache.filled[0].RunID != 7 || cache.filled[0].Cell != cell || len(cache.filled[0].RawResponses) != 1 || !cache.filled[0].RawResponses[0].RetrievedAt.Equal(retrievedAt) || string(cache.filled[0].RawResponses[0].Response) != string(raw) {
-		t.Fatalf("cache fill omitted its run, normalized cell, or raw-response metadata: %+v", cache.filled)
-	}
+	assertProviderRequests(t, numeric, solar, center, forecast.CivilDate{Year: 2026, Month: 9, Day: 22}, forecast.CivilDate{Year: 2026, Month: 9, Day: 24})
+	assertObservedRun(t, observer, modelRun)
+	assertFilledCell(t, cache.filled, 7, cell, retrievedAt, raw)
 	if result.Summary.Outcome != OutcomeCacheFilled || !result.Summary.ObservedRunAdvanced || !result.Summary.GapRecorded || len(result.Values) != 2 || len(result.SolarDays) != 1 {
 		t.Fatalf("unexpected point-query result: %+v", result)
 	}
 	if result.Center != center || result.Values[0].RequestedPoint != center || result.Values[0].EffectivePoint == input {
 		t.Fatalf("result lost normalized point provenance: %+v", result)
+	}
+}
+
+// assertProviderRequests checks both providers were asked for center, and
+// solar for exactly [start, end].
+func assertProviderRequests(t *testing.T, numeric *numericFake, solar *solarFake, center forecast.Point, start, end forecast.CivilDate) {
+	t.Helper()
+	if numeric.point != center || solar.point != center || solar.start != start || solar.end != end {
+		t.Fatalf("provider requests did not use normalized centre and full UTC horizon: numeric=%+v solar=%+v [%+v,%+v]", numeric.point, solar.point, solar.start, solar.end)
+	}
+}
+
+// assertObservedRun checks the WRF 1 km run at modelRun was observed.
+func assertObservedRun(t *testing.T, observer *observerFake, modelRun time.Time) {
+	t.Helper()
+	if observer.model != "WRF" || observer.grid != "1km" || !observer.modelRun.Equal(modelRun) {
+		t.Fatalf("observed wrong point run: %+v", observer)
+	}
+}
+
+// assertFilledCell checks exactly one generation was filled for run and cell
+// with the single raw response retrieved at retrievedAt.
+func assertFilledCell(t *testing.T, filled []forecast.PointGeneration, run forecast.RunID, cell forecast.PointGridCell, retrievedAt time.Time, raw []byte) {
+	t.Helper()
+	if len(filled) != 1 || filled[0].RunID != run || filled[0].Cell != cell || len(filled[0].RawResponses) != 1 ||
+		!filled[0].RawResponses[0].RetrievedAt.Equal(retrievedAt) || string(filled[0].RawResponses[0].Response) != string(raw) {
+		t.Fatalf("cache fill omitted its run, normalized cell, or raw-response metadata: %+v", filled)
 	}
 }
 

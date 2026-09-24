@@ -121,13 +121,20 @@ func TestQueryReturnsCurrentCacheHitWithoutCallingProviders(t *testing.T) {
 	if err != nil {
 		t.Fatalf("query point: %v", err)
 	}
-	if result.Model != "WRF" || result.Grid != "1km" || !result.ModelRun.Equal(modelRun) || result.Center != center {
-		t.Fatalf("unexpected point result identity: %+v", result)
-	}
+	assertResultIdentity(t, result, modelRun, center)
 	if len(result.Values) != 1 || result.Values[0] != value || result.Summary.Outcome != OutcomeCacheHit {
 		t.Fatalf("unexpected cache-hit result: %+v", result)
 	}
 	if cache.getCalls != 1 || numeric.calls != 0 || solar.calls != 0 || observer.calls != 0 {
 		t.Fatalf("cache hit did external work: get=%d numeric=%d solar=%d observe=%d", cache.getCalls, numeric.calls, solar.calls, observer.calls)
+	}
+}
+
+// assertResultIdentity checks result names the WRF 1 km run at modelRun and
+// the normalized cell centre.
+func assertResultIdentity(t *testing.T, result Result, modelRun time.Time, center forecast.Point) {
+	t.Helper()
+	if result.Model != "WRF" || result.Grid != "1km" || !result.ModelRun.Equal(modelRun) || result.Center != center {
+		t.Fatalf("unexpected point result identity: %+v", result)
 	}
 }
