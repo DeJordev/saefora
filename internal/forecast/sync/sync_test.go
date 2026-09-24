@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -366,20 +367,8 @@ func TestSyncCoordinatorPromotesAfterFullSuccess(t *testing.T) {
 	if err != nil {
 		t.Fatalf("run: %v", err)
 	}
-	if !runs.begun || runs.beginModel != "WRF" || runs.beginGrid != "1km" || !runs.beginModelRun.Equal(modelRun) {
-		t.Fatalf("pass not begun with expected identity: %+v", runs)
-	}
-	if len(runs.beginRevisions) != 2 || runs.beginRevisions[0] != 1 || runs.beginRevisions[1] != 2 {
-		t.Fatalf("unexpected snapshot: %+v", runs.beginRevisions)
-	}
-	if len(runs.attempts) != 2 {
-		t.Fatalf("expected two recorded attempts, got %+v", runs.attempts)
-	}
-	for _, attempt := range runs.attempts {
-		if !attempt.succeeded {
-			t.Fatalf("expected every attempt to succeed: %+v", runs.attempts)
-		}
-	}
+	assertBegunPass(t, runs, modelRun, []TargetRevisionID{1, 2})
+	assertRecordedAttempts(t, runs.attempts, true, true)
 	if !result.Promoted {
 		t.Fatalf("expected Promoted true, got %+v", result)
 	}
@@ -388,6 +377,32 @@ func TestSyncCoordinatorPromotesAfterFullSuccess(t *testing.T) {
 	}
 	if len(result.Attempts) != 2 || result.Succeeded() != 2 || result.Failed() != 0 {
 		t.Fatalf("unexpected attempts in result: %+v", result)
+	}
+}
+
+// assertBegunPass checks the pass was begun for the WRF 1 km run at
+// modelRun over exactly the revisions in want, in order.
+func assertBegunPass(t *testing.T, runs *fakePassCoordinatorStore, modelRun time.Time, want []TargetRevisionID) {
+	t.Helper()
+	if !runs.begun || runs.beginModel != "WRF" || runs.beginGrid != "1km" || !runs.beginModelRun.Equal(modelRun) {
+		t.Fatalf("pass not begun with expected identity: %+v", runs)
+	}
+	if !slices.Equal(runs.beginRevisions, want) {
+		t.Fatalf("unexpected snapshot: %+v", runs.beginRevisions)
+	}
+}
+
+// assertRecordedAttempts checks one recorded attempt per entry in succeeded,
+// in order, with that outcome.
+func assertRecordedAttempts(t *testing.T, attempts []recordedAttempt, succeeded ...bool) {
+	t.Helper()
+	if len(attempts) != len(succeeded) {
+		t.Fatalf("expected %d recorded attempts, got %+v", len(succeeded), attempts)
+	}
+	for i, attempt := range attempts {
+		if attempt.succeeded != succeeded[i] {
+			t.Fatalf("unexpected attempt outcomes: %+v", attempts)
+		}
 	}
 }
 
@@ -479,11 +494,19 @@ func TestSyncCoordinatorRecordsOperationalOutcomeOnLocalizedFailure(t *testing.T
 	if !result.Promoted || result.Succeeded() != 1 || result.Failed() != 1 {
 		t.Fatalf("unexpected result: %+v", result)
 	}
+	assertPartialJobWithProviderFailure(t, operations, 2)
+}
+
+// assertPartialJobWithProviderFailure checks the job was attached to a run,
+// recorded exactly one provider failure for revision, and finished once as a
+// partial job with one success and one failure.
+func assertPartialJobWithProviderFailure(t *testing.T, operations *fakeOperationalStore, revision TargetRevisionID) {
+	t.Helper()
 	if operations.attachedRun == 0 {
 		t.Fatalf("expected the job to be attached to the confirmed run")
 	}
-	if len(operations.failures) != 1 || operations.failures[0].revision != 2 || operations.failures[0].category != FailureProvider {
-		t.Fatalf("expected exactly one recorded provider failure for revision 2, got %+v", operations.failures)
+	if len(operations.failures) != 1 || operations.failures[0].revision != revision || operations.failures[0].category != FailureProvider {
+		t.Fatalf("expected exactly one recorded provider failure for revision %d, got %+v", revision, operations.failures)
 	}
 	if operations.finishCalls != 1 {
 		t.Fatalf("expected exactly one finish call, got %d", operations.finishCalls)
