@@ -72,24 +72,26 @@ func dispatchContext(ctx context.Context, args []string, stdout, stderr io.Write
 		printForecastHelp(stderr)
 		return exitUsage
 	}
+	return dispatchTarget(ctx, args[1:], stdout, stderr, connect.targets)
+}
 
-	targetArgs := args[1:]
-	if len(targetArgs) == 0 || targetArgs[0] == "--help" {
+func dispatchTarget(ctx context.Context, args []string, stdout, stderr io.Writer, connect connectFunc) int {
+	if len(args) == 0 || args[0] == "--help" {
 		printTargetHelp(stdout)
 		return exitSuccess
 	}
 
-	switch targetArgs[0] {
+	switch args[0] {
 	case "register":
-		return runTargetRegister(ctx, targetArgs[1:], stdout, stderr, connect.targets)
+		return runTargetRegister(ctx, args[1:], stdout, stderr, connect)
 	case "list":
-		return runTargetList(ctx, targetArgs[1:], stdout, stderr, connect.targets)
+		return runTargetList(ctx, args[1:], stdout, stderr, connect)
 	case "deactivate":
-		return runTargetDeactivate(ctx, targetArgs[1:], stdout, stderr, connect.targets)
+		return runTargetDeactivate(ctx, args[1:], stdout, stderr, connect)
 	case "reactivate":
-		return runTargetReactivate(ctx, targetArgs[1:], stdout, stderr, connect.targets)
+		return runTargetReactivate(ctx, args[1:], stdout, stderr, connect)
 	default:
-		fmt.Fprintf(stderr, "error: unsupported forecast target command %q\n", targetArgs[0])
+		fmt.Fprintf(stderr, "error: unsupported forecast target command %q\n", args[0])
 		printTargetHelp(stderr)
 		return exitUsage
 	}

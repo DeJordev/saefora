@@ -85,13 +85,7 @@ func runPoint(ctx context.Context, args []string, stdout, stderr io.Writer, conn
 
 	query, closeQuery, err := connect(ctx)
 	if err != nil {
-		var missing config.MissingVariableError
-		if errors.As(err, &missing) || errors.Is(err, errInvalidDatabaseURL) {
-			fmt.Fprintf(stderr, "error: %v\n", err)
-			return exitUsage
-		}
-		fmt.Fprintln(stderr, "error: configure forecast provider and database")
-		return exitFailure
+		return reportPointConnectError(stderr, err)
 	}
 	defer closeQuery()
 
@@ -102,15 +96,33 @@ func runPoint(ctx context.Context, args []string, stdout, stderr io.Writer, conn
 	}
 	logPointOutcome(stderr, result.Summary, time.Since(started), err)
 	if err != nil {
-		if errors.Is(err, forecast.ErrInvalidPoint) {
-			fmt.Fprintln(stderr, "error: forecast point cannot be normalized")
-			return exitUsage
-		}
-		fmt.Fprintln(stderr, "error: forecast point query failed")
-		return exitFailure
+		return reportPointQueryError(stderr, err)
 	}
 	writePointResult(stdout, result)
 	return exitSuccess
+}
+
+// reportPointConnectError names a missing variable or malformed database
+// URL as a usage error and reports any other setup failure generically.
+func reportPointConnectError(stderr io.Writer, err error) int {
+	var missing config.MissingVariableError
+	if errors.As(err, &missing) || errors.Is(err, errInvalidDatabaseURL) {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return exitUsage
+	}
+	fmt.Fprintln(stderr, "error: configure forecast provider and database")
+	return exitFailure
+}
+
+// reportPointQueryError reports an unprojectable point as a usage error and
+// any other query failure without its cause.
+func reportPointQueryError(stderr io.Writer, err error) int {
+	if errors.Is(err, forecast.ErrInvalidPoint) {
+		fmt.Fprintln(stderr, "error: forecast point cannot be normalized")
+		return exitUsage
+	}
+	fmt.Fprintln(stderr, "error: forecast point query failed")
+	return exitFailure
 }
 
 func parsePointFlags(fs *flag.FlagSet, args []string, stdout, stderr io.Writer) (int, bool) {
@@ -129,6 +141,24 @@ func parsePointFlags(fs *flag.FlagSet, args []string, stdout, stderr io.Writer) 
 		return exitUsage, true
 	}
 	return exitSuccess, false
+}
+
+// valueHorizon renders the earliest..latest valid instant of values, or "-"
+// when there are none.
+func valueHorizon(values []forecast.NumericValue) string {
+	if len(values) == 0 {
+		return "-"
+	}
+	first, last := values[0].ValidInstant, values[0].ValidInstant
+	for _, value := range values[1:] {
+		if value.ValidInstant.Before(first) {
+			first = value.ValidInstant
+		}
+		if value.ValidInstant.After(last) {
+			last = value.ValidInstant
+		}
+	}
+	return formatInstant(first) + ".." + formatInstant(last)
 }
 
 func logPointOutcome(w io.Writer, summary pointquery.Summary, duration time.Duration, err error) {
@@ -160,19 +190,7 @@ func pointFailureCategory(err error) string {
 }
 
 func writePointResult(w io.Writer, result pointquery.Result) {
-	horizon := "-"
-	if len(result.Values) > 0 {
-		first, last := result.Values[0].ValidInstant, result.Values[0].ValidInstant
-		for _, value := range result.Values[1:] {
-			if value.ValidInstant.Before(first) {
-				first = value.ValidInstant
-			}
-			if value.ValidInstant.After(last) {
-				last = value.ValidInstant
-			}
-		}
-		horizon = formatInstant(first) + ".." + formatInstant(last)
-	}
+	horizon := valueHorizon(result.Values)
 	run := "-"
 	if !result.ModelRun.IsZero() {
 		run = formatInstant(result.ModelRun)
