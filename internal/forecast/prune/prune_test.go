@@ -87,6 +87,49 @@ func TestPruneSummaryValidationRejectsUnsafeTerminalStates(t *testing.T) {
 	}
 }
 
+// TestPruneSummaryValidationChecksEveryField rejects each unsafe field with
+// its own reason and accepts every safe terminal state.
+func TestPruneSummaryValidationChecksEveryField(t *testing.T) {
+	started := time.Date(2026, 9, 23, 0, 0, 0, 0, time.UTC)
+	finished := started.Add(time.Second)
+	cases := []struct {
+		name    string
+		summary Summary
+		want    string
+	}{
+		{"zero start", Summary{FinishedAt: finished, Outcome: OutcomeComplete}, "finish must not precede start"},
+		{"zero finish", Summary{StartedAt: started, Outcome: OutcomeComplete}, "finish must not precede start"},
+		{"finish before start", Summary{StartedAt: finished, FinishedAt: started, Outcome: OutcomeComplete}, "finish must not precede start"},
+		{"negative raw responses", Summary{StartedAt: started, FinishedAt: finished, Outcome: OutcomeComplete, RawResponses: -1}, "counts must not be negative"},
+		{"negative point generations", Summary{StartedAt: started, FinishedAt: finished, Outcome: OutcomeComplete, PointGenerations: -1}, "counts must not be negative"},
+		{"complete with category", Summary{StartedAt: started, FinishedAt: finished, Outcome: OutcomeComplete, FailureCategory: FailureUnknown}, "complete outcome must not have a failure category"},
+		{"failed without category", Summary{StartedAt: started, FinishedAt: finished, Outcome: OutcomeFailed}, "failed outcome requires a safe failure category"},
+		{"failed as canceled", Summary{StartedAt: started, FinishedAt: finished, Outcome: OutcomeFailed, FailureCategory: FailureCanceled}, "failed outcome requires a safe failure category"},
+		{"canceled without category", Summary{StartedAt: started, FinishedAt: finished, Outcome: OutcomeCanceled}, "canceled outcome requires canceled category"},
+		{"unknown outcome", Summary{StartedAt: started, FinishedAt: finished, Outcome: "secret"}, "unknown outcome"},
+		{"failed with raw responses", Summary{StartedAt: started, FinishedAt: finished, Outcome: OutcomeFailed, FailureCategory: FailureUnknown, RawResponses: 1}, "unsuccessful outcome must have zero counts"},
+		{"canceled with point generations", Summary{StartedAt: started, FinishedAt: finished, Outcome: OutcomeCanceled, FailureCategory: FailureCanceled, PointGenerations: 1}, "unsuccessful outcome must have zero counts"},
+		{"complete", Summary{StartedAt: started, FinishedAt: finished, Outcome: OutcomeComplete, RawResponses: 3, PointGenerations: 2}, ""},
+		{"failed persistence", Summary{StartedAt: started, FinishedAt: finished, Outcome: OutcomeFailed, FailureCategory: FailurePersistence}, ""},
+		{"failed unknown", Summary{StartedAt: started, FinishedAt: finished, Outcome: OutcomeFailed, FailureCategory: FailureUnknown}, ""},
+		{"canceled", Summary{StartedAt: started, FinishedAt: started, Outcome: OutcomeCanceled, FailureCategory: FailureCanceled}, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := ValidateSummary(tc.summary)
+			if tc.want == "" {
+				if err != nil {
+					t.Fatalf("expected a safe summary, got %v", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("expected error containing %q, got %v", tc.want, err)
+			}
+		})
+	}
+}
+
 func TestPruneRecordsCompleteJobWhenCanceledAfterCommit(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
