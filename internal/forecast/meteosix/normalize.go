@@ -4,35 +4,44 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/DeJordev/saefora/internal/forecast"
 )
 
 const sourceContractVersion = "meteosix_v5"
 
-// scalarMapping is the fixed canonical variable, unit and expected provider
-// unit literal for one MeteoSIX source field that is not wind or sky_state.
+// scalarMapping is the fixed canonical variable, unit and accepted provider
+// unit labels for one MeteoSIX source field that is not wind or sky_state.
 type scalarMapping struct {
-	variable     forecast.CanonicalVariable
-	unit         forecast.Unit
-	providerUnit string
+	variable      forecast.CanonicalVariable
+	unit          forecast.Unit
+	providerUnits []string
 }
 
 var scalarMappings = map[string]scalarMapping{
-	"temperature":               {forecast.VariableAirTemperature, forecast.UnitDegreesCelsius, "degC"},
-	"precipitation_amount":      {forecast.VariableHourlyPrecipitation, forecast.UnitMillimetres, "lm2"},
-	"relative_humidity":         {forecast.VariableRelativeHumidity, forecast.UnitPercent, "perc"},
-	"cloud_area_fraction":       {forecast.VariableCloudCover, forecast.UnitPercent, "perc"},
-	"air_pressure_at_sea_level": {forecast.VariableSeaLevelPressure, forecast.UnitHectopascals, "hpa"},
-	"snow_level":                {forecast.VariableSnowLevel, forecast.UnitMetres, "m"},
+	// The live service serves "degc"; the manual's variable table says "degC".
+	"temperature":               {forecast.VariableAirTemperature, forecast.UnitDegreesCelsius, []string{"degc", "degC"}},
+	"precipitation_amount":      {forecast.VariableHourlyPrecipitation, forecast.UnitMillimetres, []string{"lm2"}},
+	"relative_humidity":         {forecast.VariableRelativeHumidity, forecast.UnitPercent, []string{"perc"}},
+	"cloud_area_fraction":       {forecast.VariableCloudCover, forecast.UnitPercent, []string{"perc"}},
+	"air_pressure_at_sea_level": {forecast.VariableSeaLevelPressure, forecast.UnitHectopascals, []string{"hpa"}},
+	"snow_level":                {forecast.VariableSnowLevel, forecast.UnitMetres, []string{"m"}},
 }
+
+// Accepted wind unit labels. The live service serves "kmh" and "deg"; the
+// manual's variable table labels both fields "kmh_deg". The module is
+// converted from km/h either way.
+var (
+	windModuleUnits    = []string{"kmh", "kmh_deg"}
+	windDirectionUnits = []string{"deg", "kmh_deg"}
+)
 
 const (
 	windSourceField     = "wind"
 	skyStateSourceField = "sky_state"
 
 	windToMetresPerSecond = 3.6
-	windProviderUnit      = "kmh_deg"
 
 	wrfModel   = "WRF"
 	wrf1KmGrid = "1km"
@@ -191,7 +200,7 @@ func normalizeVariable(
 
 	switch variable.Name {
 	case windSourceField:
-		if mismatched(variable.ModuleUnits, windProviderUnit) || mismatched(variable.DirectionUnits, windProviderUnit) {
+		if unaccepted(variable.ModuleUnits, windModuleUnits) || unaccepted(variable.DirectionUnits, windDirectionUnits) {
 			return nil, nil, rejectedVariable(variable.Name, requestedPoint, detailInvalidUnit), nil
 		}
 		values, absences := normalizeWindValues(variable.Values, requestedPoint, effectivePoint)
@@ -204,7 +213,7 @@ func normalizeVariable(
 		if !ok {
 			return nil, nil, nil, fmt.Errorf("meteosix: normalize numeric: unrecognized source field %q", variable.Name)
 		}
-		if mismatched(variable.Units, mapping.providerUnit) {
+		if unaccepted(variable.Units, mapping.providerUnits) {
 			return nil, nil, rejectedVariable(variable.Name, requestedPoint, detailInvalidUnit), nil
 		}
 		values, absences := normalizeScalarValues(variable.Name, mapping, variable.Values, requestedPoint, effectivePoint)
@@ -233,6 +242,12 @@ func decodeEffectivePoint(geometry *numericGeometry) (point forecast.Point, ok b
 // mismatched reports whether value is present and differs from want.
 func mismatched(value *string, want string) bool {
 	return value != nil && *value != want
+}
+
+// unaccepted reports whether value is present and not one of the accepted
+// labels. Comparison is exact, so a case variant outside the set is rejected.
+func unaccepted(value *string, accepted []string) bool {
+	return value != nil && !slices.Contains(accepted, *value)
 }
 
 // rejectedVariable builds the single normalization_rejected absence that
