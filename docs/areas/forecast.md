@@ -15,6 +15,7 @@ desde a liña de comandos.
 | Referencia | [Esquema: arquivo de predicións](../reference/schema.md#arquivo-de-predicións) |
 | Referencia | [Esquema: execucións e operacións](../reference/schema.md#execucións-e-operacións) |
 | Referencia | [Esquema: caché de consultas puntuais](../reference/schema.md#caché-de-consultas-puntuais) |
+| Explicación | [Modelo](../explanation/forecast-model.md), [sincronización](../explanation/sync-and-promotion.md), [referencias](../explanation/target-lifecycle.md), [caché puntual](../explanation/point-cache-and-privacy.md), [retención](../explanation/retention.md), [normalización](../explanation/meteosix-normalization.md), [traballos](../explanation/operation-jobs.md) |
 
 ## Código
 

@@ -6,5 +6,12 @@ deseñou así: contexto, alternativas descartadas e consecuencias.
 - [Arquitectura](architecture.md): procesos, capacidades e portos.
 - [Vida e dispoñibilidade](readiness.md): criterio de saúde e versión do esquema.
 - [Límite público](public-boundary.md): que se publica e por que se comproba.
+- [Modelo de predición](forecast-model.md): obxectivos, execucións e arquivo.
+- [Sincronización e promoción](sync-and-promotion.md): pasada monitorizada.
+- [Referencias de obxectivos](target-lifecycle.md): activación e revisións.
+- [Caché puntual](point-cache-and-privacy.md): xeracións e privacidade.
+- [Retención](retention.md): datos que elimina `prune`.
+- [Normalización](meteosix-normalization.md): datos de MeteoSIX.
+- [Traballos operativos](operation-jobs.md): estados e resultados.
 
 Volver á [documentación](../README.md).
