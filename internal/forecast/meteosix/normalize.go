@@ -143,30 +143,44 @@ func NormalizeNumeric(batch NumericBatch, points []Point) ([]forecast.NumericVal
 
 	for i, point := range points {
 		requestedPoint := forecast.Point{Longitude: point.Longitude, Latitude: point.Latitude}
-		feature := collection.Features[i]
-
-		if feature.Exception != nil {
-			absences = append(absences, forecast.NumericAbsence{
-				Cause:          forecast.CauseTargetError,
-				RequestedPoint: requestedPoint,
-				Detail:         feature.Exception.Code,
-			})
-			continue
+		featureValues, featureSkyConditions, featureAbsences, err := normalizeFeature(collection.Features[i], requestedPoint)
+		if err != nil {
+			return nil, nil, nil, err
 		}
-
-		for _, day := range feature.Properties.Days {
-			for _, variable := range day.Variables {
-				variableValues, variableSkyConditions, variableAbsences, err := normalizeVariable(variable, requestedPoint)
-				if err != nil {
-					return nil, nil, nil, err
-				}
-				values = append(values, variableValues...)
-				skyConditions = append(skyConditions, variableSkyConditions...)
-				absences = append(absences, variableAbsences...)
-			}
-		}
+		values = append(values, featureValues...)
+		skyConditions = append(skyConditions, featureSkyConditions...)
+		absences = append(absences, featureAbsences...)
 	}
 
+	return values, skyConditions, absences, nil
+}
+
+// normalizeFeature normalizes every day's variables for one requested
+// point, or records the whole point as a target error when the provider
+// returned an exception for it.
+func normalizeFeature(feature numericFeature, requestedPoint forecast.Point) ([]forecast.NumericValue, []forecast.SkyCondition, []forecast.NumericAbsence, error) {
+	if feature.Exception != nil {
+		return nil, nil, []forecast.NumericAbsence{{
+			Cause:          forecast.CauseTargetError,
+			RequestedPoint: requestedPoint,
+			Detail:         feature.Exception.Code,
+		}}, nil
+	}
+
+	var values []forecast.NumericValue
+	var skyConditions []forecast.SkyCondition
+	var absences []forecast.NumericAbsence
+	for _, day := range feature.Properties.Days {
+		for _, variable := range day.Variables {
+			variableValues, variableSkyConditions, variableAbsences, err := normalizeVariable(variable, requestedPoint)
+			if err != nil {
+				return nil, nil, nil, err
+			}
+			values = append(values, variableValues...)
+			skyConditions = append(skyConditions, variableSkyConditions...)
+			absences = append(absences, variableAbsences...)
+		}
+	}
 	return values, skyConditions, absences, nil
 }
 
@@ -200,25 +214,39 @@ func normalizeVariable(
 
 	switch variable.Name {
 	case windSourceField:
-		if unaccepted(variable.ModuleUnits, windModuleUnits) || unaccepted(variable.DirectionUnits, windDirectionUnits) {
-			return nil, nil, rejectedVariable(variable.Name, requestedPoint, detailInvalidUnit), nil
-		}
-		values, absences := normalizeWindValues(variable.Values, requestedPoint, effectivePoint)
+		values, absences := normalizeWindVariable(variable, requestedPoint, effectivePoint)
 		return values, nil, absences, nil
 	case skyStateSourceField:
 		skyConditions, absences := normalizeSkyStateValues(variable.Values, requestedPoint, effectivePoint)
 		return nil, skyConditions, absences, nil
 	default:
-		mapping, ok := scalarMappings[variable.Name]
-		if !ok {
-			return nil, nil, nil, fmt.Errorf("meteosix: normalize numeric: unrecognized source field %q", variable.Name)
-		}
-		if unaccepted(variable.Units, mapping.providerUnits) {
-			return nil, nil, rejectedVariable(variable.Name, requestedPoint, detailInvalidUnit), nil
-		}
-		values, absences := normalizeScalarValues(variable.Name, mapping, variable.Values, requestedPoint, effectivePoint)
-		return values, nil, absences, nil
+		values, absences, err := normalizeScalarVariable(variable, requestedPoint, effectivePoint)
+		return values, nil, absences, err
 	}
+}
+
+// normalizeWindVariable rejects the whole variable when either wind unit is
+// not the served one, and otherwise normalizes its values.
+func normalizeWindVariable(variable numericVariable, requestedPoint, effectivePoint forecast.Point) ([]forecast.NumericValue, []forecast.NumericAbsence) {
+	if unaccepted(variable.ModuleUnits, windModuleUnits) || unaccepted(variable.DirectionUnits, windDirectionUnits) {
+		return nil, rejectedVariable(variable.Name, requestedPoint, detailInvalidUnit)
+	}
+	return normalizeWindValues(variable.Values, requestedPoint, effectivePoint)
+}
+
+// normalizeScalarVariable maps one of the approved scalar source fields,
+// rejecting the whole variable when its unit is not an accepted one. error
+// reports a source field outside the approved variables.
+func normalizeScalarVariable(variable numericVariable, requestedPoint, effectivePoint forecast.Point) ([]forecast.NumericValue, []forecast.NumericAbsence, error) {
+	mapping, ok := scalarMappings[variable.Name]
+	if !ok {
+		return nil, nil, fmt.Errorf("meteosix: normalize numeric: unrecognized source field %q", variable.Name)
+	}
+	if unaccepted(variable.Units, mapping.providerUnits) {
+		return nil, rejectedVariable(variable.Name, requestedPoint, detailInvalidUnit), nil
+	}
+	values, absences := normalizeScalarValues(variable.Name, mapping, variable.Values, requestedPoint, effectivePoint)
+	return values, absences, nil
 }
 
 // decodeEffectivePoint decodes a variable's geometry.coordinates into a

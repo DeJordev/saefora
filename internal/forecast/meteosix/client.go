@@ -124,18 +124,25 @@ func (c *Client) FetchNumeric(ctx context.Context, request NumericRequest) ([]Nu
 // syntactically loopback test servers.
 func validatedEndpoint(raw, expectedPathSuffix string) (*url.URL, bool) {
 	parsed, err := url.Parse(raw)
-	if err != nil || !parsed.IsAbs() || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" || !strings.HasSuffix(parsed.Path, expectedPathSuffix) {
+	if err != nil || !isBareEndpoint(parsed, expectedPathSuffix) || !allowedEndpointScheme(parsed) {
 		return nil, false
 	}
-
-	if !strings.EqualFold(parsed.Scheme, "https") && !strings.EqualFold(parsed.Scheme, "http") {
-		return nil, false
-	}
-	if strings.EqualFold(parsed.Scheme, "http") && !isLoopbackHost(parsed.Hostname()) {
-		return nil, false
-	}
-
 	return parsed, true
+}
+
+// isBareEndpoint reports whether parsed is an absolute URL with a host and a
+// path ending in expectedPathSuffix, and no user info, query or fragment.
+func isBareEndpoint(parsed *url.URL, expectedPathSuffix string) bool {
+	return parsed.IsAbs() && parsed.Host != "" && parsed.User == nil && parsed.RawQuery == "" &&
+		!parsed.ForceQuery && parsed.Fragment == "" && strings.HasSuffix(parsed.Path, expectedPathSuffix)
+}
+
+// allowedEndpointScheme accepts HTTPS, and HTTP only for a loopback host.
+func allowedEndpointScheme(parsed *url.URL) bool {
+	if strings.EqualFold(parsed.Scheme, "https") {
+		return true
+	}
+	return strings.EqualFold(parsed.Scheme, "http") && isLoopbackHost(parsed.Hostname())
 }
 
 func isLoopbackHost(hostname string) bool {

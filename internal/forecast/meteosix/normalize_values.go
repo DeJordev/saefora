@@ -52,6 +52,41 @@ func decodeFiniteFloat(raw json.RawMessage) (value *float64, detail string) {
 	return value, ""
 }
 
+// valueInstants parses raw's valid instant and model run. When the valid
+// instant is rejected, the instant is absent, or its model run is rejected,
+// it returns instead the absence to record for raw.
+func valueInstants(raw numericValue, sourceField string, requestedPoint forecast.Point, absent bool) (validInstant, modelRun time.Time, absence *forecast.NumericAbsence) {
+	validInstant, rejected := parseRFC3339(raw.TimeInstant, sourceField, requestedPoint, time.Time{})
+	if rejected != nil {
+		return time.Time{}, time.Time{}, rejected
+	}
+	if absent {
+		sourceAbsent := sourceAbsentInstant(sourceField, requestedPoint, validInstant)
+		return time.Time{}, time.Time{}, &sourceAbsent
+	}
+	modelRun, rejected = parseRFC3339(*raw.ModelRun, sourceField, requestedPoint, validInstant)
+	if rejected != nil {
+		return time.Time{}, time.Time{}, rejected
+	}
+	return validInstant, modelRun, nil
+}
+
+// wrfValue builds one WRF 1 km value; sourceField becomes its provenance.
+func wrfValue(sourceField string, modelRun, validInstant time.Time, variable forecast.CanonicalVariable, unit forecast.Unit, value float64, requestedPoint, effectivePoint forecast.Point) forecast.NumericValue {
+	return forecast.NumericValue{
+		Model:          wrfModel,
+		Grid:           wrf1KmGrid,
+		ModelRun:       modelRun,
+		ValidInstant:   validInstant,
+		Variable:       variable,
+		Unit:           unit,
+		Value:          value,
+		RequestedPoint: requestedPoint,
+		EffectivePoint: effectivePoint,
+		Provenance:     newProvenance(sourceField),
+	}
+}
+
 func normalizeScalarValues(
 	sourceField string,
 	mapping scalarMapping,
@@ -62,20 +97,9 @@ func normalizeScalarValues(
 	var absences []forecast.NumericAbsence
 
 	for _, raw := range rawValues {
-		validInstant, rejected := parseRFC3339(raw.TimeInstant, sourceField, requestedPoint, time.Time{})
-		if rejected != nil {
-			absences = append(absences, *rejected)
-			continue
-		}
-
-		if absentInstant(raw) {
-			absences = append(absences, sourceAbsentInstant(sourceField, requestedPoint, validInstant))
-			continue
-		}
-
-		modelRun, rejected := parseRFC3339(*raw.ModelRun, sourceField, requestedPoint, validInstant)
-		if rejected != nil {
-			absences = append(absences, *rejected)
+		validInstant, modelRun, absence := valueInstants(raw, sourceField, requestedPoint, absentInstant(raw))
+		if absence != nil {
+			absences = append(absences, *absence)
 			continue
 		}
 
@@ -89,18 +113,7 @@ func normalizeScalarValues(
 			continue
 		}
 
-		results = append(results, forecast.NumericValue{
-			Model:          wrfModel,
-			Grid:           wrf1KmGrid,
-			ModelRun:       modelRun,
-			ValidInstant:   validInstant,
-			Variable:       mapping.variable,
-			Unit:           mapping.unit,
-			Value:          *value,
-			RequestedPoint: requestedPoint,
-			EffectivePoint: effectivePoint,
-			Provenance:     newProvenance(sourceField),
-		})
+		results = append(results, wrfValue(sourceField, modelRun, validInstant, mapping.variable, mapping.unit, *value, requestedPoint, effectivePoint))
 	}
 	return results, absences
 }
@@ -113,20 +126,10 @@ func normalizeWindValues(
 	var absences []forecast.NumericAbsence
 
 	for _, raw := range rawValues {
-		validInstant, rejected := parseRFC3339(raw.TimeInstant, windSourceField, requestedPoint, time.Time{})
-		if rejected != nil {
-			absences = append(absences, *rejected)
-			continue
-		}
-
-		if absentInstant(raw) || isJSONNull(raw.ModuleValue) || isJSONNull(raw.DirectionValue) {
-			absences = append(absences, sourceAbsentInstant(windSourceField, requestedPoint, validInstant))
-			continue
-		}
-
-		modelRun, rejected := parseRFC3339(*raw.ModelRun, windSourceField, requestedPoint, validInstant)
-		if rejected != nil {
-			absences = append(absences, *rejected)
+		absent := absentInstant(raw) || isJSONNull(raw.ModuleValue) || isJSONNull(raw.DirectionValue)
+		validInstant, modelRun, absence := valueInstants(raw, windSourceField, requestedPoint, absent)
+		if absence != nil {
+			absences = append(absences, *absence)
 			continue
 		}
 
@@ -143,32 +146,9 @@ func normalizeWindValues(
 		// Both were already proven non-null above, so decodeFiniteFloat
 		// cannot have returned a nil value alongside an empty detail here.
 
-		provenance := newProvenance(windSourceField)
 		results = append(results,
-			forecast.NumericValue{
-				Model:          wrfModel,
-				Grid:           wrf1KmGrid,
-				ModelRun:       modelRun,
-				ValidInstant:   validInstant,
-				Variable:       forecast.VariableWindSpeed,
-				Unit:           forecast.UnitMetresPerSecond,
-				Value:          *moduleValue / windToMetresPerSecond,
-				RequestedPoint: requestedPoint,
-				EffectivePoint: effectivePoint,
-				Provenance:     provenance,
-			},
-			forecast.NumericValue{
-				Model:          wrfModel,
-				Grid:           wrf1KmGrid,
-				ModelRun:       modelRun,
-				ValidInstant:   validInstant,
-				Variable:       forecast.VariableWindDirection,
-				Unit:           forecast.UnitDegrees,
-				Value:          *directionValue,
-				RequestedPoint: requestedPoint,
-				EffectivePoint: effectivePoint,
-				Provenance:     provenance,
-			},
+			wrfValue(windSourceField, modelRun, validInstant, forecast.VariableWindSpeed, forecast.UnitMetresPerSecond, *moduleValue/windToMetresPerSecond, requestedPoint, effectivePoint),
+			wrfValue(windSourceField, modelRun, validInstant, forecast.VariableWindDirection, forecast.UnitDegrees, *directionValue, requestedPoint, effectivePoint),
 		)
 	}
 	return results, absences
@@ -182,20 +162,9 @@ func normalizeSkyStateValues(
 	var absences []forecast.NumericAbsence
 
 	for _, raw := range rawValues {
-		validInstant, rejected := parseRFC3339(raw.TimeInstant, skyStateSourceField, requestedPoint, time.Time{})
-		if rejected != nil {
-			absences = append(absences, *rejected)
-			continue
-		}
-
-		if absentInstant(raw) {
-			absences = append(absences, sourceAbsentInstant(skyStateSourceField, requestedPoint, validInstant))
-			continue
-		}
-
-		modelRun, rejected := parseRFC3339(*raw.ModelRun, skyStateSourceField, requestedPoint, validInstant)
-		if rejected != nil {
-			absences = append(absences, *rejected)
+		validInstant, modelRun, absence := valueInstants(raw, skyStateSourceField, requestedPoint, absentInstant(raw))
+		if absence != nil {
+			absences = append(absences, *absence)
 			continue
 		}
 
