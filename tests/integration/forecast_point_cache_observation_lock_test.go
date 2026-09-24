@@ -11,6 +11,7 @@ import (
 
 	"github.com/DeJordev/saefora/internal/forecast"
 	forecastpostgres "github.com/DeJordev/saefora/internal/forecast/postgres"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -49,20 +50,11 @@ func TestForecastPointCacheFillDuringCurrentRunReobservationDoesNotDeadlock(t *t
 			defer cleanupPointCacheRun(t, pool, model)
 			grid := "1km"
 			modelRun := time.Date(2026, 9, 23, 6, 0, 0, 0, time.UTC)
-			runID, advanced, err := observeRun(ctx, pool, model, grid, modelRun)
-			if err != nil || !advanced {
-				t.Fatalf("observe current run: advanced=%v err=%v", advanced, err)
-			}
+			runID := observeNewRun(ctx, t, pool, "observe current run", model, grid, modelRun)
 
 			// A shared pointer lock parks the observer after its run upsert.
-			blocker, err := pool.Begin(ctx)
-			if err != nil {
-				t.Fatalf("begin pointer blocker: %v", err)
-			}
+			blocker := shareLockObservedPointer(ctx, t, pool, model, grid)
 			defer blocker.Rollback(ctx)
-			if _, err := blocker.Exec(ctx, `SELECT 1 FROM forecast_observed_runs WHERE model = $1 AND grid = $2 FOR SHARE`, model, grid); err != nil {
-				t.Fatalf("lock observed pointer: %v", err)
-			}
 
 			observerConn := acquireConn(t, pool)
 			observed := make(chan error, 1)
@@ -81,17 +73,40 @@ func TestForecastPointCacheFillDuringCurrentRunReobservationDoesNotDeadlock(t *t
 			if err := blocker.Commit(ctx); err != nil {
 				t.Fatalf("release observed pointer: %v", err)
 			}
-			if !fillDone {
-				fillErr = awaitResult(t, "point fill", filled)
-			}
-			if fillErr != nil {
-				t.Fatalf("fill concurrent with current-run re-observation: %v", fillErr)
-			}
-			if err := awaitResult(t, "observation", observed); err != nil {
-				t.Fatalf("re-observe current run concurrent with fill: %v", err)
-			}
+			assertFillAndReobservationFinish(t, fillErr, fillDone, filled, observed)
 			assertPointGenerationCounts(t, pool, runID, cell, 1, 1, 1, 1, 1, 2)
 		})
+	}
+}
+
+// shareLockObservedPointer opens a transaction holding a shared lock on
+// model's observed pointer for grid; the caller ends it.
+func shareLockObservedPointer(ctx context.Context, t *testing.T, pool *pgxpool.Pool, model, grid string) pgx.Tx {
+	t.Helper()
+	blocker, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin pointer blocker: %v", err)
+	}
+	if _, err := blocker.Exec(ctx, `SELECT 1 FROM forecast_observed_runs WHERE model = $1 AND grid = $2 FOR SHARE`, model, grid); err != nil {
+		_ = blocker.Rollback(ctx)
+		t.Fatalf("lock observed pointer: %v", err)
+	}
+	return blocker
+}
+
+// assertFillAndReobservationFinish requires the fill, unless it already
+// finished with fillErr, and the re-observation both to finish without
+// error.
+func assertFillAndReobservationFinish(t *testing.T, fillErr error, fillDone bool, filled, observed <-chan error) {
+	t.Helper()
+	if !fillDone {
+		fillErr = awaitResult(t, "point fill", filled)
+	}
+	if fillErr != nil {
+		t.Fatalf("fill concurrent with current-run re-observation: %v", fillErr)
+	}
+	if err := awaitResult(t, "observation", observed); err != nil {
+		t.Fatalf("re-observe current run concurrent with fill: %v", err)
 	}
 }
 

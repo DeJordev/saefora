@@ -159,10 +159,7 @@ func TestForecastPointCacheConcurrentSameKeyFillsOneGeneration(t *testing.T) {
 	model := "point-cache-concurrent-" + t.Name()
 	defer cleanupPointCacheRun(t, pool, model)
 	modelRun := time.Date(2026, 9, 23, 8, 0, 0, 0, time.UTC)
-	runID, advanced, err := observeRun(ctx, pool, model, "1km", modelRun)
-	if err != nil || !advanced {
-		t.Fatalf("observe cache run: advanced=%v, err=%v", advanced, err)
-	}
+	runID := observeNewRun(ctx, t, pool, "observe cache run", model, "1km", modelRun)
 	cell := forecast.PointGridCell{
 		EastingIndex: 789, NorthingIndex: 987,
 		Center: forecast.Point{Longitude: -8.4, Latitude: 42.6},
@@ -178,18 +175,7 @@ func TestForecastPointCacheConcurrentSameKeyFillsOneGeneration(t *testing.T) {
 		}},
 	}
 
-	const fillers = 8
-	results := make([]forecast.PointGeneration, fillers)
-	errs := make([]error, fillers)
-	var wait sync.WaitGroup
-	wait.Add(fillers)
-	for i := range fillers {
-		go func(index int) {
-			defer wait.Done()
-			results[index], errs[index] = forecastpostgres.NewPointCacheStore(pool).Fill(ctx, generation)
-		}(i)
-	}
-	wait.Wait()
+	results, errs := fillPointGenerationConcurrently(ctx, forecastpostgres.NewPointCacheStore(pool), generation, 8)
 	for i, err := range errs {
 		if err != nil {
 			t.Fatalf("filler %d: %v", i, err)
@@ -198,6 +184,30 @@ func TestForecastPointCacheConcurrentSameKeyFillsOneGeneration(t *testing.T) {
 			t.Errorf("filler %d received different generation: %#v", i, results[i])
 		}
 	}
+	assertOneCoherentGeneration(ctx, t, pool, runID, cell)
+}
+
+// fillPointGenerationConcurrently releases fillers concurrent fills of
+// generation and returns each one's result and error by index.
+func fillPointGenerationConcurrently(ctx context.Context, store *forecastpostgres.PointCacheStore, generation forecast.PointGeneration, fillers int) ([]forecast.PointGeneration, []error) {
+	results := make([]forecast.PointGeneration, fillers)
+	errs := make([]error, fillers)
+	var wait sync.WaitGroup
+	wait.Add(fillers)
+	for i := range fillers {
+		go func(index int) {
+			defer wait.Done()
+			results[index], errs[index] = store.Fill(ctx, generation)
+		}(i)
+	}
+	wait.Wait()
+	return results, errs
+}
+
+// assertOneCoherentGeneration requires exactly one generation header, with
+// exactly one value, for runID and cell.
+func assertOneCoherentGeneration(ctx context.Context, t *testing.T, pool *pgxpool.Pool, runID forecast.RunID, cell forecast.PointGridCell) {
+	t.Helper()
 	var headers, values int
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM forecast_point_generations WHERE run_id = $1 AND easting_index = $2 AND northing_index = $3`, runID, cell.EastingIndex, cell.NorthingIndex).Scan(&headers); err != nil {
 		t.Fatalf("count point generation headers: %v", err)
