@@ -54,11 +54,7 @@ func TestForecastReadExactPreservesProvenanceAbsencesAndSolar(t *testing.T) {
 
 	assertSeriesIdentity(t, series, revision, f.model, readRunNew, reads.CoverageAttempted)
 	assertValues(t, series.Values, shifted, onPoint)
-	if len(series.SkyConditions) != 1 || series.SkyConditions[0].Code != sky.Code ||
-		series.SkyConditions[0].EffectivePoint != sky.EffectivePoint || series.SkyConditions[0].RequestedPoint != sky.RequestedPoint ||
-		series.SkyConditions[0].Provenance != sky.Provenance || !series.SkyConditions[0].ValidInstant.Equal(midnight) {
-		t.Fatalf("sky conditions = %+v, want %+v", series.SkyConditions, sky)
-	}
+	assertSingleSkyCondition(t, series.SkyConditions, sky)
 	assertAbsences(t, series.Absences, wholePoint, missing, unprocessed, rejected)
 	assertSolarDays(t, series.SolarDays, sunday)
 	if len(series.SolarAbsences) != 2 || series.SolarAbsences[0] != solarWholePoint || series.SolarAbsences[1] != solarMissing {
@@ -123,5 +119,16 @@ func assertExactError(t *testing.T, f *readFixture, run time.Time, revision fore
 	t.Helper()
 	if _, err := f.reader.ReadExact(context.Background(), f.model, readGrid, run, revision); !errors.Is(err, want) {
 		t.Fatalf("read exact %s rev %d error = %v, want %v", run, revision, err, want)
+	}
+}
+
+// assertSingleSkyCondition requires got to hold only want, compared field
+// by field with its valid instant as an instant.
+func assertSingleSkyCondition(t *testing.T, got []forecast.SkyCondition, want forecast.SkyCondition) {
+	t.Helper()
+	if len(got) != 1 || got[0].Code != want.Code ||
+		got[0].EffectivePoint != want.EffectivePoint || got[0].RequestedPoint != want.RequestedPoint ||
+		got[0].Provenance != want.Provenance || !got[0].ValidInstant.Equal(want.ValidInstant) {
+		t.Fatalf("sky conditions = %+v, want %+v", got, want)
 	}
 }

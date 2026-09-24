@@ -139,6 +139,25 @@ func TestForecastReadCurrentRejectsInvalidInputBeforeDatabaseIO(t *testing.T) {
 	}
 }
 
+// readCurrentUnmixed reads the current snapshot of revisions reads times
+// and fails on a read error or on a snapshot that mixes runs.
+func readCurrentUnmixed(ctx context.Context, f *readFixture, reads int, revisions ...forecast.TargetRevisionID) error {
+	for range reads {
+		snapshot, err := f.reader.ReadCurrent(ctx, f.model, readGrid, revisions)
+		if err != nil {
+			return err
+		}
+		for _, series := range snapshot.Series {
+			for _, value := range series.Values {
+				if !series.ModelRun.Equal(snapshot.ModelRun) || !value.ModelRun.Equal(snapshot.ModelRun) {
+					return errors.New("snapshot mixes runs")
+				}
+			}
+		}
+	}
+	return nil
+}
+
 func TestForecastReadCurrentNeverMixesRunsDuringPromotion(t *testing.T) {
 	f := newReadFixture(t, 42.361)
 	first, second := f.revision(), f.revision()
@@ -156,20 +175,8 @@ func TestForecastReadCurrentNeverMixesRunsDuringPromotion(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			for range 25 {
-				snapshot, err := f.reader.ReadCurrent(ctx, f.model, readGrid, []forecast.TargetRevisionID{first, second})
-				if err != nil {
-					errs <- err
-					return
-				}
-				for _, series := range snapshot.Series {
-					for _, value := range series.Values {
-						if !series.ModelRun.Equal(snapshot.ModelRun) || !value.ModelRun.Equal(snapshot.ModelRun) {
-							errs <- errors.New("snapshot mixes runs")
-							return
-						}
-					}
-				}
+			if err := readCurrentUnmixed(ctx, f, 25, first, second); err != nil {
+				errs <- err
 			}
 		}()
 	}

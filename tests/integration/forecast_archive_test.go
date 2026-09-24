@@ -129,7 +129,12 @@ func TestForecastArchiveRoundTripsNumericValue(t *testing.T) {
 	if len(rows) != 1 {
 		t.Fatalf("expected exactly 1 row, got %d", len(rows))
 	}
-	got := rows[0]
+	assertArchivedNumericValue(t, rows[0], want)
+}
+
+// assertArchivedNumericValue requires row to hold every field of want.
+func assertArchivedNumericValue(t *testing.T, got generated.ForecastValue, want forecast.NumericValue) {
+	t.Helper()
 	if got.Model != want.Model || got.Grid != want.Grid {
 		t.Fatalf("expected model/grid %s/%s, got %s/%s", want.Model, want.Grid, got.Model, got.Grid)
 	}
