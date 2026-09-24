@@ -27,6 +27,42 @@ make test-integration
 
 Para executar só unha parte da suite, pasa un patrón de `go test -run` en `RUN`, por exemplo `make test-integration RUN='TestForecastRead(Current|Exact)'`. O target segue achegando `DATABASE_URL` e as opcións fixas da suite.
 
+### Operacións de predición
+
+A predición WRF de 1 km de MeteoSIX só se opera desde a liña de comandos. Non hai API pública nin interface web de predición, nin catálogo real de puntos precargado, nin programador nin despregamento: `sync` e `prune` só se executan cando alguén os invoca.
+
+A aplicación non carga ficheiros `.env`; exporta as variables na shell. `.env.example` documenta os seus nomes.
+
+| Variable | Comandos |
+|---|---|
+| `DATABASE_URL` | Todos os comandos de predición |
+| `METEOSIX_API_KEY` | `worker forecast sync`, `admin forecast point` e a proba en vivo |
+
+Usa a túa propia clave de MeteoSIX e non a gardes en ningún ficheiro rastrexado.
+
+Worker:
+
+- `go run ./cmd/worker forecast sync` fai unha pasada monitorizada sobre os puntos activos. A execución resultante pode ser parcial e só se promove despois de intentar todos os puntos activos.
+- `go run ./cmd/worker forecast prune` elimina as respostas orixinais monitorizadas con máis de 90 días e as xeracións obsoletas da caché de puntos. O histórico normalizado, os días solares e os resumos operativos permanentes consérvanse.
+
+Administración:
+
+- `go run ./cmd/admin forecast target register --source-capability <s> --source-reference <s> --latitude <f> --longitude <f>` rexistra un punto de xeito idempotente. Se unha referencia activa cambia de coordenada, créase unha revisión.
+- `go run ./cmd/admin forecast target list [--state active|all]` lista as referencias; por defecto, só as activas.
+- `go run ./cmd/admin forecast target deactivate --source-capability <s> --source-reference <s>` pecha a asociación actual. `reactivate`, cos mesmos parámetros, reábrea na última coordenada rexistrada; para cambiar de coordenada usa `register`.
+- `go run ./cmd/admin forecast point --latitude <f> --longitude <f>` mostra a predición actual para a cela normalizada de 500 m. A caché invalídase cando se observa unha execución máis nova, non por caducidade. A coordenada exacta consultada non se garda nin se rexistra nos logs.
+- `go run ./cmd/admin forecast status` mostra as execucións observada e promovida, a última sincronización completada e a última correcta con contadores seguros, calquera sincronización máis nova sen resultado rexistrado e os ocos do arquivo.
+
+Cada comando e subcomando acepta `--help`. A axuda sae co código `0`, os argumentos ou a configuración non válidos con `2` e os fallos operativos con `1`. Os datos van a stdout e os diagnósticos a stderr; ningún comando imprime credenciais nin URL autenticadas.
+
+A proba en vivo contra MeteoSIX é opcional e manual:
+
+```sh
+go test -count=1 -tags=live ./tests/provider/...
+```
+
+Le a clave só do ambiente do proceso. Sen `METEOSIX_API_KEY`, ou coa variable baleira, omítese explicitamente sen facer ningunha chamada de rede. A súa saída oculta a clave, as cabeceiras, a URL autenticada e a coordenada exacta. Ningún target de Make, nin `make check`, nin a integración continua a executan.
+
 ### Gate público de calidade
 
 GitHub Actions executa o gate público en cada *pull request* e en cada *push* a `main`. Só dispón do permiso de lectura `contents: read`; non recibe segredos, ambientes, capacidades de despregamento nin acceso SSH.
@@ -68,6 +104,42 @@ make test-integration
 ```
 
 Para ejecutar solo una parte de la suite, pasa un patrón de `go test -run` en `RUN`, por ejemplo `make test-integration RUN='TestForecastRead(Current|Exact)'`. El target sigue aportando `DATABASE_URL` y las opciones fijas de la suite.
+
+### Operaciones de predicción
+
+La predicción WRF de 1 km de MeteoSIX solo se opera desde la línea de comandos. No hay API pública ni interfaz web de predicción, ni catálogo real de puntos precargado, ni programador ni despliegue: `sync` y `prune` solo se ejecutan cuando alguien los invoca.
+
+La aplicación no carga archivos `.env`; exporta las variables en la shell. `.env.example` documenta sus nombres.
+
+| Variable | Comandos |
+|---|---|
+| `DATABASE_URL` | Todos los comandos de predicción |
+| `METEOSIX_API_KEY` | `worker forecast sync`, `admin forecast point` y la prueba en vivo |
+
+Usa tu propia clave de MeteoSIX y no la guardes en ningún archivo rastreado.
+
+Worker:
+
+- `go run ./cmd/worker forecast sync` hace una pasada monitorizada sobre los puntos activos. La ejecución resultante puede ser parcial y solo se promueve después de intentar todos los puntos activos.
+- `go run ./cmd/worker forecast prune` elimina las respuestas originales monitorizadas con más de 90 días y las generaciones obsoletas de la caché de puntos. El histórico normalizado, los días solares y los resúmenes operativos permanentes se conservan.
+
+Administración:
+
+- `go run ./cmd/admin forecast target register --source-capability <s> --source-reference <s> --latitude <f> --longitude <f>` registra un punto de forma idempotente. Si una referencia activa cambia de coordenada, se crea una revisión.
+- `go run ./cmd/admin forecast target list [--state active|all]` lista las referencias; por defecto, solo las activas.
+- `go run ./cmd/admin forecast target deactivate --source-capability <s> --source-reference <s>` cierra la asociación actual. `reactivate`, con los mismos parámetros, la reabre en la última coordenada registrada; para cambiar de coordenada usa `register`.
+- `go run ./cmd/admin forecast point --latitude <f> --longitude <f>` muestra la predicción actual para la celda normalizada de 500 m. La caché se invalida cuando se observa una ejecución más nueva, no por caducidad. La coordenada exacta consultada no se guarda ni se registra en los logs.
+- `go run ./cmd/admin forecast status` muestra las ejecuciones observada y promovida, la última sincronización completada y la última correcta con contadores seguros, cualquier sincronización más nueva sin resultado registrado y los huecos del archivo.
+
+Cada comando y subcomando acepta `--help`. La ayuda sale con el código `0`, los argumentos o la configuración no válidos con `2` y los fallos operativos con `1`. Los datos van a stdout y los diagnósticos a stderr; ningún comando imprime credenciales ni URL autenticadas.
+
+La prueba en vivo contra MeteoSIX es opcional y manual:
+
+```sh
+go test -count=1 -tags=live ./tests/provider/...
+```
+
+Lee la clave solo del entorno del proceso. Sin `METEOSIX_API_KEY`, o con la variable vacía, se omite explícitamente sin hacer ninguna llamada de red. Su salida oculta la clave, las cabeceras, la URL autenticada y la coordenada exacta. Ningún target de Make, ni `make check`, ni la integración continua la ejecutan.
 
 ### Gate público de calidad
 
