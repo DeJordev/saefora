@@ -100,7 +100,7 @@ func TestForecastReadRangeSkipsRunsThatNeverMetPromotion(t *testing.T) {
 			t.Fatalf("a pass with a pending attempt for run %s must not promote", pending)
 		}
 	}
-	if _, _, err := f.runs.ObserveRun(context.Background(), f.model, readGrid, observedOnly); err != nil {
+	if _, _, err := observeRun(context.Background(), f.pool, f.model, readGrid, observedOnly); err != nil {
 		t.Fatalf("observe run: %v", err)
 	}
 

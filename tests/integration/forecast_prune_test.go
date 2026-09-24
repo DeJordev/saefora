@@ -130,10 +130,9 @@ func seedPruneFixture(t *testing.T, pool *pgxpool.Pool) pruneFixture {
 		seedPruneRawResponse(t, pool, model, now, retrieved)
 	}
 
-	runs := forecastpostgres.NewRunStore(pool)
 	cache := forecastpostgres.NewPointCacheStore(pool)
 	oldRunAt := now.Add(-48 * time.Hour)
-	oldRun, advanced, err := runs.ObserveRun(ctx, model, "1km", oldRunAt)
+	oldRun, advanced, err := observeRun(ctx, pool, model, "1km", oldRunAt)
 	if err != nil || !advanced {
 		t.Fatalf("observe old cache run: advanced=%v err=%v", advanced, err)
 	}
@@ -150,7 +149,7 @@ func seedPruneFixture(t *testing.T, pool *pgxpool.Pool) pruneFixture {
 	mustExec(t, pool, `UPDATE forecast_observed_runs SET current_run_id = $2 WHERE model = $1 AND grid = '1km'`, model, currentRun)
 
 	otherRunAt := now.Add(-72 * time.Hour)
-	otherRun, advanced, err := runs.ObserveRun(ctx, fixture.otherModel, "4km", otherRunAt)
+	otherRun, advanced, err := observeRun(ctx, pool, fixture.otherModel, "4km", otherRunAt)
 	if err != nil || !advanced {
 		t.Fatalf("observe independent current run: advanced=%v err=%v", advanced, err)
 	}

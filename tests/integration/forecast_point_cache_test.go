@@ -74,9 +74,8 @@ func TestForecastPointCachePersistsCompleteGenerationAcrossRestart(t *testing.T)
 	}
 	defer pool.Close()
 	model := "point-cache-restart-" + t.Name()
-	runs := forecastpostgres.NewRunStore(pool)
 	modelRun := time.Date(2026, 9, 23, 6, 0, 0, 0, time.UTC)
-	runID, advanced, err := runs.ObserveRun(ctx, model, "1km", modelRun)
+	runID, advanced, err := observeRun(ctx, pool, model, "1km", modelRun)
 	if err != nil || !advanced {
 		t.Fatalf("observe cache run: advanced=%v, err=%v", advanced, err)
 	}
@@ -160,7 +159,7 @@ func TestForecastPointCacheConcurrentSameKeyFillsOneGeneration(t *testing.T) {
 	model := "point-cache-concurrent-" + t.Name()
 	defer cleanupPointCacheRun(t, pool, model)
 	modelRun := time.Date(2026, 9, 23, 8, 0, 0, 0, time.UTC)
-	runID, advanced, err := forecastpostgres.NewRunStore(pool).ObserveRun(ctx, model, "1km", modelRun)
+	runID, advanced, err := observeRun(ctx, pool, model, "1km", modelRun)
 	if err != nil || !advanced {
 		t.Fatalf("observe cache run: advanced=%v, err=%v", advanced, err)
 	}
@@ -221,7 +220,7 @@ func TestForecastPointCacheFailedChildWriteLeavesNoPartialGeneration(t *testing.
 	model := "point-cache-rollback-" + t.Name()
 	defer cleanupPointCacheRun(t, pool, model)
 	modelRun := time.Date(2026, 9, 23, 10, 0, 0, 0, time.UTC)
-	runID, advanced, err := forecastpostgres.NewRunStore(pool).ObserveRun(ctx, model, "1km", modelRun)
+	runID, advanced, err := observeRun(ctx, pool, model, "1km", modelRun)
 	if err != nil || !advanced {
 		t.Fatalf("observe cache run: advanced=%v err=%v", advanced, err)
 	}

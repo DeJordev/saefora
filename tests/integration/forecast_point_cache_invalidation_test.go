@@ -27,8 +27,7 @@ func TestForecastPointCacheDistinctCellAndRunKeysDoNotInterfere(t *testing.T) {
 	otherModel := "point-cache-distinct-other-" + t.Name()
 	defer cleanupPointCacheRun(t, pool, otherModel)
 	modelRun := time.Date(2026, 9, 23, 9, 0, 0, 0, time.UTC)
-	runs := forecastpostgres.NewRunStore(pool)
-	runA, advanced, err := runs.ObserveRun(ctx, model, "1km", modelRun)
+	runA, advanced, err := observeRun(ctx, pool, model, "1km", modelRun)
 	if err != nil || !advanced {
 		t.Fatalf("observe first run: advanced=%v err=%v", advanced, err)
 	}
@@ -41,7 +40,7 @@ func TestForecastPointCacheDistinctCellAndRunKeysDoNotInterfere(t *testing.T) {
 	if _, err := cache.Fill(ctx, completePointGeneration(model, runA, modelRun, cellB)); err != nil {
 		t.Fatalf("fill adjacent cell: %v", err)
 	}
-	otherRun, advanced, err := runs.ObserveRun(ctx, otherModel, "1km", modelRun)
+	otherRun, advanced, err := observeRun(ctx, pool, otherModel, "1km", modelRun)
 	if err != nil || !advanced {
 		t.Fatalf("observe independent run: advanced=%v err=%v", advanced, err)
 	}
@@ -72,10 +71,9 @@ func TestForecastPointCacheObservedRunAdvanceDeletesOnlyOlderPointData(t *testin
 	defer cleanupPointCacheRun(t, pool, model)
 	otherModel := "point-cache-other-model-" + t.Name()
 	defer cleanupPointCacheRun(t, pool, otherModel)
-	store := forecastpostgres.NewRunStore(pool)
 	grid := "1km"
 	firstRun := time.Date(2026, 9, 20, 6, 0, 0, 0, time.UTC)
-	oldID, advanced, err := store.ObserveRun(ctx, model, grid, firstRun)
+	oldID, advanced, err := observeRun(ctx, pool, model, grid, firstRun)
 	if err != nil || !advanced {
 		t.Fatalf("observe first run: advanced=%v, err=%v", advanced, err)
 	}
@@ -84,7 +82,7 @@ func TestForecastPointCacheObservedRunAdvanceDeletesOnlyOlderPointData(t *testin
 	if _, err := forecastpostgres.NewPointCacheStore(pool).Fill(ctx, oldGeneration); err != nil {
 		t.Fatalf("fill old generation: %v", err)
 	}
-	otherGridID, advanced, err := store.ObserveRun(ctx, model, "500m", firstRun)
+	otherGridID, advanced, err := observeRun(ctx, pool, model, "500m", firstRun)
 	if err != nil || !advanced {
 		t.Fatalf("observe independent grid run: advanced=%v err=%v", advanced, err)
 	}
@@ -94,7 +92,7 @@ func TestForecastPointCacheObservedRunAdvanceDeletesOnlyOlderPointData(t *testin
 	if _, err := forecastpostgres.NewPointCacheStore(pool).Fill(ctx, otherGridGeneration); err != nil {
 		t.Fatalf("fill independent grid generation: %v", err)
 	}
-	otherModelID, advanced, err := store.ObserveRun(ctx, otherModel, grid, firstRun)
+	otherModelID, advanced, err := observeRun(ctx, pool, otherModel, grid, firstRun)
 	if err != nil || !advanced {
 		t.Fatalf("observe independent model run: advanced=%v err=%v", advanced, err)
 	}
@@ -118,7 +116,7 @@ func TestForecastPointCacheObservedRunAdvanceDeletesOnlyOlderPointData(t *testin
 	}
 
 	newRun := firstRun.Add(time.Hour)
-	newID, advanced, err := store.ObserveRun(ctx, model, grid, newRun)
+	newID, advanced, err := observeRun(ctx, pool, model, grid, newRun)
 	if err != nil || !advanced {
 		t.Fatalf("observe newer run: advanced=%v, err=%v", advanced, err)
 	}
@@ -150,10 +148,10 @@ func TestForecastPointCacheObservedRunAdvanceDeletesOnlyOlderPointData(t *testin
 	if _, err := forecastpostgres.NewPointCacheStore(pool).Fill(ctx, current); err != nil {
 		t.Fatalf("fill current generation: %v", err)
 	}
-	if _, advanced, err := store.ObserveRun(ctx, model, grid, newRun); err != nil || advanced {
+	if _, advanced, err := observeRun(ctx, pool, model, grid, newRun); err != nil || advanced {
 		t.Fatalf("re-observe current run should not advance: advanced=%v, err=%v", advanced, err)
 	}
-	if _, advanced, err := store.ObserveRun(ctx, model, grid, firstRun); err != nil || advanced {
+	if _, advanced, err := observeRun(ctx, pool, model, grid, firstRun); err != nil || advanced {
 		t.Fatalf("observe older run should not advance: advanced=%v, err=%v", advanced, err)
 	}
 	assertPointGenerationCounts(t, pool, newID, cell, 1, 1, 1, 1, 1, 2)
@@ -170,7 +168,7 @@ func TestForecastPointCacheSyncObservationAlsoInvalidatesOlderGenerations(t *tes
 	defer cleanupPointCacheRun(t, pool, model)
 	grid := "1km"
 	firstRun := time.Date(2026, 9, 20, 6, 0, 0, 0, time.UTC)
-	runID, advanced, err := forecastpostgres.NewRunStore(pool).ObserveRun(ctx, model, grid, firstRun)
+	runID, advanced, err := observeRun(ctx, pool, model, grid, firstRun)
 	if err != nil || !advanced {
 		t.Fatalf("observe first run: advanced=%v, err=%v", advanced, err)
 	}
@@ -211,7 +209,7 @@ func TestForecastPointCacheFillRacingObservedRunAdvanceLeavesNoOldGeneration(t *
 	defer cleanupPointCacheRun(t, pool, model)
 	grid := "1km"
 	oldRun := time.Date(2026, 9, 20, 6, 0, 0, 0, time.UTC)
-	oldID, advanced, err := forecastpostgres.NewRunStore(pool).ObserveRun(ctx, model, grid, oldRun)
+	oldID, advanced, err := observeRun(ctx, pool, model, grid, oldRun)
 	if err != nil || !advanced {
 		t.Fatalf("observe original run: advanced=%v err=%v", advanced, err)
 	}
@@ -236,7 +234,7 @@ func TestForecastPointCacheFillRacingObservedRunAdvanceLeavesNoOldGeneration(t *
 	newRun := oldRun.Add(time.Hour)
 	go func() {
 		close(started)
-		_, _, err := forecastpostgres.NewRunStore(observerConn).ObserveRun(ctx, model, grid, newRun)
+		_, _, err := observeRun(ctx, observerConn, model, grid, newRun)
 		done <- err
 	}()
 	<-started

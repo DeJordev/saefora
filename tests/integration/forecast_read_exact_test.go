@@ -94,7 +94,7 @@ func TestForecastReadExactRejectsRunsThatNeverMetPromotion(t *testing.T) {
 	if f.pass(incomplete, []forecast.TargetRevisionID{revision, other}, map[forecast.TargetRevisionID]bool{revision: true}) {
 		t.Fatal("an older pass with a pending attempt must not promote")
 	}
-	if _, _, err := f.runs.ObserveRun(context.Background(), f.model, readGrid, observedOnly); err != nil {
+	if _, _, err := observeRun(context.Background(), f.pool, f.model, readGrid, observedOnly); err != nil {
 		t.Fatalf("observe run: %v", err)
 	}
 

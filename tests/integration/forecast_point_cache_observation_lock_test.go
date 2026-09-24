@@ -26,7 +26,7 @@ func TestForecastPointCacheFillDuringCurrentRunReobservationDoesNotDeadlock(t *t
 		observe func(ctx context.Context, db *pgxpool.Conn, model, grid string, modelRun time.Time) error
 	}{
 		{name: "point", observe: func(ctx context.Context, db *pgxpool.Conn, model, grid string, modelRun time.Time) error {
-			_, advanced, err := forecastpostgres.NewRunStore(db).ObserveRun(ctx, model, grid, modelRun)
+			_, advanced, err := observeRun(ctx, db, model, grid, modelRun)
 			if err == nil && advanced {
 				return errors.New("re-observing the current run reported an advance")
 			}
@@ -49,7 +49,7 @@ func TestForecastPointCacheFillDuringCurrentRunReobservationDoesNotDeadlock(t *t
 			defer cleanupPointCacheRun(t, pool, model)
 			grid := "1km"
 			modelRun := time.Date(2026, 9, 23, 6, 0, 0, 0, time.UTC)
-			runID, advanced, err := forecastpostgres.NewRunStore(pool).ObserveRun(ctx, model, grid, modelRun)
+			runID, advanced, err := observeRun(ctx, pool, model, grid, modelRun)
 			if err != nil || !advanced {
 				t.Fatalf("observe current run: advanced=%v err=%v", advanced, err)
 			}

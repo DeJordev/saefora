@@ -32,6 +32,15 @@ func runStores(t *testing.T) (*forecastpostgres.RunStore, *forecastpostgres.Targ
 	return forecastpostgres.NewRunStore(pool), forecastpostgres.NewTargetRegistry(pool), generated.New(pool), pool
 }
 
+// observeRun observes modelRun through the gap-recording path, the only
+// observation path forecast-core exposes, so fixtures record cadence gaps
+// exactly as production does. It returns the candidate run and whether the
+// observed pointer advanced.
+func observeRun(ctx context.Context, db generated.DBTX, model, grid string, modelRun time.Time) (forecast.RunID, bool, error) {
+	observation, err := forecastpostgres.NewOperationalStore(db).ObservePointRunAndRecordGap(ctx, model, grid, modelRun)
+	return observation.CandidateRunID, observation.Advanced, err
+}
+
 // runModel returns a model name unique to the calling test, so distinct
 // tests never share a forecast_observed_runs/forecast_promoted_runs pointer
 // row and leftover state from one test run cannot affect another.
@@ -53,13 +62,13 @@ func cleanupRunState(t *testing.T, pool *pgxpool.Pool, model string) {
 }
 
 func TestForecastRunObservationIsMonotonic(t *testing.T) {
-	store, _, queries, pool := runStores(t)
+	_, _, queries, pool := runStores(t)
 	model, grid := runModel(t), "1km"
 	cleanupRunState(t, pool, model)
 	ctx := context.Background()
 	base := time.Date(2026, 9, 22, 6, 0, 0, 0, time.UTC)
 
-	firstID, advanced, err := store.ObserveRun(ctx, model, grid, base)
+	firstID, advanced, err := observeRun(ctx, pool, model, grid, base)
 	if err != nil {
 		t.Fatalf("observe first run: %v", err)
 	}
@@ -67,7 +76,7 @@ func TestForecastRunObservationIsMonotonic(t *testing.T) {
 		t.Fatal("expected the first observation to advance the pointer")
 	}
 
-	olderID, advanced, err := store.ObserveRun(ctx, model, grid, base.Add(-time.Hour))
+	olderID, advanced, err := observeRun(ctx, pool, model, grid, base.Add(-time.Hour))
 	if err != nil {
 		t.Fatalf("observe older run: %v", err)
 	}
@@ -78,7 +87,7 @@ func TestForecastRunObservationIsMonotonic(t *testing.T) {
 		t.Fatal("expected the older run to get its own registry row")
 	}
 
-	newerID, advanced, err := store.ObserveRun(ctx, model, grid, base.Add(time.Hour))
+	newerID, advanced, err := observeRun(ctx, pool, model, grid, base.Add(time.Hour))
 	if err != nil {
 		t.Fatalf("observe newer run: %v", err)
 	}
