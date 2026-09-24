@@ -199,21 +199,35 @@ func TestIngestTargetStoresRawAndNormalizedValues(t *testing.T) {
 	if provider.calls != 1 || provider.point != requested {
 		t.Fatalf("expected one provider call for %v, got %d for %v", requested, provider.calls, provider.point)
 	}
-	if len(rawStore.artifacts) != 1 || string(rawStore.artifacts[0].Response) != string(provider.response.RawResponse) {
+	assertRawArtifact(t, rawStore, provider.response.RawResponse, modelRun, retrievedAt)
+	assertArchivedPoints(t, valueStore, requested, effective)
+	if result != (IngestTargetResult{TargetRevision: 42, Model: "WRF", Grid: "1km", ModelRun: modelRun, BatchesFetched: 1, RawArtifacts: 1, NumericValues: 1, SkyConditions: 1}) {
+		t.Fatalf("unexpected result: %+v", result)
+	}
+}
+
+// assertRawArtifact checks exactly one raw artifact holds raw verbatim with
+// the WRF 1 km run at modelRun, retrieved at retrievedAt.
+func assertRawArtifact(t *testing.T, rawStore *fakeRawResponseStore, raw []byte, modelRun, retrievedAt time.Time) {
+	t.Helper()
+	if len(rawStore.artifacts) != 1 || string(rawStore.artifacts[0].Response) != string(raw) {
 		t.Fatalf("expected one exact raw artifact, got %+v", rawStore.artifacts)
 	}
 	artifact := rawStore.artifacts[0]
 	if artifact.Model != "WRF" || artifact.Grid != "1km" || !artifact.ModelRun.Equal(modelRun) || !artifact.RetrievedAt.Equal(retrievedAt) {
 		t.Fatalf("raw artifact lost run metadata: %+v", artifact)
 	}
+}
+
+// assertArchivedPoints checks exactly one value and one sky condition were
+// archived, each keeping its requested and effective points.
+func assertArchivedPoints(t *testing.T, valueStore *fakeValueStore, requested, effective Point) {
+	t.Helper()
 	if len(valueStore.values) != 1 || valueStore.values[0].RequestedPoint != requested || valueStore.values[0].EffectivePoint != effective {
 		t.Fatalf("numeric provenance not preserved: %+v", valueStore.values)
 	}
 	if len(valueStore.sky) != 1 || valueStore.sky[0].RequestedPoint != requested || valueStore.sky[0].EffectivePoint != effective {
 		t.Fatalf("sky provenance not preserved: %+v", valueStore.sky)
-	}
-	if result != (IngestTargetResult{TargetRevision: 42, Model: "WRF", Grid: "1km", ModelRun: modelRun, BatchesFetched: 1, RawArtifacts: 1, NumericValues: 1, SkyConditions: 1}) {
-		t.Fatalf("unexpected result: %+v", result)
 	}
 }
 
@@ -319,20 +333,27 @@ func TestReconcilePartialStoresEveryAbsenceCause(t *testing.T) {
 	if len(valueStore.absences) != 3 {
 		t.Fatalf("expected 3 recorded absences, got %d", len(valueStore.absences))
 	}
-	seenCauses := map[AbsenceCause]bool{}
-	for _, stored := range valueStore.absences {
-		if stored.model != response.Model || stored.grid != response.Grid || !stored.modelRun.Equal(response.ModelRun) {
-			t.Fatalf("expected absence to carry the response's run identity, got %+v", stored)
-		}
-		seenCauses[stored.absence.Cause] = true
-	}
-	for _, cause := range []AbsenceCause{CauseSourceAbsent, CauseNormalizationRejected, CauseUnprocessed} {
-		if !seenCauses[cause] {
-			t.Fatalf("expected cause %q to be stored, got %+v", cause, valueStore.absences)
-		}
-	}
+	assertStoredAbsenceCauses(t, valueStore.absences, response, CauseSourceAbsent, CauseNormalizationRejected, CauseUnprocessed)
 	if len(valueStore.values) != 1 {
 		t.Fatalf("expected the valid sibling value to still be stored, got %d", len(valueStore.values))
+	}
+}
+
+// assertStoredAbsenceCauses checks every stored absence carries response's
+// run identity and that each of causes was stored.
+func assertStoredAbsenceCauses(t *testing.T, stored []storedAbsence, response NumericForecast, causes ...AbsenceCause) {
+	t.Helper()
+	seenCauses := map[AbsenceCause]bool{}
+	for _, absence := range stored {
+		if absence.model != response.Model || absence.grid != response.Grid || !absence.modelRun.Equal(response.ModelRun) {
+			t.Fatalf("expected absence to carry the response's run identity, got %+v", absence)
+		}
+		seenCauses[absence.absence.Cause] = true
+	}
+	for _, cause := range causes {
+		if !seenCauses[cause] {
+			t.Fatalf("expected cause %q to be stored, got %+v", cause, stored)
+		}
 	}
 }
 
