@@ -177,37 +177,16 @@ func archiveAbsences(ctx context.Context, valueStore ValueStore, revision foreca
 // response.ModelRun is the zero time.Time exactly when no value or sky
 // condition exists to have confirmed one.
 func validateNumericForecast(response forecast.NumericForecast, requestedPoint forecast.Point) error {
-	if response.Model == "" || response.Grid == "" {
-		return fmt.Errorf("normalized response has incomplete run identity")
-	}
-	if len(response.RawResponse) == 0 {
-		return fmt.Errorf("normalized response has empty raw body")
-	}
-	if len(response.Values) == 0 && len(response.SkyConditions) == 0 && len(response.Absences) == 0 {
-		return fmt.Errorf("normalized response has no values")
-	}
-	if (len(response.Values) > 0 || len(response.SkyConditions) > 0) && response.ModelRun.IsZero() {
-		return fmt.Errorf("normalized response has incomplete run identity")
+	if err := validateForecastEnvelope(response); err != nil {
+		return err
 	}
 	for _, value := range response.Values {
-		if value.Model != response.Model || value.Grid != response.Grid || !value.ModelRun.Equal(response.ModelRun) {
-			return fmt.Errorf("numeric value has inconsistent run identity")
-		}
-		if value.RequestedPoint != requestedPoint {
-			return fmt.Errorf("numeric value has inconsistent requested point")
-		}
-		if err := ValidateNumericValue(value); err != nil {
+		if err := validateForecastValue(response, requestedPoint, value); err != nil {
 			return err
 		}
 	}
 	for _, condition := range response.SkyConditions {
-		if condition.Model != response.Model || condition.Grid != response.Grid || !condition.ModelRun.Equal(response.ModelRun) {
-			return fmt.Errorf("sky condition has inconsistent run identity")
-		}
-		if condition.RequestedPoint != requestedPoint {
-			return fmt.Errorf("sky condition has inconsistent requested point")
-		}
-		if err := ValidateSkyCondition(condition); err != nil {
+		if err := validateForecastSkyCondition(response, requestedPoint, condition); err != nil {
 			return err
 		}
 	}
@@ -220,4 +199,42 @@ func validateNumericForecast(response forecast.NumericForecast, requestedPoint f
 		}
 	}
 	return nil
+}
+
+// validateForecastEnvelope checks the response's own run identity, raw body
+// and that it carries something to archive.
+func validateForecastEnvelope(response forecast.NumericForecast) error {
+	if response.Model == "" || response.Grid == "" {
+		return fmt.Errorf("normalized response has incomplete run identity")
+	}
+	if len(response.RawResponse) == 0 {
+		return fmt.Errorf("normalized response has empty raw body")
+	}
+	if len(response.Values) == 0 && len(response.SkyConditions) == 0 && len(response.Absences) == 0 {
+		return fmt.Errorf("normalized response has no values")
+	}
+	if (len(response.Values) > 0 || len(response.SkyConditions) > 0) && response.ModelRun.IsZero() {
+		return fmt.Errorf("normalized response has incomplete run identity")
+	}
+	return nil
+}
+
+func validateForecastValue(response forecast.NumericForecast, requestedPoint forecast.Point, value forecast.NumericValue) error {
+	if value.Model != response.Model || value.Grid != response.Grid || !value.ModelRun.Equal(response.ModelRun) {
+		return fmt.Errorf("numeric value has inconsistent run identity")
+	}
+	if value.RequestedPoint != requestedPoint {
+		return fmt.Errorf("numeric value has inconsistent requested point")
+	}
+	return ValidateNumericValue(value)
+}
+
+func validateForecastSkyCondition(response forecast.NumericForecast, requestedPoint forecast.Point, condition forecast.SkyCondition) error {
+	if condition.Model != response.Model || condition.Grid != response.Grid || !condition.ModelRun.Equal(response.ModelRun) {
+		return fmt.Errorf("sky condition has inconsistent run identity")
+	}
+	if condition.RequestedPoint != requestedPoint {
+		return fmt.Errorf("sky condition has inconsistent requested point")
+	}
+	return ValidateSkyCondition(condition)
 }
