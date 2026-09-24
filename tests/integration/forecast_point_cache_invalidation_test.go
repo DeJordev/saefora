@@ -27,26 +27,14 @@ func TestForecastPointCacheDistinctCellAndRunKeysDoNotInterfere(t *testing.T) {
 	otherModel := "point-cache-distinct-other-" + t.Name()
 	defer cleanupPointCacheRun(t, pool, otherModel)
 	modelRun := time.Date(2026, 9, 23, 9, 0, 0, 0, time.UTC)
-	runA, advanced, err := observeRun(ctx, pool, model, "1km", modelRun)
-	if err != nil || !advanced {
-		t.Fatalf("observe first run: advanced=%v err=%v", advanced, err)
-	}
+	runA := observeNewRun(ctx, t, pool, "observe first run", model, "1km", modelRun)
 	cellA := forecast.PointGridCell{EastingIndex: 10, NorthingIndex: 20, Center: forecast.Point{Longitude: -8.4, Latitude: 42.6}}
 	cellB := forecast.PointGridCell{EastingIndex: 11, NorthingIndex: 20, Center: forecast.Point{Longitude: -8.39, Latitude: 42.6}}
 	cache := forecastpostgres.NewPointCacheStore(pool)
-	if _, err := cache.Fill(ctx, completePointGeneration(model, runA, modelRun, cellA)); err != nil {
-		t.Fatalf("fill first cell: %v", err)
-	}
-	if _, err := cache.Fill(ctx, completePointGeneration(model, runA, modelRun, cellB)); err != nil {
-		t.Fatalf("fill adjacent cell: %v", err)
-	}
-	otherRun, advanced, err := observeRun(ctx, pool, otherModel, "1km", modelRun)
-	if err != nil || !advanced {
-		t.Fatalf("observe independent run: advanced=%v err=%v", advanced, err)
-	}
-	if _, err := cache.Fill(ctx, completePointGeneration(otherModel, otherRun, modelRun, cellA)); err != nil {
-		t.Fatalf("fill same cell under another run: %v", err)
-	}
+	fillPointGeneration(ctx, t, cache, "fill first cell", completePointGeneration(model, runA, modelRun, cellA))
+	fillPointGeneration(ctx, t, cache, "fill adjacent cell", completePointGeneration(model, runA, modelRun, cellB))
+	otherRun := observeNewRun(ctx, t, pool, "observe independent run", otherModel, "1km", modelRun)
+	fillPointGeneration(ctx, t, cache, "fill same cell under another run", completePointGeneration(otherModel, otherRun, modelRun, cellA))
 	for _, key := range []struct {
 		run  forecast.RunID
 		cell forecast.PointGridCell
@@ -58,6 +46,56 @@ func TestForecastPointCacheDistinctCellAndRunKeysDoNotInterfere(t *testing.T) {
 	assertPointGenerationCounts(t, pool, runA, cellA, 1, 1, 1, 1, 1, 2)
 	assertPointGenerationCounts(t, pool, runA, cellB, 1, 1, 1, 1, 1, 2)
 	assertPointGenerationCounts(t, pool, otherRun, cellA, 1, 1, 1, 1, 1, 2)
+}
+
+// independentPointGenerations are cached generations for the same model
+// under another grid, and for another model under the same grid; neither
+// may be invalidated by the first model's observed-run advance.
+type independentPointGenerations struct {
+	otherGridID, otherModelID     forecast.RunID
+	otherGridCell, otherModelCell forecast.PointGridCell
+}
+
+func fillIndependentPointGenerations(ctx context.Context, t *testing.T, pool *pgxpool.Pool, cache *forecastpostgres.PointCacheStore, model, otherModel, grid string, modelRun time.Time) independentPointGenerations {
+	t.Helper()
+	independent := independentPointGenerations{
+		otherGridCell:  forecast.PointGridCell{EastingIndex: 1201, NorthingIndex: 3401, Center: forecast.Point{Longitude: -8.19, Latitude: 42.71}},
+		otherModelCell: forecast.PointGridCell{EastingIndex: 1202, NorthingIndex: 3402, Center: forecast.Point{Longitude: -8.18, Latitude: 42.72}},
+	}
+	independent.otherGridID = observeNewRun(ctx, t, pool, "observe independent grid run", model, "500m", modelRun)
+	otherGridGeneration := completePointGeneration(model, independent.otherGridID, modelRun, independent.otherGridCell)
+	otherGridGeneration.Values[0].Grid = "500m"
+	fillPointGeneration(ctx, t, cache, "fill independent grid generation", otherGridGeneration)
+	independent.otherModelID = observeNewRun(ctx, t, pool, "observe independent model run", otherModel, grid, modelRun)
+	fillPointGeneration(ctx, t, cache, "fill independent model generation", completePointGeneration(otherModel, independent.otherModelID, modelRun, independent.otherModelCell))
+	return independent
+}
+
+// archiveMonitoredValue stores one monitored archive value for a fresh
+// target at point and returns its revision.
+func archiveMonitoredValue(ctx context.Context, t *testing.T, pool *pgxpool.Pool, model, grid string, modelRun time.Time, point forecast.Point) forecast.TargetRevisionID {
+	t.Helper()
+	revision := archiveTargetRevision(t, forecastpostgres.NewTargetRegistry(pool), pool, "point-cache-preserved-archive", point)
+	archived := forecast.NumericValue{
+		Model: model, Grid: grid, ModelRun: modelRun, ValidInstant: modelRun.Add(time.Hour),
+		Variable: forecast.VariableAirTemperature, Unit: forecast.UnitDegreesCelsius, Value: 17,
+		EffectivePoint: point, Provenance: forecast.Provenance{SourceField: "temperature", SourceVersion: "fixture-v1"},
+	}
+	if _, err := forecastpostgres.NewValueStore(pool).StoreValue(ctx, revision, archived); err != nil {
+		t.Fatalf("store monitored archive value: %v", err)
+	}
+	return revision
+}
+
+func assertMonitoredValueCount(ctx context.Context, t *testing.T, pool *pgxpool.Pool, revision forecast.TargetRevisionID, want int) {
+	t.Helper()
+	var archiveCount int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM forecast_values WHERE target_revision_id = $1`, int64(revision)).Scan(&archiveCount); err != nil {
+		t.Fatalf("count monitored values after invalidation: %v", err)
+	}
+	if archiveCount != want {
+		t.Fatalf("observed-run advance changed monitored archive rows: got %d, want %d", archiveCount, want)
+	}
 }
 
 func TestForecastPointCacheObservedRunAdvanceDeletesOnlyOlderPointData(t *testing.T) {
@@ -72,88 +110,36 @@ func TestForecastPointCacheObservedRunAdvanceDeletesOnlyOlderPointData(t *testin
 	otherModel := "point-cache-other-model-" + t.Name()
 	defer cleanupPointCacheRun(t, pool, otherModel)
 	grid := "1km"
+	cache := forecastpostgres.NewPointCacheStore(pool)
 	firstRun := time.Date(2026, 9, 20, 6, 0, 0, 0, time.UTC)
-	oldID, advanced, err := observeRun(ctx, pool, model, grid, firstRun)
-	if err != nil || !advanced {
-		t.Fatalf("observe first run: advanced=%v, err=%v", advanced, err)
-	}
+	oldID := observeNewRun(ctx, t, pool, "observe first run", model, grid, firstRun)
 	cell := forecast.PointGridCell{EastingIndex: 1200, NorthingIndex: 3400, Center: forecast.Point{Longitude: -8.2, Latitude: 42.7}}
 	oldGeneration := completePointGeneration(model, oldID, firstRun, cell)
-	if _, err := forecastpostgres.NewPointCacheStore(pool).Fill(ctx, oldGeneration); err != nil {
-		t.Fatalf("fill old generation: %v", err)
-	}
-	otherGridID, advanced, err := observeRun(ctx, pool, model, "500m", firstRun)
-	if err != nil || !advanced {
-		t.Fatalf("observe independent grid run: advanced=%v err=%v", advanced, err)
-	}
-	otherGridCell := forecast.PointGridCell{EastingIndex: 1201, NorthingIndex: 3401, Center: forecast.Point{Longitude: -8.19, Latitude: 42.71}}
-	otherGridGeneration := completePointGeneration(model, otherGridID, firstRun, otherGridCell)
-	otherGridGeneration.Values[0].Grid = "500m"
-	if _, err := forecastpostgres.NewPointCacheStore(pool).Fill(ctx, otherGridGeneration); err != nil {
-		t.Fatalf("fill independent grid generation: %v", err)
-	}
-	otherModelID, advanced, err := observeRun(ctx, pool, otherModel, grid, firstRun)
-	if err != nil || !advanced {
-		t.Fatalf("observe independent model run: advanced=%v err=%v", advanced, err)
-	}
-	otherModelCell := forecast.PointGridCell{EastingIndex: 1202, NorthingIndex: 3402, Center: forecast.Point{Longitude: -8.18, Latitude: 42.72}}
-	if _, err := forecastpostgres.NewPointCacheStore(pool).Fill(ctx, completePointGeneration(otherModel, otherModelID, firstRun, otherModelCell)); err != nil {
-		t.Fatalf("fill independent model generation: %v", err)
-	}
+	fillPointGeneration(ctx, t, cache, "fill old generation", oldGeneration)
+	independent := fillIndependentPointGenerations(ctx, t, pool, cache, model, otherModel, grid, firstRun)
 
-	registry := forecastpostgres.NewTargetRegistry(pool)
-	revision := archiveTargetRevision(t, registry, pool, "point-cache-preserved-archive", cell.Center)
-	archived := forecast.NumericValue{
-		Model: model, Grid: grid, ModelRun: firstRun, ValidInstant: firstRun.Add(time.Hour),
-		Variable: forecast.VariableAirTemperature, Unit: forecast.UnitDegreesCelsius, Value: 17,
-		EffectivePoint: cell.Center, Provenance: forecast.Provenance{SourceField: "temperature", SourceVersion: "fixture-v1"},
-	}
-	if _, err := forecastpostgres.NewValueStore(pool).StoreValue(ctx, revision, archived); err != nil {
-		t.Fatalf("store monitored archive value: %v", err)
-	}
+	revision := archiveMonitoredValue(ctx, t, pool, model, grid, firstRun, cell.Center)
 	if _, err := pool.Exec(ctx, `INSERT INTO forecast_promoted_runs (model, grid, current_run_id) VALUES ($1, $2, $3)`, model, grid, oldID); err != nil {
 		t.Fatalf("seed promoted pointer: %v", err)
 	}
 
 	newRun := firstRun.Add(time.Hour)
-	newID, advanced, err := observeRun(ctx, pool, model, grid, newRun)
-	if err != nil || !advanced {
-		t.Fatalf("observe newer run: advanced=%v, err=%v", advanced, err)
-	}
+	newID := observeNewRun(ctx, t, pool, "observe newer run", model, grid, newRun)
 	assertPointGenerationCounts(t, pool, oldID, cell, 0, 0, 0, 0, 0, 0)
-	assertPointGenerationCounts(t, pool, otherGridID, otherGridCell, 1, 1, 1, 1, 1, 2)
-	assertPointGenerationCounts(t, pool, otherModelID, otherModelCell, 1, 1, 1, 1, 1, 2)
-	if _, err := forecastpostgres.NewPointCacheStore(pool).Fill(ctx, oldGeneration); !errors.Is(err, forecast.ErrStalePointGeneration) {
+	assertPointGenerationCounts(t, pool, independent.otherGridID, independent.otherGridCell, 1, 1, 1, 1, 1, 2)
+	assertPointGenerationCounts(t, pool, independent.otherModelID, independent.otherModelCell, 1, 1, 1, 1, 1, 2)
+	if _, err := cache.Fill(ctx, oldGeneration); !errors.Is(err, forecast.ErrStalePointGeneration) {
 		t.Fatalf("fill for old observed run should be stale, got %v", err)
 	}
-	if _, hit, err := forecastpostgres.NewPointCacheStore(pool).Get(ctx, oldID, cell); err != nil || hit {
+	if _, hit, err := cache.Get(ctx, oldID, cell); err != nil || hit {
 		t.Fatalf("old generation should not be readable: hit=%v err=%v", hit, err)
 	}
-	var archiveCount int
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM forecast_values WHERE target_revision_id = $1`, int64(revision)).Scan(&archiveCount); err != nil {
-		t.Fatalf("count monitored values after invalidation: %v", err)
-	}
-	if archiveCount != 1 {
-		t.Fatalf("observed-run advance changed monitored archive rows: got %d, want 1", archiveCount)
-	}
-	var promotedID int64
-	if err := pool.QueryRow(ctx, `SELECT current_run_id FROM forecast_promoted_runs WHERE model = $1 AND grid = $2`, model, grid).Scan(&promotedID); err != nil {
-		t.Fatalf("read promoted pointer after invalidation: %v", err)
-	}
-	if promotedID != int64(oldID) {
-		t.Fatalf("point invalidation changed monitored promotion from %d to %d", oldID, promotedID)
-	}
+	assertMonitoredValueCount(ctx, t, pool, revision, 1)
+	assertPromotedRun(ctx, t, pool, model, grid, oldID)
 
-	current := completePointGeneration(model, newID, newRun, cell)
-	if _, err := forecastpostgres.NewPointCacheStore(pool).Fill(ctx, current); err != nil {
-		t.Fatalf("fill current generation: %v", err)
-	}
-	if _, advanced, err := observeRun(ctx, pool, model, grid, newRun); err != nil || advanced {
-		t.Fatalf("re-observe current run should not advance: advanced=%v, err=%v", advanced, err)
-	}
-	if _, advanced, err := observeRun(ctx, pool, model, grid, firstRun); err != nil || advanced {
-		t.Fatalf("observe older run should not advance: advanced=%v, err=%v", advanced, err)
-	}
+	fillPointGeneration(ctx, t, cache, "fill current generation", completePointGeneration(model, newID, newRun, cell))
+	assertObservationDoesNotAdvance(ctx, t, pool, "re-observe current run should not advance", model, grid, newRun)
+	assertObservationDoesNotAdvance(ctx, t, pool, "observe older run should not advance", model, grid, firstRun)
 	assertPointGenerationCounts(t, pool, newID, cell, 1, 1, 1, 1, 1, 2)
 }
 
@@ -167,15 +153,11 @@ func TestForecastPointCacheSyncObservationAlsoInvalidatesOlderGenerations(t *tes
 	model := "point-cache-sync-invalidation-" + t.Name()
 	defer cleanupPointCacheRun(t, pool, model)
 	grid := "1km"
+	cache := forecastpostgres.NewPointCacheStore(pool)
 	firstRun := time.Date(2026, 9, 20, 6, 0, 0, 0, time.UTC)
-	runID, advanced, err := observeRun(ctx, pool, model, grid, firstRun)
-	if err != nil || !advanced {
-		t.Fatalf("observe first run: advanced=%v, err=%v", advanced, err)
-	}
+	runID := observeNewRun(ctx, t, pool, "observe first run", model, grid, firstRun)
 	cell := forecast.PointGridCell{EastingIndex: 4500, NorthingIndex: 6700, Center: forecast.Point{Longitude: -8.3, Latitude: 42.8}}
-	if _, err := forecastpostgres.NewPointCacheStore(pool).Fill(ctx, completePointGeneration(model, runID, firstRun, cell)); err != nil {
-		t.Fatalf("fill old generation: %v", err)
-	}
+	fillPointGeneration(ctx, t, cache, "fill old generation", completePointGeneration(model, runID, firstRun, cell))
 	newID, gap, err := forecastpostgres.NewOperationalStore(pool).ObserveRunAndRecordGap(ctx, model, grid, firstRun.Add(25*time.Hour))
 	if err != nil || !gap || newID == runID {
 		t.Fatalf("observe newer sync run and record cadence gap: run=%d gap=%v err=%v", newID, gap, err)
@@ -189,9 +171,7 @@ func TestForecastPointCacheSyncObservationAlsoInvalidatesOlderGenerations(t *tes
 		t.Fatalf("expected the existing sync path to retain its gap record, got %d", gaps)
 	}
 	newRun := firstRun.Add(25 * time.Hour)
-	if _, err := forecastpostgres.NewPointCacheStore(pool).Fill(ctx, completePointGeneration(model, newID, newRun, cell)); err != nil {
-		t.Fatalf("fill current sync generation: %v", err)
-	}
+	fillPointGeneration(ctx, t, cache, "fill current sync generation", completePointGeneration(model, newID, newRun, cell))
 	if _, gap, err := forecastpostgres.NewOperationalStore(pool).ObserveRunAndRecordGap(ctx, model, grid, newRun); err != nil || gap {
 		t.Fatalf("re-observing sync run should not advance or record a gap: gap=%v err=%v", gap, err)
 	}
@@ -209,19 +189,14 @@ func TestForecastPointCacheFillRacingObservedRunAdvanceLeavesNoOldGeneration(t *
 	defer cleanupPointCacheRun(t, pool, model)
 	grid := "1km"
 	oldRun := time.Date(2026, 9, 20, 6, 0, 0, 0, time.UTC)
-	oldID, advanced, err := observeRun(ctx, pool, model, grid, oldRun)
-	if err != nil || !advanced {
-		t.Fatalf("observe original run: advanced=%v err=%v", advanced, err)
-	}
+	oldID := observeNewRun(ctx, t, pool, "observe original run", model, grid, oldRun)
 	cell := forecast.PointGridCell{EastingIndex: 8300, NorthingIndex: 4200, Center: forecast.Point{Longitude: -8.1, Latitude: 42.9}}
 	fillTx, err := pool.Begin(ctx)
 	if err != nil {
 		t.Fatalf("begin cache fill transaction: %v", err)
 	}
 	defer fillTx.Rollback(ctx)
-	if _, err := forecastpostgres.NewPointCacheStore(fillTx).Fill(ctx, completePointGeneration(model, oldID, oldRun, cell)); err != nil {
-		t.Fatalf("fill old cache in outer transaction: %v", err)
-	}
+	fillPointGeneration(ctx, t, forecastpostgres.NewPointCacheStore(fillTx), "fill old cache in outer transaction", completePointGeneration(model, oldID, oldRun, cell))
 
 	observerConn, err := pool.Acquire(ctx)
 	if err != nil {
@@ -242,6 +217,14 @@ func TestForecastPointCacheFillRacingObservedRunAdvanceLeavesNoOldGeneration(t *
 	if err := fillTx.Commit(ctx); err != nil {
 		t.Fatalf("commit cache fill before observer proceeds: %v", err)
 	}
+	awaitObservedRunAdvance(t, done)
+	assertPointGenerationCounts(t, pool, oldID, cell, 0, 0, 0, 0, 0, 0)
+}
+
+// awaitObservedRunAdvance requires the blocked observation to finish
+// without error within five seconds.
+func awaitObservedRunAdvance(t *testing.T, done <-chan error) {
+	t.Helper()
 	select {
 	case err := <-done:
 		if err != nil {
@@ -250,7 +233,6 @@ func TestForecastPointCacheFillRacingObservedRunAdvanceLeavesNoOldGeneration(t *
 	case <-time.After(5 * time.Second):
 		t.Fatal("observed-run advance did not finish after cache fill committed")
 	}
-	assertPointGenerationCounts(t, pool, oldID, cell, 0, 0, 0, 0, 0, 0)
 }
 
 func waitForDatabaseLockWait(t *testing.T, pool *pgxpool.Pool, pid uint32) {

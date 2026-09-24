@@ -41,7 +41,7 @@ func TestForecastPointObservationInvalidatesCacheWithoutPromotion(t *testing.T) 
 	second, err := observer.ObservePointRunAndRecordGap(ctx, model, "1km", secondRun)
 	assertPointObservation(t, "observe newer point run", second, err, forecast.PointRunObservation{Advanced: true, GapRecorded: true})
 	assertPointGenerationCounts(t, pool, promotedRun, cell, 0, 0, 0, 0, 0, 0)
-	assertPromotedPointQueryRun(t, pool, model, promotedRun)
+	assertPromotedRun(ctx, t, pool, model, "1km", promotedRun)
 
 	thirdRun := secondRun.Add(48 * time.Hour)
 	thirdID := assertOneConcurrentAdvance(t, observePointRunConcurrently(ctx, observer, model, thirdRun, 8))
@@ -73,17 +73,6 @@ func promotePointQueryRun(t *testing.T, runs *forecastpostgres.RunStore, model s
 		t.Fatalf("promote initial run: promoted=%v err=%v", promoted, err)
 	}
 	return promotedRun
-}
-
-func assertPromotedPointQueryRun(t *testing.T, pool *pgxpool.Pool, model string, want forecast.RunID) {
-	t.Helper()
-	var promotedID int64
-	if err := pool.QueryRow(context.Background(), `SELECT current_run_id FROM forecast_promoted_runs WHERE model = $1 AND grid = $2`, model, "1km").Scan(&promotedID); err != nil {
-		t.Fatalf("read promoted pointer: %v", err)
-	}
-	if promotedID != int64(want) {
-		t.Fatalf("point observation changed promoted run from %d to %d", want, promotedID)
-	}
 }
 
 type pointObservationResult struct {

@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/DeJordev/saefora/internal/forecast"
+	forecastpostgres "github.com/DeJordev/saefora/internal/forecast/postgres"
+	"github.com/DeJordev/saefora/internal/forecast/postgres/generated"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -76,5 +78,44 @@ func cleanupPointCacheRun(t *testing.T, pool *pgxpool.Pool, model string) {
 	}
 	if _, err := pool.Exec(ctx, `DELETE FROM forecast_runs WHERE model = $1`, model); err != nil {
 		t.Errorf("delete point-cache run: %v", err)
+	}
+}
+
+// observeNewRun observes modelRun and requires it to advance the observed
+// pointer; it returns the run.
+func observeNewRun(ctx context.Context, t *testing.T, db generated.DBTX, step, model, grid string, modelRun time.Time) forecast.RunID {
+	t.Helper()
+	runID, advanced, err := observeRun(ctx, db, model, grid, modelRun)
+	if err != nil || !advanced {
+		t.Fatalf("%s: advanced=%v err=%v", step, advanced, err)
+	}
+	return runID
+}
+
+// assertObservationDoesNotAdvance observes modelRun and requires the
+// observed pointer to stay where it is.
+func assertObservationDoesNotAdvance(ctx context.Context, t *testing.T, db generated.DBTX, step, model, grid string, modelRun time.Time) {
+	t.Helper()
+	if _, advanced, err := observeRun(ctx, db, model, grid, modelRun); err != nil || advanced {
+		t.Fatalf("%s: advanced=%v err=%v", step, advanced, err)
+	}
+}
+
+func fillPointGeneration(ctx context.Context, t *testing.T, store *forecastpostgres.PointCacheStore, step string, generation forecast.PointGeneration) {
+	t.Helper()
+	if _, err := store.Fill(ctx, generation); err != nil {
+		t.Fatalf("%s: %v", step, err)
+	}
+}
+
+// assertPromotedRun requires model's promoted pointer on grid to name want.
+func assertPromotedRun(ctx context.Context, t *testing.T, pool *pgxpool.Pool, model, grid string, want forecast.RunID) {
+	t.Helper()
+	var promotedID int64
+	if err := pool.QueryRow(ctx, `SELECT current_run_id FROM forecast_promoted_runs WHERE model = $1 AND grid = $2`, model, grid).Scan(&promotedID); err != nil {
+		t.Fatalf("read promoted pointer: %v", err)
+	}
+	if promotedID != int64(want) {
+		t.Fatalf("promoted run changed from %d to %d", want, promotedID)
 	}
 }
