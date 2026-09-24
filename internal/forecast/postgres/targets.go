@@ -54,18 +54,17 @@ func (r *TargetRegistry) Register(ctx context.Context, sourceCapability, sourceR
 	if err != nil {
 		return forecast.TargetReference{}, fmt.Errorf("read open forecast target reference: %w", err)
 	}
-	if found && existing.TargetRevisionID == revisionID {
-		return toDomainReference(existing, point), nil
-	}
-	if found {
-		// A coordinate move: close the prior association so the reference
-		// can open the new/shared one. History is preserved, never rewritten.
-		if err := r.closeOpenReference(ctx, sourceCapability, sourceReference); err != nil {
-			return forecast.TargetReference{}, fmt.Errorf("close forecast target reference for move: %w", err)
+	switch {
+	case !found:
+		if err := r.reopenAtRevision(ctx, sourceCapability, sourceReference, revisionID); err != nil {
+			return forecast.TargetReference{}, fmt.Errorf("open forecast target reference: %w", err)
 		}
-	}
-	if err := r.openOrRestore(ctx, sourceCapability, sourceReference, revisionID, existing.TargetRevisionID, found); err != nil {
-		return forecast.TargetReference{}, err
+	case existing.TargetRevisionID == revisionID:
+		return toDomainReference(existing, point), nil
+	default:
+		if err := r.moveReference(ctx, sourceCapability, sourceReference, existing.TargetRevisionID, revisionID); err != nil {
+			return forecast.TargetReference{}, err
+		}
 	}
 	return r.confirmOpenedReference(ctx, sourceCapability, sourceReference, revisionID, point)
 }
@@ -83,23 +82,24 @@ func (r *TargetRegistry) findOpenReference(ctx context.Context, sourceCapability
 	return existing, true, nil
 }
 
-// openOrRestore opens the association at revisionID. When moving, this
-// call already closed the association at movingFromRevisionID, so a failed
-// open attempts to restore it instead of leaving the reference dark.
-func (r *TargetRegistry) openOrRestore(ctx context.Context, sourceCapability, sourceReference string, revisionID, movingFromRevisionID int64, moving bool) error {
-	err := r.reopenAtRevision(ctx, sourceCapability, sourceReference, revisionID)
+// moveReference moves an open association from fromRevisionID to
+// toRevisionID. History is preserved, never rewritten: the prior association
+// is closed and a new one opened. If the open fails, it attempts to restore
+// the prior revision instead of leaving the reference dark.
+func (r *TargetRegistry) moveReference(ctx context.Context, sourceCapability, sourceReference string, fromRevisionID, toRevisionID int64) error {
+	if err := r.closeOpenReference(ctx, sourceCapability, sourceReference); err != nil {
+		return fmt.Errorf("close forecast target reference for move: %w", err)
+	}
+	err := r.reopenAtRevision(ctx, sourceCapability, sourceReference, toRevisionID)
 	if err == nil {
 		return nil
-	}
-	if !moving {
-		return fmt.Errorf("open forecast target reference: %w", err)
 	}
 	// The move's close already committed; without this, the reference would
 	// be left with no active association at all until some caller notices
 	// and retries. Best-effort restore a new association at the original
 	// revision so it keeps being ingested even though this call's move
 	// failed.
-	if restoreErr := r.reopenAtRevision(ctx, sourceCapability, sourceReference, movingFromRevisionID); restoreErr != nil {
+	if restoreErr := r.reopenAtRevision(ctx, sourceCapability, sourceReference, fromRevisionID); restoreErr != nil {
 		return fmt.Errorf("open forecast target reference for move: %w (restoring the prior association also failed: %v)", err, restoreErr)
 	}
 	return fmt.Errorf("open forecast target reference for move (prior association at the original coordinate was restored): %w", err)
