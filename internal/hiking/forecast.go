@@ -35,10 +35,10 @@ const (
 	// CauseUnprocessed means an attempt failed before the element could be
 	// normalized.
 	CauseUnprocessed AbsenceCause = "unprocessed"
-	// CauseAttemptFailed means every recorded attempt for the point in the
-	// run failed.
+	// CauseAttemptFailed means the point was in the snapshot of at least one
+	// pass for the run, but no recorded attempt succeeded.
 	CauseAttemptFailed AbsenceCause = "attempt_failed"
-	// CauseNotAttempted means the run never attempted the point.
+	// CauseNotAttempted means no pass for the run snapshotted the point.
 	CauseNotAttempted AbsenceCause = "not_attempted"
 )
 
