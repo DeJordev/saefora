@@ -35,29 +35,14 @@ func TestForecastWorkerPruneProcessesRepeatAndClose(t *testing.T) {
 	pool := syncPool(t)
 	fixture := seedPruneFixture(t, pool)
 	permanentBefore := permanentPruneInventory(pruneFixturePermanentRows(t, pool, fixture))
-	var previousJobID int64
-	if err := pool.QueryRow(context.Background(), `SELECT COALESCE(MAX(id), 0) FROM forecast_prune_jobs`).Scan(&previousJobID); err != nil {
-		t.Fatalf("read existing prune jobs: %v", err)
-	}
+	previousJobID := latestPruneJobID(t, pool)
 	t.Cleanup(func() { mustExec(t, pool, `DELETE FROM forecast_prune_jobs WHERE id > $1`, previousJobID) })
 	appName := "fc31-prune-repeat"
 	first := runPruneWorkerProcess(t, appName)
 	second := runPruneWorkerProcess(t, appName)
-	for _, output := range []string{first, second} {
-		if strings.Count(output, "forecast prune finished") != 1 || !strings.Contains(output, `"outcome":"complete"`) ||
-			strings.Contains(output, "METEOSIX_API_KEY") || strings.Contains(output, "DATABASE_URL") {
-			t.Fatalf("unexpected prune worker output: %q", output)
-		}
-		assertNoDatabaseURLInOutput(t, output)
-	}
-	var firstEvent map[string]any
-	err := json.Unmarshal([]byte(strings.TrimSpace(first)), &firstEvent)
-	rawCount, rawOK := firstEvent["raw_responses"].(float64)
-	pointCount, pointOK := firstEvent["point_generations"].(float64)
-	if err != nil || !rawOK || rawCount < 1 || !pointOK || pointCount < 1 ||
-		!strings.Contains(second, `"raw_responses":0`) || !strings.Contains(second, `"point_generations":0`) {
-		t.Fatalf("expected first cleanup followed by zero-count repeat, first=%q second=%q", first, second)
-	}
+	assertCompletePruneOutput(t, first)
+	assertCompletePruneOutput(t, second)
+	assertPruneThenZeroRepeat(t, first, second)
 	if after := permanentPruneInventory(pruneFixturePermanentRows(t, pool, fixture)); !maps.Equal(after, permanentBefore) {
 		t.Fatalf("worker prune changed permanent forecast rows:\nbefore=%v\nafter=%v", permanentBefore, after)
 	}
@@ -66,6 +51,40 @@ func TestForecastWorkerPruneProcessesRepeatAndClose(t *testing.T) {
 		t.Fatalf("worker recorded %d complete prune jobs, err=%v; want 2", completed, err)
 	}
 	assertNoWorkerConnections(t, pool, appName)
+}
+
+func latestPruneJobID(t *testing.T, pool *pgxpool.Pool) int64 {
+	t.Helper()
+	var id int64
+	if err := pool.QueryRow(context.Background(), `SELECT COALESCE(MAX(id), 0) FROM forecast_prune_jobs`).Scan(&id); err != nil {
+		t.Fatalf("read existing prune jobs: %v", err)
+	}
+	return id
+}
+
+// assertCompletePruneOutput requires one complete prune event and no
+// configuration name or database URL in output.
+func assertCompletePruneOutput(t *testing.T, output string) {
+	t.Helper()
+	if strings.Count(output, "forecast prune finished") != 1 || !strings.Contains(output, `"outcome":"complete"`) ||
+		strings.Contains(output, "METEOSIX_API_KEY") || strings.Contains(output, "DATABASE_URL") {
+		t.Fatalf("unexpected prune worker output: %q", output)
+	}
+	assertNoDatabaseURLInOutput(t, output)
+}
+
+// assertPruneThenZeroRepeat requires the first event to report deleted raw
+// responses and point generations, and the repeat to report none.
+func assertPruneThenZeroRepeat(t *testing.T, first, second string) {
+	t.Helper()
+	var firstEvent map[string]any
+	err := json.Unmarshal([]byte(strings.TrimSpace(first)), &firstEvent)
+	rawCount, rawOK := firstEvent["raw_responses"].(float64)
+	pointCount, pointOK := firstEvent["point_generations"].(float64)
+	if err != nil || !rawOK || rawCount < 1 || !pointOK || pointCount < 1 ||
+		!strings.Contains(second, `"raw_responses":0`) || !strings.Contains(second, `"point_generations":0`) {
+		t.Fatalf("expected first cleanup followed by zero-count repeat, first=%q second=%q", first, second)
+	}
 }
 
 func TestForecastWorkerPruneProcessCancelsAndCloses(t *testing.T) {
@@ -102,22 +121,34 @@ func TestForecastWorkerPruneProcessCancelsAndCloses(t *testing.T) {
 	if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
 		t.Fatalf("send SIGTERM: %v", err)
 	}
-	err = <-done
-	if cmd.ProcessState.ExitCode() != 1 || !strings.Contains(output.String(), `"outcome":"canceled"`) ||
-		!strings.Contains(output.String(), `"failure_category":"canceled"`) || strings.Contains(output.String(), "DATABASE_URL") {
-		t.Fatalf("expected canceled exit 1 with safe event, err=%v output=%q", err, output.String())
-	}
-	assertNoDatabaseURLInOutput(t, output.String())
+	assertCanceledPruneExit(t, cmd, <-done, output.String())
 	if err := tx.Rollback(context.Background()); err != nil {
 		t.Fatalf("release row lock: %v", err)
 	}
+	assertCanceledPruneKeptState(t, pool, rawID, now)
+	assertNoWorkerConnections(t, pool, appName)
+}
+
+// assertCanceledPruneExit requires exit status 1 with a safe canceled event.
+func assertCanceledPruneExit(t *testing.T, cmd *exec.Cmd, err error, output string) {
+	t.Helper()
+	if cmd.ProcessState.ExitCode() != 1 || !strings.Contains(output, `"outcome":"canceled"`) ||
+		!strings.Contains(output, `"failure_category":"canceled"`) || strings.Contains(output, "DATABASE_URL") {
+		t.Fatalf("expected canceled exit 1 with safe event, err=%v output=%q", err, output)
+	}
+	assertNoDatabaseURLInOutput(t, output)
+}
+
+// assertCanceledPruneKeptState requires the locked response to survive and
+// no prune job started since since to be left unfinished.
+func assertCanceledPruneKeptState(t *testing.T, pool *pgxpool.Pool, rawID int64, since time.Time) {
+	t.Helper()
 	var remaining int
 	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM forecast_raw_responses WHERE id = $1`, rawID).Scan(&remaining); err != nil || remaining != 1 {
 		t.Fatalf("canceled prune removed locked response: remaining=%d err=%v", remaining, err)
 	}
-	assertNoWorkerConnections(t, pool, appName)
 	var unfinished int
-	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM forecast_prune_jobs WHERE started_at >= $1 AND finished_at IS NULL`, now).Scan(&unfinished); err != nil || unfinished != 0 {
+	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM forecast_prune_jobs WHERE started_at >= $1 AND finished_at IS NULL`, since).Scan(&unfinished); err != nil || unfinished != 0 {
 		t.Fatalf("canceled worker left unfinished prune job: count=%d err=%v", unfinished, err)
 	}
 }
