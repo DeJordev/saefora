@@ -133,15 +133,7 @@ func TestNormalizeNumericValidPreservesSourceFieldAndVersionForEveryVariable(t *
 func TestNormalizeNumericValidConvertsWindSpeedFromKmhToMetresPerSecond(t *testing.T) {
 	values, _ := normalizeValidFixture(t)
 
-	var speed, direction *forecast.NumericValue
-	for i := range values {
-		switch values[i].Variable {
-		case forecast.VariableWindSpeed:
-			speed = &values[i]
-		case forecast.VariableWindDirection:
-			direction = &values[i]
-		}
-	}
+	speed, direction := findWindValues(values)
 	if speed == nil || direction == nil {
 		t.Fatal("expected both wind speed and wind direction values")
 	}
@@ -162,6 +154,20 @@ func TestNormalizeNumericValidConvertsWindSpeedFromKmhToMetresPerSecond(t *testi
 	if speed.Provenance.SourceField != "wind" || direction.Provenance.SourceField != "wind" {
 		t.Errorf("expected both wind values to carry SourceField \"wind\", got %q and %q", speed.Provenance.SourceField, direction.Provenance.SourceField)
 	}
+}
+
+// findWindValues returns the last wind speed and wind direction in values,
+// or nil for a variable that is missing.
+func findWindValues(values []forecast.NumericValue) (speed, direction *forecast.NumericValue) {
+	for i := range values {
+		switch values[i].Variable {
+		case forecast.VariableWindSpeed:
+			speed = &values[i]
+		case forecast.VariableWindDirection:
+			direction = &values[i]
+		}
+	}
+	return speed, direction
 }
 
 func TestNormalizeNumericValidPreservesSkyConditionCodeAndDropsIconURL(t *testing.T) {
@@ -199,23 +205,9 @@ func TestNormalizeNumericValidPreservesRequestedAndEffectivePoints(t *testing.T)
 		if value.RequestedPoint != requested {
 			t.Fatalf("value %+v: RequestedPoint = %v, want %v", value, value.RequestedPoint, requested)
 		}
-		switch value.Variable {
-		case forecast.VariableAirTemperature:
-			// point[1]'s temperature (value 99) is deliberately unadjusted
-			// in the fixture; only point[0]'s readings (15, 16) exercise
-			// the adjusted geometry case here.
-			if value.Value == 15 || value.Value == 16 {
-				if value.EffectivePoint != adjustedEffective {
-					t.Errorf("temperature EffectivePoint = %v, want %v (adjusted)", value.EffectivePoint, adjustedEffective)
-				}
-				sawAdjusted = true
-			}
-		case forecast.VariableHourlyPrecipitation:
-			if value.EffectivePoint != unadjustedEffective {
-				t.Errorf("precipitation EffectivePoint = %v, want %v (unadjusted)", value.EffectivePoint, unadjustedEffective)
-			}
-			sawUnadjusted = true
-		}
+		adjusted, unadjusted := checkFixtureEffectivePoint(t, value, adjustedEffective, unadjustedEffective)
+		sawAdjusted = sawAdjusted || adjusted
+		sawUnadjusted = sawUnadjusted || unadjusted
 		if value.Model != "WRF" || value.Grid != "1km" {
 			t.Errorf("value %+v: Model/Grid = %q/%q, want WRF/1km", value, value.Model, value.Grid)
 		}
@@ -225,26 +217,36 @@ func TestNormalizeNumericValidPreservesRequestedAndEffectivePoints(t *testing.T)
 	}
 }
 
+// checkFixtureEffectivePoint checks value's effective point where the
+// fixture pins it, and reports whether value was the adjusted point[0]
+// temperature or the unadjusted precipitation.
+func checkFixtureEffectivePoint(t *testing.T, value forecast.NumericValue, adjustedEffective, unadjustedEffective forecast.Point) (adjusted, unadjusted bool) {
+	t.Helper()
+	switch value.Variable {
+	case forecast.VariableAirTemperature:
+		// point[1]'s temperature (value 99) is deliberately unadjusted in the
+		// fixture; only point[0]'s readings (15, 16) exercise the adjusted
+		// geometry case here.
+		if value.Value != 15 && value.Value != 16 {
+			return false, false
+		}
+		if value.EffectivePoint != adjustedEffective {
+			t.Errorf("temperature EffectivePoint = %v, want %v (adjusted)", value.EffectivePoint, adjustedEffective)
+		}
+		return true, false
+	case forecast.VariableHourlyPrecipitation:
+		if value.EffectivePoint != unadjustedEffective {
+			t.Errorf("precipitation EffectivePoint = %v, want %v (unadjusted)", value.EffectivePoint, unadjustedEffective)
+		}
+		return false, true
+	}
+	return false, false
+}
+
 func TestNormalizeNumericValidConcatenatesMultiDaySeriesInOrder(t *testing.T) {
 	values, _ := normalizeValidFixture(t)
 
-	requested := forecast.Point{Longitude: -8.5, Latitude: 43.2}
-	var series []forecast.NumericValue
-	for _, value := range values {
-		if value.Variable == forecast.VariableAirTemperature && value.RequestedPoint == requested {
-			series = append(series, value)
-		}
-	}
-
-	// Both point[0] (two days) and point[1] (one day, distinct value) report
-	// temperature, so filter to point[0]'s two-day series by instant.
-	var point0Series []forecast.NumericValue
-	for _, value := range series {
-		if value.Value == 15 || value.Value == 16 {
-			point0Series = append(point0Series, value)
-		}
-	}
-
+	point0Series := pointZeroTemperatureSeries(values, forecast.Point{Longitude: -8.5, Latitude: 43.2})
 	if len(point0Series) != 2 {
 		t.Fatalf("expected a 2-instant temperature series for point[0], got %d", len(point0Series))
 	}
@@ -259,6 +261,19 @@ func TestNormalizeNumericValidConcatenatesMultiDaySeriesInOrder(t *testing.T) {
 	if !point0Series[0].ModelRun.Equal(point0Series[1].ModelRun) {
 		t.Errorf("expected both instants to share the same model run, got %v and %v", point0Series[0].ModelRun, point0Series[1].ModelRun)
 	}
+}
+
+// pointZeroTemperatureSeries returns point[0]'s temperature values at
+// requested. Both point[0] (two days) and point[1] (one day, distinct value)
+// report temperature, so the series is filtered by point[0]'s values.
+func pointZeroTemperatureSeries(values []forecast.NumericValue, requested forecast.Point) []forecast.NumericValue {
+	var series []forecast.NumericValue
+	for _, value := range values {
+		if value.Variable == forecast.VariableAirTemperature && value.RequestedPoint == requested && (value.Value == 15 || value.Value == 16) {
+			series = append(series, value)
+		}
+	}
+	return series
 }
 
 func TestNormalizeNumericValidAttributesDuplicateCoordinatesByPosition(t *testing.T) {
@@ -639,39 +654,51 @@ func TestNormalizeNumericMixedFixturePreservesValidSiblings(t *testing.T) {
 		forecast.VariableWindSpeed:      10,
 		forecast.VariableWindDirection:  180,
 	}
-	if len(values) != len(wantVariables) {
-		t.Fatalf("expected %d surviving values, got %+v", len(wantVariables), values)
-	}
-	for _, value := range values {
-		want, ok := wantVariables[value.Variable]
-		if !ok {
-			t.Errorf("unexpected surviving variable %q", value.Variable)
-			continue
-		}
-		if value.Value != want {
-			t.Errorf("%s = %v, want %v", value.Variable, value.Value, want)
-		}
-	}
+	assertSurvivingValues(t, values, wantVariables)
 
 	if len(skyConditions) != 1 || skyConditions[0].Code != "SUNNY" {
 		t.Fatalf("expected exactly one surviving SUNNY sky condition, got %+v", skyConditions)
 	}
 
+	if len(absences) != 5 {
+		t.Fatalf("expected 5 absences total, got %d: %+v", len(absences), absences)
+	}
+	assertAbsenceCauses(t, absences, map[forecast.AbsenceCause]int{
+		forecast.CauseSourceAbsent:          3, // temperature hour, wind hour, snow_level whole-variable
+		forecast.CauseNormalizationRejected: 1, // precipitation_amount malformed geometry
+		forecast.CauseTargetError:           1, // point[1]'s provider exception
+	})
+}
+
+// assertSurvivingValues checks values holds exactly one value per variable
+// in want, with its wanted reading.
+func assertSurvivingValues(t *testing.T, values []forecast.NumericValue, want map[forecast.CanonicalVariable]float64) {
+	t.Helper()
+	if len(values) != len(want) {
+		t.Fatalf("expected %d surviving values, got %+v", len(want), values)
+	}
+	for _, value := range values {
+		reading, ok := want[value.Variable]
+		if !ok {
+			t.Errorf("unexpected surviving variable %q", value.Variable)
+			continue
+		}
+		if value.Value != reading {
+			t.Errorf("%s = %v, want %v", value.Variable, value.Value, reading)
+		}
+	}
+}
+
+// assertAbsenceCauses checks absences counts per cause as want.
+func assertAbsenceCauses(t *testing.T, absences []forecast.NumericAbsence, want map[forecast.AbsenceCause]int) {
+	t.Helper()
 	byCause := map[forecast.AbsenceCause]int{}
 	for _, absence := range absences {
 		byCause[absence.Cause]++
 	}
-	wantCauses := map[forecast.AbsenceCause]int{
-		forecast.CauseSourceAbsent:          3, // temperature hour, wind hour, snow_level whole-variable
-		forecast.CauseNormalizationRejected: 1, // precipitation_amount malformed geometry
-		forecast.CauseTargetError:           1, // point[1]'s provider exception
-	}
-	if len(absences) != 5 {
-		t.Fatalf("expected 5 absences total, got %d: %+v", len(absences), absences)
-	}
-	for cause, want := range wantCauses {
-		if byCause[cause] != want {
-			t.Errorf("absences with cause %q = %d, want %d", cause, byCause[cause], want)
+	for cause, count := range want {
+		if byCause[cause] != count {
+			t.Errorf("absences with cause %q = %d, want %d", cause, byCause[cause], count)
 		}
 	}
 }
