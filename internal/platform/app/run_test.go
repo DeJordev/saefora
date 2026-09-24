@@ -213,6 +213,22 @@ func TestRunServesLivenessWhenPostgreSQLIsUnavailable(t *testing.T) {
 	})
 
 	client := http.Client{Timeout: 100 * time.Millisecond}
+	waitForLiveness(t, &client, address)
+
+	response, err := client.Get("http://" + address + "/api/v1/health/ready")
+	if err != nil {
+		t.Fatalf("request readiness: %v", err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusServiceUnavailable {
+		t.Fatalf("expected readiness status %d, got %d", http.StatusServiceUnavailable, response.StatusCode)
+	}
+}
+
+// waitForLiveness polls address's liveness endpoint for up to two seconds
+// and requires its first answer to be 200.
+func waitForLiveness(t *testing.T, client *http.Client, address string) {
+	t.Helper()
 	deadline := time.Now().Add(2 * time.Second)
 	for {
 		response, requestErr := client.Get("http://" + address + "/api/v1/health/live")
@@ -222,21 +238,12 @@ func TestRunServesLivenessWhenPostgreSQLIsUnavailable(t *testing.T) {
 				t.Fatalf("expected liveness status %d, got %d", http.StatusOK, response.StatusCode)
 			}
 			response.Body.Close()
-			break
+			return
 		}
 		if time.Now().After(deadline) {
 			t.Fatalf("API did not start while PostgreSQL was unavailable: %v", requestErr)
 		}
 		time.Sleep(10 * time.Millisecond)
-	}
-
-	response, err := client.Get("http://" + address + "/api/v1/health/ready")
-	if err != nil {
-		t.Fatalf("request readiness: %v", err)
-	}
-	defer response.Body.Close()
-	if response.StatusCode != http.StatusServiceUnavailable {
-		t.Fatalf("expected readiness status %d, got %d", http.StatusServiceUnavailable, response.StatusCode)
 	}
 }
 
