@@ -74,14 +74,21 @@ func TestForecastPruneLogsOnlySafeTerminalSummary(t *testing.T) {
 			t.Errorf("event contains forbidden %q: %q", forbidden, stderr.String())
 		}
 	}
+	assertEventFields(t, stderr.Bytes(), map[string]any{"outcome": "complete", "raw_responses": float64(4), "point_generations": float64(2), "duration_ms": float64(25)})
+}
+
+// assertEventFields checks the single JSON log event carries exactly want
+// besides slog's time, level and msg.
+func assertEventFields(t *testing.T, log []byte, want map[string]any) {
+	t.Helper()
 	var event map[string]any
-	if err := json.Unmarshal(bytes.TrimSpace(stderr.Bytes()), &event); err != nil {
+	if err := json.Unmarshal(bytes.TrimSpace(log), &event); err != nil {
 		t.Fatal(err)
 	}
 	for _, field := range []string{"time", "level", "msg"} {
 		delete(event, field)
 	}
-	if want := map[string]any{"outcome": "complete", "raw_responses": float64(4), "point_generations": float64(2), "duration_ms": float64(25)}; !maps.Equal(event, want) {
+	if !maps.Equal(event, want) {
 		t.Fatalf("event fields = %v, want exactly %v", event, want)
 	}
 }
