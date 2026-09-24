@@ -8,10 +8,15 @@ explicables y comparaciones con observaciones históricas.
 
 ## Estado
 
-Esta base todavía no ofrece predicciones ni recomendaciones utilizables. No
-incluye clientes de proveedores meteorológicos, rutas o estaciones, valoración
-de condiciones, cuentas, seguimiento ni envío de contenido por parte de las
-personas usuarias.
+Esta base todavía no ofrece predicciones ni recomendaciones utilizables para
+las personas usuarias. Ya descarga, normaliza y archiva la predicción WRF de
+1 km de MeteoSIX, pero solo desde la línea de comandos y para
+desarrollo: no hay API pública ni interfaz web de predicción, catálogo real de
+puntos, programador ni despliegue. Consulta las
+[operaciones de predicción](docs/contributing.md#operaciones-de-predicción).
+
+Tampoco incluye rutas o estaciones, valoración de condiciones, cuentas,
+seguimiento ni envío de contenido por parte de las personas usuarias.
 
 ## Principios
 
