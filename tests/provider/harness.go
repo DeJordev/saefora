@@ -152,6 +152,8 @@ func providerStatus(err error) string {
 
 // checkSolar requires every requested day to be a solar day or a
 // source-absent day; a rejected day or an unserved point is provider drift.
+// A target_error detail is the provider's exception code and is never
+// reported.
 func checkSolar(days []forecast.SolarDay, absences []forecast.SolarAbsence, requested []forecast.CivilDate, summary *Summary) []string {
 	summary.SolarDays = len(days)
 	summary.SolarAbsences = len(absences)
@@ -163,7 +165,7 @@ func checkSolar(days []forecast.SolarDay, absences []forecast.SolarAbsence, requ
 	}
 	for _, absence := range absences {
 		if absence.Cause == forecast.CauseTargetError {
-			return append(failures, "solar target_error: "+absence.Detail)
+			return append(failures, "solar target_error")
 		}
 		explained[absence.Date] = true
 		if absence.Cause != forecast.CauseSourceAbsent {

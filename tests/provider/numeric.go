@@ -68,18 +68,30 @@ func observeValues(numeric forecast.NumericForecast, covered map[string]bool, su
 
 // checkAbsences counts absences by cause and marks their source fields as
 // covered. Only source_absent is an expected gap; a rejected block or an
-// unserved point is drift.
+// unserved point is drift. A target_error detail is the provider's exception
+// code and a rejected block may carry an unvalidated field name, so neither
+// reaches the failure text; rejection details are the normalizer's own codes.
 func checkAbsences(absences []forecast.NumericAbsence, covered map[string]bool, summary *Summary) []string {
 	summary.AbsencesByCause = make(map[string]int)
 	var failures []string
 	for _, absence := range absences {
 		covered[absence.SourceField] = true
 		summary.AbsencesByCause[string(absence.Cause)]++
-		if absence.Cause == forecast.CauseNormalizationRejected || absence.Cause == forecast.CauseTargetError {
-			failures = append(failures, fmt.Sprintf("numeric %s %s (%s)", absence.Cause, absence.SourceField, absence.Detail))
+		switch absence.Cause {
+		case forecast.CauseTargetError:
+			failures = append(failures, "numeric target_error")
+		case forecast.CauseNormalizationRejected:
+			failures = append(failures, fmt.Sprintf("numeric %s %s (%s)", absence.Cause, approvedFieldOrUnrecognized(absence.SourceField), absence.Detail))
 		}
 	}
 	return failures
+}
+
+func approvedFieldOrUnrecognized(sourceField string) string {
+	if slices.Contains(approvedSourceFields, sourceField) {
+		return sourceField
+	}
+	return "unrecognized"
 }
 
 // describeSchedule records the informative schedule fields. Run hour,

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -18,6 +19,7 @@ type numericFixture struct {
 	divergentRun  bool
 	effectiveDLat float64
 	exceptionCode string
+	extraField    string
 }
 
 // solarFixture describes one generated solar response; the zero value
@@ -85,8 +87,8 @@ func numericResponse(fixture numericFixture) []byte {
 	geometry := object{"type": "Point", "coordinates": []float64{ReferencePoint.Longitude, ReferencePoint.Latitude + fixture.effectiveDLat}}
 
 	var variables []object
-	for _, field := range approvedSourceFields {
-		if field == fixture.omitField {
+	for _, field := range append(slices.Clone(approvedSourceFields), fixture.extraField) {
+		if field == "" || field == fixture.omitField {
 			continue
 		}
 		variable := object{"name": field, "model": model, "grid": "1km", "geometry": geometry, "values": numericValues(field, fixture, modelRun, zone)}

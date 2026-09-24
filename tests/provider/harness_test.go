@@ -12,7 +12,12 @@ import (
 	"time"
 )
 
-const sentinelKey = "sentinel-live-key-4f2a"
+const (
+	sentinelKey = "sentinel-live-key-4f2a"
+	// providerSentinel stands for provider-supplied text that the output must
+	// never echo, such as an exception code or an unrecognized field name.
+	providerSentinel = "provider-sentinel-text"
+)
 
 var fixedNow = time.Date(2026, time.September, 24, 9, 0, 0, 0, time.UTC)
 
@@ -64,6 +69,11 @@ func TestRun(t *testing.T) {
 			wantSummary: []string{"absences_by_cause=normalization_rejected:8"},
 		},
 		{
+			name: "rejected unrecognized field fails without its name", key: sentinelKey, keySet: true,
+			provider:    providerFixture{numeric: numericFixture{model: "ARPEGE", extraField: providerSentinel}},
+			wantOutcome: OutcomeFail, wantHits: 2, wantFailure: "numeric normalization_rejected unrecognized (invalid_model_grid)",
+		},
+		{
 			name: "non-UTC instants fail", key: sentinelKey, keySet: true,
 			provider:    providerFixture{numeric: numericFixture{offset: time.FixedZone("CEST", 2*60*60)}},
 			wantOutcome: OutcomeFail, wantHits: 2, wantFailure: "not UTC",
@@ -88,7 +98,7 @@ func TestRun(t *testing.T) {
 		},
 		{
 			name: "numeric target error fails", key: sentinelKey, keySet: true,
-			provider:    providerFixture{numeric: numericFixture{exceptionCode: "E-OUT-OF-GRID"}},
+			provider:    providerFixture{numeric: numericFixture{exceptionCode: providerSentinel}},
 			wantOutcome: OutcomeFail, wantHits: 2, wantFailure: "target_error",
 		},
 		{
@@ -103,7 +113,7 @@ func TestRun(t *testing.T) {
 		},
 		{
 			name: "solar target error fails", key: sentinelKey, keySet: true,
-			provider:    providerFixture{solar: solarFixture{exceptionCode: "E-SOLAR"}},
+			provider:    providerFixture{solar: solarFixture{exceptionCode: providerSentinel}},
 			wantOutcome: OutcomeFail, wantHits: 2, wantFailure: "solar target_error",
 		},
 	}
@@ -206,7 +216,7 @@ func TestGatesNeverRunTheLiveTag(t *testing.T) {
 func assertRedacted(t *testing.T, output, serverURL string) {
 	t.Helper()
 	forbidden := []string{
-		sentinelKey, "API_KEY", "apiKey", serverURL, "127.0.0.1", "coords",
+		sentinelKey, providerSentinel, "API_KEY", "apiKey", serverURL, "127.0.0.1", "coords",
 		"8.5446", "42.8806", "8.544", "42.880", "8.54", "42.88",
 	}
 	for _, value := range forbidden {
