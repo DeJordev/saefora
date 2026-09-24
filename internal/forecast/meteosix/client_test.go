@@ -272,16 +272,23 @@ func TestNumericClientFetchesOneBatch(t *testing.T) {
 			if !reflect.DeepEqual(testCase.request.Points, pointsBefore) || !reflect.DeepEqual(testCase.request.Variables, variablesBefore) {
 				t.Error("FetchNumeric mutated caller-owned request slices")
 			}
-			if len(batches) != 1 {
-				t.Fatalf("expected one batch, got %d", len(batches))
-			}
-			if batches[0].FirstPointIndex != 0 || batches[0].PointCount != len(testCase.request.Points) {
-				t.Errorf("unexpected batch range: first=%d count=%d", batches[0].FirstPointIndex, batches[0].PointCount)
-			}
-			if !bytes.Equal(batches[0].RawResponse, fixture) {
-				t.Error("raw response did not match the fixture exactly")
-			}
+			assertSingleBatch(t, batches, len(testCase.request.Points), fixture)
 		})
+	}
+}
+
+// assertSingleBatch checks one batch covers all pointCount points and holds
+// fixture verbatim.
+func assertSingleBatch(t *testing.T, batches []NumericBatch, pointCount int, fixture []byte) {
+	t.Helper()
+	if len(batches) != 1 {
+		t.Fatalf("expected one batch, got %d", len(batches))
+	}
+	if batches[0].FirstPointIndex != 0 || batches[0].PointCount != pointCount {
+		t.Errorf("unexpected batch range: first=%d count=%d", batches[0].FirstPointIndex, batches[0].PointCount)
+	}
+	if !bytes.Equal(batches[0].RawResponse, fixture) {
+		t.Error("raw response did not match the fixture exactly")
 	}
 }
 

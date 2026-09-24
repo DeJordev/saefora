@@ -74,10 +74,7 @@ func TestNumericClientHonorsCancellation(t *testing.T) {
 		client := newFailureClient(context.Canceled)
 		_, err := client.FetchNumeric(ctx, numericRequestForTest())
 
-		assertNumericErrorKind(t, err, ErrorCanceled)
-		if !errors.Is(err, context.Canceled) {
-			t.Fatal("expected cancellation to remain detectable")
-		}
+		assertStillDetectable(t, err, ErrorCanceled, context.Canceled)
 	})
 
 	t.Run("in-flight cancellation", func(t *testing.T) {
@@ -101,10 +98,7 @@ func TestNumericClientHonorsCancellation(t *testing.T) {
 		cancel()
 
 		fetchErr := <-result
-		assertNumericErrorKind(t, fetchErr, ErrorCanceled)
-		if !errors.Is(fetchErr, context.Canceled) {
-			t.Fatal("expected in-flight cancellation to remain detectable")
-		}
+		assertStillDetectable(t, fetchErr, ErrorCanceled, context.Canceled)
 	})
 
 	t.Run("cancellation while reading response", func(t *testing.T) {
@@ -126,10 +120,7 @@ func TestNumericClientHonorsCancellation(t *testing.T) {
 		cancel()
 
 		fetchErr := <-result
-		assertNumericErrorKind(t, fetchErr, ErrorCanceled)
-		if !errors.Is(fetchErr, context.Canceled) {
-			t.Fatal("expected body-read cancellation to remain detectable")
-		}
+		assertStillDetectable(t, fetchErr, ErrorCanceled, context.Canceled)
 		if !body.closed.Load() {
 			t.Fatal("expected canceled response body to close")
 		}
@@ -142,10 +133,7 @@ func TestNumericClientHonorsCancellation(t *testing.T) {
 		client := newFailureClient(context.DeadlineExceeded)
 		_, err := client.FetchNumeric(ctx, numericRequestForTest())
 
-		assertNumericErrorKind(t, err, ErrorDeadlineExceeded)
-		if !errors.Is(err, context.DeadlineExceeded) {
-			t.Fatal("expected deadline to remain detectable")
-		}
+		assertStillDetectable(t, err, ErrorDeadlineExceeded, context.DeadlineExceeded)
 	})
 
 	t.Run("deadline while reading response", func(t *testing.T) {
@@ -168,10 +156,7 @@ func TestNumericClientHonorsCancellation(t *testing.T) {
 		cancel()
 
 		fetchErr := <-result
-		assertNumericErrorKind(t, fetchErr, ErrorDeadlineExceeded)
-		if !errors.Is(fetchErr, context.DeadlineExceeded) {
-			t.Fatal("expected body-read deadline to remain detectable")
-		}
+		assertStillDetectable(t, fetchErr, ErrorDeadlineExceeded, context.DeadlineExceeded)
 		if !body.closed.Load() {
 			t.Fatal("expected canceled response body to close")
 		}
@@ -214,15 +199,32 @@ func TestNumericBatchesStopAfterFailure(t *testing.T) {
 	if batches != nil {
 		t.Fatal("expected no partial batches after a later failure")
 	}
-	var numericError *ProviderError
-	if !errors.As(err, &numericError) || numericError.BatchNumber != 2 || numericError.StatusCode != http.StatusBadRequest {
-		t.Fatalf("unexpected batch failure context: %v", err)
-	}
+	assertProviderFailure(t, err, 2, http.StatusBadRequest)
 	if got := attempts.Load(); got != 2 {
 		t.Fatalf("expected exactly two attempts and no third request, got %d", got)
 	}
 	if !firstBody.closed.Load() || !secondBody.closed.Load() {
 		t.Fatal("expected every acquired batch body to close after failure")
+	}
+}
+
+// assertStillDetectable checks err is a numeric failure of kind whose cause
+// errors.Is still reports.
+func assertStillDetectable(t *testing.T, err error, kind ErrorKind, cause error) {
+	t.Helper()
+	assertNumericErrorKind(t, err, kind)
+	if !errors.Is(err, cause) {
+		t.Fatalf("expected %v to remain detectable, got %v", cause, err)
+	}
+}
+
+// assertProviderFailure checks err is the provider failure of batch with
+// status.
+func assertProviderFailure(t *testing.T, err error, batch, status int) {
+	t.Helper()
+	var numericError *ProviderError
+	if !errors.As(err, &numericError) || numericError.BatchNumber != batch || numericError.StatusCode != status {
+		t.Fatalf("unexpected batch failure context: %v", err)
 	}
 }
 

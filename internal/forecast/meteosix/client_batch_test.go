@@ -125,29 +125,41 @@ func TestNumericBatchesSplitAtTwenty(t *testing.T) {
 				t.Fatalf("fetch numeric forecast: %v", err)
 			}
 
-			if len(batches) != len(testCase.wantRanges) {
-				t.Fatalf("expected %d batches, got %d", len(testCase.wantRanges), len(batches))
-			}
-			for index, wantRange := range testCase.wantRanges {
-				if batches[index].FirstPointIndex != wantRange[0] || batches[index].PointCount != wantRange[1] {
-					t.Errorf("batch %d: expected range first=%d count=%d, got first=%d count=%d",
-						index+1, wantRange[0], wantRange[1], batches[index].FirstPointIndex, batches[index].PointCount)
-				}
-				if !bytes.Equal(batches[index].RawResponse, fixture) {
-					t.Errorf("batch %d: raw response did not match the fixture exactly", index+1)
-				}
-			}
-
-			recorded := recorder.recorded()
-			if len(recorded) != len(testCase.wantRanges) {
-				t.Fatalf("expected %d requests, got %d", len(testCase.wantRanges), len(recorded))
-			}
-			for index, coords := range recorded {
-				if sent := len(strings.Split(coords, ";")); sent > maximumBatchSize {
-					t.Errorf("request %d carried %d points, above the %d-point maximum", index+1, sent, maximumBatchSize)
-				}
-			}
+			assertBatchRanges(t, batches, testCase.wantRanges, fixture)
+			assertRequestsWithinBatchMaximum(t, recorder.recorded(), len(testCase.wantRanges))
 		})
+	}
+}
+
+// assertBatchRanges checks one batch per range, in order, each carrying
+// fixture verbatim.
+func assertBatchRanges(t *testing.T, batches []NumericBatch, wantRanges [][2]int, fixture []byte) {
+	t.Helper()
+	if len(batches) != len(wantRanges) {
+		t.Fatalf("expected %d batches, got %d", len(wantRanges), len(batches))
+	}
+	for index, wantRange := range wantRanges {
+		if batches[index].FirstPointIndex != wantRange[0] || batches[index].PointCount != wantRange[1] {
+			t.Errorf("batch %d: expected range first=%d count=%d, got first=%d count=%d",
+				index+1, wantRange[0], wantRange[1], batches[index].FirstPointIndex, batches[index].PointCount)
+		}
+		if !bytes.Equal(batches[index].RawResponse, fixture) {
+			t.Errorf("batch %d: raw response did not match the fixture exactly", index+1)
+		}
+	}
+}
+
+// assertRequestsWithinBatchMaximum checks want requests were sent, none
+// above the batch maximum.
+func assertRequestsWithinBatchMaximum(t *testing.T, recorded []string, want int) {
+	t.Helper()
+	if len(recorded) != want {
+		t.Fatalf("expected %d requests, got %d", want, len(recorded))
+	}
+	for index, coords := range recorded {
+		if sent := len(strings.Split(coords, ";")); sent > maximumBatchSize {
+			t.Errorf("request %d carried %d points, above the %d-point maximum", index+1, sent, maximumBatchSize)
+		}
 	}
 }
 
@@ -196,8 +208,17 @@ func TestNumericBatchesPreserveOrderAndDuplicates(t *testing.T) {
 		t.Error("expected batches to be issued one at a time")
 	}
 
-	wantRanges := [][2]int{{0, 20}, {20, 20}, {40, 1}}
 	recorded := recorder.recorded()
+	assertBatchesInCallerOrder(t, recorded, batches, points, [][2]int{{0, 20}, {20, 20}, {40, 1}})
+	if occurrences := countTransmissions(recorded, expectedCoords(points[0:1])); occurrences != 3 {
+		t.Errorf("expected the repeated point to be transmitted 3 times, got %d", occurrences)
+	}
+}
+
+// assertBatchesInCallerOrder checks each request sent its range of points
+// in caller order and each batch starts at that range.
+func assertBatchesInCallerOrder(t *testing.T, recorded []string, batches []NumericBatch, points []Point, wantRanges [][2]int) {
+	t.Helper()
 	if len(recorded) != len(wantRanges) || len(batches) != len(wantRanges) {
 		t.Fatalf("expected %d requests and batches, got %d and %d", len(wantRanges), len(recorded), len(batches))
 	}
@@ -210,19 +231,19 @@ func TestNumericBatchesPreserveOrderAndDuplicates(t *testing.T) {
 			t.Errorf("batch %d: expected first point index %d, got %d", index+1, wantRange[0], batches[index].FirstPointIndex)
 		}
 	}
+}
 
-	// The repeated point shares a prefix with its neighbours, so occurrences
-	// are counted pair by pair rather than over the joined query values.
-	repeated := expectedCoords(points[0:1])
+// countTransmissions counts pair across every recorded request. The repeated
+// point shares a prefix with its neighbours, so occurrences are counted pair
+// by pair rather than over the joined query values.
+func countTransmissions(recorded []string, pair string) int {
 	occurrences := 0
 	for _, coords := range recorded {
-		for _, pair := range strings.Split(coords, ";") {
-			if pair == repeated {
+		for _, sent := range strings.Split(coords, ";") {
+			if sent == pair {
 				occurrences++
 			}
 		}
 	}
-	if occurrences != 3 {
-		t.Errorf("expected the repeated point to be transmitted 3 times, got %d", occurrences)
-	}
+	return occurrences
 }
