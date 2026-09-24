@@ -213,6 +213,11 @@ func TestRunServesLivenessWhenPostgreSQLIsUnavailable(t *testing.T) {
 	})
 
 	client := http.Client{Timeout: 100 * time.Millisecond}
+	// A poll that times out mid-dial leaves the transport an idle connection
+	// that never sends a request; Shutdown waits 5 s for such a connection
+	// (Go issue 22682). Cleanups run last-in first-out, so this closes it
+	// before the stop signal above.
+	t.Cleanup(client.CloseIdleConnections)
 	waitForLiveness(t, &client, address)
 
 	response, err := client.Get("http://" + address + "/api/v1/health/ready")
