@@ -4,7 +4,8 @@ Un titorial é un percorrido completo e guiado para aprender facendo. Cada paso
 produce un resultado que podes comprobar, e ao final o repositorio queda como
 estaba ou nun estado útil.
 
-Aínda non hai titoriais publicados. Mentres tanto, o [README](../../README.md)
-describe o percorrido verificado desde unha copia limpa.
+- [Primeiro arquivo de predicións](first-forecast-archive.md): prepara unha
+  copia, rexistra un obxectivo e continúa coa sincronización e unha consulta
+  puntual cando teñas unha clave propia de MeteoSIX.
 
 Volver á [documentación](../README.md).

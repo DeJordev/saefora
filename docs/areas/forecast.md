@@ -10,6 +10,7 @@ desde a liña de comandos.
 
 | Tipo | Documento |
 |---|---|
+| Titorial | [Primeiro arquivo de predicións](../tutorials/first-forecast-archive.md) |
 | Guía | [Obxectivos](../how-to/manage-forecast-targets.md), [sincronización](../how-to/run-sync.md), [consulta puntual e poda](../how-to/point-query-and-prune.md) |
 | Guía | [Engadir un caso de uso](../how-to/add-use-case.md) |
 | Referencia | [Operacións de predición](../reference/cli.md) |
