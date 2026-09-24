@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/DeJordev/saefora/internal/forecast"
@@ -75,16 +76,24 @@ type OperationalStore interface {
 // ValidateSyncJobSummary rejects a terminal state that cannot be represented
 // safely and unambiguously in the operational archive.
 func ValidateSyncJobSummary(summary SyncJobSummary) error {
-	if summary.StartedAt.IsZero() {
-		return fmt.Errorf("invalid sync job summary: started at must not be zero")
+	if err := validateSyncJobTimes(summary); err != nil {
+		return err
 	}
-	if summary.FinishedAt.IsZero() {
-		return fmt.Errorf("invalid sync job summary: finished at must not be zero")
+	if slices.ContainsFunc(summary.counts(), func(count int) bool { return count < 0 }) {
+		return fmt.Errorf("invalid sync job summary: counts must not be negative")
 	}
-	if summary.FinishedAt.Before(summary.StartedAt) {
-		return fmt.Errorf("invalid sync job summary: finished at must not precede started at")
+	if summary.Succeeded+summary.Failed > summary.Targets {
+		return fmt.Errorf("invalid sync job summary: terminal attempts must not exceed targets")
 	}
-	for _, count := range []int{
+	if summary.FailureCategory != nil && !summary.FailureCategory.Valid() {
+		return fmt.Errorf("invalid sync job summary: failure category is not recognized")
+	}
+	return validateSyncJobOutcome(summary)
+}
+
+// counts lists every count a summary carries, in declaration order.
+func (summary SyncJobSummary) counts() []int {
+	return []int{
 		summary.Targets,
 		summary.Succeeded,
 		summary.Failed,
@@ -94,56 +103,78 @@ func ValidateSyncJobSummary(summary SyncJobSummary) error {
 		summary.Corrections,
 		summary.Gaps,
 		summary.Retries,
-	} {
-		if count < 0 {
-			return fmt.Errorf("invalid sync job summary: counts must not be negative")
-		}
 	}
-	if summary.Succeeded+summary.Failed > summary.Targets {
-		return fmt.Errorf("invalid sync job summary: terminal attempts must not exceed targets")
-	}
-	if summary.FailureCategory != nil && !summary.FailureCategory.Valid() {
-		return fmt.Errorf("invalid sync job summary: failure category is not recognized")
-	}
+}
 
+func validateSyncJobTimes(summary SyncJobSummary) error {
+	if summary.StartedAt.IsZero() {
+		return fmt.Errorf("invalid sync job summary: started at must not be zero")
+	}
+	if summary.FinishedAt.IsZero() {
+		return fmt.Errorf("invalid sync job summary: finished at must not be zero")
+	}
+	if summary.FinishedAt.Before(summary.StartedAt) {
+		return fmt.Errorf("invalid sync job summary: finished at must not precede started at")
+	}
+	return nil
+}
+
+// validateSyncJobOutcome checks the run, failure category and counts each
+// outcome requires.
+func validateSyncJobOutcome(summary SyncJobSummary) error {
 	switch summary.Outcome {
 	case SyncOutcomeComplete:
-		if summary.RunID == nil {
-			return fmt.Errorf("invalid sync job summary: complete outcome requires a run")
-		}
-		if summary.FailureCategory != nil {
-			return fmt.Errorf("invalid sync job summary: complete outcome must not have a failure category")
-		}
-		if summary.Failed != 0 {
-			return fmt.Errorf("invalid sync job summary: complete outcome must not have failed targets")
-		}
+		return validateCompleteSummary(summary)
 	case SyncOutcomePartial:
-		if summary.RunID == nil {
-			return fmt.Errorf("invalid sync job summary: partial outcome requires a run")
-		}
-		if summary.FailureCategory != nil {
-			return fmt.Errorf("invalid sync job summary: partial outcome must not have a failure category")
-		}
+		return requireRunWithoutFailure(summary, "partial")
 	case SyncOutcomeFailed:
 		if summary.FailureCategory == nil {
 			return fmt.Errorf("invalid sync job summary: failed outcome requires a failure category")
 		}
+		return nil
 	case SyncOutcomeCanceled:
 		if summary.FailureCategory == nil || *summary.FailureCategory != FailureCanceled {
 			return fmt.Errorf("invalid sync job summary: canceled outcome requires canceled failure category")
 		}
+		return nil
 	case SyncOutcomeNoTargets:
-		if summary.RunID != nil {
-			return fmt.Errorf("invalid sync job summary: no targets outcome must not have a run")
-		}
-		if summary.FailureCategory != nil {
-			return fmt.Errorf("invalid sync job summary: no targets outcome must not have a failure category")
-		}
-		if summary.Targets != 0 || summary.Succeeded != 0 || summary.Failed != 0 || summary.Values != 0 || summary.Absences != 0 || summary.Rejected != 0 || summary.Corrections != 0 || summary.Gaps != 0 || summary.Retries != 0 {
-			return fmt.Errorf("invalid sync job summary: no targets outcome must have zero counts")
-		}
+		return validateNoTargetsSummary(summary)
 	default:
 		return fmt.Errorf("invalid sync job summary: outcome is not recognized")
+	}
+}
+
+func validateCompleteSummary(summary SyncJobSummary) error {
+	if err := requireRunWithoutFailure(summary, "complete"); err != nil {
+		return err
+	}
+	if summary.Failed != 0 {
+		return fmt.Errorf("invalid sync job summary: complete outcome must not have failed targets")
+	}
+	return nil
+}
+
+// requireRunWithoutFailure checks an outcome that reconciled a run: it names
+// that run and carries no job-level failure.
+func requireRunWithoutFailure(summary SyncJobSummary, outcome string) error {
+	if summary.RunID == nil {
+		return fmt.Errorf("invalid sync job summary: %s outcome requires a run", outcome)
+	}
+	if summary.FailureCategory != nil {
+		return fmt.Errorf("invalid sync job summary: %s outcome must not have a failure category", outcome)
+	}
+	return nil
+}
+
+func validateNoTargetsSummary(summary SyncJobSummary) error {
+	if summary.RunID != nil {
+		return fmt.Errorf("invalid sync job summary: no targets outcome must not have a run")
+	}
+	if summary.FailureCategory != nil {
+		return fmt.Errorf("invalid sync job summary: no targets outcome must not have a failure category")
+	}
+	if slices.ContainsFunc(summary.counts(), func(count int) bool { return count != 0 }) {
+		return fmt.Errorf("invalid sync job summary: no targets outcome must have zero counts")
 	}
 	return nil
 }
