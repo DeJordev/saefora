@@ -11,6 +11,7 @@ web Nuxt e os gates de calidade.
 |---|---|
 | Guía | [Como contribuír](../contributing.md): requisitos, probas de integración e gate público |
 | Guía | [Contorno local](../how-to/local-environment.md), [probas](../how-to/run-tests.md), [diagnóstico](../how-to/troubleshooting.md) |
+| Guía | [Migración e consulta sqlc](../how-to/add-migration-and-query.md), [contrato OpenAPI](../how-to/change-api-contract.md) |
 | Referencia | [Contrato da API HTTP](../../api/openapi.yaml) |
 | Referencia | [Esquema da base de datos](../reference/schema.md) |
 | Referencia | [API HTTP](../reference/http-api.md), [ambiente](../reference/environment.md), [Make e gates](../reference/make-and-quality.md), [paquetes](../reference/packages.md) |
