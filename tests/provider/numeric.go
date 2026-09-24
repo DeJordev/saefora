@@ -135,30 +135,41 @@ func instantsAreUTC(raw []byte) bool {
 	if err := json.Unmarshal(raw, &document); err != nil {
 		return false
 	}
-	checked, utc := 0, true
-	var walk func(node any)
-	walk = func(node any) {
-		switch typed := node.(type) {
-		case map[string]any:
-			for key, child := range typed {
-				if text, ok := child.(string); ok && (key == "timeInstant" || key == "modelRun") {
-					checked++
-					parsed, err := time.Parse(time.RFC3339, text)
-					if _, offset := parsed.Zone(); err != nil || offset != 0 {
-						utc = false
-					}
-					continue
-				}
-				walk(child)
+	scan := utcScan{utc: true}
+	scan.walk(document)
+	return scan.utc && scan.checked > 0
+}
+
+// utcScan counts the string timeInstant and modelRun fields of a decoded
+// JSON document and records whether each has a zero offset.
+type utcScan struct {
+	checked int
+	utc     bool
+}
+
+func (s *utcScan) walk(node any) {
+	switch typed := node.(type) {
+	case map[string]any:
+		for key, child := range typed {
+			if text, ok := child.(string); ok && (key == "timeInstant" || key == "modelRun") {
+				s.check(text)
+				continue
 			}
-		case []any:
-			for _, child := range typed {
-				walk(child)
-			}
+			s.walk(child)
+		}
+	case []any:
+		for _, child := range typed {
+			s.walk(child)
 		}
 	}
-	walk(document)
-	return utc && checked > 0
+}
+
+func (s *utcScan) check(instant string) {
+	s.checked++
+	parsed, err := time.Parse(time.RFC3339, instant)
+	if _, offset := parsed.Zone(); err != nil || offset != 0 {
+		s.utc = false
+	}
 }
 
 // distanceMetres is the haversine great-circle distance between two WGS 84
