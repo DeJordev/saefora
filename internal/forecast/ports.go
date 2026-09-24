@@ -56,9 +56,8 @@ type IngestTargetResult struct {
 	NumericValues  int
 	SkyConditions  int
 	// Corrections counts NumericValue/SkyCondition stores that replaced a
-	// differing already-archived value at the same series identity
-	// It excludes first-time inserts and no-op identical
-	// replays.
+	// differing already-archived value at the same series identity. It
+	// excludes first-time inserts and no-op identical replays.
 	Corrections int
 	// Absences counts explicit, known-cause gaps stored for this execution.
 	Absences int
@@ -72,8 +71,7 @@ type IngestTargetResult struct {
 // SolarIngestOutcome reports what happened when IngestTarget attempted solar
 // reconciliation after a successful atmospheric response. A non-nil Err
 // never erases or invalidates the atmospheric IngestTargetResult it is
-// nested in; the caller decides
-// what to do with a partial pass.
+// nested in; the caller decides what to do with a partial pass.
 type SolarIngestOutcome struct {
 	Days     int
 	Absences int

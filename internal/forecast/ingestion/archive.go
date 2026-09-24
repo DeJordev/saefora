@@ -27,10 +27,7 @@ func ValidateTargetRevisionID(revision forecast.TargetRevisionID) error {
 	return nil
 }
 
-// ValueStore persists the longitudinal normalized forecast archive. Storing
-// the same series identity with an identical value or code changes no row;
-// a differing value or code at the same key replaces it in place (latest
-// value/cause wins).
+// ValueStore persists the longitudinal normalized forecast archive.
 // Storing the same target revision/run/model/grid/variable/unit/effective-
 // point/valid-instant with an identical value or code changes no row; a
 // differing value or code at the same key replaces it in place (latest

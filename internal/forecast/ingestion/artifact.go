@@ -7,8 +7,8 @@ import (
 
 // RawResponseArtifact is one original MeteoSIX numeric response, retained as
 // diagnostic-only evidence. It carries no target revision, URL, header or
-// key: a real request can cover several targets at once, and this type has no field capable of holding
-// authentication material. Response is the exact, uncompressed response
+// key: a real request can cover several targets at once, and this type has
+// no field capable of holding authentication material. Response is the exact, uncompressed response
 // body; RawResponseStore implementations decide how to compress it at rest.
 type RawResponseArtifact struct {
 	Model       string

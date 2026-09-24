@@ -39,7 +39,7 @@ func expectForecastAdminSuccess(t *testing.T, step string, wantContains []string
 	}
 }
 
-// TestForecastAdminTargetLifecycleRegisterMoveDeactivateReactivate proves
+// TestForecastAdminTargetLifecycleRegisterMoveDeactivateReactivate proves the
 // documented command surface end to end against real PostgreSQL: a coordinate
 // change through register performs the revision move, exposed here with no
 // dedicated "move" command, and deactivate/reactivate are idempotent.

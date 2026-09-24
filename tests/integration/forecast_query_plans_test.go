@@ -23,7 +23,7 @@ const (
 	// the test compares it with 2D. Below about 28 runs the newest run is a
 	// large enough share of forecast_values that the planner's choice between
 	// an index and a sequential scan follows ANALYZE's random sample, so the
-	// measurement would not be repeatable with the query planner's random sample.
+	// measurement would not be repeatable.
 	queryPlanDepth = 56
 	// queryPlanTargets and queryPlanHours model a representative workload:
 	// 20-30 targets and four hourly forecast days per run.
