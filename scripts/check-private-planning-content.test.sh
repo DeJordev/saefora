@@ -24,8 +24,11 @@ git -C "$repo" add source.go .gitignore
 git -C "$repo" add -f go.sum
 
 run_scan() {
-	(cd "$repo" && "$scanner") >"$work/stdout" 2>"$work/stderr" &&
-		scan_status=0 || scan_status=$?
+	if (cd "$repo" && "$scanner") >"$work/stdout" 2>"$work/stderr"; then
+		scan_status=0
+	else
+		scan_status=$?
+	fi
 }
 
 run_scan
