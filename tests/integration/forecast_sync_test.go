@@ -180,8 +180,24 @@ func TestForecastSyncCoordinatorPromotesRealPass(t *testing.T) {
 		t.Fatalf("expected both targets to succeed, got %+v", result)
 	}
 
+	assertFixtureRunPromoted(ctx, t, pool)
+	assertPassTargetsSucceeded(ctx, t, pool, result.PassID, 2)
+
+	var valueCount int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM forecast_values WHERE target_revision_id IN ($1, $2)`, int64(first.Revision), int64(second.Revision)).Scan(&valueCount); err != nil {
+		t.Fatalf("count archived values: %v", err)
+	}
+	if valueCount != 18 { // 9 values per target
+		t.Fatalf("expected 18 archived values across both targets, got %d", valueCount)
+	}
+}
+
+// assertFixtureRunPromoted requires WRF 1 km's promoted run to be the sync
+// fixture's model run.
+func assertFixtureRunPromoted(ctx context.Context, t *testing.T, pool *pgxpool.Pool) {
+	t.Helper()
 	var promotedModelRun time.Time
-	err = pool.QueryRow(ctx, `
+	err := pool.QueryRow(ctx, `
 		SELECT r.model_run FROM forecast_promoted_runs p
 		JOIN forecast_runs r ON r.id = p.current_run_id
 		WHERE p.model = 'WRF' AND p.grid = '1km'`).Scan(&promotedModelRun)
@@ -191,23 +207,20 @@ func TestForecastSyncCoordinatorPromotesRealPass(t *testing.T) {
 	if !promotedModelRun.Equal(syncFixtureModelRun) {
 		t.Fatalf("expected the promoted run to match the fixture's model run, got %v", promotedModelRun)
 	}
+}
 
+// assertPassTargetsSucceeded requires pass to hold want targets, each with a
+// terminal successful attempt.
+func assertPassTargetsSucceeded(ctx context.Context, t *testing.T, pool *pgxpool.Pool, pass forecast.PassID, want int) {
+	t.Helper()
 	var attemptedCount, terminalCount int
-	err = pool.QueryRow(ctx, `SELECT count(*), count(*) FILTER (WHERE attempted_at IS NOT NULL AND succeeded)
-		FROM forecast_sync_pass_targets WHERE pass_id = $1`, int64(result.PassID)).Scan(&attemptedCount, &terminalCount)
+	err := pool.QueryRow(ctx, `SELECT count(*), count(*) FILTER (WHERE attempted_at IS NOT NULL AND succeeded)
+		FROM forecast_sync_pass_targets WHERE pass_id = $1`, int64(pass)).Scan(&attemptedCount, &terminalCount)
 	if err != nil {
 		t.Fatalf("read pass targets: %v", err)
 	}
-	if attemptedCount != 2 || terminalCount != 2 {
-		t.Fatalf("expected 2 terminal successful attempts, got attempted=%d terminal=%d", attemptedCount, terminalCount)
-	}
-
-	var valueCount int
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM forecast_values WHERE target_revision_id IN ($1, $2)`, int64(first.Revision), int64(second.Revision)).Scan(&valueCount); err != nil {
-		t.Fatalf("count archived values: %v", err)
-	}
-	if valueCount != 18 { // 9 values per target
-		t.Fatalf("expected 18 archived values across both targets, got %d", valueCount)
+	if attemptedCount != want || terminalCount != want {
+		t.Fatalf("expected %d terminal successful attempts, got attempted=%d terminal=%d", want, attemptedCount, terminalCount)
 	}
 }
 

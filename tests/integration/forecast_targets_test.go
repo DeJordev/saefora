@@ -140,31 +140,38 @@ func TestForecastTargetRegisterSharesRevisionAcrossReferences(t *testing.T) {
 func TestForecastTargetLifecycleMoveClosesPriorAndOpensNewRevision(t *testing.T) {
 	registry, pool := forecastTargetRegistry(t)
 	ctx := context.Background()
-	lat, lon := uniqueCoordinate(t)
-	t.Cleanup(func() { deleteForecastTargetRevisionAtPoint(t, pool, lat, lon) })
 	sourceCapability := "route-catalog"
 	sourceReference := uniqueSourceReference(t)
 
-	original := forecast.Point{Latitude: lat, Longitude: lon}
-	first, err := registry.Register(ctx, sourceCapability, sourceReference, original)
-	if err != nil {
-		t.Fatalf("register original: %v", err)
-	}
-
-	otherLat, otherLon := uniqueCoordinate(t)
-	t.Cleanup(func() { deleteForecastTargetRevisionAtPoint(t, pool, otherLat, otherLon) })
-	moved := forecast.Point{Latitude: otherLat, Longitude: otherLon}
-	after, err := registry.Register(ctx, sourceCapability, sourceReference, moved)
-	if err != nil {
-		t.Fatalf("move to new coordinate: %v", err)
-	}
+	first, _ := registerAtUniquePoint(ctx, t, registry, pool, "register original", sourceCapability, sourceReference)
+	after, moved := registerAtUniquePoint(ctx, t, registry, pool, "move to new coordinate", sourceCapability, sourceReference)
 	if after.Revision == first.Revision {
 		t.Fatalf("expected the move to open a different revision, got the same one %d", after.Revision)
 	}
 	if after.Point != moved || !after.Active() {
 		t.Fatalf("expected the moved reference to be active at the new point, got %+v", after)
 	}
+	assertMoveKeptClosedPrior(ctx, t, pool, sourceCapability, sourceReference, first)
+}
 
+// registerAtUniquePoint registers the reference at a fresh coordinate,
+// removed when the test ends, and returns the reference and that point.
+func registerAtUniquePoint(ctx context.Context, t *testing.T, registry *forecastpostgres.TargetRegistry, pool *pgxpool.Pool, step, sourceCapability, sourceReference string) (forecast.TargetReference, forecast.Point) {
+	t.Helper()
+	lat, lon := uniqueCoordinate(t)
+	t.Cleanup(func() { deleteForecastTargetRevisionAtPoint(t, pool, lat, lon) })
+	point := forecast.Point{Latitude: lat, Longitude: lon}
+	reference, err := registry.Register(ctx, sourceCapability, sourceReference, point)
+	if err != nil {
+		t.Fatalf("%s: %v", step, err)
+	}
+	return reference, point
+}
+
+// assertMoveKeptClosedPrior requires the moved reference to have exactly
+// two history rows, the closed one keeping prior's revision and valid_from.
+func assertMoveKeptClosedPrior(ctx context.Context, t *testing.T, pool *pgxpool.Pool, sourceCapability, sourceReference string, prior forecast.TargetReference) {
+	t.Helper()
 	var historyCount int
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM forecast_target_references WHERE source_capability = $1 AND source_reference = $2`, sourceCapability, sourceReference).Scan(&historyCount); err != nil {
 		t.Fatalf("count history rows: %v", err)
@@ -183,9 +190,9 @@ func TestForecastTargetLifecycleMoveClosesPriorAndOpensNewRevision(t *testing.T)
 	).Scan(&priorRevisionID, &priorValidFrom, &priorValidUntil); err != nil {
 		t.Fatalf("read the closed prior association: %v", err)
 	}
-	if priorRevisionID != int64(first.Revision) || !priorValidFrom.Equal(first.ValidFrom) {
+	if priorRevisionID != int64(prior.Revision) || !priorValidFrom.Equal(prior.ValidFrom) {
 		t.Fatalf("expected the prior association to be closed at revision %d/valid_from %v unchanged, got revision %d/valid_from %v",
-			first.Revision, first.ValidFrom, priorRevisionID, priorValidFrom)
+			prior.Revision, prior.ValidFrom, priorRevisionID, priorValidFrom)
 	}
 }
 
@@ -327,22 +334,10 @@ func TestForecastTargetListReturnsActiveState(t *testing.T) {
 	registry, pool := forecastTargetRegistry(t)
 	ctx := context.Background()
 
-	activeLat, activeLon := uniqueCoordinate(t)
-	t.Cleanup(func() { deleteForecastTargetRevisionAtPoint(t, pool, activeLat, activeLon) })
 	activeCapability, activeReference := "route-catalog", uniqueSourceReference(t)
-	activePoint := forecast.Point{Latitude: activeLat, Longitude: activeLon}
-	active, err := registry.Register(ctx, activeCapability, activeReference, activePoint)
-	if err != nil {
-		t.Fatalf("register active reference: %v", err)
-	}
-
-	closedLat, closedLon := uniqueCoordinate(t)
-	t.Cleanup(func() { deleteForecastTargetRevisionAtPoint(t, pool, closedLat, closedLon) })
+	active, activePoint := registerAtUniquePoint(ctx, t, registry, pool, "register active reference", activeCapability, activeReference)
 	closedCapability, closedReference := "route-catalog", uniqueSourceReference(t)
-	closedPoint := forecast.Point{Latitude: closedLat, Longitude: closedLon}
-	if _, err := registry.Register(ctx, closedCapability, closedReference, closedPoint); err != nil {
-		t.Fatalf("register reference to close: %v", err)
-	}
+	_, closedPoint := registerAtUniquePoint(ctx, t, registry, pool, "register reference to close", closedCapability, closedReference)
 	if _, err := pool.Exec(ctx, `UPDATE forecast_target_references SET valid_until = now() WHERE source_capability = $1 AND source_reference = $2`, closedCapability, closedReference); err != nil {
 		t.Fatalf("close reference: %v", err)
 	}
@@ -354,10 +349,7 @@ func TestForecastTargetListReturnsActiveState(t *testing.T) {
 	if containsReference(activeOnly, closedCapability, closedReference) {
 		t.Fatalf("expected List(false) to exclude the closed reference, got %+v", activeOnly)
 	}
-	found := findReference(t, activeOnly, activeCapability, activeReference)
-	if !found.Active() || found.Point != activePoint || found.Revision != active.Revision {
-		t.Fatalf("expected the active reference to round-trip unchanged, got %+v", found)
-	}
+	assertListedUnchanged(t, activeOnly, activeCapability, activeReference, activePoint, active.Revision)
 
 	all, err := registry.List(ctx, true)
 	if err != nil {
@@ -369,6 +361,16 @@ func TestForecastTargetListReturnsActiveState(t *testing.T) {
 	}
 	if !containsReference(all, activeCapability, activeReference) {
 		t.Fatalf("expected List(true) to also include the active reference, got %+v", all)
+	}
+}
+
+// assertListedUnchanged requires listing to hold the reference active, at
+// point and revision.
+func assertListedUnchanged(t *testing.T, listing []forecast.TargetReference, sourceCapability, sourceReference string, point forecast.Point, revision forecast.TargetRevisionID) {
+	t.Helper()
+	found := findReference(t, listing, sourceCapability, sourceReference)
+	if !found.Active() || found.Point != point || found.Revision != revision {
+		t.Fatalf("expected the active reference to round-trip unchanged, got %+v", found)
 	}
 }
 
