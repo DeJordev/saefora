@@ -115,8 +115,10 @@ type recordedAttempt struct {
 }
 
 type fakePassCoordinatorStore struct {
-	beginErr       error
-	recordErr      error
+	beginErr  error
+	recordErr error
+	// recordErrFor fails RecordAttempt only for this revision.
+	recordErrFor   TargetRevisionID
 	promoteErr     error
 	promoted       bool
 	begun          bool
@@ -144,7 +146,7 @@ func (s *fakePassCoordinatorStore) BeginPass(_ context.Context, model, grid stri
 }
 
 func (s *fakePassCoordinatorStore) RecordAttempt(_ context.Context, pass PassID, revision TargetRevisionID, succeeded bool) error {
-	if s.recordErr != nil {
+	if s.recordErr != nil && (s.recordErrFor == 0 || s.recordErrFor == revision) {
 		return s.recordErr
 	}
 	s.attempts = append(s.attempts, recordedAttempt{pass: pass, revision: revision, succeeded: succeeded})
@@ -167,6 +169,11 @@ func (s *fakePassCoordinatorStore) PromotePass(_ context.Context, _ PassID) (boo
 type fakeOperationalStore struct {
 	job         SyncJobID
 	observedRun RunID
+	gapRecorded bool
+	startErr    error
+	observeErr  error
+	attachErr   error
+	failureErr  error
 	finishErr   error
 	attachedJob SyncJobID
 	attachedRun RunID
@@ -182,24 +189,36 @@ type recordedFailure struct {
 }
 
 func (s *fakeOperationalStore) StartJob(context.Context, time.Time) (SyncJobID, error) {
+	if s.startErr != nil {
+		return 0, s.startErr
+	}
 	s.job = 1
 	return s.job, nil
 }
 
 func (s *fakeOperationalStore) AttachJobRun(_ context.Context, job SyncJobID, run RunID) error {
+	if s.attachErr != nil {
+		return s.attachErr
+	}
 	s.attachedJob = job
 	s.attachedRun = run
 	return nil
 }
 
 func (s *fakeOperationalStore) ObserveRunAndRecordGap(context.Context, string, string, time.Time) (RunID, bool, error) {
-	if s.observedRun != 0 {
-		return s.observedRun, false, nil
+	if s.observeErr != nil {
+		return 0, false, s.observeErr
 	}
-	return 1, false, nil
+	if s.observedRun != 0 {
+		return s.observedRun, s.gapRecorded, nil
+	}
+	return 1, s.gapRecorded, nil
 }
 
 func (s *fakeOperationalStore) RecordAttemptFailure(_ context.Context, pass PassID, revision TargetRevisionID, category FailureCategory) error {
+	if s.failureErr != nil {
+		return s.failureErr
+	}
 	s.failures = append(s.failures, recordedFailure{pass: pass, revision: revision, category: category})
 	return nil
 }
