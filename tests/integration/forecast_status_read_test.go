@@ -52,26 +52,50 @@ func TestForecastStatusReadsLatestJobsRunsAndGaps(t *testing.T) {
 
 	status := readStatus(t, reader)
 
-	if status.LastCompleted == nil || status.LastCompleted.ID != tiedLater {
-		t.Fatalf("expected last completed job %d, got %+v", tiedLater, status.LastCompleted)
+	assertLatestStatusJobs(t, status, statusJobIDs{completed: tiedLater, successful: successful, unfinished: unfinished}, observed)
+	assertStatusRunState(t, status.Runs, model, observed, promoted)
+	assertLatestStatusGap(t, status, model, gapsBefore+1)
+}
+
+// statusJobIDs are the jobs a status read must report as the latest
+// completed, latest successful and unfinished ones.
+type statusJobIDs struct {
+	completed, successful, unfinished forecastoperations.SyncJobID
+}
+
+func assertLatestStatusJobs(t *testing.T, status forecastoperations.OperationalStatus, want statusJobIDs, observed forecast.RunID) {
+	t.Helper()
+	if status.LastCompleted == nil || status.LastCompleted.ID != want.completed {
+		t.Fatalf("expected last completed job %d, got %+v", want.completed, status.LastCompleted)
 	}
 	if retries := status.LastCompleted.Summary.Retries; retries != 6 {
 		t.Fatalf("expected the failed job to keep its 6 retries, got %d", retries)
 	}
-	if status.LastSuccessful == nil || status.LastSuccessful.ID != successful {
-		t.Fatalf("expected last successful job %d, got %+v", successful, status.LastSuccessful)
+	if status.LastSuccessful == nil || status.LastSuccessful.ID != want.successful {
+		t.Fatalf("expected last successful job %d, got %+v", want.successful, status.LastSuccessful)
 	}
-	summary := status.LastSuccessful.Summary
+	assertSeededPartialSummary(t, status.LastSuccessful.Summary, observed)
+	if status.Unfinished == nil || status.Unfinished.ID != want.unfinished || status.Unfinished.RunID == nil || *status.Unfinished.RunID != observed {
+		t.Fatalf("expected unfinished job %d with run %d, got %+v", want.unfinished, observed, status.Unfinished)
+	}
+}
+
+// assertSeededPartialSummary requires summary to be the partial job that
+// statusJobSeeder.finish writes for observed.
+func assertSeededPartialSummary(t *testing.T, summary forecastoperations.SyncJobSummary, observed forecast.RunID) {
+	t.Helper()
 	if summary.Outcome != forecastoperations.SyncOutcomePartial || summary.RunID == nil || *summary.RunID != observed ||
 		summary.Targets != 2 || summary.Failed != 1 || summary.Corrections != 1 || summary.Gaps != 1 || summary.Retries != 2 {
 		t.Fatalf("unexpected successful summary: %+v", summary)
 	}
-	if status.Unfinished == nil || status.Unfinished.ID != unfinished || status.Unfinished.RunID == nil || *status.Unfinished.RunID != observed {
-		t.Fatalf("expected unfinished job %d with run %d, got %+v", unfinished, observed, status.Unfinished)
-	}
-	assertStatusRunState(t, status.Runs, model, observed, promoted)
-	if status.GapCount != gapsBefore+1 {
-		t.Fatalf("expected %d gaps, got %d", gapsBefore+1, status.GapCount)
+}
+
+// assertLatestStatusGap requires wantCount gaps in total, the latest being
+// model's 24-25 h cadence gap after statusReadBase.
+func assertLatestStatusGap(t *testing.T, status forecastoperations.OperationalStatus, model string, wantCount int) {
+	t.Helper()
+	if status.GapCount != wantCount {
+		t.Fatalf("expected %d gaps, got %d", wantCount, status.GapCount)
 	}
 	wantGap := forecastoperations.ArchiveGap{Model: model, Grid: "1km", StartsAt: statusReadBase.Add(24 * time.Hour), EndsAt: statusReadBase.Add(25 * time.Hour)}
 	if status.LatestGap == nil || status.LatestGap.Model != wantGap.Model || !status.LatestGap.StartsAt.Equal(wantGap.StartsAt) || !status.LatestGap.EndsAt.Equal(wantGap.EndsAt) {
