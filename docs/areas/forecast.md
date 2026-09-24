@@ -10,6 +10,7 @@ desde a liña de comandos.
 
 | Tipo | Documento |
 |---|---|
+| Guía | [Obxectivos](../how-to/manage-forecast-targets.md), [sincronización](../how-to/run-sync.md), [consulta puntual e poda](../how-to/point-query-and-prune.md) |
 | Referencia | [Operacións de predición](../reference/cli.md) |
 | Referencia | [Esquema: obxectivos de predición](../reference/schema.md#obxectivos-de-predición) |
 | Referencia | [Esquema: arquivo de predicións](../reference/schema.md#arquivo-de-predicións) |
