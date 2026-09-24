@@ -18,6 +18,7 @@ import (
 
 	"github.com/DeJordev/saefora/internal/forecast"
 	"github.com/DeJordev/saefora/internal/forecast/workerapp"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func TestForecastWorkerSyncHelper(t *testing.T) {
@@ -42,23 +43,11 @@ func TestForecastWorkerSyncProcessReplaysIdempotently(t *testing.T) {
 
 	first := runWorkerHelper(t, server.URL)
 	second := runWorkerHelper(t, server.URL)
-	for _, output := range []string{first, second} {
-		if !strings.Contains(output, `"outcome":"complete"`) || strings.Count(output, "forecast sync finished") != 1 {
-			t.Fatalf("unexpected worker result: %q", output)
-		}
-	}
-	if !strings.Contains(first, `"promoted":true`) || !strings.Contains(second, `"promoted":false`) {
-		t.Fatalf("expected promotion then replay, first=%q second=%q", first, second)
-	}
-	if !strings.Contains(first, `"observed_run":`) || !strings.Contains(first, `"promoted_run":`) ||
-		!strings.Contains(second, `"observed_run":`) || strings.Contains(second, `"promoted_run":`) {
-		t.Fatalf("unexpected run labels, first=%q second=%q", first, second)
-	}
-	for _, output := range []string{first, second} {
-		if strings.Contains(output, "-8.71") || strings.Contains(output, "test-placeholder") || strings.Contains(output, server.URL) {
-			t.Fatalf("worker output exposed input or provider detail: %q", output)
-		}
-	}
+	assertCompleteSyncOutput(t, first)
+	assertCompleteSyncOutput(t, second)
+	assertPromotionThenReplay(t, first, second)
+	assertNoSyncInputInOutput(t, first, server.URL)
+	assertNoSyncInputInOutput(t, second, server.URL)
 
 	var values, jobs int
 	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM forecast_values WHERE target_revision_id = $1`, int64(target.Revision)).Scan(&values); err != nil {
@@ -73,6 +62,36 @@ func TestForecastWorkerSyncProcessReplaysIdempotently(t *testing.T) {
 	}
 }
 
+func assertCompleteSyncOutput(t *testing.T, output string) {
+	t.Helper()
+	if !strings.Contains(output, `"outcome":"complete"`) || strings.Count(output, "forecast sync finished") != 1 {
+		t.Fatalf("unexpected worker result: %q", output)
+	}
+}
+
+// assertPromotionThenReplay requires the first run to promote and report
+// both run labels, and its replay to promote nothing and report only the
+// observed run.
+func assertPromotionThenReplay(t *testing.T, first, second string) {
+	t.Helper()
+	if !strings.Contains(first, `"promoted":true`) || !strings.Contains(second, `"promoted":false`) {
+		t.Fatalf("expected promotion then replay, first=%q second=%q", first, second)
+	}
+	if !strings.Contains(first, `"observed_run":`) || !strings.Contains(first, `"promoted_run":`) ||
+		!strings.Contains(second, `"observed_run":`) || strings.Contains(second, `"promoted_run":`) {
+		t.Fatalf("unexpected run labels, first=%q second=%q", first, second)
+	}
+}
+
+// assertNoSyncInputInOutput requires output to omit the target coordinate,
+// the provider key and the provider URL.
+func assertNoSyncInputInOutput(t *testing.T, output, providerURL string) {
+	t.Helper()
+	if strings.Contains(output, "-8.71") || strings.Contains(output, "test-placeholder") || strings.Contains(output, providerURL) {
+		t.Fatalf("worker output exposed input or provider detail: %q", output)
+	}
+}
+
 func TestForecastWorkerSyncProcessCancelsAndCloses(t *testing.T) {
 	for _, sig := range []os.Signal{os.Interrupt, syscall.SIGTERM} {
 		t.Run(sig.String(), func(t *testing.T) { testWorkerCancellation(t, sig) })
@@ -82,10 +101,7 @@ func TestForecastWorkerSyncProcessCancelsAndCloses(t *testing.T) {
 func testWorkerCancellation(t *testing.T, sig os.Signal) {
 	pool := syncPool(t)
 	registerSyncTarget(t, pool, "worker-cancel-"+sig.String(), forecast.Point{Longitude: -8.71, Latitude: 43.41})
-	var latestJobID int64
-	if err := pool.QueryRow(context.Background(), `SELECT COALESCE(MAX(id), 0) FROM forecast_sync_jobs`).Scan(&latestJobID); err != nil {
-		t.Fatalf("read latest job id: %v", err)
-	}
+	latestJobID := latestSyncJobID(t, pool)
 	t.Cleanup(func() {
 		mustExec(t, pool, `DELETE FROM forecast_sync_jobs WHERE id > $1 AND run_id IS NULL`, latestJobID)
 	})
@@ -96,16 +112,8 @@ func testWorkerCancellation(t *testing.T, sig os.Signal) {
 		<-request.Context().Done()
 	}))
 	t.Cleanup(server.Close)
-
-	databaseURL, err := url.Parse(os.Getenv("DATABASE_URL"))
-	if err != nil {
-		t.Fatalf("parse local database URL: %v", err)
-	}
-	query := databaseURL.Query()
 	applicationName := "fc21-worker-cancel-" + sig.String()
-	query.Set("application_name", applicationName)
-	databaseURL.RawQuery = query.Encode()
-	t.Setenv("DATABASE_URL", databaseURL.String())
+	setDatabaseApplicationName(t, applicationName)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -124,11 +132,32 @@ func testWorkerCancellation(t *testing.T, sig os.Signal) {
 	if err := cmd.Process.Signal(sig); err != nil {
 		t.Fatalf("signal worker: %v", err)
 	}
-	err = cmd.Wait()
+	err := cmd.Wait()
 	if cmd.ProcessState.ExitCode() != 1 || !strings.Contains(output.String(), `"outcome":"canceled"`) ||
 		!strings.Contains(output.String(), `"failure_category":"canceled"`) {
 		t.Fatalf("expected exit 1 with canceled event, err=%v output=%q", err, output.String())
 	}
+	assertCanceledSyncClosed(t, pool, applicationName, latestJobID)
+}
+
+// setDatabaseApplicationName points DATABASE_URL, for the rest of the test,
+// at the same database under applicationName.
+func setDatabaseApplicationName(t *testing.T, applicationName string) {
+	t.Helper()
+	databaseURL, err := url.Parse(os.Getenv("DATABASE_URL"))
+	if err != nil {
+		t.Fatalf("parse local database URL: %v", err)
+	}
+	query := databaseURL.Query()
+	query.Set("application_name", applicationName)
+	databaseURL.RawQuery = query.Encode()
+	t.Setenv("DATABASE_URL", databaseURL.String())
+}
+
+// assertCanceledSyncClosed requires no open session under applicationName
+// and exactly one canceled job after latestJobID.
+func assertCanceledSyncClosed(t *testing.T, pool *pgxpool.Pool, applicationName string, latestJobID int64) {
+	t.Helper()
 	var active, canceledJobs int
 	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM pg_stat_activity WHERE application_name = $1`, applicationName).Scan(&active); err != nil {
 		t.Fatalf("count worker connections: %v", err)
