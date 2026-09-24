@@ -11,15 +11,19 @@ import (
 )
 
 type fakeNumericProvider struct {
-	response NumericForecast
-	point    Point
-	calls    int
-	err      error
+	response   NumericForecast
+	point      Point
+	calls      int
+	err        error
+	afterFetch func()
 }
 
 func (p *fakeNumericProvider) FetchNumeric(_ context.Context, point Point) (NumericForecast, error) {
 	p.calls++
 	p.point = point
+	if p.afterFetch != nil {
+		p.afterFetch()
+	}
 	if p.err != nil {
 		return NumericForecast{}, p.err
 	}
@@ -99,6 +103,8 @@ type fakeValueStore struct {
 	solarAbsenceErr error
 	correctedValue  bool
 	correctedSky    bool
+	afterValue      func()
+	afterSolarDay   func()
 }
 
 func (s *fakeValueStore) StoreValue(_ context.Context, _ TargetRevisionID, value NumericValue) (bool, error) {
@@ -106,6 +112,9 @@ func (s *fakeValueStore) StoreValue(_ context.Context, _ TargetRevisionID, value
 		return false, s.valueErr
 	}
 	s.values = append(s.values, value)
+	if s.afterValue != nil {
+		s.afterValue()
+	}
 	return s.correctedValue, nil
 }
 
@@ -130,6 +139,9 @@ func (s *fakeValueStore) StoreSolarDay(_ context.Context, _ TargetRevisionID, da
 		return s.solarDayErr
 	}
 	s.solarDays = append(s.solarDays, day)
+	if s.afterSolarDay != nil {
+		s.afterSolarDay()
+	}
 	return nil
 }
 
