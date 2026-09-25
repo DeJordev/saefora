@@ -1,4 +1,4 @@
-// Package adminapp implements the monitored hiking evaluation diagnostic command.
+// Package adminapp implements the hiking evaluation diagnostic command.
 package adminapp
 
 import (
@@ -35,19 +35,14 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, connectPo
 		return 0
 	}
 	if args[0] == "evaluate" {
-		if len(args) == 2 && args[1] == "--help" {
-			printEvaluateHelp(stdout)
-			return 0
-		}
 		request, err := parseEvaluateArgs(args[1:])
-		if errors.Is(err, flag.ErrHelp) {
-			printEvaluateHelp(stdout)
-			return 0
+		if err != nil {
+			return reportEvaluateArguments(stdout, stderr, err)
 		}
-		if err == nil && request.Points[0].Source == hiking.SourceCoordinate {
+		if request.Points[0].Source == hiking.SourceCoordinate {
 			return runCoordinate(ctx, request, stdout, stderr, connectPoint, clock)
 		}
-		return runEvaluate(ctx, args[1:], stdout, stderr, connectReader, time.Now)
+		return runMonitored(ctx, request, stdout, stderr, connectReader, time.Now)
 	}
 	fmt.Fprintln(stderr, "error: unsupported hiking command")
 	printHikingHelp(stderr)
@@ -74,15 +69,23 @@ func connectReader(ctx context.Context) (currentReader, func(), error) {
 
 func runEvaluate(parent context.Context, args []string, stdout, stderr io.Writer, connect connectFunc, clock func() time.Time) int {
 	request, err := parseEvaluateArgs(args)
+	if err != nil {
+		return reportEvaluateArguments(stdout, stderr, err)
+	}
+	return runMonitored(parent, request, stdout, stderr, connect, clock)
+}
+
+func reportEvaluateArguments(stdout, stderr io.Writer, err error) int {
 	if errors.Is(err, flag.ErrHelp) {
 		printEvaluateHelp(stdout)
 		return 0
 	}
-	if err != nil {
-		fmt.Fprintf(stderr, "error: %v\n", err)
-		printEvaluateHelp(stderr)
-		return 2
-	}
+	fmt.Fprintf(stderr, "error: %v\n", err)
+	printEvaluateHelp(stderr)
+	return 2
+}
+
+func runMonitored(parent context.Context, request hiking.Request, stdout, stderr io.Writer, connect connectFunc, clock func() time.Time) int {
 	ctx, cancel := context.WithTimeout(parent, 10*time.Second)
 	defer cancel()
 	reader, closeReader, err := connect(ctx)
