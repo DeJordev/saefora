@@ -64,6 +64,8 @@ func TestClassifyDaylight(t *testing.T) {
 	}{
 		{"at sunrise", at(8, 0), at(9, 0), solar, hiking.CategoryFavorable},
 		{"at sunset", at(17, 0), at(18, 0), solar, hiking.CategoryFavorable},
+		{"one minute before sunrise", at(7, 59), at(8, 59), solar, hiking.CategoryMixed},
+		{"one minute after sunset", at(17, 1), at(18, 1), solar, hiking.CategoryMixed},
 		{"at sunrise margin", at(7, 30), at(8, 30), solar, hiking.CategoryMixed},
 		{"one minute before sunrise margin", at(7, 29), at(8, 29), solar, hiking.CategoryUnfavorable},
 		{"at sunset margin", at(17, 30), at(18, 30), solar, hiking.CategoryMixed},
