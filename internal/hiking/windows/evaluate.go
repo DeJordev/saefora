@@ -6,13 +6,6 @@ import (
 	"github.com/DeJordev/saefora/internal/hiking"
 )
 
-var indicatorOrder = [...]hiking.Indicator{
-	hiking.IndicatorPrecipitation,
-	hiking.IndicatorWind,
-	hiking.IndicatorTemperature,
-	hiking.IndicatorDaylight,
-}
-
 type indicatorState struct {
 	code     hiking.Indicator
 	worst    hiking.Category
@@ -62,9 +55,11 @@ func severity(category hiking.Category) int {
 }
 
 func evaluateWindow(window hiking.Window, points []hiking.PointForecast) hiking.Window {
-	states := [4]indicatorState{}
-	for i, code := range indicatorOrder {
-		states[i].code = code
+	states := [4]indicatorState{
+		{code: hiking.IndicatorPrecipitation},
+		{code: hiking.IndicatorWind},
+		{code: hiking.IndicatorTemperature},
+		{code: hiking.IndicatorDaylight},
 	}
 	for order, point := range points {
 		evaluateNumeric(&states[0], point, order, window.Start.Add(time.Hour), window.End, classifyPrecipitation, hiking.VariablePrecipitation)
