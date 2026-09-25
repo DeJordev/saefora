@@ -21,7 +21,9 @@ ruta sexa segura.
 - [`internal/hiking/targeteval`](../../internal/hiking/targeteval): caso de
   uso das revisións monitorizadas do obxectivo de predición; le a execución
   promovida a través de [`internal/forecast/reads`](../../internal/forecast/reads).
+- [`internal/hiking/pointeval`](../../internal/hiking/pointeval): caso de uso
+  dunha coordenada puntual; valora o centro da cela devolto pola consulta.
 - [`internal/hiking/adminapp`](../../internal/hiking/adminapp): diagnóstico
-  administrativo das revisións monitorizadas.
+  administrativo das revisións monitorizadas e das coordenadas puntuais.
 
 Volver á [documentación](../README.md).

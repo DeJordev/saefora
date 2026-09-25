@@ -16,6 +16,7 @@
 | [`internal/hiking`](../../internal/hiking) | Petición, entrada de predición e resultado da valoración do sendeirismo. |
 | [`internal/hiking/windows`](../../internal/hiking/windows) | Núcleo puro da política `hiking-v1`: xanelas, categorías, ausencias e avisos. |
 | [`internal/hiking/targeteval`](../../internal/hiking/targeteval) | Valoración de revisións do obxectivo de predición cunha soa lectura da execución promovida. |
+| [`internal/hiking/pointeval`](../../internal/hiking/pointeval) | Valoración dunha coordenada cunha soa consulta puntual, sen conservar a entrada. |
 
 As consultas SQL fonte están en [`db/queries`](../../db/queries), as migracións
 en [`db/migrations`](../../db/migrations) e os tipos xerados baixo

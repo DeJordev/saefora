@@ -30,10 +30,10 @@ var errInvalidProviderConfig = errors.New("invalid provider configuration")
 
 // RunWithProvider exposes fixture endpoints for the command-path test. The
 // production Run uses the official MeteoSIX endpoints only.
-func RunWithProvider(ctx context.Context, args []string, stdout, stderr io.Writer, numericURL, solarURL string, client *http.Client) int {
+func RunWithProvider(ctx context.Context, args []string, stdout, stderr io.Writer, numericURL, solarURL string, client *http.Client, clock func() time.Time) int {
 	return run(ctx, args, stdout, stderr, func(ctx context.Context) (pointQueryer, func(), error) {
 		return connectPoint(ctx, numericURL, solarURL, client)
-	})
+	}, clock)
 }
 
 func connectPoint(ctx context.Context, numericURL, solarURL string, client *http.Client) (pointQueryer, func(), error) {
@@ -66,42 +66,50 @@ func runCoordinate(parent context.Context, request hiking.Request, stdout, stder
 	defer cancel()
 	query, closeQuery, err := connect(ctx)
 	if err != nil {
-		if ctx.Err() != nil {
-			fmt.Fprintln(stderr, "error: hiking evaluation failed")
-			return 1
-		}
-		var missing config.MissingVariableError
-		if errors.As(err, &missing) {
-			fmt.Fprintln(stderr, "error:", missing)
-			return 2
-		}
-		if errors.Is(err, errInvalidPointDatabaseURL) {
-			fmt.Fprintln(stderr, "error: invalid DATABASE_URL")
-			return 2
-		}
-		if errors.Is(err, errInvalidProviderConfig) {
-			fmt.Fprintln(stderr, "error: invalid provider configuration")
-			return 2
-		}
-		fmt.Fprintln(stderr, "error: hiking evaluation failed")
-		return 1
+		return reportCoordinateConnectError(stderr, err, ctx.Err())
 	}
 	defer closeQuery()
 	result, err := pointeval.Evaluate(ctx, request, query, clock)
 	if err != nil {
-		var validation hiking.ValidationError
-		if errors.As(err, &validation) {
-			fmt.Fprintln(stderr, "error:", validation)
-			return 2
-		}
-		var known *pointeval.Error
-		if errors.As(err, &known) && known.Code == pointeval.CodeNoUsableRun {
-			fmt.Fprintln(stderr, "error:", known.Code)
-			return 1
-		}
-		fmt.Fprintln(stderr, "error: hiking evaluation failed")
-		return 1
+		return reportCoordinateEvaluationError(stderr, err)
 	}
 	writeResult(stdout, result)
 	return 0
+}
+
+func reportCoordinateConnectError(stderr io.Writer, err, contextErr error) int {
+	if contextErr != nil {
+		fmt.Fprintln(stderr, "error: hiking evaluation failed")
+		return 1
+	}
+	var missing config.MissingVariableError
+	if errors.As(err, &missing) {
+		fmt.Fprintln(stderr, "error:", missing)
+		return 2
+	}
+	if errors.Is(err, errInvalidPointDatabaseURL) {
+		fmt.Fprintln(stderr, "error: invalid DATABASE_URL")
+		return 2
+	}
+	if errors.Is(err, errInvalidProviderConfig) {
+		fmt.Fprintln(stderr, "error: invalid provider configuration")
+		return 2
+	}
+	fmt.Fprintln(stderr, "error: hiking evaluation failed")
+	return 1
+}
+
+func reportCoordinateEvaluationError(stderr io.Writer, err error) int {
+	var validation hiking.ValidationError
+	if errors.As(err, &validation) {
+		fmt.Fprintln(stderr, "error:", validation)
+		return 2
+	}
+	var known *pointeval.Error
+	if errors.As(err, &known) && known.Code == pointeval.CodeNoUsableRun {
+		fmt.Fprintln(stderr, "error:", known.Code)
+		return 1
+	}
+	fmt.Fprintln(stderr, "error: hiking evaluation failed")
+	return 1
 }

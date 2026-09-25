@@ -71,18 +71,11 @@ func parseEvaluateArgs(args []string) (hiking.Request, error) {
 	}
 	request := hiking.Request{Duration: hiking.Hours(*duration)}
 	if latitude.seen || longitude.seen || altitude.seen {
-		if !latitude.seen || !longitude.seen || len(points) != 0 {
-			return hiking.Request{}, errors.New("invalid_arguments")
-		}
-		point := hiking.PointRequest{Source: hiking.SourceCoordinate,
-			Coordinate: hiking.Coordinate{Latitude: latitude.value, Longitude: longitude.value}}
-		if altitude.seen {
-			point.Altitude = &altitude.value
+		point, err := coordinatePoint(points, latitude, longitude, altitude)
+		if err != nil {
+			return hiking.Request{}, err
 		}
 		request.Points = []hiking.PointRequest{point}
-		if err := forecast.ValidatePointInput(forecast.Point{Latitude: latitude.value, Longitude: longitude.value}); err != nil {
-			return hiking.Request{}, hiking.ValidationError{Field: hiking.FieldPoint, Index: 0, Reason: hiking.ReasonOutOfRange}
-		}
 	} else {
 		request.Points = []hiking.PointRequest(points)
 	}
@@ -90,4 +83,19 @@ func parseEvaluateArgs(args []string) (hiking.Request, error) {
 		return hiking.Request{}, err
 	}
 	return request, nil
+}
+
+func coordinatePoint(revisions revisionFlags, latitude, longitude, altitude singleFloatFlag) (hiking.PointRequest, error) {
+	if !latitude.seen || !longitude.seen || len(revisions) != 0 {
+		return hiking.PointRequest{}, errors.New("invalid_arguments")
+	}
+	point := hiking.PointRequest{Source: hiking.SourceCoordinate,
+		Coordinate: hiking.Coordinate{Latitude: latitude.value, Longitude: longitude.value}}
+	if altitude.seen {
+		point.Altitude = &altitude.value
+	}
+	if err := forecast.ValidatePointInput(forecast.Point{Latitude: latitude.value, Longitude: longitude.value}); err != nil {
+		return hiking.PointRequest{}, hiking.ValidationError{Field: hiking.FieldPoint, Index: 0, Reason: hiking.ReasonOutOfRange}
+	}
+	return point, nil
 }

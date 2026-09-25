@@ -13,6 +13,7 @@ datos. Os argumentos seguintes son os que anuncian esas axudas.
 | `admin forecast point` | `--latitude <f> --longitude <f>` | `DATABASE_URL`, `METEOSIX_API_KEY` |
 | `admin forecast status` | Sen argumentos | `DATABASE_URL` |
 | `admin hiking evaluate` | `--duration <1-12> --target-revision <id>[@<altitude>]` repetido de 1 a 5 veces | `DATABASE_URL` |
+| `admin hiking evaluate` | `--duration <1-12> --latitude <f> --longitude <f> [--altitude <m>]` | `DATABASE_URL`, `METEOSIX_API_KEY` |
 | `worker forecast sync` | Sen argumentos | `DATABASE_URL`, `METEOSIX_API_KEY` |
 | `worker forecast prune` | Sen argumentos | `DATABASE_URL` |
 
@@ -50,9 +51,18 @@ están en UTC; os valores indican unidades. Un horizonte baleiro mostra
 `no_horizon` ou `horizon_shorter_than_duration`. A saída está pensada para
 lectura humana, non como contrato de intercambio para scripts.
 
+Coa forma por coordenadas, a consulta é puntual e a entrada non queda
+gardada pola valoración. A liña do punto mostra `cell_center`, o centro da
+cela normalizada, sen `requested` nin a coordenada introducida. Calquera
+resposta con valores numéricos valórase, mesmo se a consulta non procede da
+memoria caché. Sen valores devolve `no_usable_run` e código 1; con valores
+pero sen xanelas posibles, mostra a razón do horizonte baleiro e código 0.
+As dúas formas son excluíntes. A forma por coordenadas precisa tamén a clave
+de MeteoSIX; non se mostra nin se rexistra na saída.
+
 Nesta orde, `unknown_target_revision` devolve código 2 e
 `no_promoted_run` devolve 1. Os fallos operativos devolven 1 cunha mensaxe
-segura. Ningún erro mostra a URL da base de datos.
+segura. Ningún erro mostra a URL da base de datos nin a coordenada de entrada.
 
 `sync`, `prune` e `point` escriben un resumo operativo JSON en stderr; as
 axudas e resultados solicitados van a stdout e os erros a stderr. Ningún

@@ -26,10 +26,10 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	client := &http.Client{Timeout: 10 * time.Second}
 	return run(ctx, args, stdout, stderr, func(ctx context.Context) (pointQueryer, func(), error) {
 		return connectPoint(ctx, meteosix.OfficialNumericEndpoint, meteosix.OfficialSolarEndpoint, client)
-	})
+	}, time.Now)
 }
 
-func run(ctx context.Context, args []string, stdout, stderr io.Writer, connectPoint connectPointFunc) int {
+func run(ctx context.Context, args []string, stdout, stderr io.Writer, connectPoint connectPointFunc, clock func() time.Time) int {
 	if len(args) == 0 || (len(args) == 1 && args[0] == "--help") {
 		printHikingHelp(stdout)
 		return 0
@@ -45,7 +45,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, connectPo
 			return 0
 		}
 		if err == nil && request.Points[0].Source == hiking.SourceCoordinate {
-			return runCoordinate(ctx, request, stdout, stderr, connectPoint, time.Now)
+			return runCoordinate(ctx, request, stdout, stderr, connectPoint, clock)
 		}
 		return runEvaluate(ctx, args[1:], stdout, stderr, connectReader, time.Now)
 	}

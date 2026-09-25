@@ -53,6 +53,11 @@ func TestEvaluateTranslatesOnePointQueryWithoutInputCoordinate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	assertTranslatedResult(t, got, q, center, effective, altitude)
+}
+
+func assertTranslatedResult(t *testing.T, got hiking.Result, q *fakeQuery, center, effective forecast.Point, altitude float64) {
+	t.Helper()
 	if q.calls != 1 || len(got.Points) != 1 || len(got.Windows) != 1 {
 		t.Fatalf("calls=%d result=%+v", q.calls, got)
 	}
@@ -60,15 +65,20 @@ func TestEvaluateTranslatesOnePointQueryWithoutInputCoordinate(t *testing.T) {
 	if point.Reference.Source != hiking.SourceCoordinate || point.Reference.Coordinate != (hiking.Coordinate{Latitude: center.Latitude, Longitude: center.Longitude}) || point.Altitude == nil || *point.Altitude != altitude {
 		t.Fatalf("point identity = %+v", point)
 	}
+	assertEffectivePoints(t, point, effective)
+	if len(got.Windows[0].Indicators) != 4 || got.ModelRun != q.result.ModelRun {
+		t.Fatalf("evaluation = %+v", got)
+	}
+}
+
+func assertEffectivePoints(t *testing.T, point hiking.PointResult, effective forecast.Point) {
+	t.Helper()
 	if !reflect.DeepEqual(point.EffectivePoints, []hiking.EffectivePoint{
 		{Variable: hiking.VariableTemperature, Coordinate: hiking.Coordinate{Latitude: effective.Latitude, Longitude: effective.Longitude}},
 		{Variable: hiking.VariablePrecipitation, Coordinate: hiking.Coordinate{Latitude: effective.Latitude, Longitude: effective.Longitude}},
 		{Variable: hiking.VariableWindSpeed, Coordinate: hiking.Coordinate{Latitude: effective.Latitude, Longitude: effective.Longitude}},
 	}) {
 		t.Fatalf("effective points = %+v", point.EffectivePoints)
-	}
-	if len(got.Windows[0].Indicators) != 4 || got.ModelRun != q.result.ModelRun {
-		t.Fatalf("evaluation = %+v", got)
 	}
 }
 
@@ -93,23 +103,30 @@ func TestEvaluateRejectsInvalidInputBeforeQuery(t *testing.T) {
 	}
 }
 
-func TestEvaluateMapsQueryOutcomesAndErrors(t *testing.T) {
+func TestEvaluateAcceptsValueBearingOutcomes(t *testing.T) {
 	now := time.Date(2026, 9, 25, 10, 0, 0, 0, time.UTC)
-	for _, outcome := range []pointquery.Outcome{pointquery.OutcomeCacheHit, pointquery.OutcomeCacheFilled, pointquery.OutcomeUncachedStaleRun, pointquery.OutcomeUncachedSolarFail} {
+	for _, outcome := range []pointquery.Outcome{pointquery.OutcomeCacheHit, pointquery.OutcomeCacheFilled, pointquery.OutcomeUncachedNoRun, pointquery.OutcomeUncachedStaleRun, pointquery.OutcomeUncachedSolarFail} {
 		q := &fakeQuery{result: pointquery.Result{Model: "WRF", Grid: "1km", ModelRun: now, Summary: pointquery.Summary{Outcome: outcome}, Values: []forecast.NumericValue{{Variable: forecast.VariableAirTemperature, ValidInstant: now, Value: 12}}}}
 		got, err := Evaluate(context.Background(), coordinateRequest(), q, func() time.Time { return now })
 		if err != nil || got.EmptyReason != hiking.EmptyHorizonShorterThanDuration || q.calls != 1 {
 			t.Fatalf("outcome=%s result=%+v error=%v", outcome, got, err)
 		}
 	}
-	q := &fakeQuery{result: pointquery.Result{Model: "WRF", Grid: "1km", ModelRun: now, Absences: []forecast.NumericAbsence{{Cause: forecast.CauseTargetError}}}}
-	_, err := Evaluate(context.Background(), coordinateRequest(), q, func() time.Time { return now })
-	var known *Error
-	if !errors.As(err, &known) || known.Code != CodeNoUsableRun {
-		t.Fatalf("no values error = %v", err)
+}
+
+func TestEvaluateMapsNoValuesAndQueryErrors(t *testing.T) {
+	now := time.Date(2026, 9, 25, 10, 0, 0, 0, time.UTC)
+	q := &fakeQuery{}
+	for _, outcome := range []pointquery.Outcome{pointquery.OutcomeCacheHit, pointquery.OutcomeCacheFilled, pointquery.OutcomeUncachedNoRun, pointquery.OutcomeUncachedStaleRun, pointquery.OutcomeUncachedSolarFail} {
+		q.result = pointquery.Result{Model: "WRF", Grid: "1km", ModelRun: now, Summary: pointquery.Summary{Outcome: outcome}, Absences: []forecast.NumericAbsence{{Cause: forecast.CauseTargetError}}}
+		_, err := Evaluate(context.Background(), coordinateRequest(), q, func() time.Time { return now })
+		var known *Error
+		if !errors.As(err, &known) || known.Code != CodeNoUsableRun {
+			t.Fatalf("outcome=%s no values error=%v", outcome, err)
+		}
 	}
 	q.err = errors.Join(forecast.ErrInvalidPoint, errors.New("42.7,-8.7 secret"))
-	_, err = Evaluate(context.Background(), coordinateRequest(), q, func() time.Time { return now })
+	_, err := Evaluate(context.Background(), coordinateRequest(), q, func() time.Time { return now })
 	var validation hiking.ValidationError
 	if !errors.As(err, &validation) || strings.Contains(err.Error(), "42.7") {
 		t.Fatalf("invalid point error = %v", err)
