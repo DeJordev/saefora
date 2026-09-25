@@ -78,7 +78,7 @@ func daylightInstant(window hiking.Window, day hiking.SolarDay, category hiking.
 	if utcDate(window.End) != utcDate(window.Start) {
 		return window.End
 	}
-	if window.Start.Before(day.Sunrise.Add(-daylightMargin)) {
+	if window.Start.Before(day.Sunrise.Add(-daylightMargin)) || window.Start.After(day.Sunset.Add(daylightMargin)) {
 		return window.Start
 	}
 	return window.End

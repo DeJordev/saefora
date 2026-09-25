@@ -3,6 +3,7 @@ package windows
 import (
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/DeJordev/saefora/internal/hiking"
 )
@@ -40,6 +41,37 @@ func TestNumericEvidenceAndLimitingCondition(t *testing.T) {
 			test.change(points)
 			window := Evaluate(forecastOf(points...), 2, ten).Windows[0]
 			assertNumericLimit(t, window, test.wantIndicator, test.wantCategory, test.wantPoint, test.wantInstant, test.wantValue)
+		})
+	}
+}
+
+func TestDaylightEvidenceUsesViolatingBound(t *testing.T) {
+	tests := []struct {
+		name     string
+		sunrise  time.Time
+		sunset   time.Time
+		wantAt   time.Time
+		category hiking.Category
+	}{
+		{name: "mixed before sunrise", sunrise: ten.Add(15 * time.Minute), sunset: hour(8), wantAt: ten, category: hiking.CategoryMixed},
+		{name: "mixed after sunset", sunrise: hour(-4), sunset: hour(1).Add(-15 * time.Minute), wantAt: hour(1), category: hiking.CategoryMixed},
+		{name: "unfavorable before sunrise margin", sunrise: ten.Add(31 * time.Minute), sunset: hour(8), wantAt: ten, category: hiking.CategoryUnfavorable},
+		{name: "unfavorable after sunset margin", sunrise: hour(-4), sunset: hour(1).Add(-31 * time.Minute), wantAt: hour(1), category: hiking.CategoryUnfavorable},
+		{name: "start already beyond sunset margin", sunrise: hour(-4), sunset: hour(-1), wantAt: ten, category: hiking.CategoryUnfavorable},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			point := completePoint(1)
+			point.SolarDays[0].Sunrise, point.SolarDays[0].Sunset = test.sunrise, test.sunset
+			window := singleWindow(t, point)
+			want := &hiking.ConditionObservation{Indicator: hiking.IndicatorDaylight, Category: test.category,
+				PointOrder: 0, Instant: test.wantAt, Sunrise: &test.sunrise, Sunset: &test.sunset}
+			if got := indicator(window, hiking.IndicatorDaylight).WorstObservation; !reflect.DeepEqual(got, want) {
+				t.Fatalf("daylight evidence = %+v, want %+v", got, want)
+			}
+			if !reflect.DeepEqual(window.LimitingCondition, want) {
+				t.Fatalf("limiting condition = %+v, want %+v", window.LimitingCondition, want)
+			}
 		})
 	}
 }
