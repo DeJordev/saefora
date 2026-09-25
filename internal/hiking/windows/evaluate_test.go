@@ -133,8 +133,14 @@ func TestEvaluateIndicatorAndWindowCategories(t *testing.T) {
 			if window.Category != test.wantWindow {
 				t.Errorf("window category = %q, want %q", window.Category, test.wantWindow)
 			}
-			if len(window.Indicators) != 4 {
-				t.Fatalf("indicators = %d, want 4", len(window.Indicators))
+			wantOrder := []hiking.Indicator{hiking.IndicatorPrecipitation, hiking.IndicatorWind,
+				hiking.IndicatorTemperature, hiking.IndicatorDaylight}
+			var order []hiking.Indicator
+			for _, result := range window.Indicators {
+				order = append(order, result.Indicator)
+			}
+			if !reflect.DeepEqual(order, wantOrder) {
+				t.Fatalf("indicator order = %v, want %v", order, wantOrder)
 			}
 			if got := indicator(window, test.wantCode).Category; got != test.wantCategory {
 				t.Errorf("%s category = %q, want %q", test.wantCode, got, test.wantCategory)
