@@ -38,7 +38,11 @@ func parseEvaluateArgs(args []string) (hiking.Request, error) {
 	var points revisionFlags
 	fs.Var(&points, "target-revision", "revision ID with optional altitude")
 	duration := fs.Int("duration", 0, "whole hours")
-	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
+	err := fs.Parse(args)
+	if errors.Is(err, flag.ErrHelp) {
+		return hiking.Request{}, err
+	}
+	if err != nil || fs.NArg() != 0 {
 		return hiking.Request{}, errors.New("invalid_arguments")
 	}
 	request := hiking.Request{Duration: hiking.Hours(*duration), Points: []hiking.PointRequest(points)}

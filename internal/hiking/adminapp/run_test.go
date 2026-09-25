@@ -40,6 +40,20 @@ func TestEvaluateRejectsArgumentsBeforeConnection(t *testing.T) {
 	}
 }
 
+func TestEvaluateHelpFlagsPrintHelpWithoutConnection(t *testing.T) {
+	for _, args := range [][]string{{"-h"}, {"--duration", "1", "--help"}} {
+		var stdout, stderr bytes.Buffer
+		connected := false
+		status := runEvaluate(context.Background(), args, &stdout, &stderr, func(context.Context) (currentReader, func(), error) {
+			connected = true
+			return nil, nil, nil
+		}, time.Now)
+		if status != 0 || connected || !strings.Contains(stdout.String(), "Usage:") || stderr.Len() != 0 {
+			t.Fatalf("args=%v status=%d connected=%v stdout=%q stderr=%q", args, status, connected, stdout.String(), stderr.String())
+		}
+	}
+}
+
 func TestEvaluateMapsReadErrorsWithoutLeakingDetails(t *testing.T) {
 	for _, tc := range []struct {
 		err  error

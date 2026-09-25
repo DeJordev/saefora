@@ -4,6 +4,7 @@ package adminapp
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"time"
@@ -55,6 +56,10 @@ func connectReader(ctx context.Context) (currentReader, func(), error) {
 
 func runEvaluate(parent context.Context, args []string, stdout, stderr io.Writer, connect connectFunc, clock func() time.Time) int {
 	request, err := parseEvaluateArgs(args)
+	if errors.Is(err, flag.ErrHelp) {
+		printEvaluateHelp(stdout)
+		return 0
+	}
 	if err != nil {
 		fmt.Fprintf(stderr, "error: %v\n", err)
 		printEvaluateHelp(stderr)
