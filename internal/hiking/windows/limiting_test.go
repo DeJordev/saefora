@@ -20,7 +20,7 @@ func TestNumericEvidenceAndLimitingCondition(t *testing.T) {
 	}{
 		{name: "earlier instant wins across indicators", change: func(points []hiking.PointForecast) {
 			setValue(&points[1], hiking.VariablePrecipitation, hour(1), 0.5)
-			setValue(&points[3], hiking.VariableWindSpeed, hour(2), 25.0/3.6)
+			setValue(&points[3], hiking.VariableWindSpeed, hour(3), 25.0/3.6)
 		}, wantIndicator: hiking.IndicatorPrecipitation, wantPoint: 1, wantInstant: 1, wantValue: 0.5, wantCategory: hiking.CategoryMixed},
 		{name: "indicator order breaks an equal instant", change: func(points []hiking.PointForecast) {
 			setValue(&points[2], hiking.VariablePrecipitation, hour(1), 0.5)
@@ -37,9 +37,9 @@ func TestNumericEvidenceAndLimitingCondition(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			points := []hiking.PointForecast{completeHours(2), completeHours(2), completeHours(2), completeHours(2)}
+			points := []hiking.PointForecast{completeHours(3), completeHours(3), completeHours(3), completeHours(3)}
 			test.change(points)
-			window := Evaluate(forecastOf(points...), 2, ten).Windows[0]
+			window := Evaluate(forecastOf(points...), 3, ten).Windows[0]
 			assertNumericLimit(t, window, test.wantIndicator, test.wantCategory, test.wantPoint, test.wantInstant, test.wantValue)
 		})
 	}
