@@ -132,9 +132,18 @@ func TestRunAdvertisesForecastInTopLevelHelp(t *testing.T) {
 }
 
 func TestRunDelegatesHikingHelpWithoutConfiguration(t *testing.T) {
-	var stdout, stderr bytes.Buffer
-	status := run(context.Background(), []string{"hiking", "evaluate", "--help"}, &stdout, &stderr)
-	if status != 0 || !strings.Contains(stdout.String(), "--target-revision") || stderr.Len() != 0 {
-		t.Fatalf("status=%d stdout=%q stderr=%q", status, stdout.String(), stderr.String())
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--help"}, "hiking"},
+		{[]string{"hiking", "--help"}, "evaluate"},
+		{[]string{"hiking", "evaluate", "--help"}, "--target-revision"},
+	} {
+		var stdout, stderr bytes.Buffer
+		status := run(context.Background(), tc.args, &stdout, &stderr)
+		if status != 0 || !strings.Contains(stdout.String(), tc.want) || stderr.Len() != 0 {
+			t.Fatalf("args=%v status=%d stdout=%q stderr=%q", tc.args, status, stdout.String(), stderr.String())
+		}
 	}
 }
