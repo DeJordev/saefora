@@ -97,6 +97,7 @@ func runPrecedenceCase(t *testing.T, test precedenceCase) {
 		t.Fatalf("indicator = %+v, window category = %q, snow absences = %+v", got, window.Category, window.SnowAbsences)
 	}
 	assertMissingCauses(t, got.Absences, test.code)
+	assertMissingCauses(t, window.SnowAbsences, hiking.IndicatorSnowLevel)
 }
 
 func assertMissingCauses(t *testing.T, absences []hiking.ConditionAbsence, code hiking.Indicator) {
@@ -147,7 +148,7 @@ func TestEvaluateExplicitNumericAbsenceScopeAndSpecificity(t *testing.T) {
 	}
 }
 
-func TestEvaluateSolarAbsenceAndCrossMidnight(t *testing.T) {
+func TestEvaluateSolarAbsence(t *testing.T) {
 	date := hiking.CivilDate{Year: 2026, Month: time.September, Day: 25}
 	tests := []struct {
 		name      string
@@ -179,13 +180,21 @@ func TestEvaluateSolarAbsenceAndCrossMidnight(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestEvaluateCrossMidnightDaylightDespiteSolarAbsence(t *testing.T) {
+	date := hiking.CivilDate{Year: 2026, Month: time.September, Day: 25}
 	start := time.Date(2026, 9, 25, 23, 0, 0, 0, time.UTC)
 	end := start.Add(time.Hour)
 	point := completePoint(1)
 	point.Values = []hiking.Value{{Variable: hiking.VariableTemperature, Instant: end, Value: 15}}
 	point.SolarDays = nil
 	point.SolarAbsences = []hiking.SolarAbsence{{Scope: hiking.SolarScopeAll, Cause: hiking.CauseUnprocessed}}
-	window := Evaluate(forecastOf(point), 1, start).Windows[0]
+	result := Evaluate(forecastOf(point), 1, start)
+	if len(result.Windows) != 1 {
+		t.Fatalf("cross-midnight windows = %d, want 1", len(result.Windows))
+	}
+	window := result.Windows[0]
 	daylight := indicator(window, hiking.IndicatorDaylight)
 	if daylight.Category != hiking.CategoryUnfavorable || window.Category != hiking.CategoryUnfavorable ||
 		len(daylight.Absences) != 1 || daylight.Absences[0].Cause != hiking.CauseUnprocessed ||
