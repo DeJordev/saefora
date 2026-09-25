@@ -72,7 +72,7 @@ func TestEvaluatePrintsSuccessfulResultAndClosesReader(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	status := runEvaluate(context.Background(), []string{"--duration", "1", "--target-revision", "7@900"}, &stdout, &stderr,
 		func(context.Context) (currentReader, func(), error) { return reader, func() { closed = true }, nil }, func() time.Time { return now })
-	if status != 0 || reader.calls != 1 || !closed || stderr.Len() != 0 || !strings.Contains(stdout.String(), "policy=hiking-v1") || !strings.Contains(stdout.String(), "revision=7") || !strings.Contains(stdout.String(), "category=incomplete") {
+	if status != 0 || reader.calls != 1 || !closed || stderr.Len() != 0 || !strings.Contains(stdout.String(), "policy=hiking-v1") || !strings.Contains(stdout.String(), "revision=7") || !strings.Contains(stdout.String(), "altitude=900 m") || !strings.Contains(stdout.String(), "category=incomplete") {
 		t.Fatalf("status=%d calls=%d closed=%v stdout=%q stderr=%q", status, reader.calls, closed, stdout.String(), stderr.String())
 	}
 }
@@ -110,6 +110,16 @@ func TestConnectReaderRejectsMalformedDatabaseURLSafely(t *testing.T) {
 	if err == nil || strings.Contains(err.Error(), "secret-host") {
 		t.Fatalf("error = %v", err)
 	}
+}
+
+func TestConnectReaderDoesNotRequireProviderKey(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://user@127.0.0.1:1/saefora")
+	t.Setenv("METEOSIX_API_KEY", "")
+	reader, closeReader, err := connectReader(context.Background())
+	if err != nil || reader == nil {
+		t.Fatalf("reader=%v error=%v", reader, err)
+	}
+	closeReader()
 }
 
 func TestEvaluateTreatsConnectionCancellationAsOperationalFailure(t *testing.T) {

@@ -38,6 +38,40 @@ func TestWriteResultExplainsWindowWithoutChangingCategory(t *testing.T) {
 	}
 }
 
+func TestWriteResultKeepsPointAndWindowOrder(t *testing.T) {
+	start := time.Date(2026, 9, 25, 10, 0, 0, 0, time.UTC)
+	altitude := 500.0
+	window := func(offset int, category hiking.Category) hiking.Window {
+		begin := start.Add(time.Duration(offset) * time.Hour)
+		return hiking.Window{Start: begin, End: begin.Add(time.Hour), Category: category}
+	}
+	result := hiking.Result{PolicyVersion: "hiking-v1", Model: "WRF", Grid: "1km", ModelRun: start.Add(-10 * time.Hour),
+		Points: []hiking.PointResult{
+			{Order: 0, Reference: hiking.PointReference{TargetRevision: 9}, Altitude: &altitude},
+			{Order: 1, Reference: hiking.PointReference{TargetRevision: 4}},
+		},
+		Windows: []hiking.Window{window(0, hiking.CategoryMixed), window(1, hiking.CategoryUnfavorable), window(2, hiking.CategoryIncomplete)},
+	}
+	var output bytes.Buffer
+	writeResult(&output, result)
+	lines := strings.Split(strings.TrimSpace(output.String()), "\n")
+	want := []string{
+		"point: order=1 revision=9 requested=0,0 altitude=500 m",
+		"point: order=2 revision=4 requested=0,0 altitude=-",
+		"window: start=2026-09-25T10:00:00Z end=2026-09-25T11:00:00Z category=mixed",
+		"window: start=2026-09-25T11:00:00Z end=2026-09-25T12:00:00Z category=unfavorable",
+		"window: start=2026-09-25T12:00:00Z end=2026-09-25T13:00:00Z category=incomplete",
+	}
+	if len(lines) != len(want)+1 {
+		t.Fatalf("got %d lines, want %d:\n%s", len(lines), len(want)+1, output.String())
+	}
+	for i, prefix := range want {
+		if !strings.HasPrefix(lines[i+1], prefix) {
+			t.Errorf("line %d = %q, want prefix %q", i+1, lines[i+1], prefix)
+		}
+	}
+}
+
 func TestWriteResultReportsEmptyReasonWithoutWindow(t *testing.T) {
 	var output bytes.Buffer
 	writeResult(&output, hiking.Result{EmptyReason: hiking.EmptyNoHorizon})
