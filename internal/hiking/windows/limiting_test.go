@@ -249,7 +249,7 @@ func TestEachIndicatorReportsWorstKnownObservation(t *testing.T) {
 		{code: hiking.IndicatorPrecipitation, category: hiking.CategoryUnfavorable, instant: hour(2), value: floatPtr(2)},
 		{code: hiking.IndicatorWind, category: hiking.CategoryUnfavorable, instant: hour(1), value: floatPtr(36)},
 		{code: hiking.IndicatorTemperature, category: hiking.CategoryUnfavorable, instant: hour(1), value: floatPtr(-1)},
-		{code: hiking.IndicatorDaylight, category: hiking.CategoryFavorable, instant: ten},
+		{code: hiking.IndicatorDaylight, category: hiking.CategoryFavorable, instant: hour(2)},
 	}
 	for _, test := range tests {
 		t.Run(string(test.code), func(t *testing.T) {

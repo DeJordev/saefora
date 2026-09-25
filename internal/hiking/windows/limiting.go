@@ -67,7 +67,7 @@ func indicatorOrder(indicator hiking.Indicator) int {
 
 func daylightInstant(window hiking.Window, day hiking.SolarDay, category hiking.Category) time.Time {
 	if category == hiking.CategoryFavorable {
-		return window.Start
+		return window.End
 	}
 	if category == hiking.CategoryMixed {
 		if window.Start.Before(day.Sunrise) {
