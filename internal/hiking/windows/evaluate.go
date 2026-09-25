@@ -27,10 +27,10 @@ func (state *indicatorState) observe(category hiking.Category) {
 	state.hasKnown = true
 }
 
-func (state *indicatorState) missing(pointOrder int, instant time.Time, date hiking.CivilDate) {
+func (state *indicatorState) missing(pointOrder int, instant time.Time, date hiking.CivilDate, cause hiking.AbsenceCause) {
 	state.absences = append(state.absences, hiking.ConditionAbsence{
 		Indicator: state.code, PointOrder: pointOrder,
-		Instant: instant, SolarDate: date, Cause: hiking.CauseMissing,
+		Instant: instant, SolarDate: date, Cause: cause,
 	})
 }
 
@@ -101,7 +101,7 @@ func evaluateNumeric(state *indicatorState, point hiking.PointForecast, order in
 		if found {
 			state.observe(classify(value))
 		} else {
-			state.missing(order, instant, hiking.CivilDate{})
+			state.missing(order, instant, hiking.CivilDate{}, numericAbsenceCause(point.Absences, variable, instant))
 		}
 	}
 }
@@ -126,7 +126,7 @@ func evaluateDaylight(state *indicatorState, point hiking.PointForecast, order i
 	if utcDate(window.End) != date {
 		state.observe(hiking.CategoryUnfavorable)
 	}
-	state.missing(order, time.Time{}, date)
+	state.missing(order, time.Time{}, date, solarAbsenceCause(point.SolarAbsences, date))
 }
 
 func utcDate(instant time.Time) hiking.CivilDate {
@@ -140,7 +140,7 @@ func missingSnow(point hiking.PointForecast, order int, window hiking.Window) []
 		if _, found := valueAt(point.Values, hiking.VariableSnowLevel, instant); !found {
 			absences = append(absences, hiking.ConditionAbsence{
 				Indicator: hiking.IndicatorSnowLevel, PointOrder: order,
-				Instant: instant, Cause: hiking.CauseMissing,
+				Instant: instant, Cause: numericAbsenceCause(point.Absences, hiking.VariableSnowLevel, instant),
 			})
 		}
 	}
