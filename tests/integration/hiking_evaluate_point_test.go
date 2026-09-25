@@ -41,14 +41,20 @@ func setupHikingPointFixture(t *testing.T, ctx context.Context) *hikingPointFixt
 	fixture := &hikingPointFixture{modelRun: modelRun}
 	fixture.server = pointAdminFixtureServer(t, modelRun, &fixture.numericCalls, &fixture.solarCalls)
 	t.Cleanup(fixture.server.Close)
-	point := forecast.Point{Latitude: 41.234567 + float64(time.Now().UnixNano()%10000)/1e7,
-		Longitude: -8.234567 - float64(time.Now().UnixNano()%10000)/1e7}
+	point := forecast.Point{Latitude: 41.234567, Longitude: -8.234567}
 	fixture.point = point
 	cell, err := forecastpostgres.NewPointGridNormalizer(pool).Normalize(ctx, point)
 	if err != nil {
 		t.Fatalf("normalize fixture point: %v", err)
 	}
 	fixture.center = cell.Center
+	if fixture.center == point {
+		t.Fatal("fixture input must differ from its cell centre")
+	}
+	var existing int
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM forecast_point_generations WHERE run_id=$1 AND easting_index=$2 AND northing_index=$3`, runID, cell.EastingIndex, cell.NorthingIndex).Scan(&existing); err != nil || existing != 0 {
+		t.Fatalf("fixture cell is already owned: count=%d error=%v", existing, err)
+	}
 	t.Cleanup(func() {
 		if _, err := pool.Exec(context.Background(), `DELETE FROM forecast_point_generations WHERE run_id=$1 AND easting_index=$2 AND northing_index=$3`, runID, cell.EastingIndex, cell.NorthingIndex); err != nil {
 			t.Errorf("remove fixture generation: %v", err)
