@@ -2,7 +2,35 @@ package adminapp
 
 import (
 	"testing"
+
+	"github.com/DeJordev/saefora/internal/hiking"
 )
+
+func TestParseEvaluateArgsAcceptsOneCoordinate(t *testing.T) {
+	r, err := parseEvaluateArgs([]string{"--duration", "2", "--latitude", "42.7", "--longitude", "-8.7", "--altitude", "600"})
+	if err != nil || len(r.Points) != 1 || r.Points[0].Source != hiking.SourceCoordinate || r.Points[0].Coordinate != (hiking.Coordinate{Latitude: 42.7, Longitude: -8.7}) || r.Points[0].Altitude == nil || *r.Points[0].Altitude != 600 {
+		t.Fatalf("request=%+v err=%v", r, err)
+	}
+}
+
+func TestParseEvaluateArgsRejectsIncompleteMixedAndRepeatedCoordinates(t *testing.T) {
+	for _, args := range [][]string{
+		{"--duration", "1", "--latitude", "42"},
+		{"--duration", "1", "--longitude", "-8"},
+		{"--duration", "1", "--latitude", "91", "--longitude", "-8"},
+		{"--duration", "1", "--latitude", "NaN", "--longitude", "-8"},
+		{"--duration", "1", "--latitude", "42", "--longitude", "-8", "--altitude", "9001"},
+		{"--duration", "1", "--latitude", "42", "--longitude", "-8", "--latitude", "43"},
+		{"--duration", "1", "--latitude", "42", "--longitude", "-8", "--longitude", "-7"},
+		{"--duration", "1", "--latitude", "42", "--longitude", "-8", "--altitude", "1", "--altitude", "2"},
+		{"--duration", "1", "--target-revision", "7", "--latitude", "42", "--longitude", "-8"},
+		{"--duration", "1", "--target-revision", "7", "--altitude", "1"},
+	} {
+		if _, err := parseEvaluateArgs(args); err == nil {
+			t.Errorf("accepted %v", args)
+		}
+	}
+}
 
 func TestParseEvaluateArgsPreservesRevisionOrderAndAltitude(t *testing.T) {
 	request, err := parseEvaluateArgs([]string{"--duration", "2", "--target-revision", "9@500", "--target-revision", "4"})

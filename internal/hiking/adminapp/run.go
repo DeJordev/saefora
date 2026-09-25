@@ -7,19 +7,29 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net/http"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/DeJordev/saefora/internal/forecast"
 	"github.com/DeJordev/saefora/internal/forecast/config"
+	"github.com/DeJordev/saefora/internal/forecast/meteosix"
 	forecastpostgres "github.com/DeJordev/saefora/internal/forecast/postgres"
 	"github.com/DeJordev/saefora/internal/forecast/reads"
+	"github.com/DeJordev/saefora/internal/hiking"
 	"github.com/DeJordev/saefora/internal/hiking/targeteval"
 )
 
 // Run executes the admin hiking command family.
 func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	client := &http.Client{Timeout: 10 * time.Second}
+	return run(ctx, args, stdout, stderr, func(ctx context.Context) (pointQueryer, func(), error) {
+		return connectPoint(ctx, meteosix.OfficialNumericEndpoint, meteosix.OfficialSolarEndpoint, client)
+	})
+}
+
+func run(ctx context.Context, args []string, stdout, stderr io.Writer, connectPoint connectPointFunc) int {
 	if len(args) == 0 || (len(args) == 1 && args[0] == "--help") {
 		printHikingHelp(stdout)
 		return 0
@@ -28,6 +38,14 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		if len(args) == 2 && args[1] == "--help" {
 			printEvaluateHelp(stdout)
 			return 0
+		}
+		request, err := parseEvaluateArgs(args[1:])
+		if errors.Is(err, flag.ErrHelp) {
+			printEvaluateHelp(stdout)
+			return 0
+		}
+		if err == nil && request.Points[0].Source == hiking.SourceCoordinate {
+			return runCoordinate(ctx, request, stdout, stderr, connectPoint, time.Now)
 		}
 		return runEvaluate(ctx, args[1:], stdout, stderr, connectReader, time.Now)
 	}
@@ -95,9 +113,9 @@ func runEvaluate(parent context.Context, args []string, stdout, stderr io.Writer
 }
 
 func printHikingHelp(w io.Writer) {
-	fmt.Fprint(w, "Usage: admin hiking <command>\n\nCommands:\n  evaluate   Evaluate monitored target revisions\n")
+	fmt.Fprint(w, "Usage: admin hiking <command>\n\nCommands:\n  evaluate   Evaluate hiking forecast windows\n")
 }
 
 func printEvaluateHelp(w io.Writer) {
-	fmt.Fprint(w, "Usage: admin hiking evaluate --duration <1-12> --target-revision <id>[@<altitude>] ...\n\nRequires DATABASE_URL. Repeat --target-revision for one to five points.\n")
+	fmt.Fprint(w, "Usage: admin hiking evaluate --duration <1-12> (--target-revision <id>[@<altitude>] ... | --latitude <f> --longitude <f> [--altitude <m>])\n\nRequires DATABASE_URL. Coordinates also require METEOSIX_API_KEY.\n")
 }

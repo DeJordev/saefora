@@ -79,3 +79,13 @@ func TestWriteResultReportsEmptyReasonWithoutWindow(t *testing.T) {
 		t.Fatal(output.String())
 	}
 }
+
+func TestWriteResultShowsCellCenterOnlyForCoordinate(t *testing.T) {
+	var output bytes.Buffer
+	writeResult(&output, hiking.Result{Points: []hiking.PointResult{{Reference: hiking.PointReference{
+		Source: hiking.SourceCoordinate, Coordinate: hiking.Coordinate{Latitude: 42.701, Longitude: -8.701},
+	}}}})
+	if !strings.Contains(output.String(), "point: order=1 cell_center=42.701,-8.701 altitude=-") || strings.Contains(output.String(), "requested=") || strings.Contains(output.String(), "revision=") {
+		t.Fatal(output.String())
+	}
+}

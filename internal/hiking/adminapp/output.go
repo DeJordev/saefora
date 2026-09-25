@@ -31,9 +31,14 @@ func writePoint(w io.Writer, point hiking.PointResult) {
 	if point.Altitude != nil {
 		altitude = fmt.Sprintf("%g m", *point.Altitude)
 	}
-	fmt.Fprintf(w, "point: order=%d revision=%d requested=%g,%g altitude=%s\n",
-		point.Order+1, point.Reference.TargetRevision, point.Reference.Coordinate.Latitude,
-		point.Reference.Coordinate.Longitude, altitude)
+	if point.Reference.Source == hiking.SourceCoordinate {
+		fmt.Fprintf(w, "point: order=%d cell_center=%g,%g altitude=%s\n",
+			point.Order+1, point.Reference.Coordinate.Latitude, point.Reference.Coordinate.Longitude, altitude)
+	} else {
+		fmt.Fprintf(w, "point: order=%d revision=%d requested=%g,%g altitude=%s\n",
+			point.Order+1, point.Reference.TargetRevision, point.Reference.Coordinate.Latitude,
+			point.Reference.Coordinate.Longitude, altitude)
+	}
 	for _, effective := range point.EffectivePoints {
 		fmt.Fprintf(w, "effective_point: order=%d variable=%s coordinate=%g,%g\n", point.Order+1,
 			effective.Variable, effective.Coordinate.Latitude, effective.Coordinate.Longitude)
