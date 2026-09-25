@@ -240,3 +240,48 @@ func TestEvaluatePresentValueOverridesExplicitAbsence(t *testing.T) {
 		}
 	}
 }
+
+func TestEvaluateWindowPrecedenceAcrossIndicators(t *testing.T) {
+	tests := []struct {
+		name       string
+		change     func(*hiking.PointForecast)
+		wantWindow hiking.Category
+	}{
+		{name: "all indicators favorable", wantWindow: hiking.CategoryFavorable},
+		{name: "mixed indicator makes window mixed", change: func(p *hiking.PointForecast) {
+			setValue(p, hiking.VariablePrecipitation, hour(1), 0.5)
+		}, wantWindow: hiking.CategoryMixed},
+		{name: "incomplete indicator outranks mixed indicator", change: func(p *hiking.PointForecast) {
+			setValue(p, hiking.VariablePrecipitation, hour(1), 0.5)
+			removeValue(p, hiking.VariableTemperature, hour(0))
+		}, wantWindow: hiking.CategoryIncomplete},
+		{name: "unfavorable indicator outranks incomplete indicator", change: func(p *hiking.PointForecast) {
+			setValue(p, hiking.VariablePrecipitation, hour(1), 3)
+			removeValue(p, hiking.VariableTemperature, hour(0))
+		}, wantWindow: hiking.CategoryUnfavorable},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			point := completePoint(1)
+			if test.change != nil {
+				test.change(&point)
+			}
+			window := singleWindow(t, point)
+			if window.Category != test.wantWindow {
+				t.Errorf("window category = %q, want %q", window.Category, test.wantWindow)
+			}
+		})
+	}
+}
+
+func TestEvaluateUnexplainedAbsenceNamesExpectedPointAndInstant(t *testing.T) {
+	first, second := completePoint(1), completePoint(2)
+	removeValue(&second, hiking.VariablePrecipitation, hour(1))
+	window := singleWindow(t, first, second)
+	want := []hiking.ConditionAbsence{{Indicator: hiking.IndicatorPrecipitation,
+		PointOrder: 1, Instant: hour(1), Cause: hiking.CauseMissing}}
+	got := indicator(window, hiking.IndicatorPrecipitation)
+	if got.Category != hiking.CategoryIncomplete || !reflect.DeepEqual(got.Absences, want) {
+		t.Fatalf("precipitation = %+v, want absence %+v", got, want)
+	}
+}
