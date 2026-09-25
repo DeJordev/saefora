@@ -13,5 +13,7 @@ deseñou así: contexto, alternativas descartadas e consecuencias.
 - [Retención](retention.md): datos que elimina `prune`.
 - [Normalización](meteosix-normalization.md): datos de MeteoSIX.
 - [Traballos operativos](operation-jobs.md): estados e resultados.
+- [Valoración do sendeirismo](hiking-evaluation.md): política `hiking-v1`,
+  categorías e códigos do resultado.
 
 Volver á [documentación](../README.md).

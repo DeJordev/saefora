@@ -25,6 +25,8 @@ sistema.
   datos, cliente web e gates de calidade.
 - [Predición](areas/forecast.md): descarga, normalización e arquivo da
   predición WRF de 1 km de MeteoSIX, e consultas puntuais.
+- [Valoración do sendeirismo](areas/hiking.md): xanelas candidatas e criterios
+  `hiking-v1`.
 
 ## Percorridos de lectura
 
