@@ -58,6 +58,8 @@ func TestDaylightEvidenceUsesViolatingBound(t *testing.T) {
 		{name: "unfavorable before sunrise margin", sunrise: ten.Add(31 * time.Minute), sunset: hour(8), wantAt: ten, category: hiking.CategoryUnfavorable},
 		{name: "unfavorable after sunset margin", sunrise: hour(-4), sunset: hour(1).Add(-31 * time.Minute), wantAt: hour(1), category: hiking.CategoryUnfavorable},
 		{name: "start already beyond sunset margin", sunrise: hour(-4), sunset: hour(-1), wantAt: ten, category: hiking.CategoryUnfavorable},
+		{name: "start within sunrise margin and end beyond sunset margin", sunrise: ten.Add(15 * time.Minute),
+			sunset: ten.Add(20 * time.Minute), wantAt: hour(1), category: hiking.CategoryUnfavorable},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -134,6 +136,9 @@ func TestWindLimitIncludesOnlyMatchingDirection(t *testing.T) {
 			if limit == nil || limit.Indicator != hiking.IndicatorWind || limit.Value == nil || *limit.Value != 25 ||
 				!reflect.DeepEqual(limit.WindDirection, test.direction) {
 				t.Fatalf("wind limit = %+v, want 25 km/h and direction %v", limit, test.direction)
+			}
+			if evidence := indicator(window, hiking.IndicatorWind).WorstObservation; evidence == nil || evidence.WindDirection != nil {
+				t.Fatalf("wind evidence = %+v, want direction only on the limiting condition", evidence)
 			}
 		})
 	}
