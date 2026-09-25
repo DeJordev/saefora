@@ -113,3 +113,14 @@ func TestConnectReaderRejectsMalformedDatabaseURLSafely(t *testing.T) {
 		t.Fatalf("error = %v", err)
 	}
 }
+
+func TestEvaluateTreatsConnectionCancellationAsOperationalFailure(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	var stdout, stderr bytes.Buffer
+	status := runEvaluate(ctx, []string{"--duration", "1", "--target-revision", "7"}, &stdout, &stderr,
+		func(context.Context) (currentReader, func(), error) { return nil, nil, context.Canceled }, time.Now)
+	if status != 1 || stdout.Len() != 0 || !strings.Contains(stderr.String(), "hiking evaluation failed") {
+		t.Fatalf("status=%d stdout=%q stderr=%q", status, stdout.String(), stderr.String())
+	}
+}

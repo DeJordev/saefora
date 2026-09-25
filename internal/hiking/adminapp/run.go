@@ -64,6 +64,10 @@ func runEvaluate(parent context.Context, args []string, stdout, stderr io.Writer
 	defer cancel()
 	reader, closeReader, err := connect(ctx)
 	if err != nil {
+		if ctx.Err() != nil {
+			fmt.Fprintln(stderr, "error: hiking evaluation failed")
+			return 1
+		}
 		fmt.Fprintln(stderr, "error: DATABASE_URL configuration failed")
 		return 2
 	}
