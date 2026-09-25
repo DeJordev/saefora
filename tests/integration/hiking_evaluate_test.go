@@ -156,9 +156,7 @@ func cleanupHikingRun(t *testing.T, pool *pgxpool.Pool, previous *int64, runID f
 		mustExec(t, pool, `DELETE FROM forecast_runs WHERE id=$1`, int64(runID))
 	}
 	for i, id := range ids {
-		for _, table := range []string{"forecast_values", "forecast_value_absences", "forecast_solar_days", "forecast_solar_absences"} {
-			mustExec(t, pool, `DELETE FROM `+table+` WHERE target_revision_id=$1`, int64(id))
-		}
+		mustExec(t, pool, `DELETE FROM forecast_values WHERE target_revision_id=$1`, int64(id))
 		mustExec(t, pool, `DELETE FROM forecast_target_references WHERE target_revision_id=$1`, int64(id))
 		mustExec(t, pool, `DELETE FROM forecast_target_revisions WHERE latitude=$1 AND longitude=$2`, points[i].Latitude, points[i].Longitude)
 	}

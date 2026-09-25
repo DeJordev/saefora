@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -91,12 +92,9 @@ func TestEvaluateAcceptsFiveRevisionsInCallerOrder(t *testing.T) {
 	run := time.Date(2026, 9, 25, 0, 0, 0, 0, time.UTC)
 	reader := &fakeCurrentReader{snapshot: reads.Snapshot{Model: "WRF", Grid: "1km", ModelRun: run}}
 	args := []string{"--duration", "1"}
-	for _, item := range []struct {
-		argument string
-		id       forecast.TargetRevisionID
-	}{{"9", 9}, {"3", 3}, {"7", 7}, {"2", 2}, {"5", 5}} {
-		args = append(args, "--target-revision", item.argument)
-		reader.snapshot.Series = append(reader.snapshot.Series, reads.Series{TargetRevision: item.id, Model: "WRF", Grid: "1km", ModelRun: run})
+	for _, id := range []forecast.TargetRevisionID{9, 3, 7, 2, 5} {
+		args = append(args, "--target-revision", strconv.FormatInt(int64(id), 10))
+		reader.snapshot.Series = append(reader.snapshot.Series, reads.Series{TargetRevision: id, Model: "WRF", Grid: "1km", ModelRun: run})
 	}
 	var stdout, stderr bytes.Buffer
 	status := runEvaluate(context.Background(), args, &stdout, &stderr,
