@@ -57,3 +57,30 @@ func TestEvaluateMapsReadErrorsWithoutLeakingDetails(t *testing.T) {
 		}
 	}
 }
+
+func TestEvaluatePrintsSuccessfulResultAndClosesReader(t *testing.T) {
+	now := time.Date(2026, 9, 25, 10, 0, 0, 0, time.UTC)
+	run := now.Add(-12 * time.Hour)
+	reader := &fakeCurrentReader{snapshot: reads.Snapshot{Model: "WRF", Grid: "1km", ModelRun: run,
+		Series: []reads.Series{{TargetRevision: 7, Model: "WRF", Grid: "1km", ModelRun: run,
+			RequestedPoint: forecast.Point{Latitude: 42, Longitude: -8},
+			Values:         []forecast.NumericValue{{Variable: forecast.VariableAirTemperature, ValidInstant: now.Add(time.Hour), Value: 12}}}}}}
+	closed := false
+	var stdout, stderr bytes.Buffer
+	status := runEvaluate(context.Background(), []string{"--duration", "1", "--target-revision", "7@900"}, &stdout, &stderr,
+		func(context.Context) (currentReader, func(), error) { return reader, func() { closed = true }, nil }, func() time.Time { return now })
+	if status != 0 || reader.calls != 1 || !closed || stderr.Len() != 0 || !strings.Contains(stdout.String(), "policy=hiking-v1") || !strings.Contains(stdout.String(), "revision=7") || !strings.Contains(stdout.String(), "category=incomplete") {
+		t.Fatalf("status=%d calls=%d closed=%v stdout=%q stderr=%q", status, reader.calls, closed, stdout.String(), stderr.String())
+	}
+}
+
+func TestEvaluateConfigurationFailureDoesNotLeakURL(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	status := runEvaluate(context.Background(), []string{"--duration", "1", "--target-revision", "7"}, &stdout, &stderr,
+		func(context.Context) (currentReader, func(), error) {
+			return nil, nil, errors.New("postgres://secret-host/password")
+		}, time.Now)
+	if status != 2 || stdout.Len() != 0 || !strings.Contains(stderr.String(), "DATABASE_URL") || strings.Contains(stderr.String(), "secret-host") {
+		t.Fatalf("status=%d stdout=%q stderr=%q", status, stdout.String(), stderr.String())
+	}
+}

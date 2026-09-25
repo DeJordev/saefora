@@ -12,6 +12,7 @@ datos. Os argumentos seguintes son os que anuncian esas axudas.
 | `admin forecast target reactivate` | `--source-capability <s> --source-reference <s>` | `DATABASE_URL` |
 | `admin forecast point` | `--latitude <f> --longitude <f>` | `DATABASE_URL`, `METEOSIX_API_KEY` |
 | `admin forecast status` | Sen argumentos | `DATABASE_URL` |
+| `admin hiking evaluate` | `--duration <1-12> --target-revision <id>[@<altitude>]` repetido de 1 a 5 veces | `DATABASE_URL` |
 | `worker forecast sync` | Sen argumentos | `DATABASE_URL`, `METEOSIX_API_KEY` |
 | `worker forecast prune` | Sen argumentos | `DATABASE_URL` |
 
@@ -37,6 +38,21 @@ despois, liñas `effective_point`, `value`, `absence`, `solar` e
 `solar_absence` segundo os datos dispoñibles. Os seus resultados posibles son
 `cache_hit`, `cache_filled`, `uncached_no_run`, `uncached_stale_run` e
 `uncached_solar_failed`.
+
+`admin hiking evaluate` valora as xanelas candidatas dunha a cinco revisións
+monitorizadas, na orde indicada. `--duration` son horas enteiras; a altitude
+opcional é un número finito de metros entre -500 e 9000, e se se omite queda
+descoñecida. Só consulta a execución WRF de 1 km promovida e non necesita a
+clave de MeteoSIX. A saída diagnóstica mostra política, modelo, malla,
+execución, antigüidade, puntos solicitados e efectivos, e por xanela os
+indicadores, a condición limitante, as ausencias e os avisos. Os instantes
+están en UTC; os valores indican unidades. Un horizonte baleiro mostra
+`no_horizon` ou `horizon_shorter_than_duration`. A saída está pensada para
+lectura humana, non como contrato de intercambio para scripts.
+
+Nesta orde, `unknown_target_revision` devolve código 2 e
+`no_promoted_run` devolve 1. Os fallos operativos devolven 1 cunha mensaxe
+segura. Ningún erro mostra a URL da base de datos.
 
 `sync`, `prune` e `point` escriben un resumo operativo JSON en stderr; as
 axudas e resultados solicitados van a stdout e os erros a stderr. Ningún

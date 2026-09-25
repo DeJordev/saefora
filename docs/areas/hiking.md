@@ -10,7 +10,7 @@ ruta sexa segura.
 | Tipo | Documento |
 |---|---|
 | Explicación | [Valoración das condicións para o sendeirismo](../explanation/hiking-evaluation.md) |
-| Referencia | [Glosario](../reference/glossary.md), [mapa de paquetes](../reference/packages.md) |
+| Referencia | [Liña de comandos](../reference/cli.md), [glosario](../reference/glossary.md), [mapa de paquetes](../reference/packages.md) |
 
 ## Código
 
@@ -21,5 +21,7 @@ ruta sexa segura.
 - [`internal/hiking/targeteval`](../../internal/hiking/targeteval): caso de
   uso das revisións monitorizadas do obxectivo de predición; le a execución
   promovida a través de [`internal/forecast/reads`](../../internal/forecast/reads).
+- [`internal/hiking/adminapp`](../../internal/hiking/adminapp): diagnóstico
+  administrativo das revisións monitorizadas.
 
 Volver á [documentación](../README.md).
