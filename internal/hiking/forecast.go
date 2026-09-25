@@ -6,6 +6,8 @@ import "time"
 type Variable string
 
 const (
+	// CauseMissing means an expected value has no value or explained absence.
+	CauseMissing AbsenceCause = "missing"
 	// VariableTemperature is the air temperature in °C.
 	VariableTemperature Variable = "air_temperature"
 	// VariablePrecipitation is the precipitation in mm over the hour ending

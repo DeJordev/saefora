@@ -12,7 +12,44 @@ const (
 	CategoryMixed Category = "mixed"
 	// CategoryUnfavorable means the condition falls in an unfavourable range.
 	CategoryUnfavorable Category = "unfavorable"
+	// CategoryIncomplete means an absent required value could change the category.
+	CategoryIncomplete Category = "incomplete"
 )
+
+// Indicator identifies one independently classified hiking condition.
+type Indicator string
+
+const (
+	// IndicatorPrecipitation classifies hourly precipitation.
+	IndicatorPrecipitation Indicator = "precipitation"
+	// IndicatorWind classifies mean wind speed.
+	IndicatorWind Indicator = "wind"
+	// IndicatorTemperature classifies air temperature.
+	IndicatorTemperature Indicator = "temperature"
+	// IndicatorDaylight classifies the daylight interval.
+	IndicatorDaylight Indicator = "daylight"
+	// IndicatorSnowLevel identifies optional snow-level absences.
+	IndicatorSnowLevel Indicator = "snow_level"
+)
+
+// ConditionAbsence identifies one expected value without a forecast.
+// SolarDate is set instead of Instant for daylight.
+type ConditionAbsence struct {
+	Indicator  Indicator
+	PointOrder int
+	Instant    time.Time
+	SolarDate  CivilDate
+	Cause      AbsenceCause
+}
+
+// IndicatorResult is the category and known evidence for one condition.
+// WorstKnown is nil when no required value was present.
+type IndicatorResult struct {
+	Indicator  Indicator
+	Category   Category
+	WorstKnown *Category
+	Absences   []ConditionAbsence
+}
 
 // EmptyReason explains a result with no candidate window.
 type EmptyReason string
@@ -36,17 +73,21 @@ type PointResult struct {
 
 // Window is one candidate window [Start, End] on whole UTC hours.
 type Window struct {
-	Start time.Time
-	End   time.Time
+	Start        time.Time
+	End          time.Time
+	Category     Category
+	Indicators   []IndicatorResult
+	SnowAbsences []ConditionAbsence
 }
 
 // Result is the evaluation of every candidate window in the horizon.
 // Windows is non-nil and empty exactly when EmptyReason is set.
 type Result struct {
-	Model       string
-	Grid        string
-	ModelRun    time.Time
-	Points      []PointResult
-	Windows     []Window
-	EmptyReason EmptyReason
+	PolicyVersion string
+	Model         string
+	Grid          string
+	ModelRun      time.Time
+	Points        []PointResult
+	Windows       []Window
+	EmptyReason   EmptyReason
 }

@@ -104,8 +104,12 @@ func TestEvaluateCandidates(t *testing.T) {
 			if result.Windows == nil {
 				t.Fatal("Windows is nil, want a non-nil slice")
 			}
-			if !reflect.DeepEqual(result.Windows, want) {
-				t.Fatalf("Windows = %v, want %v", result.Windows, want)
+			bounds := make([]hiking.Window, len(result.Windows))
+			for i, window := range result.Windows {
+				bounds[i] = hiking.Window{Start: window.Start, End: window.End}
+			}
+			if !reflect.DeepEqual(bounds, want) {
+				t.Fatalf("window bounds = %v, want %v", bounds, want)
 			}
 			assertUTCWindows(t, result.Windows)
 		})

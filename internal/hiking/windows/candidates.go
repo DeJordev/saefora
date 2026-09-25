@@ -12,11 +12,12 @@ import (
 // horizon end, the latest instant carrying any value for any point.
 func Evaluate(forecast hiking.Forecast, duration hiking.Hours, now time.Time) hiking.Result {
 	result := hiking.Result{
-		Model:    forecast.Model,
-		Grid:     forecast.Grid,
-		ModelRun: forecast.ModelRun,
-		Points:   pointResults(forecast.Points),
-		Windows:  []hiking.Window{},
+		PolicyVersion: PolicyVersion,
+		Model:         forecast.Model,
+		Grid:          forecast.Grid,
+		ModelRun:      forecast.ModelRun,
+		Points:        pointResults(forecast.Points),
+		Windows:       []hiking.Window{},
 	}
 	start := firstStart(now)
 	end, ok := horizonEnd(forecast)
@@ -25,6 +26,9 @@ func Evaluate(forecast hiking.Forecast, duration hiking.Hours, now time.Time) hi
 		return result
 	}
 	result.Windows = candidateWindows(start, end, duration)
+	for i := range result.Windows {
+		result.Windows[i] = evaluateWindow(result.Windows[i], forecast.Points)
+	}
 	if len(result.Windows) == 0 {
 		result.EmptyReason = hiking.EmptyHorizonShorterThanDuration
 	}

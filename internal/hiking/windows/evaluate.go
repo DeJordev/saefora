@@ -1,0 +1,148 @@
+package windows
+
+import (
+	"time"
+
+	"github.com/DeJordev/saefora/internal/hiking"
+)
+
+var indicatorOrder = [...]hiking.Indicator{
+	hiking.IndicatorPrecipitation,
+	hiking.IndicatorWind,
+	hiking.IndicatorTemperature,
+	hiking.IndicatorDaylight,
+}
+
+type indicatorState struct {
+	code     hiking.Indicator
+	worst    hiking.Category
+	hasKnown bool
+	absences []hiking.ConditionAbsence
+}
+
+func (state *indicatorState) observe(category hiking.Category) {
+	if !state.hasKnown || severity(category) > severity(state.worst) {
+		state.worst = category
+	}
+	state.hasKnown = true
+}
+
+func (state *indicatorState) missing(pointOrder int, instant time.Time, date hiking.CivilDate) {
+	state.absences = append(state.absences, hiking.ConditionAbsence{
+		Indicator: state.code, PointOrder: pointOrder,
+		Instant: instant, SolarDate: date, Cause: hiking.CauseMissing,
+	})
+}
+
+func (state indicatorState) result() hiking.IndicatorResult {
+	result := hiking.IndicatorResult{Indicator: state.code, Category: hiking.CategoryFavorable, Absences: state.absences}
+	if state.hasKnown {
+		known := state.worst
+		result.WorstKnown = &known
+	}
+	if state.worst == hiking.CategoryUnfavorable {
+		result.Category = hiking.CategoryUnfavorable
+	} else if len(state.absences) > 0 {
+		result.Category = hiking.CategoryIncomplete
+	} else if state.hasKnown {
+		result.Category = state.worst
+	}
+	return result
+}
+
+func severity(category hiking.Category) int {
+	switch category {
+	case hiking.CategoryUnfavorable:
+		return 3
+	case hiking.CategoryMixed:
+		return 2
+	default:
+		return 1
+	}
+}
+
+func evaluateWindow(window hiking.Window, points []hiking.PointForecast) hiking.Window {
+	states := [4]indicatorState{}
+	for i, code := range indicatorOrder {
+		states[i].code = code
+	}
+	for order, point := range points {
+		evaluateNumeric(&states[0], point, order, window.Start.Add(time.Hour), window.End, classifyPrecipitation, hiking.VariablePrecipitation)
+		evaluateNumeric(&states[1], point, order, window.Start, window.End, classifyWind, hiking.VariableWindSpeed)
+		evaluateNumeric(&states[2], point, order, window.Start, window.End, classifyTemperature, hiking.VariableTemperature)
+		evaluateDaylight(&states[3], point, order, window)
+		window.SnowAbsences = append(window.SnowAbsences, missingSnow(point, order, window)...)
+	}
+	window.Category = hiking.CategoryFavorable
+	for _, state := range states {
+		result := state.result()
+		window.Indicators = append(window.Indicators, result)
+		window.Category = worseWindowCategory(window.Category, result.Category)
+	}
+	return window
+}
+
+func worseWindowCategory(current, next hiking.Category) hiking.Category {
+	if current == hiking.CategoryUnfavorable || next == hiking.CategoryUnfavorable {
+		return hiking.CategoryUnfavorable
+	}
+	if current == hiking.CategoryIncomplete || next == hiking.CategoryIncomplete {
+		return hiking.CategoryIncomplete
+	}
+	if current == hiking.CategoryMixed || next == hiking.CategoryMixed {
+		return hiking.CategoryMixed
+	}
+	return hiking.CategoryFavorable
+}
+
+func evaluateNumeric(state *indicatorState, point hiking.PointForecast, order int, first, end time.Time, classify func(float64) hiking.Category, variable hiking.Variable) {
+	for instant := first; !instant.After(end); instant = instant.Add(time.Hour) {
+		value, found := valueAt(point.Values, variable, instant)
+		if found {
+			state.observe(classify(value))
+		} else {
+			state.missing(order, instant, hiking.CivilDate{})
+		}
+	}
+}
+
+func valueAt(values []hiking.Value, variable hiking.Variable, instant time.Time) (float64, bool) {
+	for _, value := range values {
+		if value.Variable == variable && value.Instant.Equal(instant) {
+			return value.Value, true
+		}
+	}
+	return 0, false
+}
+
+func evaluateDaylight(state *indicatorState, point hiking.PointForecast, order int, window hiking.Window) {
+	date := utcDate(window.Start)
+	for _, day := range point.SolarDays {
+		if day.Date == date {
+			state.observe(classifyDaylight(window.Start, window.End, day))
+			return
+		}
+	}
+	if utcDate(window.End) != date {
+		state.observe(hiking.CategoryUnfavorable)
+	}
+	state.missing(order, time.Time{}, date)
+}
+
+func utcDate(instant time.Time) hiking.CivilDate {
+	year, month, day := instant.UTC().Date()
+	return hiking.CivilDate{Year: year, Month: month, Day: day}
+}
+
+func missingSnow(point hiking.PointForecast, order int, window hiking.Window) []hiking.ConditionAbsence {
+	var absences []hiking.ConditionAbsence
+	for instant := window.Start; !instant.After(window.End); instant = instant.Add(time.Hour) {
+		if _, found := valueAt(point.Values, hiking.VariableSnowLevel, instant); !found {
+			absences = append(absences, hiking.ConditionAbsence{
+				Indicator: hiking.IndicatorSnowLevel, PointOrder: order,
+				Instant: instant, Cause: hiking.CauseMissing,
+			})
+		}
+	}
+	return absences
+}
