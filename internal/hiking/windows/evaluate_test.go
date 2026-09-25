@@ -1,6 +1,7 @@
 package windows
 
 import (
+	"reflect"
 	"testing"
 	"time"
 
@@ -40,6 +41,62 @@ func indicator(result hiking.Window, code hiking.Indicator) hiking.IndicatorResu
 		}
 	}
 	return hiking.IndicatorResult{}
+}
+
+// completeHours returns favorable values for every hour from 10:00 to the
+// last offset, with precipitation starting one hour later.
+func completeHours(last int) hiking.PointForecast {
+	point := completePoint(1)
+	point.Values = nil
+	for n := 0; n <= last; n++ {
+		point.Values = append(point.Values,
+			hiking.Value{Variable: hiking.VariableTemperature, Instant: hour(n), Value: 15},
+			hiking.Value{Variable: hiking.VariableWindSpeed, Instant: hour(n), Value: 2},
+			hiking.Value{Variable: hiking.VariableSnowLevel, Instant: hour(n), Value: 2000})
+		if n > 0 {
+			point.Values = append(point.Values, hiking.Value{Variable: hiking.VariablePrecipitation, Instant: hour(n), Value: 0})
+		}
+	}
+	return point
+}
+
+func TestEvaluateEveryInstantOfEachMultiHourWindow(t *testing.T) {
+	tests := []struct {
+		name        string
+		change      func(*hiking.PointForecast)
+		wantWindows []hiking.Category
+		wantAbsent  []hiking.ConditionAbsence
+	}{
+		{name: "unfavorable interior wind", change: func(p *hiking.PointForecast) {
+			setValue(p, hiking.VariableWindSpeed, hour(2), 10)
+		}, wantWindows: []hiking.Category{hiking.CategoryUnfavorable, hiking.CategoryUnfavorable}},
+		{name: "absent interior temperature", change: func(p *hiking.PointForecast) {
+			removeValue(p, hiking.VariableTemperature, hour(2))
+		}, wantWindows: []hiking.Category{hiking.CategoryIncomplete, hiking.CategoryIncomplete},
+			wantAbsent: []hiking.ConditionAbsence{{Indicator: hiking.IndicatorTemperature,
+				Instant: hour(2), Cause: hiking.CauseMissing}}},
+		{name: "rain in the second hour belongs only to the first window", change: func(p *hiking.PointForecast) {
+			setValue(p, hiking.VariablePrecipitation, hour(1), 3)
+		}, wantWindows: []hiking.Category{hiking.CategoryUnfavorable, hiking.CategoryFavorable}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			point := completeHours(4)
+			test.change(&point)
+			result := Evaluate(forecastOf(point), 3, ten)
+			if len(result.Windows) != len(test.wantWindows) {
+				t.Fatalf("windows = %d, want %d", len(result.Windows), len(test.wantWindows))
+			}
+			for i, window := range result.Windows {
+				if window.Category != test.wantWindows[i] {
+					t.Errorf("window %d category = %q, want %q", i, window.Category, test.wantWindows[i])
+				}
+				if got := indicator(window, hiking.IndicatorTemperature).Absences; !reflect.DeepEqual(got, test.wantAbsent) {
+					t.Errorf("window %d temperature absences = %+v, want %+v", i, got, test.wantAbsent)
+				}
+			}
+		})
+	}
 }
 
 func TestEvaluateIndicatorAndWindowCategories(t *testing.T) {
