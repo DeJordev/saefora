@@ -65,6 +65,19 @@ func TestSnowWarningSelectsPointThenInstantAndLowestQualifyingLevel(t *testing.T
 	}
 }
 
+func TestSnowWarningIgnoresLevelsOfPointsWithoutAltitude(t *testing.T) {
+	qualifying := completePoint(1)
+	qualifying.Altitude = floatPtr(1000)
+	setValue(&qualifying, hiking.VariableSnowLevel, hour(1), 1100)
+	withoutAltitude := completePoint(2)
+	setValue(&withoutAltitude, hiking.VariableSnowLevel, hour(0), 100)
+	window := singleWindow(t, qualifying, withoutAltitude)
+	if len(window.Warnings) != 1 || window.Warnings[0].PointOrder != 0 ||
+		!window.Warnings[0].Instant.Equal(hour(1)) || window.Warnings[0].LowestLevel != 1100 {
+		t.Fatalf("warnings = %+v", window.Warnings)
+	}
+}
+
 func TestSnowAbsenceAndWarningDoNotChangeEvaluation(t *testing.T) {
 	base := completePoint(1)
 	base.Altitude = floatPtr(1000)
