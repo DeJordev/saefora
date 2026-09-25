@@ -65,8 +65,7 @@ func evaluateWindow(window hiking.Window, points []hiking.PointForecast) hiking.
 		evaluateNumeric(&states[1], point, order, window.Start, window.End, classifyWind, hiking.VariableWindSpeed)
 		evaluateNumeric(&states[2], point, order, window.Start, window.End, classifyTemperature, hiking.VariableTemperature)
 		evaluateDaylight(&states[3], point, order, window)
-		window.SnowAbsences = append(window.SnowAbsences, missingSnow(point, order, window)...)
-		collectSnow(&window, point, order)
+		evaluateSnow(&window, point, order)
 	}
 	window.Category = hiking.CategoryFavorable
 	for _, state := range states {
@@ -137,17 +136,4 @@ func evaluateDaylight(state *indicatorState, point hiking.PointForecast, order i
 func utcDate(instant time.Time) hiking.CivilDate {
 	year, month, day := instant.UTC().Date()
 	return hiking.CivilDate{Year: year, Month: month, Day: day}
-}
-
-func missingSnow(point hiking.PointForecast, order int, window hiking.Window) []hiking.ConditionAbsence {
-	var absences []hiking.ConditionAbsence
-	for instant := window.Start; !instant.After(window.End); instant = instant.Add(time.Hour) {
-		if _, found := valueAt(point.Values, hiking.VariableSnowLevel, instant); !found {
-			absences = append(absences, hiking.ConditionAbsence{
-				Indicator: hiking.IndicatorSnowLevel, PointOrder: order,
-				Instant: instant, Cause: numericAbsenceCause(point.Absences, hiking.VariableSnowLevel, instant),
-			})
-		}
-	}
-	return absences
 }

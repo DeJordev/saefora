@@ -6,10 +6,14 @@ import (
 	"github.com/DeJordev/saefora/internal/hiking"
 )
 
-func collectSnow(window *hiking.Window, point hiking.PointForecast, order int) {
+func evaluateSnow(window *hiking.Window, point hiking.PointForecast, order int) {
 	for instant := window.Start; !instant.After(window.End); instant = instant.Add(time.Hour) {
 		level, found := valueAt(point.Values, hiking.VariableSnowLevel, instant)
 		if !found {
+			window.SnowAbsences = append(window.SnowAbsences, hiking.ConditionAbsence{
+				Indicator: hiking.IndicatorSnowLevel, PointOrder: order,
+				Instant: instant, Cause: numericAbsenceCause(point.Absences, hiking.VariableSnowLevel, instant),
+			})
 			continue
 		}
 		window.SnowReadings = append(window.SnowReadings, hiking.SnowReading{
