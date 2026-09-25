@@ -16,8 +16,12 @@ func Evaluate(forecast hiking.Forecast, duration hiking.Hours, now time.Time) hi
 		Model:         forecast.Model,
 		Grid:          forecast.Grid,
 		ModelRun:      forecast.ModelRun,
+		RunAge:        now.Sub(forecast.ModelRun),
 		Points:        pointResults(forecast.Points),
 		Windows:       []hiking.Window{},
+	}
+	if result.RunAge > staleRunThreshold {
+		result.Warnings = []hiking.ResultWarning{{Code: hiking.WarningStaleRun, Age: result.RunAge}}
 	}
 	start := firstStart(now)
 	end, ok := horizonEnd(forecast)

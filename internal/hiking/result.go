@@ -86,6 +86,38 @@ type PointResult struct {
 	EffectivePoints []EffectivePoint
 }
 
+// WarningCode identifies an informational finding that does not change a category.
+type WarningCode string
+
+const (
+	// WarningSnowLevelNearPoint reports snow level near a point's altitude.
+	WarningSnowLevelNearPoint WarningCode = "snow_level_near_point"
+	// WarningStaleRun reports a model run older than the policy threshold.
+	WarningStaleRun WarningCode = "stale_run"
+)
+
+// SnowReading is a known snow level at one point and UTC instant.
+type SnowReading struct {
+	PointOrder int
+	Instant    time.Time
+	Level      float64
+}
+
+// WindowWarning identifies the first qualifying point and instant and the
+// lowest qualifying snow level in the window.
+type WindowWarning struct {
+	Code        WarningCode
+	PointOrder  int
+	Instant     time.Time
+	LowestLevel float64
+}
+
+// ResultWarning reports a run-level finding and its age.
+type ResultWarning struct {
+	Code WarningCode
+	Age  time.Duration
+}
+
 // Window is one candidate window [Start, End] on whole UTC hours.
 // Indicators always holds precipitation, wind, temperature and daylight, in
 // that order.
@@ -97,6 +129,8 @@ type Window struct {
 	Indicators        []IndicatorResult
 	LimitingCondition *ConditionObservation
 	SnowAbsences      []ConditionAbsence
+	SnowReadings      []SnowReading
+	Warnings          []WindowWarning
 }
 
 // Result is the evaluation of every candidate window in the horizon.
@@ -106,6 +140,8 @@ type Result struct {
 	Model         string
 	Grid          string
 	ModelRun      time.Time
+	RunAge        time.Duration
+	Warnings      []ResultWarning
 	Points        []PointResult
 	Windows       []Window
 	EmptyReason   EmptyReason

@@ -66,6 +66,7 @@ func evaluateWindow(window hiking.Window, points []hiking.PointForecast) hiking.
 		evaluateNumeric(&states[2], point, order, window.Start, window.End, classifyTemperature, hiking.VariableTemperature)
 		evaluateDaylight(&states[3], point, order, window)
 		window.SnowAbsences = append(window.SnowAbsences, missingSnow(point, order, window)...)
+		collectSnow(&window, point, order)
 	}
 	window.Category = hiking.CategoryFavorable
 	for _, state := range states {
