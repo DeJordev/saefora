@@ -24,7 +24,8 @@ func limitingCondition(window hiking.Window, points []hiking.PointForecast) *hik
 		if candidate == nil || candidate.Category != window.Category {
 			continue
 		}
-		if limit == nil || precedesLimit(*candidate, *limit) {
+		// Indicators are in policy order; an equal instant keeps the first.
+		if limit == nil || candidate.Instant.Before(limit.Instant) {
 			copy := *candidate
 			limit = &copy
 		}
@@ -39,29 +40,6 @@ func addWindDirection(limit *hiking.ConditionObservation, points []hiking.PointF
 	}
 	if direction, ok := valueAt(points[limit.PointOrder].Values, hiking.VariableWindDirection, limit.Instant); ok {
 		limit.WindDirection = &direction
-	}
-}
-
-func precedesLimit(next, current hiking.ConditionObservation) bool {
-	if !next.Instant.Equal(current.Instant) {
-		return next.Instant.Before(current.Instant)
-	}
-	if next.Indicator != current.Indicator {
-		return indicatorOrder(next.Indicator) < indicatorOrder(current.Indicator)
-	}
-	return next.PointOrder < current.PointOrder
-}
-
-func indicatorOrder(indicator hiking.Indicator) int {
-	switch indicator {
-	case hiking.IndicatorPrecipitation:
-		return 0
-	case hiking.IndicatorWind:
-		return 1
-	case hiking.IndicatorTemperature:
-		return 2
-	default:
-		return 3
 	}
 }
 
