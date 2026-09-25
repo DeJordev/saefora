@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -81,12 +82,18 @@ func TestHikingCoordinateCommandEvaluatesCellAgainstPointFixture(t *testing.T) {
 	if !strings.Contains(stdout.String(), wantCenter) || !strings.Contains(stdout.String(), "policy=hiking-v1") || !strings.Contains(stdout.String(), "window: start=") {
 		t.Fatalf("missing evaluated centre or window: %q", stdout.String())
 	}
-	assertHikingCoordinateOutputPrivate(t, stdout.String()+stderr.String(), latitude, longitude, fixture.server.URL)
+	assertHikingCoordinateOutputPrivate(t, stdout.String()+stderr.String(), fixture.point, fixture.server.URL, latitude, longitude)
 }
 
-func assertHikingCoordinateOutputPrivate(t *testing.T, combined, latitude, longitude, providerURL string) {
+// assertHikingCoordinateOutputPrivate rejects each input component both as
+// typed and in the shortest spelling the result writer would print.
+func assertHikingCoordinateOutputPrivate(t *testing.T, combined string, input forecast.Point, providerURL string, typed ...string) {
 	t.Helper()
-	if strings.Contains(combined, latitude+","+longitude) || strings.Contains(combined, "he09-test-key") || strings.Contains(combined, os.Getenv("DATABASE_URL")) || strings.Contains(combined, providerURL) || strings.Contains(combined, "requested=") {
-		t.Fatal("command output disclosed an input or secret")
+	forbidden := append(typed, strconv.FormatFloat(input.Latitude, 'g', -1, 64), strconv.FormatFloat(input.Longitude, 'g', -1, 64),
+		"he09-test-key", os.Getenv("DATABASE_URL"), providerURL, "requested=")
+	for _, value := range forbidden {
+		if strings.Contains(combined, value) {
+			t.Fatal("command output disclosed an input or secret")
+		}
 	}
 }
