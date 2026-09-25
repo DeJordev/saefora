@@ -32,6 +32,9 @@ func TestTranslateKeepsCallerOrderAndSupportedForecastData(t *testing.T) {
 		values = append(values, forecast.NumericValue{Variable: variable, ValidInstant: instant,
 			Value: float64(i + 1), EffectivePoint: effective})
 	}
+	values = append(values, forecast.NumericValue{Variable: forecast.VariableAirTemperature,
+		ValidInstant: instant.Add(time.Hour), Value: 11,
+		EffectivePoint: forecast.Point{Longitude: -8.4, Latitude: 42.6}})
 	snapshot := reads.Snapshot{Model: "WRF", Grid: "1km", ModelRun: run, Series: []reads.Series{
 		{TargetRevision: 2, Model: "WRF", Grid: "1km", ModelRun: run,
 			RequestedPoint: forecast.Point{Longitude: -7, Latitude: 43}},
@@ -41,6 +44,8 @@ func TestTranslateKeepsCallerOrderAndSupportedForecastData(t *testing.T) {
 			Absences: []forecast.NumericAbsence{
 				{SourceField: "wind", ValidInstant: instant, Cause: forecast.CauseSourceAbsent},
 				{SourceField: "temperature", Cause: forecast.CauseNormalizationRejected},
+				{SourceField: "precipitation_amount", ValidInstant: instant, Cause: forecast.CauseUnprocessed},
+				{SourceField: "snow_level", Cause: forecast.CauseSourceAbsent},
 				{SourceField: "", Cause: forecast.CauseTargetError},
 				{SourceField: "cloud_cover", Cause: forecast.CauseSourceAbsent},
 			},
@@ -63,6 +68,7 @@ func TestTranslateKeepsCallerOrderAndSupportedForecastData(t *testing.T) {
 				{Variable: hiking.VariableWindSpeed, Coordinate: hiking.Coordinate{Latitude: 42.5, Longitude: -8.6}},
 				{Variable: hiking.VariableWindDirection, Coordinate: hiking.Coordinate{Latitude: 42.5, Longitude: -8.6}},
 				{Variable: hiking.VariableSnowLevel, Coordinate: hiking.Coordinate{Latitude: 42.5, Longitude: -8.6}},
+				{Variable: hiking.VariableTemperature, Coordinate: hiking.Coordinate{Latitude: 42.6, Longitude: -8.4}},
 			},
 			Values: []hiking.Value{
 				{Variable: hiking.VariableTemperature, Instant: instant, Value: 1},
@@ -70,11 +76,14 @@ func TestTranslateKeepsCallerOrderAndSupportedForecastData(t *testing.T) {
 				{Variable: hiking.VariableWindSpeed, Instant: instant, Value: 3},
 				{Variable: hiking.VariableWindDirection, Instant: instant, Value: 4},
 				{Variable: hiking.VariableSnowLevel, Instant: instant, Value: 5},
+				{Variable: hiking.VariableTemperature, Instant: instant.Add(time.Hour), Value: 11},
 			},
 			Absences: []hiking.Absence{
 				{Scope: hiking.ScopeInstant, Variable: hiking.VariableWindSpeed, Instant: instant, Cause: hiking.CauseSourceAbsent},
 				{Scope: hiking.ScopeInstant, Variable: hiking.VariableWindDirection, Instant: instant, Cause: hiking.CauseSourceAbsent},
 				{Scope: hiking.ScopeVariable, Variable: hiking.VariableTemperature, Cause: hiking.CauseNormalizationRejected},
+				{Scope: hiking.ScopeInstant, Variable: hiking.VariablePrecipitation, Instant: instant, Cause: hiking.CauseUnprocessed},
+				{Scope: hiking.ScopeVariable, Variable: hiking.VariableSnowLevel, Cause: hiking.CauseSourceAbsent},
 				{Scope: hiking.ScopePoint, Cause: hiking.CauseTargetError},
 			},
 			SolarDays: []hiking.SolarDay{{Date: hiking.CivilDate{Year: 2026, Month: 9, Day: 25},

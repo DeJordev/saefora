@@ -38,7 +38,8 @@ func TestEvaluateReadsOnePromotedRun(t *testing.T) {
 	}}
 	request := hiking.Request{Duration: 1, Points: []hiking.PointRequest{{Source: hiking.SourceTargetRevision, TargetRevision: 7}}}
 
-	result, err := Evaluate(context.Background(), request, reader, func() time.Time { return now })
+	clockCalls := 0
+	result, err := Evaluate(context.Background(), request, reader, func() time.Time { clockCalls++; return now })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +58,13 @@ func TestEvaluateReadsOnePromotedRun(t *testing.T) {
 	if !reflect.DeepEqual(read, wantRead) {
 		t.Fatalf("read = %d %q/%q %v", reader.calls, reader.model, reader.grid, reader.ids)
 	}
-	if result.Model != "WRF" || result.Grid != "1km" || !result.ModelRun.Equal(run) || len(result.Points) != 1 {
+	type resultIdentity struct {
+		model, grid string
+		run         int64
+		points      int
+	}
+	identity := resultIdentity{result.Model, result.Grid, result.ModelRun.Unix(), len(result.Points)}
+	if identity != (resultIdentity{"WRF", "1km", run.Unix(), 1}) {
 		t.Fatalf("result identity = %+v", result)
 	}
 	if result.Points[0].Reference.TargetRevision != 7 {
@@ -65,5 +72,8 @@ func TestEvaluateReadsOnePromotedRun(t *testing.T) {
 	}
 	if len(result.Windows) != 1 || result.EmptyReason != "" {
 		t.Fatalf("windows = %d, empty reason = %q", len(result.Windows), result.EmptyReason)
+	}
+	if clockCalls != 1 {
+		t.Fatalf("clock calls = %d", clockCalls)
 	}
 }
