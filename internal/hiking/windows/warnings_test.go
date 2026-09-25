@@ -79,6 +79,26 @@ func TestSnowAbsenceAndWarningDoNotChangeEvaluation(t *testing.T) {
 	}
 }
 
+func TestSnowAbsenceAloneCreatesNoWarning(t *testing.T) {
+	complete := completePoint(1)
+	complete.Altitude = floatPtr(1000)
+	before := singleWindow(t, complete)
+	missing := completePoint(1)
+	missing.Altitude = floatPtr(1000)
+	removeValue(&missing, hiking.VariableSnowLevel, hour(1))
+	after := singleWindow(t, missing)
+	wantAbsences := []hiking.ConditionAbsence{{
+		Indicator: hiking.IndicatorSnowLevel, PointOrder: 0, Instant: hour(1), Cause: hiking.CauseMissing,
+	}}
+	if len(after.Warnings) != 0 || !reflect.DeepEqual(after.SnowAbsences, wantAbsences) {
+		t.Fatalf("warnings = %+v, snow absences = %+v", after.Warnings, after.SnowAbsences)
+	}
+	if after.Category != before.Category || !reflect.DeepEqual(after.Indicators, before.Indicators) ||
+		!reflect.DeepEqual(after.LimitingCondition, before.LimitingCondition) {
+		t.Fatalf("before = %+v, after = %+v", before, after)
+	}
+}
+
 func TestSnowWarningsBelongToTheirWindow(t *testing.T) {
 	point := completeHours(2)
 	point.Altitude = floatPtr(1000)
