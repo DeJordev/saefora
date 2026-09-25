@@ -13,6 +13,9 @@
 | [`internal/forecast/operations`](../../internal/forecast/operations), [`internal/forecast/prune`](../../internal/forecast/prune) | Estado operativo e retención. |
 | [`internal/forecast/meteosix`](../../internal/forecast/meteosix), [`internal/forecast/postgres`](../../internal/forecast/postgres) | Adaptadores do provedor e da persistencia. |
 | [`internal/forecast/adminapp`](../../internal/forecast/adminapp), [`internal/forecast/workerapp`](../../internal/forecast/workerapp) | Composición, argumentos e saída das ordes. |
+| [`internal/hiking`](../../internal/hiking) | Petición, entrada de predición e resultado da valoración do sendeirismo. |
+| [`internal/hiking/windows`](../../internal/hiking/windows) | Núcleo puro da política `hiking-v1`: xanelas, categorías, ausencias e avisos. |
+| [`internal/hiking/targeteval`](../../internal/hiking/targeteval) | Valoración de revisións do obxectivo de predición cunha soa lectura da execución promovida. |
 
 As consultas SQL fonte están en [`db/queries`](../../db/queries), as migracións
 en [`db/migrations`](../../db/migrations) e os tipos xerados baixo

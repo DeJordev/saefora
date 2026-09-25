@@ -10,6 +10,16 @@ ruta sexa segura.
 | Tipo | Documento |
 |---|---|
 | Explicación | [Valoración das condicións para o sendeirismo](../explanation/hiking-evaluation.md) |
-| Referencia | [Glosario](../reference/glossary.md) |
+| Referencia | [Glosario](../reference/glossary.md), [mapa de paquetes](../reference/packages.md) |
+
+## Código
+
+- [`internal/hiking`](../../internal/hiking): petición, entrada de predición e
+  resultado.
+- [`internal/hiking/windows`](../../internal/hiking/windows): núcleo puro da
+  política `hiking-v1`.
+- [`internal/hiking/targeteval`](../../internal/hiking/targeteval): caso de
+  uso das revisións monitorizadas do obxectivo de predición; le a execución
+  promovida a través de [`internal/forecast/reads`](../../internal/forecast/reads).
 
 Volver á [documentación](../README.md).
