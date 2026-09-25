@@ -9,43 +9,41 @@ import (
 )
 
 func translate(snapshot reads.Snapshot, request hiking.Request) (hiking.Forecast, error) {
-	if err := validateSnapshot(snapshot, request); err != nil {
+	seriesByID, err := validatedSeriesByID(snapshot, request)
+	if err != nil {
 		return hiking.Forecast{}, err
 	}
 	input := hiking.Forecast{Model: snapshot.Model, Grid: snapshot.Grid, ModelRun: snapshot.ModelRun,
 		Points: make([]hiking.PointForecast, len(request.Points))}
-	seriesByID := make(map[hiking.TargetRevisionID]reads.Series, len(snapshot.Series))
-	for _, series := range snapshot.Series {
-		seriesByID[hiking.TargetRevisionID(series.TargetRevision)] = series
-	}
 	for i, point := range request.Points {
 		input.Points[i] = translateSeries(seriesByID[point.TargetRevision], point)
 	}
 	return input, nil
 }
 
-func validateSnapshot(snapshot reads.Snapshot, request hiking.Request) error {
+func validatedSeriesByID(snapshot reads.Snapshot, request hiking.Request) (map[hiking.TargetRevisionID]reads.Series, error) {
 	if !validSnapshotHeader(snapshot, len(request.Points)) {
-		return fmt.Errorf("read current hiking forecast: inconsistent snapshot identity or series count")
+		return nil, fmt.Errorf("read current hiking forecast: inconsistent snapshot identity or series count")
 	}
-	requested := make(map[forecast.TargetRevisionID]struct{}, len(request.Points))
+	requested := make(map[hiking.TargetRevisionID]struct{}, len(request.Points))
 	for _, point := range request.Points {
-		requested[forecast.TargetRevisionID(point.TargetRevision)] = struct{}{}
+		requested[point.TargetRevision] = struct{}{}
 	}
-	seen := make(map[forecast.TargetRevisionID]struct{}, len(snapshot.Series))
+	seriesByID := make(map[hiking.TargetRevisionID]reads.Series, len(snapshot.Series))
 	for _, series := range snapshot.Series {
-		if _, ok := requested[series.TargetRevision]; !ok {
-			return fmt.Errorf("read current hiking forecast: unexpected snapshot series")
+		id := hiking.TargetRevisionID(series.TargetRevision)
+		if _, ok := requested[id]; !ok {
+			return nil, fmt.Errorf("read current hiking forecast: unexpected snapshot series")
 		}
-		if _, duplicate := seen[series.TargetRevision]; duplicate {
-			return fmt.Errorf("read current hiking forecast: duplicate snapshot series")
+		if _, duplicate := seriesByID[id]; duplicate {
+			return nil, fmt.Errorf("read current hiking forecast: duplicate snapshot series")
 		}
 		if series.Model != snapshot.Model || series.Grid != snapshot.Grid || !series.ModelRun.Equal(snapshot.ModelRun) {
-			return fmt.Errorf("read current hiking forecast: inconsistent snapshot series")
+			return nil, fmt.Errorf("read current hiking forecast: inconsistent snapshot series")
 		}
-		seen[series.TargetRevision] = struct{}{}
+		seriesByID[id] = series
 	}
-	return nil
+	return seriesByID, nil
 }
 
 func validSnapshotHeader(snapshot reads.Snapshot, points int) bool {
