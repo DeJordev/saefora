@@ -37,7 +37,7 @@ func classifyPrecipitation(mm float64) hiking.Category {
 }
 
 func classifyWind(metresPerSecond float64) hiking.Category {
-	kilometresPerHour := math.Round(metresPerSecond*windConversion*windPrecision) / windPrecision
+	kilometresPerHour := windKilometresPerHour(metresPerSecond)
 	if kilometresPerHour >= windUnfavorable {
 		return hiking.CategoryUnfavorable
 	}
@@ -45,6 +45,10 @@ func classifyWind(metresPerSecond float64) hiking.Category {
 		return hiking.CategoryMixed
 	}
 	return hiking.CategoryFavorable
+}
+
+func windKilometresPerHour(metresPerSecond float64) float64 {
+	return math.Round(metresPerSecond*windConversion*windPrecision) / windPrecision
 }
 
 func classifyTemperature(celsius float64) hiking.Category {

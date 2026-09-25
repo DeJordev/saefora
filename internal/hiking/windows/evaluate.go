@@ -8,16 +8,14 @@ import (
 
 type indicatorState struct {
 	code     hiking.Indicator
-	worst    hiking.Category
-	hasKnown bool
+	worst    *hiking.ConditionObservation
 	absences []hiking.ConditionAbsence
 }
 
-func (state *indicatorState) observe(category hiking.Category) {
-	if !state.hasKnown || severity(category) > severity(state.worst) {
-		state.worst = category
+func (state *indicatorState) observe(observation hiking.ConditionObservation) {
+	if state.worst == nil || earlierOrWorse(observation, *state.worst) {
+		state.worst = &observation
 	}
-	state.hasKnown = true
 }
 
 func (state *indicatorState) missing(pointOrder int, instant time.Time, date hiking.CivilDate, cause hiking.AbsenceCause) {
@@ -28,17 +26,18 @@ func (state *indicatorState) missing(pointOrder int, instant time.Time, date hik
 }
 
 func (state indicatorState) result() hiking.IndicatorResult {
-	result := hiking.IndicatorResult{Indicator: state.code, Category: hiking.CategoryFavorable, Absences: state.absences}
-	if state.hasKnown {
-		known := state.worst
+	result := hiking.IndicatorResult{Indicator: state.code, Category: hiking.CategoryFavorable,
+		WorstObservation: state.worst, Absences: state.absences}
+	if state.worst != nil {
+		known := state.worst.Category
 		result.WorstKnown = &known
 	}
-	if state.worst == hiking.CategoryUnfavorable {
+	if state.worst != nil && state.worst.Category == hiking.CategoryUnfavorable {
 		result.Category = hiking.CategoryUnfavorable
 	} else if len(state.absences) > 0 {
 		result.Category = hiking.CategoryIncomplete
-	} else if state.hasKnown {
-		result.Category = state.worst
+	} else if state.worst != nil {
+		result.Category = state.worst.Category
 	}
 	return result
 }
@@ -74,6 +73,7 @@ func evaluateWindow(window hiking.Window, points []hiking.PointForecast) hiking.
 		window.Indicators = append(window.Indicators, result)
 		window.Category = worseWindowCategory(window.Category, result.Category)
 	}
+	window.LimitingCondition = limitingCondition(window, points)
 	return window
 }
 
@@ -94,7 +94,12 @@ func evaluateNumeric(state *indicatorState, point hiking.PointForecast, order in
 	for instant := first; !instant.After(end); instant = instant.Add(time.Hour) {
 		value, found := valueAt(point.Values, variable, instant)
 		if found {
-			state.observe(classify(value))
+			shown := value
+			if variable == hiking.VariableWindSpeed {
+				shown = windKilometresPerHour(value)
+			}
+			state.observe(hiking.ConditionObservation{Indicator: state.code, Category: classify(value),
+				PointOrder: order, Instant: instant, Value: &shown})
 		} else {
 			state.missing(order, instant, hiking.CivilDate{}, numericAbsenceCause(point.Absences, variable, instant))
 		}
@@ -114,12 +119,16 @@ func evaluateDaylight(state *indicatorState, point hiking.PointForecast, order i
 	date := utcDate(window.Start)
 	for _, day := range point.SolarDays {
 		if day.Date == date {
-			state.observe(classifyDaylight(window.Start, window.End, day))
+			category := classifyDaylight(window.Start, window.End, day)
+			state.observe(hiking.ConditionObservation{Indicator: state.code, Category: category,
+				PointOrder: order, Instant: daylightInstant(window, day, category),
+				Sunrise: &day.Sunrise, Sunset: &day.Sunset})
 			return
 		}
 	}
 	if utcDate(window.End) != date {
-		state.observe(hiking.CategoryUnfavorable)
+		state.observe(hiking.ConditionObservation{Indicator: state.code, Category: hiking.CategoryUnfavorable,
+			PointOrder: order, Instant: window.End})
 	}
 	state.missing(order, time.Time{}, date, solarAbsenceCause(point.SolarAbsences, date))
 }

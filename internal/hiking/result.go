@@ -42,13 +42,28 @@ type ConditionAbsence struct {
 	Cause      AbsenceCause
 }
 
+// ConditionObservation is the known evidence selected for a condition.
+// Value uses mm, rounded km/h, or °C according to Indicator; solar times
+// apply only to daylight. WindDirection is set only on a wind limit.
+type ConditionObservation struct {
+	Indicator     Indicator
+	Category      Category
+	PointOrder    int
+	Instant       time.Time
+	Value         *float64
+	Sunrise       *time.Time
+	Sunset        *time.Time
+	WindDirection *float64
+}
+
 // IndicatorResult is the category and known evidence for one condition.
 // WorstKnown is nil when no required value was present.
 type IndicatorResult struct {
-	Indicator  Indicator
-	Category   Category
-	WorstKnown *Category
-	Absences   []ConditionAbsence
+	Indicator        Indicator
+	Category         Category
+	WorstKnown       *Category
+	WorstObservation *ConditionObservation
+	Absences         []ConditionAbsence
 }
 
 // EmptyReason explains a result with no candidate window.
@@ -75,11 +90,12 @@ type PointResult struct {
 // Indicators always holds precipitation, wind, temperature and daylight, in
 // that order.
 type Window struct {
-	Start        time.Time
-	End          time.Time
-	Category     Category
-	Indicators   []IndicatorResult
-	SnowAbsences []ConditionAbsence
+	Start             time.Time
+	End               time.Time
+	Category          Category
+	Indicators        []IndicatorResult
+	LimitingCondition *ConditionObservation
+	SnowAbsences      []ConditionAbsence
 }
 
 // Result is the evaluation of every candidate window in the horizon.
