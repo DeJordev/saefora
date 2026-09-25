@@ -89,6 +89,7 @@ type PointResult struct {
 // Window is one candidate window [Start, End] on whole UTC hours.
 // Indicators always holds precipitation, wind, temperature and daylight, in
 // that order.
+// LimitingCondition is set exactly when Category is mixed or unfavorable.
 type Window struct {
 	Start             time.Time
 	End               time.Time

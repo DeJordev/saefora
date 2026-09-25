@@ -13,7 +13,7 @@ type indicatorState struct {
 }
 
 func (state *indicatorState) observe(observation hiking.ConditionObservation) {
-	if state.worst == nil || earlierOrWorse(observation, *state.worst) {
+	if state.worst == nil || worseOrEarlier(observation, *state.worst) {
 		state.worst = &observation
 	}
 }

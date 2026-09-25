@@ -6,7 +6,9 @@ import (
 	"github.com/DeJordev/saefora/internal/hiking"
 )
 
-func earlierOrWorse(next, current hiking.ConditionObservation) bool {
+// worseOrEarlier orders evidence within one indicator: higher severity, then
+// earlier instant, then lower point order.
+func worseOrEarlier(next, current hiking.ConditionObservation) bool {
 	if severity(next.Category) != severity(current.Category) {
 		return severity(next.Category) > severity(current.Category)
 	}
@@ -26,8 +28,8 @@ func limitingCondition(window hiking.Window, points []hiking.PointForecast) *hik
 		}
 		// Indicators are in policy order; an equal instant keeps the first.
 		if limit == nil || candidate.Instant.Before(limit.Instant) {
-			copy := *candidate
-			limit = &copy
+			selected := *candidate
+			limit = &selected
 		}
 	}
 	addWindDirection(limit, points)
@@ -43,6 +45,9 @@ func addWindDirection(limit *hiking.ConditionObservation, points []hiking.PointF
 	}
 }
 
+// daylightInstant is S when the start violates the bound that determines
+// category, otherwise E. A window crossing the UTC date is unfavourable by
+// that crossing, which only E can violate.
 func daylightInstant(window hiking.Window, day hiking.SolarDay, category hiking.Category) time.Time {
 	if category == hiking.CategoryFavorable {
 		return window.End
