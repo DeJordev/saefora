@@ -18,8 +18,8 @@ func TestRunPrintsHelpWithoutArguments(t *testing.T) {
 	if !strings.Contains(stdout.String(), "admin") {
 		t.Fatalf("expected admin help, got %q", stdout.String())
 	}
-	if !strings.Contains(stdout.String(), "not yet available") {
-		t.Fatalf("expected placeholder status in help, got %q", stdout.String())
+	if !strings.Contains(stdout.String(), "hiking") {
+		t.Fatalf("expected hiking command in help, got %q", stdout.String())
 	}
 	if !strings.Contains(stdout.String(), "--help") {
 		t.Fatalf("expected --help in help output, got %q", stdout.String())
@@ -128,5 +128,13 @@ func TestRunAdvertisesForecastInTopLevelHelp(t *testing.T) {
 	}
 	if !strings.Contains(stdout.String(), "forecast") {
 		t.Fatalf("expected the forecast command advertised in top-level help, got %q", stdout.String())
+	}
+}
+
+func TestRunDelegatesHikingHelpWithoutConfiguration(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	status := run(context.Background(), []string{"hiking", "evaluate", "--help"}, &stdout, &stderr)
+	if status != 0 || !strings.Contains(stdout.String(), "--target-revision") || stderr.Len() != 0 {
+		t.Fatalf("status=%d stdout=%q stderr=%q", status, stdout.String(), stderr.String())
 	}
 }
