@@ -51,6 +51,7 @@ func setupHikingRun(t *testing.T, ctx context.Context) (*pgxpool.Pool, []forecas
 	run := time.Date(2099, 1, 1, 0, 0, 0, 0, time.UTC)
 	now := run.Add(10 * time.Hour)
 	points := []forecast.Point{{Latitude: 42.781, Longitude: -8.781}, {Latitude: 42.782, Longitude: -8.782}, {Latitude: 42.783, Longitude: -8.783}}
+	assertHikingFixtureIsUnused(t, ctx, pool, run, points)
 	ids := make([]forecast.TargetRevisionID, 0, len(points))
 	var runID forecast.RunID
 	t.Cleanup(func() { cleanupHikingRun(t, pool, previous, runID, ids, points) })
@@ -58,6 +59,19 @@ func setupHikingRun(t *testing.T, ctx context.Context) (*pgxpool.Pool, []forecas
 	seedHikingValues(t, ctx, pool, run, now, ids, points)
 	promoteHikingRun(t, ctx, pool, run, ids, &runID)
 	return pool, ids, now
+}
+
+func assertHikingFixtureIsUnused(t *testing.T, ctx context.Context, pool *pgxpool.Pool, run time.Time, points []forecast.Point) {
+	t.Helper()
+	var count int
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM forecast_runs WHERE model='WRF' AND grid='1km' AND model_run=$1`, run).Scan(&count); err != nil || count != 0 {
+		t.Fatalf("fixture run is unavailable: count=%d error=%v", count, err)
+	}
+	for _, point := range points {
+		if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM forecast_target_revisions WHERE latitude=$1 AND longitude=$2`, point.Latitude, point.Longitude).Scan(&count); err != nil || count != 0 {
+			t.Fatalf("fixture point is unavailable: count=%d error=%v", count, err)
+		}
+	}
 }
 
 func registerHikingPoints(t *testing.T, ctx context.Context, pool *pgxpool.Pool, points []forecast.Point, ids *[]forecast.TargetRevisionID) {

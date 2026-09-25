@@ -16,10 +16,12 @@ type fakeCurrentReader struct {
 	snapshot reads.Snapshot
 	err      error
 	calls    int
+	ids      []forecast.TargetRevisionID
 }
 
-func (f *fakeCurrentReader) ReadCurrent(_ context.Context, _, _ string, _ []forecast.TargetRevisionID) (reads.Snapshot, error) {
+func (f *fakeCurrentReader) ReadCurrent(_ context.Context, _, _ string, ids []forecast.TargetRevisionID) (reads.Snapshot, error) {
 	f.calls++
+	f.ids = append([]forecast.TargetRevisionID(nil), ids...)
 	return f.snapshot, f.err
 }
 
@@ -82,5 +84,32 @@ func TestEvaluateConfigurationFailureDoesNotLeakURL(t *testing.T) {
 		}, time.Now)
 	if status != 2 || stdout.Len() != 0 || !strings.Contains(stderr.String(), "DATABASE_URL") || strings.Contains(stderr.String(), "secret-host") {
 		t.Fatalf("status=%d stdout=%q stderr=%q", status, stdout.String(), stderr.String())
+	}
+}
+
+func TestEvaluateAcceptsFiveRevisionsInCallerOrder(t *testing.T) {
+	run := time.Date(2026, 9, 25, 0, 0, 0, 0, time.UTC)
+	reader := &fakeCurrentReader{snapshot: reads.Snapshot{Model: "WRF", Grid: "1km", ModelRun: run}}
+	args := []string{"--duration", "1"}
+	for _, item := range []struct {
+		argument string
+		id       forecast.TargetRevisionID
+	}{{"9", 9}, {"3", 3}, {"7", 7}, {"2", 2}, {"5", 5}} {
+		args = append(args, "--target-revision", item.argument)
+		reader.snapshot.Series = append(reader.snapshot.Series, reads.Series{TargetRevision: item.id, Model: "WRF", Grid: "1km", ModelRun: run})
+	}
+	var stdout, stderr bytes.Buffer
+	status := runEvaluate(context.Background(), args, &stdout, &stderr,
+		func(context.Context) (currentReader, func(), error) { return reader, func() {}, nil }, func() time.Time { return run.Add(10 * time.Hour) })
+	if status != 0 || reader.calls != 1 || len(reader.ids) != 5 || reader.ids[0] != 9 || reader.ids[4] != 5 || !strings.Contains(stdout.String(), "empty: no_horizon") || stderr.Len() != 0 {
+		t.Fatalf("status=%d calls=%d ids=%v stdout=%q stderr=%q", status, reader.calls, reader.ids, stdout.String(), stderr.String())
+	}
+}
+
+func TestConnectReaderRejectsMalformedDatabaseURLSafely(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://secret-host/%")
+	_, _, err := connectReader(context.Background())
+	if err == nil || strings.Contains(err.Error(), "secret-host") {
+		t.Fatalf("error = %v", err)
 	}
 }
