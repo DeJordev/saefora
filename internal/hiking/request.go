@@ -153,6 +153,8 @@ const (
 	ReasonNotFinite ValidationReason = "not_finite"
 	// ReasonUnknownSource means a point names no known PointSource.
 	ReasonUnknownSource ValidationReason = "unknown_source"
+	// ReasonWrongSource means the point uses a source unsupported by this use case.
+	ReasonWrongSource ValidationReason = "wrong_source"
 	// ReasonInvalidTargetRevision means a target revision is not positive.
 	ReasonInvalidTargetRevision ValidationReason = "invalid_target_revision"
 	// ReasonMixedSources means the points name different sources.
