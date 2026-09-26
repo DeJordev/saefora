@@ -119,7 +119,7 @@ func (p *parser) complete() Reason {
 
 func (p *parser) start(decoder *xml.Decoder, element xml.StartElement) (bool, Reason) {
 	if len(p.path) == 0 {
-		if element.Name.Local != "gpx" || !validNamespace(element.Name.Space) {
+		if p.seenRoot || element.Name.Local != "gpx" || !validNamespace(element.Name.Space) {
 			return false, MalformedXML
 		}
 		p.namespace = element.Name.Space

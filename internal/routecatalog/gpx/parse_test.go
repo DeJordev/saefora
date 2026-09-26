@@ -95,6 +95,7 @@ func TestParseValidationReasons(t *testing.T) {
 		{"empty input", nil, MalformedXML},
 		{"malformed XML", []byte(`<gpx><trk>`), MalformedXML},
 		{"wrong root", []byte(`<other/>`), MalformedXML},
+		{"second root", append(track(valid), document("")...), MalformedXML},
 		{"wrong namespace", []byte(`<gpx xmlns="https://example.test/wrong"/>`), MalformedXML},
 		{"foreign track namespace", document(`<trk xmlns="https://example.test/wrong"><trkseg>` + valid + `</trkseg></trk>`), MissingTrack},
 		{"missing track", document(`<rte><rtept lat="42" lon="-8"/></rte>`), MissingTrack},
