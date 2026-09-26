@@ -93,7 +93,8 @@ func Evaluate(ctx context.Context, pool *pgxpool.Pool, track gpx.Track, pointInd
 	if err := validateTrack(track); err != nil {
 		return Result{}, err
 	}
-	if _, err := selectPoints(track, pointIndices); err != nil {
+	selected, err := selectedCoordinates(track, pointIndices)
+	if err != nil {
 		return Result{}, err
 	}
 	line := lineStringWKB(track.Points)
@@ -106,7 +107,7 @@ func Evaluate(ctx context.Context, pool *pgxpool.Pool, track gpx.Track, pointInd
 	if err != nil {
 		return result, err
 	}
-	selectedJSON, err := json.Marshal(selectedCoordinates(track, pointIndices))
+	selectedJSON, err := json.Marshal(selected)
 	if err != nil {
 		return result, fmt.Errorf("encode selected route points: %w", err)
 	}
@@ -154,8 +155,8 @@ func validCoordinate(value, minimum, maximum float64) bool {
 	return !math.IsNaN(value) && !math.IsInf(value, 0) && value >= minimum && value <= maximum
 }
 
-func selectPoints(track gpx.Track, indices []int) ([]gpx.Point, error) {
-	selected := make([]gpx.Point, 0, len(indices))
+func selectedCoordinates(track gpx.Track, indices []int) ([]selectedCoordinate, error) {
+	selected := make([]selectedCoordinate, 0, len(indices))
 	last := -1
 	for _, index := range indices {
 		if index < 0 || index >= len(track.Points) {
@@ -164,21 +165,13 @@ func selectPoints(track gpx.Track, indices []int) ([]gpx.Point, error) {
 		if index <= last {
 			return nil, errPointIndexOrder
 		}
-		selected = append(selected, track.Points[index])
+		point := track.Points[index]
+		selected = append(selected, selectedCoordinate{
+			Index: index, Longitude: point.Longitude, Latitude: point.Latitude,
+		})
 		last = index
 	}
 	return selected, nil
-}
-
-func selectedCoordinates(track gpx.Track, indices []int) []selectedCoordinate {
-	coordinates := make([]selectedCoordinate, 0, len(indices))
-	for _, index := range indices {
-		point := track.Points[index]
-		coordinates = append(coordinates, selectedCoordinate{
-			Index: index, Longitude: point.Longitude, Latitude: point.Latitude,
-		})
-	}
-	return coordinates
 }
 
 func resolveManual(result Result, finding *ManualFinding) (Status, Reason) {

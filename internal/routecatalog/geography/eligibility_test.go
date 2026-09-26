@@ -7,7 +7,7 @@ import (
 	"github.com/DeJordev/saefora/internal/routecatalog/gpx"
 )
 
-func TestSelectPointsRequiresValidIncreasingIndices(t *testing.T) {
+func TestSelectedCoordinatesRequireIncreasingIndicesAndKeepTrackPositions(t *testing.T) {
 	track := gpx.Track{Points: []gpx.Point{
 		{Latitude: 42.1, Longitude: -8.1},
 		{Latitude: 42.2, Longitude: -8.2},
@@ -16,31 +16,34 @@ func TestSelectPointsRequiresValidIncreasingIndices(t *testing.T) {
 	tests := []struct {
 		name    string
 		indices []int
-		want    []gpx.Point
-		wantErr bool
+		want    []selectedCoordinate
+		wantErr error
 	}{
-		{name: "empty selection is valid", indices: []int{}},
-		{name: "retains original order", indices: []int{0, 2}, want: []gpx.Point{track.Points[0], track.Points[2]}},
-		{name: "negative index", indices: []int{-1}, wantErr: true},
-		{name: "index after track", indices: []int{3}, wantErr: true},
-		{name: "duplicate index", indices: []int{1, 1}, wantErr: true},
-		{name: "decreasing order", indices: []int{2, 1}, wantErr: true},
+		{name: "empty selection is valid", indices: []int{}, want: []selectedCoordinate{}},
+		{name: "retains original positions", indices: []int{0, 2}, want: []selectedCoordinate{
+			{Index: 0, Longitude: track.Points[0].Longitude, Latitude: track.Points[0].Latitude},
+			{Index: 2, Longitude: track.Points[2].Longitude, Latitude: track.Points[2].Latitude},
+		}},
+		{name: "negative index", indices: []int{-1}, wantErr: errInvalidPointIndex},
+		{name: "index after track", indices: []int{3}, wantErr: errInvalidPointIndex},
+		{name: "duplicate index", indices: []int{1, 1}, wantErr: errPointIndexOrder},
+		{name: "decreasing order", indices: []int{2, 1}, wantErr: errPointIndexOrder},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := selectPoints(track, tt.indices)
-			if (err != nil) != tt.wantErr {
-				t.Fatalf("selectPoints() error = %v, wantErr %t", err, tt.wantErr)
+			got, err := selectedCoordinates(track, tt.indices)
+			if err != tt.wantErr {
+				t.Fatalf("selectedCoordinates() error = %v, want %v", err, tt.wantErr)
 			}
 			if err != nil {
 				return
 			}
 			if len(got) != len(tt.want) {
-				t.Fatalf("selectPoints() returned %d points, want %d", len(got), len(tt.want))
+				t.Fatalf("selectedCoordinates() returned %d points, want %d", len(got), len(tt.want))
 			}
 			for i := range got {
 				if got[i] != tt.want[i] {
-					t.Fatalf("selected point %d = %#v, want original point %#v", i, got[i], tt.want[i])
+					t.Fatalf("selected point %d = %#v, want original position %#v", i, got[i], tt.want[i])
 				}
 			}
 		})
