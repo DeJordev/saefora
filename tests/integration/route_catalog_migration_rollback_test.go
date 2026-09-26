@@ -99,15 +99,56 @@ func createDisposableDatabase(t *testing.T, maintURL, dbName string) {
 	if _, err := maintConn.Exec(ctx, fmt.Sprintf("CREATE DATABASE %s", dbName)); err != nil {
 		t.Fatalf("create disposable database %s: %v", dbName, err)
 	}
-	t.Cleanup(func() {
-		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cleanupCancel()
-		_, _ = maintConn.Exec(cleanupCtx, fmt.Sprintf("DROP DATABASE IF EXISTS %s WITH (FORCE)", dbName))
-	})
+	t.Cleanup(func() { dropDisposableDatabase(t, maintURL, dbName) })
+}
+
+// dropDisposableDatabase opens its own connection because it runs as a test
+// cleanup, after the connection that created the database has been closed.
+func dropDisposableDatabase(t *testing.T, maintURL, dbName string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	conn, err := pgx.Connect(ctx, maintURL)
+	if err != nil {
+		t.Errorf("connect to maintenance database: %v", err)
+		return
+	}
+	defer conn.Close(ctx)
+
+	if _, err := conn.Exec(ctx, fmt.Sprintf("DROP DATABASE IF EXISTS %s WITH (FORCE)", dbName)); err != nil {
+		t.Errorf("drop disposable database %s: %v", dbName, err)
+	}
+}
+
+// assertDatabaseDropped fails the test when the disposable database outlives
+// its cleanup. Register it before createDisposableDatabase so that, as
+// cleanups run in reverse order, it observes the state after the drop.
+func assertDatabaseDropped(t *testing.T, maintURL, dbName string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	conn, err := pgx.Connect(ctx, maintURL)
+	if err != nil {
+		t.Errorf("connect to maintenance database: %v", err)
+		return
+	}
+	defer conn.Close(ctx)
+
+	var exists bool
+	if err := conn.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = $1)`, dbName).Scan(&exists); err != nil {
+		t.Errorf("check disposable database %s: %v", dbName, err)
+		return
+	}
+	if exists {
+		t.Errorf("disposable database %s still exists after cleanup", dbName)
+	}
 }
 
 func TestRouteCatalogMigrationRollbackAndReapply(t *testing.T) {
 	maintURL, dispURL, dbName := parseDatabaseURL(t)
+	t.Cleanup(func() { assertDatabaseDropped(t, maintURL, dbName) })
 	createDisposableDatabase(t, maintURL, dbName)
 
 	// 1. Run migrations Up on disposable database.
