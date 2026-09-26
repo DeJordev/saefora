@@ -10,6 +10,9 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/DeJordev/saefora/internal/routecatalog/geography"
+	"github.com/DeJordev/saefora/internal/routecatalog/gpx"
 )
 
 func TestRouteCatalogOfficialBoundaryContainsCoastalIslands(t *testing.T) {
@@ -25,6 +28,193 @@ func TestRouteCatalogOfficialBoundaryContainsCoastalIslands(t *testing.T) {
 	}
 	if !inspection.ciesCovered {
 		t.Fatal("official boundary extract omits the Cíes island fixture")
+	}
+}
+
+func TestRouteCatalogWholeLineEligibilityAndReviewBand(t *testing.T) {
+	pool := routeGeographyPool(t)
+	inside := gpx.Point{Latitude: 42.7, Longitude: -8.3}
+	outside := gpx.Point{Latitude: 42.7, Longitude: -5.0}
+	tests := []struct {
+		name    string
+		track   gpx.Track
+		indices []int
+		want    geography.Status
+	}{
+		{
+			name:  "interior line",
+			track: track(inside, gpx.Point{Latitude: 42.71, Longitude: -8.29}),
+			want:  geography.Eligible,
+		},
+		{
+			name:  "interior loop",
+			track: track(inside, gpx.Point{Latitude: 42.71, Longitude: -8.29}, gpx.Point{Latitude: 42.72, Longitude: -8.31}, inside),
+			want:  geography.Eligible,
+		},
+		{
+			name:  "middle leaves although endpoints are inside",
+			track: track(inside, outside, inside),
+			want:  geography.Ineligible,
+		},
+		{
+			name:    "selected point on clear excursion",
+			track:   track(inside, outside, inside),
+			indices: []int{1},
+			want:    geography.Ineligible,
+		},
+		{
+			name:  "whole track clearly outside",
+			track: track(outside, gpx.Point{Latitude: 42.71, Longitude: -5.01}),
+			want:  geography.Ineligible,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assertRouteStatus(t, pool, tt.track, tt.indices, nil, tt.want)
+		})
+	}
+
+	for _, tc := range []struct {
+		name    string
+		anchor  [2]float64
+		offsets []float64
+		want    geography.Status
+	}{
+		{name: "inside at 39.99 m", anchor: [2]float64{-8.5, 42.5}, offsets: []float64{39.99, 39}, want: geography.NeedsReview},
+		{name: "inside at exactly 40 m", anchor: [2]float64{-8.5, 42.5}, offsets: []float64{40, 39}, want: geography.NeedsReview},
+		{name: "inside beyond 40 m", anchor: [2]float64{-8.5, 42.5}, offsets: []float64{40.01, 41}, want: geography.Eligible},
+		{name: "outside at 39.99 m", anchor: [2]float64{-10, 42.5}, offsets: []float64{39.99, 39}, want: geography.NeedsReview},
+		{name: "outside at exactly 40 m", anchor: [2]float64{-10, 42.5}, offsets: []float64{40, 39}, want: geography.NeedsReview},
+		{name: "outside beyond 40 m", anchor: [2]float64{-10, 42.5}, offsets: []float64{40.01, 41}, want: geography.Ineligible},
+		{name: "touching boundary", anchor: [2]float64{-8.5, 42.5}, offsets: []float64{0, 1}, want: geography.NeedsReview},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			points := routeBoundaryOffsetPoints(t, pool, tc.anchor, tc.offsets)
+			candidate := track(points...)
+			assertRouteStatus(t, pool, candidate, nil, nil, tc.want)
+		})
+	}
+
+	t.Run("selected indices must remain in route order", func(t *testing.T) {
+		candidate := track(inside, gpx.Point{Latitude: 42.71, Longitude: -8.29})
+		if _, err := geography.Evaluate(context.Background(), pool, candidate, []int{1, 0}, nil); err == nil {
+			t.Fatal("Evaluate() accepted decreasing selected-point indices")
+		}
+	})
+}
+
+func TestRouteCatalogManualFindingIsBoundAndCannotOverrideOutside(t *testing.T) {
+	pool := routeGeographyPool(t)
+	trackNearBoundary := track(routeBoundaryOffsetPoints(t, pool, [2]float64{-8.5, 42.5}, []float64{40, 39})...)
+	first := assertRouteStatus(t, pool, trackNearBoundary, nil, nil, geography.NeedsReview)
+	positive := positiveManualFinding(first)
+	assertRouteStatus(t, pool, trackNearBoundary, nil, &positive, geography.Eligible)
+	negative := positiveManualFinding(first)
+	negative.WholeRouteInGalicia = false
+	assertRouteStatus(t, pool, trackNearBoundary, nil, &negative, geography.Ineligible)
+
+	positive.TrackIdentity = "different-track"
+	assertRouteStatus(t, pool, trackNearBoundary, nil, &positive, geography.NeedsReview)
+
+	outside := track(gpx.Point{Latitude: 42.7, Longitude: -5}, gpx.Point{Latitude: 42.71, Longitude: -5.01})
+	clear := assertRouteStatus(t, pool, outside, nil, nil, geography.Ineligible)
+	clearFinding := positiveManualFinding(clear)
+	assertRouteStatus(t, pool, outside, nil, &clearFinding, geography.Ineligible)
+}
+
+func assertRouteStatus(t *testing.T, pool *pgxpool.Pool, candidate gpx.Track, indices []int, manual *geography.ManualFinding, want geography.Status) geography.Result {
+	t.Helper()
+	result, err := geography.Evaluate(context.Background(), pool, candidate, indices, manual)
+	if err != nil {
+		t.Fatalf("Evaluate() error = %v", err)
+	}
+	if result.Status != want {
+		t.Fatalf("Evaluate() status = %q, want %q (reason %q)", result.Status, want, result.Reason)
+	}
+	if result.Status == geography.NeedsReview && (result.BoundaryEdition != "cnig-2026-07-28" || result.TrackIdentity == "" || result.Affected == "") {
+		t.Fatalf("review result lacks boundary, track or affected-portion identity: %#v", result)
+	}
+	return result
+}
+
+func routeGeographyPool(t *testing.T) *pgxpool.Pool {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	pool, err := pgxpool.New(ctx, os.Getenv("DATABASE_URL"))
+	if err != nil {
+		t.Fatalf("configure PostgreSQL pool: %v", err)
+	}
+	t.Cleanup(pool.Close)
+	return pool
+}
+
+func track(points ...gpx.Point) gpx.Track {
+	return gpx.Track{Points: points}
+}
+
+func routeBoundaryOffsetPoints(t *testing.T, pool *pgxpool.Pool, anchor [2]float64, offsets []float64) []gpx.Point {
+	t.Helper()
+	boundary, err := os.ReadFile(filepath.Join(
+		"..", "..", "internal", "routecatalog", "geography", "data", "galicia-2026-07-28.wkb",
+	))
+	if err != nil {
+		t.Fatalf("read pinned Galicia boundary: %v", err)
+	}
+	var points []gpx.Point
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	rows, err := pool.Query(ctx, `
+		WITH area AS MATERIALIZED (
+			SELECT ST_Transform(ST_UnaryUnion(ST_GeomFromWKB($1::bytea, 4258)), 25829) AS geom
+		), coast AS (
+			SELECT ST_Boundary(geom) AS geom FROM area
+		), anchor AS (
+			SELECT ST_Transform(ST_SetSRID(ST_MakePoint($2, $3), 4258), 25829) AS geom
+		), nearest AS (
+			SELECT ST_ClosestPoint(coast.geom, anchor.geom) AS edge, anchor.geom AS anchor
+			FROM coast CROSS JOIN anchor
+		), vector AS (
+			SELECT edge, ST_X(anchor) - ST_X(edge) AS dx, ST_Y(anchor) - ST_Y(edge) AS dy,
+			       ST_Distance(anchor, edge) AS length
+			FROM nearest
+		)
+		SELECT ST_X(ST_Transform(ST_SetSRID(ST_MakePoint(
+		           ST_X(edge) + dx / length * offsets.distance,
+		           ST_Y(edge) + dy / length * offsets.distance), 25829), 4326)),
+		       ST_Y(ST_Transform(ST_SetSRID(ST_MakePoint(
+		           ST_X(edge) + dx / length * offsets.distance,
+		           ST_Y(edge) + dy / length * offsets.distance), 25829), 4326))
+		FROM vector CROSS JOIN unnest($4::float8[]) AS offsets(distance)
+		ORDER BY offsets.distance
+	`, boundary, anchor[0], anchor[1], offsets)
+	if err != nil {
+		t.Fatalf("construct boundary-offset fixture: %v", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var point gpx.Point
+		if err := rows.Scan(&point.Longitude, &point.Latitude); err != nil {
+			t.Fatalf("read boundary-offset fixture: %v", err)
+		}
+		points = append(points, point)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("read boundary-offset fixture: %v", err)
+	}
+	return points
+}
+
+func positiveManualFinding(result geography.Result) geography.ManualFinding {
+	return geography.ManualFinding{
+		BoundaryEdition:     result.BoundaryEdition,
+		TrackIdentity:       result.TrackIdentity,
+		Affected:            result.Affected,
+		Reviewer:            "integration-reviewer",
+		ReviewedAt:          time.Date(2026, 9, 26, 12, 0, 0, 0, time.UTC),
+		Evidence:            "integration fixture review",
+		Rationale:           "The complete line is within Galicia.",
+		WholeRouteInGalicia: true,
 	}
 }
 
