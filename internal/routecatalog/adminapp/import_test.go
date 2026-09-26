@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/DeJordev/saefora/internal/routecatalog/drafts"
+	"github.com/DeJordev/saefora/internal/routecatalog/gpx"
 )
 
 type fakeDraftStore struct {
@@ -238,6 +239,34 @@ func TestImport_StorageFailureMasksSensitiveDetails(t *testing.T) {
 	}
 	if strings.Contains(combined, "detail sql insert") {
 		t.Fatalf("SQL detail leaked: %q", combined)
+	}
+}
+
+func TestImport_WrappedStorageValidationErrorsStayPrivate(t *testing.T) {
+	gpxPath := writeTempFile(t, []byte(validGPX))
+	for _, tc := range []struct {
+		name  string
+		cause error
+	}{
+		{"blank source", drafts.ErrBlankSource},
+		{"GPX validation", &gpx.ValidationError{Reason: gpx.MalformedXML}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			secret := "PRIVATE_GPX_AND_DATABASE_URL"
+			fakeStore := &fakeDraftStore{
+				importFn: func(context.Context, drafts.CreateParams) (drafts.ImportResult, error) {
+					return drafts.ImportResult{}, fmt.Errorf("storage detail %s: %w", secret, tc.cause)
+				},
+			}
+			connect := func(context.Context) (*drafts.UseCase, func(), error) {
+				return drafts.NewUseCase(fakeStore), func() {}, nil
+			}
+			var stdout, stderr bytes.Buffer
+			status := run(context.Background(), []string{"import", "--gpx", gpxPath, "--source", "Fed"}, &stdout, &stderr, connect)
+			if status != 1 || stderr.String() != "error: could not save route draft\n" || stdout.Len() != 0 {
+				t.Fatalf("storage failure status=%d stdout=%q stderr=%q", status, stdout.String(), stderr.String())
+			}
+		})
 	}
 }
 

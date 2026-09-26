@@ -149,7 +149,7 @@ func escapeControlCharacters(s string) string {
 		case '\t':
 			b.WriteString(`\t`)
 		default:
-			if unicode.IsControl(r) {
+			if unicode.IsControl(r) || r == '\u2028' || r == '\u2029' {
 				fmt.Fprintf(&b, `\u%04x`, r)
 			} else {
 				b.WriteRune(r)

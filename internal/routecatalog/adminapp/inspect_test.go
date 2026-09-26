@@ -268,6 +268,15 @@ func TestInspect_SuccessOutputWithAbsentAscent(t *testing.T) {
 	assertForbiddenSubstrings(t, out, []string{"calculated_ascent_m: 0"})
 }
 
+func TestInspect_SourceUnicodeSeparatorsStayOnOneLine(t *testing.T) {
+	var stdout bytes.Buffer
+	writeDraftSummary(&stdout, drafts.Draft{Source: "first\u2028second\u2029third"})
+
+	if !strings.Contains(stdout.String(), "source: first\\u2028second\\u2029third\n") {
+		t.Fatalf("source separators were not escaped: %q", stdout.String())
+	}
+}
+
 func assertSourceEscapedOnSingleLine(t *testing.T, out string) {
 	t.Helper()
 	var sourceLine string

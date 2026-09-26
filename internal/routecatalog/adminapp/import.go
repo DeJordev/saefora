@@ -139,12 +139,11 @@ func handleConnectError(stderr io.Writer, err error) int {
 }
 
 func handleImportError(stderr io.Writer, err error) int {
-	if errors.Is(err, drafts.ErrBlankSource) {
-		fmt.Fprintf(stderr, "error: %v\n", err)
+	if err == drafts.ErrBlankSource {
+		fmt.Fprintf(stderr, "error: %v\n", drafts.ErrBlankSource)
 		return 2
 	}
-	var valErr *gpx.ValidationError
-	if errors.As(err, &valErr) {
+	if valErr, ok := err.(*gpx.ValidationError); ok {
 		fmt.Fprintf(stderr, "error: %v\n", valErr)
 		return 2
 	}
