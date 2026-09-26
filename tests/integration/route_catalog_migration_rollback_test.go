@@ -14,9 +14,10 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-func runGooseCommand(t *testing.T, dbURL string, command string) {
+func runGooseCommand(t *testing.T, dbURL string, command ...string) {
 	t.Helper()
-	cmd := exec.Command("go", "tool", "goose", "-dir", "db/migrations", "postgres", dbURL, command)
+	args := append([]string{"tool", "goose", "-dir", "db/migrations", "postgres", dbURL}, command...)
+	cmd := exec.Command("go", args...)
 	cmd.Dir = "../.."
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("goose %s failed: %v\n%s", command, err, out)
@@ -82,6 +83,17 @@ func assertIndexExists(t *testing.T, ctx context.Context, conn *pgx.Conn, indexN
 	}
 	if exists != wantExist {
 		t.Fatalf("expected index %q exists=%v, got %v", indexName, wantExist, exists)
+	}
+}
+
+func assertMigrationVersion(t *testing.T, ctx context.Context, conn *pgx.Conn, want int64) {
+	t.Helper()
+	var got int64
+	if err := conn.QueryRow(ctx, `SELECT max(version_id) FROM goose_db_version`).Scan(&got); err != nil {
+		t.Fatalf("read migration version: %v", err)
+	}
+	if got != want {
+		t.Fatalf("expected migration version %d, got %d", want, got)
 	}
 }
 
@@ -167,8 +179,10 @@ func TestRouteCatalogMigrationRollbackAndReapply(t *testing.T) {
 	assertTablesExist(t, ctx, dispConn, routeTables, true)
 	assertIndexExists(t, ctx, dispConn, "route_revisions_track_idx", true)
 
-	// 2. Run goose Down (rolls back migration 12).
-	runGooseCommand(t, dispURL, "down")
+	// 2. Roll back to the version before migration 12, whatever migrations
+	// follow it.
+	runGooseCommand(t, dispURL, "down-to", "11")
+	assertMigrationVersion(t, ctx, dispConn, 11)
 
 	assertTablesExist(t, ctx, dispConn, routeTables, false)
 	assertIndexExists(t, ctx, dispConn, "route_revisions_track_idx", false)
