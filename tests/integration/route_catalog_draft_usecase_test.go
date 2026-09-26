@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"math"
 	"strings"
 	"testing"
 
@@ -269,8 +270,8 @@ func TestRouteCatalogDraftUseCase_ReadIsolationAndNotFound(t *testing.T) {
 		t.Errorf("expected ErrNotFound for non-existent revision 2, got %v", err)
 	}
 
-	// Invalid revision numbers
-	for _, invalidRev := range []int{0, -1} {
+	// Invalid revision numbers, including values that would narrow to revision 1
+	for _, invalidRev := range []int{0, -1, math.MaxInt32 + 1, 1<<32 + 1} {
 		_, err = uc.Get(ctx, resA.RouteID, invalidRev)
 		if !errors.Is(err, drafts.ErrInvalidRevisionNumber) {
 			t.Errorf("for revision %d expected ErrInvalidRevisionNumber, got %v", invalidRev, err)

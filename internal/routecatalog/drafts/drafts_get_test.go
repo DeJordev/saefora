@@ -3,6 +3,7 @@ package drafts_test
 import (
 	"context"
 	"errors"
+	"math"
 	"testing"
 	"time"
 
@@ -57,11 +58,11 @@ func TestGet_Success(t *testing.T) {
 	}
 }
 
-func TestGet_RejectsNonPositiveRevisionNumber(t *testing.T) {
+func TestGet_RejectsOutOfRangeRevisionNumber(t *testing.T) {
 	ctx := context.Background()
 	routeID := uuid.MustParse("c0000000-0000-0000-0000-000000000003")
 
-	for _, invalidRev := range []int{0, -1, -42} {
+	for _, invalidRev := range []int{0, -1, -42, math.MaxInt32 + 1, 1<<32 + 1} {
 		store := &fakeStore{}
 		uc := drafts.NewUseCase(store)
 

@@ -7,8 +7,8 @@ import "errors"
 var ErrBlankSource = errors.New("source cannot be blank")
 
 // ErrInvalidRevisionNumber indicates that the requested revision number is not
-// greater than zero.
-var ErrInvalidRevisionNumber = errors.New("revision number must be greater than zero")
+// a positive value within the stored INTEGER range.
+var ErrInvalidRevisionNumber = errors.New("revision number must be between 1 and 2147483647")
 
 // ErrNotFound indicates that no draft revision exists for the requested route
 // and revision number.

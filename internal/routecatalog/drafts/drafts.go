@@ -3,6 +3,7 @@ package drafts
 import (
 	"context"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -101,9 +102,11 @@ func (uc *UseCase) Import(ctx context.Context, input ImportInput) (ImportResult,
 	return result, nil
 }
 
-// Get retrieves a draft revision by its route UUID and revision number.
+// Get retrieves a draft revision by its route UUID and revision number. A
+// revision number outside the stored INTEGER range is rejected before querying,
+// so it can never be narrowed into another revision's number.
 func (uc *UseCase) Get(ctx context.Context, routeID uuid.UUID, revisionNumber int) (Draft, error) {
-	if revisionNumber <= 0 {
+	if revisionNumber <= 0 || revisionNumber > math.MaxInt32 {
 		return Draft{}, ErrInvalidRevisionNumber
 	}
 	return uc.store.GetDraft(ctx, routeID, revisionNumber)
