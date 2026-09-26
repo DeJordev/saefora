@@ -16,6 +16,12 @@ type fakeStore struct {
 	getDraft drafts.Draft
 	getErr   error
 	getCalls int
+
+	storedRevision drafts.StoredRevisionForUpdate
+	getUpdateErr   error
+
+	updateParams drafts.UpdateEditorialParams
+	updateErr    error
 }
 
 func (f *fakeStore) CreateDraft(ctx context.Context, params drafts.CreateParams) (drafts.ImportResult, error) {
@@ -39,3 +45,22 @@ func (f *fakeStore) GetDraft(ctx context.Context, _ uuid.UUID, _ int) (drafts.Dr
 	}
 	return f.getDraft, nil
 }
+
+func (f *fakeStore) GetDraftForUpdate(ctx context.Context, _ uuid.UUID, _ int) (drafts.StoredRevisionForUpdate, error) {
+	if err := ctx.Err(); err != nil {
+		return drafts.StoredRevisionForUpdate{}, err
+	}
+	if f.getUpdateErr != nil {
+		return drafts.StoredRevisionForUpdate{}, f.getUpdateErr
+	}
+	return f.storedRevision, nil
+}
+
+func (f *fakeStore) UpdateEditorial(ctx context.Context, params drafts.UpdateEditorialParams) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	f.updateParams = params
+	return f.updateErr
+}
+

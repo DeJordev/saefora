@@ -26,8 +26,28 @@ type ImportResult struct {
 	RevisionNumber int
 }
 
+// AltitudeProvenance identifies the origin of an evaluation point's altitude.
+type AltitudeProvenance string
+
+const (
+	ProvenanceNone      AltitudeProvenance = "none"
+	ProvenanceGPX       AltitudeProvenance = "gpx"
+	ProvenanceEditorial AltitudeProvenance = "editorial"
+)
+
+// EvaluationPoint represents one representative evaluation point along the track.
+type EvaluationPoint struct {
+	Ordinal            int
+	GPXIndex           int
+	Coordinate         routecatalog.Coordinate
+	AltitudeMeters     *float64
+	AltitudeProvenance AltitudeProvenance
+	AltitudeSource     *string
+}
+
 // Draft represents a private route draft revision for administrative inspection.
-// It deliberately does not contain raw GPX bytes to protect private file data.
+// It deliberately does not contain raw GPX bytes or private rights evidence
+// to protect private data.
 type Draft struct {
 	RouteID                uuid.UUID
 	RevisionID             int64
@@ -37,6 +57,28 @@ type Draft struct {
 	DistanceMeters         float64
 	CalculatedAscentMeters *float64
 	CreatedAt              time.Time
+
+	NameGL              *string
+	ShortDescriptionGL  *string
+	NameES              *string
+	ShortDescriptionES  *string
+	SpanishReviewStatus *string
+
+	Author              *string
+	RightsBasis         *string
+	RightsDescription   *string
+	PublicAttribution   *string
+	RightsReviewedAt    *time.Time
+	RightsReviewStatus  *string
+	AccessReviewedAt    *time.Time
+	AccessReviewStatus  *string
+	PermissionExpiresAt *time.Time
+
+	IntendedDurationMinutes *int
+	EditorialAscentMeters   *float64
+	EditorialAscentSource   *string
+
+	Points []EvaluationPoint
 }
 
 // CreateParams provides the parsed track and raw bytes to persist for a draft.
@@ -49,10 +91,80 @@ type CreateParams struct {
 	CalculatedAscentMeters *float64
 }
 
+// StoredPoint is the database representation of a selected evaluation point.
+type StoredPoint struct {
+	Ordinal                 int
+	GPXIndex                int
+	GPXElevationMeters      *float64
+	EditorialAltitudeMeters *float64
+	EditorialAltitudeSource *string
+}
+
+// StoredRevisionForUpdate contains stored draft fields needed to apply edits.
+type StoredRevisionForUpdate struct {
+	RevisionID                  int64
+	RouteID                     uuid.UUID
+	RevisionNumber              int
+	Source                      string
+	RawGPX                      []byte
+	Track                       []routecatalog.Coordinate
+	DistanceMeters              float64
+	CalculatedAscentMeters      *float64
+	NameGL                      *string
+	ShortDescriptionGL          *string
+	NameES                      *string
+	ShortDescriptionES          *string
+	SpanishReviewStatus         *string
+	Author                      *string
+	RightsBasis                 *string
+	RightsDescription           *string
+	PublicAttribution           *string
+	PermissionEvidenceReference *string
+	RightsReviewedAt            *time.Time
+	RightsReviewStatus          *string
+	AccessReviewedAt            *time.Time
+	AccessReviewStatus          *string
+	PermissionExpiresAt         *time.Time
+	IntendedDurationMinutes     *int
+	EditorialAscentMeters       *float64
+	EditorialAscentSource       *string
+	CurrentPublicRevisionID     *int64
+	Points                      []StoredPoint
+}
+
+// UpdateEditorialParams carries the validated fields to write in one transaction.
+type UpdateEditorialParams struct {
+	RevisionID                  int64
+	Source                      string
+	NameGL                      *string
+	ShortDescriptionGL          *string
+	NameES                      *string
+	ShortDescriptionES          *string
+	SpanishReviewStatus         *string
+	Author                      *string
+	RightsBasis                 *string
+	RightsDescription           *string
+	PublicAttribution           *string
+	PermissionEvidenceReference *string
+	RightsReviewedAt            *time.Time
+	RightsReviewStatus          *string
+	AccessReviewedAt            *time.Time
+	AccessReviewStatus          *string
+	PermissionExpiresAt         *time.Time
+	IntendedDurationMinutes     *int
+	EditorialAscentMeters       *float64
+	EditorialAscentSource       *string
+
+	ReplacePoints bool
+	Points        []StoredPoint
+}
+
 // Store defines the persistence contract required by the drafts use case.
 type Store interface {
 	CreateDraft(ctx context.Context, params CreateParams) (ImportResult, error)
 	GetDraft(ctx context.Context, routeID uuid.UUID, revisionNumber int) (Draft, error)
+	GetDraftForUpdate(ctx context.Context, routeID uuid.UUID, revisionNumber int) (StoredRevisionForUpdate, error)
+	UpdateEditorial(ctx context.Context, params UpdateEditorialParams) error
 }
 
 // UseCase coordinates importing and inspecting private route drafts.
