@@ -39,6 +39,7 @@ type xmlPoint struct {
 type parser struct {
 	path      []string
 	namespace string
+	seenRoot  bool
 	points    []Point
 	tracks    int
 	segments  int
@@ -95,7 +96,7 @@ func (p *parser) consume(decoder *xml.Decoder, token xml.Token) Reason {
 }
 
 func (p *parser) complete() Reason {
-	if p.path == nil || len(p.path) != 0 {
+	if !p.seenRoot || len(p.path) != 0 {
 		return MalformedXML
 	}
 	if p.tracks == 0 {
@@ -113,6 +114,7 @@ func (p *parser) start(decoder *xml.Decoder, element xml.StartElement) (bool, Re
 			return false, MalformedXML
 		}
 		p.namespace = element.Name.Space
+		p.seenRoot = true
 		return false, ""
 	}
 	if element.Name.Space != p.namespace {
