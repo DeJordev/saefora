@@ -21,9 +21,10 @@ WITH boundary_source AS MATERIALIZED (
 ), limits AS MATERIALIZED (
     SELECT boundary.geom AS area,
            ST_Boundary(boundary.geom) AS edge,
-           -- Buffer segments are chords; the small margin makes the review
-           -- area conservative at the exact 40 m threshold.
-           ST_Buffer(boundary.geom, 40.001, 'quad_segs=256') AS expanded
+           -- Every band comparison uses reviewBandLimitMetres ($4), whose 1 mm
+           -- margin keeps coordinate rounding and chord-approximated buffer
+           -- segments from moving the exact 40 m threshold out of the band.
+           ST_Buffer(boundary.geom, $4::float8, 'quad_segs=256') AS expanded
     FROM boundary
 ), outside AS (
     SELECT ST_Difference(route.geom, limits.area) AS geom
@@ -37,7 +38,7 @@ WITH boundary_source AS MATERIALIZED (
     FROM jsonb_array_elements($3::jsonb) AS entries(item)
 ), point_state AS (
     SELECT COALESCE(bool_or(NOT ST_CoveredBy(selected.geom, limits.expanded)), false) AS clear_outside,
-           COALESCE(bool_and(ST_Distance(selected.geom, limits.edge) > 40), true) AS far_from_edge
+           COALESCE(bool_and(ST_Distance(selected.geom, limits.edge) > $4::float8), true) AS far_from_edge
     FROM limits LEFT JOIN selected ON true
 ), track_state AS (
     SELECT ST_IsValid(limits.area) AS boundary_valid,
@@ -53,12 +54,12 @@ WITH boundary_source AS MATERIALIZED (
                'segment:' || (segments.path)[1]::text AS item
         FROM route CROSS JOIN limits
         CROSS JOIN LATERAL ST_DumpSegments(route.geom) AS segments
-        WHERE ST_DWithin(segments.geom, limits.edge, 40)
+        WHERE ST_DWithin(segments.geom, limits.edge, $4::float8)
         UNION ALL
         SELECT 1000000000 + selected.index AS order_key,
                'point:' || selected.index::text AS item
         FROM selected CROSS JOIN limits
-        WHERE ST_DWithin(selected.geom, limits.edge, 40)
+        WHERE ST_DWithin(selected.geom, limits.edge, $4::float8)
     ) AS portions
 )
 SELECT track_state.boundary_valid, track_state.boundary_empty,
@@ -69,7 +70,7 @@ FROM track_state CROSS JOIN point_state CROSS JOIN affected
 
 func classify(ctx context.Context, pool *pgxpool.Pool, boundary, line, selected []byte) (spatialResult, error) {
 	var result spatialResult
-	err := pool.QueryRow(ctx, classificationQuery, boundary, line, selected).Scan(
+	err := pool.QueryRow(ctx, classificationQuery, boundary, line, selected, reviewBandLimitMetres).Scan(
 		&result.boundaryValid,
 		&result.boundaryEmpty,
 		&result.trackInside,

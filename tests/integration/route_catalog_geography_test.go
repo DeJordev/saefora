@@ -4,6 +4,7 @@ package integration_test
 
 import (
 	"context"
+	"math"
 	"os"
 	"path/filepath"
 	"testing"
@@ -80,8 +81,10 @@ func TestRouteCatalogWholeLineEligibilityAndReviewBand(t *testing.T) {
 		offsets []float64
 		want    geography.Status
 	}{
-		{name: "inside at 39.99 m", anchor: [2]float64{-8.5, 42.5}, offsets: []float64{39.99, 39}, want: geography.NeedsReview},
-		{name: "inside at exactly 40 m", anchor: [2]float64{-8.5, 42.5}, offsets: []float64{40, 39}, want: geography.NeedsReview},
+		// Interior cases add a farther second point: the nearest point alone
+		// decides the outcome, so each case proves its named distance.
+		{name: "inside at 39.99 m", anchor: [2]float64{-8.5, 42.5}, offsets: []float64{39.99, 41}, want: geography.NeedsReview},
+		{name: "inside at exactly 40 m", anchor: [2]float64{-8.5, 42.5}, offsets: []float64{40, 41}, want: geography.NeedsReview},
 		{name: "inside beyond 40 m", anchor: [2]float64{-8.5, 42.5}, offsets: []float64{40.01, 41}, want: geography.Eligible},
 		{name: "outside at 39.99 m", anchor: [2]float64{-10, 42.5}, offsets: []float64{39.99, 39}, want: geography.NeedsReview},
 		{name: "outside at exactly 40 m", anchor: [2]float64{-10, 42.5}, offsets: []float64{40, 39}, want: geography.NeedsReview},
@@ -178,15 +181,18 @@ func routeBoundaryOffsetPoints(t *testing.T, pool *pgxpool.Pool, anchor [2]float
 			SELECT edge, ST_X(anchor) - ST_X(edge) AS dx, ST_Y(anchor) - ST_Y(edge) AS dy,
 			       ST_Distance(anchor, edge) AS length
 			FROM nearest
+		), placed AS (
+			SELECT offsets.distance, ST_Transform(ST_SetSRID(ST_MakePoint(
+			           ST_X(edge) + dx / length * offsets.distance,
+			           ST_Y(edge) + dy / length * offsets.distance), 25829), 4326) AS geom
+			FROM vector CROSS JOIN unnest($4::float8[]) AS offsets(distance)
 		)
-		SELECT ST_X(ST_Transform(ST_SetSRID(ST_MakePoint(
-		           ST_X(edge) + dx / length * offsets.distance,
-		           ST_Y(edge) + dy / length * offsets.distance), 25829), 4326)),
-		       ST_Y(ST_Transform(ST_SetSRID(ST_MakePoint(
-		           ST_X(edge) + dx / length * offsets.distance,
-		           ST_Y(edge) + dy / length * offsets.distance), 25829), 4326))
-		FROM vector CROSS JOIN unnest($4::float8[]) AS offsets(distance)
-		ORDER BY offsets.distance
+		-- The actual distance guards against a concave edge placing the point
+		-- nearer to another boundary part than its named offset.
+		SELECT ST_X(placed.geom), ST_Y(placed.geom), placed.distance,
+		       ST_Distance(ST_Transform(placed.geom, 25829), coast.geom)
+		FROM placed CROSS JOIN coast
+		ORDER BY placed.distance
 	`, boundary, anchor[0], anchor[1], offsets)
 	if err != nil {
 		t.Fatalf("construct boundary-offset fixture: %v", err)
@@ -194,8 +200,12 @@ func routeBoundaryOffsetPoints(t *testing.T, pool *pgxpool.Pool, anchor [2]float
 	defer rows.Close()
 	for rows.Next() {
 		var point gpx.Point
-		if err := rows.Scan(&point.Longitude, &point.Latitude); err != nil {
+		var named, actual float64
+		if err := rows.Scan(&point.Longitude, &point.Latitude, &named, &actual); err != nil {
 			t.Fatalf("read boundary-offset fixture: %v", err)
+		}
+		if math.Abs(actual-named) > 1e-6 {
+			t.Fatalf("boundary-offset fixture named %.6f m lies %.9f m from the boundary", named, actual)
 		}
 		points = append(points, point)
 	}

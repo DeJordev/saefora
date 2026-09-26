@@ -39,6 +39,11 @@ const (
 	ReasonManualFindingNo   Reason = "manual_finding_rejects_galicia"
 )
 
+// reviewBandLimitMetres adds a 1 mm conservative margin to the 40 m review band, so
+// a portion at exactly 40 m after coordinate rounding still needs review on
+// either side of the boundary.
+const reviewBandLimitMetres = 40.001
+
 var (
 	errInvalidTrack      = errors.New("invalid route track")
 	errInvalidPointIndex = errors.New("selected point index is outside the track")
@@ -127,7 +132,7 @@ func resolveSpatial(result Result, spatial spatialResult, manual *ManualFinding)
 		result.Status, result.Reason = Ineligible, ReasonOutsideGalicia
 		return result, nil
 	}
-	if spatial.trackInside && spatial.trackDistance > 40 && spatial.pointsFar {
+	if spatial.trackInside && spatial.trackDistance > reviewBandLimitMetres && spatial.pointsFar {
 		result.Status, result.Reason = Eligible, ReasonInsideGalicia
 		return result, nil
 	}
