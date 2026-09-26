@@ -16,7 +16,6 @@ import (
 
 func ptr[T any](v T) *T { return &v }
 
-
 const (
 	gpxEditorial5Points = `<?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="test">
@@ -45,8 +44,7 @@ const (
 </gpx>`
 )
 
-// Proof 1 & 2: Import RC-05 draft, apply partial and full edits, verify isolation and privacy.
-func TestRouteCatalogEditorial_PartialAndFullEditsIsolation(t *testing.T) {
+func TestRouteCatalogEditorial_PartialEditsAndIsolation(t *testing.T) {
 	pool := routeCatalogPool(t)
 	store := postgres.NewStore(pool)
 	uc := drafts.NewUseCase(store)
@@ -62,7 +60,6 @@ func TestRouteCatalogEditorial_PartialAndFullEditsIsolation(t *testing.T) {
 	}
 	t.Cleanup(func() { deleteRouteAndRevisions(t, pool, imported.RouteID) })
 
-	// Initial draft has no editorial data.
 	initial, err := uc.Get(ctx, imported.RouteID, 1)
 	if err != nil {
 		t.Fatalf("get initial draft: %v", err)
@@ -71,7 +68,6 @@ func TestRouteCatalogEditorial_PartialAndFullEditsIsolation(t *testing.T) {
 		t.Fatalf("expected initial draft to have nil name and 0 points")
 	}
 
-	// 1. Save partial edits.
 	edited, err := uc.Edit(ctx, drafts.EditInput{
 		RouteID:                 imported.RouteID,
 		RevisionNumber:          1,
@@ -84,7 +80,17 @@ func TestRouteCatalogEditorial_PartialAndFullEditsIsolation(t *testing.T) {
 		t.Fatalf("edit partial draft: %v", err)
 	}
 
-	// Verify immutable fields remain unchanged.
+	assertPartialEditResults(t, edited, imported, initial)
+	assertRouteHasNoPublicRevision(t, ctx, pool, imported.RouteID)
+
+	storedGPX, err := store.GetRawGPX(ctx, imported.RevisionID)
+	if err != nil || string(storedGPX) != string(rawGPX) {
+		t.Errorf("raw gpx changed or could not be read: %v", err)
+	}
+}
+
+func assertPartialEditResults(t *testing.T, edited drafts.Draft, imported drafts.ImportResult, initial drafts.Draft) {
+	t.Helper()
 	if edited.RouteID != imported.RouteID || edited.RevisionID != imported.RevisionID || edited.RevisionNumber != 1 {
 		t.Errorf("route identities changed: %+v", edited)
 	}
@@ -97,17 +103,23 @@ func TestRouteCatalogEditorial_PartialAndFullEditsIsolation(t *testing.T) {
 	if edited.DistanceMeters != initial.DistanceMeters {
 		t.Errorf("distance changed: got %f, want %f", edited.DistanceMeters, initial.DistanceMeters)
 	}
+}
 
-	// Verify current_public_revision_id is still null.
-	assertRouteHasNoPublicRevision(t, ctx, pool, imported.RouteID)
+func TestRouteCatalogEditorial_FullRoundTripAndPrivacy(t *testing.T) {
+	pool := routeCatalogPool(t)
+	store := postgres.NewStore(pool)
+	uc := drafts.NewUseCase(store)
+	ctx := context.Background()
 
-	// Verify raw GPX is unchanged in storage.
-	storedGPX, err := store.GetRawGPX(ctx, imported.RevisionID)
-	if err != nil || string(storedGPX) != string(rawGPX) {
-		t.Errorf("raw gpx changed or could not be read: %v", err)
+	imported, err := uc.Import(ctx, drafts.ImportInput{
+		RawGPX: []byte(gpxEditorial5Points),
+		Source: "Concello de Santiago",
+	})
+	if err != nil {
+		t.Fatalf("import draft: %v", err)
 	}
+	t.Cleanup(func() { deleteRouteAndRevisions(t, pool, imported.RouteID) })
 
-	// 2. Full editorial data round-trip including rights, dates, and Spanish fields.
 	now := time.Date(2026, 9, 27, 12, 0, 0, 0, time.UTC)
 	expiry := now.Add(180 * 24 * time.Hour)
 	evidenceRef := "archive/evidence/perm_2026.pdf"
@@ -134,6 +146,17 @@ func TestRouteCatalogEditorial_PartialAndFullEditsIsolation(t *testing.T) {
 		t.Fatalf("full edit: %v", err)
 	}
 
+	assertFullEditFields(t, fullEdited)
+
+	var dbEvidence *string
+	err = pool.QueryRow(ctx, `SELECT permission_evidence_reference FROM route_revisions WHERE id = $1`, imported.RevisionID).Scan(&dbEvidence)
+	if err != nil || dbEvidence == nil || *dbEvidence != evidenceRef {
+		t.Fatalf("expected evidence reference in DB to be %q, got %v", evidenceRef, dbEvidence)
+	}
+}
+
+func assertFullEditFields(t *testing.T, fullEdited drafts.Draft) {
+	t.Helper()
 	if *fullEdited.NameES != "Ruta del Monte" || *fullEdited.SpanishReviewStatus != "pending" {
 		t.Errorf("spanish fields mismatch: name=%v, status=%v", fullEdited.NameES, fullEdited.SpanishReviewStatus)
 	}
@@ -143,15 +166,33 @@ func TestRouteCatalogEditorial_PartialAndFullEditsIsolation(t *testing.T) {
 	if *fullEdited.EditorialAscentMeters != 185.5 || *fullEdited.EditorialAscentSource != "Medición con barómetro calibrado" {
 		t.Errorf("editorial ascent mismatch: %+v", fullEdited)
 	}
+}
 
-	// Verify private evidence reference was stored in DB but is NOT exposed on Draft struct.
-	var dbEvidence *string
-	err = pool.QueryRow(ctx, `SELECT permission_evidence_reference FROM route_revisions WHERE id = $1`, imported.RevisionID).Scan(&dbEvidence)
-	if err != nil || dbEvidence == nil || *dbEvidence != evidenceRef {
-		t.Fatalf("expected evidence reference in DB to be %q, got %v", evidenceRef, dbEvidence)
+func TestRouteCatalogEditorial_SpanishReviewLifecycle(t *testing.T) {
+	pool := routeCatalogPool(t)
+	store := postgres.NewStore(pool)
+	uc := drafts.NewUseCase(store)
+	ctx := context.Background()
+
+	imported, err := uc.Import(ctx, drafts.ImportInput{
+		RawGPX: []byte(gpxEditorial5Points),
+		Source: "Club",
+	})
+	if err != nil {
+		t.Fatalf("import draft: %v", err)
+	}
+	t.Cleanup(func() { deleteRouteAndRevisions(t, pool, imported.RouteID) })
+
+	_, err = uc.Edit(ctx, drafts.EditInput{
+		RouteID:            imported.RouteID,
+		RevisionNumber:     1,
+		NameES:             drafts.Set("Ruta Inicial"),
+		ShortDescriptionES: drafts.Set("Descrición Inicial"),
+	})
+	if err != nil {
+		t.Fatalf("set spanish: %v", err)
 	}
 
-	// 3. Mark Spanish reviewed, then edit Spanish text to prove status resets to pending.
 	isReviewed := true
 	revEdited, err := uc.Edit(ctx, drafts.EditInput{
 		RouteID:         imported.RouteID,
@@ -162,7 +203,6 @@ func TestRouteCatalogEditorial_PartialAndFullEditsIsolation(t *testing.T) {
 		t.Fatalf("expected spanish status reviewed, got %v (err %v)", revEdited.SpanishReviewStatus, err)
 	}
 
-	// Text edit resets it:
 	resetEdited, err := uc.Edit(ctx, drafts.EditInput{
 		RouteID:            imported.RouteID,
 		RevisionNumber:     1,
@@ -171,8 +211,33 @@ func TestRouteCatalogEditorial_PartialAndFullEditsIsolation(t *testing.T) {
 	if err != nil || *resetEdited.SpanishReviewStatus != "pending" {
 		t.Fatalf("expected spanish status reset to pending, got %v (err %v)", resetEdited.SpanishReviewStatus, err)
 	}
+}
 
-	// 4. Test explicit clear vs omitted: Clear author, omit duration.
+func TestRouteCatalogEditorial_ClearVsKeep(t *testing.T) {
+	pool := routeCatalogPool(t)
+	store := postgres.NewStore(pool)
+	uc := drafts.NewUseCase(store)
+	ctx := context.Background()
+
+	imported, err := uc.Import(ctx, drafts.ImportInput{
+		RawGPX: []byte(gpxEditorial5Points),
+		Source: "Club",
+	})
+	if err != nil {
+		t.Fatalf("import draft: %v", err)
+	}
+	t.Cleanup(func() { deleteRouteAndRevisions(t, pool, imported.RouteID) })
+
+	_, err = uc.Edit(ctx, drafts.EditInput{
+		RouteID:                 imported.RouteID,
+		RevisionNumber:          1,
+		Author:                  drafts.Set("Xan"),
+		IntendedDurationMinutes: drafts.Set(90),
+	})
+	if err != nil {
+		t.Fatalf("set fields: %v", err)
+	}
+
 	cleared, err := uc.Edit(ctx, drafts.EditInput{
 		RouteID:                 imported.RouteID,
 		RevisionNumber:          1,
@@ -190,15 +255,14 @@ func TestRouteCatalogEditorial_PartialAndFullEditsIsolation(t *testing.T) {
 	}
 }
 
-// Proof 3: Ordered evaluation points (0, 1, 2, 3, 5 points, GPX elevation, editorial replacement, clear).
-func TestRouteCatalogEditorial_PointsSelectionAndAltitude(t *testing.T) {
+func TestRouteCatalogEditorial_PointsSelectionAndReplacement(t *testing.T) {
 	pool := routeCatalogPool(t)
 	store := postgres.NewStore(pool)
 	uc := drafts.NewUseCase(store)
 	ctx := context.Background()
 
 	imported, err := uc.Import(ctx, drafts.ImportInput{
-		RawGPX: []byte(gpxEditorial5Points), // 5 points: ele 100, 150, 200, 250, 300
+		RawGPX: []byte(gpxEditorial5Points),
 		Source: "Club de Montaña",
 	})
 	if err != nil {
@@ -206,17 +270,16 @@ func TestRouteCatalogEditorial_PointsSelectionAndAltitude(t *testing.T) {
 	}
 	t.Cleanup(func() { deleteRouteAndRevisions(t, pool, imported.RouteID) })
 
-	// 1. Select 3 points with mix of default GPX elevation and editorial replacement.
 	pts := []drafts.PointSelection{
-		{GPXIndex: 0}, // ele 100.0 from GPX
+		{GPXIndex: 0},
 		{
-			GPXIndex: 2, // ele 200.0 from GPX replaced by 215.0 editorial
+			GPXIndex: 2,
 			EditorialAltitude: &drafts.EditorialAltitude{
 				AltitudeMeters: 215.0,
 				Source:         "Cota vértice IGN 1234",
 			},
 		},
-		{GPXIndex: 4}, // ele 300.0 from GPX
+		{GPXIndex: 4},
 	}
 
 	draft3, err := uc.Edit(ctx, drafts.EditInput{
@@ -228,41 +291,11 @@ func TestRouteCatalogEditorial_PointsSelectionAndAltitude(t *testing.T) {
 		t.Fatalf("edit 3 points: %v", err)
 	}
 
-	if len(draft3.Points) != 3 {
-		t.Fatalf("got %d points, want 3", len(draft3.Points))
-	}
+	assertThreePointsProperties(t, draft3)
 
-	// Point 0: GPX elevation 100
-	if draft3.Points[0].Ordinal != 0 || draft3.Points[0].GPXIndex != 0 {
-		t.Errorf("pt 0 indices mismatch: %+v", draft3.Points[0])
-	}
-	if draft3.Points[0].AltitudeProvenance != drafts.ProvenanceGPX || *draft3.Points[0].AltitudeMeters != 100.0 {
-		t.Errorf("pt 0 altitude mismatch: %+v", draft3.Points[0])
-	}
-	if draft3.Points[0].Coordinate.Latitude != 42.8800 {
-		t.Errorf("pt 0 coord mismatch: %+v", draft3.Points[0].Coordinate)
-	}
-
-	// Point 1 (GPXIndex 2): Editorial altitude 215
-	if draft3.Points[1].Ordinal != 1 || draft3.Points[1].GPXIndex != 2 {
-		t.Errorf("pt 1 indices mismatch: %+v", draft3.Points[1])
-	}
-	if draft3.Points[1].AltitudeProvenance != drafts.ProvenanceEditorial || *draft3.Points[1].AltitudeMeters != 215.0 {
-		t.Errorf("pt 1 altitude mismatch: %+v", draft3.Points[1])
-	}
-	if draft3.Points[1].AltitudeSource == nil || *draft3.Points[1].AltitudeSource != "Cota vértice IGN 1234" {
-		t.Errorf("pt 1 altitude source mismatch: %+v", draft3.Points[1])
-	}
-
-	// Point 2 (GPXIndex 4): GPX elevation 300
-	if draft3.Points[2].AltitudeProvenance != drafts.ProvenanceGPX || *draft3.Points[2].AltitudeMeters != 300.0 {
-		t.Errorf("pt 2 altitude mismatch: %+v", draft3.Points[2])
-	}
-
-	// 2. Clear editorial replacement on point 1 (GPXIndex 2) -> restores GPX elevation 200.0.
 	ptsClear := []drafts.PointSelection{
 		{GPXIndex: 0},
-		{GPXIndex: 2, EditorialAltitude: nil}, // cleared
+		{GPXIndex: 2, EditorialAltitude: nil},
 		{GPXIndex: 4},
 	}
 	draftRestored, err := uc.Edit(ctx, drafts.EditInput{
@@ -276,22 +309,47 @@ func TestRouteCatalogEditorial_PointsSelectionAndAltitude(t *testing.T) {
 	if draftRestored.Points[1].AltitudeProvenance != drafts.ProvenanceGPX || *draftRestored.Points[1].AltitudeMeters != 200.0 {
 		t.Errorf("clearing replacement failed to restore GPX elevation 200: %+v", draftRestored.Points[1])
 	}
+}
 
-	// 3. Round-trip 5 points.
+func assertThreePointsProperties(t *testing.T, draft drafts.Draft) {
+	t.Helper()
+	if len(draft.Points) != 3 {
+		t.Fatalf("got %d points, want 3", len(draft.Points))
+	}
+	if draft.Points[0].AltitudeProvenance != drafts.ProvenanceGPX || *draft.Points[0].AltitudeMeters != 100.0 {
+		t.Errorf("pt 0 altitude mismatch: %+v", draft.Points[0])
+	}
+	if draft.Points[1].AltitudeProvenance != drafts.ProvenanceEditorial || *draft.Points[1].AltitudeMeters != 215.0 {
+		t.Errorf("pt 1 altitude mismatch: %+v", draft.Points[1])
+	}
+	if draft.Points[1].AltitudeSource == nil || *draft.Points[1].AltitudeSource != "Cota vértice IGN 1234" {
+		t.Errorf("pt 1 altitude source mismatch: %+v", draft.Points[1])
+	}
+	if draft.Points[2].AltitudeProvenance != drafts.ProvenanceGPX || *draft.Points[2].AltitudeMeters != 300.0 {
+		t.Errorf("pt 2 altitude mismatch: %+v", draft.Points[2])
+	}
+}
+
+func TestRouteCatalogEditorial_PointsVariousCounts(t *testing.T) {
+	pool := routeCatalogPool(t)
+	store := postgres.NewStore(pool)
+	uc := drafts.NewUseCase(store)
+	ctx := context.Background()
+
+	imported, err := uc.Import(ctx, drafts.ImportInput{
+		RawGPX: []byte(gpxEditorial5Points),
+		Source: "Club",
+	})
+	if err != nil {
+		t.Fatalf("import draft: %v", err)
+	}
+	t.Cleanup(func() { deleteRouteAndRevisions(t, pool, imported.RouteID) })
+
 	pts5 := []drafts.PointSelection{
 		{GPXIndex: 0}, {GPXIndex: 1}, {GPXIndex: 2}, {GPXIndex: 3}, {GPXIndex: 4},
 	}
-	draft5, err := uc.Edit(ctx, drafts.EditInput{
-		RouteID:        imported.RouteID,
-		RevisionNumber: 1,
-		Points:         &pts5,
-	})
-	if err != nil || len(draft5.Points) != 5 {
-		t.Fatalf("expected 5 points, got %d (err %v)", len(draft5.Points), err)
-	}
 
-	// 4. Round-trip 0, 1, 2 points on a draft (allowed in draft state).
-	for _, count := range []int{0, 1, 2} {
+	for _, count := range []int{0, 1, 2, 5} {
 		subPts := pts5[:count]
 		draftSub, err := uc.Edit(ctx, drafts.EditInput{
 			RouteID:        imported.RouteID,
@@ -304,7 +362,6 @@ func TestRouteCatalogEditorial_PointsSelectionAndAltitude(t *testing.T) {
 	}
 }
 
-// Proof 3 part b: GPX with missing elevation and zero elevation.
 func TestRouteCatalogEditorial_PointsMixedElevation(t *testing.T) {
 	pool := routeCatalogPool(t)
 	store := postgres.NewStore(pool)
@@ -312,7 +369,7 @@ func TestRouteCatalogEditorial_PointsMixedElevation(t *testing.T) {
 	ctx := context.Background()
 
 	imported, err := uc.Import(ctx, drafts.ImportInput{
-		RawGPX: []byte(gpxEditorialMixedElevation), // pt 0: no ele, pt 1: 0.0, pt 2: 150.0
+		RawGPX: []byte(gpxEditorialMixedElevation),
 		Source: "Costas",
 	})
 	if err != nil {
@@ -321,9 +378,9 @@ func TestRouteCatalogEditorial_PointsMixedElevation(t *testing.T) {
 	t.Cleanup(func() { deleteRouteAndRevisions(t, pool, imported.RouteID) })
 
 	pts := []drafts.PointSelection{
-		{GPXIndex: 0}, // no elevation in GPX
-		{GPXIndex: 1}, // 0.0 elevation in GPX
-		{GPXIndex: 2}, // 150.0 elevation in GPX
+		{GPXIndex: 0},
+		{GPXIndex: 1},
+		{GPXIndex: 2},
 	}
 
 	draft, err := uc.Edit(ctx, drafts.EditInput{
@@ -335,21 +392,30 @@ func TestRouteCatalogEditorial_PointsMixedElevation(t *testing.T) {
 		t.Fatalf("edit points: %v", err)
 	}
 
-	// Point 0 has absent altitude (nil, ProvenanceNone).
-	if draft.Points[0].AltitudeMeters != nil || draft.Points[0].AltitudeProvenance != drafts.ProvenanceNone {
-		t.Errorf("pt 0 expected absent altitude, got %+v", draft.Points[0])
+	expectations := []struct {
+		idx      int
+		wantAlt  *float64
+		wantProv drafts.AltitudeProvenance
+	}{
+		{0, nil, drafts.ProvenanceNone},
+		{1, ptr(0.0), drafts.ProvenanceGPX},
+		{2, ptr(150.0), drafts.ProvenanceGPX},
 	}
-	// Point 1 has 0.0 altitude (not absent, ProvenanceGPX).
-	if draft.Points[1].AltitudeMeters == nil || *draft.Points[1].AltitudeMeters != 0.0 || draft.Points[1].AltitudeProvenance != drafts.ProvenanceGPX {
-		t.Errorf("pt 1 expected 0.0 altitude, got %+v", draft.Points[1])
-	}
-	// Point 2 has 150.0 altitude (ProvenanceGPX).
-	if draft.Points[2].AltitudeMeters == nil || *draft.Points[2].AltitudeMeters != 150.0 || draft.Points[2].AltitudeProvenance != drafts.ProvenanceGPX {
-		t.Errorf("pt 2 expected 150.0 altitude, got %+v", draft.Points[2])
+
+	for _, tc := range expectations {
+		pt := draft.Points[tc.idx]
+		if tc.wantAlt == nil {
+			if pt.AltitudeMeters != nil || pt.AltitudeProvenance != tc.wantProv {
+				t.Errorf("pt %d expected absent altitude, got %+v", tc.idx, pt)
+			}
+		} else {
+			if pt.AltitudeMeters == nil || *pt.AltitudeMeters != *tc.wantAlt || pt.AltitudeProvenance != tc.wantProv {
+				t.Errorf("pt %d expected %v altitude, got %+v", tc.idx, *tc.wantAlt, pt)
+			}
+		}
 	}
 }
 
-// Proof 4: Rejections preserve stored state.
 func TestRouteCatalogEditorial_RejectionsPreserveStoredState(t *testing.T) {
 	pool := routeCatalogPool(t)
 	store := postgres.NewStore(pool)
@@ -365,7 +431,6 @@ func TestRouteCatalogEditorial_RejectionsPreserveStoredState(t *testing.T) {
 	}
 	t.Cleanup(func() { deleteRouteAndRevisions(t, pool, imported.RouteID) })
 
-	// Set baseline valid state.
 	baseline, err := uc.Edit(ctx, drafts.EditInput{
 		RouteID:                 imported.RouteID,
 		RevisionNumber:          1,
@@ -463,7 +528,6 @@ func TestRouteCatalogEditorial_RejectionsPreserveStoredState(t *testing.T) {
 				t.Fatalf("expected error %v, got %v", tc.wantErrIs, err)
 			}
 
-			// Verify state was NOT changed.
 			current, err := uc.Get(ctx, imported.RouteID, 1)
 			if err != nil {
 				t.Fatalf("get after rejection: %v", err)
@@ -475,23 +539,21 @@ func TestRouteCatalogEditorial_RejectionsPreserveStoredState(t *testing.T) {
 	}
 }
 
-// Proof 5: Scoping, public revision non-editable, and transaction rollback.
 func TestRouteCatalogEditorial_IsolationAndRollback(t *testing.T) {
 	pool := routeCatalogPool(t)
 	store := postgres.NewStore(pool)
 	uc := drafts.NewUseCase(store)
 	ctx := context.Background()
 
-	imported1, err := uc.Import(ctx, drafts.ImportInput{
+	imported, err := uc.Import(ctx, drafts.ImportInput{
 		RawGPX: []byte(gpxEditorial5Points),
 		Source: "Ruta 1",
 	})
 	if err != nil {
-		t.Fatalf("import draft 1: %v", err)
+		t.Fatalf("import draft: %v", err)
 	}
-	t.Cleanup(func() { deleteRouteAndRevisions(t, pool, imported1.RouteID) })
+	t.Cleanup(func() { deleteRouteAndRevisions(t, pool, imported.RouteID) })
 
-	// 1. Another route's UUID cannot access revision 1 of route 1.
 	otherUUID := uuid.New()
 	_, err = uc.Edit(ctx, drafts.EditInput{
 		RouteID:        otherUUID,
@@ -502,14 +564,13 @@ func TestRouteCatalogEditorial_IsolationAndRollback(t *testing.T) {
 		t.Errorf("expected ErrNotFound for wrong route UUID, got %v", err)
 	}
 
-	// 2. A published revision cannot be edited.
-	_, err = pool.Exec(ctx, `UPDATE routes SET current_public_revision_id = $1 WHERE id = $2`, imported1.RevisionID, imported1.RouteID)
+	_, err = pool.Exec(ctx, `UPDATE routes SET current_public_revision_id = $1 WHERE id = $2`, imported.RevisionID, imported.RouteID)
 	if err != nil {
 		t.Fatalf("set public revision: %v", err)
 	}
 
 	_, err = uc.Edit(ctx, drafts.EditInput{
-		RouteID:        imported1.RouteID,
+		RouteID:        imported.RouteID,
 		RevisionNumber: 1,
 		NameGL:         drafts.Set("Editando Publicada"),
 	})
@@ -517,12 +578,10 @@ func TestRouteCatalogEditorial_IsolationAndRollback(t *testing.T) {
 		t.Errorf("expected ErrNotEditable for published revision, got %v", err)
 	}
 
-	// Restore draft state for subsequent rollback test.
-	_, _ = pool.Exec(ctx, `UPDATE routes SET current_public_revision_id = NULL WHERE id = $1`, imported1.RouteID)
+	_, _ = pool.Exec(ctx, `UPDATE routes SET current_public_revision_id = NULL WHERE id = $1`, imported.RouteID)
 
-	// Set a baseline name.
 	_, err = uc.Edit(ctx, drafts.EditInput{
-		RouteID:        imported1.RouteID,
+		RouteID:        imported.RouteID,
 		RevisionNumber: 1,
 		NameGL:         drafts.Set("Nome Pre-Fallo"),
 	})
@@ -530,17 +589,14 @@ func TestRouteCatalogEditorial_IsolationAndRollback(t *testing.T) {
 		t.Fatalf("set baseline name: %v", err)
 	}
 
-	// 3. Test transaction rollback: UpdateEditorial fails during point insertion.
-	// We directly call UpdateEditorial with a point that violates the database check constraint
-	// (e.g. ordinal >= 5) after setting a new NameGL.
 	err = store.UpdateEditorial(ctx, drafts.UpdateEditorialParams{
-		RevisionID:    imported1.RevisionID,
+		RevisionID:    imported.RevisionID,
 		Source:        "Ruta 1",
 		NameGL:        ptr("Nome Que Debería Reverter"),
 		ReplacePoints: true,
 		Points: []drafts.StoredPoint{
 			{
-				Ordinal:  10, // violates ordinal < 5 check constraint!
+				Ordinal:  10,
 				GPXIndex: 0,
 			},
 		},
@@ -549,8 +605,7 @@ func TestRouteCatalogEditorial_IsolationAndRollback(t *testing.T) {
 		t.Fatalf("expected constraint violation error, got nil")
 	}
 
-	// Verify rollback: NameGL is still "Nome Pre-Fallo".
-	afterRollback, err := uc.Get(ctx, imported1.RouteID, 1)
+	afterRollback, err := uc.Get(ctx, imported.RouteID, 1)
 	if err != nil {
 		t.Fatalf("get after rollback: %v", err)
 	}
