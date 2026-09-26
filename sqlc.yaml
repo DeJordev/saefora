@@ -30,3 +30,17 @@ sql:
         sql_package: "pgx/v5"
         emit_json_tags: false
         emit_exact_table_names: false
+  - engine: "postgresql"
+    schema:
+      - "db/migrations/00001_platform.sql"
+      - "db/migrations/00012_routes.sql"
+    queries:
+      - "db/queries/routecatalog/drafts.sql"
+    gen:
+      go:
+        package: "generated"
+        out: "internal/routecatalog/postgres/generated"
+        sql_package: "pgx/v5"
+        emit_json_tags: false
+        emit_exact_table_names: false
+
