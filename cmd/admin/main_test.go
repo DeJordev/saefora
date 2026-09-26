@@ -147,3 +147,34 @@ func TestRunDelegatesHikingHelpWithoutConfiguration(t *testing.T) {
 		}
 	}
 }
+
+func TestRunAdvertisesRouteInTopLevelHelp(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+
+	status := run(context.Background(), nil, &stdout, &stderr)
+
+	if status != 0 {
+		t.Fatalf("expected status 0, got %d", status)
+	}
+	if !strings.Contains(stdout.String(), "route") {
+		t.Fatalf("expected the route command advertised in top-level help, got %q", stdout.String())
+	}
+}
+
+func TestRunDelegatesRouteHelpWithoutConfiguration(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--help"}, "route"},
+		{[]string{"route", "--help"}, "import"},
+		{[]string{"route", "import", "--help"}, "--gpx"},
+		{[]string{"route", "inspect", "--help"}, "--route-id"},
+	} {
+		var stdout, stderr bytes.Buffer
+		status := run(context.Background(), tc.args, &stdout, &stderr)
+		if status != 0 || !strings.Contains(stdout.String(), tc.want) || stderr.Len() != 0 {
+			t.Fatalf("args=%v status=%d stdout=%q stderr=%q", tc.args, status, stdout.String(), stderr.String())
+		}
+	}
+}

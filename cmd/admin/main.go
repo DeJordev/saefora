@@ -11,6 +11,7 @@ import (
 
 	"github.com/DeJordev/saefora/internal/forecast/adminapp"
 	hikingadmin "github.com/DeJordev/saefora/internal/hiking/adminapp"
+	routeadmin "github.com/DeJordev/saefora/internal/routecatalog/adminapp"
 )
 
 func main() {
@@ -31,6 +32,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if args[0] == "hiking" {
 		return hikingadmin.Run(ctx, args[1:], stdout, stderr)
 	}
+	if args[0] == "route" {
+		return routeadmin.Run(ctx, args[1:], stdout, stderr)
+	}
 
 	fmt.Fprintln(stderr, "error: unsupported command")
 	printHelp(stderr)
@@ -41,5 +45,6 @@ func printHelp(writer io.Writer) {
 	fmt.Fprint(writer, "Usage: admin [--help] <command>\n\n"+
 		"Commands:\n"+
 		"  forecast   Forecast-core targets and status (see 'admin forecast --help')\n"+
-		"  hiking     Hiking evaluation (see 'admin hiking --help')\n")
+		"  hiking     Hiking evaluation (see 'admin hiking --help')\n"+
+		"  route      Route catalog management (see 'admin route --help')\n")
 }

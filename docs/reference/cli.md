@@ -14,6 +14,8 @@ datos. Os argumentos seguintes son os que anuncian esas axudas.
 | `admin forecast status` | Sen argumentos | `DATABASE_URL` |
 | `admin hiking evaluate` | `--duration <1-12> --target-revision <id>[@<altitude>]` repetido de 1 a 5 veces | `DATABASE_URL` |
 | `admin hiking evaluate` | `--duration <1-12> --latitude <f> --longitude <f> [--altitude <m>]` | `DATABASE_URL`, `METEOSIX_API_KEY` |
+| `admin route import` | `--gpx <file> --source <description>` | `DATABASE_URL` |
+| `admin route inspect` | `--route-id <UUID> --revision <number>` | `DATABASE_URL` |
 | `worker forecast sync` | Sen argumentos | `DATABASE_URL`, `METEOSIX_API_KEY` |
 | `worker forecast prune` | Sen argumentos | `DATABASE_URL` |
 
@@ -63,6 +65,29 @@ de MeteoSIX; non se mostra nin se rexistra na saída.
 Nesta orde, `unknown_target_revision` devolve código 2 e
 `no_promoted_run` devolve 1. Os fallos operativos devolven 1 cunha mensaxe
 segura. Ningún erro mostra a URL da base de datos nin a coordenada de entrada.
+
+`admin route import` importa un borrador privado a partir dun ficheiro GPX local
+(máximo 10 MiB) e dunha descrición de procedencia ou fonte non baleira. A saída
+exitosa escribe en stdout o UUID da ruta (`route_id`), o identificador interno
+de revisión (`revision_id`) e o número de revisión (`1`). Non imprime contido
+GPX, coordenadas nin enlaces públicos.
+
+`admin route inspect` le unha revisión exacta dun borrador privado polo seu
+UUID de ruta e número de revisión (un enteiro positivo no rango `INTEGER`).
+A saída exitosa escribe un resumo lexible en stdout co UUID da ruta, o id
+interno de revisión, o número de revisión, o estado de borrador (`status: draft`),
+a descrición da fonte cos caracteres de control escapados nunha soa liña, a
+distancia calculada en metros, o ascenso calculado (ou `absent` se non procede),
+o número de puntos do trazado e a marca temporal UTC de creación. A saída omite
+o ficheiro GPX orixinal, as coordenadas, as evidencias privadas de permisos e
+calquera enlace público.
+
+En ambas as ordes de ruta, un ficheiro GPX que supere 10 MiB, un erro de lectura de
+ficheiro, un GPX non válido, argumentos erróneos ou a ausencia do borrador
+devolven código 2 con mensaxes seguras sen filtrar rutas locais nin contido GPX. A
+ausencia ou configuración errónea de `DATABASE_URL` devolve código 2; os fallos
+de conexión ou persistencia devolven código 1 sen imprimir detalles SQL nin causas
+internas de PostgreSQL.
 
 `sync`, `prune` e `point` escriben un resumo operativo JSON en stderr; as
 axudas e resultados solicitados van a stdout e os erros a stderr. Ningún
