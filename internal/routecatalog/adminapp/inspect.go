@@ -78,12 +78,10 @@ func reportInspectArgError(stdout, stderr io.Writer, err error) int {
 		printInspectHelp(stdout)
 		return 0
 	}
-	if errors.Is(err, errInvalidRouteIDUUID) || errors.Is(err, errInvalidInspectRevNum) {
-		fmt.Fprintf(stderr, "error: %v\n", err)
-		return 2
-	}
 	fmt.Fprintf(stderr, "error: %v\n", err)
-	printInspectHelp(stderr)
+	if !errors.Is(err, errInvalidRouteIDUUID) && !errors.Is(err, errInvalidInspectRevNum) {
+		printInspectHelp(stderr)
+	}
 	return 2
 }
 

@@ -66,3 +66,21 @@ func TestRun_UnsupportedCommand(t *testing.T) {
 		t.Fatalf("expected usage in stderr, got %q", stderr.String())
 	}
 }
+
+func assertContainsSubstrings(t *testing.T, s string, subs []string) {
+	t.Helper()
+	for _, sub := range subs {
+		if !strings.Contains(s, sub) {
+			t.Fatalf("expected output to contain %q, got %q", sub, s)
+		}
+	}
+}
+
+func assertForbiddenSubstrings(t *testing.T, s string, subs []string) {
+	t.Helper()
+	for _, sub := range subs {
+		if strings.Contains(s, sub) {
+			t.Fatalf("forbidden substring %q leaked in output: %q", sub, s)
+		}
+	}
+}

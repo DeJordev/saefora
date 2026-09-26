@@ -3,6 +3,8 @@ package adminapp
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"os"
 	"strings"
 
@@ -11,12 +13,6 @@ import (
 	"github.com/DeJordev/saefora/internal/routecatalog/drafts"
 	"github.com/DeJordev/saefora/internal/routecatalog/postgres"
 )
-
-// draftService describes the operations required by adminapp from drafts.UseCase.
-type draftService interface {
-	Import(ctx context.Context, input drafts.ImportInput) (drafts.ImportResult, error)
-	Get(ctx context.Context, routeID [16]byte, revisionNumber int) (drafts.Draft, error)
-}
 
 type connectFunc func(ctx context.Context) (*drafts.UseCase, func(), error)
 
@@ -52,3 +48,12 @@ var (
 	errInvalidDatabaseURL = errors.New("invalid DATABASE_URL")
 	errDatabaseConnection = errors.New("database connection failed")
 )
+
+func handleConnectError(stderr io.Writer, err error) int {
+	if errors.Is(err, errMissingDatabaseURL) || errors.Is(err, errInvalidDatabaseURL) {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return 2
+	}
+	fmt.Fprintf(stderr, "error: could not connect to database\n")
+	return 1
+}

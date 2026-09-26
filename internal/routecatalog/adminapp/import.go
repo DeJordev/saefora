@@ -76,12 +76,10 @@ func reportImportArgError(stdout, stderr io.Writer, err error) int {
 		printImportHelp(stdout)
 		return 0
 	}
-	if errors.Is(err, errBlankSourceDesc) {
-		fmt.Fprintf(stderr, "error: %v\n", err)
-		return 2
-	}
 	fmt.Fprintf(stderr, "error: %v\n", err)
-	printImportHelp(stderr)
+	if !errors.Is(err, errBlankSourceDesc) {
+		printImportHelp(stderr)
+	}
 	return 2
 }
 
@@ -127,15 +125,6 @@ func readGPXFile(path string) ([]byte, error) {
 		return nil, errFileTooLarge
 	}
 	return data, nil
-}
-
-func handleConnectError(stderr io.Writer, err error) int {
-	if errors.Is(err, errMissingDatabaseURL) || errors.Is(err, errInvalidDatabaseURL) {
-		fmt.Fprintf(stderr, "error: %v\n", err)
-		return 2
-	}
-	fmt.Fprintf(stderr, "error: could not connect to database\n")
-	return 1
 }
 
 func handleImportError(stderr io.Writer, err error) int {
