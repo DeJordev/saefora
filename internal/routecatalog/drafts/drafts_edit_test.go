@@ -163,7 +163,7 @@ func TestEdit_OmittedVsClearedOptionalFields(t *testing.T) {
 		RouteID:                 routeID,
 		RevisionNumber:          1,
 		Author:                  drafts.Keep[string](), // omitted: keep
-		IntendedDurationMinutes: drafts.Clear[int](),  // cleared: nil
+		IntendedDurationMinutes: drafts.Clear[int](),   // cleared: nil
 	})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -266,7 +266,7 @@ func TestEdit_PointsValidation(t *testing.T) {
 			wantErrIs: drafts.ErrInvalidAltitude,
 		},
 		{
-			name: "valid 0 points",
+			name:   "valid 0 points",
 			points: []drafts.PointSelection{},
 		},
 		{

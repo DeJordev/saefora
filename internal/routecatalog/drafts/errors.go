@@ -45,4 +45,3 @@ var ErrInvalidStatus = errors.New("invalid status value")
 
 // ErrBlankField indicates that a text field was supplied as empty or whitespace only.
 var ErrBlankField = errors.New("supplied text field cannot be empty or whitespace only")
-

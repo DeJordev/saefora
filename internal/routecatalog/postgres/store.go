@@ -67,7 +67,6 @@ func (s *Store) CreateDraft(ctx context.Context, params drafts.CreateParams) (dr
 	}, nil
 }
 
-
 // GetRawGPX reads the exact stored GPX bytes for a revision, intended only
 // for focused verification and administration proofs.
 func (s *Store) GetRawGPX(ctx context.Context, revisionID int64) ([]byte, error) {
@@ -141,4 +140,3 @@ func pointerFromTimestamptz(v pgtype.Timestamptz) *time.Time {
 	}
 	return &v.Time
 }
-

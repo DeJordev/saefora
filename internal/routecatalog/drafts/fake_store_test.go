@@ -63,4 +63,3 @@ func (f *fakeStore) UpdateEditorial(ctx context.Context, params drafts.UpdateEdi
 	f.updateParams = params
 	return f.updateErr
 }
-
