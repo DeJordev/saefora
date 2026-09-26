@@ -278,6 +278,38 @@ erDiagram
     }
 ```
 
+## Catálogo de rutas
+
+`routes` garda a identidade inmutable de cada ruta mediante un identificador
+UUID e mantén a referencia á revisión pública vixente
+(`current_public_revision_id`), que por defecto é nula tras a importación
+dun borrador privado. `route_revisions` conserva as revisións editoriais
+sucesivas da ruta co seu GPX orixinal en formato binario privado, a descrición
+da fonte, o trazado derivado en WGS 84 (`LineString`), a distancia e o ascenso
+calculado. Unha restrición de integridade asegura que calquera revisión pública
+referenciada pertenza á mesma ruta.
+
+```mermaid
+erDiagram
+    routes ||--o{ route_revisions : "ten"
+    routes {
+        uuid id PK
+        timestamptz created_at
+        bigint current_public_revision_id FK
+    }
+    route_revisions {
+        bigint id PK
+        uuid route_id FK
+        integer revision_number UK
+        text source
+        bytea raw_gpx
+        geometry track
+        float8 distance_m
+        float8 calculated_ascent_m
+        timestamptz created_at
+    }
+```
+
 ## Valores controlados
 
 As restricións `CHECK` das migracións admiten estes códigos. Unha fila de
