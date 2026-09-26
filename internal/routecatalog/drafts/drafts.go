@@ -106,11 +106,6 @@ func (uc *UseCase) Get(ctx context.Context, routeID uuid.UUID, revisionNumber in
 	if revisionNumber <= 0 {
 		return Draft{}, ErrInvalidRevisionNumber
 	}
-
-	draft, err := uc.store.GetDraft(ctx, routeID, revisionNumber)
-	if err != nil {
-		return Draft{}, err
-	}
-
-	return draft, nil
+	return uc.store.GetDraft(ctx, routeID, revisionNumber)
 }
+

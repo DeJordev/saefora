@@ -120,6 +120,5 @@ func pointerFromFloat8(v pgtype.Float8) *float64 {
 	if !v.Valid {
 		return nil
 	}
-	val := v.Float64
-	return &val
+	return &v.Float64
 }

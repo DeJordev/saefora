@@ -10,14 +10,12 @@ import (
 
 type fakeStore struct {
 	createdParams drafts.CreateParams
-	createResult drafts.ImportResult
-	createErr    error
+	createResult  drafts.ImportResult
+	createErr     error
 
-	getDraft    drafts.Draft
-	getErr      error
-	getCalls    int
-	lastRouteID uuid.UUID
-	lastRevNum  int
+	getDraft drafts.Draft
+	getErr   error
+	getCalls int
 }
 
 func (f *fakeStore) CreateDraft(ctx context.Context, params drafts.CreateParams) (drafts.ImportResult, error) {
@@ -31,10 +29,8 @@ func (f *fakeStore) CreateDraft(ctx context.Context, params drafts.CreateParams)
 	return f.createResult, nil
 }
 
-func (f *fakeStore) GetDraft(ctx context.Context, routeID uuid.UUID, revisionNumber int) (drafts.Draft, error) {
+func (f *fakeStore) GetDraft(ctx context.Context, _ uuid.UUID, _ int) (drafts.Draft, error) {
 	f.getCalls++
-	f.lastRouteID = routeID
-	f.lastRevNum = revisionNumber
 	if err := ctx.Err(); err != nil {
 		return drafts.Draft{}, err
 	}
