@@ -5,6 +5,7 @@ package integration_test
 import (
 	"bytes"
 	"context"
+	"encoding/hex"
 	"errors"
 	"math"
 	"strings"
@@ -228,9 +229,13 @@ func TestRouteCatalogDraftUseCase_TransactionAtomicityOnFailure(t *testing.T) {
 		t.Fatalf("expected error from store with negative distance, got nil")
 	}
 
-	// Verify error does not leak raw GPX
-	if strings.Contains(err.Error(), "Sendeiro das Greas") {
-		t.Errorf("error leaked gpx content: %v", err)
+	// PostgreSQL renders a failing bytea row as truncated hex in PgError.Detail;
+	// the returned message must carry neither the text nor that hex prefix.
+	rawGPX := []byte(gpxUsecaseValidWithEle)
+	for _, private := range []string{"Sendeiro das Greas", hex.EncodeToString(rawGPX[:16])} {
+		if strings.Contains(err.Error(), private) {
+			t.Errorf("error leaked gpx content %q: %v", private, err)
+		}
 	}
 
 	var routesAfter int
