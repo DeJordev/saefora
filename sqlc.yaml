@@ -1,7 +1,18 @@
 version: "2"
 sql:
   - engine: "postgresql"
-    schema: "db/migrations"
+    schema:
+      - "db/migrations/00001_platform.sql"
+      - "db/migrations/00002_forecast_targets.sql"
+      - "db/migrations/00003_forecast_raw_responses.sql"
+      - "db/migrations/00004_forecast_archive.sql"
+      - "db/migrations/00005_forecast_value_absences.sql"
+      - "db/migrations/00006_forecast_solar.sql"
+      - "db/migrations/00007_forecast_runs.sql"
+      - "db/migrations/00008_forecast_operations.sql"
+      - "db/migrations/00009_forecast_sync_job_retries.sql"
+      - "db/migrations/00010_forecast_point_cache.sql"
+      - "db/migrations/00011_forecast_prune_jobs.sql"
     queries:
       - "db/queries/forecast/targets.sql"
       - "db/queries/forecast/raw_responses.sql"
