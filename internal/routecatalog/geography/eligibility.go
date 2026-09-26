@@ -81,9 +81,8 @@ type selectedCoordinate struct {
 type spatialResult struct {
 	boundaryValid bool
 	boundaryEmpty bool
-	trackInside   bool
 	trackOutside  bool
-	trackDistance float64
+	trackFar      bool
 	pointsOutside bool
 	pointsFar     bool
 	affected      string
@@ -132,7 +131,7 @@ func resolveSpatial(result Result, spatial spatialResult, manual *ManualFinding)
 		result.Status, result.Reason = Ineligible, ReasonOutsideGalicia
 		return result, nil
 	}
-	if spatial.trackInside && spatial.trackDistance > reviewBandLimitMetres && spatial.pointsFar {
+	if spatial.trackFar && spatial.pointsFar {
 		result.Status, result.Reason = Eligible, ReasonInsideGalicia
 		return result, nil
 	}
