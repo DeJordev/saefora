@@ -285,13 +285,17 @@ UUID e mantén a referencia á revisión pública vixente
 (`current_public_revision_id`), que por defecto é nula tras a importación
 dun borrador privado. `route_revisions` conserva as revisións editoriais
 sucesivas da ruta co seu GPX orixinal en formato binario privado, a descrición
-da fonte, o trazado derivado en WGS 84 (`LineString`), a distancia e o ascenso
-calculado. Unha restrición de integridade asegura que calquera revisión pública
-referenciada pertenza á mesma ruta.
+da fonte, o trazado derivado en WGS 84 (`LineString`), a distancia, o ascenso
+calculado, os campos editoriais e de dereitos e a duración prevista.
+`route_revision_points` conserva os puntos de avaliación elixidos da traza
+(de 0 a 5) en orde contigua xunto á súa altitude e procedencia. Unha
+restrición de integridade asegura que calquera revisión pública referenciada
+pertenza á mesma ruta.
 
 ```mermaid
 erDiagram
     routes ||--o{ route_revisions : "ten"
+    route_revisions ||--o{ route_revision_points : "ten"
     routes {
         uuid id PK
         timestamptz created_at
@@ -306,6 +310,34 @@ erDiagram
         geometry track
         float8 distance_m
         float8 calculated_ascent_m
+        text name_gl
+        text short_description_gl
+        text name_es
+        text short_description_es
+        text spanish_review_status
+        text author
+        text rights_basis
+        text rights_description
+        text public_attribution
+        text permission_evidence_reference
+        timestamptz rights_reviewed_at
+        text rights_review_status
+        timestamptz access_reviewed_at
+        text access_review_status
+        timestamptz permission_expires_at
+        integer intended_duration_minutes
+        float8 editorial_ascent_m
+        text editorial_ascent_source
+        timestamptz created_at
+    }
+    route_revision_points {
+        bigint id PK
+        bigint route_revision_id FK,UK
+        integer ordinal UK
+        integer gpx_index UK
+        float8 gpx_elevation_m
+        float8 editorial_altitude_m
+        text editorial_altitude_source
         timestamptz created_at
     }
 ```
@@ -324,6 +356,9 @@ tamén queda baleira cando o resultado non é un fallo.
 | `forecast_sync_jobs.failure_category`, `forecast_sync_pass_targets.failure_category` | `provider`, `persistence`, `run_identity`, `canceled`, `unknown` |
 | `forecast_prune_jobs.outcome` | `complete`, `failed`, `canceled` |
 | `forecast_prune_jobs.failure_category` | `persistence`, `canceled`, `unknown` |
+| `route_revisions.spanish_review_status` | `pending`, `reviewed` |
+| `route_revisions.rights_basis` | `license`, `express_permission` |
+| `route_revisions.rights_review_status`, `route_revisions.access_review_status` | `pending`, `permitted`, `denied` |
 
 `failed` esixe categoría; `canceled` esixe `canceled`; `complete`, `partial`
 e `no_targets` non levan categoría. `no_targets` non leva execución nin

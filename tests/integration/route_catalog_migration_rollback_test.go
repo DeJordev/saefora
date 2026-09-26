@@ -158,6 +158,30 @@ func assertDatabaseDropped(t *testing.T, maintURL, dbName string) {
 	}
 }
 
+func columnExists(ctx context.Context, conn *pgx.Conn, tableName, columnName string) (bool, error) {
+	var exists bool
+	err := conn.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM information_schema.columns
+			WHERE table_schema = 'public' AND table_name = $1 AND column_name = $2
+		)
+	`, tableName, columnName).Scan(&exists)
+	return exists, err
+}
+
+func assertColumnsExist(t *testing.T, ctx context.Context, conn *pgx.Conn, table string, columns []string, wantExist bool) {
+	t.Helper()
+	for _, col := range columns {
+		exists, err := columnExists(ctx, conn, table, col)
+		if err != nil {
+			t.Fatalf("check column %s.%s existence: %v", table, col, err)
+		}
+		if exists != wantExist {
+			t.Fatalf("expected column %s.%s exists=%v, got %v", table, col, wantExist, exists)
+		}
+	}
+}
+
 func TestRouteCatalogMigrationRollbackAndReapply(t *testing.T) {
 	maintURL, dispURL, dbName := parseDatabaseURL(t)
 	t.Cleanup(func() { assertDatabaseDropped(t, maintURL, dbName) })
@@ -191,4 +215,55 @@ func TestRouteCatalogMigrationRollbackAndReapply(t *testing.T) {
 	// 3. Reapply goose Up.
 	runGooseCommand(t, dispURL, "up")
 	assertTablesExist(t, ctx, dispConn, routeTables, true)
+}
+
+func TestRouteCatalogEditorialMigrationRollbackAndReapply(t *testing.T) {
+	maintURL, dispURL, dbName := parseDatabaseURL(t)
+	t.Cleanup(func() { assertDatabaseDropped(t, maintURL, dbName) })
+	createDisposableDatabase(t, maintURL, dbName)
+
+	// 1. Run all migrations up to date.
+	runGooseCommand(t, dispURL, "up")
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	dispConn, err := pgx.Connect(ctx, dispURL)
+	if err != nil {
+		t.Fatalf("connect to disposable database: %v", err)
+	}
+	defer dispConn.Close(ctx)
+
+	editorialCols := []string{
+		"name_gl", "short_description_gl",
+		"name_es", "short_description_es", "spanish_review_status",
+		"author", "rights_basis", "rights_description",
+		"public_attribution", "permission_evidence_reference",
+		"rights_reviewed_at", "rights_review_status",
+		"access_reviewed_at", "access_review_status",
+		"permission_expires_at", "intended_duration_minutes",
+		"editorial_ascent_m", "editorial_ascent_source",
+	}
+
+	assertTablesExist(t, ctx, dispConn, []string{"route_revision_points"}, true)
+	assertIndexExists(t, ctx, dispConn, "route_revision_points_rev_idx", true)
+	assertColumnsExist(t, ctx, dispConn, "route_revisions", editorialCols, true)
+
+	// 2. Roll back only migration 13 (down to 12).
+	runGooseCommand(t, dispURL, "down-to", "12")
+	assertMigrationVersion(t, ctx, dispConn, 12)
+
+	assertTablesExist(t, ctx, dispConn, []string{"route_revision_points"}, false)
+	assertIndexExists(t, ctx, dispConn, "route_revision_points_rev_idx", false)
+	assertColumnsExist(t, ctx, dispConn, "route_revisions", editorialCols, false)
+
+	// Migration 12 base tables must remain intact.
+	assertTablesExist(t, ctx, dispConn, []string{"routes", "route_revisions"}, true)
+	assertIndexExists(t, ctx, dispConn, "route_revisions_track_idx", true)
+
+	// 3. Reapply goose Up.
+	runGooseCommand(t, dispURL, "up")
+	assertTablesExist(t, ctx, dispConn, []string{"route_revision_points"}, true)
+	assertIndexExists(t, ctx, dispConn, "route_revision_points_rev_idx", true)
+	assertColumnsExist(t, ctx, dispConn, "route_revisions", editorialCols, true)
 }

@@ -34,6 +34,7 @@ sql:
     schema:
       - "db/migrations/00001_platform.sql"
       - "db/migrations/00012_routes.sql"
+      - "db/migrations/00013_route_editorial.sql"
     queries:
       - "db/queries/routecatalog/drafts.sql"
     gen:
