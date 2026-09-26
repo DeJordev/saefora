@@ -15,13 +15,42 @@ type Route struct {
 }
 
 type RouteRevision struct {
-	ID                int64
-	RouteID           pgtype.UUID
-	RevisionNumber    int32
-	Source            string
-	RawGpx            []byte
-	Track             interface{}
-	DistanceM         float64
-	CalculatedAscentM pgtype.Float8
-	CreatedAt         pgtype.Timestamptz
+	ID                          int64
+	RouteID                     pgtype.UUID
+	RevisionNumber              int32
+	Source                      string
+	RawGpx                      []byte
+	Track                       interface{}
+	DistanceM                   float64
+	CalculatedAscentM           pgtype.Float8
+	CreatedAt                   pgtype.Timestamptz
+	NameGl                      pgtype.Text
+	ShortDescriptionGl          pgtype.Text
+	NameEs                      pgtype.Text
+	ShortDescriptionEs          pgtype.Text
+	SpanishReviewStatus         pgtype.Text
+	Author                      pgtype.Text
+	RightsBasis                 pgtype.Text
+	RightsDescription           pgtype.Text
+	PublicAttribution           pgtype.Text
+	PermissionEvidenceReference pgtype.Text
+	RightsReviewedAt            pgtype.Timestamptz
+	RightsReviewStatus          pgtype.Text
+	AccessReviewedAt            pgtype.Timestamptz
+	AccessReviewStatus          pgtype.Text
+	PermissionExpiresAt         pgtype.Timestamptz
+	IntendedDurationMinutes     pgtype.Int4
+	EditorialAscentM            pgtype.Float8
+	EditorialAscentSource       pgtype.Text
+}
+
+type RouteRevisionPoint struct {
+	ID                      int64
+	RouteRevisionID         int64
+	Ordinal                 int32
+	GpxIndex                int32
+	GpxElevationM           pgtype.Float8
+	EditorialAltitudeM      pgtype.Float8
+	EditorialAltitudeSource pgtype.Text
+	CreatedAt               pgtype.Timestamptz
 }

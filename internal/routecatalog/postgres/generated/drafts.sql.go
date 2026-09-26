@@ -75,6 +75,58 @@ func (q *Queries) CreateRouteRevision(ctx context.Context, arg CreateRouteRevisi
 	return i, err
 }
 
+const createRouteRevisionPoint = `-- name: CreateRouteRevisionPoint :one
+INSERT INTO route_revision_points (
+	route_revision_id,
+	ordinal,
+	gpx_index,
+	gpx_elevation_m,
+	editorial_altitude_m,
+	editorial_altitude_source
+) VALUES (
+	$1, $2, $3, $4, $5, $6
+) RETURNING id, ordinal, gpx_index
+`
+
+type CreateRouteRevisionPointParams struct {
+	RouteRevisionID         int64
+	Ordinal                 int32
+	GpxIndex                int32
+	GpxElevationM           pgtype.Float8
+	EditorialAltitudeM      pgtype.Float8
+	EditorialAltitudeSource pgtype.Text
+}
+
+type CreateRouteRevisionPointRow struct {
+	ID       int64
+	Ordinal  int32
+	GpxIndex int32
+}
+
+func (q *Queries) CreateRouteRevisionPoint(ctx context.Context, arg CreateRouteRevisionPointParams) (CreateRouteRevisionPointRow, error) {
+	row := q.db.QueryRow(ctx, createRouteRevisionPoint,
+		arg.RouteRevisionID,
+		arg.Ordinal,
+		arg.GpxIndex,
+		arg.GpxElevationM,
+		arg.EditorialAltitudeM,
+		arg.EditorialAltitudeSource,
+	)
+	var i CreateRouteRevisionPointRow
+	err := row.Scan(&i.ID, &i.Ordinal, &i.GpxIndex)
+	return i, err
+}
+
+const deleteRouteRevisionPoints = `-- name: DeleteRouteRevisionPoints :exec
+DELETE FROM route_revision_points
+WHERE route_revision_id = $1
+`
+
+func (q *Queries) DeleteRouteRevisionPoints(ctx context.Context, routeRevisionID int64) error {
+	_, err := q.db.Exec(ctx, deleteRouteRevisionPoints, routeRevisionID)
+	return err
+}
+
 const getRouteRevision = `-- name: GetRouteRevision :one
 SELECT
 	id,
@@ -84,6 +136,24 @@ SELECT
 	ST_AsBinary(track)::bytea AS track_wkb,
 	distance_m,
 	calculated_ascent_m,
+	name_gl,
+	short_description_gl,
+	name_es,
+	short_description_es,
+	spanish_review_status,
+	author,
+	rights_basis,
+	rights_description,
+	public_attribution,
+	permission_evidence_reference,
+	rights_reviewed_at,
+	rights_review_status,
+	access_reviewed_at,
+	access_review_status,
+	permission_expires_at,
+	intended_duration_minutes,
+	editorial_ascent_m,
+	editorial_ascent_source,
 	created_at
 FROM route_revisions
 WHERE route_id = $1 AND revision_number = $2
@@ -95,14 +165,32 @@ type GetRouteRevisionParams struct {
 }
 
 type GetRouteRevisionRow struct {
-	ID                int64
-	RouteID           pgtype.UUID
-	RevisionNumber    int32
-	Source            string
-	TrackWkb          []byte
-	DistanceM         float64
-	CalculatedAscentM pgtype.Float8
-	CreatedAt         pgtype.Timestamptz
+	ID                          int64
+	RouteID                     pgtype.UUID
+	RevisionNumber              int32
+	Source                      string
+	TrackWkb                    []byte
+	DistanceM                   float64
+	CalculatedAscentM           pgtype.Float8
+	NameGl                      pgtype.Text
+	ShortDescriptionGl          pgtype.Text
+	NameEs                      pgtype.Text
+	ShortDescriptionEs          pgtype.Text
+	SpanishReviewStatus         pgtype.Text
+	Author                      pgtype.Text
+	RightsBasis                 pgtype.Text
+	RightsDescription           pgtype.Text
+	PublicAttribution           pgtype.Text
+	PermissionEvidenceReference pgtype.Text
+	RightsReviewedAt            pgtype.Timestamptz
+	RightsReviewStatus          pgtype.Text
+	AccessReviewedAt            pgtype.Timestamptz
+	AccessReviewStatus          pgtype.Text
+	PermissionExpiresAt         pgtype.Timestamptz
+	IntendedDurationMinutes     pgtype.Int4
+	EditorialAscentM            pgtype.Float8
+	EditorialAscentSource       pgtype.Text
+	CreatedAt                   pgtype.Timestamptz
 }
 
 func (q *Queries) GetRouteRevision(ctx context.Context, arg GetRouteRevisionParams) (GetRouteRevisionRow, error) {
@@ -116,7 +204,133 @@ func (q *Queries) GetRouteRevision(ctx context.Context, arg GetRouteRevisionPara
 		&i.TrackWkb,
 		&i.DistanceM,
 		&i.CalculatedAscentM,
+		&i.NameGl,
+		&i.ShortDescriptionGl,
+		&i.NameEs,
+		&i.ShortDescriptionEs,
+		&i.SpanishReviewStatus,
+		&i.Author,
+		&i.RightsBasis,
+		&i.RightsDescription,
+		&i.PublicAttribution,
+		&i.PermissionEvidenceReference,
+		&i.RightsReviewedAt,
+		&i.RightsReviewStatus,
+		&i.AccessReviewedAt,
+		&i.AccessReviewStatus,
+		&i.PermissionExpiresAt,
+		&i.IntendedDurationMinutes,
+		&i.EditorialAscentM,
+		&i.EditorialAscentSource,
 		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getRouteRevisionForUpdate = `-- name: GetRouteRevisionForUpdate :one
+SELECT
+	r.id,
+	r.route_id,
+	r.revision_number,
+	r.source,
+	r.raw_gpx,
+	ST_AsBinary(r.track)::bytea AS track_wkb,
+	r.distance_m,
+	r.calculated_ascent_m,
+	r.name_gl,
+	r.short_description_gl,
+	r.name_es,
+	r.short_description_es,
+	r.spanish_review_status,
+	r.author,
+	r.rights_basis,
+	r.rights_description,
+	r.public_attribution,
+	r.permission_evidence_reference,
+	r.rights_reviewed_at,
+	r.rights_review_status,
+	r.access_reviewed_at,
+	r.access_review_status,
+	r.permission_expires_at,
+	r.intended_duration_minutes,
+	r.editorial_ascent_m,
+	r.editorial_ascent_source,
+	r.created_at,
+	ro.current_public_revision_id
+FROM route_revisions r
+JOIN routes ro ON r.route_id = ro.id
+WHERE r.route_id = $1 AND r.revision_number = $2
+FOR UPDATE OF r
+`
+
+type GetRouteRevisionForUpdateParams struct {
+	RouteID        pgtype.UUID
+	RevisionNumber int32
+}
+
+type GetRouteRevisionForUpdateRow struct {
+	ID                          int64
+	RouteID                     pgtype.UUID
+	RevisionNumber              int32
+	Source                      string
+	RawGpx                      []byte
+	TrackWkb                    []byte
+	DistanceM                   float64
+	CalculatedAscentM           pgtype.Float8
+	NameGl                      pgtype.Text
+	ShortDescriptionGl          pgtype.Text
+	NameEs                      pgtype.Text
+	ShortDescriptionEs          pgtype.Text
+	SpanishReviewStatus         pgtype.Text
+	Author                      pgtype.Text
+	RightsBasis                 pgtype.Text
+	RightsDescription           pgtype.Text
+	PublicAttribution           pgtype.Text
+	PermissionEvidenceReference pgtype.Text
+	RightsReviewedAt            pgtype.Timestamptz
+	RightsReviewStatus          pgtype.Text
+	AccessReviewedAt            pgtype.Timestamptz
+	AccessReviewStatus          pgtype.Text
+	PermissionExpiresAt         pgtype.Timestamptz
+	IntendedDurationMinutes     pgtype.Int4
+	EditorialAscentM            pgtype.Float8
+	EditorialAscentSource       pgtype.Text
+	CreatedAt                   pgtype.Timestamptz
+	CurrentPublicRevisionID     pgtype.Int8
+}
+
+func (q *Queries) GetRouteRevisionForUpdate(ctx context.Context, arg GetRouteRevisionForUpdateParams) (GetRouteRevisionForUpdateRow, error) {
+	row := q.db.QueryRow(ctx, getRouteRevisionForUpdate, arg.RouteID, arg.RevisionNumber)
+	var i GetRouteRevisionForUpdateRow
+	err := row.Scan(
+		&i.ID,
+		&i.RouteID,
+		&i.RevisionNumber,
+		&i.Source,
+		&i.RawGpx,
+		&i.TrackWkb,
+		&i.DistanceM,
+		&i.CalculatedAscentM,
+		&i.NameGl,
+		&i.ShortDescriptionGl,
+		&i.NameEs,
+		&i.ShortDescriptionEs,
+		&i.SpanishReviewStatus,
+		&i.Author,
+		&i.RightsBasis,
+		&i.RightsDescription,
+		&i.PublicAttribution,
+		&i.PermissionEvidenceReference,
+		&i.RightsReviewedAt,
+		&i.RightsReviewStatus,
+		&i.AccessReviewedAt,
+		&i.AccessReviewStatus,
+		&i.PermissionExpiresAt,
+		&i.IntendedDurationMinutes,
+		&i.EditorialAscentM,
+		&i.EditorialAscentSource,
+		&i.CreatedAt,
+		&i.CurrentPublicRevisionID,
 	)
 	return i, err
 }
@@ -132,4 +346,130 @@ func (q *Queries) GetRouteRevisionRawGPX(ctx context.Context, id int64) ([]byte,
 	var raw_gpx []byte
 	err := row.Scan(&raw_gpx)
 	return raw_gpx, err
+}
+
+const listRouteRevisionPoints = `-- name: ListRouteRevisionPoints :many
+SELECT
+	id,
+	route_revision_id,
+	ordinal,
+	gpx_index,
+	gpx_elevation_m,
+	editorial_altitude_m,
+	editorial_altitude_source,
+	created_at
+FROM route_revision_points
+WHERE route_revision_id = $1
+ORDER BY ordinal ASC
+`
+
+func (q *Queries) ListRouteRevisionPoints(ctx context.Context, routeRevisionID int64) ([]RouteRevisionPoint, error) {
+	rows, err := q.db.Query(ctx, listRouteRevisionPoints, routeRevisionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RouteRevisionPoint
+	for rows.Next() {
+		var i RouteRevisionPoint
+		if err := rows.Scan(
+			&i.ID,
+			&i.RouteRevisionID,
+			&i.Ordinal,
+			&i.GpxIndex,
+			&i.GpxElevationM,
+			&i.EditorialAltitudeM,
+			&i.EditorialAltitudeSource,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const updateRouteRevisionEditorial = `-- name: UpdateRouteRevisionEditorial :one
+UPDATE route_revisions
+SET
+	source = $1,
+	name_gl = $2,
+	short_description_gl = $3,
+	name_es = $4,
+	short_description_es = $5,
+	spanish_review_status = $6,
+	author = $7,
+	rights_basis = $8,
+	rights_description = $9,
+	public_attribution = $10,
+	permission_evidence_reference = $11,
+	rights_reviewed_at = $12,
+	rights_review_status = $13,
+	access_reviewed_at = $14,
+	access_review_status = $15,
+	permission_expires_at = $16,
+	intended_duration_minutes = $17,
+	editorial_ascent_m = $18,
+	editorial_ascent_source = $19
+WHERE id = $20
+RETURNING id, revision_number
+`
+
+type UpdateRouteRevisionEditorialParams struct {
+	Source                      string
+	NameGl                      pgtype.Text
+	ShortDescriptionGl          pgtype.Text
+	NameEs                      pgtype.Text
+	ShortDescriptionEs          pgtype.Text
+	SpanishReviewStatus         pgtype.Text
+	Author                      pgtype.Text
+	RightsBasis                 pgtype.Text
+	RightsDescription           pgtype.Text
+	PublicAttribution           pgtype.Text
+	PermissionEvidenceReference pgtype.Text
+	RightsReviewedAt            pgtype.Timestamptz
+	RightsReviewStatus          pgtype.Text
+	AccessReviewedAt            pgtype.Timestamptz
+	AccessReviewStatus          pgtype.Text
+	PermissionExpiresAt         pgtype.Timestamptz
+	IntendedDurationMinutes     pgtype.Int4
+	EditorialAscentM            pgtype.Float8
+	EditorialAscentSource       pgtype.Text
+	ID                          int64
+}
+
+type UpdateRouteRevisionEditorialRow struct {
+	ID             int64
+	RevisionNumber int32
+}
+
+func (q *Queries) UpdateRouteRevisionEditorial(ctx context.Context, arg UpdateRouteRevisionEditorialParams) (UpdateRouteRevisionEditorialRow, error) {
+	row := q.db.QueryRow(ctx, updateRouteRevisionEditorial,
+		arg.Source,
+		arg.NameGl,
+		arg.ShortDescriptionGl,
+		arg.NameEs,
+		arg.ShortDescriptionEs,
+		arg.SpanishReviewStatus,
+		arg.Author,
+		arg.RightsBasis,
+		arg.RightsDescription,
+		arg.PublicAttribution,
+		arg.PermissionEvidenceReference,
+		arg.RightsReviewedAt,
+		arg.RightsReviewStatus,
+		arg.AccessReviewedAt,
+		arg.AccessReviewStatus,
+		arg.PermissionExpiresAt,
+		arg.IntendedDurationMinutes,
+		arg.EditorialAscentM,
+		arg.EditorialAscentSource,
+		arg.ID,
+	)
+	var i UpdateRouteRevisionEditorialRow
+	err := row.Scan(&i.ID, &i.RevisionNumber)
+	return i, err
 }
