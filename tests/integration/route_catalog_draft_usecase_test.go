@@ -218,7 +218,7 @@ func TestRouteCatalogDraftUseCase_TransactionAtomicityOnFailure(t *testing.T) {
 		RouteID:        uuid.New(),
 		Source:         "Valid Source",
 		RawGPX:         []byte(gpxUsecaseValidWithEle),
-		Coordinates:    nil, // Empty track would fail WKB or CHECK constraint
+		Coordinates:    nil,    // Empty track would fail WKB or CHECK constraint
 		DistanceMeters: -100.0, // Violates distance_m > 0 CHECK constraint
 	}
 

@@ -108,4 +108,3 @@ func (uc *UseCase) Get(ctx context.Context, routeID uuid.UUID, revisionNumber in
 	}
 	return uc.store.GetDraft(ctx, routeID, revisionNumber)
 }
-
