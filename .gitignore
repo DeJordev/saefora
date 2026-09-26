@@ -27,6 +27,7 @@ web/playwright-report/
 .vscode/
 *.swp
 tmp/
+.cache/
 
 # Private planning material: these files belong to the separate workspace
 AGENTS.md
