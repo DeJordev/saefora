@@ -32,11 +32,21 @@ const (
 type Reason string
 
 const (
-	ReasonInsideGalicia     Reason = "inside_galicia"
-	ReasonOutsideGalicia    Reason = "outside_galicia"
+	// ReasonInsideGalicia accompanies Eligible when the whole track and its
+	// selected points lie inside Galicia beyond the review band.
+	ReasonInsideGalicia Reason = "inside_galicia"
+	// ReasonOutsideGalicia accompanies Ineligible when a track portion or
+	// selected point is more than 40 m outside Galicia; no finding overrides it.
+	ReasonOutsideGalicia Reason = "outside_galicia"
+	// ReasonBoundaryUncertain accompanies NeedsReview when some portion lies in
+	// the review band and no complete matching finding resolves it.
 	ReasonBoundaryUncertain Reason = "boundary_uncertain"
-	ReasonManualFinding     Reason = "manual_finding_affirms_galicia"
-	ReasonManualFindingNo   Reason = "manual_finding_rejects_galicia"
+	// ReasonManualFinding accompanies Eligible when a complete matching finding
+	// affirms that the whole route lies in Galicia.
+	ReasonManualFinding Reason = "manual_finding_affirms_galicia"
+	// ReasonManualFindingNo accompanies Ineligible when a complete matching
+	// finding concludes that the route does not lie wholly in Galicia.
+	ReasonManualFindingNo Reason = "manual_finding_rejects_galicia"
 )
 
 // reviewBandLimitMetres adds a 1 mm conservative margin to the 40 m review band, so
