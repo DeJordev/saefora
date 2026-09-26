@@ -162,14 +162,14 @@ func assertRouteMetadata(t *testing.T, pool *pgxpool.Pool, routeID uuid.UUID) {
 }
 
 type persistedRevisionData struct {
-	revNum     int
-	source     string
-	rawGPX     []byte
-	actualWKT  string
-	srid       int
-	distance   float64
-	ascent     *float64
-	isClosed   bool
+	revNum    int
+	source    string
+	rawGPX    []byte
+	actualWKT string
+	srid      int
+	distance  float64
+	ascent    *float64
+	isClosed  bool
 }
 
 func queryPersistedRevision(t *testing.T, pool *pgxpool.Pool, routeID uuid.UUID, revID int64) persistedRevisionData {
@@ -253,4 +253,3 @@ func assertPersistedDraft(
 	assertRevisionBasics(t, data, wantSource, wantGPX)
 	assertRevisionSpatial(t, data, wantWKT, wantDistance, wantAscent, wantClosed)
 }
-

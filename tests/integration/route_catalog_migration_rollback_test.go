@@ -8,7 +8,6 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
-	"strings"
 	"testing"
 	"time"
 
@@ -24,7 +23,7 @@ func runGooseCommand(t *testing.T, dbURL string, command string) {
 	}
 }
 
-func parseDatabaseURL(t *testing.T) (*url.URL, string, string) {
+func parseDatabaseURL(t *testing.T) (maintURL, dispURL, dbName string) {
 	t.Helper()
 	rawURL := os.Getenv("DATABASE_URL")
 	parsed, err := url.Parse(rawURL)
@@ -34,18 +33,10 @@ func parseDatabaseURL(t *testing.T) (*url.URL, string, string) {
 
 	maintenance := *parsed
 	maintenance.Path = "/postgres"
-	dbName := fmt.Sprintf("saefora_test_rc03_%d", time.Now().UnixNano())
+	dbName = fmt.Sprintf("saefora_test_rc03_%d", time.Now().UnixNano())
 	disposable := *parsed
 	disposable.Path = "/" + dbName
-	return parsed, maintenance.String(), disposable.String()
-}
-
-func extractDatabaseName(dispURL string) string {
-	dbName := dispURL[strings.LastIndex(dispURL, "/")+1:]
-	if idx := strings.Index(dbName, "?"); idx != -1 {
-		return dbName[:idx]
-	}
-	return dbName
+	return maintenance.String(), disposable.String(), dbName
 }
 
 func tableExists(ctx context.Context, conn *pgx.Conn, tableName string) (bool, error) {
@@ -116,8 +107,7 @@ func createDisposableDatabase(t *testing.T, maintURL, dbName string) {
 }
 
 func TestRouteCatalogMigrationRollbackAndReapply(t *testing.T) {
-	_, maintURL, dispURL := parseDatabaseURL(t)
-	dbName := extractDatabaseName(dispURL)
+	maintURL, dispURL, dbName := parseDatabaseURL(t)
 	createDisposableDatabase(t, maintURL, dbName)
 
 	// 1. Run migrations Up on disposable database.
