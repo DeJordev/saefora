@@ -98,6 +98,9 @@ func TestParseValidationReasons(t *testing.T) {
 		{"wrong namespace", []byte(`<gpx xmlns="https://example.test/wrong"/>`), MalformedXML},
 		{"foreign track namespace", document(`<trk xmlns="https://example.test/wrong"><trkseg>` + valid + `</trkseg></trk>`), MissingTrack},
 		{"missing track", document(`<rte><rtept lat="42" lon="-8"/></rte>`), MissingTrack},
+		{"route segment beside empty track", document(`<rte><trkseg>` + valid + `</trkseg></rte><trk><trkseg/></trk>`), EmptyTrack},
+		{"foreign segment in track", document(`<trk><trkseg/><x:trkseg xmlns:x="https://example.test/x">` + valid + `</x:trkseg></trk>`), EmptyTrack},
+		{"segment in foreign track", document(`<x:trk xmlns:x="https://example.test/x"><trkseg>` + valid + `</trkseg></x:trk><trk><trkseg/></trk>`), EmptyTrack},
 		{"no segment", document(`<trk/>`), EmptyTrack},
 		{"empty segment", track(""), EmptyTrack},
 		{"one point", track(point("42", "-8", "")), DegenerateTrack},
@@ -133,6 +136,16 @@ func TestParseCoordinateBoundariesAndExtensions(t *testing.T) {
 	got, err = Parse(input)
 	if err != nil || len(got.Points) != 2 {
 		t.Fatalf("extension content affected track: %+v, %v", got, err)
+	}
+	want, err := Parse(track(point("42", "-8", "") + point("43", "-8", "")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	input = document(`<trk><trkseg>` + point("42", "-8", "") + point("43", "-8", "") + `</trkseg></trk>` +
+		`<extensions><trkseg>` + point("0", "0", "") + `</trkseg></extensions>`)
+	got, err = Parse(input)
+	if err != nil || len(got.Points) != 2 || got.DistanceMeters != want.DistanceMeters {
+		t.Fatalf("segment outside the track affected geometry: %+v, %v", got, err)
 	}
 }
 

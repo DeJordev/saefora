@@ -86,13 +86,22 @@ func (p *parser) consume(decoder *xml.Decoder, token xml.Token) Reason {
 	case xml.StartElement:
 		consumed, reason := p.start(decoder, element)
 		if !consumed && reason == "" {
-			p.path = append(p.path, element.Name.Local)
+			p.path = append(p.path, p.pathName(element.Name))
 		}
 		return reason
 	case xml.EndElement:
 		p.path = p.path[:len(p.path)-1]
 	}
 	return ""
+}
+
+// pathName records a foreign-namespace element as an empty name, so that no
+// descendant can match the GPX track hierarchy through it.
+func (p *parser) pathName(name xml.Name) string {
+	if name.Space != p.namespace {
+		return ""
+	}
+	return name.Local
 }
 
 func (p *parser) complete() Reason {
@@ -126,9 +135,7 @@ func (p *parser) start(decoder *xml.Decoder, element xml.StartElement) (bool, Re
 	case 2:
 		return false, p.segment(element.Name.Local)
 	case 3:
-		if p.path[2] == "trkseg" && element.Name.Local == "trkpt" {
-			return p.readPoint(decoder, element)
-		}
+		return p.readPoint(decoder, element)
 	}
 	return false, ""
 }
@@ -156,6 +163,9 @@ func (p *parser) segment(local string) Reason {
 }
 
 func (p *parser) readPoint(decoder *xml.Decoder, element xml.StartElement) (bool, Reason) {
+	if p.path[1] != "trk" || p.path[2] != "trkseg" || element.Name.Local != "trkpt" {
+		return false, ""
+	}
 	if len(p.points) == MaxPoints {
 		return false, TooManyPoints
 	}
