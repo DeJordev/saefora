@@ -294,10 +294,22 @@ non negativa e unha fonte documentada. Unha
 restrición de integridade asegura que calquera revisión pública referenciada
 pertenza á mesma ruta.
 
+`route_duplicate_resolutions` garda as decisións explícitas de resolución de
+trazas duplicadas tomadas por un editor sobre unha revisión privada. Rexistra o
+actor, o momento da decisión, os identificadores de candidatos e a rama
+elixida: ou ben unha nova revisión vinculada a unha ruta existente
+(`existing_route`), ou ben un motivo xustificado non baleiro para manter unha
+identidade independente (`distinct_identity`). En `route_revisions`,
+`resolved_into_revision_id` marca un borrador orixe como consumido e non
+elixible para aprobación independente, mentres `derived_from_revision_id` e
+`duplicate_resolution_id` proporcionan trazabilidade á nova revisión.
+
 ```mermaid
 erDiagram
     routes ||--o{ route_revisions : "ten"
     route_revisions ||--o{ route_revision_points : "ten"
+    routes ||--o{ route_duplicate_resolutions : "orixina"
+    route_revisions ||--o{ route_duplicate_resolutions : "resolve"
     routes {
         uuid id PK
         timestamptz created_at
@@ -330,6 +342,9 @@ erDiagram
         integer intended_duration_minutes
         float8 editorial_ascent_m
         text editorial_ascent_source
+        bigint resolved_into_revision_id FK
+        bigint derived_from_revision_id FK
+        bigint duplicate_resolution_id FK
         timestamptz created_at
     }
     route_revision_points {
@@ -340,6 +355,20 @@ erDiagram
         float8 gpx_elevation_m
         float8 editorial_altitude_m
         text editorial_altitude_source
+        timestamptz created_at
+    }
+    route_duplicate_resolutions {
+        bigint id PK
+        uuid source_route_id FK
+        bigint source_revision_id FK
+        text decision_kind
+        text actor
+        timestamptz decided_at
+        uuid_array candidate_route_ids
+        bigint_array candidate_revision_ids
+        uuid target_route_id FK
+        bigint created_revision_id FK
+        text distinct_reason
         timestamptz created_at
     }
 ```
@@ -361,6 +390,7 @@ tamén queda baleira cando o resultado non é un fallo.
 | `route_revisions.spanish_review_status` | `pending`, `reviewed` |
 | `route_revisions.rights_basis` | `license`, `express_permission` |
 | `route_revisions.rights_review_status`, `route_revisions.access_review_status` | `pending`, `permitted`, `denied` |
+| `route_duplicate_resolutions.decision_kind` | `existing_route`, `distinct_identity` |
 
 `failed` esixe categoría; `canceled` esixe `canceled`; `complete`, `partial`
 e `no_targets` non levan categoría. `no_targets` non leva execución nin
