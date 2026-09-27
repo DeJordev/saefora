@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/DeJordev/saefora/internal/routecatalog"
 	"github.com/DeJordev/saefora/internal/routecatalog/geography"
 )
 
@@ -30,7 +31,7 @@ func (uc *UseCase) Validate(ctx context.Context, in ValidateInput) (Result, erro
 		if result, replayed, err := replay(rev, req); replayed {
 			return result, err
 		}
-		if err := requireState(rev, StateDraft); err != nil {
+		if err := requireState(rev, routecatalog.StateDraft); err != nil {
 			return Result{}, err
 		}
 		checked, err := assess(ctx, rev, tx, in.DecidedAt, in.ManualFinding)
@@ -41,7 +42,7 @@ func (uc *UseCase) Validate(ctx context.Context, in ValidateInput) (Result, erro
 		if len(blockers) > 0 {
 			return Result{}, &BlockedError{Blockers: blockers}
 		}
-		decision := newDecision(rev, req, StateDraft, StateValidated, checked.digest)
+		decision := newDecision(rev, req, routecatalog.StateDraft, routecatalog.StateValidated, checked.digest)
 		decision.Geography = geographicOutcome(checked.report)
 		if checked.report.GeographicReason == geography.ReasonManualFinding {
 			decision.Finding = in.ManualFinding
@@ -62,7 +63,7 @@ func (uc *UseCase) Approve(ctx context.Context, in ApproveInput) (Result, error)
 		if result, replayed, err := replay(rev, req); replayed {
 			return result, err
 		}
-		if err := requireState(rev, StateValidated); err != nil {
+		if err := requireState(rev, routecatalog.StateValidated); err != nil {
 			return Result{}, err
 		}
 		validation, ok := decisionOfKind(rev, DecisionValidate)
@@ -79,7 +80,7 @@ func (uc *UseCase) Approve(ctx context.Context, in ApproveInput) (Result, error)
 		if checked.digest != validation.ContentDigest {
 			return Result{}, ErrCorruptData
 		}
-		decision := newDecision(rev, req, StateValidated, StateApproved, checked.digest)
+		decision := newDecision(rev, req, routecatalog.StateValidated, routecatalog.StateApproved, checked.digest)
 		decision.Geography = geographicOutcome(checked.report)
 		return record(ctx, tx, rev, decision)
 	})
@@ -96,7 +97,7 @@ func (uc *UseCase) Reject(ctx context.Context, in RejectInput) (Result, error) {
 		if result, replayed, err := replay(rev, req); replayed {
 			return result, err
 		}
-		if err := requireState(rev, StateDraft, StateValidated); err != nil {
+		if err := requireState(rev, routecatalog.StateDraft, routecatalog.StateValidated); err != nil {
 			return Result{}, err
 		}
 		snap, err := tx.GetRevisionSnapshot(ctx, rev.RouteID, rev.Number)
@@ -107,13 +108,13 @@ func (uc *UseCase) Reject(ctx context.Context, in RejectInput) (Result, error) {
 		if err != nil {
 			return Result{}, err
 		}
-		decision := newDecision(rev, req, rev.State, StateRejected, digest)
+		decision := newDecision(rev, req, rev.State, routecatalog.StateRejected, digest)
 		decision.Reasons = in.Reasons
 		return record(ctx, tx, rev, decision)
 	})
 }
 
-func newDecision(rev Revision, req request, previous, resulting State, digest string) NewDecision {
+func newDecision(rev Revision, req request, previous, resulting routecatalog.EditorialState, digest string) NewDecision {
 	return NewDecision{
 		RevisionID:    rev.ID,
 		RouteID:       rev.RouteID,

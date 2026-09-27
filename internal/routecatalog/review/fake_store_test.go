@@ -57,7 +57,7 @@ type fakeStore struct {
 func newFakeStore() *fakeStore {
 	routeID := uuid.New()
 	return &fakeStore{
-		rev: review.Revision{ID: 41, RouteID: routeID, Number: 1, State: review.StateDraft},
+		rev: review.Revision{ID: 41, RouteID: routeID, Number: 1, State: routecatalog.StateDraft},
 		tx:  &fakeTx{snapshot: readySnapshot(routeID), nextID: 100},
 	}
 }

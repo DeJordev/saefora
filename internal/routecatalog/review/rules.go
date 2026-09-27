@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/DeJordev/saefora/internal/routecatalog"
 	"github.com/DeJordev/saefora/internal/routecatalog/geography"
 )
 
@@ -71,7 +72,7 @@ func replay(rev Revision, req request) (Result, bool, error) {
 // requireState accepts a transition only from one of allowed. A draft that
 // has never been decided on is in the wrong state for a later transition;
 // any other mismatch means another decision already moved the revision.
-func requireState(rev Revision, allowed ...State) error {
+func requireState(rev Revision, allowed ...routecatalog.EditorialState) error {
 	switch {
 	case rev.Published:
 		return ErrPublished
@@ -79,7 +80,7 @@ func requireState(rev Revision, allowed ...State) error {
 		return ErrConsumed
 	case slices.Contains(allowed, rev.State):
 		return nil
-	case rev.State == StateDraft:
+	case rev.State == routecatalog.StateDraft:
 		return ErrWrongState
 	default:
 		return ErrConflict

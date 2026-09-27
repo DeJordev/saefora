@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/DeJordev/saefora/internal/routecatalog"
 	"github.com/DeJordev/saefora/internal/routecatalog/drafts"
 	"github.com/DeJordev/saefora/internal/routecatalog/geography"
 	"github.com/DeJordev/saefora/internal/routecatalog/postgres"
@@ -102,7 +103,7 @@ func TestRouteCatalogReview_ValidateAndApproveStayPrivate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("approve by the same actor: %v", err)
 	}
-	if validated.State != review.StateValidated || approved.State != review.StateApproved || validated.DecisionID == approved.DecisionID {
+	if validated.State != routecatalog.StateValidated || approved.State != routecatalog.StateApproved || validated.DecisionID == approved.DecisionID {
 		t.Fatalf("unexpected results %+v %+v", validated, approved)
 	}
 
@@ -195,7 +196,7 @@ func assertRejectionAudited(t *testing.T, f reviewFixture, id uuid.UUID) {
 		RouteID: id, RevisionNumber: 1, Actor: "revisora", DecidedAt: reviewTime,
 		Reasons: []string{"Falta a atribución pública", "Revisar o acceso norte"},
 	})
-	if err != nil || rejected.State != review.StateRejected {
+	if err != nil || rejected.State != routecatalog.StateRejected {
 		t.Fatalf("reject draft: %+v %v", rejected, err)
 	}
 	var reasons []string

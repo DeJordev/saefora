@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/DeJordev/saefora/internal/routecatalog"
 	"github.com/DeJordev/saefora/internal/routecatalog/duplicates"
 	"github.com/DeJordev/saefora/internal/routecatalog/review"
 )
@@ -173,7 +174,7 @@ func TestRouteCatalogReview_RollsBackStateWhenDecisionInsertFails(t *testing.T) 
 	_, err := f.store.Decide(ctx, imported.RouteID, 1, func(ctx context.Context, rev review.Revision, tx review.Transaction) (review.Result, error) {
 		_, err := tx.RecordDecision(ctx, review.NewDecision{
 			RevisionID: rev.ID, RouteID: rev.RouteID, Kind: review.DecisionReject, Actor: "",
-			DecidedAt: reviewTime, Previous: review.StateDraft, Resulting: review.StateRejected,
+			DecidedAt: reviewTime, Previous: routecatalog.StateDraft, Resulting: routecatalog.StateRejected,
 			Reasons: []string{"x"}, ContentDigest: "digest",
 		})
 		return review.Result{}, err

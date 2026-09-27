@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/DeJordev/saefora/internal/routecatalog"
 	"github.com/DeJordev/saefora/internal/routecatalog/review"
 )
 
@@ -84,7 +85,7 @@ func lockReviewRevision(ctx context.Context, tx pgx.Tx, routeID uuid.UUID, revis
 	if err != nil {
 		return review.Revision{}, review.Failure(review.ErrStorageFailure, fmt.Errorf("lock review revision: %w", err))
 	}
-	rev.State = review.State(state)
+	rev.State = routecatalog.EditorialState(state)
 	if rev.Decisions, err = loadDecisions(ctx, tx, rev.ID); err != nil {
 		return review.Revision{}, err
 	}
@@ -135,7 +136,7 @@ func scanDecision(rows pgx.Rows) (review.StoredDecision, error) {
 	if err != nil {
 		return review.StoredDecision{}, err
 	}
-	d.Kind, d.Resulting = review.DecisionKind(kind), review.State(resulting)
+	d.Kind, d.Resulting = review.DecisionKind(kind), routecatalog.EditorialState(resulting)
 	d.Finding = finding.manualFinding()
 	return d, nil
 }

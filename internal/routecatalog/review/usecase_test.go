@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/DeJordev/saefora/internal/routecatalog"
 	"github.com/DeJordev/saefora/internal/routecatalog/readiness"
 	"github.com/DeJordev/saefora/internal/routecatalog/review"
 )
@@ -110,7 +111,7 @@ func TestValidateThenApproveRecordsAuditedPrivateDecisions(t *testing.T) {
 
 func assertResults(t *testing.T, store *fakeStore, validated, approved review.Result) {
 	t.Helper()
-	if validated.State != review.StateValidated || approved.State != review.StateApproved {
+	if validated.State != routecatalog.StateValidated || approved.State != routecatalog.StateApproved {
 		t.Fatalf("states = %s, %s", validated.State, approved.State)
 	}
 	if validated.DecisionID == approved.DecisionID || validated.RouteID != store.rev.RouteID || approved.RevisionNumber != 1 {
@@ -128,14 +129,14 @@ func assertAudit(t *testing.T, store *fakeStore) {
 	if approval.ContentDigest != validation.ContentDigest {
 		t.Fatal("approval must record the frozen content digest that passed validation")
 	}
-	if approval.Previous != review.StateValidated || approval.Kind != review.DecisionApprove {
+	if approval.Previous != routecatalog.StateValidated || approval.Kind != review.DecisionApprove {
 		t.Fatalf("approval transition = %+v", approval)
 	}
 }
 
 func assertValidationAudit(t *testing.T, validation review.NewDecision) {
 	t.Helper()
-	if validation.Actor != "editora" || !validation.DecidedAt.Equal(decisionTime) || validation.Previous != review.StateDraft {
+	if validation.Actor != "editora" || !validation.DecidedAt.Equal(decisionTime) || validation.Previous != routecatalog.StateDraft {
 		t.Fatalf("validation audit incomplete: %+v", validation)
 	}
 	if validation.ContentDigest == "" {
@@ -149,26 +150,26 @@ func assertValidationAudit(t *testing.T, validation review.NewDecision) {
 func TestTransitionTable(t *testing.T) {
 	cases := []struct {
 		name    string
-		state   review.State
+		state   routecatalog.EditorialState
 		mutate  func(*review.Revision)
 		decide  func(*review.UseCase, *fakeStore) (review.Result, error)
-		want    review.State
+		want    routecatalog.EditorialState
 		wantErr error
 	}{
-		{"validate draft", review.StateDraft, nil, validate, review.StateValidated, nil},
-		{"reject draft", review.StateDraft, nil, reject, review.StateRejected, nil},
-		{"approve validated", review.StateValidated, withValidation, approve, review.StateApproved, nil},
-		{"reject validated", review.StateValidated, withValidation, reject, review.StateRejected, nil},
-		{"approve draft", review.StateDraft, nil, approve, "", review.ErrWrongState},
-		{"validate validated", review.StateValidated, nil, validate, "", review.ErrConflict},
-		{"approve approved", review.StateApproved, nil, approve, "", review.ErrConflict},
-		{"reject approved", review.StateApproved, nil, reject, "", review.ErrConflict},
-		{"validate rejected", review.StateRejected, nil, validate, "", review.ErrConflict},
-		{"approve rejected", review.StateRejected, nil, approve, "", review.ErrConflict},
-		{"validate published", review.StateDraft, func(r *review.Revision) { r.Published = true }, validate, "", review.ErrPublished},
-		{"reject published", review.StateValidated, func(r *review.Revision) { r.Published = true }, reject, "", review.ErrPublished},
-		{"validate consumed", review.StateDraft, func(r *review.Revision) { r.Consumed = true }, validate, "", review.ErrConsumed},
-		{"reject consumed", review.StateDraft, func(r *review.Revision) { r.Consumed = true }, reject, "", review.ErrConsumed},
+		{"validate draft", routecatalog.StateDraft, nil, validate, routecatalog.StateValidated, nil},
+		{"reject draft", routecatalog.StateDraft, nil, reject, routecatalog.StateRejected, nil},
+		{"approve validated", routecatalog.StateValidated, withValidation, approve, routecatalog.StateApproved, nil},
+		{"reject validated", routecatalog.StateValidated, withValidation, reject, routecatalog.StateRejected, nil},
+		{"approve draft", routecatalog.StateDraft, nil, approve, "", review.ErrWrongState},
+		{"validate validated", routecatalog.StateValidated, nil, validate, "", review.ErrConflict},
+		{"approve approved", routecatalog.StateApproved, nil, approve, "", review.ErrConflict},
+		{"reject approved", routecatalog.StateApproved, nil, reject, "", review.ErrConflict},
+		{"validate rejected", routecatalog.StateRejected, nil, validate, "", review.ErrConflict},
+		{"approve rejected", routecatalog.StateRejected, nil, approve, "", review.ErrConflict},
+		{"validate published", routecatalog.StateDraft, func(r *review.Revision) { r.Published = true }, validate, "", review.ErrPublished},
+		{"reject published", routecatalog.StateValidated, func(r *review.Revision) { r.Published = true }, reject, "", review.ErrPublished},
+		{"validate consumed", routecatalog.StateDraft, func(r *review.Revision) { r.Consumed = true }, validate, "", review.ErrConsumed},
+		{"reject consumed", routecatalog.StateDraft, func(r *review.Revision) { r.Consumed = true }, reject, "", review.ErrConsumed},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -222,7 +223,7 @@ func TestRejectionPersistsReasonsActorAndTime(t *testing.T) {
 		t.Fatalf("reject: %v", err)
 	}
 	decision := store.committed[0]
-	if result.State != review.StateRejected || decision.Previous != review.StateDraft || decision.Actor != "editora" {
+	if result.State != routecatalog.StateRejected || decision.Previous != routecatalog.StateDraft || decision.Actor != "editora" {
 		t.Fatalf("unexpected rejection %+v / %+v", result, decision)
 	}
 	if len(decision.Reasons) != 2 || decision.Reasons[1] != "Revisar o acceso" || !decision.DecidedAt.Equal(decisionTime) {
@@ -246,7 +247,7 @@ func TestBlockedValidationReportsActionableSafeBlockers(t *testing.T) {
 	if !hasBlocker(blocked.Blockers, "name_gl") || !hasBlocker(blocked.Blockers, "permission_evidence_reference") {
 		t.Fatalf("expected every blocker, got %+v", blocked.Blockers)
 	}
-	if len(store.committed) != 0 || store.rev.State != review.StateDraft {
+	if len(store.committed) != 0 || store.rev.State != routecatalog.StateDraft {
 		t.Fatal("blocked validation must leave the draft and audit history unchanged")
 	}
 	assertNoSecret(t, err, blocked.Blockers)
@@ -264,7 +265,7 @@ func TestApprovalRechecksPermissionExpiry(t *testing.T) {
 	if !errors.As(err, &blocked) || !hasBlocker(blocked.Blockers, "permission_expires_at") {
 		t.Fatalf("expected expiry blocker at approval, got %v", err)
 	}
-	if store.rev.State != review.StateValidated || len(store.committed) != 1 {
+	if store.rev.State != routecatalog.StateValidated || len(store.committed) != 1 {
 		t.Fatal("blocked approval must leave the validated revision unchanged")
 	}
 }

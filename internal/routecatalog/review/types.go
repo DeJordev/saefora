@@ -5,22 +5,9 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/DeJordev/saefora/internal/routecatalog"
 	"github.com/DeJordev/saefora/internal/routecatalog/duplicates"
 	"github.com/DeJordev/saefora/internal/routecatalog/geography"
-)
-
-// State is the private editorial state of one route revision.
-type State string
-
-const (
-	// StateDraft is an editable revision that has not passed validation.
-	StateDraft State = "draft"
-	// StateValidated is a revision whose content passed validation and is frozen.
-	StateValidated State = "validated"
-	// StateApproved is a validated revision approved for later explicit publication.
-	StateApproved State = "approved"
-	// StateRejected is a frozen revision that an editor rejected with reasons.
-	StateRejected State = "rejected"
 )
 
 // DecisionKind identifies one editorial transition.
@@ -68,7 +55,7 @@ type RejectInput struct {
 type Result struct {
 	RouteID        uuid.UUID
 	RevisionNumber int
-	State          State
+	State          routecatalog.EditorialState
 	DecisionID     int64
 }
 
@@ -77,7 +64,7 @@ type Revision struct {
 	ID                  int64
 	RouteID             uuid.UUID
 	Number              int
-	State               State
+	State               routecatalog.EditorialState
 	Published           bool
 	Consumed            bool
 	Decisions           []StoredDecision
@@ -90,7 +77,7 @@ type StoredDecision struct {
 	Kind          DecisionKind
 	Actor         string
 	DecidedAt     time.Time
-	Resulting     State
+	Resulting     routecatalog.EditorialState
 	Reasons       []string
 	ContentDigest string
 	Finding       *geography.ManualFinding
@@ -122,8 +109,8 @@ type NewDecision struct {
 	Kind          DecisionKind
 	Actor         string
 	DecidedAt     time.Time
-	Previous      State
-	Resulting     State
+	Previous      routecatalog.EditorialState
+	Resulting     routecatalog.EditorialState
 	Reasons       []string
 	ContentDigest string
 	Geography     *geography.Result
