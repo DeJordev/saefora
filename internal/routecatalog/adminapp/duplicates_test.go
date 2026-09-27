@@ -177,7 +177,7 @@ func TestResolveDuplicate_RejectsInvalidDecisionFiles(t *testing.T) {
 		{"no candidates", `{"kind":"distinct_identity","candidate_route_ids":[],"candidate_revision_ids":[1],"reason":"r"}`, `field "candidate_route_ids" must list the reported candidate routes`},
 		{"no revisions", `{"kind":"distinct_identity","candidate_route_ids":["` + first + `"],"reason":"r"}`, `field "candidate_revision_ids" must list the reported candidate revisions`},
 		{"bad uuid", `{"kind":"distinct_identity","candidate_route_ids":["PRIVATE-VALUE"],"candidate_revision_ids":[1],"reason":"r"}`, `field "candidate_route_ids" must contain route UUIDs`},
-		{"revision type", `{"kind":"distinct_identity","candidate_route_ids":["` + first + `"],"candidate_revision_ids":["PRIVATE-VALUE"],"reason":"r"}`, `field "candidate_revision_ids.0" has the wrong type`},
+		{"revision type", `{"kind":"distinct_identity","candidate_route_ids":["` + first + `"],"candidate_revision_ids":["PRIVATE-VALUE"],"reason":"r"}`, `field "candidate_revision_ids" has the wrong type`},
 		{"existing without target", `{"kind":"existing_route","candidate_route_ids":["` + first + `"],"candidate_revision_ids":[1]}`, `field "target_route_id" is required for existing_route`},
 		{"existing with reason", `{"kind":"existing_route","candidate_route_ids":["` + first + `"],"candidate_revision_ids":[1],"target_route_id":"` + first + `","reason":"PRIVATE-VALUE"}`, `field "reason" must be omitted for existing_route`},
 		{"bad target", `{"kind":"existing_route","candidate_route_ids":["` + first + `"],"candidate_revision_ids":[1],"target_route_id":"PRIVATE-VALUE"}`, `field "target_route_id" must be a route UUID`},

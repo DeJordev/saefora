@@ -81,3 +81,13 @@ func TestReadJSONFile_RejectsUnsafeInputWithoutEchoingIt(t *testing.T) {
 		})
 	}
 }
+
+func TestReadJSONFile_TypeErrorsNameTheKeyWithoutArrayIndexes(t *testing.T) {
+	var got struct {
+		Items []int `json:"items"`
+	}
+	err := readJSONFile(writeJSONFile(t, `{"items":[1,"PRIVATE-VALUE"]}`), &got)
+	if err == nil || err.Error() != `field "items" has the wrong type` {
+		t.Fatalf("got %v", err)
+	}
+}

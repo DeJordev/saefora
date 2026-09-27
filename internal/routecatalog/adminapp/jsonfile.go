@@ -81,7 +81,7 @@ func safeJSONError(err error) error {
 		if typeErr.Field == "" {
 			return errJSONNotObject
 		}
-		return fmt.Errorf("field %s has the wrong type", strconv.Quote(typeErr.Field))
+		return fmt.Errorf("field %s has the wrong type", strconv.Quote(keyPath(typeErr.Field)))
 	}
 	const unknownPrefix = "json: unknown field "
 	if key, ok := strings.CutPrefix(err.Error(), unknownPrefix); ok {
@@ -90,4 +90,17 @@ func safeJSONError(err error) error {
 		}
 	}
 	return errJSONMalformed
+}
+
+// keyPath drops array indexes from a decoder field path, which Go releases
+// report differently, so messages name the same keys on every toolchain.
+func keyPath(field string) string {
+	segments := strings.Split(field, ".")
+	keys := segments[:0]
+	for _, segment := range segments {
+		if _, err := strconv.Atoi(segment); err != nil {
+			keys = append(keys, segment)
+		}
+	}
+	return strings.Join(keys, ".")
 }
