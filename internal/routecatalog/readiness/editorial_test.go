@@ -41,9 +41,9 @@ func validSnapshot() readiness.RevisionSnapshot {
 			{Longitude: -8.549, Latitude: 42.884},
 		},
 		Points: []readiness.StoredPoint{
-			{Ordinal: 1, GPXIndex: 0},
-			{Ordinal: 2, GPXIndex: 2},
-			{Ordinal: 3, GPXIndex: 4},
+			{Ordinal: 0, GPXIndex: 0},
+			{Ordinal: 1, GPXIndex: 2},
+			{Ordinal: 2, GPXIndex: 4},
 		},
 	}
 }
@@ -396,56 +396,56 @@ func TestValidateEditorialReadiness_PointInvariants(t *testing.T) {
 		{
 			name: "less than 3 points (2 points)",
 			points: []readiness.StoredPoint{
-				{Ordinal: 1, GPXIndex: 0},
-				{Ordinal: 2, GPXIndex: 4},
+				{Ordinal: 0, GPXIndex: 0},
+				{Ordinal: 1, GPXIndex: 4},
 			},
 			wantField: "points_count",
 		},
 		{
 			name: "more than 5 points (6 points)",
 			points: []readiness.StoredPoint{
-				{Ordinal: 1, GPXIndex: 0},
-				{Ordinal: 2, GPXIndex: 1},
-				{Ordinal: 3, GPXIndex: 2},
-				{Ordinal: 4, GPXIndex: 3},
+				{Ordinal: 0, GPXIndex: 0},
+				{Ordinal: 1, GPXIndex: 1},
+				{Ordinal: 2, GPXIndex: 2},
+				{Ordinal: 3, GPXIndex: 3},
+				{Ordinal: 4, GPXIndex: 4},
 				{Ordinal: 5, GPXIndex: 4},
-				{Ordinal: 6, GPXIndex: 4},
 			},
 			wantField: "points_count",
 		},
 		{
 			name: "non-strictly increasing GPX index",
 			points: []readiness.StoredPoint{
-				{Ordinal: 1, GPXIndex: 2},
-				{Ordinal: 2, GPXIndex: 1},
-				{Ordinal: 3, GPXIndex: 4},
+				{Ordinal: 0, GPXIndex: 2},
+				{Ordinal: 1, GPXIndex: 1},
+				{Ordinal: 2, GPXIndex: 4},
 			},
 			wantField: "points_order",
 		},
 		{
 			name: "duplicate GPX index",
 			points: []readiness.StoredPoint{
+				{Ordinal: 0, GPXIndex: 1},
 				{Ordinal: 1, GPXIndex: 1},
-				{Ordinal: 2, GPXIndex: 1},
-				{Ordinal: 3, GPXIndex: 4},
+				{Ordinal: 2, GPXIndex: 4},
 			},
 			wantField: "points_order",
 		},
 		{
 			name: "ordinal out of order",
 			points: []readiness.StoredPoint{
-				{Ordinal: 2, GPXIndex: 0},
-				{Ordinal: 1, GPXIndex: 2},
-				{Ordinal: 3, GPXIndex: 4},
+				{Ordinal: 1, GPXIndex: 0},
+				{Ordinal: 0, GPXIndex: 2},
+				{Ordinal: 2, GPXIndex: 4},
 			},
 			wantField: "points_order",
 		},
 		{
 			name: "GPX index out of track range",
 			points: []readiness.StoredPoint{
-				{Ordinal: 1, GPXIndex: 0},
-				{Ordinal: 2, GPXIndex: 2},
-				{Ordinal: 3, GPXIndex: 99},
+				{Ordinal: 0, GPXIndex: 0},
+				{Ordinal: 1, GPXIndex: 2},
+				{Ordinal: 2, GPXIndex: 99},
 			},
 			wantField: "points_order",
 		},

@@ -133,6 +133,7 @@ SELECT
 	route_id,
 	revision_number,
 	source,
+	raw_gpx,
 	ST_AsBinary(track)::bytea AS track_wkb,
 	distance_m,
 	calculated_ascent_m,
@@ -169,6 +170,7 @@ type GetRouteRevisionRow struct {
 	RouteID                     pgtype.UUID
 	RevisionNumber              int32
 	Source                      string
+	RawGpx                      []byte
 	TrackWkb                    []byte
 	DistanceM                   float64
 	CalculatedAscentM           pgtype.Float8
@@ -201,6 +203,7 @@ func (q *Queries) GetRouteRevision(ctx context.Context, arg GetRouteRevisionPara
 		&i.RouteID,
 		&i.RevisionNumber,
 		&i.Source,
+		&i.RawGpx,
 		&i.TrackWkb,
 		&i.DistanceM,
 		&i.CalculatedAscentM,

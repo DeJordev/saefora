@@ -28,6 +28,7 @@ SELECT
 	route_id,
 	revision_number,
 	source,
+	raw_gpx,
 	ST_AsBinary(track)::bytea AS track_wkb,
 	distance_m,
 	calculated_ascent_m,

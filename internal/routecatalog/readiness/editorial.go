@@ -210,8 +210,7 @@ func validatePoints(snap RevisionSnapshot) []Blocker {
 	trackLen := len(snap.Track)
 	lastIdx := -1
 	for i, pt := range snap.Points {
-		expectedOrdinal := i + 1
-		if pt.Ordinal != expectedOrdinal || pt.GPXIndex <= lastIdx || pt.GPXIndex >= trackLen {
+		if pt.Ordinal != i || pt.GPXIndex <= lastIdx || pt.GPXIndex >= trackLen {
 			return []Blocker{{
 				Field:   "points_order",
 				Code:    "invalid_order",

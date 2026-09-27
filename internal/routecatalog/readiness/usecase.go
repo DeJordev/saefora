@@ -52,21 +52,25 @@ func (uc *UseCase) ValidateReadiness(ctx context.Context, input Input) (Report, 
 		blockers = append(blockers, *geoBlocker)
 	}
 
+	return buildReport(input, geoResult, blockers), nil
+}
+
+func buildReport(input Input, geoResult geography.Result, blockers []Blocker) Report {
 	if blockers == nil {
 		blockers = []Blocker{}
 	}
-
 	return Report{
 		RouteID:          input.RouteID,
 		RevisionNumber:   input.RevisionNumber,
 		Ready:            len(blockers) == 0,
 		EvaluatedAt:      input.EvaluatedAt,
 		BoundaryEdition:  geoResult.BoundaryEdition,
+		TrackIdentity:    geoResult.TrackIdentity,
 		GeographicStatus: geoResult.Status,
 		GeographicReason: geoResult.Reason,
 		Affected:         geoResult.Affected,
 		Blockers:         blockers,
-	}, nil
+	}
 }
 
 func validateInput(input Input) error {

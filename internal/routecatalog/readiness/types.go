@@ -35,6 +35,7 @@ type Report struct {
 	Ready            bool             `json:"ready"`
 	EvaluatedAt      time.Time        `json:"evaluated_at"`
 	BoundaryEdition  string           `json:"boundary_edition,omitempty"`
+	TrackIdentity    string           `json:"track_identity,omitempty"`
 	GeographicStatus geography.Status `json:"geographic_status,omitempty"`
 	GeographicReason geography.Reason `json:"geographic_reason,omitempty"`
 	Affected         string           `json:"affected,omitempty"`
