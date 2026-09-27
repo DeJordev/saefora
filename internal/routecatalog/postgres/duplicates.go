@@ -1,0 +1,184 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/DeJordev/saefora/internal/routecatalog/duplicates"
+)
+
+const maxCandidateLimit = 100
+
+const checkSubjectExistsQuery = `
+SELECT 1 FROM route_revisions WHERE route_id = $1 AND revision_number = $2;
+`
+
+const findDuplicateCandidatesQuery = `
+WITH subject AS (
+    SELECT
+        r.id AS revision_id,
+        r.route_id,
+        r.revision_number,
+        r.track,
+        ST_Transform(r.track, 25829) AS track_m,
+        ST_Length(ST_Transform(r.track, 25829)) AS length_m,
+        ST_StartPoint(ST_Transform(r.track, 25829)) AS start_pt,
+        ST_EndPoint(ST_Transform(r.track, 25829)) AS end_pt,
+        (ST_Distance(
+            ST_StartPoint(ST_Transform(r.track, 25829)),
+            ST_EndPoint(ST_Transform(r.track, 25829))
+        ) <= 30.0) AS is_loop
+    FROM route_revisions r
+    WHERE r.route_id = $1 AND r.revision_number = $2
+),
+candidate_revisions AS (
+    SELECT
+        r.id AS revision_id,
+        r.route_id,
+        r.revision_number,
+        ro.current_public_revision_id,
+        COALESCE(r.name_gl, '') AS title,
+        (
+            ST_OrderingEquals(r.track, s.track) OR
+            ST_OrderingEquals(r.track, ST_Reverse(s.track))
+        ) AS is_exact,
+        ST_Transform(r.track, 25829) AS cand_track_m,
+        ST_Length(ST_Transform(r.track, 25829)) AS cand_length_m,
+        ST_StartPoint(ST_Transform(r.track, 25829)) AS cand_start_pt,
+        ST_EndPoint(ST_Transform(r.track, 25829)) AS cand_end_pt,
+        (ST_Distance(
+            ST_StartPoint(ST_Transform(r.track, 25829)),
+            ST_EndPoint(ST_Transform(r.track, 25829))
+        ) <= 30.0) AS cand_is_loop,
+        s.track_m AS subj_track_m,
+        s.length_m AS subj_length_m,
+        s.start_pt AS subj_start_pt,
+        s.end_pt AS subj_end_pt,
+        s.is_loop AS subj_is_loop
+    FROM route_revisions r
+    JOIN routes ro ON r.route_id = ro.id
+    CROSS JOIN subject s
+    WHERE r.route_id != s.route_id
+      AND r.track && ST_Expand(s.track, 0.005)
+      AND ST_DWithin(ST_Transform(r.track, 25829), s.track_m, 100.0)
+),
+classified_revisions AS (
+    SELECT
+        cr.revision_id,
+        cr.route_id,
+        cr.revision_number,
+        cr.current_public_revision_id,
+        cr.title,
+        CASE
+            WHEN cr.is_exact THEN 'exact'
+            WHEN (
+                abs(cr.cand_length_m - cr.subj_length_m) / GREATEST(cr.cand_length_m, cr.subj_length_m) <= 0.15
+                AND
+                ST_HausdorffDistance(cr.cand_track_m, cr.subj_track_m) <= 50.0
+                AND
+                ST_HausdorffDistance(cr.cand_track_m, cr.subj_track_m) / GREATEST(cr.cand_length_m, cr.subj_length_m) <= 0.10
+                AND
+                cr.cand_is_loop = cr.subj_is_loop
+                AND
+                (
+                    cr.cand_is_loop
+                    OR
+                    (
+                        (
+                            ST_Distance(cr.cand_start_pt, cr.subj_start_pt) <= 50.0
+                            AND ST_Distance(cr.cand_end_pt, cr.subj_end_pt) <= 50.0
+                        )
+                        OR
+                        (
+                            ST_Distance(cr.cand_start_pt, cr.subj_end_pt) <= 50.0
+                            AND ST_Distance(cr.cand_end_pt, cr.subj_start_pt) <= 50.0
+                        )
+                    )
+                )
+            ) THEN 'likely'
+            ELSE 'none'
+        END AS match_kind
+    FROM candidate_revisions cr
+)
+SELECT
+    route_id,
+    array_agg(revision_id ORDER BY revision_number ASC)::bigint[] AS matched_revision_ids,
+    array_agg(revision_number ORDER BY revision_number ASC)::integer[] AS matched_revision_numbers,
+    CASE
+        WHEN bool_or(match_kind = 'exact') THEN 'exact'
+        ELSE 'likely'
+    END AS match_kind,
+    NULLIF(max(title), '') AS title,
+    bool_or(current_public_revision_id IS NOT NULL) AS is_published
+FROM classified_revisions
+WHERE match_kind != 'none'
+GROUP BY route_id
+ORDER BY match_kind ASC, route_id ASC
+LIMIT $3;
+`
+
+// FindCandidates searches for duplicate route track candidates in PostgreSQL.
+func (s *Store) FindCandidates(ctx context.Context, routeID uuid.UUID, revNum int) ([]duplicates.Candidate, error) {
+	routeUUID := pgtype.UUID{Bytes: routeID, Valid: true}
+	var exists int
+	err := s.pool.QueryRow(ctx, checkSubjectExistsQuery, routeUUID, int32(revNum)).Scan(&exists)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, duplicates.ErrNotFound
+		}
+		return nil, fmt.Errorf("%w: check subject revision: %w", duplicates.ErrStorageFailure, err)
+	}
+
+	rows, err := s.pool.Query(ctx, findDuplicateCandidatesQuery, routeUUID, int32(revNum), maxCandidateLimit+1)
+	if err != nil {
+		return nil, fmt.Errorf("%w: query duplicate candidates: %w", duplicates.ErrStorageFailure, err)
+	}
+	defer rows.Close()
+
+	candidates, err := scanDuplicateCandidates(rows)
+	if err != nil {
+		return nil, err
+	}
+	if len(candidates) > maxCandidateLimit {
+		return nil, fmt.Errorf("%w: candidate search exceeded limit of %d", duplicates.ErrStorageFailure, maxCandidateLimit)
+	}
+	return candidates, nil
+}
+
+func scanDuplicateCandidates(rows pgx.Rows) ([]duplicates.Candidate, error) {
+	var results []duplicates.Candidate
+	for rows.Next() {
+		var (
+			routeUUID pgtype.UUID
+			revIDs    []int64
+			revNums   []int32
+			kindStr   string
+			title     *string
+			published bool
+		)
+		if err := rows.Scan(&routeUUID, &revIDs, &revNums, &kindStr, &title, &published); err != nil {
+			return nil, fmt.Errorf("%w: scan duplicate candidate row: %w", duplicates.ErrStorageFailure, err)
+		}
+		intRevNums := make([]int, len(revNums))
+		for i, n := range revNums {
+			intRevNums[i] = int(n)
+		}
+		results = append(results, duplicates.Candidate{
+			RouteID:                routeUUID.Bytes,
+			MatchedRevisionIDs:     revIDs,
+			MatchedRevisionNumbers: intRevNums,
+			MatchKind:              duplicates.MatchKind(kindStr),
+			RouteTitle:             title,
+			IsPublished:            published,
+		})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("%w: iterate duplicate candidate rows: %w", duplicates.ErrStorageFailure, err)
+	}
+	return results, nil
+}
