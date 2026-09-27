@@ -2,10 +2,13 @@ package readiness
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"math"
 
 	"github.com/google/uuid"
 
+	"github.com/DeJordev/saefora/internal/routecatalog"
 	"github.com/DeJordev/saefora/internal/routecatalog/geography"
 	"github.com/DeJordev/saefora/internal/routecatalog/gpx"
 )
@@ -33,24 +36,34 @@ func (uc *UseCase) ValidateReadiness(ctx context.Context, input Input) (Report, 
 
 	snap, err := uc.reader.GetRevisionSnapshot(ctx, input.RouteID, input.RevisionNumber)
 	if err != nil {
-		return Report{}, err
+		if errors.Is(err, ErrNotFound) {
+			return Report{}, ErrNotFound
+		}
+		if errors.Is(err, ErrCorruptData) {
+			return Report{}, failure{category: ErrCorruptData, cause: err}
+		}
+		return Report{}, failure{category: ErrSnapshotUnavailable, cause: err}
 	}
 
 	track, err := gpx.Parse(snap.RawGPX)
 	if err != nil {
-		return Report{}, fmt.Errorf("%w: parse track gpx: %v", ErrCorruptData, err)
+		return Report{}, failure{category: ErrCorruptData, cause: fmt.Errorf("parse track gpx: %w", err)}
+	}
+	if !originalTrackMatches(track, snap.Track) {
+		return Report{}, ErrCorruptData
 	}
 
 	pointIndices := extractPointIndices(snap.Points)
+	if !orderedIndicesWithinTrack(pointIndices, len(track.Points)) {
+		pointIndices = nil
+	}
 	geoResult, err := uc.evaluator.Evaluate(ctx, track, pointIndices, input.ManualFinding)
 	if err != nil {
-		return Report{}, fmt.Errorf("evaluate geographic boundary: %w", err)
+		return Report{}, failure{category: ErrGeographyUnavailable, cause: err}
 	}
 
 	blockers := ValidateEditorial(snap, input.EvaluatedAt)
-	if geoBlocker := geographicBlocker(geoResult); geoBlocker != nil {
-		blockers = append(blockers, *geoBlocker)
-	}
+	blockers = append(blockers, geographicBlockers(geoResult)...)
 
 	return buildReport(input, geoResult, blockers), nil
 }
@@ -74,7 +87,7 @@ func buildReport(input Input, geoResult geography.Result, blockers []Blocker) Re
 }
 
 func validateInput(input Input) error {
-	if input.RouteID == uuid.Nil || input.RevisionNumber <= 0 || input.EvaluatedAt.IsZero() {
+	if input.RouteID == uuid.Nil || input.RevisionNumber <= 0 || input.RevisionNumber > math.MaxInt32 || input.EvaluatedAt.IsZero() {
 		return ErrInvalidInput
 	}
 	return nil
@@ -88,24 +101,47 @@ func extractPointIndices(points []StoredPoint) []int {
 	return indices
 }
 
-func geographicBlocker(geoResult geography.Result) *Blocker {
+func originalTrackMatches(track gpx.Track, stored []routecatalog.Coordinate) bool {
+	if len(track.Points) != len(stored) {
+		return false
+	}
+	for i, point := range track.Points {
+		if point.Longitude != stored[i].Longitude || point.Latitude != stored[i].Latitude {
+			return false
+		}
+	}
+	return true
+}
+
+func orderedIndicesWithinTrack(indices []int, trackLength int) bool {
+	last := -1
+	for _, index := range indices {
+		if index < 0 || index >= trackLength || index <= last {
+			return false
+		}
+		last = index
+	}
+	return true
+}
+
+func geographicBlockers(geoResult geography.Result) []Blocker {
 	switch geoResult.Status {
 	case geography.Ineligible:
 		msg := "route track or selected points are outside the Galicia boundary"
 		if geoResult.Reason == geography.ReasonManualFindingNo {
 			msg = "manual review concluded that the route does not lie wholly in Galicia"
 		}
-		return &Blocker{
+		return []Blocker{{
 			Field:   "geography",
 			Code:    string(geoResult.Reason),
 			Message: msg,
-		}
+		}}
 	case geography.NeedsReview:
-		return &Blocker{
+		return []Blocker{{
 			Field:   "geography",
 			Code:    string(geoResult.Reason),
 			Message: "route track enters the 40 m boundary review band; requires a recorded affirmative manual finding",
-		}
+		}}
 	default:
 		return nil
 	}

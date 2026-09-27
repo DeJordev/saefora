@@ -3,6 +3,7 @@ package readiness_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -52,6 +53,19 @@ func (f *fakeEvaluator) Evaluate(_ context.Context, _ gpx.Track, _ []int, _ *geo
 	return f.result, nil
 }
 
+type indexCheckingEvaluator struct{}
+
+func (indexCheckingEvaluator) Evaluate(_ context.Context, track gpx.Track, indices []int, _ *geography.ManualFinding) (geography.Result, error) {
+	last := -1
+	for _, index := range indices {
+		if index < 0 || index >= len(track.Points) || index <= last {
+			return geography.Result{}, errors.New("invalid selected point index")
+		}
+		last = index
+	}
+	return geography.Result{Status: geography.Eligible, Reason: geography.ReasonInsideGalicia}, nil
+}
+
 func validSnapshotWithGPX() readiness.RevisionSnapshot {
 	snap := validSnapshot()
 	snap.RawGPX = []byte(sampleValidGPX)
@@ -78,6 +92,10 @@ func TestValidateReadiness_InputValidation(t *testing.T) {
 		{
 			name:  "negative revision number",
 			input: readiness.Input{RouteID: uuid.New(), RevisionNumber: -1, EvaluatedAt: evalTime},
+		},
+		{
+			name:  "revision number exceeds stored integer range",
+			input: readiness.Input{RouteID: uuid.New(), RevisionNumber: 1<<32 + 1, EvaluatedAt: evalTime},
 		},
 		{
 			name:  "zero evaluation time",
@@ -110,6 +128,40 @@ func TestValidateReadiness_NotFound(t *testing.T) {
 	}
 }
 
+func TestValidateReadiness_OperationalErrorsDoNotExposePrivateDetails(t *testing.T) {
+	privateDetail := "private-evidence-reference-123"
+	cause := errors.New(privateDetail)
+	snap := validSnapshotWithGPX()
+	evalTime := time.Date(2026, 9, 27, 12, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name      string
+		reader    *fakeReader
+		evaluator *fakeEvaluator
+		want      error
+	}{
+		{name: "snapshot read", reader: &fakeReader{err: cause}, evaluator: &fakeEvaluator{}, want: readiness.ErrSnapshotUnavailable},
+		{name: "corrupt stored geometry", reader: &fakeReader{err: fmt.Errorf("%w: %w", readiness.ErrCorruptData, cause)}, evaluator: &fakeEvaluator{}, want: readiness.ErrCorruptData},
+		{name: "geographic assessment", reader: &fakeReader{snapshot: snap}, evaluator: &fakeEvaluator{err: cause}, want: readiness.ErrGeographyUnavailable},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			uc := readiness.NewUseCase(tc.reader, tc.evaluator)
+			report, err := uc.ValidateReadiness(context.Background(), readiness.Input{
+				RouteID: snap.RouteID, RevisionNumber: snap.RevisionNumber, EvaluatedAt: evalTime,
+			})
+			if err == nil || report.Ready || strings.Contains(err.Error(), privateDetail) {
+				t.Fatalf("expected safe failure and no ready report, got report=%+v err=%v", report, err)
+			}
+			if !errors.Is(err, cause) {
+				t.Fatalf("expected internal cause to remain available, got %v", err)
+			}
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("expected error category %v, got %v", tc.want, err)
+			}
+		})
+	}
+}
+
 func TestValidateReadiness_CorruptGPX(t *testing.T) {
 	ctx := context.Background()
 	snap := validSnapshot()
@@ -123,6 +175,34 @@ func TestValidateReadiness_CorruptGPX(t *testing.T) {
 	})
 	if !errors.Is(err, readiness.ErrCorruptData) {
 		t.Fatalf("expected ErrCorruptData, got: %v", err)
+	}
+}
+
+func TestValidateReadiness_TrackAndGPXPointCountsMustAgree(t *testing.T) {
+	snap := validSnapshotWithGPX()
+	snap.Track = snap.Track[:3]
+	uc := readiness.NewUseCase(&fakeReader{snapshot: snap}, &fakeEvaluator{})
+
+	_, err := uc.ValidateReadiness(context.Background(), readiness.Input{
+		RouteID: snap.RouteID, RevisionNumber: snap.RevisionNumber,
+		EvaluatedAt: time.Date(2026, 9, 27, 12, 0, 0, 0, time.UTC),
+	})
+	if !errors.Is(err, readiness.ErrCorruptData) {
+		t.Fatalf("expected ErrCorruptData for mismatched processed geometry, got: %v", err)
+	}
+}
+
+func TestValidateReadiness_ProcessedTrackMustMatchOriginalGPX(t *testing.T) {
+	snap := validSnapshotWithGPX()
+	snap.Track[1].Longitude += 0.01
+	uc := readiness.NewUseCase(&fakeReader{snapshot: snap}, &fakeEvaluator{})
+
+	_, err := uc.ValidateReadiness(context.Background(), readiness.Input{
+		RouteID: snap.RouteID, RevisionNumber: snap.RevisionNumber,
+		EvaluatedAt: time.Date(2026, 9, 27, 12, 0, 0, 0, time.UTC),
+	})
+	if !errors.Is(err, readiness.ErrCorruptData) {
+		t.Fatalf("expected ErrCorruptData for mismatched processed geometry, got: %v", err)
 	}
 }
 
@@ -258,6 +338,24 @@ func TestValidateReadiness_MultipleBlockersCombined(t *testing.T) {
 	}
 	if len(report.Blockers) != 3 {
 		t.Fatalf("expected 3 blockers, got %d: %+v", len(report.Blockers), report.Blockers)
+	}
+}
+
+func TestValidateReadiness_InvalidPointIndicesStillReportEditorialBlockers(t *testing.T) {
+	snap := validSnapshotWithGPX()
+	snap.NameGL = nil
+	snap.Points[2].GPXIndex = 99
+	uc := readiness.NewUseCase(&fakeReader{snapshot: snap}, indexCheckingEvaluator{})
+
+	report, err := uc.ValidateReadiness(context.Background(), readiness.Input{
+		RouteID: snap.RouteID, RevisionNumber: snap.RevisionNumber,
+		EvaluatedAt: time.Date(2026, 9, 27, 12, 0, 0, 0, time.UTC),
+	})
+	if err != nil {
+		t.Fatalf("expected actionable report, got error: %v", err)
+	}
+	if report.Ready || !hasFieldBlocker(report.Blockers, "points_order") || !hasFieldBlocker(report.Blockers, "name_gl") {
+		t.Fatalf("expected point and name blockers in non-ready report, got: %+v", report)
 	}
 }
 

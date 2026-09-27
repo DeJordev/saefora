@@ -19,7 +19,7 @@ import (
 // GetRevisionSnapshot reads an atomic, read-only snapshot of a route revision
 // and its selected evaluation points for readiness assessment.
 func (s *Store) GetRevisionSnapshot(ctx context.Context, routeID uuid.UUID, revisionNumber int) (readiness.RevisionSnapshot, error) {
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
 		return readiness.RevisionSnapshot{}, fmt.Errorf("begin snapshot transaction: %w", err)
 	}
@@ -39,7 +39,7 @@ func (s *Store) GetRevisionSnapshot(ctx context.Context, routeID uuid.UUID, revi
 
 	coords, err := WKBToCoordinates(row.TrackWkb)
 	if err != nil {
-		return readiness.RevisionSnapshot{}, fmt.Errorf("decode track geometry: %w", err)
+		return readiness.RevisionSnapshot{}, fmt.Errorf("%w: decode track geometry: %w", readiness.ErrCorruptData, err)
 	}
 
 	ptRows, err := qtx.ListRouteRevisionPoints(ctx, row.ID)
@@ -60,11 +60,8 @@ func mapReadinessStoredPoints(ptRows []generated.RouteRevisionPoint) []readiness
 	points := make([]readiness.StoredPoint, len(ptRows))
 	for i, pt := range ptRows {
 		points[i] = readiness.StoredPoint{
-			Ordinal:                 int(pt.Ordinal),
-			GPXIndex:                int(pt.GpxIndex),
-			GPXElevationMeters:      pointerFromFloat8(pt.GpxElevationM),
-			EditorialAltitudeMeters: pointerFromFloat8(pt.EditorialAltitudeM),
-			EditorialAltitudeSource: pointerFromText(pt.EditorialAltitudeSource),
+			Ordinal:  int(pt.Ordinal),
+			GPXIndex: int(pt.GpxIndex),
 		}
 	}
 	return points

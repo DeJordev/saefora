@@ -19,6 +19,10 @@ var (
 	ErrNotFound = errors.New("route revision not found")
 	// ErrCorruptData indicates that private revision data cannot be decoded or verified.
 	ErrCorruptData = errors.New("corrupt route revision data")
+	// ErrSnapshotUnavailable indicates that private revision storage could not be read.
+	ErrSnapshotUnavailable = errors.New("route revision storage is unavailable")
+	// ErrGeographyUnavailable indicates that geographic assessment could not complete.
+	ErrGeographyUnavailable = errors.New("geographic assessment is unavailable")
 )
 
 // Blocker describes one specific condition preventing human approval.
@@ -52,11 +56,8 @@ type Input struct {
 
 // StoredPoint represents one stored evaluation point for snapshot reading.
 type StoredPoint struct {
-	Ordinal                 int
-	GPXIndex                int
-	GPXElevationMeters      *float64
-	EditorialAltitudeMeters *float64
-	EditorialAltitudeSource *string
+	Ordinal  int
+	GPXIndex int
 }
 
 // RevisionSnapshot is the internal private snapshot of a route revision.
