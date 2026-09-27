@@ -65,6 +65,9 @@ func validateResolutionInput(in ResolutionInput) error {
 }
 
 func validateExistingRouteDecision(in ResolutionInput) error {
+	if in.Reason != nil {
+		return ErrInvalidInput
+	}
 	if in.TargetRouteID == nil || *in.TargetRouteID == uuid.Nil {
 		return ErrInvalidInput
 	}
@@ -81,6 +84,9 @@ func validateExistingRouteDecision(in ResolutionInput) error {
 }
 
 func validateDistinctIdentityDecision(in ResolutionInput) error {
+	if in.TargetRouteID != nil {
+		return ErrInvalidInput
+	}
 	if in.Reason == nil || strings.TrimSpace(*in.Reason) == "" {
 		return ErrInvalidInput
 	}

@@ -76,7 +76,7 @@ type storedDuplicateResolution struct {
 }
 
 func (d storedDuplicateResolution) matches(input duplicates.ResolutionInput) bool {
-	if d.kind != string(input.DecisionKind) || d.actor != input.Actor || !d.decidedAt.Equal(input.DecidedAt) {
+	if d.kind != string(input.DecisionKind) || d.actor != input.Actor || !d.decidedAt.Equal(input.DecidedAt.Truncate(time.Microsecond)) {
 		return false
 	}
 	if !sameUUIDSet(d.candidateRouteIDs, input.CandidateRouteIDs) || !sameInt64Set(d.candidateRevisionIDs, input.CandidateRevisionIDs) {

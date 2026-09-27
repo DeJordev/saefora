@@ -43,7 +43,7 @@ func TestRouteCatalogDuplicates_ResolveExistingRoute(t *testing.T) {
 		t.Fatalf("edit source draft: %v", err)
 	}
 
-	decidedAt := time.Date(2026, 9, 27, 12, 0, 0, 0, time.UTC)
+	decidedAt := time.Date(2026, 9, 27, 12, 0, 0, 123456789, time.UTC)
 	input := duplicates.ResolutionInput{
 		SourceRouteID:        srcID,
 		SourceRevisionNumber: 1,

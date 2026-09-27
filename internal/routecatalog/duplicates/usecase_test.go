@@ -216,10 +216,26 @@ func TestResolve_InputValidation(t *testing.T) {
 			wantErr: duplicates.ErrInvalidInput,
 		},
 		{
+			name: "existing route with distinct reason",
+			mutate: func(in *duplicates.ResolutionInput) {
+				in.DecisionKind = duplicates.DecisionKindExistingRoute
+				in.TargetRouteID = &candID
+			},
+			wantErr: duplicates.ErrInvalidInput,
+		},
+		{
+			name: "distinct identity with target route",
+			mutate: func(in *duplicates.ResolutionInput) {
+				in.TargetRouteID = &candID
+			},
+			wantErr: duplicates.ErrInvalidInput,
+		},
+		{
 			name: "existing route with target not in candidates",
 			mutate: func(in *duplicates.ResolutionInput) {
 				otherID := uuid.New()
 				in.DecisionKind = duplicates.DecisionKindExistingRoute
+				in.Reason = nil
 				in.TargetRouteID = &otherID
 			},
 			wantErr: duplicates.ErrInvalidTargetRoute,
@@ -228,6 +244,7 @@ func TestResolve_InputValidation(t *testing.T) {
 			name: "existing route with target equal to source",
 			mutate: func(in *duplicates.ResolutionInput) {
 				in.DecisionKind = duplicates.DecisionKindExistingRoute
+				in.Reason = nil
 				in.TargetRouteID = &srcID
 			},
 			wantErr: duplicates.ErrInvalidTargetRoute,
