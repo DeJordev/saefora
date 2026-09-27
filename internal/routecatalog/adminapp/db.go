@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/DeJordev/saefora/internal/routecatalog/drafts"
+	"github.com/DeJordev/saefora/internal/routecatalog/duplicates"
 	"github.com/DeJordev/saefora/internal/routecatalog/postgres"
 	"github.com/DeJordev/saefora/internal/routecatalog/readiness"
 )
@@ -40,9 +41,10 @@ func connectDatabase(ctx context.Context) (services, func(), error) {
 
 	store := postgres.NewStore(pool)
 	return services{
-		drafts:    drafts.NewUseCase(store),
-		readiness: readiness.NewUseCase(store, store),
-		now:       time.Now,
+		drafts:     drafts.NewUseCase(store),
+		readiness:  readiness.NewUseCase(store, store),
+		duplicates: duplicates.NewUseCase(store, store),
+		now:        time.Now,
 	}, pool.Close, nil
 }
 

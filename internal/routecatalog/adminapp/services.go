@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/DeJordev/saefora/internal/routecatalog/drafts"
+	"github.com/DeJordev/saefora/internal/routecatalog/duplicates"
 	"github.com/DeJordev/saefora/internal/routecatalog/readiness"
 )
 
@@ -14,9 +15,10 @@ import (
 // Every service shares the single database resource that the command's
 // connectFunc opened, and now supplies decision and evaluation instants.
 type services struct {
-	drafts    draftService
-	readiness readinessService
-	now       func() time.Time
+	drafts     draftService
+	readiness  readinessService
+	duplicates duplicateService
+	now        func() time.Time
 }
 
 // connectFunc opens the command's database resource and returns the services
@@ -31,4 +33,9 @@ type draftService interface {
 
 type readinessService interface {
 	ValidateReadiness(ctx context.Context, input readiness.Input) (readiness.Report, error)
+}
+
+type duplicateService interface {
+	Detect(ctx context.Context, routeID uuid.UUID, revisionNumber int) (duplicates.DetectionReport, error)
+	Resolve(ctx context.Context, input duplicates.ResolutionInput) (duplicates.ResolutionResult, error)
 }

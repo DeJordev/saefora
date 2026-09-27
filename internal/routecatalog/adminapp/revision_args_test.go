@@ -23,6 +23,8 @@ func revisionCommands(t *testing.T) []revisionCommand {
 	return []revisionCommand{
 		{name: "readiness"},
 		{name: "edit", extra: []string{"--file", writeJSONFile(t, `{"name_gl":"x"}`)}},
+		{name: "duplicates"},
+		{name: "resolve-duplicate", extra: []string{"--actor", "editora", "--decision", writeJSONFile(t, existingRouteDecision())}},
 	}
 }
 
@@ -100,5 +102,46 @@ func TestRevisionCommands_ConnectionFailureIsOperational(t *testing.T) {
 		if status != 1 || stderr.String() != "error: could not connect to database\n" || stdout.Len() != 0 {
 			t.Fatalf("%s: status=%d stdout=%q stderr=%q", cmd.name, status, stdout.String(), stderr.String())
 		}
+	}
+}
+
+// decisionCommands are the revision commands that record an audited decision.
+func decisionCommands(t *testing.T) []revisionCommand {
+	t.Helper()
+	return []revisionCommand{
+		{name: "resolve-duplicate", extra: []string{"--decision", writeJSONFile(t, existingRouteDecision())}},
+	}
+}
+
+func TestDecisionCommands_RequireANonblankActor(t *testing.T) {
+	validID := uuid.New().String()
+	for _, cmd := range decisionCommands(t) {
+		for _, tc := range []struct {
+			name  string
+			actor []string
+			want  string
+		}{
+			{"missing", nil, "--actor is required"},
+			{"empty", []string{"--actor", ""}, "--actor is required"},
+			{"blank", []string{"--actor", " \t\n"}, "--actor must not be blank"},
+		} {
+			t.Run(cmd.name+"/"+tc.name, func(t *testing.T) {
+				var stdout, stderr bytes.Buffer
+				status := run(context.Background(), cmd.args(validID, "1", tc.actor...), &stdout, &stderr, refuseConnect(t))
+				if status != 2 || stdout.Len() != 0 {
+					t.Fatalf("status=%d stdout=%q stderr=%q", status, stdout.String(), stderr.String())
+				}
+				assertContainsSubstrings(t, stderr.String(), []string{"error: " + tc.want + "\n", "Usage: admin route " + cmd.name + " "})
+			})
+		}
+	}
+}
+
+func TestResolveDuplicate_RequiresADecisionFile(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	args := []string{"resolve-duplicate", "--route-id", uuid.New().String(), "--revision", "1", "--actor", "editora"}
+	status := run(context.Background(), args, &stdout, &stderr, refuseConnect(t))
+	if status != 2 || !strings.Contains(stderr.String(), "error: --decision is required\n") {
+		t.Fatalf("status=%d stdout=%q stderr=%q", status, stdout.String(), stderr.String())
 	}
 }

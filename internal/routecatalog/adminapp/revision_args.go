@@ -7,11 +7,16 @@ import (
 	"io"
 	"math"
 	"strconv"
+	"strings"
 
 	"github.com/google/uuid"
 )
 
-var errMissingRevisionFlags = errors.New("--route-id and --revision are required")
+var (
+	errMissingRevisionFlags = errors.New("--route-id and --revision are required")
+	errMissingActor         = errors.New("--actor is required")
+	errBlankActor           = errors.New("--actor must not be blank")
+)
 
 // revisionTarget identifies the exact route revision a command acts on.
 type revisionTarget struct {
@@ -25,6 +30,9 @@ type revisionFlagSet struct {
 	set      *flag.FlagSet
 	routeID  string
 	revision string
+
+	requiresActor bool
+	actor         string
 }
 
 func newRevisionFlagSet(command string) *revisionFlagSet {
@@ -32,6 +40,15 @@ func newRevisionFlagSet(command string) *revisionFlagSet {
 	fs.set.SetOutput(io.Discard)
 	fs.set.StringVar(&fs.routeID, "route-id", "", "route UUID")
 	fs.set.StringVar(&fs.revision, "revision", "", "revision number")
+	return fs
+}
+
+// newDecisionFlagSet is a revision flag set that also requires the nonblank
+// --actor recorded with an audited decision.
+func newDecisionFlagSet(command string) *revisionFlagSet {
+	fs := newRevisionFlagSet(command)
+	fs.requiresActor = true
+	fs.set.StringVar(&fs.actor, "actor", "", "editor recorded with the decision")
 	return fs
 }
 
@@ -55,7 +72,23 @@ func (fs *revisionFlagSet) parse(args []string) (revisionTarget, error) {
 	if err != nil || number <= 0 || number > math.MaxInt32 {
 		return revisionTarget{}, errInvalidInspectRevNum
 	}
+	if err := fs.checkActor(); err != nil {
+		return revisionTarget{}, err
+	}
 	return revisionTarget{routeID: routeID, revision: int(number)}, nil
+}
+
+func (fs *revisionFlagSet) checkActor() error {
+	switch {
+	case !fs.requiresActor:
+		return nil
+	case fs.actor == "":
+		return errMissingActor
+	case strings.TrimSpace(fs.actor) == "":
+		return errBlankActor
+	default:
+		return nil
+	}
 }
 
 // reportArgError prints requested help to stdout with status 0, or the error

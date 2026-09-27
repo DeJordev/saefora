@@ -29,6 +29,10 @@ func run(
 		return runInspect(ctx, args[1:], stdout, stderr, connect)
 	case "edit":
 		return runEdit(ctx, args[1:], stdout, stderr, connect)
+	case "duplicates":
+		return runDuplicates(ctx, args[1:], stdout, stderr, connect)
+	case "resolve-duplicate":
+		return runResolveDuplicate(ctx, args[1:], stdout, stderr, connect)
 	case "readiness":
 		return runReadiness(ctx, args[1:], stdout, stderr, connect)
 	default:
