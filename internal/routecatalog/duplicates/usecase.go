@@ -51,7 +51,7 @@ func validateResolutionInput(in ResolutionInput) error {
 	if in.SourceRouteID == uuid.Nil || in.SourceRevisionNumber <= 0 || in.SourceRevisionNumber > math.MaxInt32 {
 		return ErrInvalidInput
 	}
-	if strings.TrimSpace(in.Actor) == "" || in.DecidedAt.IsZero() || len(in.CandidateRouteIDs) == 0 {
+	if strings.TrimSpace(in.Actor) == "" || in.DecidedAt.IsZero() || len(in.CandidateRouteIDs) == 0 || len(in.CandidateRevisionIDs) == 0 {
 		return ErrInvalidInput
 	}
 	switch in.DecisionKind {

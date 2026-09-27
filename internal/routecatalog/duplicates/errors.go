@@ -30,4 +30,7 @@ var (
 
 	// ErrStorageFailure indicates an underlying persistence failure.
 	ErrStorageFailure = errors.New("duplicate detection storage failure")
+
+	// ErrSearchIncomplete indicates that too many nearby revisions need geometric comparison.
+	ErrSearchIncomplete = errors.New("duplicate search incomplete")
 )

@@ -18,6 +18,17 @@ const checkSubjectExistsQuery = `
 SELECT 1 FROM route_revisions WHERE route_id = $1 AND revision_number = $2;
 `
 
+const nearbyRevisionIDsQuery = `
+WITH subject AS (
+    SELECT route_id, track FROM route_revisions
+    WHERE route_id = $1 AND revision_number = $2
+)
+SELECT r.id FROM route_revisions r CROSS JOIN subject s
+WHERE r.route_id != s.route_id
+  AND r.track && ST_Expand(s.track, 0.005)
+LIMIT $3;
+`
+
 const findDuplicateCandidatesQuery = `
 WITH subject AS (
     SELECT
@@ -42,7 +53,7 @@ candidate_revisions AS (
         r.route_id,
         r.revision_number,
         ro.current_public_revision_id,
-        COALESCE(r.name_gl, '') AS title,
+        COALESCE(public_rev.name_gl, '') AS title,
         (
             ST_OrderingEquals(r.track, s.track) OR
             ST_OrderingEquals(r.track, ST_Reverse(s.track))
@@ -62,8 +73,10 @@ candidate_revisions AS (
         s.is_loop AS subj_is_loop
     FROM route_revisions r
     JOIN routes ro ON r.route_id = ro.id
+    LEFT JOIN route_revisions public_rev ON public_rev.id = ro.current_public_revision_id
     CROSS JOIN subject s
     WHERE r.route_id != s.route_id
+      AND r.id = ANY($4::bigint[])
       AND r.track && ST_Expand(s.track, 0.005)
       AND ST_DWithin(ST_Transform(r.track, 25829), s.track_m, 100.0)
 ),
@@ -124,17 +137,36 @@ LIMIT $3;
 
 // FindCandidates searches for duplicate route track candidates in PostgreSQL.
 func (s *Store) FindCandidates(ctx context.Context, routeID uuid.UUID, revNum int) ([]duplicates.Candidate, error) {
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return nil, fmt.Errorf("%w: begin candidate search: %w", duplicates.ErrStorageFailure, err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	return findCandidatesInTx(ctx, tx, routeID, revNum)
+}
+
+func findCandidatesInTx(ctx context.Context, tx pgx.Tx, routeID uuid.UUID, revNum int) ([]duplicates.Candidate, error) {
 	routeUUID := pgtype.UUID{Bytes: routeID, Valid: true}
 	var exists int
-	err := s.pool.QueryRow(ctx, checkSubjectExistsQuery, routeUUID, int32(revNum)).Scan(&exists)
+	err := tx.QueryRow(ctx, checkSubjectExistsQuery, routeUUID, int32(revNum)).Scan(&exists)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, duplicates.ErrNotFound
 		}
 		return nil, fmt.Errorf("%w: check subject revision: %w", duplicates.ErrStorageFailure, err)
 	}
+	nearbyIDs, err := findNearbyRevisionIDs(ctx, tx, routeUUID, revNum)
+	if err != nil {
+		return nil, err
+	}
+	if len(nearbyIDs) > maxCandidateLimit {
+		return nil, duplicates.ErrSearchIncomplete
+	}
+	if len(nearbyIDs) == 0 {
+		return nil, nil
+	}
 
-	rows, err := s.pool.Query(ctx, findDuplicateCandidatesQuery, routeUUID, int32(revNum), maxCandidateLimit+1)
+	rows, err := tx.Query(ctx, findDuplicateCandidatesQuery, routeUUID, int32(revNum), maxCandidateLimit+1, nearbyIDs)
 	if err != nil {
 		return nil, fmt.Errorf("%w: query duplicate candidates: %w", duplicates.ErrStorageFailure, err)
 	}
@@ -148,6 +180,26 @@ func (s *Store) FindCandidates(ctx context.Context, routeID uuid.UUID, revNum in
 		return nil, fmt.Errorf("%w: candidate search exceeded limit of %d", duplicates.ErrStorageFailure, maxCandidateLimit)
 	}
 	return candidates, nil
+}
+
+func findNearbyRevisionIDs(ctx context.Context, tx pgx.Tx, routeUUID pgtype.UUID, revNum int) ([]int64, error) {
+	rows, err := tx.Query(ctx, nearbyRevisionIDsQuery, routeUUID, int32(revNum), maxCandidateLimit+1)
+	if err != nil {
+		return nil, fmt.Errorf("%w: prefilter nearby revisions: %w", duplicates.ErrStorageFailure, err)
+	}
+	defer rows.Close()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("%w: scan nearby revision: %w", duplicates.ErrStorageFailure, err)
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("%w: iterate nearby revisions: %w", duplicates.ErrStorageFailure, err)
+	}
+	return ids, nil
 }
 
 func scanDuplicateCandidates(rows pgx.Rows) ([]duplicates.Candidate, error) {

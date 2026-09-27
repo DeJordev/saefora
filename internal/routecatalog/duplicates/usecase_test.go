@@ -126,6 +126,7 @@ func TestResolve_InputValidation(t *testing.T) {
 			Actor:                "editor@example.com",
 			DecidedAt:            now,
 			CandidateRouteIDs:    []uuid.UUID{candID},
+			CandidateRevisionIDs: []int64{10},
 			Reason:               &reason,
 		}
 	}
@@ -174,6 +175,13 @@ func TestResolve_InputValidation(t *testing.T) {
 			name: "empty candidate route ids",
 			mutate: func(in *duplicates.ResolutionInput) {
 				in.CandidateRouteIDs = nil
+			},
+			wantErr: duplicates.ErrInvalidInput,
+		},
+		{
+			name: "empty candidate revision ids",
+			mutate: func(in *duplicates.ResolutionInput) {
+				in.CandidateRevisionIDs = nil
 			},
 			wantErr: duplicates.ErrInvalidInput,
 		},
@@ -267,6 +275,7 @@ func TestResolve_Success(t *testing.T) {
 		Actor:                "editor@example.com",
 		DecidedAt:            now,
 		CandidateRouteIDs:    []uuid.UUID{targetID},
+		CandidateRevisionIDs: []int64{10},
 		TargetRouteID:        &targetID,
 	}
 

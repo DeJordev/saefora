@@ -221,6 +221,19 @@ func TestRouteCatalogDuplicates_SearchScopeAndGrouping(t *testing.T) {
 		t.Fatalf("find candidates: %v", err)
 	}
 	assertCandidateGroupProperties(t, candidates, candID)
+	_, err = pool.Exec(ctx, `UPDATE routes SET current_public_revision_id =
+		(SELECT id FROM route_revisions WHERE route_id = $1 AND revision_number = 2)
+		WHERE id = $1`, candID)
+	if err != nil {
+		t.Fatalf("publish candidate fixture: %v", err)
+	}
+	publicCandidates, err := store.FindCandidates(ctx, subjID, 1)
+	if err != nil {
+		t.Fatalf("find public candidate: %v", err)
+	}
+	if len(publicCandidates) != 1 || publicCandidates[0].RouteTitle == nil || *publicCandidates[0].RouteTitle != "Ruta das Fervenzas" {
+		t.Fatalf("expected published title only, got %+v", publicCandidates)
+	}
 
 	unknownID := uuid.New()
 	_, err = store.FindCandidates(ctx, unknownID, 1)
@@ -272,7 +285,7 @@ func assertCandidateGroupProperties(t *testing.T, candidates []duplicates.Candid
 	if len(cand.MatchedRevisionNumbers) != 2 {
 		t.Errorf("expected 2 matched revision numbers, got %v", cand.MatchedRevisionNumbers)
 	}
-	if cand.RouteTitle == nil || *cand.RouteTitle != "Ruta das Fervenzas" {
-		t.Errorf("expected title 'Ruta das Fervenzas', got %v", cand.RouteTitle)
+	if cand.RouteTitle != nil {
+		t.Errorf("private editorial title must not appear in candidate report, got %q", *cand.RouteTitle)
 	}
 }

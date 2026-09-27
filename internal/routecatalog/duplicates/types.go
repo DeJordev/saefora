@@ -53,6 +53,7 @@ type ResolutionInput struct {
 	Actor                string
 	DecidedAt            time.Time
 	CandidateRouteIDs    []uuid.UUID
+	CandidateRevisionIDs []int64
 	TargetRouteID        *uuid.UUID
 	Reason               *string
 }

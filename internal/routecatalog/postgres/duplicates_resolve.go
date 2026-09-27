@@ -21,7 +21,7 @@ type sourceRevisionRow struct {
 
 // ResolveDuplicate applies an editor's resolution to a duplicate track match atomically.
 func (s *Store) ResolveDuplicate(ctx context.Context, input duplicates.ResolutionInput) (duplicates.ResolutionResult, error) {
-	tx, err := s.pool.Begin(ctx)
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead})
 	if err != nil {
 		return duplicates.ResolutionResult{}, fmt.Errorf("%w: begin transaction: %w", duplicates.ErrStorageFailure, err)
 	}
@@ -37,7 +37,7 @@ func (s *Store) ResolveDuplicate(ctx context.Context, input duplicates.Resolutio
 	if result, handled, err := s.handleExistingResolution(ctx, tx, input, src); handled || err != nil {
 		return result, err
 	}
-	candRevIDs, err := s.verifyCandidates(ctx, input.SourceRouteID, input.SourceRevisionNumber, input.CandidateRouteIDs)
+	candRevIDs, err := verifyCandidates(ctx, tx, input.SourceRouteID, input.SourceRevisionNumber, input.CandidateRouteIDs, input.CandidateRevisionIDs)
 	if err != nil {
 		return duplicates.ResolutionResult{}, err
 	}
@@ -84,23 +84,38 @@ func (s *Store) lockSourceRevision(ctx context.Context, tx pgx.Tx, routeID uuid.
 	return row, nil
 }
 
-func (s *Store) verifyCandidates(ctx context.Context, routeID uuid.UUID, revNum int, candidateRouteIDs []uuid.UUID) ([]int64, error) {
-	currentCandidates, err := s.FindCandidates(ctx, routeID, revNum)
+func verifyCandidates(ctx context.Context, tx pgx.Tx, routeID uuid.UUID, revNum int, candidateRouteIDs []uuid.UUID, candidateRevisionIDs []int64) ([]int64, error) {
+	currentCandidates, err := findCandidatesInTx(ctx, tx, routeID, revNum)
 	if err != nil {
 		return nil, err
 	}
+	return matchingCandidateRevisions(currentCandidates, candidateRouteIDs, candidateRevisionIDs)
+}
+
+func matchingCandidateRevisions(currentCandidates []duplicates.Candidate, candidateRouteIDs []uuid.UUID, candidateRevisionIDs []int64) ([]int64, error) {
 	candMap := make(map[uuid.UUID][]int64, len(currentCandidates))
 	for _, c := range currentCandidates {
 		candMap[c.RouteID] = c.MatchedRevisionIDs
 	}
+	if len(candidateRouteIDs) != len(candMap) {
+		return nil, duplicates.ErrStaleCandidates
+	}
 
 	var allRevIDs []int64
+	seen := make(map[uuid.UUID]struct{}, len(candidateRouteIDs))
 	for _, expectedID := range candidateRouteIDs {
+		if _, duplicate := seen[expectedID]; duplicate {
+			return nil, duplicates.ErrInvalidInput
+		}
+		seen[expectedID] = struct{}{}
 		revIDs, ok := candMap[expectedID]
 		if !ok {
 			return nil, duplicates.ErrStaleCandidates
 		}
 		allRevIDs = append(allRevIDs, revIDs...)
+	}
+	if !sameInt64Set(allRevIDs, candidateRevisionIDs) {
+		return nil, duplicates.ErrStaleCandidates
 	}
 	return allRevIDs, nil
 }

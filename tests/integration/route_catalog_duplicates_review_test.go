@@ -1,0 +1,126 @@
+//go:build integration
+
+package integration_test
+
+import (
+	"context"
+	"errors"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/DeJordev/saefora/internal/routecatalog/duplicates"
+	"github.com/DeJordev/saefora/internal/routecatalog/postgres"
+)
+
+func TestRouteCatalogDuplicates_RejectsIncompleteCandidateSet(t *testing.T) {
+	pool := routeCatalogPool(t)
+	track := "SRID=4326;LINESTRING(-8.545 42.880, -8.543 42.885, -8.540 42.890)"
+	firstID, firstRevID := insertDraftWithWKT(t, pool, track, "first", 1200)
+	t.Cleanup(func() { deleteRouteAndRevisions(t, pool, firstID) })
+	secondID, _ := insertDraftWithWKT(t, pool, track, "second", 1200)
+	t.Cleanup(func() { deleteRouteAndRevisions(t, pool, secondID) })
+	sourceID, _ := insertDraftWithWKT(t, pool, track, "source", 1200)
+	t.Cleanup(func() { deleteRouteAndRevisions(t, pool, sourceID) })
+	reason := "separate route"
+	input := duplicates.ResolutionInput{
+		SourceRouteID: sourceID, SourceRevisionNumber: 1,
+		DecisionKind: duplicates.DecisionKindDistinctIdentity,
+		Actor:        "editor", DecidedAt: time.Date(2026, 9, 27, 12, 0, 0, 0, time.UTC),
+		CandidateRouteIDs: []uuid.UUID{firstID}, CandidateRevisionIDs: []int64{firstRevID},
+		Reason: &reason,
+	}
+	store := postgres.NewStore(pool)
+	_, err := duplicates.NewUseCase(store, store).Resolve(context.Background(), input)
+	if !errors.Is(err, duplicates.ErrStaleCandidates) {
+		t.Fatalf("incomplete candidate set must be stale, got %v", err)
+	}
+}
+
+func TestRouteCatalogDuplicates_ResolutionWorksWithOneConnection(t *testing.T) {
+	config, err := pgxpool.ParseConfig(os.Getenv("DATABASE_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	config.MaxConns = 1
+	pool, err := pgxpool.NewWithConfig(context.Background(), config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	track := "SRID=4326;LINESTRING(-8.545 42.880, -8.543 42.885, -8.540 42.890)"
+	candidateID, candidateRevID := insertDraftWithWKT(t, pool, track, "candidate", 1200)
+	t.Cleanup(func() { deleteRouteAndRevisions(t, pool, candidateID) })
+	sourceID, _ := insertDraftWithWKT(t, pool, track, "source", 1200)
+	t.Cleanup(func() { deleteRouteAndRevisions(t, pool, sourceID) })
+	reason := "separate route"
+	input := duplicates.ResolutionInput{
+		SourceRouteID: sourceID, SourceRevisionNumber: 1,
+		DecisionKind: duplicates.DecisionKindDistinctIdentity,
+		Actor:        "editor", DecidedAt: time.Date(2026, 9, 27, 12, 0, 0, 0, time.UTC),
+		CandidateRouteIDs: []uuid.UUID{candidateID}, CandidateRevisionIDs: []int64{candidateRevID},
+		Reason: &reason,
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	store := postgres.NewStore(pool)
+	if _, err := duplicates.NewUseCase(store, store).Resolve(ctx, input); err != nil {
+		t.Fatalf("resolution with one connection: %v", err)
+	}
+}
+
+func TestRouteCatalogDuplicates_RejectsChangedCandidateRevisions(t *testing.T) {
+	pool := routeCatalogPool(t)
+	track := "SRID=4326;LINESTRING(-8.545 42.880, -8.543 42.885, -8.540 42.890)"
+	candidateID, firstRevID := insertDraftWithWKT(t, pool, track, "candidate", 1200)
+	t.Cleanup(func() { deleteRouteAndRevisions(t, pool, candidateID) })
+	sourceID, _ := insertDraftWithWKT(t, pool, track, "source", 1200)
+	t.Cleanup(func() { deleteRouteAndRevisions(t, pool, sourceID) })
+	_, err := pool.Exec(context.Background(), `
+		INSERT INTO route_revisions
+		(route_id, revision_number, source, raw_gpx, track, distance_m)
+		SELECT route_id, 2, source, raw_gpx, track, distance_m
+		FROM route_revisions WHERE id = $1`, firstRevID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reason := "separate route"
+	input := duplicates.ResolutionInput{
+		SourceRouteID: sourceID, SourceRevisionNumber: 1,
+		DecisionKind: duplicates.DecisionKindDistinctIdentity,
+		Actor:        "editor", DecidedAt: time.Date(2026, 9, 27, 12, 0, 0, 0, time.UTC),
+		CandidateRouteIDs: []uuid.UUID{candidateID}, CandidateRevisionIDs: []int64{firstRevID},
+		Reason: &reason,
+	}
+	store := postgres.NewStore(pool)
+	_, err = duplicates.NewUseCase(store, store).Resolve(context.Background(), input)
+	if !errors.Is(err, duplicates.ErrStaleCandidates) {
+		t.Fatalf("changed matching revisions must be stale, got %v", err)
+	}
+}
+
+func TestRouteCatalogDuplicates_ReportsBroadSearch(t *testing.T) {
+	pool := routeCatalogPool(t)
+	subjectTrack := "SRID=4326;LINESTRING(-8.545 42.880, -8.543 42.885, -8.540 42.890)"
+	nearbyTrack := "SRID=4326;LINESTRING(-8.545 42.883, -8.543 42.888, -8.540 42.893)"
+	nearbyID, nearbyRevID := insertDraftWithWKT(t, pool, nearbyTrack, "nearby", 1200)
+	t.Cleanup(func() { deleteRouteAndRevisions(t, pool, nearbyID) })
+	sourceID, _ := insertDraftWithWKT(t, pool, subjectTrack, "source", 1200)
+	t.Cleanup(func() { deleteRouteAndRevisions(t, pool, sourceID) })
+	_, err := pool.Exec(context.Background(), `
+		INSERT INTO route_revisions
+		(route_id, revision_number, source, raw_gpx, track, distance_m)
+		SELECT r.route_id, n, r.source, r.raw_gpx, r.track, r.distance_m
+		FROM route_revisions r CROSS JOIN generate_series(2, 101) AS n
+		WHERE r.id = $1`, nearbyRevID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = postgres.NewStore(pool).FindCandidates(context.Background(), sourceID, 1)
+	if !errors.Is(err, duplicates.ErrSearchIncomplete) {
+		t.Fatalf("broad search must report incomplete, got %v", err)
+	}
+}

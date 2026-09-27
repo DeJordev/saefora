@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -13,70 +14,120 @@ import (
 )
 
 func (s *Store) handleExistingResolution(ctx context.Context, tx pgx.Tx, input duplicates.ResolutionInput, src sourceRevisionRow) (duplicates.ResolutionResult, bool, error) {
-	if src.resolvedIntoRevID.Valid {
-		return s.handleConsumedResolution(ctx, tx, input, src)
-	}
-	var (
-		decID  int64
-		kind   string
-		reason pgtype.Text
-	)
+	var decision storedDuplicateResolution
 	query := `
-		SELECT id, decision_kind, distinct_reason
+		SELECT id, decision_kind, actor, decided_at, candidate_route_ids,
+		       candidate_revision_ids, target_route_id, created_revision_id, distinct_reason
 		FROM route_duplicate_resolutions
 		WHERE source_route_id = $1 AND source_revision_id = $2
 		ORDER BY created_at DESC, id DESC LIMIT 1;`
-	err := tx.QueryRow(ctx, query, src.routeID, src.id).Scan(&decID, &kind, &reason)
+	err := tx.QueryRow(ctx, query, src.routeID, src.id).Scan(
+		&decision.id, &decision.kind, &decision.actor, &decision.decidedAt,
+		&decision.candidateRouteIDs, &decision.candidateRevisionIDs,
+		&decision.targetRouteID, &decision.createdRevisionID, &decision.reason,
+	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
+			if src.resolvedIntoRevID.Valid {
+				return duplicates.ResolutionResult{}, true, duplicates.ErrSourceAlreadyConsumed
+			}
 			return duplicates.ResolutionResult{}, false, nil
 		}
 		return duplicates.ResolutionResult{}, false, fmt.Errorf("%w: query existing resolution: %w", duplicates.ErrStorageFailure, err)
 	}
-	if input.DecisionKind == duplicates.DecisionKindDistinctIdentity && input.Reason != nil && reason.Valid && reason.String == *input.Reason {
+	if !decision.matches(input) {
+		return duplicates.ResolutionResult{}, true, duplicates.ErrConflict
+	}
+	if decision.kind == string(duplicates.DecisionKindDistinctIdentity) {
 		return duplicates.ResolutionResult{
-			DecisionID:           decID,
+			DecisionID:           decision.id,
 			DecisionKind:         duplicates.DecisionKindDistinctIdentity,
 			SourceRouteID:        input.SourceRouteID,
 			SourceRevisionNumber: input.SourceRevisionNumber,
 		}, true, nil
 	}
-	return duplicates.ResolutionResult{}, true, duplicates.ErrConflict
+	return replayExistingRouteResolution(ctx, tx, input, decision)
 }
 
-func (s *Store) handleConsumedResolution(ctx context.Context, tx pgx.Tx, input duplicates.ResolutionInput, src sourceRevisionRow) (duplicates.ResolutionResult, bool, error) {
-	var (
-		decID     int64
-		kind      string
-		targetID  pgtype.UUID
-		createdID int64
-	)
-	query := `
-		SELECT id, decision_kind, target_route_id, created_revision_id
-		FROM route_duplicate_resolutions
-		WHERE source_route_id = $1 AND source_revision_id = $2
-		ORDER BY created_at DESC, id DESC LIMIT 1;`
-	err := tx.QueryRow(ctx, query, src.routeID, src.id).Scan(&decID, &kind, &targetID, &createdID)
-	if err != nil {
-		return duplicates.ResolutionResult{}, true, duplicates.ErrSourceAlreadyConsumed
+func replayExistingRouteResolution(ctx context.Context, tx pgx.Tx, input duplicates.ResolutionInput, decision storedDuplicateResolution) (duplicates.ResolutionResult, bool, error) {
+	var newRevNum int32
+	if err := tx.QueryRow(ctx, `SELECT revision_number FROM route_revisions WHERE id = $1`, decision.createdRevisionID.Int64).Scan(&newRevNum); err != nil {
+		return duplicates.ResolutionResult{}, true, fmt.Errorf("%w: query created revision number: %w", duplicates.ErrStorageFailure, err)
 	}
-	if input.DecisionKind == duplicates.DecisionKindExistingRoute && input.TargetRouteID != nil && targetID.Bytes == *input.TargetRouteID {
-		var newRevNum int32
-		if err := tx.QueryRow(ctx, `SELECT revision_number FROM route_revisions WHERE id = $1`, createdID).Scan(&newRevNum); err != nil {
-			return duplicates.ResolutionResult{}, true, fmt.Errorf("%w: query created revision number: %w", duplicates.ErrStorageFailure, err)
+	revNumInt := int(newRevNum)
+	createdID := decision.createdRevisionID.Int64
+	return duplicates.ResolutionResult{
+		DecisionID: decision.id, DecisionKind: duplicates.DecisionKindExistingRoute,
+		SourceRouteID: input.SourceRouteID, SourceRevisionNumber: input.SourceRevisionNumber,
+		NewRouteID: input.TargetRouteID, NewRevisionNumber: &revNumInt, NewRevisionID: &createdID,
+	}, true, nil
+}
+
+type storedDuplicateResolution struct {
+	id                   int64
+	kind                 string
+	actor                string
+	decidedAt            time.Time
+	candidateRouteIDs    []pgtype.UUID
+	candidateRevisionIDs []int64
+	targetRouteID        pgtype.UUID
+	createdRevisionID    pgtype.Int8
+	reason               pgtype.Text
+}
+
+func (d storedDuplicateResolution) matches(input duplicates.ResolutionInput) bool {
+	if d.kind != string(input.DecisionKind) || d.actor != input.Actor || !d.decidedAt.Equal(input.DecidedAt) {
+		return false
+	}
+	if !sameUUIDSet(d.candidateRouteIDs, input.CandidateRouteIDs) || !sameInt64Set(d.candidateRevisionIDs, input.CandidateRevisionIDs) {
+		return false
+	}
+	if input.DecisionKind == duplicates.DecisionKindExistingRoute {
+		return d.matchesExistingRoute(input)
+	}
+	return d.matchesDistinctIdentity(input)
+}
+
+func (d storedDuplicateResolution) matchesExistingRoute(input duplicates.ResolutionInput) bool {
+	return input.TargetRouteID != nil && d.targetRouteID.Valid && d.targetRouteID.Bytes == *input.TargetRouteID && input.Reason == nil
+}
+
+func (d storedDuplicateResolution) matchesDistinctIdentity(input duplicates.ResolutionInput) bool {
+	return input.TargetRouteID == nil && input.Reason != nil && d.reason.Valid && d.reason.String == *input.Reason
+}
+
+func sameUUIDSet(stored []pgtype.UUID, supplied []uuid.UUID) bool {
+	if len(stored) != len(supplied) {
+		return false
+	}
+	remaining := make(map[uuid.UUID]struct{}, len(stored))
+	for _, id := range stored {
+		remaining[id.Bytes] = struct{}{}
+	}
+	for _, id := range supplied {
+		if _, ok := remaining[id]; !ok {
+			return false
 		}
-		revNumInt := int(newRevNum)
-		return duplicates.ResolutionResult{
-			DecisionID:           decID,
-			DecisionKind:         duplicates.DecisionKindExistingRoute,
-			SourceRouteID:        input.SourceRouteID,
-			SourceRevisionNumber: input.SourceRevisionNumber,
-			NewRouteID:           input.TargetRouteID,
-			NewRevisionNumber:    &revNumInt,
-			NewRevisionID:        &createdID,
-		}, true, nil
+		delete(remaining, id)
 	}
-	return duplicates.ResolutionResult{}, true, duplicates.ErrConflict
+	return len(remaining) == 0
+}
+
+func sameInt64Set(stored, supplied []int64) bool {
+	if len(stored) != len(supplied) {
+		return false
+	}
+	remaining := make(map[int64]struct{}, len(stored))
+	for _, id := range stored {
+		remaining[id] = struct{}{}
+	}
+	for _, id := range supplied {
+		if _, ok := remaining[id]; !ok {
+			return false
+		}
+		delete(remaining, id)
+	}
+	return len(remaining) == 0
 }
 
 func (s *Store) resolveExistingRoute(ctx context.Context, tx pgx.Tx, input duplicates.ResolutionInput, src sourceRevisionRow, candRevIDs []int64) (duplicates.ResolutionResult, error) {

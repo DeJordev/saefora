@@ -51,6 +51,7 @@ func TestRouteCatalogDuplicates_ResolveExistingRoute(t *testing.T) {
 		Actor:                "editor@example.com",
 		DecidedAt:            decidedAt,
 		CandidateRouteIDs:    []uuid.UUID{targetID},
+		CandidateRevisionIDs: []int64{targetRevID},
 		TargetRouteID:        &targetID,
 	}
 
@@ -73,6 +74,12 @@ func TestRouteCatalogDuplicates_ResolveExistingRoute(t *testing.T) {
 	}
 	if resRepeat.DecisionID != res.DecisionID || *resRepeat.NewRevisionID != *res.NewRevisionID {
 		t.Errorf("expected identical result on repeat, got %+v", resRepeat)
+	}
+	changedActor := input
+	changedActor.Actor = "another-editor@example.com"
+	_, err = uc.Resolve(ctx, changedActor)
+	if !errors.Is(err, duplicates.ErrConflict) {
+		t.Errorf("expected conflict when retry changes actor, got %v", err)
 	}
 
 	// Conflicting repeat returns ErrConflict.
@@ -149,7 +156,7 @@ func TestRouteCatalogDuplicates_ResolveDistinctIdentity(t *testing.T) {
 	ctx := context.Background()
 
 	wkt := "SRID=4326;LINESTRING(-8.545 42.880, -8.543 42.885, -8.540 42.890)"
-	candID, _ := insertDraftWithWKT(t, pool, wkt, "Candidate Route", 1200.0)
+	candID, candRevID := insertDraftWithWKT(t, pool, wkt, "Candidate Route", 1200.0)
 	t.Cleanup(func() { deleteRouteAndRevisions(t, pool, candID) })
 
 	srcID, srcRevID := insertDraftWithWKT(t, pool, wkt, "Source Route", 1200.0)
@@ -164,6 +171,7 @@ func TestRouteCatalogDuplicates_ResolveDistinctIdentity(t *testing.T) {
 		Actor:                "editor@example.com",
 		DecidedAt:            decidedAt,
 		CandidateRouteIDs:    []uuid.UUID{candID},
+		CandidateRevisionIDs: []int64{candRevID},
 		Reason:               &reason,
 	}
 
@@ -186,6 +194,12 @@ func TestRouteCatalogDuplicates_ResolveDistinctIdentity(t *testing.T) {
 	}
 	if resRepeat.DecisionID != res.DecisionID {
 		t.Errorf("expected same decision id on repeat, got %d", resRepeat.DecisionID)
+	}
+	changedTime := input
+	changedTime.DecidedAt = decidedAt.Add(time.Minute)
+	_, err = uc.Resolve(ctx, changedTime)
+	if !errors.Is(err, duplicates.ErrConflict) {
+		t.Errorf("expected conflict when retry changes decision time, got %v", err)
 	}
 
 	// Conflicting repeat with different reason fails with ErrConflict.
@@ -240,7 +254,7 @@ func TestRouteCatalogDuplicates_ResolveValidationAndConstraints(t *testing.T) {
 	ctx := context.Background()
 
 	wkt := "SRID=4326;LINESTRING(-8.545 42.880, -8.543 42.885, -8.540 42.890)"
-	candID, _ := insertDraftWithWKT(t, pool, wkt, "Candidate Route", 1200.0)
+	candID, candRevID := insertDraftWithWKT(t, pool, wkt, "Candidate Route", 1200.0)
 	t.Cleanup(func() { deleteRouteAndRevisions(t, pool, candID) })
 
 	srcID, srcRevID := insertDraftWithWKT(t, pool, wkt, "Source Route", 1200.0)
@@ -258,6 +272,7 @@ func TestRouteCatalogDuplicates_ResolveValidationAndConstraints(t *testing.T) {
 		Actor:                "editor@example.com",
 		DecidedAt:            now,
 		CandidateRouteIDs:    []uuid.UUID{unmatchedID},
+		CandidateRevisionIDs: []int64{candRevID},
 		Reason:               &reason,
 	}
 	_, err := uc.Resolve(ctx, staleInput)
@@ -274,6 +289,7 @@ func TestRouteCatalogDuplicates_ResolveValidationAndConstraints(t *testing.T) {
 		Actor:                "editor@example.com",
 		DecidedAt:            now,
 		CandidateRouteIDs:    []uuid.UUID{candID},
+		CandidateRevisionIDs: []int64{candRevID},
 		Reason:               &reason,
 	}
 	_, err = uc.Resolve(ctx, pubInput)
