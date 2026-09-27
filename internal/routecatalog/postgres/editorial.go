@@ -109,9 +109,8 @@ func mapRouteRevisionRowToDraft(
 	}
 }
 
-// GetDraftForUpdate retrieves the draft row and locks it for editorial updates.
-func (s *Store) GetDraftForUpdate(ctx context.Context, routeID uuid.UUID, revisionNumber int) (drafts.StoredRevisionForUpdate, error) {
-	row, err := s.queries.GetRouteRevisionForUpdate(ctx, generated.GetRouteRevisionForUpdateParams{
+func getDraftForUpdate(ctx context.Context, qtx *generated.Queries, routeID uuid.UUID, revisionNumber int) (drafts.StoredRevisionForUpdate, error) {
+	row, err := qtx.GetRouteRevisionForUpdate(ctx, generated.GetRouteRevisionForUpdateParams{
 		RouteID:        pgtype.UUID{Bytes: routeID, Valid: true},
 		RevisionNumber: int32(revisionNumber),
 	})
@@ -127,7 +126,7 @@ func (s *Store) GetDraftForUpdate(ctx context.Context, routeID uuid.UUID, revisi
 		return drafts.StoredRevisionForUpdate{}, fmt.Errorf("decode track geometry: %w", err)
 	}
 
-	ptRows, err := s.queries.ListRouteRevisionPoints(ctx, row.ID)
+	ptRows, err := qtx.ListRouteRevisionPoints(ctx, row.ID)
 	if err != nil {
 		return drafts.StoredRevisionForUpdate{}, fmt.Errorf("list route revision points: %w", err)
 	}
@@ -184,8 +183,8 @@ func mapStoredRevisionForUpdate(
 	}
 }
 
-// UpdateEditorial updates editorial fields and replaces evaluation points atomically.
-func (s *Store) UpdateEditorial(ctx context.Context, params drafts.UpdateEditorialParams) error {
+// EditDraft locks a route and revision while resolving and applying one edit.
+func (s *Store) EditDraft(ctx context.Context, routeID uuid.UUID, revisionNumber int, resolve func(drafts.StoredRevisionForUpdate) (drafts.UpdateEditorialParams, error)) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("begin editorial transaction: %w", err)
@@ -193,6 +192,14 @@ func (s *Store) UpdateEditorial(ctx context.Context, params drafts.UpdateEditori
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	qtx := s.queries.WithTx(tx)
+	stored, err := getDraftForUpdate(ctx, qtx, routeID, revisionNumber)
+	if err != nil {
+		return err
+	}
+	params, err := resolve(stored)
+	if err != nil {
+		return err
+	}
 
 	if err := s.updateEditorialRow(ctx, qtx, params); err != nil {
 		return err

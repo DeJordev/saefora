@@ -35,11 +35,7 @@ func (f *fakeDraftStore) GetDraft(ctx context.Context, routeID uuid.UUID, revisi
 	return drafts.Draft{}, errors.New("unimplemented")
 }
 
-func (f *fakeDraftStore) GetDraftForUpdate(ctx context.Context, _ uuid.UUID, _ int) (drafts.StoredRevisionForUpdate, error) {
-	return drafts.StoredRevisionForUpdate{}, errors.New("unimplemented")
-}
-
-func (f *fakeDraftStore) UpdateEditorial(ctx context.Context, _ drafts.UpdateEditorialParams) error {
+func (f *fakeDraftStore) EditDraft(ctx context.Context, _ uuid.UUID, _ int, _ func(drafts.StoredRevisionForUpdate) (drafts.UpdateEditorialParams, error)) error {
 	return errors.New("unimplemented")
 }
 

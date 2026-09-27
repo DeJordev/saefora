@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"strconv"
 	"testing"
 	"time"
 
@@ -365,6 +366,24 @@ func TestEdit_DurationAndAscentValidation(t *testing.T) {
 	}
 }
 
+func TestEdit_RejectsDurationOutsideStoredIntegerRange(t *testing.T) {
+	if strconv.IntSize < 64 {
+		t.Skip("out-of-range int values require a 64-bit platform")
+	}
+	routeID := uuid.New()
+	store := &fakeStore{storedRevision: drafts.StoredRevisionForUpdate{
+		RevisionID: 1, RouteID: routeID, RevisionNumber: 1, Source: "Source",
+	}}
+	for _, minutes := range []int64{int64(math.MaxInt32) + 1, int64(math.MaxUint32) + 60} {
+		_, err := drafts.NewUseCase(store).Edit(context.Background(), drafts.EditInput{
+			RouteID: routeID, RevisionNumber: 1, IntendedDurationMinutes: drafts.Set(int(minutes)),
+		})
+		if !errors.Is(err, drafts.ErrInvalidDuration) {
+			t.Errorf("duration %d should be rejected, got %v", minutes, err)
+		}
+	}
+}
+
 func TestEdit_RejectsPublicRevision(t *testing.T) {
 	ctx := context.Background()
 	routeID := uuid.New()
@@ -389,6 +408,45 @@ func TestEdit_RejectsPublicRevision(t *testing.T) {
 	})
 	if !errors.Is(err, drafts.ErrNotEditable) {
 		t.Fatalf("expected ErrNotEditable, got %v", err)
+	}
+}
+
+func TestEdit_PreservesFieldChangedByAnotherEditor(t *testing.T) {
+	routeID := uuid.New()
+	oldName := "Old name"
+	newName := "New name"
+	store := &fakeStore{storedRevision: drafts.StoredRevisionForUpdate{
+		RevisionID: 1, RouteID: routeID, RevisionNumber: 1,
+		Source: "Source", NameGL: &oldName,
+	}}
+	store.afterGetForUpdate = func() { store.storedRevision.NameGL = &newName }
+
+	_, err := drafts.NewUseCase(store).Edit(context.Background(), drafts.EditInput{
+		RouteID: routeID, RevisionNumber: 1, Author: drafts.Set("Author"),
+	})
+	if err != nil {
+		t.Fatalf("edit draft: %v", err)
+	}
+	if store.updateParams.NameGL == nil || *store.updateParams.NameGL != newName {
+		t.Errorf("concurrent name change overwritten: got %v, want %q", store.updateParams.NameGL, newName)
+	}
+}
+
+func TestEdit_RejectsRevisionPublishedBeforeEditLock(t *testing.T) {
+	routeID := uuid.New()
+	store := &fakeStore{storedRevision: drafts.StoredRevisionForUpdate{
+		RevisionID: 1, RouteID: routeID, RevisionNumber: 1, Source: "Source",
+	}}
+	store.afterGetForUpdate = func() {
+		published := int64(1)
+		store.storedRevision.CurrentPublicRevisionID = &published
+	}
+
+	_, err := drafts.NewUseCase(store).Edit(context.Background(), drafts.EditInput{
+		RouteID: routeID, RevisionNumber: 1, Source: ptr("Changed source"),
+	})
+	if !errors.Is(err, drafts.ErrNotEditable) {
+		t.Fatalf("published revision should reject edit, got %v", err)
 	}
 }
 

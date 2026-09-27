@@ -151,7 +151,7 @@ func resolveDuration(patch Patch[int], current *int) (*int, error) {
 	if patch.Value == nil {
 		return nil, nil
 	}
-	if *patch.Value <= 0 {
+	if *patch.Value <= 0 || *patch.Value > math.MaxInt32 {
 		return nil, ErrInvalidDuration
 	}
 	return patch.Value, nil

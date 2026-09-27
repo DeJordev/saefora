@@ -163,8 +163,7 @@ type UpdateEditorialParams struct {
 type Store interface {
 	CreateDraft(ctx context.Context, params CreateParams) (ImportResult, error)
 	GetDraft(ctx context.Context, routeID uuid.UUID, revisionNumber int) (Draft, error)
-	GetDraftForUpdate(ctx context.Context, routeID uuid.UUID, revisionNumber int) (StoredRevisionForUpdate, error)
-	UpdateEditorial(ctx context.Context, params UpdateEditorialParams) error
+	EditDraft(ctx context.Context, routeID uuid.UUID, revisionNumber int, resolve func(StoredRevisionForUpdate) (UpdateEditorialParams, error)) error
 }
 
 // UseCase coordinates importing and inspecting private route drafts.

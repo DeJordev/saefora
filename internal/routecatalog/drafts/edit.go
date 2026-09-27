@@ -12,21 +12,13 @@ func (uc *UseCase) Edit(ctx context.Context, input EditInput) (Draft, error) {
 		return Draft{}, ErrInvalidRevisionNumber
 	}
 
-	stored, err := uc.store.GetDraftForUpdate(ctx, input.RouteID, input.RevisionNumber)
+	err := uc.store.EditDraft(ctx, input.RouteID, input.RevisionNumber, func(stored StoredRevisionForUpdate) (UpdateEditorialParams, error) {
+		if stored.CurrentPublicRevisionID != nil && *stored.CurrentPublicRevisionID == stored.RevisionID {
+			return UpdateEditorialParams{}, ErrNotEditable
+		}
+		return buildUpdateParams(input, stored)
+	})
 	if err != nil {
-		return Draft{}, err
-	}
-
-	if stored.CurrentPublicRevisionID != nil && *stored.CurrentPublicRevisionID == stored.RevisionID {
-		return Draft{}, ErrNotEditable
-	}
-
-	params, err := buildUpdateParams(input, stored)
-	if err != nil {
-		return Draft{}, err
-	}
-
-	if err := uc.store.UpdateEditorial(ctx, params); err != nil {
 		return Draft{}, fmt.Errorf("update route editorial: %w", err)
 	}
 

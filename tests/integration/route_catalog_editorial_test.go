@@ -5,6 +5,7 @@ package integration_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -416,6 +417,29 @@ func TestRouteCatalogEditorial_PointsMixedElevation(t *testing.T) {
 	}
 }
 
+func TestRouteCatalogEditorial_NegativeGPXElevation(t *testing.T) {
+	pool := routeCatalogPool(t)
+	store := postgres.NewStore(pool)
+	uc := drafts.NewUseCase(store)
+	ctx := context.Background()
+
+	rawGPX := strings.Replace(gpxEditorial5Points, "<ele>100.0</ele>", "<ele>-5.0</ele>", 1)
+	imported, err := uc.Import(ctx, drafts.ImportInput{RawGPX: []byte(rawGPX), Source: "Coastal route"})
+	if err != nil {
+		t.Fatalf("import GPX with negative elevation: %v", err)
+	}
+	t.Cleanup(func() { deleteRouteAndRevisions(t, pool, imported.RouteID) })
+
+	points := []drafts.PointSelection{{GPXIndex: 0}}
+	edited, err := uc.Edit(ctx, drafts.EditInput{RouteID: imported.RouteID, RevisionNumber: 1, Points: &points})
+	if err != nil {
+		t.Fatalf("select point with negative GPX elevation: %v", err)
+	}
+	if len(edited.Points) != 1 || edited.Points[0].AltitudeMeters == nil || *edited.Points[0].AltitudeMeters != -5 || edited.Points[0].AltitudeProvenance != drafts.ProvenanceGPX {
+		t.Errorf("GPX elevation changed: %+v", edited.Points)
+	}
+}
+
 func TestRouteCatalogEditorial_RejectionsPreserveStoredState(t *testing.T) {
 	pool := routeCatalogPool(t)
 	store := postgres.NewStore(pool)
@@ -589,17 +613,19 @@ func TestRouteCatalogEditorial_IsolationAndRollback(t *testing.T) {
 		t.Fatalf("set baseline name: %v", err)
 	}
 
-	err = store.UpdateEditorial(ctx, drafts.UpdateEditorialParams{
-		RevisionID:    imported.RevisionID,
-		Source:        "Ruta 1",
-		NameGL:        ptr("Nome Que Debería Reverter"),
-		ReplacePoints: true,
-		Points: []drafts.StoredPoint{
-			{
-				Ordinal:  10,
-				GPXIndex: 0,
+	err = store.EditDraft(ctx, imported.RouteID, 1, func(stored drafts.StoredRevisionForUpdate) (drafts.UpdateEditorialParams, error) {
+		return drafts.UpdateEditorialParams{
+			RevisionID:    stored.RevisionID,
+			Source:        "Ruta 1",
+			NameGL:        ptr("Nome Que Debería Reverter"),
+			ReplacePoints: true,
+			Points: []drafts.StoredPoint{
+				{
+					Ordinal:  10,
+					GPXIndex: 0,
+				},
 			},
-		},
+		}, nil
 	})
 	if err == nil {
 		t.Fatalf("expected constraint violation error, got nil")

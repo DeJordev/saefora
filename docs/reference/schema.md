@@ -288,7 +288,9 @@ sucesivas da ruta co seu GPX orixinal en formato binario privado, a descrición
 da fonte, o trazado derivado en WGS 84 (`LineString`), a distancia, o ascenso
 calculado, os campos editoriais e de dereitos e a duración prevista.
 `route_revision_points` conserva os puntos de avaliación elixidos da traza
-(de 0 a 5) en orde contigua xunto á súa altitude e procedencia. Unha
+(de 0 a 5) en orde contigua xunto á súa altitude e procedencia. A elevación
+orixinal do GPX pode ser negativa; a substitución editorial esixe unha altitude
+non negativa e unha fonte documentada. Unha
 restrición de integridade asegura que calquera revisión pública referenciada
 pertenza á mesma ruta.
 

@@ -260,7 +260,7 @@ SELECT
 FROM route_revisions r
 JOIN routes ro ON r.route_id = ro.id
 WHERE r.route_id = $1 AND r.revision_number = $2
-FOR UPDATE OF r
+FOR UPDATE OF ro, r
 `
 
 type GetRouteRevisionForUpdateParams struct {

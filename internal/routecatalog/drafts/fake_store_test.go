@@ -17,8 +17,9 @@ type fakeStore struct {
 	getErr   error
 	getCalls int
 
-	storedRevision drafts.StoredRevisionForUpdate
-	getUpdateErr   error
+	storedRevision    drafts.StoredRevisionForUpdate
+	getUpdateErr      error
+	afterGetForUpdate func()
 
 	updateParams drafts.UpdateEditorialParams
 	updateErr    error
@@ -46,18 +47,18 @@ func (f *fakeStore) GetDraft(ctx context.Context, _ uuid.UUID, _ int) (drafts.Dr
 	return f.getDraft, nil
 }
 
-func (f *fakeStore) GetDraftForUpdate(ctx context.Context, _ uuid.UUID, _ int) (drafts.StoredRevisionForUpdate, error) {
+func (f *fakeStore) EditDraft(ctx context.Context, _ uuid.UUID, _ int, resolve func(drafts.StoredRevisionForUpdate) (drafts.UpdateEditorialParams, error)) error {
 	if err := ctx.Err(); err != nil {
-		return drafts.StoredRevisionForUpdate{}, err
+		return err
 	}
 	if f.getUpdateErr != nil {
-		return drafts.StoredRevisionForUpdate{}, f.getUpdateErr
+		return f.getUpdateErr
 	}
-	return f.storedRevision, nil
-}
-
-func (f *fakeStore) UpdateEditorial(ctx context.Context, params drafts.UpdateEditorialParams) error {
-	if err := ctx.Err(); err != nil {
+	if f.afterGetForUpdate != nil {
+		f.afterGetForUpdate()
+	}
+	params, err := resolve(f.storedRevision)
+	if err != nil {
 		return err
 	}
 	f.updateParams = params
