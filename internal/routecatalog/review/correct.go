@@ -2,7 +2,6 @@ package review
 
 import (
 	"context"
-	"math"
 
 	"github.com/google/uuid"
 
@@ -27,7 +26,7 @@ type Correction struct {
 // the draft records its source and must pass validation again. Each call
 // prepares a separate draft.
 func (uc *UseCase) Correct(ctx context.Context, in CorrectInput) (Correction, error) {
-	if in.RouteID == uuid.Nil || in.RevisionNumber <= 0 || in.RevisionNumber > math.MaxInt32 {
+	if !validRevision(in.RouteID, in.RevisionNumber) {
 		return Correction{}, ErrInvalidInput
 	}
 	var correction Correction
@@ -43,7 +42,7 @@ func (uc *UseCase) Correct(ctx context.Context, in CorrectInput) (Correction, er
 			return Result{}, Failure(ErrStorageFailure, err)
 		}
 		correction = Correction{RouteID: rev.RouteID, RevisionNumber: number, SourceRevisionNumber: rev.Number}
-		return Result{RouteID: rev.RouteID, RevisionNumber: number, State: routecatalog.StateDraft}, nil
+		return Result{}, nil
 	})
 	if err != nil {
 		return Correction{}, err

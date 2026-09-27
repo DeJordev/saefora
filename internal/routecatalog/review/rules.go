@@ -12,11 +12,12 @@ import (
 	"github.com/DeJordev/saefora/internal/routecatalog/geography"
 )
 
+func validRevision(routeID uuid.UUID, revisionNumber int) bool {
+	return routeID != uuid.Nil && revisionNumber > 0 && revisionNumber <= math.MaxInt32
+}
+
 func validateIdentity(routeID uuid.UUID, revisionNumber int, actor string, at time.Time) error {
-	if routeID == uuid.Nil || revisionNumber <= 0 || revisionNumber > math.MaxInt32 {
-		return ErrInvalidInput
-	}
-	if strings.TrimSpace(actor) == "" || at.IsZero() {
+	if !validRevision(routeID, revisionNumber) || strings.TrimSpace(actor) == "" || at.IsZero() {
 		return ErrInvalidInput
 	}
 	return nil

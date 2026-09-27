@@ -108,9 +108,7 @@ func (uc *UseCase) Reject(ctx context.Context, in RejectInput) (Result, error) {
 		if err != nil {
 			return Result{}, err
 		}
-		decision := newDecision(rev, req, rev.State, routecatalog.StateRejected, digest)
-		decision.Reasons = in.Reasons
-		return record(ctx, tx, rev, decision)
+		return record(ctx, tx, rev, newDecision(rev, req, rev.State, routecatalog.StateRejected, digest))
 	})
 }
 
@@ -123,6 +121,7 @@ func newDecision(rev Revision, req request, previous, resulting routecatalog.Edi
 		DecidedAt:     req.at,
 		Previous:      previous,
 		Resulting:     resulting,
+		Reasons:       req.reasons,
 		ContentDigest: digest,
 	}
 }

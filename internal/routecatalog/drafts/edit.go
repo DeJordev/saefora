@@ -27,8 +27,11 @@ func (uc *UseCase) Edit(ctx context.Context, input EditInput) (Draft, error) {
 			return UpdateEditorialParams{}, err
 		}
 		params, err := buildUpdateParams(input, stored)
+		if err != nil {
+			return UpdateEditorialParams{}, err
+		}
 		params.DeriveRevision = derive
-		return params, err
+		return params, nil
 	})
 	if err != nil {
 		return Draft{}, fmt.Errorf("update route editorial: %w", err)

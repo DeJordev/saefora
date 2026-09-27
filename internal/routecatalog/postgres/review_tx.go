@@ -120,8 +120,7 @@ GROUP BY d.id`
 
 func loadDuplicateResolution(ctx context.Context, tx pgx.Tx, id int64) (*review.DuplicateResolution, error) {
 	var kind string
-	var source pgtype.UUID
-	var target pgtype.UUID
+	var source, target pgtype.UUID
 	var res review.DuplicateResolution
 	var candidateRoutes, revisionRoutes []pgtype.UUID
 	var revisionIDs []int64
