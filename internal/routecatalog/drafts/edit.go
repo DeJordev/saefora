@@ -4,25 +4,48 @@ import (
 	"context"
 	"fmt"
 	"math"
+
+	"github.com/DeJordev/saefora/internal/routecatalog"
 )
 
-// Edit validates and applies changes to a private draft revision.
+// Edit validates and applies changes to a private draft revision in place.
+// Validation freezes content, so editing a validated or approved revision
+// prepares a new linked draft under the same route and returns it; the
+// original revision and its decisions stay intact. A rejected revision is
+// corrected through review instead, and a published one is not editable.
 func (uc *UseCase) Edit(ctx context.Context, input EditInput) (Draft, error) {
 	if input.RevisionNumber <= 0 || input.RevisionNumber > math.MaxInt32 {
 		return Draft{}, ErrInvalidRevisionNumber
 	}
 
-	err := uc.store.EditDraft(ctx, input.RouteID, input.RevisionNumber, func(stored StoredRevisionForUpdate) (UpdateEditorialParams, error) {
+	edited, err := uc.store.EditDraft(ctx, input.RouteID, input.RevisionNumber, func(stored StoredRevisionForUpdate) (UpdateEditorialParams, error) {
 		if stored.CurrentPublicRevisionID != nil && *stored.CurrentPublicRevisionID == stored.RevisionID {
 			return UpdateEditorialParams{}, ErrNotEditable
 		}
-		return buildUpdateParams(input, stored)
+		derive, err := derivesNewDraft(stored.EditorialState)
+		if err != nil {
+			return UpdateEditorialParams{}, err
+		}
+		params, err := buildUpdateParams(input, stored)
+		params.DeriveRevision = derive
+		return params, err
 	})
 	if err != nil {
 		return Draft{}, fmt.Errorf("update route editorial: %w", err)
 	}
 
-	return uc.Get(ctx, input.RouteID, input.RevisionNumber)
+	return uc.Get(ctx, input.RouteID, edited)
+}
+
+func derivesNewDraft(state routecatalog.EditorialState) (bool, error) {
+	switch state {
+	case routecatalog.StateDraft:
+		return false, nil
+	case routecatalog.StateValidated, routecatalog.StateApproved:
+		return true, nil
+	default:
+		return false, ErrNotEditable
+	}
 }
 
 func buildUpdateParams(input EditInput, stored StoredRevisionForUpdate) (UpdateEditorialParams, error) {

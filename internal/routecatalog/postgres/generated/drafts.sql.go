@@ -259,6 +259,7 @@ SELECT
 	r.editorial_ascent_m,
 	r.editorial_ascent_source,
 	r.created_at,
+	r.editorial_state,
 	ro.current_public_revision_id
 FROM route_revisions r
 JOIN routes ro ON r.route_id = ro.id
@@ -299,6 +300,7 @@ type GetRouteRevisionForUpdateRow struct {
 	EditorialAscentM            pgtype.Float8
 	EditorialAscentSource       pgtype.Text
 	CreatedAt                   pgtype.Timestamptz
+	EditorialState              string
 	CurrentPublicRevisionID     pgtype.Int8
 }
 
@@ -333,6 +335,7 @@ func (q *Queries) GetRouteRevisionForUpdate(ctx context.Context, arg GetRouteRev
 		&i.EditorialAscentM,
 		&i.EditorialAscentSource,
 		&i.CreatedAt,
+		&i.EditorialState,
 		&i.CurrentPublicRevisionID,
 	)
 	return i, err

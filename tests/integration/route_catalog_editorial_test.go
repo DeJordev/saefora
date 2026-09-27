@@ -613,7 +613,7 @@ func TestRouteCatalogEditorial_IsolationAndRollback(t *testing.T) {
 		t.Fatalf("set baseline name: %v", err)
 	}
 
-	err = store.EditDraft(ctx, imported.RouteID, 1, func(stored drafts.StoredRevisionForUpdate) (drafts.UpdateEditorialParams, error) {
+	_, err = store.EditDraft(ctx, imported.RouteID, 1, func(stored drafts.StoredRevisionForUpdate) (drafts.UpdateEditorialParams, error) {
 		return drafts.UpdateEditorialParams{
 			RevisionID:    stored.RevisionID,
 			Source:        "Ruta 1",

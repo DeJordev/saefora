@@ -129,12 +129,16 @@ type StoredRevisionForUpdate struct {
 	EditorialAscentMeters       *float64
 	EditorialAscentSource       *string
 	CurrentPublicRevisionID     *int64
+	EditorialState              routecatalog.EditorialState
 	Points                      []StoredPoint
 }
 
 // UpdateEditorialParams carries the validated fields to write in one transaction.
+// DeriveRevision writes them to a new private draft revision of the same
+// route, copied from RevisionID and linked to it, instead of in place.
 type UpdateEditorialParams struct {
 	RevisionID                  int64
+	DeriveRevision              bool
 	Source                      string
 	NameGL                      *string
 	ShortDescriptionGL          *string
@@ -163,7 +167,9 @@ type UpdateEditorialParams struct {
 type Store interface {
 	CreateDraft(ctx context.Context, params CreateParams) (ImportResult, error)
 	GetDraft(ctx context.Context, routeID uuid.UUID, revisionNumber int) (Draft, error)
-	EditDraft(ctx context.Context, routeID uuid.UUID, revisionNumber int, resolve func(StoredRevisionForUpdate) (UpdateEditorialParams, error)) error
+	// EditDraft locks the revision, resolves the edit and returns the number of
+	// the revision the edit was written to.
+	EditDraft(ctx context.Context, routeID uuid.UUID, revisionNumber int, resolve func(StoredRevisionForUpdate) (UpdateEditorialParams, error)) (int, error)
 }
 
 // UseCase coordinates importing and inspecting private route drafts.

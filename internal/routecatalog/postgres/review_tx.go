@@ -146,3 +146,8 @@ func loadDuplicateResolution(ctx context.Context, tx pgx.Tx, id int64) (*review.
 	}
 	return &res, nil
 }
+
+func (t *reviewTx) DeriveDraft(ctx context.Context, sourceRevisionID int64) (int, error) {
+	_, number, err := deriveRevision(ctx, t.tx, sourceRevisionID)
+	return number, err
+}

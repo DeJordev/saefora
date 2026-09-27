@@ -83,6 +83,7 @@ SELECT
 	r.editorial_ascent_m,
 	r.editorial_ascent_source,
 	r.created_at,
+	r.editorial_state,
 	ro.current_public_revision_id
 FROM route_revisions r
 JOIN routes ro ON r.route_id = ro.id

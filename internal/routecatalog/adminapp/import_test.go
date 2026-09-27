@@ -35,8 +35,8 @@ func (f *fakeDraftStore) GetDraft(ctx context.Context, routeID uuid.UUID, revisi
 	return drafts.Draft{}, errors.New("unimplemented")
 }
 
-func (f *fakeDraftStore) EditDraft(ctx context.Context, _ uuid.UUID, _ int, _ func(drafts.StoredRevisionForUpdate) (drafts.UpdateEditorialParams, error)) error {
-	return errors.New("unimplemented")
+func (f *fakeDraftStore) EditDraft(ctx context.Context, _ uuid.UUID, _ int, _ func(drafts.StoredRevisionForUpdate) (drafts.UpdateEditorialParams, error)) (int, error) {
+	return 0, errors.New("unimplemented")
 }
 
 const validGPX = `<?xml version="1.0" encoding="UTF-8"?>

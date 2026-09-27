@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/DeJordev/saefora/internal/routecatalog"
 	"github.com/DeJordev/saefora/internal/routecatalog/drafts"
 )
 
@@ -27,6 +28,7 @@ func TestEdit_RoundTripEditorialFields(t *testing.T) {
 	}
 
 	initialStored := drafts.StoredRevisionForUpdate{
+		EditorialState: routecatalog.StateDraft,
 		RevisionID:     revID,
 		RouteID:        routeID,
 		RevisionNumber: 1,
@@ -97,6 +99,7 @@ func TestEdit_SpanishReviewStatusWorkflow(t *testing.T) {
 	routeID := uuid.New()
 
 	stored := drafts.StoredRevisionForUpdate{
+		EditorialState:      routecatalog.StateDraft,
 		RevisionID:          1,
 		RouteID:             routeID,
 		RevisionNumber:      1,
@@ -147,6 +150,7 @@ func TestEdit_OmittedVsClearedOptionalFields(t *testing.T) {
 	routeID := uuid.New()
 
 	stored := drafts.StoredRevisionForUpdate{
+		EditorialState:          routecatalog.StateDraft,
 		RevisionID:              1,
 		RouteID:                 routeID,
 		RevisionNumber:          1,
@@ -183,6 +187,7 @@ func TestEdit_PointsValidation(t *testing.T) {
 	routeID := uuid.New()
 
 	stored := drafts.StoredRevisionForUpdate{
+		EditorialState: routecatalog.StateDraft,
 		RevisionID:     1,
 		RouteID:        routeID,
 		RevisionNumber: 1,
@@ -311,6 +316,7 @@ func TestEdit_DurationAndAscentValidation(t *testing.T) {
 	routeID := uuid.New()
 
 	stored := drafts.StoredRevisionForUpdate{
+		EditorialState: routecatalog.StateDraft,
 		RevisionID:     1,
 		RouteID:        routeID,
 		RevisionNumber: 1,
@@ -372,7 +378,8 @@ func TestEdit_RejectsDurationOutsideStoredIntegerRange(t *testing.T) {
 	}
 	routeID := uuid.New()
 	store := &fakeStore{storedRevision: drafts.StoredRevisionForUpdate{
-		RevisionID: 1, RouteID: routeID, RevisionNumber: 1, Source: "Source",
+		EditorialState: routecatalog.StateDraft,
+		RevisionID:     1, RouteID: routeID, RevisionNumber: 1, Source: "Source",
 	}}
 	for _, minutes := range []int64{int64(math.MaxInt32) + 1, int64(math.MaxUint32) + 60} {
 		_, err := drafts.NewUseCase(store).Edit(context.Background(), drafts.EditInput{
@@ -390,6 +397,7 @@ func TestEdit_RejectsPublicRevision(t *testing.T) {
 
 	pubID := int64(1)
 	stored := drafts.StoredRevisionForUpdate{
+		EditorialState:          routecatalog.StateDraft,
 		RevisionID:              pubID,
 		RouteID:                 routeID,
 		RevisionNumber:          1,
@@ -416,7 +424,8 @@ func TestEdit_PreservesFieldChangedByAnotherEditor(t *testing.T) {
 	oldName := "Old name"
 	newName := "New name"
 	store := &fakeStore{storedRevision: drafts.StoredRevisionForUpdate{
-		RevisionID: 1, RouteID: routeID, RevisionNumber: 1,
+		EditorialState: routecatalog.StateDraft,
+		RevisionID:     1, RouteID: routeID, RevisionNumber: 1,
 		Source: "Source", NameGL: &oldName,
 	}}
 	store.afterGetForUpdate = func() { store.storedRevision.NameGL = &newName }
@@ -435,7 +444,8 @@ func TestEdit_PreservesFieldChangedByAnotherEditor(t *testing.T) {
 func TestEdit_RejectsRevisionPublishedBeforeEditLock(t *testing.T) {
 	routeID := uuid.New()
 	store := &fakeStore{storedRevision: drafts.StoredRevisionForUpdate{
-		RevisionID: 1, RouteID: routeID, RevisionNumber: 1, Source: "Source",
+		EditorialState: routecatalog.StateDraft,
+		RevisionID:     1, RouteID: routeID, RevisionNumber: 1, Source: "Source",
 	}}
 	store.afterGetForUpdate = func() {
 		published := int64(1)

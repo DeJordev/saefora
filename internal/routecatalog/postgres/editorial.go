@@ -179,43 +179,52 @@ func mapStoredRevisionForUpdate(
 		EditorialAscentMeters:       pointerFromFloat8(row.EditorialAscentM),
 		EditorialAscentSource:       pointerFromText(row.EditorialAscentSource),
 		CurrentPublicRevisionID:     pointerFromInt8(row.CurrentPublicRevisionID),
+		EditorialState:              routecatalog.EditorialState(row.EditorialState),
 		Points:                      storedPoints,
 	}
 }
 
 // EditDraft locks a route and revision while resolving and applying one edit.
-func (s *Store) EditDraft(ctx context.Context, routeID uuid.UUID, revisionNumber int, resolve func(drafts.StoredRevisionForUpdate) (drafts.UpdateEditorialParams, error)) error {
+// When the resolved edit derives a new revision, the copy and the edit commit
+// together, so a failure leaves neither a partial revision nor a changed source.
+func (s *Store) EditDraft(ctx context.Context, routeID uuid.UUID, revisionNumber int, resolve func(drafts.StoredRevisionForUpdate) (drafts.UpdateEditorialParams, error)) (int, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
-		return fmt.Errorf("begin editorial transaction: %w", err)
+		return 0, fmt.Errorf("begin editorial transaction: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	qtx := s.queries.WithTx(tx)
 	stored, err := getDraftForUpdate(ctx, qtx, routeID, revisionNumber)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	params, err := resolve(stored)
 	if err != nil {
-		return err
+		return 0, err
+	}
+	edited := stored.RevisionNumber
+	if params.DeriveRevision {
+		if params.RevisionID, edited, err = deriveRevision(ctx, tx, stored.RevisionID); err != nil {
+			return 0, err
+		}
 	}
 
 	if err := s.updateEditorialRow(ctx, qtx, params); err != nil {
-		return err
+		return 0, err
 	}
 
 	if params.ReplacePoints {
 		if err := s.replacePoints(ctx, qtx, params.RevisionID, params.Points); err != nil {
-			return err
+			return 0, err
 		}
 	}
 
 	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit editorial transaction: %w", err)
+		return 0, fmt.Errorf("commit editorial transaction: %w", err)
 	}
 
-	return nil
+	return edited, nil
 }
 
 func (s *Store) updateEditorialRow(ctx context.Context, qtx *generated.Queries, params drafts.UpdateEditorialParams) error {

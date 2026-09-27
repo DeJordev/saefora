@@ -95,6 +95,8 @@ type fakeTx struct {
 	pending     []recorded
 	nextID      int64
 	lastFinding *geography.ManualFinding
+	deriveErr   error
+	derivedFrom []int64
 }
 
 func (tx *fakeTx) GetRevisionSnapshot(context.Context, uuid.UUID, int) (readiness.RevisionSnapshot, error) {
@@ -145,4 +147,12 @@ func affirmativeFinding() *geography.ManualFinding {
 		Reviewer: "Inspectora", ReviewedAt: decisionTime.Add(-time.Hour),
 		Evidence: "private-cadastral-evidence", Rationale: "Deslinde oficial", WholeRouteInGalicia: true,
 	}
+}
+
+func (tx *fakeTx) DeriveDraft(_ context.Context, sourceRevisionID int64) (int, error) {
+	if tx.deriveErr != nil {
+		return 0, tx.deriveErr
+	}
+	tx.derivedFrom = append(tx.derivedFrom, sourceRevisionID)
+	return 2, nil
 }
