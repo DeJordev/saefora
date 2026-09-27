@@ -16,6 +16,14 @@ datos. Os argumentos seguintes son os que anuncian esas axudas.
 | `admin hiking evaluate` | `--duration <1-12> --latitude <f> --longitude <f> [--altitude <m>]` | `DATABASE_URL`, `METEOSIX_API_KEY` |
 | `admin route import` | `--gpx <file> --source <description>` | `DATABASE_URL` |
 | `admin route inspect` | `--route-id <UUID> --revision <number>` | `DATABASE_URL` |
+| `admin route edit` | `--route-id <UUID> --revision <number> --file <path.json>` | `DATABASE_URL` |
+| `admin route readiness` | `--route-id <UUID> --revision <number>` | `DATABASE_URL` |
+| `admin route duplicates` | `--route-id <UUID> --revision <number>` | `DATABASE_URL` |
+| `admin route resolve-duplicate` | `--route-id <UUID> --revision <number> --actor <name> --decision <path.json>` | `DATABASE_URL` |
+| `admin route validate` | `--route-id <UUID> --revision <number> --actor <name> [--finding <path.json>]` | `DATABASE_URL` |
+| `admin route approve` | `--route-id <UUID> --revision <number> --actor <name>` | `DATABASE_URL` |
+| `admin route reject` | `--route-id <UUID> --revision <number> --actor <name>` e `--reason <text>` repetido unha ou máis veces | `DATABASE_URL` |
+| `admin route correct` | `--route-id <UUID> --revision <number>` | `DATABASE_URL` |
 | `worker forecast sync` | Sen argumentos | `DATABASE_URL`, `METEOSIX_API_KEY` |
 | `worker forecast prune` | Sen argumentos | `DATABASE_URL` |
 
@@ -82,7 +90,7 @@ o número de puntos do trazado e a marca temporal UTC de creación. A saída omi
 o ficheiro GPX orixinal, as coordenadas, as evidencias privadas de permisos e
 calquera enlace público.
 
-En ambas as ordes de ruta, un ficheiro GPX que supere 10 MiB, un erro de lectura de
+En `import` e `inspect`, un ficheiro GPX que supere 10 MiB, un erro de lectura de
 ficheiro, un GPX non válido, argumentos erróneos ou a ausencia do borrador
 devolven código 2 con mensaxes seguras sen filtrar rutas locais nin contido GPX. A
 ausencia ou configuración errónea de `DATABASE_URL` devolve código 2; os fallos
@@ -103,3 +111,197 @@ A comprobación en vivo de MeteoSIX é manual e separada do gate:
 `go test -count=1 -tags=live ./tests/provider/...`. Sen
 `METEOSIX_API_KEY` omítese antes de chamar á rede. A súa saída non inclúe
 a clave nin a URL autenticada.
+
+## Revisión editorial de rutas
+
+As ordes editoriais de `admin route` actúan sobre unha revisión exacta,
+identificada por `--route-id` e `--revision`. Ningunha publica a ruta: unha
+revisión aprobada segue privada e `current_public_revision_id` non cambia.
+Non fan falta SQL directo nin a clave de MeteoSIX.
+
+`resolve-duplicate`, `validate`, `approve` e `reject` rexistran unha decisión
+auditada co `--actor` indicado, que non pode estar baleiro nin ser só
+espazos, e coa hora actual en UTC, capturada unha soa vez por invocación.
+A orde non reintenta. Se o resultado é incerto, por exemplo tras perder a
+conexión, comproba a revisión con `inspect` ou `readiness` antes de lanzar
+outra orde: cada invocación é unha petición nova coa súa propia hora.
+`reject` conserva a orde dos `--reason`, que non poden estar baleiros.
+
+### Ficheiros JSON
+
+`--file`, `--decision` e `--finding` len un ficheiro local regular de ata
+1 MiB cun único obxecto JSON; non admiten stdin nin JSON en liña. Un ficheiro
+ausente, ilexible, demasiado grande, mal formado ou con datos despois do
+obxecto devolve código 2. Unha clave descoñecida ou un tipo incorrecto
+devolve código 2 cunha mensaxe que só nomea a clave. Os erros nunca mostran
+a ruta do ficheiro nin o seu contido. As datas usan RFC 3339 cun desprazamento
+explícito, por exemplo `2026-09-27T09:00:00+02:00`, e gárdanse en UTC.
+
+O ficheiro de `edit` é unha actualización parcial. Unha clave omitida
+conserva o valor gardado e `null` borra un campo opcional. Un obxecto
+baleiro non é válido.
+
+| Claves | Valor |
+|---|---|
+| `source` | Texto non baleiro; non admite `null`. |
+| `name_gl`, `short_description_gl`, `name_es`, `short_description_es`, `author`, `rights_description`, `public_attribution`, `permission_evidence_reference`, `editorial_ascent_source` | Texto ou `null`. |
+| `rights_basis` | `license`, `express_permission` ou `null`. |
+| `rights_review_status`, `access_review_status` | `pending`, `permitted`, `denied` ou `null`. |
+| `rights_reviewed_at`, `access_reviewed_at`, `permission_expires_at` | Data RFC 3339 ou `null`. |
+| `intended_duration_minutes` | Enteiro positivo ou `null`. |
+| `editorial_ascent_meters` | Número finito non negativo ou `null`, sempre coa súa fonte. |
+| `spanish_reviewed` | Booleano; non admite `null`. |
+| `points` | Lista ordenada de `{"gpx_index": n, "editorial_altitude": {"altitude_meters": m, "source": "..."}}`; `editorial_altitude` é opcional. |
+
+`points` substitúe toda a selección, `gpx_index` empeza en cero e `[]` borra
+a selección. `spanish_reviewed` marca só o texto en castelán xa gardado: se
+o mesmo ficheiro cambia `name_es` ou `short_description_es`, a revisión do
+castelán queda pendente e hai que marcala nunha edición posterior. Os
+índices, a orde dos puntos e os valores permitidos compróbanse ao gardar a
+edición.
+
+Un borrador edítase no mesmo número de revisión. Editar unha revisión
+validada ou aprobada crea un borrador novo ligado a ela e deixa a orixinal
+conxelada. A saída indica o número do borrador novo. Unha revisión rexeitada
+corríxese con `correct`, e unha publicada non se pode editar.
+
+O ficheiro de `resolve-duplicate` contén `kind`, `candidate_route_ids` e
+`candidate_revision_ids`, copiados do informe completo de `duplicates`. Con
+`kind: "existing_route"` leva `target_route_id`, que debe estar entre os
+candidatos, e non leva `reason`. Con `kind: "distinct_identity"` leva un
+`reason` non baleiro e non leva `target_route_id`. A ruta e a revisión de
+orixe, o actor e a hora proceden sempre da orde. Se o conxunto de candidatos
+cambiou, a orde devolve código 2 e pide executar de novo `duplicates`. Unha
+revisión sen candidatos non precisa resolución.
+
+O ficheiro de `--finding` contén `boundary_edition`, `track_identity`,
+`affected`, `reviewer`, `reviewed_at`, `evidence`, `rationale` e
+`whole_route_in_galicia`, todos obrigatorios. Os tres primeiros cópianse do
+informe de `readiness` desa mesma revisión. `reviewed_at` é a data da
+revisión humana, distinta da hora da decisión. `validate` só acepta un
+achado afirmativo, completo e coincidente para un trazado na banda de
+revisión de 40 m. Un achado non pode anular unha saída clara de Galicia, e
+un achado desfasado ou innecesario bloquea a validación. `approve` volve
+comprobar o achado gardado e non acepta outro ficheiro.
+
+### Saída e privacidade
+
+Todas as saídas exitosas van a stdout como liñas `etiqueta: valor`:
+
+- **`edit`** escribe `route_id`, `revision_id`, `revision_number` e
+  `state: draft`.
+- **`readiness`** escribe `route_id`, `revision_number`, `ready`,
+  `evaluated_at`, `geographic_status`, `geographic_reason`,
+  `boundary_edition`, `track_identity` e `affected`. Un valor ausente
+  aparece como `absent`. Despois escribe unha liña
+  `blocker: field=... code=... message=...` por bloqueo, ou `blockers: none`.
+  Un informe con bloqueos é unha lectura correcta con código 0 e non cambia
+  o estado.
+- **`duplicates`** escribe unha liña `candidate:` por ruta coincidente, en
+  orde estable, co UUID da ruta, `kind=exact|likely`, a marca `published` e
+  as listas `revision_ids` e `revision_numbers`. Sen coincidencias escribe
+  `candidates: none`. Unha busca incompleta ou fallida é un erro con código
+  1, nunca unha lista baleira.
+- **`resolve-duplicate`** escribe `decision_id` e `decision`. Con
+  `existing_route` escribe tamén a ruta e a revisión privadas novas e a
+  orixe (`source_route_id`, `source_revision_number`). Con
+  `distinct_identity` escribe a ruta e a revisión conservadas.
+- **`validate`, `approve` e `reject`** escriben `route_id`,
+  `revision_number`, `state` e `decision_id`.
+- **`correct`** escribe `route_id`, `source_revision_number`, o
+  `revision_number` do borrador novo e `state: draft`.
+
+Se a validación ou a aprobación ten bloqueos, a orde escribe en stderr
+`route revision has unresolved blockers; no decision was recorded` e todos
+os bloqueos, e devolve código 2 sen rexistrar ningunha decisión.
+
+As ordes non mostran nunca o GPX orixinal, a xeometría, a referencia de
+evidencia de permisos, a evidencia nin a xustificación dun achado, os
+motivos de rexeitamento, a xustificación dunha identidade distinta, os
+títulos privados nin o historial de auditoría. Tampouco mostran as súas
+formas codificadas. Os valores dinámicos escápanse para que un carácter de
+control non poida crear liñas falsas.
+
+Códigos de saída:
+
+- **0**: orde completada ou axuda.
+- **2**: entrada ou configuración non válida, revisión inexistente,
+  transición non permitida, conxunto de candidatos desfasado, conflito cunha
+  decisión xa gardada ou bloqueo editorial que o operador pode corrixir.
+- **1**: fallo operativo, como base de datos, avaliación xeográfica, busca
+  de duplicados ou datos gardados corruptos.
+
+A falta de `DATABASE_URL`, ou un valor mal formado, devolve 2; un fallo de
+conexión cunha URL válida devolve 1.
+
+### Exemplo: rexeitamento e corrección
+
+Os identificadores son ilustrativos e `$ROUTE` é o UUID que devolveu
+`import`.
+
+```text
+$ admin route reject --route-id $ROUTE --revision 1 --actor editora \
+    --reason "Falta a atribución pública" --reason "Revisar o acceso"
+route_id: 3f6c1a0e-5b7d-4c2a-9e8f-1a2b3c4d5e6f
+revision_number: 1
+state: rejected
+decision_id: 12
+
+$ admin route correct --route-id $ROUTE --revision 1
+route_id: 3f6c1a0e-5b7d-4c2a-9e8f-1a2b3c4d5e6f
+source_revision_number: 1
+revision_number: 2
+state: draft
+
+$ admin route edit --route-id $ROUTE --revision 2 --file atribucion.json
+$ admin route validate --route-id $ROUTE --revision 2 --actor editora
+$ admin route approve --route-id $ROUTE --revision 2 --actor revisora
+```
+
+A revisión 1 segue rexeitada cos seus motivos. A 2 pasa de novo todas as
+comprobacións antes de quedar aprobada e privada.
+
+### Exemplo: fronteira e duplicado
+
+```text
+$ admin route readiness --route-id $ROUTE --revision 1
+...
+geographic_status: needs_review
+geographic_reason: boundary_uncertain
+boundary_edition: cnig-2026-07-28
+track_identity: <hash do trazado>
+affected: <segmento ou punto afectado>
+blocker: field=geography code=boundary_uncertain message=...
+
+$ admin route validate --route-id $ROUTE --revision 1 --actor editora \
+    --finding achado.json
+
+$ admin route duplicates --route-id $ROUTE --revision 1
+route_id: 3f6c1a0e-5b7d-4c2a-9e8f-1a2b3c4d5e6f
+revision_number: 1
+candidate: route_id=9d0e... kind=exact published=false revision_ids=41 revision_numbers=1
+
+$ admin route resolve-duplicate --route-id $ROUTE --revision 1 \
+    --actor editora --decision duplicado.json
+decision_id: 7
+decision: distinct_identity
+route_id: 3f6c1a0e-5b7d-4c2a-9e8f-1a2b3c4d5e6f
+revision_number: 1
+```
+
+`achado.json` copia `boundary_edition`, `track_identity` e `affected`
+do informe e engade a revisión humana:
+
+```json
+{"boundary_edition": "cnig-2026-07-28", "track_identity": "<hash do trazado>",
+ "affected": "<segmento ou punto afectado>", "reviewer": "revisora",
+ "reviewed_at": "2026-09-27T09:00:00+02:00", "evidence": "<referencia interna>",
+ "rationale": "<xustificación>", "whole_route_in_galicia": true}
+```
+
+`duplicado.json` copia o conxunto completo do informe:
+
+```json
+{"kind": "distinct_identity", "candidate_route_ids": ["9d0e..."],
+ "candidate_revision_ids": [41], "reason": "<xustificación>"}
+```
