@@ -27,6 +27,8 @@ func run(
 		return runImport(ctx, args[1:], stdout, stderr, connect)
 	case "inspect":
 		return runInspect(ctx, args[1:], stdout, stderr, connect)
+	case "readiness":
+		return runReadiness(ctx, args[1:], stdout, stderr, connect)
 	default:
 		fmt.Fprintln(stderr, "error: unsupported route command")
 		printRouteHelp(stderr)

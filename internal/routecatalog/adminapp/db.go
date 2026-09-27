@@ -13,6 +13,7 @@ import (
 
 	"github.com/DeJordev/saefora/internal/routecatalog/drafts"
 	"github.com/DeJordev/saefora/internal/routecatalog/postgres"
+	"github.com/DeJordev/saefora/internal/routecatalog/readiness"
 )
 
 func connectDatabase(ctx context.Context) (services, func(), error) {
@@ -39,8 +40,9 @@ func connectDatabase(ctx context.Context) (services, func(), error) {
 
 	store := postgres.NewStore(pool)
 	return services{
-		drafts: drafts.NewUseCase(store),
-		now:    time.Now,
+		drafts:    drafts.NewUseCase(store),
+		readiness: readiness.NewUseCase(store, store),
+		now:       time.Now,
 	}, pool.Close, nil
 }
 

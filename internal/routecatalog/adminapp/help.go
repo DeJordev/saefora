@@ -9,8 +9,9 @@ func printRouteHelp(w io.Writer) {
 	fmt.Fprint(w, `Usage: admin route <command>
 
 Commands:
-  import   --gpx <file> --source <description>
-  inspect  --route-id <UUID> --revision <number>
+  import     --gpx <file> --source <description>
+  inspect    --route-id <UUID> --revision <number>
+  readiness  --route-id <UUID> --revision <number>
 
 Run 'admin route <command> --help' for a command's flags.
 `)
@@ -32,6 +33,19 @@ func printInspectHelp(w io.Writer) {
 	fmt.Fprint(w, `Usage: admin route inspect --route-id <UUID> --revision <number>
 
 Inspects a private route draft revision.
+Requires DATABASE_URL.
+
+Flags:
+  --route-id string   route UUID
+  --revision int      revision number (positive integer)
+`)
+}
+
+func printReadinessHelp(w io.Writer) {
+	fmt.Fprint(w, `Usage: admin route readiness --route-id <UUID> --revision <number>
+
+Reports a private revision's current editorial and geographic blockers,
+evaluated now, without changing its state. A blocked report exits 0.
 Requires DATABASE_URL.
 
 Flags:
