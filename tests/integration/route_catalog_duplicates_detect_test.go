@@ -20,7 +20,7 @@ func insertDraftWithWKT(t *testing.T, pool *pgxpool.Pool, trackWKT, source strin
 	ctx := context.Background()
 	routeID := uuid.New()
 	ascent := 100.0
-	gpxBytes := []byte(fmt.Sprintf("<gpx creator=%q><trk><trkseg><trkpt lat=\"42.8\" lon=\"-8.5\"/></trkseg></trk></gpx>", source))
+	gpxBytes := []byte(fmt.Sprintf("<gpx creator=%q><trk><trkseg><trkpt lat=\"42.880\" lon=\"-8.545\"><ele>100.0</ele></trkpt><trkpt lat=\"42.885\" lon=\"-8.543\"><ele>150.0</ele></trkpt><trkpt lat=\"42.890\" lon=\"-8.540\"><ele>200.0</ele></trkpt></trkseg></trk></gpx>", source))
 
 	tx, err := pool.Begin(ctx)
 	if err != nil {

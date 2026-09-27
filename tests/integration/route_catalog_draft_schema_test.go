@@ -32,10 +32,48 @@ func deleteRouteAndRevisions(t *testing.T, pool *pgxpool.Pool, routeID uuid.UUID
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	// Clear current_public_revision_id first to break the mutual reference.
-	_, _ = pool.Exec(ctx, `UPDATE routes SET current_public_revision_id = NULL WHERE id = $1`, routeID)
-	_, _ = pool.Exec(ctx, `DELETE FROM route_revisions WHERE route_id = $1`, routeID)
-	_, _ = pool.Exec(ctx, `DELETE FROM routes WHERE id = $1`, routeID)
+	exec := func(sql string, args ...any) {
+		if _, err := pool.Exec(ctx, sql, args...); err != nil {
+			t.Logf("deleteRouteAndRevisions error executing %s: %v", sql, err)
+		}
+	}
+
+	exec(`UPDATE routes SET current_public_revision_id = NULL WHERE id = $1`, routeID)
+	exec(`
+		UPDATE route_revisions SET
+			duplicate_resolution_id = NULL,
+			derived_from_revision_id = NULL,
+			resolved_into_revision_id = NULL
+		WHERE route_id = $1
+	`, routeID)
+	exec(`
+		UPDATE route_revisions SET
+			derived_from_revision_id = NULL,
+			resolved_into_revision_id = NULL
+		WHERE derived_from_revision_id IN (SELECT id FROM route_revisions WHERE route_id = $1)
+		   OR resolved_into_revision_id IN (SELECT id FROM route_revisions WHERE route_id = $1)
+	`, routeID)
+	exec(`
+		UPDATE route_revisions SET duplicate_resolution_id = NULL
+		WHERE duplicate_resolution_id IN (
+			SELECT id FROM route_duplicate_resolutions
+			WHERE source_route_id = $1 OR target_route_id = $1
+			   OR source_revision_id IN (SELECT id FROM route_revisions WHERE route_id = $1)
+			   OR created_revision_id IN (SELECT id FROM route_revisions WHERE route_id = $1)
+		)
+	`, routeID)
+	exec(`
+		DELETE FROM route_revision_points
+		WHERE route_revision_id IN (SELECT id FROM route_revisions WHERE route_id = $1)
+	`, routeID)
+	exec(`
+		DELETE FROM route_duplicate_resolutions
+		WHERE source_route_id = $1 OR target_route_id = $1
+		   OR source_revision_id IN (SELECT id FROM route_revisions WHERE route_id = $1)
+		   OR created_revision_id IN (SELECT id FROM route_revisions WHERE route_id = $1)
+	`, routeID)
+	exec(`DELETE FROM route_revisions WHERE route_id = $1`, routeID)
+	exec(`DELETE FROM routes WHERE id = $1`, routeID)
 }
 
 func insertRouteDraftTx(
