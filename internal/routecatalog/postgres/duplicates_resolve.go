@@ -13,34 +13,10 @@ import (
 )
 
 type sourceRevisionRow struct {
-	id                      int64
-	routeID                 pgtype.UUID
-	revisionNumber          int32
-	source                  string
-	rawGPX                  []byte
-	track                   []byte
-	distanceM               float64
-	calculatedAscentM       pgtype.Float8
-	nameGL                  pgtype.Text
-	shortDescriptionGL      pgtype.Text
-	nameES                  pgtype.Text
-	shortDescriptionES      pgtype.Text
-	spanishReviewStatus     pgtype.Text
-	author                  pgtype.Text
-	rightsBasis             pgtype.Text
-	rightsDescription       pgtype.Text
-	publicAttribution       pgtype.Text
-	permissionEvidenceRef   pgtype.Text
-	rightsReviewedAt        pgtype.Timestamptz
-	rightsReviewStatus      pgtype.Text
-	accessReviewedAt        pgtype.Timestamptz
-	accessReviewStatus      pgtype.Text
-	permissionExpiresAt     pgtype.Timestamptz
-	intendedDurationMinutes pgtype.Int4
-	editorialAscentM        pgtype.Float8
-	editorialAscentSource   pgtype.Text
-	resolvedIntoRevID       pgtype.Int8
-	currentPublicRevID      pgtype.Int8
+	id                 int64
+	routeID            pgtype.UUID
+	resolvedIntoRevID  pgtype.Int8
+	currentPublicRevID pgtype.Int8
 }
 
 // ResolveDuplicate applies an editor's resolution to a duplicate track match atomically.
@@ -89,14 +65,7 @@ func (s *Store) applyResolution(ctx context.Context, tx pgx.Tx, input duplicates
 
 func (s *Store) lockSourceRevision(ctx context.Context, tx pgx.Tx, routeID uuid.UUID, revNum int) (sourceRevisionRow, error) {
 	query := `
-		SELECT r.id, r.route_id, r.revision_number, r.source, r.raw_gpx, ST_AsBinary(r.track),
-		       r.distance_m, r.calculated_ascent_m, r.name_gl, r.short_description_gl,
-		       r.name_es, r.short_description_es, r.spanish_review_status, r.author,
-		       r.rights_basis, r.rights_description, r.public_attribution,
-		       r.permission_evidence_reference, r.rights_reviewed_at, r.rights_review_status,
-		       r.access_reviewed_at, r.access_review_status, r.permission_expires_at,
-		       r.intended_duration_minutes, r.editorial_ascent_m, r.editorial_ascent_source,
-		       r.resolved_into_revision_id, ro.current_public_revision_id
+		SELECT r.id, r.route_id, r.resolved_into_revision_id, ro.current_public_revision_id
 		FROM route_revisions r
 		JOIN routes ro ON r.route_id = ro.id
 		WHERE r.route_id = $1 AND r.revision_number = $2
@@ -104,14 +73,7 @@ func (s *Store) lockSourceRevision(ctx context.Context, tx pgx.Tx, routeID uuid.
 
 	var row sourceRevisionRow
 	err := tx.QueryRow(ctx, query, pgtype.UUID{Bytes: routeID, Valid: true}, int32(revNum)).Scan(
-		&row.id, &row.routeID, &row.revisionNumber, &row.source, &row.rawGPX, &row.track,
-		&row.distanceM, &row.calculatedAscentM, &row.nameGL, &row.shortDescriptionGL,
-		&row.nameES, &row.shortDescriptionES, &row.spanishReviewStatus, &row.author,
-		&row.rightsBasis, &row.rightsDescription, &row.publicAttribution,
-		&row.permissionEvidenceRef, &row.rightsReviewedAt, &row.rightsReviewStatus,
-		&row.accessReviewedAt, &row.accessReviewStatus, &row.permissionExpiresAt,
-		&row.intendedDurationMinutes, &row.editorialAscentM, &row.editorialAscentSource,
-		&row.resolvedIntoRevID, &row.currentPublicRevID,
+		&row.id, &row.routeID, &row.resolvedIntoRevID, &row.currentPublicRevID,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -143,11 +105,15 @@ func (s *Store) verifyCandidates(ctx context.Context, routeID uuid.UUID, revNum 
 	return allRevIDs, nil
 }
 
-func (s *Store) resolveDistinctIdentity(ctx context.Context, tx pgx.Tx, input duplicates.ResolutionInput, src sourceRevisionRow, candRevIDs []int64) (duplicates.ResolutionResult, error) {
-	candRouteUUIDs := make([]pgtype.UUID, len(input.CandidateRouteIDs))
-	for i, id := range input.CandidateRouteIDs {
-		candRouteUUIDs[i] = pgtype.UUID{Bytes: id, Valid: true}
+func toUUIDArray(ids []uuid.UUID) []pgtype.UUID {
+	arr := make([]pgtype.UUID, len(ids))
+	for i, id := range ids {
+		arr[i] = pgtype.UUID{Bytes: id, Valid: true}
 	}
+	return arr
+}
+
+func (s *Store) resolveDistinctIdentity(ctx context.Context, tx pgx.Tx, input duplicates.ResolutionInput, src sourceRevisionRow, candRevIDs []int64) (duplicates.ResolutionResult, error) {
 	var decisionID int64
 	query := `
 		INSERT INTO route_duplicate_resolutions (
@@ -158,7 +124,7 @@ func (s *Store) resolveDistinctIdentity(ctx context.Context, tx pgx.Tx, input du
 		RETURNING id;`
 	err := tx.QueryRow(ctx, query,
 		src.routeID, src.id, input.Actor, input.DecidedAt,
-		candRouteUUIDs, candRevIDs, *input.Reason,
+		toUUIDArray(input.CandidateRouteIDs), candRevIDs, *input.Reason,
 	).Scan(&decisionID)
 	if err != nil {
 		return duplicates.ResolutionResult{}, fmt.Errorf("%w: insert duplicate resolution: %w", duplicates.ErrStorageFailure, err)

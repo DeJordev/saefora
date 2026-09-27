@@ -27,18 +27,21 @@ func (s *Store) handleExistingResolution(ctx context.Context, tx pgx.Tx, input d
 		WHERE source_route_id = $1 AND source_revision_id = $2
 		ORDER BY created_at DESC, id DESC LIMIT 1;`
 	err := tx.QueryRow(ctx, query, src.routeID, src.id).Scan(&decID, &kind, &reason)
-	if err == nil {
-		if input.DecisionKind == duplicates.DecisionKindDistinctIdentity && input.Reason != nil && reason.Valid && reason.String == *input.Reason {
-			return duplicates.ResolutionResult{
-				DecisionID:           decID,
-				DecisionKind:         duplicates.DecisionKindDistinctIdentity,
-				SourceRouteID:        input.SourceRouteID,
-				SourceRevisionNumber: input.SourceRevisionNumber,
-			}, true, nil
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return duplicates.ResolutionResult{}, false, nil
 		}
-		return duplicates.ResolutionResult{}, true, duplicates.ErrConflict
+		return duplicates.ResolutionResult{}, false, fmt.Errorf("%w: query existing resolution: %w", duplicates.ErrStorageFailure, err)
 	}
-	return duplicates.ResolutionResult{}, false, nil
+	if input.DecisionKind == duplicates.DecisionKindDistinctIdentity && input.Reason != nil && reason.Valid && reason.String == *input.Reason {
+		return duplicates.ResolutionResult{
+			DecisionID:           decID,
+			DecisionKind:         duplicates.DecisionKindDistinctIdentity,
+			SourceRouteID:        input.SourceRouteID,
+			SourceRevisionNumber: input.SourceRevisionNumber,
+		}, true, nil
+	}
+	return duplicates.ResolutionResult{}, true, duplicates.ErrConflict
 }
 
 func (s *Store) handleConsumedResolution(ctx context.Context, tx pgx.Tx, input duplicates.ResolutionInput, src sourceRevisionRow) (duplicates.ResolutionResult, bool, error) {
@@ -59,7 +62,9 @@ func (s *Store) handleConsumedResolution(ctx context.Context, tx pgx.Tx, input d
 	}
 	if input.DecisionKind == duplicates.DecisionKindExistingRoute && input.TargetRouteID != nil && targetID.Bytes == *input.TargetRouteID {
 		var newRevNum int32
-		_ = tx.QueryRow(ctx, `SELECT revision_number FROM route_revisions WHERE id = $1`, createdID).Scan(&newRevNum)
+		if err := tx.QueryRow(ctx, `SELECT revision_number FROM route_revisions WHERE id = $1`, createdID).Scan(&newRevNum); err != nil {
+			return duplicates.ResolutionResult{}, true, fmt.Errorf("%w: query created revision number: %w", duplicates.ErrStorageFailure, err)
+		}
 		revNumInt := int(newRevNum)
 		return duplicates.ResolutionResult{
 			DecisionID:           decID,
@@ -79,7 +84,7 @@ func (s *Store) resolveExistingRoute(ctx context.Context, tx pgx.Tx, input dupli
 	if err != nil {
 		return duplicates.ResolutionResult{}, err
 	}
-	newRevID, err := s.insertTargetRevision(ctx, tx, targetUUID, nextRevNum, src)
+	newRevID, err := s.insertTargetRevision(ctx, tx, targetUUID, nextRevNum, src.id)
 	if err != nil {
 		return duplicates.ResolutionResult{}, err
 	}
@@ -108,8 +113,8 @@ func (s *Store) resolveExistingRoute(ctx context.Context, tx pgx.Tx, input dupli
 
 func (s *Store) prepareTargetRoute(ctx context.Context, tx pgx.Tx, targetID uuid.UUID) (pgtype.UUID, int32, error) {
 	targetUUID := pgtype.UUID{Bytes: targetID, Valid: true}
-	var targetPubRevID pgtype.Int8
-	err := tx.QueryRow(ctx, `SELECT current_public_revision_id FROM routes WHERE id = $1 FOR UPDATE;`, targetUUID).Scan(&targetPubRevID)
+	var locked int
+	err := tx.QueryRow(ctx, `SELECT 1 FROM routes WHERE id = $1 FOR UPDATE;`, targetUUID).Scan(&locked)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return pgtype.UUID{}, 0, duplicates.ErrInvalidTargetRoute
@@ -125,7 +130,7 @@ func (s *Store) prepareTargetRoute(ctx context.Context, tx pgx.Tx, targetID uuid
 	return targetUUID, nextRevNum, nil
 }
 
-func (s *Store) insertTargetRevision(ctx context.Context, tx pgx.Tx, targetUUID pgtype.UUID, nextRevNum int32, src sourceRevisionRow) (int64, error) {
+func (s *Store) insertTargetRevision(ctx context.Context, tx pgx.Tx, targetUUID pgtype.UUID, nextRevNum int32, srcRevID int64) (int64, error) {
 	query := `
 		INSERT INTO route_revisions (
 			route_id, revision_number, source, raw_gpx, track, distance_m, calculated_ascent_m,
@@ -135,26 +140,21 @@ func (s *Store) insertTargetRevision(ctx context.Context, tx pgx.Tx, targetUUID 
 			access_reviewed_at, access_review_status, permission_expires_at,
 			intended_duration_minutes, editorial_ascent_m, editorial_ascent_source,
 			derived_from_revision_id
-		) VALUES (
-			$1, $2, $3, $4, ST_SetSRID(ST_GeomFromWKB($5::bytea), 4326), $6, $7,
-			$8, $9, $10, $11, $12,
-			$13, $14, $15, $16,
-			$17, $18, $19,
-			$20, $21, $22,
-			$23, $24, $25,
-			$26
-		) RETURNING id;`
+		)
+		SELECT
+			$1, $2, source, raw_gpx, track, distance_m, calculated_ascent_m,
+			name_gl, short_description_gl, name_es, short_description_es, spanish_review_status,
+			author, rights_basis, rights_description, public_attribution,
+			permission_evidence_reference, rights_reviewed_at, rights_review_status,
+			access_reviewed_at, access_review_status, permission_expires_at,
+			intended_duration_minutes, editorial_ascent_m, editorial_ascent_source,
+			id
+		FROM route_revisions
+		WHERE id = $3
+		RETURNING id;`
 
 	var newRevID int64
-	err := tx.QueryRow(ctx, query,
-		targetUUID, nextRevNum, src.source, src.rawGPX, src.track, src.distanceM, src.calculatedAscentM,
-		src.nameGL, src.shortDescriptionGL, src.nameES, src.shortDescriptionES, src.spanishReviewStatus,
-		src.author, src.rightsBasis, src.rightsDescription, src.publicAttribution,
-		src.permissionEvidenceRef, src.rightsReviewedAt, src.rightsReviewStatus,
-		src.accessReviewedAt, src.accessReviewStatus, src.permissionExpiresAt,
-		src.intendedDurationMinutes, src.editorialAscentM, src.editorialAscentSource,
-		src.id,
-	).Scan(&newRevID)
+	err := tx.QueryRow(ctx, query, targetUUID, nextRevNum, srcRevID).Scan(&newRevID)
 	if err != nil {
 		return 0, fmt.Errorf("%w: insert target revision: %w", duplicates.ErrStorageFailure, err)
 	}
@@ -178,10 +178,6 @@ func (s *Store) copyPointsToTarget(ctx context.Context, tx pgx.Tx, newRevID, src
 }
 
 func (s *Store) insertExistingRouteResolution(ctx context.Context, tx pgx.Tx, src sourceRevisionRow, input duplicates.ResolutionInput, candRevIDs []int64, targetUUID pgtype.UUID, newRevID int64) (int64, error) {
-	candRouteUUIDs := make([]pgtype.UUID, len(input.CandidateRouteIDs))
-	for i, id := range input.CandidateRouteIDs {
-		candRouteUUIDs[i] = pgtype.UUID{Bytes: id, Valid: true}
-	}
 	var decisionID int64
 	query := `
 		INSERT INTO route_duplicate_resolutions (
@@ -192,7 +188,7 @@ func (s *Store) insertExistingRouteResolution(ctx context.Context, tx pgx.Tx, sr
 		RETURNING id;`
 	err := tx.QueryRow(ctx, query,
 		src.routeID, src.id, input.Actor, input.DecidedAt,
-		candRouteUUIDs, candRevIDs, targetUUID, newRevID,
+		toUUIDArray(input.CandidateRouteIDs), candRevIDs, targetUUID, newRevID,
 	).Scan(&decisionID)
 	if err != nil {
 		return 0, fmt.Errorf("%w: insert duplicate resolution: %w", duplicates.ErrStorageFailure, err)
