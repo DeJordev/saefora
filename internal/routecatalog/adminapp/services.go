@@ -9,6 +9,7 @@ import (
 	"github.com/DeJordev/saefora/internal/routecatalog/drafts"
 	"github.com/DeJordev/saefora/internal/routecatalog/duplicates"
 	"github.com/DeJordev/saefora/internal/routecatalog/readiness"
+	"github.com/DeJordev/saefora/internal/routecatalog/review"
 )
 
 // services is the set of route-catalog use cases one command may operate.
@@ -18,6 +19,7 @@ type services struct {
 	drafts     draftService
 	readiness  readinessService
 	duplicates duplicateService
+	review     reviewService
 	now        func() time.Time
 }
 
@@ -38,4 +40,11 @@ type readinessService interface {
 type duplicateService interface {
 	Detect(ctx context.Context, routeID uuid.UUID, revisionNumber int) (duplicates.DetectionReport, error)
 	Resolve(ctx context.Context, input duplicates.ResolutionInput) (duplicates.ResolutionResult, error)
+}
+
+type reviewService interface {
+	Validate(ctx context.Context, in review.ValidateInput) (review.Result, error)
+	Approve(ctx context.Context, in review.ApproveInput) (review.Result, error)
+	Reject(ctx context.Context, in review.RejectInput) (review.Result, error)
+	Correct(ctx context.Context, in review.CorrectInput) (review.Correction, error)
 }

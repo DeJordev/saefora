@@ -6,6 +6,20 @@ import (
 	"io"
 )
 
+// commandFunc runs one route subcommand and returns its exit status.
+type commandFunc func(ctx context.Context, args []string, stdout, stderr io.Writer, connect connectFunc) int
+
+var routeCommands = map[string]commandFunc{
+	"import":            runImport,
+	"inspect":           runInspect,
+	"edit":              runEdit,
+	"readiness":         runReadiness,
+	"duplicates":        runDuplicates,
+	"resolve-duplicate": runResolveDuplicate,
+	"validate":          runValidate,
+	"approve":           runApprove,
+}
+
 // Run executes the admin route command family.
 func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	return run(ctx, args, stdout, stderr, connectDatabase)
@@ -22,22 +36,11 @@ func run(
 		return 0
 	}
 
-	switch args[0] {
-	case "import":
-		return runImport(ctx, args[1:], stdout, stderr, connect)
-	case "inspect":
-		return runInspect(ctx, args[1:], stdout, stderr, connect)
-	case "edit":
-		return runEdit(ctx, args[1:], stdout, stderr, connect)
-	case "duplicates":
-		return runDuplicates(ctx, args[1:], stdout, stderr, connect)
-	case "resolve-duplicate":
-		return runResolveDuplicate(ctx, args[1:], stdout, stderr, connect)
-	case "readiness":
-		return runReadiness(ctx, args[1:], stdout, stderr, connect)
-	default:
+	command, ok := routeCommands[args[0]]
+	if !ok {
 		fmt.Fprintln(stderr, "error: unsupported route command")
 		printRouteHelp(stderr)
 		return 2
 	}
+	return command(ctx, args[1:], stdout, stderr, connect)
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/DeJordev/saefora/internal/routecatalog/duplicates"
 	"github.com/DeJordev/saefora/internal/routecatalog/postgres"
 	"github.com/DeJordev/saefora/internal/routecatalog/readiness"
+	"github.com/DeJordev/saefora/internal/routecatalog/review"
 )
 
 func connectDatabase(ctx context.Context) (services, func(), error) {
@@ -44,6 +45,7 @@ func connectDatabase(ctx context.Context) (services, func(), error) {
 		drafts:     drafts.NewUseCase(store),
 		readiness:  readiness.NewUseCase(store, store),
 		duplicates: duplicates.NewUseCase(store, store),
+		review:     review.NewUseCase(store),
 		now:        time.Now,
 	}, pool.Close, nil
 }

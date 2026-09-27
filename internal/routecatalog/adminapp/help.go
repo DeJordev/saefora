@@ -14,6 +14,8 @@ Commands:
   edit       --route-id <UUID> --revision <number> --file <path.json>
   readiness  --route-id <UUID> --revision <number>
   duplicates --route-id <UUID> --revision <number>
+  validate   --route-id <UUID> --revision <number> --actor <name> [--finding <path.json>]
+  approve    --route-id <UUID> --revision <number> --actor <name>
   resolve-duplicate --route-id <UUID> --revision <number> --actor <name> --decision <path.json>
 
 Run 'admin route <command> --help' for a command's flags.
@@ -99,5 +101,37 @@ Flags:
   --revision int      source revision number (positive integer)
   --actor string      editor recorded with the decision
   --decision string   path to the local JSON duplicate decision
+`)
+}
+
+func printValidateHelp(w io.Writer) {
+	fmt.Fprint(w, `Usage: admin route validate --route-id <UUID> --revision <number> --actor <name> [--finding <path.json>]
+
+Rechecks every editorial, geographic and duplicate gate for a draft at the
+current UTC time and freezes it as validated. A route in the boundary review
+band needs --finding: a local JSON file (max 1 MiB) with boundary_edition,
+track_identity and affected from 'admin route readiness', plus reviewer,
+reviewed_at, evidence, rationale and whole_route_in_galicia.
+Blockers exit 2 and record nothing. Requires DATABASE_URL.
+
+Flags:
+  --route-id string   route UUID
+  --revision int      revision number (positive integer)
+  --actor string      editor recorded with the decision
+  --finding string    optional path to a local JSON manual boundary finding
+`)
+}
+
+func printApproveHelp(w io.Writer) {
+	fmt.Fprint(w, `Usage: admin route approve --route-id <UUID> --revision <number> --actor <name>
+
+Rechecks a validated revision and its stored boundary finding at the current
+UTC time and approves it privately. Approval does not publish the route.
+Blockers exit 2 and record nothing. Requires DATABASE_URL.
+
+Flags:
+  --route-id string   route UUID
+  --revision int      revision number (positive integer)
+  --actor string      editor recorded with the decision
 `)
 }
