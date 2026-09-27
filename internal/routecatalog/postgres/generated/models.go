@@ -14,6 +14,21 @@ type Route struct {
 	CurrentPublicRevisionID pgtype.Int8
 }
 
+type RouteDuplicateResolution struct {
+	ID                   int64
+	SourceRouteID        pgtype.UUID
+	SourceRevisionID     int64
+	DecisionKind         string
+	Actor                string
+	DecidedAt            pgtype.Timestamptz
+	CandidateRouteIds    []pgtype.UUID
+	CandidateRevisionIds []int64
+	TargetRouteID        pgtype.UUID
+	CreatedRevisionID    pgtype.Int8
+	DistinctReason       pgtype.Text
+	CreatedAt            pgtype.Timestamptz
+}
+
 type RouteRevision struct {
 	ID                          int64
 	RouteID                     pgtype.UUID
@@ -42,6 +57,9 @@ type RouteRevision struct {
 	IntendedDurationMinutes     pgtype.Int4
 	EditorialAscentM            pgtype.Float8
 	EditorialAscentSource       pgtype.Text
+	ResolvedIntoRevisionID      pgtype.Int8
+	DerivedFromRevisionID       pgtype.Int8
+	DuplicateResolutionID       pgtype.Int8
 }
 
 type RouteRevisionPoint struct {
