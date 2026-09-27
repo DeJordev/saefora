@@ -36,13 +36,7 @@ func (uc *UseCase) ValidateReadiness(ctx context.Context, input Input) (Report, 
 
 	snap, err := uc.reader.GetRevisionSnapshot(ctx, input.RouteID, input.RevisionNumber)
 	if err != nil {
-		if errors.Is(err, ErrNotFound) {
-			return Report{}, ErrNotFound
-		}
-		if errors.Is(err, ErrCorruptData) {
-			return Report{}, failure{category: ErrCorruptData, cause: err}
-		}
-		return Report{}, failure{category: ErrSnapshotUnavailable, cause: err}
+		return Report{}, snapshotFailure(err)
 	}
 
 	track, err := gpx.Parse(snap.RawGPX)
@@ -54,18 +48,32 @@ func (uc *UseCase) ValidateReadiness(ctx context.Context, input Input) (Report, 
 	}
 
 	pointIndices := extractPointIndices(snap.Points)
-	if !orderedIndicesWithinTrack(pointIndices, len(track.Points)) {
+	pointsAssessable := orderedIndicesWithinTrack(pointIndices, len(track.Points))
+	if !pointsAssessable {
 		pointIndices = nil
 	}
 	geoResult, err := uc.evaluator.Evaluate(ctx, track, pointIndices, input.ManualFinding)
 	if err != nil {
 		return Report{}, failure{category: ErrGeographyUnavailable, cause: err}
 	}
+	if !pointsAssessable && geoResult.Status == geography.Eligible {
+		geoResult.Status, geoResult.Reason = "", ""
+	}
 
 	blockers := ValidateEditorial(snap, input.EvaluatedAt)
 	blockers = append(blockers, geographicBlockers(geoResult)...)
 
 	return buildReport(input, geoResult, blockers), nil
+}
+
+func snapshotFailure(err error) error {
+	if errors.Is(err, ErrNotFound) {
+		return ErrNotFound
+	}
+	if errors.Is(err, ErrCorruptData) {
+		return failure{category: ErrCorruptData, cause: err}
+	}
+	return failure{category: ErrSnapshotUnavailable, cause: err}
 }
 
 func buildReport(input Input, geoResult geography.Result, blockers []Blocker) Report {

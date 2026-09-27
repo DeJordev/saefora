@@ -357,6 +357,9 @@ func TestValidateReadiness_InvalidPointIndicesStillReportEditorialBlockers(t *te
 	if report.Ready || !hasFieldBlocker(report.Blockers, "points_order") || !hasFieldBlocker(report.Blockers, "name_gl") {
 		t.Fatalf("expected point and name blockers in non-ready report, got: %+v", report)
 	}
+	if report.GeographicStatus == geography.Eligible {
+		t.Fatalf("unassessed selected points must not be reported as geographically eligible")
+	}
 }
 
 func TestValidateReadiness_PrivacyPreservedInReport(t *testing.T) {
