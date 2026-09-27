@@ -18,9 +18,9 @@ import (
 )
 
 var (
-	errInspectMissingFlags  = errors.New("--route-id and --revision are required")
-	errInvalidRouteIDUUID   = errors.New("invalid route-id UUID")
-	errInvalidInspectRevNum = errors.New("revision number must be between 1 and 2147483647")
+	errInspectMissingFlags   = errors.New("--route-id and --revision are required")
+	errInvalidRouteIDUUID    = errors.New("invalid route-id UUID")
+	errInvalidRevisionNumber = errors.New("revision number must be between 1 and 2147483647")
 )
 
 type inspectArgs struct {
@@ -67,7 +67,7 @@ func parseInspectArgs(args []string) (inspectArgs, error) {
 
 	revNum, err := strconv.ParseInt(revStr, 10, 64)
 	if err != nil || revNum <= 0 || revNum > math.MaxInt32 {
-		return inspectArgs{}, errInvalidInspectRevNum
+		return inspectArgs{}, errInvalidRevisionNumber
 	}
 
 	return inspectArgs{routeID: routeID, revision: int(revNum)}, nil
@@ -79,7 +79,7 @@ func reportInspectArgError(stdout, stderr io.Writer, err error) int {
 		return 0
 	}
 	fmt.Fprintf(stderr, "error: %v\n", err)
-	if !errors.Is(err, errInvalidRouteIDUUID) && !errors.Is(err, errInvalidInspectRevNum) {
+	if !errors.Is(err, errInvalidRouteIDUUID) && !errors.Is(err, errInvalidRevisionNumber) {
 		printInspectHelp(stderr)
 	}
 	return 2

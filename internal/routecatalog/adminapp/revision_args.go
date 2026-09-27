@@ -70,7 +70,7 @@ func (fs *revisionFlagSet) parse(args []string) (revisionTarget, error) {
 	}
 	number, err := strconv.ParseInt(fs.revision, 10, 64)
 	if err != nil || number <= 0 || number > math.MaxInt32 {
-		return revisionTarget{}, errInvalidInspectRevNum
+		return revisionTarget{}, errInvalidRevisionNumber
 	}
 	if err := fs.checkActor(); err != nil {
 		return revisionTarget{}, err
