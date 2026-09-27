@@ -9,16 +9,19 @@ func printRouteHelp(w io.Writer) {
 	fmt.Fprint(w, `Usage: admin route <command>
 
 Commands:
-  import     --gpx <file> --source <description>
-  inspect    --route-id <UUID> --revision <number>
-  edit       --route-id <UUID> --revision <number> --file <path.json>
-  readiness  --route-id <UUID> --revision <number>
-  duplicates --route-id <UUID> --revision <number>
-  validate   --route-id <UUID> --revision <number> --actor <name> [--finding <path.json>]
-  approve    --route-id <UUID> --revision <number> --actor <name>
-  resolve-duplicate --route-id <UUID> --revision <number> --actor <name> --decision <path.json>
+  import             --gpx <file> --source <description>
+  inspect            --route-id <UUID> --revision <number>
+  edit               --route-id <UUID> --revision <number> --file <path.json>
+  readiness          --route-id <UUID> --revision <number>
+  duplicates         --route-id <UUID> --revision <number>
+  resolve-duplicate  --route-id <UUID> --revision <number> --actor <name> --decision <path.json>
+  validate           --route-id <UUID> --revision <number> --actor <name> [--finding <path.json>]
+  approve            --route-id <UUID> --revision <number> --actor <name>
+  reject             --route-id <UUID> --revision <number> --actor <name> --reason <text>...
+  correct            --route-id <UUID> --revision <number>
 
-Run 'admin route <command> --help' for a command's flags.
+Approval never publishes a route. Run 'admin route <command> --help' for a
+command's flags.
 `)
 }
 
@@ -133,5 +136,33 @@ Flags:
   --route-id string   route UUID
   --revision int      revision number (positive integer)
   --actor string      editor recorded with the decision
+`)
+}
+
+func printRejectHelp(w io.Writer) {
+	fmt.Fprint(w, `Usage: admin route reject --route-id <UUID> --revision <number> --actor <name> --reason <text> [--reason <text>...]
+
+Rejects a draft or validated revision at the current UTC time with one or
+more actionable reasons, kept in the given order and never printed. The
+rejected revision stays intact; use 'admin route correct' to continue.
+Requires DATABASE_URL.
+
+Flags:
+  --route-id string   route UUID
+  --revision int      revision number (positive integer)
+  --actor string      editor recorded with the decision
+  --reason string     actionable rejection reason (repeatable)
+`)
+}
+
+func printCorrectHelp(w io.Writer) {
+	fmt.Fprint(w, `Usage: admin route correct --route-id <UUID> --revision <number>
+
+Prepares a new private draft from a rejected revision's content. The
+rejected revision and its decision stay unchanged. Requires DATABASE_URL.
+
+Flags:
+  --route-id string   rejected revision's route UUID
+  --revision int      rejected revision number (positive integer)
 `)
 }

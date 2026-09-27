@@ -27,6 +27,8 @@ func revisionCommands(t *testing.T) []revisionCommand {
 		{name: "resolve-duplicate", extra: []string{"--actor", "editora", "--decision", writeJSONFile(t, existingRouteDecision())}},
 		{name: "validate", extra: []string{"--actor", "editora"}},
 		{name: "approve", extra: []string{"--actor", "editora"}},
+		{name: "reject", extra: []string{"--actor", "editora", "--reason", "fix attribution"}},
+		{name: "correct"},
 	}
 }
 
@@ -114,6 +116,7 @@ func decisionCommands(t *testing.T) []revisionCommand {
 		{name: "resolve-duplicate", extra: []string{"--decision", writeJSONFile(t, existingRouteDecision())}},
 		{name: "validate"},
 		{name: "approve"},
+		{name: "reject", extra: []string{"--reason", "fix attribution"}},
 	}
 }
 

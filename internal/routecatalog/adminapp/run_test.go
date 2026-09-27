@@ -26,6 +26,16 @@ func TestRun_HelpWithoutArguments(t *testing.T) {
 	}
 }
 
+func TestRun_HelpAdvertisesEveryCommand(t *testing.T) {
+	var stdout bytes.Buffer
+	printRouteHelp(&stdout)
+	for name := range routeCommands {
+		if !strings.Contains(stdout.String(), "\n  "+name+" ") {
+			t.Errorf("route help does not advertise %q: %q", name, stdout.String())
+		}
+	}
+}
+
 func TestRun_HelpFlags(t *testing.T) {
 	for _, tc := range []struct {
 		args []string

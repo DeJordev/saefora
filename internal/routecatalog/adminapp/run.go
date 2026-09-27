@@ -18,6 +18,8 @@ var routeCommands = map[string]commandFunc{
 	"resolve-duplicate": runResolveDuplicate,
 	"validate":          runValidate,
 	"approve":           runApprove,
+	"reject":            runReject,
+	"correct":           runCorrect,
 }
 
 // Run executes the admin route command family.
