@@ -24,15 +24,13 @@ func resolvePoints(selections *[]PointSelection, rawGPX []byte) (bool, []StoredP
 	}
 
 	storedPoints := make([]StoredPoint, len(pts))
+	prevIndex := -1
 	for i, p := range pts {
-		prevIndex := -1
-		if i > 0 {
-			prevIndex = pts[i-1].GPXIndex
-		}
 		sp, err := convertPointSelection(p, track.Points, i, prevIndex)
 		if err != nil {
 			return false, nil, err
 		}
+		prevIndex = p.GPXIndex
 		storedPoints[i] = sp
 	}
 

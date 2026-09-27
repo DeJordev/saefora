@@ -2,6 +2,7 @@ package drafts
 
 import (
 	"math"
+	"slices"
 	"strings"
 	"time"
 )
@@ -17,96 +18,70 @@ func resolveSource(inputSource *string, currentSource string) (string, error) {
 	return *inputSource, nil
 }
 
-type textAndSpanishResult struct {
-	nameGL        *string
-	shortDescGL   *string
-	nameES        *string
-	shortDescES   *string
-	spanishStatus *string
+func resolveTextParams(input EditInput, stored StoredRevisionForUpdate, p *UpdateEditorialParams) error {
+	var err error
+	if p.NameGL, err = applyTextPatch(input.NameGL, stored.NameGL); err != nil {
+		return err
+	}
+	if p.ShortDescriptionGL, err = applyTextPatch(input.ShortDescriptionGL, stored.ShortDescriptionGL); err != nil {
+		return err
+	}
+	if p.NameES, err = applyTextPatch(input.NameES, stored.NameES); err != nil {
+		return err
+	}
+	if p.ShortDescriptionES, err = applyTextPatch(input.ShortDescriptionES, stored.ShortDescriptionES); err != nil {
+		return err
+	}
+
+	p.SpanishReviewStatus = resolveSpanishStatus(input, stored, p.NameES, p.ShortDescriptionES)
+	if p.SpanishReviewStatus != nil && *p.SpanishReviewStatus != "pending" && *p.SpanishReviewStatus != "reviewed" {
+		return ErrInvalidStatus
+	}
+	return nil
 }
 
-func buildTextAndSpanishParams(input EditInput, stored StoredRevisionForUpdate) (textAndSpanishResult, error) {
-	nameGL, err := applyTextPatch(input.NameGL, stored.NameGL)
-	if err != nil {
-		return textAndSpanishResult{}, err
+func resolveRightsParams(input EditInput, stored StoredRevisionForUpdate, p *UpdateEditorialParams) error {
+	var err error
+	if p.Author, err = applyTextPatch(input.Author, stored.Author); err != nil {
+		return err
 	}
-	shortDescGL, err := applyTextPatch(input.ShortDescriptionGL, stored.ShortDescriptionGL)
-	if err != nil {
-		return textAndSpanishResult{}, err
+	if p.RightsBasis, err = applyControlledPatch(input.RightsBasis, stored.RightsBasis, []string{"license", "express_permission"}); err != nil {
+		return err
 	}
-	nameES, err := applyTextPatch(input.NameES, stored.NameES)
-	if err != nil {
-		return textAndSpanishResult{}, err
+	if p.RightsDescription, err = applyTextPatch(input.RightsDescription, stored.RightsDescription); err != nil {
+		return err
 	}
-	shortDescES, err := applyTextPatch(input.ShortDescriptionES, stored.ShortDescriptionES)
-	if err != nil {
-		return textAndSpanishResult{}, err
+	if p.PublicAttribution, err = applyTextPatch(input.PublicAttribution, stored.PublicAttribution); err != nil {
+		return err
 	}
-
-	spanishStatus := resolveSpanishStatus(input, stored, nameES, shortDescES)
-	if spanishStatus != nil && *spanishStatus != "pending" && *spanishStatus != "reviewed" {
-		return textAndSpanishResult{}, ErrInvalidStatus
+	if p.PermissionEvidenceReference, err = applyTextPatch(input.PermissionEvidenceReference, stored.PermissionEvidenceReference); err != nil {
+		return err
 	}
 
-	return textAndSpanishResult{
-		nameGL:        nameGL,
-		shortDescGL:   shortDescGL,
-		nameES:        nameES,
-		shortDescES:   shortDescES,
-		spanishStatus: spanishStatus,
-	}, nil
+	allowedStatuses := []string{"pending", "permitted", "denied"}
+	if p.RightsReviewStatus, err = applyControlledPatch(input.RightsReviewStatus, stored.RightsReviewStatus, allowedStatuses); err != nil {
+		return err
+	}
+	if p.AccessReviewStatus, err = applyControlledPatch(input.AccessReviewStatus, stored.AccessReviewStatus, allowedStatuses); err != nil {
+		return err
+	}
+
+	p.RightsReviewedAt = applyTimePatch(input.RightsReviewedAt, stored.RightsReviewedAt)
+	p.AccessReviewedAt = applyTimePatch(input.AccessReviewedAt, stored.AccessReviewedAt)
+	p.PermissionExpiresAt = applyTimePatch(input.PermissionExpiresAt, stored.PermissionExpiresAt)
+	return nil
 }
 
-type rightsResult struct {
-	author      *string
-	rightsBasis *string
-	rightsDesc  *string
-	publicAttr  *string
-	permRef     *string
-}
-
-func buildRightsParams(input EditInput, stored StoredRevisionForUpdate) (rightsResult, error) {
-	author, err := applyTextPatch(input.Author, stored.Author)
-	if err != nil {
-		return rightsResult{}, err
+func resolveMetricsAndPoints(input EditInput, stored StoredRevisionForUpdate, p *UpdateEditorialParams) error {
+	var err error
+	if p.IntendedDurationMinutes, err = resolveDuration(input.IntendedDurationMinutes, stored.IntendedDurationMinutes); err != nil {
+		return err
 	}
-	rightsBasis, err := applyControlledPatch(input.RightsBasis, stored.RightsBasis, []string{"license", "express_permission"})
-	if err != nil {
-		return rightsResult{}, err
+	if p.EditorialAscentMeters, p.EditorialAscentSource, err = resolveAscent(input, stored); err != nil {
+		return err
 	}
-	rightsDesc, err := applyTextPatch(input.RightsDescription, stored.RightsDescription)
-	if err != nil {
-		return rightsResult{}, err
-	}
-	publicAttr, err := applyTextPatch(input.PublicAttribution, stored.PublicAttribution)
-	if err != nil {
-		return rightsResult{}, err
-	}
-	permRef, err := applyTextPatch(input.PermissionEvidenceReference, stored.PermissionEvidenceReference)
-	if err != nil {
-		return rightsResult{}, err
-	}
-
-	return rightsResult{
-		author:      author,
-		rightsBasis: rightsBasis,
-		rightsDesc:  rightsDesc,
-		publicAttr:  publicAttr,
-		permRef:     permRef,
-	}, nil
-}
-
-func buildReviewStatusParams(input EditInput, stored StoredRevisionForUpdate) (*string, *string, error) {
-	allowed := []string{"pending", "permitted", "denied"}
-	rightsStatus, err := applyControlledPatch(input.RightsReviewStatus, stored.RightsReviewStatus, allowed)
-	if err != nil {
-		return nil, nil, err
-	}
-	accessStatus, err := applyControlledPatch(input.AccessReviewStatus, stored.AccessReviewStatus, allowed)
-	if err != nil {
-		return nil, nil, err
-	}
-	return rightsStatus, accessStatus, nil
+	p.ReplacePoints, p.Points, err = resolvePoints(input.Points, stored.RawGPX)
+	return err
 }
 
 func applyTextPatch(patch Patch[string], current *string) (*string, error) {
@@ -131,10 +106,8 @@ func applyControlledPatch(patch Patch[string], current *string, allowed []string
 		return nil, nil
 	}
 	val := strings.TrimSpace(*patch.Value)
-	for _, a := range allowed {
-		if val == a {
-			return &val, nil
-		}
+	if slices.Contains(allowed, val) {
+		return &val, nil
 	}
 	return nil, ErrInvalidStatus
 }
@@ -155,25 +128,20 @@ func resolveSpanishStatus(input EditInput, stored StoredRevisionForUpdate, nameE
 		(input.ShortDescriptionES.Specified && !equalStringPtr(shortDescES, stored.ShortDescriptionES))
 
 	if spanishChanged {
-		pending := "pending"
-		return &pending
+		return stringPtr("pending")
 	}
 
 	if input.SpanishReviewed != nil {
-		var status string
 		if *input.SpanishReviewed {
-			status = "reviewed"
-		} else {
-			status = "pending"
+			return stringPtr("reviewed")
 		}
-		return &status
+		return stringPtr("pending")
 	}
 
 	if stored.SpanishReviewStatus != nil {
 		return stored.SpanishReviewStatus
 	}
-	pending := "pending"
-	return &pending
+	return stringPtr("pending")
 }
 
 func resolveDuration(patch Patch[int], current *int) (*int, error) {
@@ -200,7 +168,7 @@ func resolveAscent(input EditInput, stored StoredRevisionForUpdate) (*float64, *
 		return nil, nil, err
 	}
 
-	if (ascent != nil && (ascentSource == nil || *ascentSource == "")) || (ascent == nil && ascentSource != nil) {
+	if (ascent == nil) != (ascentSource == nil) {
 		return nil, nil, ErrInvalidAscent
 	}
 
@@ -239,11 +207,15 @@ func parseAscentSource(patch Patch[string], current *string, ascentPatch Patch[f
 }
 
 func equalStringPtr(a, b *string) bool {
-	if a == nil && b == nil {
+	if a == b {
 		return true
 	}
 	if a == nil || b == nil {
 		return false
 	}
 	return *a == *b
+}
+
+func stringPtr(s string) *string {
+	return &s
 }
