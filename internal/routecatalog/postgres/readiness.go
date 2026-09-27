@@ -25,7 +25,12 @@ func (s *Store) GetRevisionSnapshot(ctx context.Context, routeID uuid.UUID, revi
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	qtx := s.queries.WithTx(tx)
+	return revisionSnapshot(ctx, s.queries.WithTx(tx), routeID, revisionNumber)
+}
+
+// revisionSnapshot reads one revision and its points through qtx, so callers
+// choose the transaction that makes the snapshot coherent.
+func revisionSnapshot(ctx context.Context, qtx *generated.Queries, routeID uuid.UUID, revisionNumber int) (readiness.RevisionSnapshot, error) {
 	row, err := qtx.GetRouteRevision(ctx, generated.GetRouteRevisionParams{
 		RouteID:        pgtype.UUID{Bytes: routeID, Valid: true},
 		RevisionNumber: int32(revisionNumber),

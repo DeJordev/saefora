@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
 	"github.com/DeJordev/saefora/internal/routecatalog/gpx"
 )
 
@@ -73,9 +71,9 @@ SELECT track_state.boundary_valid, track_state.boundary_empty,
 FROM track_state CROSS JOIN point_state CROSS JOIN affected
 `
 
-func classify(ctx context.Context, pool *pgxpool.Pool, boundary, line, selected []byte) (spatialResult, error) {
+func classify(ctx context.Context, db Querier, boundary, line, selected []byte) (spatialResult, error) {
 	var result spatialResult
-	err := pool.QueryRow(ctx, classificationQuery, boundary, line, selected, reviewBandLimitMetres).Scan(
+	err := db.QueryRow(ctx, classificationQuery, boundary, line, selected, reviewBandLimitMetres).Scan(
 		&result.boundaryValid,
 		&result.boundaryEmpty,
 		&result.trackOutside,

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/DeJordev/saefora/internal/routecatalog/gpx"
 )
@@ -88,6 +88,12 @@ type selectedCoordinate struct {
 	Latitude  float64 `json:"latitude"`
 }
 
+// Querier runs one PostGIS query. A *pgxpool.Pool or a pgx.Tx satisfies it, so
+// a caller that holds a transaction keeps the evaluation on its connection.
+type Querier interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
 type spatialResult struct {
 	boundaryValid bool
 	boundaryEmpty bool
@@ -100,8 +106,8 @@ type spatialResult struct {
 
 // Evaluate validates selected indices and classifies every segment of track
 // against the pinned official area using PostGIS metre-based geometry.
-func Evaluate(ctx context.Context, pool *pgxpool.Pool, track gpx.Track, pointIndices []int, manual *ManualFinding) (Result, error) {
-	if ctx == nil || pool == nil {
+func Evaluate(ctx context.Context, db Querier, track gpx.Track, pointIndices []int, manual *ManualFinding) (Result, error) {
+	if ctx == nil || db == nil {
 		return Result{}, errors.New("geographic evaluator requires context and PostgreSQL")
 	}
 	if err := validateTrack(track); err != nil {
@@ -125,7 +131,7 @@ func Evaluate(ctx context.Context, pool *pgxpool.Pool, track gpx.Track, pointInd
 	if err != nil {
 		return result, fmt.Errorf("encode selected route points: %w", err)
 	}
-	spatial, err := classify(ctx, pool, boundary, line, selectedJSON)
+	spatial, err := classify(ctx, db, boundary, line, selectedJSON)
 	if err != nil {
 		return result, err
 	}
