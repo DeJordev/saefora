@@ -235,7 +235,7 @@ func TestValidateReadiness_MultipleBlockersCombined(t *testing.T) {
 	ctx := context.Background()
 	evalTime := time.Date(2026, 9, 27, 12, 0, 0, 0, time.UTC)
 	snap := validSnapshotWithGPX()
-	snap.NameGL = nil                 // blocker 1
+	snap.NameGL = nil                     // blocker 1
 	snap.IntendedDurationMinutes = ptr(0) // blocker 2
 
 	geoResult := geography.Result{
