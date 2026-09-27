@@ -124,3 +124,79 @@ func TestRouteCatalogDuplicates_ReportsBroadSearch(t *testing.T) {
 		t.Fatalf("broad search must report incomplete, got %v", err)
 	}
 }
+
+func TestRouteCatalogDuplicates_ConcurrentDecisionsKeepOneOutcome(t *testing.T) {
+	pool := routeCatalogPool(t)
+	track := "SRID=4326;LINESTRING(-8.545 42.880, -8.543 42.885, -8.540 42.890)"
+	candidateID, candidateRevID := insertDraftWithWKT(t, pool, track, "candidate", 1200)
+	t.Cleanup(func() { deleteRouteAndRevisions(t, pool, candidateID) })
+	sourceID, sourceRevID := insertDraftWithWKT(t, pool, track, "source", 1200)
+	t.Cleanup(func() { deleteRouteAndRevisions(t, pool, sourceID) })
+	store := postgres.NewStore(pool)
+	uc := duplicates.NewUseCase(store, store)
+	start := make(chan struct{})
+	outcomes := make(chan error, 2)
+	for _, reason := range []string{"distinct path A", "distinct path B"} {
+		go func(reason string) {
+			<-start
+			_, err := uc.Resolve(context.Background(), duplicates.ResolutionInput{
+				SourceRouteID: sourceID, SourceRevisionNumber: 1,
+				DecisionKind: duplicates.DecisionKindDistinctIdentity,
+				Actor:        "editor", DecidedAt: time.Date(2026, 9, 27, 12, 0, 0, 0, time.UTC),
+				CandidateRouteIDs: []uuid.UUID{candidateID}, CandidateRevisionIDs: []int64{candidateRevID},
+				Reason: &reason,
+			})
+			outcomes <- err
+		}(reason)
+	}
+	close(start)
+	var successes int
+	for range 2 {
+		if err := <-outcomes; err == nil {
+			successes++
+		} else if !errors.Is(err, duplicates.ErrConflict) && !errors.Is(err, duplicates.ErrStorageFailure) {
+			t.Fatalf("unexpected concurrent resolution error: %v", err)
+		}
+	}
+	if successes != 1 {
+		t.Fatalf("expected exactly one committed decision, got %d", successes)
+	}
+	var count int
+	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM route_duplicate_resolutions WHERE source_revision_id = $1`, sourceRevID).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 1 {
+		t.Fatalf("expected one decision row, got %d", count)
+	}
+}
+
+func TestRouteCatalogDuplicates_RollsBackAfterDecisionInsertFailure(t *testing.T) {
+	pool := routeCatalogPool(t)
+	track := "SRID=4326;LINESTRING(-8.545 42.880, -8.543 42.885, -8.540 42.890)"
+	targetID, targetRevID := insertDraftWithWKT(t, pool, track, "target", 1200)
+	t.Cleanup(func() { deleteRouteAndRevisions(t, pool, targetID) })
+	sourceID, sourceRevID := insertDraftWithWKT(t, pool, track, "source", 1200)
+	t.Cleanup(func() { deleteRouteAndRevisions(t, pool, sourceID) })
+	// Directly exercise the persistence boundary to make its actor constraint fail
+	// after it has inserted the destination revision within the transaction.
+	_, err := postgres.NewStore(pool).ResolveDuplicate(context.Background(), duplicates.ResolutionInput{
+		SourceRouteID: sourceID, SourceRevisionNumber: 1,
+		DecisionKind: duplicates.DecisionKindExistingRoute,
+		Actor:        "", DecidedAt: time.Date(2026, 9, 27, 12, 0, 0, 0, time.UTC),
+		CandidateRouteIDs: []uuid.UUID{targetID}, CandidateRevisionIDs: []int64{targetRevID},
+		TargetRouteID: &targetID,
+	})
+	if !errors.Is(err, duplicates.ErrStorageFailure) {
+		t.Fatalf("expected database constraint failure, got %v", err)
+	}
+	var targetRevisions, decisions int
+	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM route_revisions WHERE route_id = $1`, targetID).Scan(&targetRevisions); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM route_duplicate_resolutions WHERE source_revision_id = $1`, sourceRevID).Scan(&decisions); err != nil {
+		t.Fatal(err)
+	}
+	if targetRevisions != 1 || decisions != 0 {
+		t.Fatalf("failed resolution left partial state: target revisions=%d, decisions=%d", targetRevisions, decisions)
+	}
+}
