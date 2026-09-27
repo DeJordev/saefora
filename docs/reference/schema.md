@@ -304,12 +304,28 @@ identidade independente (`distinct_identity`). En `route_revisions`,
 elixible para aprobación independente, mentres `derived_from_revision_id` e
 `duplicate_resolution_id` proporcionan trazabilidade á nova revisión.
 
+`route_revisions.editorial_state` garda o estado editorial privado de cada
+revisión (`draft`, `validated`, `approved` ou `rejected`). A validación
+conxela o contido; a aprobación nunca cambia a revisión pública. Editar unha
+revisión validada ou aprobada, ou corrixir unha rexeitada, crea un novo
+borrador vinculado mediante `derived_from_revision_id`.
+`route_revision_decisions` conserva cada decisión editorial exitosa co actor,
+o momento, a transición, un resumo criptográfico do contido decidido e, na
+validación e na aprobación, o resultado xeográfico. Cada revisión admite unha
+decisión de cada tipo e, como máximo, unha aprobación ou un rexeitamento; o
+rexeitamento esixe motivos. `route_boundary_findings` garda a constatación
+manual afirmativa da banda fronteiriza aceptada por unha validación; é
+evidencia privada. Reverter esta migración elimina o estado e o historial de
+decisións.
+
 ```mermaid
 erDiagram
     routes ||--o{ route_revisions : "ten"
     route_revisions ||--o{ route_revision_points : "ten"
     routes ||--o{ route_duplicate_resolutions : "orixina"
     route_revisions ||--o{ route_duplicate_resolutions : "resolve"
+    route_revisions ||--o{ route_revision_decisions : "decide"
+    route_revision_decisions ||--o| route_boundary_findings : "acepta"
     routes {
         uuid id PK
         timestamptz created_at
@@ -345,6 +361,7 @@ erDiagram
         bigint resolved_into_revision_id FK
         bigint derived_from_revision_id FK
         bigint duplicate_resolution_id FK
+        text editorial_state
         timestamptz created_at
     }
     route_revision_points {
@@ -371,6 +388,37 @@ erDiagram
         text distinct_reason
         timestamptz created_at
     }
+    route_revision_decisions {
+        bigint id PK
+        uuid route_id FK
+        bigint route_revision_id FK,UK
+        text decision_kind UK
+        text actor
+        timestamptz decided_at
+        text previous_state
+        text resulting_state
+        text_array reasons
+        text content_digest
+        text boundary_edition
+        text track_identity
+        text geographic_status
+        text geographic_reason
+        timestamptz created_at
+    }
+    route_boundary_findings {
+        bigint id PK
+        bigint decision_id FK,UK
+        text decision_kind FK
+        text boundary_edition
+        text track_identity
+        text affected
+        text reviewer
+        timestamptz reviewed_at
+        text evidence
+        text rationale
+        boolean whole_route_in_galicia
+        timestamptz created_at
+    }
 ```
 
 ## Valores controlados
@@ -391,6 +439,8 @@ tamén queda baleira cando o resultado non é un fallo.
 | `route_revisions.rights_basis` | `license`, `express_permission` |
 | `route_revisions.rights_review_status`, `route_revisions.access_review_status` | `pending`, `permitted`, `denied` |
 | `route_duplicate_resolutions.decision_kind` | `existing_route`, `distinct_identity` |
+| `route_revisions.editorial_state`, `route_revision_decisions.previous_state`, `route_revision_decisions.resulting_state` | `draft`, `validated`, `approved`, `rejected` |
+| `route_revision_decisions.decision_kind` | `validate`, `approve`, `reject` |
 
 `failed` esixe categoría; `canceled` esixe `canceled`; `complete`, `partial`
 e `no_targets` non levan categoría. `no_targets` non leva execución nin

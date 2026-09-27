@@ -14,6 +14,21 @@ type Route struct {
 	CurrentPublicRevisionID pgtype.Int8
 }
 
+type RouteBoundaryFinding struct {
+	ID                  int64
+	DecisionID          int64
+	DecisionKind        string
+	BoundaryEdition     string
+	TrackIdentity       string
+	Affected            string
+	Reviewer            string
+	ReviewedAt          pgtype.Timestamptz
+	Evidence            string
+	Rationale           string
+	WholeRouteInGalicia bool
+	CreatedAt           pgtype.Timestamptz
+}
+
 type RouteDuplicateResolution struct {
 	ID                   int64
 	SourceRouteID        pgtype.UUID
@@ -60,6 +75,25 @@ type RouteRevision struct {
 	ResolvedIntoRevisionID      pgtype.Int8
 	DerivedFromRevisionID       pgtype.Int8
 	DuplicateResolutionID       pgtype.Int8
+	EditorialState              string
+}
+
+type RouteRevisionDecision struct {
+	ID               int64
+	RouteID          pgtype.UUID
+	RouteRevisionID  int64
+	DecisionKind     string
+	Actor            string
+	DecidedAt        pgtype.Timestamptz
+	PreviousState    string
+	ResultingState   string
+	Reasons          []string
+	ContentDigest    string
+	BoundaryEdition  pgtype.Text
+	TrackIdentity    pgtype.Text
+	GeographicStatus pgtype.Text
+	GeographicReason pgtype.Text
+	CreatedAt        pgtype.Timestamptz
 }
 
 type RouteRevisionPoint struct {

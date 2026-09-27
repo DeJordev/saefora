@@ -67,6 +67,11 @@ func deleteRouteAndRevisions(t *testing.T, pool *pgxpool.Pool, routeID uuid.UUID
 		WHERE route_revision_id IN (SELECT id FROM route_revisions WHERE route_id = $1)
 	`, routeID)
 	exec(`
+		DELETE FROM route_boundary_findings
+		WHERE decision_id IN (SELECT id FROM route_revision_decisions WHERE route_id = $1)
+	`, routeID)
+	exec(`DELETE FROM route_revision_decisions WHERE route_id = $1`, routeID)
+	exec(`
 		DELETE FROM route_duplicate_resolutions
 		WHERE source_route_id = $1 OR target_route_id = $1
 		   OR source_revision_id IN (SELECT id FROM route_revisions WHERE route_id = $1)

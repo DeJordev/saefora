@@ -15,8 +15,8 @@ func TestRouteCatalogDuplicatesMigrationRollbackAndReapply(t *testing.T) {
 	t.Cleanup(func() { assertDatabaseDropped(t, maintURL, dbName) })
 	createDisposableDatabase(t, maintURL, dbName)
 
-	// 1. Run all migrations up to date (version 15).
-	runGooseCommand(t, dispURL, "up")
+	// 1. Run migrations up to version 15.
+	runGooseCommand(t, dispURL, "up-to", "15")
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -51,8 +51,8 @@ func TestRouteCatalogDuplicatesMigrationRollbackAndReapply(t *testing.T) {
 	assertIndexExists(t, ctx, dispConn, "route_revisions_track_idx", true)
 	assertIndexExists(t, ctx, dispConn, "route_revision_points_rev_idx", true)
 
-	// 3. Reapply goose Up to 15.
-	runGooseCommand(t, dispURL, "up")
+	// 3. Reapply migrations up to 15.
+	runGooseCommand(t, dispURL, "up-to", "15")
 	assertMigrationVersion(t, ctx, dispConn, 15)
 	assertTablesExist(t, ctx, dispConn, []string{"route_duplicate_resolutions"}, true)
 	assertIndexExists(t, ctx, dispConn, "route_duplicate_resolutions_source_idx", true)
