@@ -56,9 +56,14 @@ type Input struct {
 }
 
 // StoredPoint represents one stored evaluation point for snapshot reading.
+// Altitude fields are part of the revision content that review decisions
+// digest; readiness itself does not require them.
 type StoredPoint struct {
-	Ordinal  int
-	GPXIndex int
+	Ordinal                 int
+	GPXIndex                int
+	GPXElevationMeters      *float64
+	EditorialAltitudeMeters *float64
+	EditorialAltitudeSource *string
 }
 
 // RevisionSnapshot is the internal private snapshot of a route revision.

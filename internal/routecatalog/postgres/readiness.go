@@ -60,8 +60,11 @@ func mapReadinessStoredPoints(ptRows []generated.RouteRevisionPoint) []readiness
 	points := make([]readiness.StoredPoint, len(ptRows))
 	for i, pt := range ptRows {
 		points[i] = readiness.StoredPoint{
-			Ordinal:  int(pt.Ordinal),
-			GPXIndex: int(pt.GpxIndex),
+			Ordinal:                 int(pt.Ordinal),
+			GPXIndex:                int(pt.GpxIndex),
+			GPXElevationMeters:      pointerFromFloat8(pt.GpxElevationM),
+			EditorialAltitudeMeters: pointerFromFloat8(pt.EditorialAltitudeM),
+			EditorialAltitudeSource: pointerFromText(pt.EditorialAltitudeSource),
 		}
 	}
 	return points
