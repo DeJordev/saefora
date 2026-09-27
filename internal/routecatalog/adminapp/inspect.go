@@ -92,13 +92,13 @@ func executeInspect(
 	routeID uuid.UUID,
 	revision int,
 ) int {
-	uc, closeDB, err := connect(ctx)
+	svc, closeDB, err := connect(ctx)
 	if err != nil {
 		return handleConnectError(stderr, err)
 	}
 	defer closeDB()
 
-	draft, err := uc.Get(ctx, routeID, revision)
+	draft, err := svc.drafts.Get(ctx, routeID, revision)
 	if err != nil {
 		return handleInspectError(stderr, err)
 	}

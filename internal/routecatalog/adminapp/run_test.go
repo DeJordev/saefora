@@ -84,3 +84,10 @@ func assertForbiddenSubstrings(t *testing.T, s string, subs []string) {
 		}
 	}
 }
+
+// connectWith returns a connectFunc that serves svc without a database.
+func connectWith(svc services) connectFunc {
+	return func(context.Context) (services, func(), error) {
+		return svc, func() {}, nil
+	}
+}

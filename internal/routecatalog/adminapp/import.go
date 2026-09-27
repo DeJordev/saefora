@@ -90,13 +90,13 @@ func executeImport(
 	rawGPX []byte,
 	source string,
 ) int {
-	uc, closeDB, err := connect(ctx)
+	svc, closeDB, err := connect(ctx)
 	if err != nil {
 		return handleConnectError(stderr, err)
 	}
 	defer closeDB()
 
-	result, err := uc.Import(ctx, drafts.ImportInput{
+	result, err := svc.drafts.Import(ctx, drafts.ImportInput{
 		RawGPX: rawGPX,
 		Source: source,
 	})

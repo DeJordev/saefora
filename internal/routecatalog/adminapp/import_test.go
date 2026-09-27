@@ -159,9 +159,7 @@ func TestImport_FileExceeds10MiB(t *testing.T) {
 func TestImport_MalformedGPXReportsSafeParserReason(t *testing.T) {
 	malformedPath := writeTempFile(t, []byte("<not-gpx>broken"))
 
-	connect := func(context.Context) (*drafts.UseCase, func(), error) {
-		return drafts.NewUseCase(&fakeDraftStore{}), func() {}, nil
-	}
+	connect := connectWith(services{drafts: drafts.NewUseCase(&fakeDraftStore{})})
 	var stdout, stderr bytes.Buffer
 	status := run(context.Background(), []string{"import", "--gpx", malformedPath, "--source", "Fed"}, &stdout, &stderr, connect)
 
@@ -217,9 +215,7 @@ func TestImport_StorageFailureMasksSensitiveDetails(t *testing.T) {
 		},
 	}
 
-	connect := func(context.Context) (*drafts.UseCase, func(), error) {
-		return drafts.NewUseCase(fakeStore), func() {}, nil
-	}
+	connect := connectWith(services{drafts: drafts.NewUseCase(fakeStore)})
 	var stdout, stderr bytes.Buffer
 
 	status := run(context.Background(), []string{"import", "--gpx", gpxPath, "--source", "Fed"}, &stdout, &stderr, connect)
@@ -262,9 +258,7 @@ func TestImport_WrappedStorageValidationErrorsStayPrivate(t *testing.T) {
 					return drafts.ImportResult{}, fmt.Errorf("storage detail %s: %w", secret, tc.cause)
 				},
 			}
-			connect := func(context.Context) (*drafts.UseCase, func(), error) {
-				return drafts.NewUseCase(fakeStore), func() {}, nil
-			}
+			connect := connectWith(services{drafts: drafts.NewUseCase(fakeStore)})
 			var stdout, stderr bytes.Buffer
 			status := run(context.Background(), []string{"import", "--gpx", gpxPath, "--source", "Fed"}, &stdout, &stderr, connect)
 			if status != 1 || stderr.String() != "error: could not save route draft\n" || stdout.Len() != 0 {
@@ -288,9 +282,7 @@ func TestImport_SuccessOutputFormatting(t *testing.T) {
 		},
 	}
 
-	connect := func(context.Context) (*drafts.UseCase, func(), error) {
-		return drafts.NewUseCase(fakeStore), func() {}, nil
-	}
+	connect := connectWith(services{drafts: drafts.NewUseCase(fakeStore)})
 	var stdout, stderr bytes.Buffer
 
 	status := run(context.Background(), []string{"import", "--gpx", gpxPath, "--source", "Fed"}, &stdout, &stderr, connect)

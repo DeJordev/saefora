@@ -126,9 +126,7 @@ func TestInspect_NotFoundReportsSafeMessage(t *testing.T) {
 		},
 	}
 
-	connect := func(context.Context) (*drafts.UseCase, func(), error) {
-		return drafts.NewUseCase(fakeStore), func() {}, nil
-	}
+	connect := connectWith(services{drafts: drafts.NewUseCase(fakeStore)})
 	var stdout, stderr bytes.Buffer
 	status := run(context.Background(), []string{"inspect", "--route-id", validUUID, "--revision", "1"}, &stdout, &stderr, connect)
 
@@ -154,9 +152,7 @@ func TestInspect_StorageFailureMasksSensitiveDetails(t *testing.T) {
 		},
 	}
 
-	connect := func(context.Context) (*drafts.UseCase, func(), error) {
-		return drafts.NewUseCase(fakeStore), func() {}, nil
-	}
+	connect := connectWith(services{drafts: drafts.NewUseCase(fakeStore)})
 	var stdout, stderr bytes.Buffer
 	status := run(context.Background(), []string{"inspect", "--route-id", validUUID, "--revision", "1"}, &stdout, &stderr, connect)
 
@@ -202,9 +198,7 @@ func TestInspect_SuccessOutputWithAscentAndMultilineSource(t *testing.T) {
 		},
 	}
 
-	connect := func(context.Context) (*drafts.UseCase, func(), error) {
-		return drafts.NewUseCase(fakeStore), func() {}, nil
-	}
+	connect := connectWith(services{drafts: drafts.NewUseCase(fakeStore)})
 	var stdout, stderr bytes.Buffer
 	status := run(context.Background(), []string{"inspect", "--route-id", routeID.String(), "--revision", "1"}, &stdout, &stderr, connect)
 
@@ -254,9 +248,7 @@ func TestInspect_SuccessOutputWithAbsentAscent(t *testing.T) {
 		},
 	}
 
-	connect := func(context.Context) (*drafts.UseCase, func(), error) {
-		return drafts.NewUseCase(fakeStore), func() {}, nil
-	}
+	connect := connectWith(services{drafts: drafts.NewUseCase(fakeStore)})
 	var stdout, stderr bytes.Buffer
 	status := run(context.Background(), []string{"inspect", "--route-id", routeID.String(), "--revision", "1"}, &stdout, &stderr, connect)
 

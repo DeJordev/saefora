@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -14,33 +15,33 @@ import (
 	"github.com/DeJordev/saefora/internal/routecatalog/postgres"
 )
 
-type connectFunc func(ctx context.Context) (*drafts.UseCase, func(), error)
-
-func connectDatabase(ctx context.Context) (*drafts.UseCase, func(), error) {
+func connectDatabase(ctx context.Context) (services, func(), error) {
 	rawURL, ok := os.LookupEnv("DATABASE_URL")
 	rawURL = strings.TrimSpace(rawURL)
 	if !ok || rawURL == "" {
-		return nil, nil, errMissingDatabaseURL
+		return services{}, nil, errMissingDatabaseURL
 	}
 
 	config, err := pgxpool.ParseConfig(rawURL)
 	if err != nil {
-		return nil, nil, errInvalidDatabaseURL
+		return services{}, nil, errInvalidDatabaseURL
 	}
 
 	pool, err := pgxpool.NewWithConfig(ctx, config)
 	if err != nil {
-		return nil, nil, errDatabaseConnection
+		return services{}, nil, errDatabaseConnection
 	}
 
 	if err := pool.Ping(ctx); err != nil {
 		pool.Close()
-		return nil, nil, errDatabaseConnection
+		return services{}, nil, errDatabaseConnection
 	}
 
 	store := postgres.NewStore(pool)
-	uc := drafts.NewUseCase(store)
-	return uc, pool.Close, nil
+	return services{
+		drafts: drafts.NewUseCase(store),
+		now:    time.Now,
+	}, pool.Close, nil
 }
 
 var (
