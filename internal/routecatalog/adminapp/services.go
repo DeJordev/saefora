@@ -26,6 +26,7 @@ type connectFunc func(ctx context.Context) (services, func(), error)
 type draftService interface {
 	Import(ctx context.Context, input drafts.ImportInput) (drafts.ImportResult, error)
 	Get(ctx context.Context, routeID uuid.UUID, revisionNumber int) (drafts.Draft, error)
+	Edit(ctx context.Context, input drafts.EditInput) (drafts.Draft, error)
 }
 
 type readinessService interface {

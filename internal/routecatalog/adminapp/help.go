@@ -11,6 +11,7 @@ func printRouteHelp(w io.Writer) {
 Commands:
   import     --gpx <file> --source <description>
   inspect    --route-id <UUID> --revision <number>
+  edit       --route-id <UUID> --revision <number> --file <path.json>
   readiness  --route-id <UUID> --revision <number>
 
 Run 'admin route <command> --help' for a command's flags.
@@ -51,5 +52,20 @@ Requires DATABASE_URL.
 Flags:
   --route-id string   route UUID
   --revision int      revision number (positive integer)
+`)
+}
+
+func printEditHelp(w io.Writer) {
+	fmt.Fprint(w, `Usage: admin route edit --route-id <UUID> --revision <number> --file <path.json>
+
+Applies one partial editorial update from a local JSON object (max 1 MiB).
+Omitted keys keep their value and null clears an optional field. A draft is
+edited in place; a validated or approved revision yields a new linked draft.
+Requires DATABASE_URL.
+
+Flags:
+  --route-id string   route UUID
+  --revision int      revision number (positive integer)
+  --file string       path to the local JSON editorial patch
 `)
 }

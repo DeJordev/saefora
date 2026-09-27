@@ -22,6 +22,7 @@ func revisionCommands(t *testing.T) []revisionCommand {
 	t.Helper()
 	return []revisionCommand{
 		{name: "readiness"},
+		{name: "edit", extra: []string{"--file", writeJSONFile(t, `{"name_gl":"x"}`)}},
 	}
 }
 
