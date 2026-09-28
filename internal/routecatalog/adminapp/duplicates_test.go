@@ -180,10 +180,14 @@ func TestResolveDuplicate_RejectsInvalidDecisionFiles(t *testing.T) {
 		{"revision type", `{"kind":"distinct_identity","candidate_route_ids":["` + first + `"],"candidate_revision_ids":["PRIVATE-VALUE"],"reason":"r"}`, `field "candidate_revision_ids" has the wrong type`},
 		{"existing without target", `{"kind":"existing_route","candidate_route_ids":["` + first + `"],"candidate_revision_ids":[1]}`, `field "target_route_id" is required for existing_route`},
 		{"existing with reason", `{"kind":"existing_route","candidate_route_ids":["` + first + `"],"candidate_revision_ids":[1],"target_route_id":"` + first + `","reason":"PRIVATE-VALUE"}`, `field "reason" must be omitted for existing_route`},
+		{"existing with null reason", `{"kind":"existing_route","candidate_route_ids":["` + first + `"],"candidate_revision_ids":[1],"target_route_id":"` + first + `","reason":null}`, `field "reason" must be omitted for existing_route`},
 		{"bad target", `{"kind":"existing_route","candidate_route_ids":["` + first + `"],"candidate_revision_ids":[1],"target_route_id":"PRIVATE-VALUE"}`, `field "target_route_id" must be a route UUID`},
+		{"target wrong type", `{"kind":"existing_route","candidate_route_ids":["` + first + `"],"candidate_revision_ids":[1],"target_route_id":42}`, `field "target_route_id" has the wrong type`},
 		{"distinct without reason", `{"kind":"distinct_identity","candidate_route_ids":["` + first + `"],"candidate_revision_ids":[1]}`, `field "reason" is required for distinct_identity`},
 		{"distinct blank reason", `{"kind":"distinct_identity","candidate_route_ids":["` + first + `"],"candidate_revision_ids":[1],"reason":" \t"}`, `field "reason" is required for distinct_identity`},
+		{"reason wrong type", `{"kind":"distinct_identity","candidate_route_ids":["` + first + `"],"candidate_revision_ids":[1],"reason":42}`, `field "reason" has the wrong type`},
 		{"distinct with target", `{"kind":"distinct_identity","candidate_route_ids":["` + first + `","` + second + `"],"candidate_revision_ids":[1],"reason":"r","target_route_id":"` + first + `"}`, `field "target_route_id" must be omitted for distinct_identity`},
+		{"distinct with null target", `{"kind":"distinct_identity","candidate_route_ids":["` + first + `"],"candidate_revision_ids":[1],"reason":"r","target_route_id":null}`, `field "target_route_id" must be omitted for distinct_identity`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer

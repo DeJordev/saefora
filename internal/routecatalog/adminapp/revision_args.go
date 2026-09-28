@@ -98,7 +98,7 @@ func reportArgError(stdout, stderr io.Writer, err error, help func(io.Writer)) i
 		help(stdout)
 		return 0
 	}
-	fmt.Fprintf(stderr, "error: %v\n", err)
+	fmt.Fprintf(stderr, "error: %s\n", escapeControlCharacters(err.Error()))
 	help(stderr)
 	return 2
 }

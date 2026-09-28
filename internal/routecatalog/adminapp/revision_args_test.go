@@ -96,6 +96,18 @@ func TestRevisionCommands_InvalidArgumentsPrintUsage(t *testing.T) {
 	}
 }
 
+func TestRevisionCommands_UnknownFlagCannotForgeOutputLine(t *testing.T) {
+	for _, cmd := range revisionCommands(t) {
+		var stdout, stderr bytes.Buffer
+		status := run(context.Background(), cmd.args(uuid.NewString(), "1", "--bad\nstate: approved"),
+			&stdout, &stderr, refuseConnect(t))
+		if status != 2 || stdout.Len() != 0 ||
+			!strings.HasPrefix(stderr.String(), "error: flag provided but not defined: -bad\\nstate: approved\n") {
+			t.Fatalf("%s: status=%d stdout=%q stderr=%q", cmd.name, status, stdout.String(), stderr.String())
+		}
+	}
+}
+
 func TestRevisionCommands_ConnectionFailureIsOperational(t *testing.T) {
 	failing := func(context.Context) (services, func(), error) {
 		return services{}, nil, fmt.Errorf("dial postgres://u:secretpw@db-host: %w", errDatabaseConnection)

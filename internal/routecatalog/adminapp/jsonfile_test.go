@@ -1,10 +1,14 @@
 package adminapp
 
 import (
+	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 )
 
 type jsonSample struct {
@@ -40,6 +44,32 @@ func TestReadJSONFile_ExactlyOneMebibyteIsAccepted(t *testing.T) {
 	var got jsonSample
 	if err := readJSONFile(writeJSONFile(t, body), &got); err != nil {
 		t.Fatalf("a file of exactly 1 MiB must be accepted: %v", err)
+	}
+}
+
+func TestReadJSONFile_RejectsFIFOWithoutWaitingForAWriter(t *testing.T) {
+	const pathEnv = "SAEFORA_TEST_JSON_FIFO_PATH"
+	if path := os.Getenv(pathEnv); path != "" {
+		var got jsonSample
+		if err := readJSONFile(path, &got); err != errJSONFileRead {
+			t.Fatalf("got %v, want a safe file error", err)
+		}
+		return
+	}
+	path := filepath.Join(t.TempDir(), "input.fifo")
+	if err := syscall.Mkfifo(path, 0o600); err != nil {
+		t.Fatalf("create FIFO: %v", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestReadJSONFile_RejectsFIFOWithoutWaitingForAWriter$")
+	cmd.Env = append(os.Environ(), pathEnv+"="+path)
+	output, err := cmd.CombinedOutput()
+	if ctx.Err() == context.DeadlineExceeded {
+		t.Fatal("reading a FIFO blocked while waiting for a writer")
+	}
+	if err != nil {
+		t.Fatalf("FIFO read subprocess: %v: %s", err, output)
 	}
 }
 

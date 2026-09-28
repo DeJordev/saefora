@@ -9,6 +9,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"syscall"
 )
 
 const maxJSONFileBytes = 1 << 20 // 1 MiB
@@ -34,7 +35,8 @@ func readJSONFile(path string, dst any) error {
 }
 
 func readBoundedRegularFile(path string) ([]byte, error) {
-	f, err := os.Open(path)
+	// A FIFO must not wait for a writer before its file type can be checked.
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return nil, errJSONFileRead
 	}

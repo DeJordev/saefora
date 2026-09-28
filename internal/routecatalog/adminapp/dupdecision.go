@@ -1,6 +1,7 @@
 package adminapp
 
 import (
+	"encoding/json"
 	"strings"
 
 	"github.com/google/uuid"
@@ -12,11 +13,11 @@ import (
 // `duplicates` report. The source revision, actor and decision time come
 // from the command, never from the file.
 type duplicateDecisionFile struct {
-	Kind                 string   `json:"kind"`
-	CandidateRouteIDs    []string `json:"candidate_route_ids"`
-	CandidateRevisionIDs []int64  `json:"candidate_revision_ids"`
-	TargetRouteID        *string  `json:"target_route_id"`
-	Reason               *string  `json:"reason"`
+	Kind                 string          `json:"kind"`
+	CandidateRouteIDs    []string        `json:"candidate_route_ids"`
+	CandidateRevisionIDs []int64         `json:"candidate_revision_ids"`
+	TargetRouteID        json.RawMessage `json:"target_route_id"`
+	Reason               json.RawMessage `json:"reason"`
 }
 
 // readDuplicateDecision decodes the decision at path into a resolution input
@@ -63,13 +64,17 @@ func candidateSets(file duplicateDecisionFile) (duplicates.ResolutionInput, erro
 }
 
 func existingRouteInput(file duplicateDecisionFile, in duplicates.ResolutionInput) (duplicates.ResolutionInput, error) {
-	if file.Reason != nil {
+	if len(file.Reason) > 0 {
 		return duplicates.ResolutionInput{}, fieldError("reason", "must be omitted for existing_route")
 	}
-	if file.TargetRouteID == nil {
+	if len(file.TargetRouteID) == 0 || isJSONNull(file.TargetRouteID) {
 		return duplicates.ResolutionInput{}, fieldError("target_route_id", "is required for existing_route")
 	}
-	target, err := uuid.Parse(*file.TargetRouteID)
+	var rawTarget string
+	if json.Unmarshal(file.TargetRouteID, &rawTarget) != nil {
+		return duplicates.ResolutionInput{}, fieldError("target_route_id", "has the wrong type")
+	}
+	target, err := uuid.Parse(rawTarget)
 	if err != nil {
 		return duplicates.ResolutionInput{}, fieldError("target_route_id", "must be a route UUID")
 	}
@@ -78,12 +83,19 @@ func existingRouteInput(file duplicateDecisionFile, in duplicates.ResolutionInpu
 }
 
 func distinctIdentityInput(file duplicateDecisionFile, in duplicates.ResolutionInput) (duplicates.ResolutionInput, error) {
-	if file.TargetRouteID != nil {
+	if len(file.TargetRouteID) > 0 {
 		return duplicates.ResolutionInput{}, fieldError("target_route_id", "must be omitted for distinct_identity")
 	}
-	if file.Reason == nil || strings.TrimSpace(*file.Reason) == "" {
+	if len(file.Reason) == 0 || isJSONNull(file.Reason) {
 		return duplicates.ResolutionInput{}, fieldError("reason", "is required for distinct_identity")
 	}
-	in.Reason = file.Reason
+	var reason string
+	if json.Unmarshal(file.Reason, &reason) != nil {
+		return duplicates.ResolutionInput{}, fieldError("reason", "has the wrong type")
+	}
+	if strings.TrimSpace(reason) == "" {
+		return duplicates.ResolutionInput{}, fieldError("reason", "is required for distinct_identity")
+	}
+	in.Reason = &reason
 	return in, nil
 }
