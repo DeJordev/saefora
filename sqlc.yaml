@@ -42,6 +42,7 @@ sql:
       - "db/migrations/00018_route_publication_decisions.sql"
     queries:
       - "db/queries/routecatalog/drafts.sql"
+      - "db/queries/routecatalog/publication.sql"
     gen:
       go:
         package: "generated"
