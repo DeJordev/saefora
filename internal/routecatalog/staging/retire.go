@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/DeJordev/saefora/internal/forecast"
 )
@@ -22,8 +21,7 @@ func (uc *UseCase) retire(ctx context.Context, s Session, rev Revision) (bool, e
 		if rev.Staging.Retirement == RetirementRetired {
 			return true, nil
 		}
-		refs = slices.Clone(rev.Staging.References)
-		slices.SortFunc(refs, func(a, b Reference) int { return a.Ordinal - b.Ordinal })
+		refs = byOrdinal(rev.Staging.References)
 	}
 	now := uc.now()
 	var failures []error

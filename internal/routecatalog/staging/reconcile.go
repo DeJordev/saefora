@@ -78,16 +78,18 @@ func (uc *UseCase) reconcileRevision(ctx context.Context, key RevisionKey, now t
 	err := uc.store.WithRevision(ctx, key.RouteID, key.RevisionNumber, func(ctx context.Context, s Session) error {
 		rev, err := s.Load(ctx)
 		if err != nil {
-			return categorized(err, ErrStorageFailure)
+			return err
 		}
-		if closure, due := expiryClosure(rev, now); due {
+		closure, due := expiryClosure(rev, now)
+		switch {
+		case due:
 			if err := s.Close(ctx, rev.ID, closure); err != nil {
 				return Failure(ErrStorageFailure, fmt.Errorf("save expiry closure: %w", err))
 			}
 			out.ClosedNow, out.Closure = true, closure.Kind
-		} else if rev.Staging != nil && rev.Staging.Status == StatusClosed && rev.Staging.Closure != nil {
+		case rev.closed() && rev.Staging.Closure != nil:
 			out.Closure = rev.Staging.Closure.Kind
-		} else {
+		default:
 			return nil
 		}
 		out.Retired, err = uc.retire(ctx, s, rev)
@@ -102,7 +104,7 @@ func (uc *UseCase) reconcileRevision(ctx context.Context, key RevisionKey, now t
 // expiryClosure returns the closure of an open, unpublished staging whose
 // permission has expired, dated at the expiry instant.
 func expiryClosure(rev Revision, now time.Time) (Closure, bool) {
-	if rev.Staging == nil || rev.Staging.Status == StatusClosed || rev.Published || !expired(rev, now) {
+	if rev.Staging == nil || rev.closed() || rev.Published || !expired(rev, now) {
 		return Closure{}, false
 	}
 	return Closure{Kind: ClosurePermissionExpired, ClosedAt: *rev.PermissionExpiresAt, RecordedAt: now}, true

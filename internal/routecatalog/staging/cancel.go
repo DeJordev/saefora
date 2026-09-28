@@ -25,7 +25,7 @@ func (uc *UseCase) Cancel(ctx context.Context, in CancelInput) (ClosureResult, e
 	err := uc.store.WithRevision(ctx, in.RouteID, in.RevisionNumber, func(ctx context.Context, s Session) error {
 		rev, err := s.Load(ctx)
 		if err != nil {
-			return categorized(err, ErrStorageFailure)
+			return err
 		}
 		closure, recorded, err := cancellation(rev, in, uc.now())
 		if err != nil {
@@ -49,8 +49,8 @@ func (uc *UseCase) Cancel(ctx context.Context, in CancelInput) (ClosureResult, e
 // cancellation returns the closure to record, or the already recorded
 // cancellation when recorded is true.
 func cancellation(rev Revision, in CancelInput, now time.Time) (closure Closure, recorded bool, err error) {
-	if st := rev.Staging; st != nil && st.Status == StatusClosed {
-		if st.Closure != nil && st.Closure.Kind == ClosureCancelled {
+	if rev.closed() {
+		if st := rev.Staging; st.Closure != nil && st.Closure.Kind == ClosureCancelled {
 			return *st.Closure, true, nil
 		}
 		return Closure{}, false, ErrClosed

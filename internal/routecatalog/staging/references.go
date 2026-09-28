@@ -63,8 +63,7 @@ func forecastPoint(c routecatalog.Coordinate) forecast.Point {
 // agree with the expected keys and coordinates. A ready staging must have
 // every result confirmed.
 func matchIntent(stored *Staging, expected []Reference) ([]Reference, error) {
-	refs := slices.Clone(stored.References)
-	slices.SortFunc(refs, func(a, b Reference) int { return a.Ordinal - b.Ordinal })
+	refs := byOrdinal(stored.References)
 	if len(refs) != len(expected) {
 		return nil, Failure(ErrCorruptData, fmt.Errorf("staging has %d references, revision has %d points", len(refs), len(expected)))
 	}
@@ -78,6 +77,13 @@ func matchIntent(stored *Staging, expected []Reference) ([]Reference, error) {
 		}
 	}
 	return refs, nil
+}
+
+// byOrdinal returns a copy of refs in editorial order.
+func byOrdinal(refs []Reference) []Reference {
+	sorted := slices.Clone(refs)
+	slices.SortFunc(sorted, func(a, b Reference) int { return a.Ordinal - b.Ordinal })
+	return sorted
 }
 
 // confirmRegistration accepts a registry result only when it is the active

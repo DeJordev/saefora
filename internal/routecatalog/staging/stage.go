@@ -36,7 +36,7 @@ func (uc *UseCase) Stage(ctx context.Context, in StageInput) (Result, error) {
 	err := uc.store.WithRevision(ctx, in.RouteID, in.RevisionNumber, func(ctx context.Context, s Session) error {
 		rev, err := s.Load(ctx)
 		if err != nil {
-			return categorized(err, ErrStorageFailure)
+			return err
 		}
 		refs, err := uc.openIntent(ctx, s, rev)
 		if err != nil {
@@ -121,7 +121,7 @@ func requireStageable(rev Revision, now time.Time) error {
 	switch {
 	case rev.Published:
 		return ErrPublished
-	case rev.Staging != nil && rev.Staging.Status == StatusClosed:
+	case rev.closed():
 		return ErrClosed
 	case rev.State != routecatalog.StateApproved || rev.Consumed:
 		return ErrWrongState

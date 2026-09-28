@@ -110,6 +110,11 @@ type Revision struct {
 	Staging             *Staging
 }
 
+// closed reports whether the revision's staging is closed for publication.
+func (r Revision) closed() bool {
+	return r.Staging != nil && r.Staging.Status == StatusClosed
+}
+
 // StoredPoint is one stored evaluation point: its editorial ordinal and the
 // zero-based track vertex it selects.
 type StoredPoint struct {
