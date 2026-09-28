@@ -25,6 +25,11 @@ GO_TEST_FLAGS ?=
 # The pattern is single-quoted in the recipe and must not contain `'`.
 RUN ?=
 
+# Whole-run bound for `test-integration`. The full suite imports and validates
+# many routes against emulated PostGIS and outgrows go test's 10-minute
+# default; a hung test still fails at this bound.
+INTEGRATION_TIMEOUT ?= 30m
+
 # Set to 0 to bootstrap without Playwright's Chromium. `check` never launches a
 # browser, so CI skips the download; the E2E suite requires the default.
 INSTALL_TEST_BROWSER ?= 1
@@ -115,7 +120,7 @@ test:
 # Integration tests live in tests/integration or, behind the `integration`
 # build tag, beside the internal use case they prove.
 test-integration:
-	DATABASE_URL="$(DATABASE_URL)" $(GO) test -count=1 -tags=integration $(if $(RUN),-run '$(RUN)') ./tests/integration/... ./internal/...
+	DATABASE_URL="$(DATABASE_URL)" $(GO) test -count=1 -timeout $(INTEGRATION_TIMEOUT) -tags=integration $(if $(RUN),-run '$(RUN)') ./tests/integration/... ./internal/...
 
 lint: lint-go
 	@files="$$(git ls-files '*.go')"; \

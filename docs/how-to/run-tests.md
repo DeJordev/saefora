@@ -22,6 +22,14 @@ mesma base e os mesmos argumentos fixos que a suite completa:
 make test-integration RUN='TestForecastRead(Current|Exact)'
 ```
 
+A suite completa ten un límite de 30 minutos, porque supera o límite de 10
+minutos que `go test` aplica por defecto. Unha proba bloqueada segue fallando
+nese límite; `INTEGRATION_TIMEOUT` cámbiao cun valor de duración de Go:
+
+```sh
+make test-integration INTEGRATION_TIMEOUT=45m
+```
+
 Cando cambies código concorrente, executa os tests unitarios de Go co detector
 de carreiras. O gate de CI usa esa opción:
 
