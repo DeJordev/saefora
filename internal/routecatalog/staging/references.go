@@ -1,0 +1,90 @@
+package staging
+
+import (
+	"fmt"
+	"math"
+	"slices"
+
+	"github.com/google/uuid"
+
+	"github.com/DeJordev/saefora/internal/forecast"
+	"github.com/DeJordev/saefora/internal/routecatalog"
+)
+
+const (
+	minPoints = 3
+	maxPoints = 5
+)
+
+// SourceReference returns the immutable forecast source reference of one
+// evaluation point of one route revision. Route ids and revision numbers are
+// never reused, so a key never names another revision or point.
+func SourceReference(routeID uuid.UUID, revisionNumber, ordinal int) string {
+	return fmt.Sprintf("route/%s/revision/%d/point/%d", routeID, revisionNumber, ordinal)
+}
+
+func validRevision(routeID uuid.UUID, revisionNumber int) bool {
+	return routeID != uuid.Nil && revisionNumber > 0 && revisionNumber <= math.MaxInt32
+}
+
+// expectedReferences derives the ordered references from the revision's
+// frozen points: three to five distinct, contiguous ordinals, each selecting
+// a vertex of the stored track. Altitude is not part of target identity.
+func expectedReferences(rev Revision) ([]Reference, error) {
+	n := len(rev.Points)
+	if n < minPoints || n > maxPoints {
+		return nil, fmt.Errorf("%w: %d evaluation points", ErrCorruptData, n)
+	}
+	refs := make([]Reference, n)
+	seen := make([]bool, n)
+	for _, p := range rev.Points {
+		if p.Ordinal < 0 || p.Ordinal >= n || seen[p.Ordinal] {
+			return nil, fmt.Errorf("%w: point ordinals are not contiguous and distinct", ErrCorruptData)
+		}
+		if p.GPXIndex < 0 || p.GPXIndex >= len(rev.Track) {
+			return nil, fmt.Errorf("%w: point %d is off the track", ErrCorruptData, p.Ordinal)
+		}
+		seen[p.Ordinal] = true
+		refs[p.Ordinal] = Reference{
+			Ordinal:         p.Ordinal,
+			SourceReference: SourceReference(rev.RouteID, rev.Number, p.Ordinal),
+			Point:           forecastPoint(rev.Track[p.GPXIndex]),
+		}
+	}
+	return refs, nil
+}
+
+func forecastPoint(c routecatalog.Coordinate) forecast.Point {
+	return forecast.Point{Longitude: c.Longitude, Latitude: c.Latitude}
+}
+
+// matchIntent returns the stored references in editorial order when they
+// agree with the expected keys and coordinates. A ready staging must have
+// every result confirmed.
+func matchIntent(stored *Staging, expected []Reference) ([]Reference, error) {
+	refs := slices.Clone(stored.References)
+	slices.SortFunc(refs, func(a, b Reference) int { return a.Ordinal - b.Ordinal })
+	if len(refs) != len(expected) {
+		return nil, fmt.Errorf("%w: staging has %d references, revision has %d points", ErrCorruptData, len(refs), len(expected))
+	}
+	for i, ref := range refs {
+		want := expected[i]
+		if ref.Ordinal != want.Ordinal || ref.SourceReference != want.SourceReference || ref.Point != want.Point {
+			return nil, fmt.Errorf("%w: staged reference %d disagrees with the revision", ErrCorruptData, want.Ordinal)
+		}
+		if ref.TargetRevision < 0 || (stored.Status == StatusReady && ref.TargetRevision == 0) {
+			return nil, fmt.Errorf("%w: staged reference %d has no valid target revision", ErrCorruptData, want.Ordinal)
+		}
+	}
+	return refs, nil
+}
+
+// confirmRegistration accepts a registry result only when it is the active
+// association of exactly the intended key at the frozen coordinate.
+func confirmRegistration(ref Reference, got forecast.TargetReference) error {
+	if got.SourceCapability != SourceCapability || got.SourceReference != ref.SourceReference ||
+		got.Point != ref.Point || !got.Active() || got.Revision <= 0 {
+		return Failure(ErrConflict, fmt.Errorf("registry result for point %d disagrees with its intent", ref.Ordinal))
+	}
+	return nil
+}

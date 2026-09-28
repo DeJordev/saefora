@@ -1,0 +1,36 @@
+package staging
+
+import (
+	"context"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/DeJordev/saefora/internal/forecast"
+)
+
+// Registry is the part of forecast-core's target registry that staging uses.
+// targets.TargetRegistry satisfies it.
+type Registry interface {
+	Register(ctx context.Context, sourceCapability, sourceReference string, point forecast.Point) (forecast.TargetReference, error)
+}
+
+// Store serializes staging work per revision. WithRevision holds an exclusive
+// per-revision lock for the whole of fn, including its registry calls, and
+// returns ErrNotFound for a missing revision.
+type Store interface {
+	WithRevision(ctx context.Context, routeID uuid.UUID, revisionNumber int, fn func(context.Context, Session) error) error
+}
+
+// Session reads and writes one locked revision's staging. Each write is
+// durable as soon as it returns nil, independently of later failures.
+type Session interface {
+	// Load reads a coherent view of the revision and its staging.
+	Load(ctx context.Context) (Revision, error)
+	// CreateIntent saves every expected reference, unconfirmed, as staging.
+	CreateIntent(ctx context.Context, revisionID int64, refs []Reference, at time.Time) error
+	// SaveResult confirms one reference's target revision id.
+	SaveResult(ctx context.Context, revisionID int64, ordinal int, id forecast.TargetRevisionID, at time.Time) error
+	// MarkReady records that every reference is confirmed.
+	MarkReady(ctx context.Context, revisionID int64, at time.Time) error
+}
