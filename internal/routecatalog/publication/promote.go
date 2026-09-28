@@ -61,7 +61,7 @@ func (uc *UseCase) Promote(ctx context.Context, in PromoteInput) (Result, error)
 		return nil
 	})
 	if err != nil {
-		return Result{}, categorized(err, ErrStorageFailure)
+		return Result{}, categorized(err)
 	}
 	return result, nil
 }

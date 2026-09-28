@@ -62,8 +62,8 @@ func Failure(category, cause error) error {
 }
 
 // categorized returns err unchanged when it already carries a publication
-// category and otherwise wraps it under fallback.
-func categorized(err error, fallback error) error {
+// category and otherwise wraps it as ErrStorageFailure.
+func categorized(err error) error {
 	for _, category := range []error{
 		ErrInvalidInput, ErrNotFound, ErrWrongState, ErrConflict, ErrCorruptData, ErrStorageFailure,
 	} {
@@ -71,5 +71,5 @@ func categorized(err error, fallback error) error {
 			return err
 		}
 	}
-	return Failure(fallback, err)
+	return Failure(ErrStorageFailure, err)
 }

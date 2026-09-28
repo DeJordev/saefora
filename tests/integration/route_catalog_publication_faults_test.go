@@ -43,7 +43,7 @@ func failStatementFor(t *testing.T, pool *pgxpool.Pool, event, table, column str
 }
 
 func TestRouteCatalogPublication_FailedWriteLeavesNoPartialPublication(t *testing.T) {
-	f := newPublicationFixture(t)
+	f := newStagingFixture(t)
 	ctx := context.Background()
 	routeID := f.importApproved(t, 38)
 	f.stage(t, routeID, 1)
@@ -87,7 +87,7 @@ func (s lostAcknowledgementStore) WithPromotion(ctx context.Context, routeID uui
 }
 
 func TestRouteCatalogPublication_RepeatDiscoversAnUnacknowledgedCommit(t *testing.T) {
-	f := newPublicationFixture(t)
+	f := newStagingFixture(t)
 	ctx := context.Background()
 	routeID := f.importApproved(t, 39)
 	f.stage(t, routeID, 1)
@@ -110,7 +110,7 @@ func TestRouteCatalogPublication_RepeatDiscoversAnUnacknowledgedCommit(t *testin
 }
 
 func TestRouteCatalogPublication_ConcurrentPromotionsOfOneRevisionConverge(t *testing.T) {
-	f := newPublicationFixture(t)
+	f := newStagingFixture(t)
 	routeID := f.importApproved(t, 40)
 	f.stage(t, routeID, 1)
 	const attempts = 6
@@ -139,7 +139,7 @@ func TestRouteCatalogPublication_ConcurrentPromotionsOfOneRevisionConverge(t *te
 }
 
 func TestRouteCatalogPublication_ConcurrentRevisionsOfOneRouteHaveOneWinner(t *testing.T) {
-	f := newPublicationFixture(t)
+	f := newStagingFixture(t)
 	routeID := f.importApproved(t, 41)
 	deriveApprovedRevision2(t, f, routeID)
 	f.stage(t, routeID, 1)
@@ -175,7 +175,7 @@ func TestRouteCatalogPublication_ConcurrentRevisionsOfOneRouteHaveOneWinner(t *t
 // order: the first wins, and the loser leaves no public revision whose
 // staging closed and no closed staging of a public revision.
 func TestRouteCatalogPublication_CancellationRacingPromotion(t *testing.T) {
-	f := newPublicationFixture(t)
+	f := newStagingFixture(t)
 	for _, tc := range []struct {
 		slot           int
 		promotionFirst bool
@@ -283,7 +283,7 @@ func waitForAdvisoryWaiters(t *testing.T, pool *pgxpool.Pool, n int) {
 // registry call needs the pool's only connection. The staging finishes and
 // the promotion then publishes its ready targets.
 func TestRouteCatalogPublication_WaitingPromotionDoesNotExhaustSharedPool(t *testing.T) {
-	f := newPublicationFixture(t)
+	f := newStagingFixture(t)
 	routeID := f.importApproved(t, 44)
 	pool := stagingPoolWithLimit(t, 1)
 	store := routepostgres.NewStore(pool)

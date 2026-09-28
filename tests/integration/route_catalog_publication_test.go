@@ -18,23 +18,13 @@ import (
 	"github.com/DeJordev/saefora/internal/routecatalog/staging"
 )
 
-// publicationFixture stages approved revisions through the real registry and
-// promotes them through the real PostgreSQL store.
-type publicationFixture struct {
-	stagingFixture
-}
-
-func newPublicationFixture(t *testing.T) publicationFixture {
-	t.Helper()
-	return publicationFixture{stagingFixture: newStagingFixture(t)}
-}
-
-func (f publicationFixture) publisher(now time.Time) *publication.UseCase {
+// publisher promotes through the real PostgreSQL store at the instant now.
+func (f stagingFixture) publisher(now time.Time) *publication.UseCase {
 	return publication.NewUseCase(f.store, func() time.Time { return now })
 }
 
 // stage stages revision number of routeID and returns its ready targets.
-func (f publicationFixture) stage(t *testing.T, routeID uuid.UUID, number int) []staging.Target {
+func (f stagingFixture) stage(t *testing.T, routeID uuid.UUID, number int) []staging.Target {
 	t.Helper()
 	result, err := f.useCase(time.Now()).Stage(context.Background(), staging.StageInput{RouteID: routeID, RevisionNumber: number})
 	if err != nil {
@@ -93,7 +83,7 @@ func assertStillPrivate(t *testing.T, pool *pgxpool.Pool, routeID uuid.UUID) {
 }
 
 func TestRouteCatalogPublication_PromotesFullyStagedRevision(t *testing.T) {
-	f := newPublicationFixture(t)
+	f := newStagingFixture(t)
 	for _, tc := range []struct {
 		slot     int
 		vertices []int
@@ -133,7 +123,7 @@ func equalDecisions(got, want []publicationDecision) bool {
 }
 
 func TestRouteCatalogPublication_KeepsIneligibleRevisionsPrivate(t *testing.T) {
-	f := newPublicationFixture(t)
+	f := newStagingFixture(t)
 	ctx := context.Background()
 
 	validated := f.importReady(t, reviewInteriorGPX(14)).RouteID
@@ -174,7 +164,7 @@ func TestRouteCatalogPublication_KeepsIneligibleRevisionsPrivate(t *testing.T) {
 }
 
 func TestRouteCatalogPublication_ChecksPermissionAtTheDecisionInstant(t *testing.T) {
-	f := newPublicationFixture(t)
+	f := newStagingFixture(t)
 	ctx := context.Background()
 	expires := time.Now().Add(time.Hour).UTC().Truncate(time.Microsecond)
 	routeID := f.importExpiringApproved(t, 33, expires)
@@ -200,7 +190,7 @@ func TestRouteCatalogPublication_ChecksPermissionAtTheDecisionInstant(t *testing
 }
 
 func TestRouteCatalogPublication_AnotherRevisionCannotReplaceThePublicOne(t *testing.T) {
-	f := newPublicationFixture(t)
+	f := newStagingFixture(t)
 	ctx := context.Background()
 	routeID := f.importApproved(t, 37)
 	deriveApprovedRevision2(t, f, routeID)
@@ -222,7 +212,7 @@ func TestRouteCatalogPublication_AnotherRevisionCannotReplaceThePublicOne(t *tes
 
 // deriveApprovedRevision2 edits approved revision 1 of routeID into revision
 // 2 with the same track and points, and approves it.
-func deriveApprovedRevision2(t *testing.T, f publicationFixture, routeID uuid.UUID) {
+func deriveApprovedRevision2(t *testing.T, f stagingFixture, routeID uuid.UUID) {
 	t.Helper()
 	edit := drafts.EditInput{RouteID: routeID, RevisionNumber: 1, ShortDescriptionGL: drafts.Set("Texto revisado.")}
 	if _, err := f.drafts.Edit(context.Background(), edit); err != nil {

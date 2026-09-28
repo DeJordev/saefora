@@ -96,9 +96,7 @@ func TestPromoteKeepsIneligibleRevisionsPrivate(t *testing.T) {
 			c.Points, c.Staging.References = c.Points[:2], c.Staging.References[:2]
 		}, publication.ErrCorruptData},
 		{"six points", func(c *publication.Candidate) {
-			six := stagedCandidate(5)
 			c.Points = append(c.Points, staging.StoredPoint{Ordinal: 5, GPXIndex: 5})
-			c.Staging.References = append(six.Staging.References[:0:0], c.Staging.References...)
 		}, publication.ErrCorruptData},
 		{"noncontiguous ordinals", func(c *publication.Candidate) { c.Points[2].Ordinal = 4 }, publication.ErrCorruptData},
 		{"duplicate ordinals", func(c *publication.Candidate) { c.Points[2].Ordinal = 1 }, publication.ErrCorruptData},

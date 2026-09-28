@@ -74,8 +74,7 @@ func lockPromotion(ctx context.Context, tx pgx.Tx, routeID uuid.UUID, revisionNu
 	if _, err := tx.Exec(ctx, lockPromotionRevisionQuery, revisionID); err != nil {
 		return 0, publication.Failure(publication.ErrStorageFailure, fmt.Errorf("lock promotion revision: %w", err))
 	}
-	var locked int
-	if err := tx.QueryRow(ctx, lockPromotionRouteQuery, pgtype.UUID{Bytes: routeID, Valid: true}).Scan(&locked); err != nil {
+	if _, err := tx.Exec(ctx, lockPromotionRouteQuery, pgtype.UUID{Bytes: routeID, Valid: true}); err != nil {
 		return 0, publication.Failure(publication.ErrStorageFailure, fmt.Errorf("lock promotion route: %w", err))
 	}
 	return revisionID, nil
