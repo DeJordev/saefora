@@ -11,19 +11,24 @@ import (
 
 var errMissingEditFile = errors.New("--file is required")
 
-var editFailures = []safeFailure{
+var editFailures = append([]safeFailure{
 	{drafts.ErrNotFound, 2, "route revision not found"},
 	{drafts.ErrInvalidRevisionNumber, 2, "route revision not found"},
 	{drafts.ErrNotEditable, 2, "route revision is not editable in its current state"},
-	{drafts.ErrBlankSource, 2, drafts.ErrBlankSource.Error()},
-	{drafts.ErrBlankField, 2, drafts.ErrBlankField.Error()},
-	{drafts.ErrInvalidStatus, 2, drafts.ErrInvalidStatus.Error()},
-	{drafts.ErrInvalidPointCount, 2, drafts.ErrInvalidPointCount.Error()},
-	{drafts.ErrInvalidPointOrder, 2, drafts.ErrInvalidPointOrder.Error()},
-	{drafts.ErrPointIndexOutOfRange, 2, drafts.ErrPointIndexOutOfRange.Error()},
-	{drafts.ErrInvalidAltitude, 2, drafts.ErrInvalidAltitude.Error()},
-	{drafts.ErrInvalidAscent, 2, drafts.ErrInvalidAscent.Error()},
-	{drafts.ErrInvalidDuration, 2, drafts.ErrInvalidDuration.Error()},
+}, editorialRuleFailures(
+	drafts.ErrBlankSource, drafts.ErrBlankField, drafts.ErrInvalidStatus,
+	drafts.ErrInvalidPointCount, drafts.ErrInvalidPointOrder, drafts.ErrPointIndexOutOfRange,
+	drafts.ErrInvalidAltitude, drafts.ErrInvalidAscent, drafts.ErrInvalidDuration,
+)...)
+
+// editorialRuleFailures reports each drafts rule violation with its own
+// message, which is a fixed sentinel text that never quotes a value.
+func editorialRuleFailures(rules ...error) []safeFailure {
+	failures := make([]safeFailure, len(rules))
+	for i, rule := range rules {
+		failures[i] = safeFailure{rule, 2, rule.Error()}
+	}
+	return failures
 }
 
 // runEdit applies one partial editorial update. A draft is edited in place;

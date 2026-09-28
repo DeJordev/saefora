@@ -9,8 +9,6 @@ import (
 	"github.com/DeJordev/saefora/internal/routecatalog/review"
 )
 
-const decisionFallback = "could not record editorial decision; inspect the revision before retrying"
-
 var decisionFailures = []safeFailure{
 	{review.ErrInvalidInput, 2, "invalid editorial decision input"},
 	{review.ErrNotFound, 2, "route revision not found"},
@@ -82,7 +80,7 @@ func reportDecision(stdout, stderr io.Writer, result review.Result, err error) i
 		return 2
 	}
 	if err != nil {
-		return reportFailure(stderr, err, decisionFailures, decisionFallback)
+		return reportFailure(stderr, err, decisionFailures, "could not record editorial decision; inspect the revision before retrying")
 	}
 	fmt.Fprintf(stdout, "route_id: %s\nrevision_number: %d\nstate: %s\ndecision_id: %d\n",
 		result.RouteID, result.RevisionNumber, escapeControlCharacters(string(result.State)), result.DecisionID)

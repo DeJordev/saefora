@@ -34,6 +34,7 @@ func readDuplicateDecision(path string) (duplicates.ResolutionInput, error) {
 	if err != nil {
 		return duplicates.ResolutionInput{}, err
 	}
+	in.DecisionKind = kind
 	if kind == duplicates.DecisionKindExistingRoute {
 		return existingRouteInput(file, in)
 	}
@@ -56,7 +57,6 @@ func candidateSets(file duplicateDecisionFile) (duplicates.ResolutionInput, erro
 		routeIDs[i] = id
 	}
 	return duplicates.ResolutionInput{
-		DecisionKind:         duplicates.DecisionKind(file.Kind),
 		CandidateRouteIDs:    routeIDs,
 		CandidateRevisionIDs: file.CandidateRevisionIDs,
 	}, nil
