@@ -467,3 +467,15 @@ func assertSafeFailure(t *testing.T, err, category error) {
 		t.Errorf("outward error %q leaks detail", err.Error())
 	}
 }
+
+func TestStageCorruptDataErrorIsExactlyTheCategory(t *testing.T) {
+	rev := approvedRevision(3)
+	rev.Points = rev.Points[:2]
+	store := newFakeStore(rev)
+
+	_, err := staging.NewUseCase(store, newFakeRegistry(), fixedClock(stageTime)).Stage(context.Background(), stageInput(rev))
+
+	if !errors.Is(err, staging.ErrCorruptData) || err.Error() != staging.ErrCorruptData.Error() || errors.Unwrap(err) == nil {
+		t.Fatalf("error %q must be the bare category with a retained cause", err)
+	}
+}

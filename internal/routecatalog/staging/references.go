@@ -1,6 +1,7 @@
 package staging
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"slices"
@@ -33,16 +34,16 @@ func validRevision(routeID uuid.UUID, revisionNumber int) bool {
 func expectedReferences(rev Revision) ([]Reference, error) {
 	n := len(rev.Points)
 	if n < minPoints || n > maxPoints {
-		return nil, fmt.Errorf("%w: %d evaluation points", ErrCorruptData, n)
+		return nil, Failure(ErrCorruptData, fmt.Errorf("%d evaluation points", n))
 	}
 	refs := make([]Reference, n)
 	seen := make([]bool, n)
 	for _, p := range rev.Points {
 		if p.Ordinal < 0 || p.Ordinal >= n || seen[p.Ordinal] {
-			return nil, fmt.Errorf("%w: point ordinals are not contiguous and distinct", ErrCorruptData)
+			return nil, Failure(ErrCorruptData, errors.New("point ordinals are not contiguous and distinct"))
 		}
 		if p.GPXIndex < 0 || p.GPXIndex >= len(rev.Track) {
-			return nil, fmt.Errorf("%w: point %d is off the track", ErrCorruptData, p.Ordinal)
+			return nil, Failure(ErrCorruptData, fmt.Errorf("point %d is off the track", p.Ordinal))
 		}
 		seen[p.Ordinal] = true
 		refs[p.Ordinal] = Reference{
@@ -65,15 +66,15 @@ func matchIntent(stored *Staging, expected []Reference) ([]Reference, error) {
 	refs := slices.Clone(stored.References)
 	slices.SortFunc(refs, func(a, b Reference) int { return a.Ordinal - b.Ordinal })
 	if len(refs) != len(expected) {
-		return nil, fmt.Errorf("%w: staging has %d references, revision has %d points", ErrCorruptData, len(refs), len(expected))
+		return nil, Failure(ErrCorruptData, fmt.Errorf("staging has %d references, revision has %d points", len(refs), len(expected)))
 	}
 	for i, ref := range refs {
 		want := expected[i]
 		if ref.Ordinal != want.Ordinal || ref.SourceReference != want.SourceReference || ref.Point != want.Point {
-			return nil, fmt.Errorf("%w: staged reference %d disagrees with the revision", ErrCorruptData, want.Ordinal)
+			return nil, Failure(ErrCorruptData, fmt.Errorf("staged reference %d disagrees with the revision", want.Ordinal))
 		}
 		if ref.TargetRevision < 0 || (stored.Status == StatusReady && ref.TargetRevision == 0) {
-			return nil, fmt.Errorf("%w: staged reference %d has no valid target revision", ErrCorruptData, want.Ordinal)
+			return nil, Failure(ErrCorruptData, fmt.Errorf("staged reference %d has no valid target revision", want.Ordinal))
 		}
 	}
 	return refs, nil

@@ -58,7 +58,7 @@ func (s *stagingSession) Load(ctx context.Context) (staging.Revision, error) {
 	}
 	rev.Number, rev.State, rev.PermissionExpiresAt = int(number), routecatalog.EditorialState(state), pointerFromTimestamptz(expires)
 	if rev.Track, err = WKBToCoordinates(wkb); err != nil {
-		return staging.Revision{}, fmt.Errorf("%w: decode track geometry: %w", staging.ErrCorruptData, err)
+		return staging.Revision{}, staging.Failure(staging.ErrCorruptData, fmt.Errorf("decode track geometry: %w", err))
 	}
 	if rev.Points, err = stagingPoints(ctx, tx, s.revisionID); err != nil {
 		return staging.Revision{}, err
