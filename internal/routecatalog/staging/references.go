@@ -59,6 +59,21 @@ func forecastPoint(c routecatalog.Coordinate) forecast.Point {
 	return forecast.Point{Longitude: c.Longitude, Latitude: c.Latitude}
 }
 
+// StagedReferences returns rev's stored staging references in editorial order
+// after checking them against its frozen evaluation points, as a repeated
+// Stage would. Every reference of a ready staging must have a confirmed
+// target revision. Any disagreement, or a missing staging, is ErrCorruptData.
+func StagedReferences(rev Revision) ([]Reference, error) {
+	if rev.Staging == nil {
+		return nil, Failure(ErrCorruptData, errors.New("revision has no staging"))
+	}
+	expected, err := expectedReferences(rev)
+	if err != nil {
+		return nil, err
+	}
+	return matchIntent(rev.Staging, expected)
+}
+
 // matchIntent returns the stored references in editorial order when they
 // agree with the expected keys and coordinates. A ready staging must have
 // every result confirmed.
