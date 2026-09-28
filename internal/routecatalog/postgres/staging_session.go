@@ -9,7 +9,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/DeJordev/saefora/internal/forecast"
 	"github.com/DeJordev/saefora/internal/routecatalog"
@@ -21,7 +20,7 @@ import (
 // revision's staging lock. Each write is its own committed statement or
 // transaction, so confirmed progress survives a later failure.
 type stagingSession struct {
-	conn       *pgxpool.Conn
+	conn       *pgx.Conn
 	routeID    uuid.UUID
 	revisionID int64
 }
