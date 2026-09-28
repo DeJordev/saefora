@@ -160,6 +160,19 @@ func TestPromoteJustBeforeExpiryPublishes(t *testing.T) {
 	}
 }
 
+func TestPromoteRejectsZeroDecisionInstant(t *testing.T) {
+	c := stagedCandidate(3)
+	store := newFakeStore(c)
+
+	_, err := publication.NewUseCase(store, fixedClock(time.Time{})).Promote(context.Background(), promoteInput(c, "editora"))
+	if !errors.Is(err, publication.ErrInvalidInput) {
+		t.Fatalf("Promote with zero decision instant: %v, want ErrInvalidInput", err)
+	}
+	if store.public() || len(store.decisions) != 0 {
+		t.Fatalf("zero decision instant changed publication: public = %v, decisions = %+v", store.public(), store.decisions)
+	}
+}
+
 func TestPromoteRepeatReturnsTheOriginalDecision(t *testing.T) {
 	c := stagedCandidate(4)
 	expiry := promoteTime.Add(time.Hour)

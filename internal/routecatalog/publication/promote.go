@@ -49,6 +49,9 @@ func (uc *UseCase) Promote(ctx context.Context, in PromoteInput) (Result, error)
 			return err
 		}
 		at := uc.now()
+		if at.IsZero() {
+			return ErrInvalidInput
+		}
 		targets, err := eligibleTargets(c, at)
 		if err != nil {
 			return err
