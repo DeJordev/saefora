@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -60,11 +61,13 @@ type fakeStore struct {
 	failReady  error
 	// failSave fails the next result write for an ordinal once.
 	failSave map[int]error
-	sessions int
+	// failRetirement fails the next retirement outcome write for an ordinal once.
+	failRetirement map[int]error
+	sessions       int
 }
 
 func newFakeStore(rev staging.Revision) *fakeStore {
-	return &fakeStore{rev: rev, failSave: map[int]error{}}
+	return &fakeStore{rev: rev, failSave: map[int]error{}, failRetirement: map[int]error{}}
 }
 
 func (s *fakeStore) WithRevision(ctx context.Context, routeID uuid.UUID, number int, fn func(context.Context, staging.Session) error) error {
@@ -139,6 +142,46 @@ func (s *fakeSession) MarkReady(_ context.Context, revisionID int64, _ time.Time
 	return nil
 }
 
+func (s *fakeSession) Close(_ context.Context, revisionID int64, closure staging.Closure) error {
+	if revisionID != s.rev.ID {
+		return fmt.Errorf("unexpected closure for revision %d", revisionID)
+	}
+	if s.rev.Staging == nil {
+		s.rev.Staging = &staging.Staging{}
+	}
+	if s.rev.Staging.Status == staging.StatusClosed {
+		return errors.New("staging already closed")
+	}
+	s.rev.Staging.Status = staging.StatusClosed
+	s.rev.Staging.Closure = &closure
+	s.rev.Staging.Retirement = staging.RetirementPending
+	return nil
+}
+
+func (s *fakeSession) SaveRetirement(_ context.Context, revisionID int64, ordinal int, outcome staging.RetirementOutcome, _ time.Time) error {
+	if err, ok := s.failRetirement[ordinal]; ok {
+		delete(s.failRetirement, ordinal)
+		return err
+	}
+	ref, err := s.reference(revisionID, ordinal)
+	if err != nil {
+		return err
+	}
+	ref.Retired = outcome
+	return nil
+}
+
+func (s *fakeSession) RecordRetirementAttempt(_ context.Context, revisionID int64, _ time.Time, complete bool) error {
+	if s.rev.Staging == nil || s.rev.Staging.Status != staging.StatusClosed || revisionID != s.rev.ID {
+		return errors.New("no closed staging")
+	}
+	s.rev.Staging.RetirementAttempts++
+	if complete {
+		s.rev.Staging.Retirement = staging.RetirementRetired
+	}
+	return nil
+}
+
 func (s *fakeSession) reference(revisionID int64, ordinal int) (*staging.Reference, error) {
 	if s.rev.Staging == nil || revisionID != s.rev.ID {
 		return nil, fmt.Errorf("no staging for revision %d", revisionID)
@@ -162,16 +205,22 @@ type fakeRegistry struct {
 	// failRegister fails the nth Register call (1-based) with its error.
 	failRegister map[int]error
 	registers    int
+	// failDeactivate fails the nth Deactivate call (1-based) with its error.
+	failDeactivate map[int]error
+	deactivates    int
+	// tamperDeactivate, when set, rewrites a successful Deactivate result.
+	tamperDeactivate func(forecast.TargetReference) forecast.TargetReference
 	// tamper, when set, rewrites a successful Register result.
 	tamper func(forecast.TargetReference) forecast.TargetReference
 }
 
 func newFakeRegistry() *fakeRegistry {
 	return &fakeRegistry{
-		refs:         map[string]forecast.TargetReference{},
-		revisions:    map[forecast.Point]forecast.TargetRevisionID{},
-		next:         100,
-		failRegister: map[int]error{},
+		refs:           map[string]forecast.TargetReference{},
+		revisions:      map[forecast.Point]forecast.TargetRevisionID{},
+		next:           100,
+		failRegister:   map[int]error{},
+		failDeactivate: map[int]error{},
 	}
 }
 
@@ -197,11 +246,43 @@ func (r *fakeRegistry) Register(_ context.Context, capability, reference string,
 	return ref, nil
 }
 
-func (r *fakeRegistry) registerCalls() []string {
+func (r *fakeRegistry) Deactivate(_ context.Context, capability, reference string) (forecast.TargetReference, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return append([]string(nil), r.calls...)
+	r.deactivates++
+	r.calls = append(r.calls, "deactivate "+reference)
+	if err, ok := r.failDeactivate[r.deactivates]; ok {
+		return forecast.TargetReference{}, err
+	}
+	ref, ok := r.refs[capability+"|"+reference]
+	if !ok {
+		return forecast.TargetReference{}, forecast.ErrTargetReferenceNotFound
+	}
+	if ref.Active() {
+		closed := stageTime.Add(time.Hour)
+		ref.ValidUntil = &closed
+		r.refs[capability+"|"+reference] = ref
+	}
+	if r.tamperDeactivate != nil {
+		return r.tamperDeactivate(ref), nil
+	}
+	return ref, nil
 }
+
+// callsOf returns the recorded calls of one kind, "register" or "deactivate".
+func (r *fakeRegistry) callsOf(kind string) []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var out []string
+	for _, call := range r.calls {
+		if strings.HasPrefix(call, kind+" ") {
+			out = append(out, call)
+		}
+	}
+	return out
+}
+
+func (r *fakeRegistry) registerCalls() []string { return r.callsOf("register") }
 
 func (r *fakeRegistry) active(capability, reference string) (forecast.TargetReference, bool) {
 	r.mu.Lock()

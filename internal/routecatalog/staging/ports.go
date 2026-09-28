@@ -13,6 +13,9 @@ import (
 // targets.TargetRegistry satisfies it.
 type Registry interface {
 	Register(ctx context.Context, sourceCapability, sourceReference string, point forecast.Point) (forecast.TargetReference, error)
+	// Deactivate returns forecast.ErrTargetReferenceNotFound for a reference
+	// that was never registered.
+	Deactivate(ctx context.Context, sourceCapability, sourceReference string) (forecast.TargetReference, error)
 }
 
 // Store serializes staging work per revision. WithRevision holds an exclusive
@@ -33,4 +36,12 @@ type Session interface {
 	SaveResult(ctx context.Context, revisionID int64, ordinal int, id forecast.TargetRevisionID, at time.Time) error
 	// MarkReady records that every reference is confirmed.
 	MarkReady(ctx context.Context, revisionID int64, at time.Time) error
+	// Close records the one terminal closure and makes retirement pending,
+	// creating the staging when none exists.
+	Close(ctx context.Context, revisionID int64, closure Closure) error
+	// SaveRetirement records one reference's retirement outcome.
+	SaveRetirement(ctx context.Context, revisionID int64, ordinal int, outcome RetirementOutcome, at time.Time) error
+	// RecordRetirementAttempt counts one retirement attempt and, when
+	// complete, marks the closed staging retired.
+	RecordRetirementAttempt(ctx context.Context, revisionID int64, at time.Time, complete bool) error
 }

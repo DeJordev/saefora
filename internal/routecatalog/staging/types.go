@@ -35,10 +35,48 @@ const (
 	ClosurePermissionExpired ClosureKind = "permission_expired"
 )
 
+// RetirementStatus tracks deactivation of a closed staging's references.
+type RetirementStatus string
+
+const (
+	// RetirementPending means at least one reference has no saved outcome.
+	RetirementPending RetirementStatus = "pending"
+	// RetirementRetired means every reference was deactivated or never registered.
+	RetirementRetired RetirementStatus = "retired"
+)
+
+// RetirementOutcome is one reference's saved retirement result.
+type RetirementOutcome string
+
+const (
+	// RetiredDeactivated means forecast-core closed the reference's association.
+	RetiredDeactivated RetirementOutcome = "deactivated"
+	// RetiredNeverRegistered means forecast-core never knew the reference.
+	RetiredNeverRegistered RetirementOutcome = "never_registered"
+)
+
 // StageInput identifies the approved revision to stage.
 type StageInput struct {
 	RouteID        uuid.UUID
 	RevisionNumber int
+}
+
+// CancelInput closes one approved, unpublished revision for publication with
+// a nonblank actor and actionable reason.
+type CancelInput struct {
+	RouteID        uuid.UUID
+	RevisionNumber int
+	Actor          string
+	Reason         string
+}
+
+// ClosureResult reports a closed staging. Retired is true once every
+// reference has a saved retirement outcome.
+type ClosureResult struct {
+	RouteID        uuid.UUID
+	RevisionNumber int
+	Closure        Closure
+	Retired        bool
 }
 
 // Result reports a revision's staging. Targets are in editorial order and
@@ -79,11 +117,14 @@ type StoredPoint struct {
 	GPXIndex int
 }
 
-// Staging is the durable staging state of one revision.
+// Staging is the durable staging state of one revision. Retirement and its
+// attempt count are set only once the staging is closed.
 type Staging struct {
-	Status     Status
-	References []Reference
-	Closure    *Closure
+	Status             Status
+	References         []Reference
+	Closure            *Closure
+	Retirement         RetirementStatus
+	RetirementAttempts int
 }
 
 // Reference is one intended forecast target reference. TargetRevision is zero
@@ -93,9 +134,17 @@ type Reference struct {
 	SourceReference string
 	Point           forecast.Point
 	TargetRevision  forecast.TargetRevisionID
+	Retired         RetirementOutcome
 }
 
-// Closure records why and when a staging closed for publication.
+// Closure records why and when a staging closed for publication. ClosedAt is
+// the effective instant: the cancellation time or the permission expiry.
+// RecordedAt is when the closure was saved. Actor and Reason are set only for
+// a cancellation.
 type Closure struct {
-	Kind ClosureKind
+	Kind       ClosureKind
+	ClosedAt   time.Time
+	RecordedAt time.Time
+	Actor      string
+	Reason     string
 }

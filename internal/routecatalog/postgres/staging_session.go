@@ -82,25 +82,27 @@ func stagingPoints(ctx context.Context, tx pgx.Tx, revisionID int64) ([]staging.
 }
 
 const (
-	loadStagingQuery    = `SELECT status FROM route_target_stagings WHERE route_revision_id = $1`
+	loadStagingQuery = `
+SELECT status, closure_kind, closed_at, closure_recorded_at, cancelled_by, cancellation_reason,
+       COALESCE(retirement_status, ''), retirement_attempts
+FROM route_target_stagings
+WHERE route_revision_id = $1`
 	loadReferencesQuery = `
-SELECT ordinal, source_reference, latitude, longitude, COALESCE(target_revision_id, 0)
+SELECT ordinal, source_reference, latitude, longitude, COALESCE(target_revision_id, 0),
+       COALESCE(retirement_outcome, '')
 FROM route_target_references
 WHERE route_revision_id = $1
 ORDER BY ordinal`
 )
 
 func loadStaging(ctx context.Context, tx pgx.Tx, revisionID int64) (*staging.Staging, error) {
-	var st staging.Staging
-	var status string
-	err := tx.QueryRow(ctx, loadStagingQuery, revisionID).Scan(&status)
+	st, err := scanStaging(tx.QueryRow(ctx, loadStagingQuery, revisionID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("read staging: %w", err)
 	}
-	st.Status = staging.Status(status)
 	rows, err := tx.Query(ctx, loadReferencesQuery, revisionID)
 	if err != nil {
 		return nil, fmt.Errorf("query staging references: %w", err)
@@ -108,12 +110,32 @@ func loadStaging(ctx context.Context, tx pgx.Tx, revisionID int64) (*staging.Sta
 	st.References, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (staging.Reference, error) {
 		var ref staging.Reference
 		var id int64
-		err := row.Scan(&ref.Ordinal, &ref.SourceReference, &ref.Point.Latitude, &ref.Point.Longitude, &id)
-		ref.TargetRevision = forecast.TargetRevisionID(id)
+		var retired string
+		err := row.Scan(&ref.Ordinal, &ref.SourceReference, &ref.Point.Latitude, &ref.Point.Longitude, &id, &retired)
+		ref.TargetRevision, ref.Retired = forecast.TargetRevisionID(id), staging.RetirementOutcome(retired)
 		return ref, err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read staging references: %w", err)
+	}
+	return st, nil
+}
+
+func scanStaging(row pgx.Row) (*staging.Staging, error) {
+	var st staging.Staging
+	var status, retirement string
+	var kind, actor, reason pgtype.Text
+	var closedAt, recordedAt pgtype.Timestamptz
+	err := row.Scan(&status, &kind, &closedAt, &recordedAt, &actor, &reason, &retirement, &st.RetirementAttempts)
+	if err != nil {
+		return nil, err
+	}
+	st.Status, st.Retirement = staging.Status(status), staging.RetirementStatus(retirement)
+	if kind.Valid {
+		st.Closure = &staging.Closure{
+			Kind: staging.ClosureKind(kind.String), ClosedAt: closedAt.Time, RecordedAt: recordedAt.Time,
+			Actor: actor.String, Reason: reason.String,
+		}
 	}
 	return &st, nil
 }

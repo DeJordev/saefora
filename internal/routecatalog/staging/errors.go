@@ -26,6 +26,9 @@ var (
 	ErrRegistryFailure = errors.New("forecast target registry failure")
 	// ErrStorageFailure indicates that staging state could not be read or saved.
 	ErrStorageFailure = errors.New("route target staging storage failure")
+	// ErrRetirementPending indicates a durably closed staging whose reference
+	// retirement is incomplete and will be retried.
+	ErrRetirementPending = errors.New("forecast target retirement is pending")
 )
 
 // failure exposes a safe category while retaining its cause for trusted callers.
@@ -51,7 +54,7 @@ func Failure(category, cause error) error {
 func categorized(err error, fallback error) error {
 	for _, category := range []error{
 		ErrInvalidInput, ErrNotFound, ErrWrongState, ErrPublished, ErrClosed, ErrPermissionExpired,
-		ErrCorruptData, ErrConflict, ErrRegistryFailure, ErrStorageFailure,
+		ErrCorruptData, ErrConflict, ErrRegistryFailure, ErrStorageFailure, ErrRetirementPending,
 	} {
 		if errors.Is(err, category) {
 			return err
