@@ -64,6 +64,8 @@ type fakeStore struct {
 	// failRetirement fails the next retirement outcome write for an ordinal once.
 	failRetirement map[int]error
 	sessions       int
+	// listLimits records the limit of every scan.
+	listLimits []int
 }
 
 func newFakeStore(rev staging.Revision) *fakeStore {
@@ -78,6 +80,27 @@ func (s *fakeStore) WithRevision(ctx context.Context, routeID uuid.UUID, number 
 		return staging.ErrNotFound
 	}
 	return fn(ctx, (*fakeSession)(s))
+}
+
+func (s *fakeStore) ListExpiredStagings(_ context.Context, at time.Time, limit int) ([]staging.RevisionKey, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.listLimits = append(s.listLimits, limit)
+	st, exp := s.rev.Staging, s.rev.PermissionExpiresAt
+	if st == nil || st.Status == staging.StatusClosed || s.rev.Published || exp == nil || at.Before(*exp) {
+		return nil, nil
+	}
+	return []staging.RevisionKey{{RouteID: s.rev.RouteID, RevisionNumber: s.rev.Number}}, nil
+}
+
+func (s *fakeStore) ListPendingRetirements(_ context.Context, limit int) ([]staging.RevisionKey, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.listLimits = append(s.listLimits, limit)
+	if st := s.rev.Staging; st == nil || st.Status != staging.StatusClosed || st.Retirement != staging.RetirementPending {
+		return nil, nil
+	}
+	return []staging.RevisionKey{{RouteID: s.rev.RouteID, RevisionNumber: s.rev.Number}}, nil
 }
 
 // snapshot returns a deep copy of the stored revision for assertions.
@@ -210,6 +233,9 @@ type fakeRegistry struct {
 	deactivates    int
 	// tamperDeactivate, when set, rewrites a successful Deactivate result.
 	tamperDeactivate func(forecast.TargetReference) forecast.TargetReference
+	// beforeRegister, when set, runs outside the registry lock before each
+	// Register, so a test can hold a registration in flight.
+	beforeRegister func()
 	// tamper, when set, rewrites a successful Register result.
 	tamper func(forecast.TargetReference) forecast.TargetReference
 }
@@ -225,6 +251,9 @@ func newFakeRegistry() *fakeRegistry {
 }
 
 func (r *fakeRegistry) Register(_ context.Context, capability, reference string, point forecast.Point) (forecast.TargetReference, error) {
+	if r.beforeRegister != nil {
+		r.beforeRegister()
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.registers++

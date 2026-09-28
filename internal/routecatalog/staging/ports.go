@@ -20,9 +20,16 @@ type Registry interface {
 
 // Store serializes staging work per revision. WithRevision holds an exclusive
 // per-revision lock for the whole of fn, including its registry calls, and
-// returns ErrNotFound for a missing revision.
+// returns ErrNotFound for a missing revision. The scans read without locks;
+// callers recheck each found revision under its lock.
 type Store interface {
 	WithRevision(ctx context.Context, routeID uuid.UUID, revisionNumber int, fn func(context.Context, Session) error) error
+	// ListExpiredStagings returns at most limit open stagings of unpublished
+	// revisions whose permission expired at or before at, earliest first.
+	ListExpiredStagings(ctx context.Context, at time.Time, limit int) ([]RevisionKey, error)
+	// ListPendingRetirements returns at most limit closed stagings whose
+	// retirement is pending, least recently attempted first.
+	ListPendingRetirements(ctx context.Context, limit int) ([]RevisionKey, error)
 }
 
 // Session reads and writes one locked revision's staging. Each write is
