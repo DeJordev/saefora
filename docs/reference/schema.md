@@ -336,6 +336,18 @@ través da interface do rexistro. Reverter esta migración elimina o estado de
 preparación e de retirada, pero non as referencias xa rexistradas en
 `forecast-core`.
 
+`route_publication_decisions` garda a publicación exitosa dunha revisión co
+actor e o momento da decisión. Escríbese na mesma transacción que fixa
+`routes.current_public_revision_id` só cando a ruta aínda non ten revisión
+pública, polo que o punteiro e a decisión confírmanse ou desfanse xuntos. A
+revisión debe estar aprobada, ter a preparación en `ready` e un permiso
+vixente no instante da decisión; os obxectivos publicados son as súas
+referencias confirmadas. Cada revisión admite como máximo unha decisión de
+publicación, que pertence á súa ruta e á súa preparación; os intentos
+fallidos, non elixibles ou en conflito non se rexistran. Reverter esta
+migración elimina o historial de publicación, pero non a revisión pública
+vixente de cada ruta.
+
 ```mermaid
 erDiagram
     routes ||--o{ route_revisions : "ten"
@@ -347,6 +359,7 @@ erDiagram
     route_revisions ||--o| route_target_stagings : "prepara"
     route_target_stagings ||--o{ route_target_references : "rexistra"
     route_revision_points ||--o| route_target_references : "identifica"
+    route_target_stagings ||--o| route_publication_decisions : "publica"
     routes {
         uuid id PK
         timestamptz created_at
@@ -467,6 +480,15 @@ erDiagram
         text retirement_outcome
         timestamptz retired_at
     }
+    route_publication_decisions {
+        bigint id PK
+        uuid route_id FK
+        bigint route_revision_id FK,UK
+        text outcome
+        text actor
+        timestamptz decided_at
+        timestamptz created_at
+    }
 ```
 
 ## Valores controlados
@@ -493,6 +515,7 @@ tamén queda baleira cando o resultado non é un fallo.
 | `route_target_stagings.closure_kind` | `cancelled`, `permission_expired` |
 | `route_target_stagings.retirement_status` | `pending`, `retired` |
 | `route_target_references.retirement_outcome` | `deactivated`, `never_registered` |
+| `route_publication_decisions.outcome` | `published` |
 
 `failed` esixe categoría; `canceled` esixe `canceled`; `complete`, `partial`
 e `no_targets` non levan categoría. `no_targets` non leva execución nin
