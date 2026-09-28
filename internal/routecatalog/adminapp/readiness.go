@@ -25,22 +25,18 @@ func runReadiness(ctx context.Context, args []string, stdout, stderr io.Writer, 
 		return reportArgError(stdout, stderr, err, printReadinessHelp)
 	}
 
-	svc, closeDB, err := connect(ctx)
-	if err != nil {
-		return handleConnectError(stderr, err)
-	}
-	defer closeDB()
-
-	report, err := svc.readiness.ValidateReadiness(ctx, readiness.Input{
-		RouteID:        target.routeID,
-		RevisionNumber: target.revision,
-		EvaluatedAt:    svc.now().UTC(),
+	return withServices(ctx, stderr, connect, func(svc services) int {
+		report, err := svc.readiness.ValidateReadiness(ctx, readiness.Input{
+			RouteID:        target.routeID,
+			RevisionNumber: target.revision,
+			EvaluatedAt:    svc.now().UTC(),
+		})
+		if err != nil {
+			return reportFailure(stderr, err, readinessFailures, "could not assess route readiness")
+		}
+		writeReadinessReport(stdout, report)
+		return 0
 	})
-	if err != nil {
-		return reportFailure(stderr, err, readinessFailures, "could not assess route readiness")
-	}
-	writeReadinessReport(stdout, report)
-	return 0
 }
 
 func writeReadinessReport(w io.Writer, report readiness.Report) {

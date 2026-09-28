@@ -68,13 +68,13 @@ func decide(
 	connect connectFunc,
 	record func(services) (review.Result, error),
 ) int {
-	svc, closeDB, err := connect(ctx)
-	if err != nil {
-		return handleConnectError(stderr, err)
-	}
-	defer closeDB()
+	return withServices(ctx, stderr, connect, func(svc services) int {
+		result, err := record(svc)
+		return reportDecision(stdout, stderr, result, err)
+	})
+}
 
-	result, err := record(svc)
+func reportDecision(stdout, stderr io.Writer, result review.Result, err error) int {
 	var blocked *review.BlockedError
 	if errors.As(err, &blocked) {
 		fmt.Fprintln(stderr, "error: route revision has unresolved blockers; no decision was recorded")

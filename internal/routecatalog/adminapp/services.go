@@ -2,6 +2,7 @@ package adminapp
 
 import (
 	"context"
+	"io"
 	"time"
 
 	"github.com/google/uuid"
@@ -26,6 +27,18 @@ type services struct {
 // connectFunc opens the command's database resource and returns the services
 // bound to it with the function that releases it.
 type connectFunc func(ctx context.Context) (services, func(), error)
+
+// withServices opens the command's database resource, runs command with its
+// services and releases the resource. A connection failure is reported and
+// command never runs.
+func withServices(ctx context.Context, stderr io.Writer, connect connectFunc, command func(services) int) int {
+	svc, closeDB, err := connect(ctx)
+	if err != nil {
+		return handleConnectError(stderr, err)
+	}
+	defer closeDB()
+	return command(svc)
+}
 
 type draftService interface {
 	Import(ctx context.Context, input drafts.ImportInput) (drafts.ImportResult, error)

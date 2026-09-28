@@ -48,17 +48,13 @@ func runEdit(ctx context.Context, args []string, stdout, stderr io.Writer, conne
 	}
 	input.RouteID, input.RevisionNumber = target.routeID, target.revision
 
-	svc, closeDB, err := connect(ctx)
-	if err != nil {
-		return handleConnectError(stderr, err)
-	}
-	defer closeDB()
-
-	draft, err := svc.drafts.Edit(ctx, input)
-	if err != nil {
-		return reportFailure(stderr, err, editFailures, "could not save route edit")
-	}
-	fmt.Fprintf(stdout, "route_id: %s\nrevision_id: %d\nrevision_number: %d\nstate: draft\n",
-		draft.RouteID, draft.RevisionID, draft.RevisionNumber)
-	return 0
+	return withServices(ctx, stderr, connect, func(svc services) int {
+		draft, err := svc.drafts.Edit(ctx, input)
+		if err != nil {
+			return reportFailure(stderr, err, editFailures, "could not save route edit")
+		}
+		fmt.Fprintf(stdout, "route_id: %s\nrevision_id: %d\nrevision_number: %d\nstate: draft\n",
+			draft.RouteID, draft.RevisionID, draft.RevisionNumber)
+		return 0
+	})
 }

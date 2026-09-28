@@ -42,18 +42,14 @@ func runDuplicates(ctx context.Context, args []string, stdout, stderr io.Writer,
 		return reportArgError(stdout, stderr, err, printDuplicatesHelp)
 	}
 
-	svc, closeDB, err := connect(ctx)
-	if err != nil {
-		return handleConnectError(stderr, err)
-	}
-	defer closeDB()
-
-	report, err := svc.duplicates.Detect(ctx, target.routeID, target.revision)
-	if err != nil {
-		return reportFailure(stderr, err, detectFailures, "duplicate search failed")
-	}
-	writeDuplicateReport(stdout, report)
-	return 0
+	return withServices(ctx, stderr, connect, func(svc services) int {
+		report, err := svc.duplicates.Detect(ctx, target.routeID, target.revision)
+		if err != nil {
+			return reportFailure(stderr, err, detectFailures, "duplicate search failed")
+		}
+		writeDuplicateReport(stdout, report)
+		return 0
+	})
 }
 
 func writeDuplicateReport(w io.Writer, report duplicates.DetectionReport) {
@@ -115,19 +111,15 @@ func runResolveDuplicate(ctx context.Context, args []string, stdout, stderr io.W
 	}
 	input.SourceRouteID, input.SourceRevisionNumber, input.Actor = target.routeID, target.revision, fs.actor
 
-	svc, closeDB, err := connect(ctx)
-	if err != nil {
-		return handleConnectError(stderr, err)
-	}
-	defer closeDB()
-
-	input.DecidedAt = svc.now().UTC()
-	result, err := svc.duplicates.Resolve(ctx, input)
-	if err != nil {
-		return reportFailure(stderr, err, resolveFailures, "could not record duplicate resolution")
-	}
-	writeResolution(stdout, result)
-	return 0
+	return withServices(ctx, stderr, connect, func(svc services) int {
+		input.DecidedAt = svc.now().UTC()
+		result, err := svc.duplicates.Resolve(ctx, input)
+		if err != nil {
+			return reportFailure(stderr, err, resolveFailures, "could not record duplicate resolution")
+		}
+		writeResolution(stdout, result)
+		return 0
+	})
 }
 
 func writeResolution(w io.Writer, result duplicates.ResolutionResult) {

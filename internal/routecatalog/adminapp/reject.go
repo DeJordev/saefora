@@ -66,17 +66,13 @@ func runCorrect(ctx context.Context, args []string, stdout, stderr io.Writer, co
 		return reportArgError(stdout, stderr, err, printCorrectHelp)
 	}
 
-	svc, closeDB, err := connect(ctx)
-	if err != nil {
-		return handleConnectError(stderr, err)
-	}
-	defer closeDB()
-
-	correction, err := svc.review.Correct(ctx, review.CorrectInput{RouteID: target.routeID, RevisionNumber: target.revision})
-	if err != nil {
-		return reportFailure(stderr, err, decisionFailures, "could not prepare the correction draft; inspect the route before retrying")
-	}
-	fmt.Fprintf(stdout, "route_id: %s\nsource_revision_number: %d\nrevision_number: %d\nstate: draft\n",
-		correction.RouteID, correction.SourceRevisionNumber, correction.RevisionNumber)
-	return 0
+	return withServices(ctx, stderr, connect, func(svc services) int {
+		correction, err := svc.review.Correct(ctx, review.CorrectInput{RouteID: target.routeID, RevisionNumber: target.revision})
+		if err != nil {
+			return reportFailure(stderr, err, decisionFailures, "could not prepare the correction draft; inspect the route before retrying")
+		}
+		fmt.Fprintf(stdout, "route_id: %s\nsource_revision_number: %d\nrevision_number: %d\nstate: draft\n",
+			correction.RouteID, correction.SourceRevisionNumber, correction.RevisionNumber)
+		return 0
+	})
 }
