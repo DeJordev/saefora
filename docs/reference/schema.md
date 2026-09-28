@@ -318,6 +318,24 @@ manual afirmativa da banda fronteiriza aceptada por unha validación; é
 evidencia privada. Reverter esta migración elimina o estado e o historial de
 decisións.
 
+`route_target_stagings` garda a preparación privada dos obxectivos de
+predición dunha revisión aprobada. A fila é a intención durable que se
+escribe antes da primeira chamada ao rexistro de `forecast-core`; pasa a
+`ready` só cando todas as súas referencias teñen un identificador de revisión
+de obxectivo confirmado. `ready` nunca significa pública: só
+`routes.current_public_revision_id` decide a publicación. A cancelación
+editorial (co actor e o motivo) ou o vencemento do permiso pechan a revisión
+para publicación unha soa vez e deixan pendente a retirada das súas
+referencias, cos intentos e o último intento rexistrados.
+`route_target_references` garda unha referencia por punto de avaliación: a
+clave inmutable rexistrada baixo `route-catalog`, que nunca se reutiliza para
+outra revisión ou punto, a coordenada conxelada do vértice da traza, o
+identificador confirmado e o resultado da súa retirada. Ese identificador non
+é unha clave foránea: `route-catalog` só chega ás táboas de `forecast-core` a
+través da interface do rexistro. Reverter esta migración elimina o estado de
+preparación e de retirada, pero non as referencias xa rexistradas en
+`forecast-core`.
+
 ```mermaid
 erDiagram
     routes ||--o{ route_revisions : "ten"
@@ -326,6 +344,9 @@ erDiagram
     route_revisions ||--o{ route_duplicate_resolutions : "resolve"
     route_revisions ||--o{ route_revision_decisions : "decide"
     route_revision_decisions ||--o| route_boundary_findings : "acepta"
+    route_revisions ||--o| route_target_stagings : "prepara"
+    route_target_stagings ||--o{ route_target_references : "rexistra"
+    route_revision_points ||--o| route_target_references : "identifica"
     routes {
         uuid id PK
         timestamptz created_at
@@ -419,6 +440,33 @@ erDiagram
         boolean whole_route_in_galicia
         timestamptz created_at
     }
+    route_target_stagings {
+        bigint route_revision_id PK,FK
+        uuid route_id FK
+        text status
+        timestamptz created_at
+        timestamptz ready_at
+        text closure_kind
+        timestamptz closed_at
+        timestamptz closure_recorded_at
+        text cancelled_by
+        text cancellation_reason
+        text retirement_status
+        integer retirement_attempts
+        timestamptz last_retirement_attempt_at
+        timestamptz retired_at
+    }
+    route_target_references {
+        bigint route_revision_id PK,FK
+        integer ordinal PK,FK
+        text source_reference UK
+        float8 latitude
+        float8 longitude
+        bigint target_revision_id
+        timestamptz confirmed_at
+        text retirement_outcome
+        timestamptz retired_at
+    }
 ```
 
 ## Valores controlados
@@ -441,6 +489,10 @@ tamén queda baleira cando o resultado non é un fallo.
 | `route_duplicate_resolutions.decision_kind` | `existing_route`, `distinct_identity` |
 | `route_revisions.editorial_state`, `route_revision_decisions.previous_state`, `route_revision_decisions.resulting_state` | `draft`, `validated`, `approved`, `rejected` |
 | `route_revision_decisions.decision_kind` | `validate`, `approve`, `reject` |
+| `route_target_stagings.status` | `staging`, `ready`, `closed` |
+| `route_target_stagings.closure_kind` | `cancelled`, `permission_expired` |
+| `route_target_stagings.retirement_status` | `pending`, `retired` |
+| `route_target_references.retirement_outcome` | `deactivated`, `never_registered` |
 
 `failed` esixe categoría; `canceled` esixe `canceled`; `complete`, `partial`
 e `no_targets` non levan categoría. `no_targets` non leva execución nin

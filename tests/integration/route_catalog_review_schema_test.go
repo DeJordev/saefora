@@ -14,7 +14,7 @@ func TestRouteCatalogReviewMigrationRollbackAndReapply(t *testing.T) {
 	maintURL, dispURL, dbName := parseDatabaseURL(t)
 	t.Cleanup(func() { assertDatabaseDropped(t, maintURL, dbName) })
 	createDisposableDatabase(t, maintURL, dbName)
-	runGooseCommand(t, dispURL, "up")
+	runGooseCommand(t, dispURL, "up-to", "16")
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -37,7 +37,7 @@ func TestRouteCatalogReviewMigrationRollbackAndReapply(t *testing.T) {
 	assertColumnsExist(t, ctx, conn, "route_revisions", stateColumn, false)
 	assertTablesExist(t, ctx, conn, []string{"route_duplicate_resolutions", "route_revisions"}, true)
 
-	runGooseCommand(t, dispURL, "up")
+	runGooseCommand(t, dispURL, "up-to", "16")
 	assertMigrationVersion(t, ctx, conn, 16)
 	assertTablesExist(t, ctx, conn, reviewTables, true)
 	assertColumnsExist(t, ctx, conn, "route_revisions", stateColumn, true)

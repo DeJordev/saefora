@@ -38,6 +38,7 @@ sql:
       - "db/migrations/00014_signed_gpx_elevation.sql"
       - "db/migrations/00015_route_duplicate_resolutions.sql"
       - "db/migrations/00016_route_editorial_review.sql"
+      - "db/migrations/00017_route_target_staging.sql"
     queries:
       - "db/queries/routecatalog/drafts.sql"
     gen:

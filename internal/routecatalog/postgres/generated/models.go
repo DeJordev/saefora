@@ -106,3 +106,32 @@ type RouteRevisionPoint struct {
 	EditorialAltitudeSource pgtype.Text
 	CreatedAt               pgtype.Timestamptz
 }
+
+type RouteTargetReference struct {
+	RouteRevisionID   int64
+	Ordinal           int32
+	SourceReference   string
+	Latitude          float64
+	Longitude         float64
+	TargetRevisionID  pgtype.Int8
+	ConfirmedAt       pgtype.Timestamptz
+	RetirementOutcome pgtype.Text
+	RetiredAt         pgtype.Timestamptz
+}
+
+type RouteTargetStaging struct {
+	RouteRevisionID         int64
+	RouteID                 pgtype.UUID
+	Status                  string
+	CreatedAt               pgtype.Timestamptz
+	ReadyAt                 pgtype.Timestamptz
+	ClosureKind             pgtype.Text
+	ClosedAt                pgtype.Timestamptz
+	ClosureRecordedAt       pgtype.Timestamptz
+	CancelledBy             pgtype.Text
+	CancellationReason      pgtype.Text
+	RetirementStatus        pgtype.Text
+	RetirementAttempts      int32
+	LastRetirementAttemptAt pgtype.Timestamptz
+	RetiredAt               pgtype.Timestamptz
+}
