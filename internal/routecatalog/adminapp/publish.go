@@ -44,8 +44,8 @@ func runPublish(ctx context.Context, args []string, stdout, stderr io.Writer, co
 			return reportFailure(stderr, err, publishFailures, "could not publish route; repeat the command to confirm or retry")
 		}
 		fmt.Fprintf(stdout, "route_id: %s\nrevision_number: %d\nstate: published\ndecision_id: %d\n", result.RouteID, result.RevisionNumber, result.Decision.ID)
-		for _, target := range result.Targets {
-			fmt.Fprintf(stdout, "target_revision_id: %d\n", target.TargetRevision)
+		for _, stagedTarget := range result.Targets {
+			fmt.Fprintf(stdout, "target_revision_id: %d\n", stagedTarget.TargetRevision)
 		}
 		return 0
 	})

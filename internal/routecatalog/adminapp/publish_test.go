@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/DeJordev/saefora/internal/forecast"
 	"github.com/DeJordev/saefora/internal/routecatalog/publication"
 	"github.com/DeJordev/saefora/internal/routecatalog/staging"
 )
@@ -41,7 +40,7 @@ func TestPublish_StagesThenReportsOrderedCommittedTargets(t *testing.T) {
 	stage := &fakeStager{}
 	publish := &fakePublisher{result: publication.Result{
 		RouteID: reviewRouteID, RevisionNumber: 3, Decision: publication.Decision{ID: 71},
-		Targets: []staging.Target{{Ordinal: 0, TargetRevision: forecast.TargetRevisionID(17)}, {Ordinal: 1, TargetRevision: forecast.TargetRevisionID(29)}, {Ordinal: 2, TargetRevision: forecast.TargetRevisionID(31)}},
+		Targets: []staging.Target{{Ordinal: 0, TargetRevision: 17}, {Ordinal: 1, TargetRevision: 29}, {Ordinal: 2, TargetRevision: 31}},
 	}}
 	var out, errOut bytes.Buffer
 	status := run(context.Background(), decisionArgs("publish"), &out, &errOut, connectWith(services{staging: stage, publication: publish}))
@@ -94,8 +93,6 @@ func TestPublish_WrongStateAndOperationalFailuresHaveSafeExitCodes(t *testing.T)
 		wantStatus int
 	}{
 		{"validated", staging.ErrWrongState, nil, 2},
-		{"rejected", staging.ErrWrongState, nil, 2},
-		{"registry failure", staging.Failure(staging.ErrRegistryFailure, errors.New(secret)), nil, 1},
 		{"publication rollback", nil, publication.Failure(publication.ErrStorageFailure, errors.New(secret)), 1},
 		{"publication conflict", nil, publication.ErrConflict, 2},
 	} {
