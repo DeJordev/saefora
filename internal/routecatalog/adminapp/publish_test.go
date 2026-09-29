@@ -95,6 +95,10 @@ func TestPublish_WrongStateAndOperationalFailuresHaveSafeExitCodes(t *testing.T)
 	}{
 		{"validated", staging.ErrWrongState, nil, 2, "cannot be published in its current state"},
 		{"publication rollback", nil, publication.Failure(publication.ErrStorageFailure, errors.New(secret)), 1, "repeat the command"},
+		{"staging closed", staging.ErrClosed, nil, 2, "staging is closed"},
+		{"expired before staging", staging.ErrPermissionExpired, nil, 2, "permission has expired"},
+		{"expired before promotion", nil, publication.ErrPermissionExpired, 2, "permission has expired"},
+		{"closed before promotion", nil, publication.ErrStagingClosed, 2, "staging is closed"},
 		{"publication conflict", nil, publication.ErrConflict, 2, "already public; this revision's forecast targets remain staged privately"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

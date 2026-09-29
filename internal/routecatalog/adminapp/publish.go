@@ -18,6 +18,8 @@ var publishFailures = []safeFailure{
 	{staging.ErrWrongState, 2, "route revision cannot be published in its current state"},
 	{staging.ErrClosed, 2, "route revision staging is closed"},
 	{staging.ErrPermissionExpired, 2, "route publication permission has expired"},
+	{publication.ErrPermissionExpired, 2, "route publication permission has expired"},
+	{publication.ErrStagingClosed, 2, "route revision staging is closed"},
 	{publication.ErrWrongState, 2, "route revision cannot be published in its current state"},
 	// Staging succeeded before promotion found the conflict, so the operator
 	// learns that the revision's targets stay registered.
