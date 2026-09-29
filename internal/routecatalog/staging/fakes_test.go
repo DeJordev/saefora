@@ -87,7 +87,7 @@ func (s *fakeStore) ListExpiredStagings(_ context.Context, at time.Time, limit i
 	defer s.mu.Unlock()
 	s.listLimits = append(s.listLimits, limit)
 	st, exp := s.rev.Staging, s.rev.PermissionExpiresAt
-	if st == nil || st.Status == staging.StatusClosed || s.rev.Published || exp == nil || at.Before(*exp) {
+	if st == nil || st.Status == staging.StatusClosed || st.Retirement != "" || s.rev.Published || exp == nil || at.Before(*exp) {
 		return nil, nil
 	}
 	return []staging.RevisionKey{{RouteID: s.rev.RouteID, RevisionNumber: s.rev.Number}}, nil
@@ -195,8 +195,8 @@ func (s *fakeSession) SaveRetirement(_ context.Context, revisionID int64, ordina
 }
 
 func (s *fakeSession) RecordRetirementAttempt(_ context.Context, revisionID int64, _ time.Time, complete bool) error {
-	if s.rev.Staging == nil || s.rev.Staging.Status != staging.StatusClosed || revisionID != s.rev.ID {
-		return errors.New("no closed staging")
+	if s.rev.Staging == nil || s.rev.Staging.Retirement != staging.RetirementPending || revisionID != s.rev.ID {
+		return errors.New("no staging pending retirement")
 	}
 	s.rev.Staging.RetirementAttempts++
 	if complete {

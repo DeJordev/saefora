@@ -35,7 +35,8 @@ const (
 	ClosurePermissionExpired ClosureKind = "permission_expired"
 )
 
-// RetirementStatus tracks deactivation of a closed staging's references.
+// RetirementStatus tracks deactivation of the references of a closed staging
+// or of a ready staging released from publication.
 type RetirementStatus string
 
 const (
@@ -110,9 +111,17 @@ type Revision struct {
 	Staging             *Staging
 }
 
-// closed reports whether the revision's staging is closed for publication.
+// closed reports whether the revision's staging is closed for publication,
+// either by a closure or by its release after the revision stopped being
+// public.
 func (r Revision) closed() bool {
-	return r.Staging != nil && r.Staging.Status == StatusClosed
+	return r.Staging != nil && (r.Staging.Status == StatusClosed || r.released())
+}
+
+// released reports whether the revision was public and a publication switch
+// released it: its staging stays ready and its references retire.
+func (r Revision) released() bool {
+	return r.Staging != nil && r.Staging.Status == StatusReady && r.Staging.Retirement != ""
 }
 
 // StoredPoint is one stored evaluation point: its editorial ordinal and the
@@ -123,7 +132,8 @@ type StoredPoint struct {
 }
 
 // Staging is the durable staging state of one revision. Retirement and its
-// attempt count are set only once the staging is closed.
+// attempt count are set only once the staging is closed, or once its ready
+// revision stops being public.
 type Staging struct {
 	Status             Status
 	References         []Reference

@@ -15,13 +15,14 @@ import (
 var _ staging.Store = (*Store)(nil)
 
 // listExpiredStagingsQuery finds open stagings of revisions that are not the
-// route's public revision and whose permission ended at or before $1.
+// route's public revision, were never released from publication and whose
+// permission ended at or before $1.
 const listExpiredStagingsQuery = `
 SELECT r.route_id, r.revision_number
 FROM route_target_stagings s
 JOIN route_revisions r ON r.id = s.route_revision_id
 JOIN routes ro ON ro.id = r.route_id
-WHERE s.status IN ('staging', 'ready')
+WHERE s.status IN ('staging', 'ready') AND s.retirement_status IS NULL
   AND r.permission_expires_at <= $1
   AND ro.current_public_revision_id IS DISTINCT FROM r.id
 ORDER BY r.permission_expires_at, r.id
