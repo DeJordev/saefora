@@ -40,6 +40,7 @@ sql:
       - "db/migrations/00016_route_editorial_review.sql"
       - "db/migrations/00017_route_target_staging.sql"
       - "db/migrations/00018_route_publication_decisions.sql"
+      - "db/migrations/00019_route_publication_replacement.sql"
     queries:
       - "db/queries/routecatalog/drafts.sql"
       - "db/queries/routecatalog/publication.sql"

@@ -283,7 +283,10 @@ erDiagram
 `routes` garda a identidade inmutable de cada ruta mediante un identificador
 UUID e mantén a referencia á revisión pública vixente
 (`current_public_revision_id`), que por defecto é nula tras a importación
-dun borrador privado. `route_revisions` conserva as revisións editoriais
+dun borrador privado. Unha ruta retirada (`withdrawn_at`) deixa de estar
+dispoñible publicamente, pero conserva o seu identificador, a súa última
+revisión pública no punteiro e o historial de decisións; só a publicación
+dunha revisión nova aprobada retira esa marca. `route_revisions` conserva as revisións editoriais
 sucesivas da ruta co seu GPX orixinal en formato binario privado, a descrición
 da fonte, o trazado derivado en WGS 84 (`LineString`), a distancia, o ascenso
 calculado, os campos editoriais e de dereitos e a duración prevista.
@@ -326,7 +329,10 @@ de obxectivo confirmado. `ready` nunca significa pública: só
 `routes.current_public_revision_id` decide a publicación. A cancelación
 editorial (co actor e o motivo) ou o vencemento do permiso pechan a revisión
 para publicación unha soa vez e deixan pendente a retirada das súas
-referencias, cos intentos e o último intento rexistrados.
+referencias, cos intentos e o último intento rexistrados. Cando unha revisión
+publicada deixa de ser a pública, a súa preparación segue en `ready` cos
+obxectivos confirmados e pasa a ter a retirada das súas referencias
+pendente; unha preparación aberta nunca ten estado de retirada.
 `route_target_references` garda unha referencia por punto de avaliación: a
 clave inmutable rexistrada baixo `route-catalog`, que nunca se reutiliza para
 outra revisión ou punto, a coordenada conxelada do vértice da traza, o
@@ -337,16 +343,21 @@ preparación e de retirada, pero non as referencias xa rexistradas en
 `forecast-core`.
 
 `route_publication_decisions` garda a publicación exitosa dunha revisión co
-actor e o momento da decisión. Escríbese na mesma transacción que fixa
-`routes.current_public_revision_id` só cando a ruta aínda non ten revisión
-pública, polo que o punteiro e a decisión confírmanse ou desfanse xuntos. A
+actor e o momento da decisión. Escríbese na mesma transacción que cambia
+`routes.current_public_revision_id`, retira a marca de ruta retirada e deixa
+pendente a retirada das referencias da revisión substituída, polo que todo
+iso confírmase ou desfaise xunto. `replaced_revision_id` identifica a
+revisión publicada anteriormente que esta substitúe ou, nunha restauración, a
+última revisión pública da ruta retirada; é nula na primeira publicación. A
 revisión debe estar aprobada, ter a preparación en `ready` e un permiso
 vixente no instante da decisión; os obxectivos publicados son as súas
 referencias confirmadas. Cada revisión admite como máximo unha decisión de
 publicación, que pertence á súa ruta e á súa preparación; os intentos
 fallidos, non elixibles ou en conflito non se rexistran. Reverter esta
 migración elimina o historial de publicación, pero non a revisión pública
-vixente de cada ruta.
+vixente de cada ruta. Reverter a migración de substitución elimina a marca de
+ruta retirada e a revisión substituída de cada decisión; as preparacións con
+retirada pendente conservan ese estado.
 
 ```mermaid
 erDiagram
@@ -360,10 +371,12 @@ erDiagram
     route_target_stagings ||--o{ route_target_references : "rexistra"
     route_revision_points ||--o| route_target_references : "identifica"
     route_target_stagings ||--o| route_publication_decisions : "publica"
+    route_publication_decisions ||--o| route_publication_decisions : "substitúe"
     routes {
         uuid id PK
         timestamptz created_at
         bigint current_public_revision_id FK
+        timestamptz withdrawn_at
     }
     route_revisions {
         bigint id PK
@@ -488,6 +501,7 @@ erDiagram
         text actor
         timestamptz decided_at
         timestamptz created_at
+        bigint replaced_revision_id FK
     }
 ```
 

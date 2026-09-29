@@ -26,8 +26,8 @@ func TestExpectedVersionUsesEmbeddedMigrationSet(t *testing.T) {
 	if err != nil {
 		t.Fatalf("expected embedded migration set to be valid, got %v", err)
 	}
-	if version != 18 {
-		t.Fatalf("expected embedded migration version 18, got %d", version)
+	if version != 19 {
+		t.Fatalf("expected embedded migration version 19, got %d", version)
 	}
 }
 

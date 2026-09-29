@@ -17,9 +17,15 @@ VALUES ($1)
 RETURNING id, created_at, current_public_revision_id
 `
 
-func (q *Queries) CreateRoute(ctx context.Context, id pgtype.UUID) (Route, error) {
+type CreateRouteRow struct {
+	ID                      pgtype.UUID
+	CreatedAt               pgtype.Timestamptz
+	CurrentPublicRevisionID pgtype.Int8
+}
+
+func (q *Queries) CreateRoute(ctx context.Context, id pgtype.UUID) (CreateRouteRow, error) {
 	row := q.db.QueryRow(ctx, createRoute, id)
-	var i Route
+	var i CreateRouteRow
 	err := row.Scan(&i.ID, &i.CreatedAt, &i.CurrentPublicRevisionID)
 	return i, err
 }

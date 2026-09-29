@@ -12,6 +12,7 @@ type Route struct {
 	ID                      pgtype.UUID
 	CreatedAt               pgtype.Timestamptz
 	CurrentPublicRevisionID pgtype.Int8
+	WithdrawnAt             pgtype.Timestamptz
 }
 
 type RouteBoundaryFinding struct {
@@ -45,13 +46,14 @@ type RouteDuplicateResolution struct {
 }
 
 type RoutePublicationDecision struct {
-	ID              int64
-	RouteID         pgtype.UUID
-	RouteRevisionID int64
-	Outcome         string
-	Actor           string
-	DecidedAt       pgtype.Timestamptz
-	CreatedAt       pgtype.Timestamptz
+	ID                 int64
+	RouteID            pgtype.UUID
+	RouteRevisionID    int64
+	Outcome            string
+	Actor              string
+	DecidedAt          pgtype.Timestamptz
+	CreatedAt          pgtype.Timestamptz
+	ReplacedRevisionID pgtype.Int8
 }
 
 type RouteRevision struct {
