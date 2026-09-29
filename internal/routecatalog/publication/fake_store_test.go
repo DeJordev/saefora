@@ -62,8 +62,11 @@ type fakeStore struct {
 	mu        sync.Mutex
 	candidate publication.Candidate
 	decisions []publication.Decision
-	missing   bool
-	failLoad  error
+	// replacedBy records, per written decision id, the revision id it replaced.
+	replacedBy  map[int64]int64
+	missing     bool
+	failLoad    error
+	failObserve error
 	// failPublish fails the pointer and decision writes, rolling them back.
 	failPublish error
 	// loseCommit commits the transaction but reports a failure, as a lost
@@ -72,7 +75,9 @@ type fakeStore struct {
 	sessions   int
 }
 
-func newFakeStore(c publication.Candidate) *fakeStore { return &fakeStore{candidate: c} }
+func newFakeStore(c publication.Candidate) *fakeStore {
+	return &fakeStore{candidate: c, replacedBy: map[int64]int64{}}
+}
 
 func (s *fakeStore) WithPromotion(ctx context.Context, routeID uuid.UUID, number int, fn func(context.Context, publication.Session) error) error {
 	s.mu.Lock()
@@ -81,12 +86,15 @@ func (s *fakeStore) WithPromotion(ctx context.Context, routeID uuid.UUID, number
 	if s.missing || routeID != s.candidate.RouteID || number != s.candidate.Number {
 		return publication.ErrNotFound
 	}
-	tx := &fakeSession{store: s, candidate: s.candidate}
+	tx := &fakeSession{store: s, candidate: copyCandidate(s.candidate), replacedBy: map[int64]int64{}}
 	if err := fn(ctx, tx); err != nil {
 		return err
 	}
 	s.candidate = tx.candidate
 	s.decisions = append(s.decisions, tx.written...)
+	for id, old := range tx.replacedBy {
+		s.replacedBy[id] = old
+	}
 	if s.loseCommit != nil {
 		err := s.loseCommit
 		s.loseCommit = nil
@@ -95,11 +103,46 @@ func (s *fakeStore) WithPromotion(ctx context.Context, routeID uuid.UUID, number
 	return nil
 }
 
+func (s *fakeStore) ObserveRoute(_ context.Context, routeID uuid.UUID) (publication.RouteState, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.failObserve != nil {
+		return publication.RouteState{}, s.failObserve
+	}
+	if s.missing || routeID != s.candidate.RouteID {
+		return publication.RouteState{}, publication.ErrNotFound
+	}
+	return routeState(s.candidate), nil
+}
+
+func routeState(c publication.Candidate) publication.RouteState {
+	state := publication.RouteState{Withdrawn: c.Withdrawn}
+	if c.Current != nil {
+		state.PublicRevision = c.Current.Number
+	}
+	return state
+}
+
+// copyCandidate copies the pointers a session may replace, so an aborted
+// transaction leaves the committed candidate untouched.
+func copyCandidate(c publication.Candidate) publication.Candidate {
+	if c.Current != nil {
+		current := *c.Current
+		c.Current = &current
+	}
+	if c.Replaced != nil {
+		old := *c.Replaced
+		c.Replaced = &old
+	}
+	return c
+}
+
 // fakeSession holds uncommitted writes until its transaction commits.
 type fakeSession struct {
-	store     *fakeStore
-	candidate publication.Candidate
-	written   []publication.Decision
+	store      *fakeStore
+	candidate  publication.Candidate
+	written    []publication.Decision
+	replacedBy map[int64]int64
 }
 
 func (s *fakeSession) Load(context.Context) (publication.Candidate, error) {
@@ -109,15 +152,29 @@ func (s *fakeSession) Load(context.Context) (publication.Candidate, error) {
 	return s.candidate, nil
 }
 
-func (s *fakeSession) Publish(_ context.Context, revisionID int64, actor string, at time.Time) (publication.Decision, error) {
+// Publish switches the pointer only while the current public revision is
+// still replacing, and releases that revision as the SQL session does.
+func (s *fakeSession) Publish(_ context.Context, revisionID, replacing int64, actor string, at time.Time) (publication.Decision, error) {
 	if s.store.failPublish != nil {
 		return publication.Decision{}, s.store.failPublish
 	}
-	if s.candidate.RoutePublished || revisionID != s.candidate.ID {
+	var current int64
+	if s.candidate.Current != nil {
+		current = s.candidate.Current.ID
+	}
+	if current != replacing || revisionID != s.candidate.ID {
 		return publication.Decision{}, publication.ErrConflict
 	}
 	d := publication.Decision{ID: int64(len(s.store.decisions) + 1), Actor: actor, DecidedAt: at}
-	s.candidate.Published, s.candidate.RoutePublished, s.candidate.Decision = true, true, &d
+	if old := s.candidate.Current; old != nil {
+		if old.Retirement == "" {
+			old.Retirement = staging.RetirementPending
+		}
+		s.candidate.Replaced = old
+		s.replacedBy[d.ID] = old.ID
+	}
+	s.candidate.Current = &publication.PublicRevision{ID: revisionID, Number: s.candidate.Number}
+	s.candidate.Published, s.candidate.Withdrawn, s.candidate.Decision = true, false, &d
 	s.written = append(s.written, d)
 	return d, nil
 }
@@ -127,4 +184,30 @@ func (s *fakeStore) public() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.candidate.Published
+}
+
+// state returns the committed route state.
+func (s *fakeStore) state() publication.RouteState {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return routeState(s.candidate)
+}
+
+// fakeRetirer records retirement attempts and returns queued failures first.
+type fakeRetirer struct {
+	mu    sync.Mutex
+	calls []staging.RevisionKey
+	fail  []error
+}
+
+func (r *fakeRetirer) RetireReleased(_ context.Context, key staging.RevisionKey) (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.calls = append(r.calls, key)
+	if len(r.fail) > 0 {
+		err := r.fail[0]
+		r.fail = r.fail[1:]
+		return false, err
+	}
+	return true, nil
 }

@@ -20,7 +20,7 @@ import (
 
 // publisher promotes through the real PostgreSQL store at the instant now.
 func (f stagingFixture) publisher(now time.Time) *publication.UseCase {
-	return publication.NewUseCase(f.store, func() time.Time { return now })
+	return publication.NewUseCase(f.store, f.useCase(now), func() time.Time { return now })
 }
 
 // stage stages revision number of routeID and returns its ready targets.
@@ -189,7 +189,7 @@ func TestRouteCatalogPublication_ChecksPermissionAtTheDecisionInstant(t *testing
 	}
 }
 
-func TestRouteCatalogPublication_AnotherRevisionCannotReplaceThePublicOne(t *testing.T) {
+func TestRouteCatalogPublication_UnobservedPublicRevisionIsNotReplaced(t *testing.T) {
 	f := newStagingFixture(t)
 	ctx := context.Background()
 	routeID := f.importApproved(t, 37)

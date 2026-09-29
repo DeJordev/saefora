@@ -14,8 +14,9 @@ var (
 	// current state. ErrNotStaged, ErrStagingClosed and ErrPermissionExpired
 	// are more specific kinds of it.
 	ErrWrongState = errors.New("route revision cannot be published in its current state")
-	// ErrConflict indicates that another revision of the route is public.
-	ErrConflict = errors.New("another route revision is already public")
+	// ErrConflict indicates that the route's publication state changed after
+	// the caller observed it, such as a competing publication.
+	ErrConflict = errors.New("route publication state changed during publication")
 	// ErrCorruptData indicates stored revision, staging or publication data
 	// that disagree.
 	ErrCorruptData = errors.New("corrupt route publication data")
@@ -23,6 +24,10 @@ var (
 	// committed. The commit outcome may be unknown; repeating the request
 	// discovers it.
 	ErrStorageFailure = errors.New("route publication storage failure")
+	// ErrRetirementPending accompanies a committed publication whose replaced
+	// revision's forecast target references are not all retired yet. The
+	// publication stands; repeating it resumes the retirement.
+	ErrRetirementPending = errors.New("replaced revision forecast target retirement is pending")
 )
 
 // Wrong-state kinds. Each also matches ErrWrongState through errors.Is.
@@ -65,7 +70,7 @@ func Failure(category, cause error) error {
 // category and otherwise wraps it as ErrStorageFailure.
 func categorized(err error) error {
 	for _, category := range []error{
-		ErrInvalidInput, ErrNotFound, ErrWrongState, ErrConflict, ErrCorruptData, ErrStorageFailure,
+		ErrInvalidInput, ErrNotFound, ErrWrongState, ErrConflict, ErrCorruptData, ErrStorageFailure, ErrRetirementPending,
 	} {
 		if errors.Is(err, category) {
 			return err

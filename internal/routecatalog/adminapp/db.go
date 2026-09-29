@@ -44,13 +44,14 @@ func connectDatabase(ctx context.Context) (services, func(), error) {
 	}
 
 	store := postgres.NewStore(pool)
+	targets := staging.NewUseCase(store, forecastpostgres.NewTargetRegistry(pool), time.Now)
 	return services{
 		drafts:      drafts.NewUseCase(store),
 		readiness:   readiness.NewUseCase(store, store),
 		duplicates:  duplicates.NewUseCase(store, store),
 		review:      review.NewUseCase(store),
-		staging:     staging.NewUseCase(store, forecastpostgres.NewTargetRegistry(pool), time.Now),
-		publication: publication.NewUseCase(store, time.Now),
+		staging:     targets,
+		publication: publication.NewUseCase(store, targets, time.Now),
 		now:         time.Now,
 	}, pool.Close, nil
 }

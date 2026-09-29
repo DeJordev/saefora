@@ -13,6 +13,7 @@ import (
 	"github.com/DeJordev/saefora/internal/routecatalog"
 	"github.com/DeJordev/saefora/internal/routecatalog/postgres/generated"
 	"github.com/DeJordev/saefora/internal/routecatalog/publication"
+	"github.com/DeJordev/saefora/internal/routecatalog/staging"
 )
 
 const (
@@ -88,7 +89,8 @@ type publicationSession struct {
 	revisionID int64
 }
 
-// Load reads the locked revision, its points, staging and publication decision.
+// Load reads the locked revision, its points, staging and publication
+// decision, and the route's current public revision.
 func (s *publicationSession) Load(ctx context.Context) (publication.Candidate, error) {
 	c := publication.Candidate{}
 	c.ID, c.RouteID = s.revisionID, s.routeID
@@ -100,10 +102,12 @@ func (s *publicationSession) Load(ctx context.Context) (publication.Candidate, e
 	c.State = routecatalog.EditorialState(row.EditorialState)
 	c.Consumed = row.ResolvedIntoRevisionID.Valid
 	c.Published = row.CurrentPublicRevisionID.Valid && row.CurrentPublicRevisionID.Int64 == s.revisionID
-	c.RoutePublished = row.CurrentPublicRevisionID.Valid
+	c.Withdrawn = row.WithdrawnAt.Valid
+	c.Current = publicRevision(row.CurrentPublicRevisionID, row.CurrentRevisionNumber, row.CurrentRetirement)
 	c.PermissionExpiresAt = pointerFromTimestamptz(row.PermissionExpiresAt)
 	if row.DecisionID.Valid {
 		c.Decision = &publication.Decision{ID: row.DecisionID.Int64, Actor: row.Actor.String, DecidedAt: row.DecidedAt.Time}
+		c.Replaced = publicRevision(row.ReplacedRevisionID, row.ReplacedRevisionNumber, row.ReplacedRetirement)
 	}
 	if c.Track, err = WKBToCoordinates(row.TrackWkb); err != nil {
 		return publication.Candidate{}, publication.Failure(publication.ErrCorruptData, fmt.Errorf("decode track geometry: %w", err))
@@ -117,29 +121,72 @@ func (s *publicationSession) Load(ctx context.Context) (publication.Candidate, e
 	return c, nil
 }
 
-// Publish sets the public pointer only while it is null, then appends the
-// decision. The decision carries the stored, microsecond-precision instant.
-func (s *publicationSession) Publish(ctx context.Context, revisionID int64, actor string, at time.Time) (publication.Decision, error) {
+func publicRevision(id pgtype.Int8, number pgtype.Int4, retirement pgtype.Text) *publication.PublicRevision {
+	if !id.Valid {
+		return nil
+	}
+	return &publication.PublicRevision{ID: id.Int64, Number: int(number.Int32), Retirement: staging.RetirementStatus(retirement.String)}
+}
+
+// Publish switches the public pointer only while it still names replacing,
+// clearing any withdrawal, appends the decision and releases the replaced
+// revision's staging for retirement. The decision carries the stored,
+// microsecond-precision instant. Nothing is visible unless the promotion
+// transaction commits.
+func (s *publicationSession) Publish(ctx context.Context, revisionID, replacing int64, actor string, at time.Time) (publication.Decision, error) {
 	routeID := pgtype.UUID{Bytes: s.routeID, Valid: true}
+	replaced := pgtype.Int8{Int64: replacing, Valid: replacing != 0}
 	q := generated.New(s.tx)
-	rows, err := q.SetFirstPublicRevision(ctx, generated.SetFirstPublicRevisionParams{
-		CurrentPublicRevisionID: pgtype.Int8{Int64: revisionID, Valid: true},
-		ID:                      routeID,
+	rows, err := q.SwitchPublicRevision(ctx, generated.SwitchPublicRevisionParams{
+		RevisionID:          pgtype.Int8{Int64: revisionID, Valid: true},
+		RouteID:             routeID,
+		ReplacingRevisionID: replaced,
 	})
 	if err != nil {
-		return publication.Decision{}, fmt.Errorf("set public revision: %w", err)
+		return publication.Decision{}, fmt.Errorf("switch public revision: %w", err)
 	}
 	if rows != 1 {
 		return publication.Decision{}, publication.ErrConflict
 	}
 	d, err := q.InsertPublicationDecision(ctx, generated.InsertPublicationDecisionParams{
-		RouteID:         routeID,
-		RouteRevisionID: revisionID,
-		Actor:           actor,
-		DecidedAt:       pgtype.Timestamptz{Time: at, Valid: true},
+		RouteID:            routeID,
+		RouteRevisionID:    revisionID,
+		Actor:              actor,
+		DecidedAt:          pgtype.Timestamptz{Time: at, Valid: true},
+		ReplacedRevisionID: replaced,
 	})
 	if err != nil {
 		return publication.Decision{}, fmt.Errorf("insert publication decision: %w", err)
 	}
+	if replaced.Valid {
+		if err := releaseStaging(ctx, q, replacing); err != nil {
+			return publication.Decision{}, err
+		}
+	}
 	return publication.Decision{ID: d.ID, Actor: d.Actor, DecidedAt: d.DecidedAt.Time}, nil
+}
+
+// releaseStaging makes the replaced revision's reference retirement pending,
+// keeping any status and outcomes a withdrawal already recorded.
+func releaseStaging(ctx context.Context, q *generated.Queries, revisionID int64) error {
+	rows, err := q.ReleasePublicStaging(ctx, revisionID)
+	if err != nil {
+		return fmt.Errorf("release replaced staging: %w", err)
+	}
+	if rows != 1 {
+		return publication.Failure(publication.ErrCorruptData, errors.New("replaced public revision has no ready staging"))
+	}
+	return nil
+}
+
+// ObserveRoute implements publication.Store.
+func (s *Store) ObserveRoute(ctx context.Context, routeID uuid.UUID) (publication.RouteState, error) {
+	row, err := generated.New(s.pool).ObserveRoute(ctx, pgtype.UUID{Bytes: routeID, Valid: true})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return publication.RouteState{}, publication.ErrNotFound
+	}
+	if err != nil {
+		return publication.RouteState{}, publication.Failure(publication.ErrStorageFailure, fmt.Errorf("observe route: %w", err))
+	}
+	return publication.RouteState{PublicRevision: int(row.PublicRevisionNumber.Int32), Withdrawn: row.WithdrawnAt.Valid}, nil
 }

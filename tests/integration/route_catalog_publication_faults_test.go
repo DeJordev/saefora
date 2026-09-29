@@ -92,7 +92,7 @@ func TestRouteCatalogPublication_RepeatDiscoversAnUnacknowledgedCommit(t *testin
 	routeID := f.importApproved(t, 39)
 	f.stage(t, routeID, 1)
 	at := time.Now().UTC().Truncate(time.Microsecond)
-	lost := publication.NewUseCase(lostAcknowledgementStore{Store: f.store}, func() time.Time { return at })
+	lost := publication.NewUseCase(lostAcknowledgementStore{Store: f.store}, f.useCase(at), func() time.Time { return at })
 
 	if _, err := lost.Promote(ctx, promotion(routeID, 1, "editora")); !errors.Is(err, publication.ErrStorageFailure) {
 		t.Fatalf("unacknowledged Promote: %v, want ErrStorageFailure", err)
@@ -305,7 +305,7 @@ func TestRouteCatalogPublication_WaitingPromotionDoesNotExhaustSharedPool(t *tes
 	}
 	promoted := make(chan error, 1)
 	go func() {
-		_, err := publication.NewUseCase(store, time.Now).Promote(ctx, promotion(routeID, 1, "editora"))
+		_, err := publication.NewUseCase(store, f.useCase(time.Now()), time.Now).Promote(ctx, promotion(routeID, 1, "editora"))
 		promoted <- err
 	}()
 	waitForAdvisoryWaiters(t, f.pool, 1)

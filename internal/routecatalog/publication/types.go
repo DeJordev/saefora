@@ -8,22 +8,47 @@ import (
 	"github.com/DeJordev/saefora/internal/routecatalog/staging"
 )
 
-// PromoteInput identifies the approved revision to publish first and the
-// nonblank actor who decides it.
+// PromoteInput identifies the approved revision to publish and the nonblank
+// actor who decides it. Observed is the route state the caller saw before
+// staging the revision; a publication that finds another state under its
+// locks is ErrConflict instead of silently replacing the winner of a
+// competing decision. The zero Observed is a route that was never public.
 type PromoteInput struct {
 	RouteID        uuid.UUID
 	RevisionNumber int
 	Actor          string
+	Observed       RouteState
 }
 
-// Result reports a route's committed first publication. Targets are the
-// revision's confirmed forecast targets in editorial order; Decision is the
-// original publication decision, even when a later request confirmed it.
+// RouteState is a route's publication state. PublicRevision is the number of
+// its public revision, zero when it has none; a withdrawn route keeps its last
+// public revision here while it is hidden.
+type RouteState struct {
+	PublicRevision int
+	Withdrawn      bool
+}
+
+// Result reports a route's committed publication. Targets are the revision's
+// confirmed forecast targets in editorial order; Decision is the original
+// publication decision, even when a later request confirmed it. Replaced is
+// the formerly public revision that the publication replaced or, for a
+// restoration, the withdrawn route's last public revision; it is nil for a
+// first publication.
 type Result struct {
 	RouteID        uuid.UUID
 	RevisionNumber int
 	Targets        []staging.Target
 	Decision       Decision
+	Replaced       *Replaced
+}
+
+// Replaced reports the formerly public revision of a publication. Retired is
+// true once every one of its forecast target references has a saved
+// retirement outcome; otherwise the retirement is pending and a repeated
+// publication or reconciliation resumes it.
+type Replaced struct {
+	RevisionNumber int
+	Retired        bool
 }
 
 // Decision is one immutable successful publication decision.
@@ -35,10 +60,31 @@ type Decision struct {
 
 // Candidate is the locked view of one revision that promotion needs.
 // Revision.Published reports whether this revision is the route's public
-// one; RoutePublished reports whether the route has any public revision.
-// Decision is this revision's publication decision, if one was recorded.
+// pointer, even while the route is withdrawn. Current is the route's public
+// revision, nil when it was never public. Decision is this revision's
+// publication decision, if one was recorded, and Replaced the revision that
+// decision replaced.
 type Candidate struct {
 	staging.Revision
-	RoutePublished bool
-	Decision       *Decision
+	Current   *PublicRevision
+	Withdrawn bool
+	Decision  *Decision
+	Replaced  *PublicRevision
+}
+
+// PublicRevision is a revision that is or was the route's public one, with
+// the retirement status of its staging's references: empty while it is public
+// and not withdrawn.
+type PublicRevision struct {
+	ID         int64
+	Number     int
+	Retirement staging.RetirementStatus
+}
+
+// state returns the route's publication state as the candidate sees it.
+func (c Candidate) state() RouteState {
+	if c.Current == nil {
+		return RouteState{Withdrawn: c.Withdrawn}
+	}
+	return RouteState{PublicRevision: c.Current.Number, Withdrawn: c.Withdrawn}
 }

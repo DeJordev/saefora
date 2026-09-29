@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/DeJordev/saefora/internal/routecatalog/staging"
 )
 
 // Store serializes promotion. WithPromotion takes the revision's staging lock
@@ -14,15 +16,28 @@ import (
 // visible to others unless the transaction commits.
 type Store interface {
 	WithPromotion(ctx context.Context, routeID uuid.UUID, revisionNumber int, fn func(context.Context, Session) error) error
+	// ObserveRoute reads the route's committed publication state without
+	// locks. It returns ErrNotFound for a missing route.
+	ObserveRoute(ctx context.Context, routeID uuid.UUID) (RouteState, error)
 }
 
 // Session reads and writes one locked revision and route inside the
 // promotion transaction.
 type Session interface {
-	// Load reads the revision, its staging and any publication decision.
+	// Load reads the revision, its staging, its publication decision and the
+	// route's current public revision.
 	Load(ctx context.Context) (Candidate, error)
-	// Publish sets the route's public revision only while the route has none
-	// and records the successful publication decision. It returns ErrConflict
-	// when the route already has a public revision.
-	Publish(ctx context.Context, revisionID int64, actor string, at time.Time) (Decision, error)
+	// Publish makes revisionID the route's public revision and clears any
+	// withdrawal, only while the route's public revision is still replacing,
+	// or none when replacing is zero. It records the successful publication
+	// decision with the replaced revision and makes that revision's reference
+	// retirement pending unless it already has a retirement status. It returns
+	// ErrConflict when the route's public revision changed.
+	Publish(ctx context.Context, revisionID, replacing int64, actor string, at time.Time) (Decision, error)
+}
+
+// Retirer retires the forecast target references of a revision released
+// from publication. staging.UseCase satisfies it.
+type Retirer interface {
+	RetireReleased(ctx context.Context, key staging.RevisionKey) (bool, error)
 }

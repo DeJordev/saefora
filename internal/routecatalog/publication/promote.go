@@ -16,24 +16,45 @@ import (
 
 // UseCase publishes approved, fully staged route revisions.
 type UseCase struct {
-	store Store
-	now   func() time.Time
+	store   Store
+	retirer Retirer
+	now     func() time.Time
 }
 
-// NewUseCase constructs a UseCase. now supplies the decision instant, read
-// only after the promotion is serialized.
-func NewUseCase(store Store, now func() time.Time) *UseCase {
-	return &UseCase{store: store, now: now}
+// NewUseCase constructs a UseCase. retirer retires the references of a
+// replaced revision after its replacement commits. now supplies the decision
+// instant, read only after the promotion is serialized.
+func NewUseCase(store Store, retirer Retirer, now func() time.Time) *UseCase {
+	return &UseCase{store: store, retirer: retirer, now: now}
+}
+
+// Observe returns the route's committed publication state, which a caller
+// passes back as PromoteInput.Observed after staging the revision.
+func (uc *UseCase) Observe(ctx context.Context, routeID uuid.UUID) (RouteState, error) {
+	if routeID == uuid.Nil {
+		return RouteState{}, ErrInvalidInput
+	}
+	state, err := uc.store.ObserveRoute(ctx, routeID)
+	if err != nil {
+		return RouteState{}, categorized(err)
+	}
+	return state, nil
 }
 
 // Promote makes an approved revision whose forecast targets are all staged
-// the first public revision of a route that has none, recording the actor's
-// decision atomically with the public pointer. It never calls the target
-// registry. Repeating it for the revision that is already public returns the
-// original result without a new decision, whatever the actor or instant;
-// promoting another revision of a published route is ErrConflict, because
-// replacement is a separate operation. Every failure leaves the prior public
-// state and decision history unchanged.
+// the route's public revision, recording the actor's decision atomically
+// with the public pointer. It publishes a route for the first time, replaces
+// its public revision, or restores a withdrawn route under the same id.
+// Every failure before the commit leaves the prior public state, withdrawal,
+// decision history and references unchanged; a route state other than
+// in.Observed is ErrConflict.
+//
+// After a replacement or restoration commits, Promote attempts once to retire
+// the replaced revision's forecast target references. When that retirement
+// stays incomplete it returns the committed result together with an error in
+// category ErrRetirementPending. Repeating Promote for the revision that is
+// already public returns the original decision, whatever the actor or
+// instant, and resumes only pending retirement.
 func (uc *UseCase) Promote(ctx context.Context, in PromoteInput) (Result, error) {
 	if !validInput(in) {
 		return Result{}, ErrInvalidInput
@@ -48,25 +69,59 @@ func (uc *UseCase) Promote(ctx context.Context, in PromoteInput) (Result, error)
 			result, err = confirmed(c)
 			return err
 		}
-		at := uc.now()
-		if at.IsZero() {
-			return ErrInvalidInput
-		}
-		targets, err := eligibleTargets(c, at)
-		if err != nil {
-			return err
-		}
-		decision, err := s.Publish(ctx, c.ID, in.Actor, at)
-		if err != nil {
-			return err
-		}
-		result = Result{RouteID: c.RouteID, RevisionNumber: c.Number, Targets: targets, Decision: decision}
-		return nil
+		result, err = uc.publish(ctx, s, c, in)
+		return err
 	})
 	if err != nil {
 		return Result{}, categorized(err)
 	}
+	return uc.retireReplaced(ctx, result)
+}
+
+// publish switches the route to an eligible candidate that has no decision.
+func (uc *UseCase) publish(ctx context.Context, s Session, c Candidate, in PromoteInput) (Result, error) {
+	at := uc.now()
+	if at.IsZero() {
+		return Result{}, ErrInvalidInput
+	}
+	targets, err := eligibleTargets(c, at)
+	if err != nil {
+		return Result{}, err
+	}
+	if c.state() != in.Observed {
+		return Result{}, ErrConflict
+	}
+	var replacing int64
+	if c.Current != nil {
+		replacing = c.Current.ID
+	}
+	decision, err := s.Publish(ctx, c.ID, replacing, in.Actor, at)
+	if err != nil {
+		return Result{}, err
+	}
+	return Result{RouteID: c.RouteID, RevisionNumber: c.Number, Targets: targets, Decision: decision, Replaced: replaced(c.Current)}, nil
+}
+
+// retireReplaced attempts, once, to retire the references of a committed
+// publication's replaced revision whose retirement is not complete.
+func (uc *UseCase) retireReplaced(ctx context.Context, result Result) (Result, error) {
+	if result.Replaced == nil || result.Replaced.Retired {
+		return result, nil
+	}
+	key := staging.RevisionKey{RouteID: result.RouteID, RevisionNumber: result.Replaced.RevisionNumber}
+	retired, err := uc.retirer.RetireReleased(ctx, key)
+	result.Replaced.Retired = retired && err == nil
+	if err != nil {
+		return result, Failure(ErrRetirementPending, err)
+	}
 	return result, nil
+}
+
+func replaced(rev *PublicRevision) *Replaced {
+	if rev == nil {
+		return nil
+	}
+	return &Replaced{RevisionNumber: rev.Number, Retired: rev.Retirement == staging.RetirementRetired}
 }
 
 func validInput(in PromoteInput) bool {
@@ -76,26 +131,26 @@ func validInput(in PromoteInput) bool {
 
 // confirmed returns the committed publication of a revision that already has
 // its decision. Permission expiry does not matter here: the confirmation
-// changes nothing, and public reads apply expiry themselves.
+// changes nothing, and public reads apply expiry themselves. A revision that
+// was replaced or withdrawn is never published again by replaying its
+// decision.
 func confirmed(c Candidate) (Result, error) {
-	if !c.Published {
+	if !c.Published || c.Withdrawn {
 		return Result{}, ErrWrongState
 	}
 	targets, err := readyTargets(c.Revision)
 	if err != nil {
 		return Result{}, err
 	}
-	return Result{RouteID: c.RouteID, RevisionNumber: c.Number, Targets: targets, Decision: *c.Decision}, nil
+	return Result{RouteID: c.RouteID, RevisionNumber: c.Number, Targets: targets, Decision: *c.Decision, Replaced: replaced(c.Replaced)}, nil
 }
 
-// eligibleTargets checks first-publication eligibility at the decision
-// instant and returns the revision's confirmed targets in editorial order.
+// eligibleTargets checks publication eligibility at the decision instant and
+// returns the revision's confirmed targets in editorial order.
 func eligibleTargets(c Candidate, at time.Time) ([]staging.Target, error) {
 	switch {
 	case c.Published:
 		return nil, Failure(ErrCorruptData, errors.New("public revision has no publication decision"))
-	case c.RoutePublished:
-		return nil, ErrConflict
 	case c.State != routecatalog.StateApproved || c.Consumed:
 		return nil, ErrWrongState
 	}

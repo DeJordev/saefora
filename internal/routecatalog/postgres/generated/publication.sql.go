@@ -12,16 +12,17 @@ import (
 )
 
 const insertPublicationDecision = `-- name: InsertPublicationDecision :one
-INSERT INTO route_publication_decisions (route_id, route_revision_id, outcome, actor, decided_at)
-VALUES ($1, $2, 'published', $3, $4)
+INSERT INTO route_publication_decisions (route_id, route_revision_id, outcome, actor, decided_at, replaced_revision_id)
+VALUES ($1, $2, 'published', $3, $4, $5)
 RETURNING id, actor, decided_at
 `
 
 type InsertPublicationDecisionParams struct {
-	RouteID         pgtype.UUID
-	RouteRevisionID int64
-	Actor           string
-	DecidedAt       pgtype.Timestamptz
+	RouteID            pgtype.UUID
+	RouteRevisionID    int64
+	Actor              string
+	DecidedAt          pgtype.Timestamptz
+	ReplacedRevisionID pgtype.Int8
 }
 
 type InsertPublicationDecisionRow struct {
@@ -36,6 +37,7 @@ func (q *Queries) InsertPublicationDecision(ctx context.Context, arg InsertPubli
 		arg.RouteRevisionID,
 		arg.Actor,
 		arg.DecidedAt,
+		arg.ReplacedRevisionID,
 	)
 	var i InsertPublicationDecisionRow
 	err := row.Scan(&i.ID, &i.Actor, &i.DecidedAt)
@@ -44,12 +46,18 @@ func (q *Queries) InsertPublicationDecision(ctx context.Context, arg InsertPubli
 
 const loadPromotion = `-- name: LoadPromotion :one
 SELECT r.revision_number, r.editorial_state, r.resolved_into_revision_id,
-       ro.current_public_revision_id,
+       ro.current_public_revision_id, ro.withdrawn_at,
+       cur.revision_number AS current_revision_number, cs.retirement_status AS current_retirement,
        r.permission_expires_at, ST_AsBinary(r.track)::bytea AS track_wkb,
-       d.id AS decision_id, d.actor, d.decided_at
+       d.id AS decision_id, d.actor, d.decided_at, d.replaced_revision_id,
+       rep.revision_number AS replaced_revision_number, rs.retirement_status AS replaced_retirement
 FROM route_revisions r
 JOIN routes ro ON ro.id = r.route_id
+LEFT JOIN route_revisions cur ON cur.id = ro.current_public_revision_id
+LEFT JOIN route_target_stagings cs ON cs.route_revision_id = ro.current_public_revision_id
 LEFT JOIN route_publication_decisions d ON d.route_revision_id = r.id
+LEFT JOIN route_revisions rep ON rep.id = d.replaced_revision_id
+LEFT JOIN route_target_stagings rs ON rs.route_revision_id = d.replaced_revision_id
 WHERE r.id = $1
 `
 
@@ -58,11 +66,17 @@ type LoadPromotionRow struct {
 	EditorialState          string
 	ResolvedIntoRevisionID  pgtype.Int8
 	CurrentPublicRevisionID pgtype.Int8
+	WithdrawnAt             pgtype.Timestamptz
+	CurrentRevisionNumber   pgtype.Int4
+	CurrentRetirement       pgtype.Text
 	PermissionExpiresAt     pgtype.Timestamptz
 	TrackWkb                []byte
 	DecisionID              pgtype.Int8
 	Actor                   pgtype.Text
 	DecidedAt               pgtype.Timestamptz
+	ReplacedRevisionID      pgtype.Int8
+	ReplacedRevisionNumber  pgtype.Int4
+	ReplacedRetirement      pgtype.Text
 }
 
 func (q *Queries) LoadPromotion(ctx context.Context, id int64) (LoadPromotionRow, error) {
@@ -73,11 +87,17 @@ func (q *Queries) LoadPromotion(ctx context.Context, id int64) (LoadPromotionRow
 		&i.EditorialState,
 		&i.ResolvedIntoRevisionID,
 		&i.CurrentPublicRevisionID,
+		&i.WithdrawnAt,
+		&i.CurrentRevisionNumber,
+		&i.CurrentRetirement,
 		&i.PermissionExpiresAt,
 		&i.TrackWkb,
 		&i.DecisionID,
 		&i.Actor,
 		&i.DecidedAt,
+		&i.ReplacedRevisionID,
+		&i.ReplacedRevisionNumber,
+		&i.ReplacedRetirement,
 	)
 	return i, err
 }
@@ -93,18 +113,52 @@ func (q *Queries) LockPromotionRoute(ctx context.Context, id pgtype.UUID) (pgtyp
 	return id_2, err
 }
 
-const setFirstPublicRevision = `-- name: SetFirstPublicRevision :execrows
-UPDATE routes SET current_public_revision_id = $1
-WHERE id = $2 AND current_public_revision_id IS NULL
+const observeRoute = `-- name: ObserveRoute :one
+SELECT cur.revision_number AS public_revision_number, ro.withdrawn_at
+FROM routes ro
+LEFT JOIN route_revisions cur ON cur.id = ro.current_public_revision_id
+WHERE ro.id = $1
 `
 
-type SetFirstPublicRevisionParams struct {
-	CurrentPublicRevisionID pgtype.Int8
-	ID                      pgtype.UUID
+type ObserveRouteRow struct {
+	PublicRevisionNumber pgtype.Int4
+	WithdrawnAt          pgtype.Timestamptz
 }
 
-func (q *Queries) SetFirstPublicRevision(ctx context.Context, arg SetFirstPublicRevisionParams) (int64, error) {
-	result, err := q.db.Exec(ctx, setFirstPublicRevision, arg.CurrentPublicRevisionID, arg.ID)
+func (q *Queries) ObserveRoute(ctx context.Context, id pgtype.UUID) (ObserveRouteRow, error) {
+	row := q.db.QueryRow(ctx, observeRoute, id)
+	var i ObserveRouteRow
+	err := row.Scan(&i.PublicRevisionNumber, &i.WithdrawnAt)
+	return i, err
+}
+
+const releasePublicStaging = `-- name: ReleasePublicStaging :execrows
+UPDATE route_target_stagings SET retirement_status = COALESCE(retirement_status, 'pending')
+WHERE route_revision_id = $1 AND status = 'ready'
+`
+
+func (q *Queries) ReleasePublicStaging(ctx context.Context, routeRevisionID int64) (int64, error) {
+	result, err := q.db.Exec(ctx, releasePublicStaging, routeRevisionID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const switchPublicRevision = `-- name: SwitchPublicRevision :execrows
+UPDATE routes SET current_public_revision_id = $1, withdrawn_at = NULL
+WHERE id = $2
+  AND current_public_revision_id IS NOT DISTINCT FROM $3::bigint
+`
+
+type SwitchPublicRevisionParams struct {
+	RevisionID          pgtype.Int8
+	RouteID             pgtype.UUID
+	ReplacingRevisionID pgtype.Int8
+}
+
+func (q *Queries) SwitchPublicRevision(ctx context.Context, arg SwitchPublicRevisionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, switchPublicRevision, arg.RevisionID, arg.RouteID, arg.ReplacingRevisionID)
 	if err != nil {
 		return 0, err
 	}

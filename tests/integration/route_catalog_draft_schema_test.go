@@ -38,7 +38,7 @@ func deleteRouteAndRevisions(t *testing.T, pool *pgxpool.Pool, routeID uuid.UUID
 		}
 	}
 
-	exec(`UPDATE routes SET current_public_revision_id = NULL WHERE id = $1`, routeID)
+	exec(`UPDATE routes SET current_public_revision_id = NULL, withdrawn_at = NULL WHERE id = $1`, routeID)
 	exec(`
 		UPDATE route_revisions SET
 			duplicate_resolution_id = NULL,

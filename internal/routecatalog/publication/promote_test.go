@@ -27,7 +27,7 @@ func TestPromotePublishesFullyStagedRevision(t *testing.T) {
 		slices.Reverse(c.Staging.References)
 		store := newFakeStore(c)
 
-		got, err := publication.NewUseCase(store, fixedClock(promoteTime)).Promote(context.Background(), promoteInput(c, "editora"))
+		got, err := publication.NewUseCase(store, &fakeRetirer{}, fixedClock(promoteTime)).Promote(context.Background(), promoteInput(c, "editora"))
 		if err != nil {
 			t.Fatalf("%d points: Promote: %v", n, err)
 		}
@@ -85,9 +85,11 @@ func TestPromoteKeepsIneligibleRevisionsPrivate(t *testing.T) {
 			earlier := expiry.Add(-time.Hour)
 			c.PermissionExpiresAt = &earlier
 		}, publication.ErrPermissionExpired},
-		{"another revision is public", func(c *publication.Candidate) { c.RoutePublished = true }, publication.ErrConflict},
+		{"another revision became public unobserved", func(c *publication.Candidate) {
+			c.Current = &publication.PublicRevision{ID: 40, Number: 1}
+		}, publication.ErrConflict},
 		{"public without a publication decision", func(c *publication.Candidate) {
-			c.Published, c.RoutePublished = true, true
+			c.Published, c.Current = true, &publication.PublicRevision{ID: c.ID, Number: c.Number}
 		}, publication.ErrCorruptData},
 		{"published earlier but no longer public", func(c *publication.Candidate) {
 			c.Decision = &publication.Decision{ID: 9, Actor: "editora", DecidedAt: promoteTime.Add(-time.Hour)}
@@ -124,7 +126,7 @@ func TestPromoteKeepsIneligibleRevisionsPrivate(t *testing.T) {
 			store := newFakeStore(c)
 			wasPublic := c.Published
 
-			_, err := publication.NewUseCase(store, fixedClock(promoteTime)).Promote(context.Background(), promoteInput(c, "editora"))
+			_, err := publication.NewUseCase(store, &fakeRetirer{}, fixedClock(promoteTime)).Promote(context.Background(), promoteInput(c, "editora"))
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("Promote: %v, want %v", err, tc.want)
 			}
@@ -152,7 +154,7 @@ func TestPromoteJustBeforeExpiryPublishes(t *testing.T) {
 	c.PermissionExpiresAt = &expiry
 	store := newFakeStore(c)
 
-	if _, err := publication.NewUseCase(store, fixedClock(promoteTime)).Promote(context.Background(), promoteInput(c, "editora")); err != nil {
+	if _, err := publication.NewUseCase(store, &fakeRetirer{}, fixedClock(promoteTime)).Promote(context.Background(), promoteInput(c, "editora")); err != nil {
 		t.Fatalf("Promote just before expiry: %v", err)
 	}
 	if !store.public() {
@@ -164,7 +166,7 @@ func TestPromoteRejectsZeroDecisionInstant(t *testing.T) {
 	c := stagedCandidate(3)
 	store := newFakeStore(c)
 
-	_, err := publication.NewUseCase(store, fixedClock(time.Time{})).Promote(context.Background(), promoteInput(c, "editora"))
+	_, err := publication.NewUseCase(store, &fakeRetirer{}, fixedClock(time.Time{})).Promote(context.Background(), promoteInput(c, "editora"))
 	if !errors.Is(err, publication.ErrInvalidInput) {
 		t.Fatalf("Promote with zero decision instant: %v, want ErrInvalidInput", err)
 	}
@@ -178,14 +180,14 @@ func TestPromoteRepeatReturnsTheOriginalDecision(t *testing.T) {
 	expiry := promoteTime.Add(time.Hour)
 	c.PermissionExpiresAt = &expiry
 	store := newFakeStore(c)
-	first, err := publication.NewUseCase(store, fixedClock(promoteTime)).Promote(context.Background(), promoteInput(c, "editora"))
+	first, err := publication.NewUseCase(store, &fakeRetirer{}, fixedClock(promoteTime)).Promote(context.Background(), promoteInput(c, "editora"))
 	if err != nil {
 		t.Fatalf("first Promote: %v", err)
 	}
 
 	// A later request by another actor, after the permission expired, only
 	// confirms the committed publication.
-	later := publication.NewUseCase(store, fixedClock(expiry.Add(time.Hour)))
+	later := publication.NewUseCase(store, &fakeRetirer{}, fixedClock(expiry.Add(time.Hour)))
 	again, err := later.Promote(context.Background(), promoteInput(c, "revisor"))
 	if err != nil {
 		t.Fatalf("repeated Promote: %v", err)
@@ -201,7 +203,7 @@ func TestPromoteRepeatReturnsTheOriginalDecision(t *testing.T) {
 func TestPromoteRepeatRefusesCorruptPublishedMapping(t *testing.T) {
 	c := stagedCandidate(3)
 	store := newFakeStore(c)
-	uc := publication.NewUseCase(store, fixedClock(promoteTime))
+	uc := publication.NewUseCase(store, &fakeRetirer{}, fixedClock(promoteTime))
 	if _, err := uc.Promote(context.Background(), promoteInput(c, "editora")); err != nil {
 		t.Fatalf("Promote: %v", err)
 	}
@@ -229,7 +231,7 @@ func TestPromoteFailureLeavesTheRoutePrivate(t *testing.T) {
 			store := newFakeStore(c)
 			tc.setup(store)
 
-			_, err := publication.NewUseCase(store, fixedClock(promoteTime)).Promote(context.Background(), promoteInput(c, "editora"))
+			_, err := publication.NewUseCase(store, &fakeRetirer{}, fixedClock(promoteTime)).Promote(context.Background(), promoteInput(c, "editora"))
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("Promote: %v, want %v", err, tc.want)
 			}
@@ -247,12 +249,12 @@ func TestPromoteRecoversALostCommitAcknowledgement(t *testing.T) {
 	c := stagedCandidate(3)
 	store := newFakeStore(c)
 	store.loseCommit = errInjected
-	uc := publication.NewUseCase(store, fixedClock(promoteTime))
+	uc := publication.NewUseCase(store, &fakeRetirer{}, fixedClock(promoteTime))
 
 	if _, err := uc.Promote(context.Background(), promoteInput(c, "editora")); !errors.Is(err, publication.ErrStorageFailure) {
 		t.Fatalf("Promote with a lost acknowledgement: %v, want ErrStorageFailure", err)
 	}
-	got, err := publication.NewUseCase(store, fixedClock(promoteTime.Add(time.Minute))).Promote(context.Background(), promoteInput(c, "revisor"))
+	got, err := publication.NewUseCase(store, &fakeRetirer{}, fixedClock(promoteTime.Add(time.Minute))).Promote(context.Background(), promoteInput(c, "revisor"))
 	if err != nil {
 		t.Fatalf("repeat after a lost acknowledgement: %v", err)
 	}
@@ -277,7 +279,7 @@ func TestPromoteRejectsInvalidInputWithoutStorage(t *testing.T) {
 			mutate(&in)
 			store := newFakeStore(stagedCandidate(3))
 
-			_, err := publication.NewUseCase(store, fixedClock(promoteTime)).Promote(context.Background(), in)
+			_, err := publication.NewUseCase(store, &fakeRetirer{}, fixedClock(promoteTime)).Promote(context.Background(), in)
 			if !errors.Is(err, publication.ErrInvalidInput) || store.sessions != 0 {
 				t.Fatalf("Promote: %v after %d sessions, want ErrInvalidInput without storage", err, store.sessions)
 			}
