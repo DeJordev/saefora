@@ -87,14 +87,15 @@ func TestPublish_RepeatConfirmsOriginalDecision(t *testing.T) {
 func TestPublish_WrongStateAndOperationalFailuresHaveSafeExitCodes(t *testing.T) {
 	secret := "PRIVATE-EVIDENCE postgres://secret"
 	for _, tc := range []struct {
-		name       string
-		stageErr   error
-		publishErr error
-		wantStatus int
+		name        string
+		stageErr    error
+		publishErr  error
+		wantStatus  int
+		wantMessage string
 	}{
-		{"validated", staging.ErrWrongState, nil, 2},
-		{"publication rollback", nil, publication.Failure(publication.ErrStorageFailure, errors.New(secret)), 1},
-		{"publication conflict", nil, publication.ErrConflict, 2},
+		{"validated", staging.ErrWrongState, nil, 2, "cannot be published in its current state"},
+		{"publication rollback", nil, publication.Failure(publication.ErrStorageFailure, errors.New(secret)), 1, "repeat the command"},
+		{"publication conflict", nil, publication.ErrConflict, 2, "already public; this revision's forecast targets remain staged privately"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			stage := &fakeStager{err: tc.stageErr}
@@ -105,7 +106,7 @@ func TestPublish_WrongStateAndOperationalFailuresHaveSafeExitCodes(t *testing.T)
 			if tc.stageErr != nil {
 				wantPromotes = 0
 			}
-			if status != tc.wantStatus || out.Len() != 0 || publish.calls != wantPromotes || strings.Contains(errOut.String(), secret) || !strings.HasPrefix(errOut.String(), "error: ") {
+			if status != tc.wantStatus || out.Len() != 0 || publish.calls != wantPromotes || strings.Contains(errOut.String(), secret) || !strings.HasPrefix(errOut.String(), "error: ") || !strings.Contains(errOut.String(), tc.wantMessage) {
 				t.Fatalf("status=%d stdout=%q stderr=%q promote calls=%d", status, out.String(), errOut.String(), publish.calls)
 			}
 		})

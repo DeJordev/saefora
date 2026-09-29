@@ -270,7 +270,10 @@ revisión aprobada e, só cando todos están preparados, publícaa. A orde esixe
 MeteoSIX nin fai unha consulta en vivo ao provedor. Unha revisión só validada,
 rexeitada, cun permiso caducado ou cun rexistro pechado non se publica. Esta
 orde fai a primeira publicación dunha ruta; a substitución dunha revisión xa
-pública corresponde ao fluxo editorial posterior.
+pública corresponde ao fluxo editorial posterior. Se a ruta xa ten outra
+revisión pública, a orde rexistra igualmente os obxectivos da revisión
+indicada antes de rexeitala con código 2: a revisión pública non cambia e eses
+obxectivos quedan preparados en privado, e a mensaxe de erro indícao.
 
 No éxito escribe `route_id`, `revision_number`, `state: published`,
 `decision_id` e unha liña `target_revision_id` por punto na orde editorial.

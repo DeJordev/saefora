@@ -19,7 +19,9 @@ var publishFailures = []safeFailure{
 	{staging.ErrClosed, 2, "route revision staging is closed"},
 	{staging.ErrPermissionExpired, 2, "route publication permission has expired"},
 	{publication.ErrWrongState, 2, "route revision cannot be published in its current state"},
-	{publication.ErrConflict, 2, "another route revision is already public"},
+	// Staging succeeded before promotion found the conflict, so the operator
+	// learns that the revision's targets stay registered.
+	{publication.ErrConflict, 2, "another route revision is already public; this revision's forecast targets remain staged privately"},
 	{staging.ErrCorruptData, 1, "stored route target staging data is corrupt"},
 	{publication.ErrCorruptData, 1, "stored route publication data is corrupt"},
 }
