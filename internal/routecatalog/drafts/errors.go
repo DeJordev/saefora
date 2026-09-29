@@ -14,8 +14,9 @@ var ErrInvalidRevisionNumber = errors.New("revision number must be between 1 and
 // and revision number.
 var ErrNotFound = errors.New("route draft not found")
 
-// ErrNotEditable indicates that the route revision is already public or cannot
-// be edited.
+// ErrNotEditable indicates a route revision whose state allows neither an
+// in-place edit nor a derived draft, such as a rejected revision or public
+// content that is not approved.
 var ErrNotEditable = errors.New("route revision is not editable")
 
 // ErrInvalidPointCount indicates that more than 5 evaluation points were selected.

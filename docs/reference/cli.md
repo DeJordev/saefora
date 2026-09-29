@@ -164,7 +164,9 @@ edición.
 Un borrador edítase no mesmo número de revisión. Editar unha revisión
 validada ou aprobada crea un borrador novo ligado a ela e deixa a orixinal
 conxelada. A saída indica o número do borrador novo. Unha revisión rexeitada
-corríxese con `correct`, e unha publicada non se pode editar.
+corríxese con `correct`. Editar a revisión pública, ou a última revisión
+pública dunha ruta retirada, tamén crea un borrador novo: a revisión pública
+non cambia ata publicar outra.
 
 O ficheiro de `resolve-duplicate` contén `kind`, `candidate_route_ids` e
 `candidate_revision_ids`, copiados do informe completo de `duplicates`. Con

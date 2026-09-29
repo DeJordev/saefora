@@ -44,6 +44,24 @@ func TestEdit_FrozenRevisionPreparesNewDraft(t *testing.T) {
 	}
 }
 
+// The public revision, or the last public revision of a withdrawn route,
+// is approved content: editing it prepares a new linked draft and never
+// changes the public revision.
+func TestEdit_PublicRevisionPreparesNewDraft(t *testing.T) {
+	store := frozenStore(routecatalog.StateApproved)
+	public := store.storedRevision.RevisionID
+	store.storedRevision.CurrentPublicRevisionID = &public
+	store.derivedNumber = 3
+	store.getDraft = drafts.Draft{RevisionNumber: 3}
+
+	edited, err := drafts.NewUseCase(store).Edit(context.Background(), drafts.EditInput{
+		RouteID: store.storedRevision.RouteID, RevisionNumber: 2, ShortDescriptionGL: drafts.Set("Texto corrixido."),
+	})
+	if err != nil || edited.RevisionNumber != 3 || !store.updateParams.DeriveRevision {
+		t.Fatalf("edit public revision = %+v, %v; derive=%v", edited, err, store.updateParams.DeriveRevision)
+	}
+}
+
 func TestEdit_DraftIsEditedInPlace(t *testing.T) {
 	store := frozenStore(routecatalog.StateDraft)
 	if _, err := drafts.NewUseCase(store).Edit(context.Background(), drafts.EditInput{

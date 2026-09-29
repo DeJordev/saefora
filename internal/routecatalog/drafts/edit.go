@@ -11,20 +11,23 @@ import (
 // Edit validates and applies changes to a private draft revision in place.
 // Validation freezes content, so editing a validated or approved revision
 // prepares a new linked draft under the same route and returns it; the
-// original revision and its decisions stay intact. A rejected revision is
-// corrected through review instead, and a published one is not editable.
+// original revision and its decisions stay intact. This is also how the
+// public revision, or a withdrawn route's last public revision, starts a
+// correction: its content is never changed in place. A rejected revision is
+// corrected through review instead.
 func (uc *UseCase) Edit(ctx context.Context, input EditInput) (Draft, error) {
 	if input.RevisionNumber <= 0 || input.RevisionNumber > math.MaxInt32 {
 		return Draft{}, ErrInvalidRevisionNumber
 	}
 
 	edited, err := uc.store.EditDraft(ctx, input.RouteID, input.RevisionNumber, func(stored StoredRevisionForUpdate) (UpdateEditorialParams, error) {
-		if stored.CurrentPublicRevisionID != nil && *stored.CurrentPublicRevisionID == stored.RevisionID {
-			return UpdateEditorialParams{}, ErrNotEditable
-		}
 		derive, err := derivesNewDraft(stored.EditorialState)
 		if err != nil {
 			return UpdateEditorialParams{}, err
+		}
+		public := stored.CurrentPublicRevisionID != nil && *stored.CurrentPublicRevisionID == stored.RevisionID
+		if public && !derive {
+			return UpdateEditorialParams{}, ErrNotEditable
 		}
 		params, err := buildUpdateParams(input, stored)
 		if err != nil {
