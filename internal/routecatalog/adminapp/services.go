@@ -9,19 +9,31 @@ import (
 
 	"github.com/DeJordev/saefora/internal/routecatalog/drafts"
 	"github.com/DeJordev/saefora/internal/routecatalog/duplicates"
+	"github.com/DeJordev/saefora/internal/routecatalog/publication"
 	"github.com/DeJordev/saefora/internal/routecatalog/readiness"
 	"github.com/DeJordev/saefora/internal/routecatalog/review"
+	"github.com/DeJordev/saefora/internal/routecatalog/staging"
 )
 
 // services is the set of route-catalog use cases one command may operate.
 // Every service shares the single database resource that the command's
 // connectFunc opened, and now supplies decision and evaluation instants.
 type services struct {
-	drafts     draftService
-	readiness  readinessService
-	duplicates duplicateService
-	review     reviewService
-	now        func() time.Time
+	drafts      draftService
+	readiness   readinessService
+	duplicates  duplicateService
+	review      reviewService
+	staging     stagingService
+	publication publicationService
+	now         func() time.Time
+}
+
+type stagingService interface {
+	Stage(ctx context.Context, input staging.StageInput) (staging.Result, error)
+}
+
+type publicationService interface {
+	Promote(ctx context.Context, input publication.PromoteInput) (publication.Result, error)
 }
 
 // connectFunc opens the command's database resource and returns the services

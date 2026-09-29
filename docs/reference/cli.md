@@ -24,6 +24,7 @@ datos. Os argumentos seguintes son os que anuncian esas axudas.
 | `admin route approve` | `--route-id <UUID> --revision <number> --actor <name>` | `DATABASE_URL` |
 | `admin route reject` | `--route-id <UUID> --revision <number> --actor <name>` e `--reason <text>` repetido unha ou máis veces | `DATABASE_URL` |
 | `admin route correct` | `--route-id <UUID> --revision <number>` | `DATABASE_URL` |
+| `admin route publish` | `--route-id <UUID> --revision <number> --actor <name>` | `DATABASE_URL` |
 | `worker forecast sync` | Sen argumentos | `DATABASE_URL`, `METEOSIX_API_KEY` |
 | `worker forecast prune` | Sen argumentos | `DATABASE_URL` |
 
@@ -260,6 +261,27 @@ $ admin route approve --route-id $ROUTE --revision 2 --actor revisora
 
 A revisión 1 segue rexeitada cos seus motivos. A 2 pasa de novo todas as
 comprobacións antes de quedar aprobada e privada.
+
+### Primeira publicación
+
+`admin route publish` rexistra os tres a cinco obxectivos de predición dunha
+revisión aprobada e, só cando todos están preparados, publícaa. A orde esixe
+`--route-id`, `--revision` e un `--actor` non baleiro. Non precisa a clave de
+MeteoSIX nin fai unha consulta en vivo ao provedor. Unha revisión só validada,
+rexeitada, cun permiso caducado ou cun rexistro pechado non se publica. Esta
+orde fai a primeira publicación dunha ruta; a substitución dunha revisión xa
+pública corresponde ao fluxo editorial posterior.
+
+No éxito escribe `route_id`, `revision_number`, `state: published`,
+`decision_id` e unha liña `target_revision_id` por punto na orde editorial.
+Non mostra o GPX, as coordenadas nin as evidencias privadas. Repetir a orde
+para a mesma revisión pública confirma a decisión orixinal, mesmo se se indica
+outro actor, sen crear outra publicación. Un fallo ao rexistrar obxectivos ou
+ao gardar a publicación non imprime resultado de éxito: o rexistro parcial
+queda recuperable e a ruta conserva o seu estado público anterior. Nese caso,
+repítese a mesma orde. Unha transición non permitida ou conflito devolve
+código 2; os fallos operativos e os datos gardados corruptos devolven código
+1 cunha mensaxe segura.
 
 ### Exemplo: fronteira e duplicado
 

@@ -11,11 +11,14 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	forecastpostgres "github.com/DeJordev/saefora/internal/forecast/postgres"
 	"github.com/DeJordev/saefora/internal/routecatalog/drafts"
 	"github.com/DeJordev/saefora/internal/routecatalog/duplicates"
 	"github.com/DeJordev/saefora/internal/routecatalog/postgres"
+	"github.com/DeJordev/saefora/internal/routecatalog/publication"
 	"github.com/DeJordev/saefora/internal/routecatalog/readiness"
 	"github.com/DeJordev/saefora/internal/routecatalog/review"
+	"github.com/DeJordev/saefora/internal/routecatalog/staging"
 )
 
 func connectDatabase(ctx context.Context) (services, func(), error) {
@@ -42,11 +45,13 @@ func connectDatabase(ctx context.Context) (services, func(), error) {
 
 	store := postgres.NewStore(pool)
 	return services{
-		drafts:     drafts.NewUseCase(store),
-		readiness:  readiness.NewUseCase(store, store),
-		duplicates: duplicates.NewUseCase(store, store),
-		review:     review.NewUseCase(store),
-		now:        time.Now,
+		drafts:      drafts.NewUseCase(store),
+		readiness:   readiness.NewUseCase(store, store),
+		duplicates:  duplicates.NewUseCase(store, store),
+		review:      review.NewUseCase(store),
+		staging:     staging.NewUseCase(store, forecastpostgres.NewTargetRegistry(pool), time.Now),
+		publication: publication.NewUseCase(store, time.Now),
+		now:         time.Now,
 	}, pool.Close, nil
 }
 

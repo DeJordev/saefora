@@ -19,9 +19,23 @@ Commands:
   approve            --route-id <UUID> --revision <number> --actor <name>
   reject             --route-id <UUID> --revision <number> --actor <name> --reason <text>...
   correct            --route-id <UUID> --revision <number>
+  publish            --route-id <UUID> --revision <number> --actor <name>
 
 Approval never publishes a route. Run 'admin route <command> --help' for a
 command's flags.
+`)
+}
+
+func printPublishHelp(w io.Writer) {
+	fmt.Fprint(w, `Usage: admin route publish --route-id <UUID> --revision <number> --actor <name>
+
+Stages the approved revision's ordered forecast targets, then publishes it.
+Only first publication is supported. Requires DATABASE_URL.
+
+Flags:
+  --route-id string   route UUID
+  --revision int      revision number (positive integer)
+  --actor string      editor recorded with the decision
 `)
 }
 
