@@ -35,6 +35,7 @@ type stagingService interface {
 type publicationService interface {
 	Observe(ctx context.Context, routeID uuid.UUID) (publication.RouteState, error)
 	Promote(ctx context.Context, input publication.PromoteInput) (publication.Result, error)
+	Withdraw(ctx context.Context, input publication.WithdrawInput) (publication.WithdrawResult, error)
 }
 
 // connectFunc opens the command's database resource and returns the services

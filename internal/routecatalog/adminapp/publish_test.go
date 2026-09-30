@@ -38,6 +38,17 @@ type fakePublisher struct {
 	observed     publication.RouteState
 	observeErr   error
 	observeCalls int
+
+	withdrawInput  publication.WithdrawInput
+	withdrawCalls  int
+	withdrawResult publication.WithdrawResult
+	withdrawErr    error
+}
+
+func (f *fakePublisher) Withdraw(_ context.Context, in publication.WithdrawInput) (publication.WithdrawResult, error) {
+	f.withdrawCalls++
+	f.withdrawInput = in
+	return f.withdrawResult, f.withdrawErr
 }
 
 func (f *fakePublisher) Observe(context.Context, uuid.UUID) (publication.RouteState, error) {

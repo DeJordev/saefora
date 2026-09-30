@@ -66,8 +66,7 @@ func assertReplacementAndRestorationByAdmin(t *testing.T, cli *adminCLI) {
 		t.Fatalf("superseded revision publication = %q", superseded)
 	}
 
-	// Withdrawal is RC-15's command; its stored state is seeded here.
-	mustExec(t, cli.pool, `UPDATE routes SET withdrawn_at = now() WHERE id = $1`, routeID)
+	cli.route(0, append([]string{"withdraw", "--actor", "editora", "--reason", "permiso retirado"}, second...)...)
 	cli.route(0, append([]string{"edit", "--file", cli.file("restore.json", readyEditJSON())}, second...)...)
 	cli.approveByAdmin(third)
 	restored := cli.route(0, append([]string{"publish", "--actor", "editora"}, third...)...)

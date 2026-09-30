@@ -25,6 +25,7 @@ datos. Os argumentos seguintes son os que anuncian esas axudas.
 | `admin route reject` | `--route-id <UUID> --revision <number> --actor <name>` e `--reason <text>` repetido unha ou máis veces | `DATABASE_URL` |
 | `admin route correct` | `--route-id <UUID> --revision <number>` | `DATABASE_URL` |
 | `admin route publish` | `--route-id <UUID> --revision <number> --actor <name>` | `DATABASE_URL` |
+| `admin route withdraw` | `--route-id <UUID> --revision <number> --actor <name> --reason <text>` | `DATABASE_URL` |
 | `worker forecast sync` | Sen argumentos | `DATABASE_URL`, `METEOSIX_API_KEY` |
 | `worker forecast prune` | Sen argumentos | `DATABASE_URL` |
 
@@ -319,6 +320,51 @@ target_revision_id: <id>
 target_revision_id: <id>
 replaced_revision_number: 1
 replaced_target_retirement: retired
+```
+
+### Retirada
+
+`admin route withdraw` retira unha ruta do catálogo público. A orde esixe
+`--route-id`, `--revision`, un `--actor` non baleiro e un `--reason` non
+baleiro, que se indica unha soa vez. A revisión debe ser a pública actual da
+ruta: se xa non o é, porque outra decisión a substituíu ou restaurou a ruta
+cunha revisión nova, remata con código 2 e non cambia nada. Unha revisión que
+nunca foi pública, ou unha ruta ou revisión inexistente, tamén devolven
+código 2. Un permiso caducado non impide retirar explicitamente a revisión.
+Non precisa a clave de MeteoSIX nin fai unha consulta en vivo ao provedor.
+
+Desde que a transacción se confirma, a ruta deixa de ser elixible para
+calquera lectura pública futura. Conserva o seu identificador, a revisión
+pública, o historial editorial e de publicación e o arquivo de predicións. As
+demais revisións, borradores ou aprobadas e preparadas en privado, quedan
+como estaban. Despois da retirada, a orde retira as referencias de predición
+desa revisión, sen tocar as doutras revisións, rutas ou capacidades que usen
+a mesma coordenada ou o mesmo obxectivo. Se algunha retirada falla, a
+retirada da ruta mantense, a orde remata con código 0, indica
+`target_retirement: pending` e escribe un aviso en stderr.
+
+Repetir a orde, mesmo con outro actor ou motivo, devolve a decisión orixinal
+sen crear outra nin substituír o seu actor, motivo ou momento, e retoma só as
+referencias pendentes. Se a resposta da base de datos se perdeu, a repetición
+descobre a retirada xa confirmada. Para restaurar a ruta hai que publicar
+unha revisión nova, validada e aprobada, con `admin route publish`; a
+publicación retirada non se pode republicar.
+
+No éxito escribe `route_id`, `revision_number`, `state: withdrawn`,
+`decision_id` e `target_retirement`, con valor `retired` ou `pending`. Non
+mostra o motivo, o GPX, as coordenadas nin as evidencias privadas: o motivo só
+se garda na auditoría administrativa. Os fallos antes de confirmar a retirada
+non imprimen resultado de éxito; os operativos e os datos gardados corruptos
+devolven código 1 cunha mensaxe segura, e nese caso repítese a mesma orde.
+
+```text
+$ admin route withdraw --route-id $ROUTE --revision 2 --actor editora \
+    --reason "Permiso retirado pola autoría"
+route_id: <UUID>
+revision_number: 2
+state: withdrawn
+decision_id: <id>
+target_retirement: retired
 ```
 
 ### Exemplo: fronteira e duplicado

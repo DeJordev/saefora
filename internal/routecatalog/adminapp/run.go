@@ -21,6 +21,7 @@ var routeCommands = map[string]commandFunc{
 	"reject":            runReject,
 	"correct":           runCorrect,
 	"publish":           runPublish,
+	"withdraw":          runWithdraw,
 }
 
 // Run executes the admin route command family.

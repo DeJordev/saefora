@@ -193,8 +193,8 @@ func TestRouteCatalogReplacement_RestoresAWithdrawnRouteWithANewRevision(t *test
 	assertRegisteredOnce(t, f.pool, got.Targets)
 }
 
-// withdrawWithPartialRetirement creates the state RC-15's withdrawal will
-// leave: routeID hidden, its pointer kept on revision 1, and revision 1's
+// withdrawWithPartialRetirement seeds the state a withdrawal with a failed
+// retirement leaves: routeID hidden, its pointer kept on revision 1, and revision 1's
 // retirement pending after an attempt that could not deactivate point 1.
 // It returns the observed withdrawn state.
 func (f stagingFixture) withdrawWithPartialRetirement(t *testing.T, routeID uuid.UUID, first publication.Result) publication.RouteState {

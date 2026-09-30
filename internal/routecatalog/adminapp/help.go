@@ -20,6 +20,7 @@ Commands:
   reject             --route-id <UUID> --revision <number> --actor <name> --reason <text>...
   correct            --route-id <UUID> --revision <number>
   publish            --route-id <UUID> --revision <number> --actor <name>
+  withdraw           --route-id <UUID> --revision <number> --actor <name> --reason <text>
 
 Approval never publishes a route. Run 'admin route <command> --help' for a
 command's flags.
@@ -39,6 +40,26 @@ Flags:
   --route-id string   route UUID
   --revision int      revision number (positive integer)
   --actor string      editor recorded with the decision
+`)
+}
+
+func printWithdrawHelp(w io.Writer) {
+	fmt.Fprint(w, `Usage: admin route withdraw --route-id <UUID> --revision <number> --actor <name> --reason <text>
+
+Withdraws the route's public revision: the route stops being public at once
+and keeps its identity, history and forecast archive. The revision must be the
+current public one. Its forecast target references are then retired; when that
+stays incomplete the withdrawal stands and the command reports the retirement
+as pending. A repeat returns the original decision and retries only pending
+references. Restoring the route needs a new approved revision published with
+'admin route publish'. The reason is stored in the audit and never printed.
+Requires DATABASE_URL.
+
+Flags:
+  --route-id string   route UUID
+  --revision int      public revision number (positive integer)
+  --actor string      editor recorded with the decision
+  --reason string     administrative reason recorded with the decision
 `)
 }
 
