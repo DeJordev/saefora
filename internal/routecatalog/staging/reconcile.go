@@ -48,29 +48,26 @@ type ReconcileOutcome struct {
 // failure on one revision is reported in its outcome and does not stop the
 // others.
 func (uc *UseCase) Reconcile(ctx context.Context, limit int, skip ...RevisionKey) (ReconcileReport, error) {
+	return uc.ReconcileAt(ctx, uc.now(), limit, skip...)
+}
+
+// ReconcileAt evaluates the pass at the caller's captured instant.
+func (uc *UseCase) ReconcileAt(ctx context.Context, now time.Time, limit int, skip ...RevisionKey) (ReconcileReport, error) {
 	if limit < 1 || limit > MaxReconcileBatch {
 		return ReconcileReport{}, ErrInvalidInput
 	}
-	now := uc.now()
 	seen := make(map[RevisionKey]bool, limit+len(skip))
 	for _, key := range skip {
 		seen[key] = true
 	}
 	var report ReconcileReport
-	reconcileNew := func(keys []RevisionKey) {
-		for _, key := range keys {
-			if seen[key] || len(report.Outcomes) == limit {
-				continue
-			}
-			seen[key] = true
-			report.Outcomes = append(report.Outcomes, uc.reconcileRevision(ctx, key, now))
-		}
-	}
 	expired, err := uc.store.ListExpiredStagings(ctx, now, limit+len(skip))
 	if err != nil {
 		return report, Failure(ErrStorageFailure, fmt.Errorf("list expired stagings: %w", err))
 	}
-	reconcileNew(expired)
+	if err := uc.reconcileCandidates(ctx, expired, now, seen, limit, &report); err != nil {
+		return report, err
+	}
 	remaining := limit - len(report.Outcomes)
 	if remaining == 0 {
 		return report, nil
@@ -79,7 +76,9 @@ func (uc *UseCase) Reconcile(ctx context.Context, limit int, skip ...RevisionKey
 	if err != nil {
 		return report, Failure(ErrStorageFailure, fmt.Errorf("list pending retirements: %w", err))
 	}
-	reconcileNew(pending)
+	if err := uc.reconcileCandidates(ctx, pending, now, seen, limit, &report); err != nil {
+		return report, err
+	}
 	return report, nil
 }
 
@@ -122,4 +121,22 @@ func expiryClosure(rev Revision, now time.Time) (Closure, bool) {
 		return Closure{}, false
 	}
 	return Closure{Kind: ClosurePermissionExpired, ClosedAt: *rev.PermissionExpiresAt, RecordedAt: now}, true
+}
+
+// reconcileCandidates preserves completed outcomes and stops on cancellation.
+func (uc *UseCase) reconcileCandidates(ctx context.Context, keys []RevisionKey, now time.Time, seen map[RevisionKey]bool, limit int, report *ReconcileReport) error {
+	for _, key := range keys {
+		if ctx.Err() != nil {
+			return Failure(ErrStorageFailure, ctx.Err())
+		}
+		if seen[key] || len(report.Outcomes) == limit {
+			continue
+		}
+		seen[key] = true
+		report.Outcomes = append(report.Outcomes, uc.reconcileRevision(ctx, key, now))
+	}
+	if ctx.Err() != nil {
+		return Failure(ErrStorageFailure, ctx.Err())
+	}
+	return nil
 }

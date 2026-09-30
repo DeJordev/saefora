@@ -21,7 +21,7 @@ import (
 func (f stagingFixture) reconciler(at time.Time, registry staging.Registry) *reconcile.UseCase {
 	clock := func() time.Time { return at }
 	targets := staging.NewUseCase(f.store, registry, clock)
-	return reconcile.NewUseCase(publication.NewUseCase(f.store, targets, clock), targets)
+	return reconcile.NewUseCase(publication.NewUseCase(f.store, targets, clock), targets, clock)
 }
 
 // reconciledRevision returns routeID's outcome for the revision number from a

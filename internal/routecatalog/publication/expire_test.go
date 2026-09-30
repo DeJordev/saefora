@@ -195,3 +195,22 @@ func TestPublicationOperationsOnAnExpiredRevisionAreCoherent(t *testing.T) {
 		t.Fatalf("Withdraw after expiry: %v", err)
 	}
 }
+
+// cancellingRetirer cancels the pass after a completed retirement.
+type cancellingRetirer struct{ cancel context.CancelFunc }
+
+func (r cancellingRetirer) RetireReleased(context.Context, staging.RevisionKey) (bool, error) {
+	r.cancel()
+	return true, nil
+}
+
+func TestExpireDueReturnsCancellationAfterTheLastCompletedRevision(t *testing.T) {
+	c := expiringCandidate(promoteTime)
+	store := newFakeStore(c)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	got, err := publication.NewUseCase(store, cancellingRetirer{cancel}, fixedClock(promoteTime)).ExpireDue(ctx, 1)
+	if !errors.Is(err, context.Canceled) || len(got) != 1 || !got[0].RecordedNow || !got[0].Retired {
+		t.Fatalf("outcomes=%+v error=%v; want completed work and cancellation", got, err)
+	}
+}

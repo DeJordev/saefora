@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -20,9 +21,11 @@ type fakeExpirer struct {
 	outcomes []publication.ExpiryOutcome
 	err      error
 	limits   []int
+	at       time.Time
 }
 
-func (f *fakeExpirer) ExpireDue(_ context.Context, limit int) ([]publication.ExpiryOutcome, error) {
+func (f *fakeExpirer) ExpireDueAt(_ context.Context, at time.Time, limit int) ([]publication.ExpiryOutcome, error) {
+	f.at = at
 	f.limits = append(f.limits, limit)
 	return f.outcomes, f.err
 }
@@ -32,9 +35,11 @@ type fakeStager struct {
 	err     error
 	limits  []int
 	skipped [][]staging.RevisionKey
+	at      time.Time
 }
 
-func (f *fakeStager) Reconcile(_ context.Context, limit int, skip ...staging.RevisionKey) (staging.ReconcileReport, error) {
+func (f *fakeStager) ReconcileAt(_ context.Context, at time.Time, limit int, skip ...staging.RevisionKey) (staging.ReconcileReport, error) {
+	f.at = at
 	f.limits = append(f.limits, limit)
 	f.skipped = append(f.skipped, skip)
 	return f.report, f.err
@@ -172,5 +177,16 @@ func TestRunRejectsALimitOutsideTheBound(t *testing.T) {
 		if _, err := reconcile.NewUseCase(expirer, &fakeStager{}).Run(context.Background(), limit); !errors.Is(err, reconcile.ErrInvalidInput) || len(expirer.limits) != 0 {
 			t.Errorf("limit %d: %v, want ErrInvalidInput before any work", limit, err)
 		}
+	}
+}
+
+func TestRunUsesOneEvaluationInstantAcrossBothPhases(t *testing.T) {
+	initial := time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)
+	ticks := 0
+	clock := func() time.Time { ticks++; return initial.Add(time.Duration(ticks-1) * time.Hour) }
+	expirer, stager := &fakeExpirer{}, &fakeStager{}
+	_, err := reconcile.NewUseCase(expirer, stager, clock).Run(context.Background(), 10)
+	if err != nil || ticks != 1 || !expirer.at.Equal(initial) || !stager.at.Equal(initial) {
+		t.Fatalf("error=%v ticks=%d public=%v private=%v; want the initial instant for both", err, ticks, expirer.at, stager.at)
 	}
 }

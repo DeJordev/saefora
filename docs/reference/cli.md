@@ -390,7 +390,9 @@ revisión nova.
 Na mesma pasada, e dentro do mesmo orzamento, a orde pecha os borradores
 preparados en privado cuxo permiso caducou e retoma a retirada que quedou
 pendente tras unha caducidade, unha cancelación, unha retirada ou unha
-substitución. Procesa como máximo `--limit` revisións distintas en total, e
+substitución. Captura un único instante para avaliar as caducidades públicas e privadas.
+Se se cancela o contexto, detén a pasada e conserva os resultados xa obtidos.
+Procesa como máximo `--limit` revisións distintas en total, e
 ningunha máis dunha vez por pasada: primeiro a caducidade das revisións
 públicas, despois o resto, co traballo menos recentemente intentado primeiro,
 de modo que unha revisión que falla sempre non impide avanzar ás demais. Un

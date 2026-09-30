@@ -14,6 +14,7 @@ package reconcile
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -47,24 +48,29 @@ const MaxBatch = staging.MaxReconcileBatch
 // Expirer records the expiry of public revisions. publication.UseCase
 // satisfies it.
 type Expirer interface {
-	ExpireDue(ctx context.Context, limit int) ([]publication.ExpiryOutcome, error)
+	ExpireDueAt(ctx context.Context, at time.Time, limit int) ([]publication.ExpiryOutcome, error)
 }
 
 // Stager reconciles private stagings and pending retirement, skipping the
 // revisions already processed. staging.UseCase satisfies it.
 type Stager interface {
-	Reconcile(ctx context.Context, limit int, skip ...staging.RevisionKey) (staging.ReconcileReport, error)
+	ReconcileAt(ctx context.Context, at time.Time, limit int, skip ...staging.RevisionKey) (staging.ReconcileReport, error)
 }
 
 // UseCase runs one reconciliation pass.
 type UseCase struct {
 	expirer Expirer
 	stager  Stager
+	now     func() time.Time
 }
 
 // NewUseCase constructs a UseCase.
-func NewUseCase(expirer Expirer, stager Stager) *UseCase {
-	return &UseCase{expirer: expirer, stager: stager}
+func NewUseCase(expirer Expirer, stager Stager, clock ...func() time.Time) *UseCase {
+	now := time.Now
+	if len(clock) > 0 {
+		now = clock[0]
+	}
+	return &UseCase{expirer: expirer, stager: stager, now: now}
 }
 
 // Category is why a revision was processed.
@@ -162,7 +168,8 @@ func (uc *UseCase) Run(ctx context.Context, limit int) (Report, error) {
 		return Report{}, ErrInvalidInput
 	}
 	var report Report
-	public, err := uc.expirer.ExpireDue(ctx, limit)
+	at := uc.now()
+	public, err := uc.expirer.ExpireDueAt(ctx, at, limit)
 	skip := make([]staging.RevisionKey, len(public))
 	for i, out := range public {
 		skip[i] = staging.RevisionKey{RouteID: out.RouteID, RevisionNumber: out.RevisionNumber}
@@ -175,7 +182,7 @@ func (uc *UseCase) Run(ctx context.Context, limit int) (Report, error) {
 	if remaining == 0 {
 		return report, nil
 	}
-	staged, err := uc.stager.Reconcile(ctx, remaining, skip...)
+	staged, err := uc.stager.ReconcileAt(ctx, at, remaining, skip...)
 	for _, out := range staged.Outcomes {
 		report.Outcomes = append(report.Outcomes, stagedOutcome(out))
 	}

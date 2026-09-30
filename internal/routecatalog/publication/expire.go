@@ -22,10 +22,14 @@ import (
 // performs no registry call. A recorded expiry whose retirement stays
 // incomplete remains pending for staging reconciliation, which retries it.
 func (uc *UseCase) ExpireDue(ctx context.Context, limit int) ([]ExpiryOutcome, error) {
+	return uc.ExpireDueAt(ctx, uc.now(), limit)
+}
+
+// ExpireDueAt evaluates the pass at the caller's captured instant.
+func (uc *UseCase) ExpireDueAt(ctx context.Context, now time.Time, limit int) ([]ExpiryOutcome, error) {
 	if limit < 1 || limit > staging.MaxReconcileBatch {
 		return nil, ErrInvalidInput
 	}
-	now := uc.now()
 	keys, err := uc.store.ListDueExpiries(ctx, now, limit)
 	if err != nil {
 		return nil, Failure(ErrStorageFailure, fmt.Errorf("list due expiries: %w", err))
@@ -38,6 +42,9 @@ func (uc *UseCase) ExpireDue(ctx context.Context, limit int) ([]ExpiryOutcome, e
 		if out, processed := uc.expire(ctx, key, now); processed {
 			outcomes = append(outcomes, out)
 		}
+	}
+	if ctx.Err() != nil {
+		return outcomes, Failure(ErrStorageFailure, ctx.Err())
 	}
 	return outcomes, nil
 }
