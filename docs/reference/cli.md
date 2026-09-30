@@ -326,7 +326,7 @@ replaced_target_retirement: retired
 
 `admin route withdraw` retira unha ruta do catálogo público. A orde esixe
 `--route-id`, `--revision`, un `--actor` non baleiro e un `--reason` non
-baleiro, que se indica unha soa vez. A revisión debe ser a pública actual da
+baleiro. A revisión debe ser a pública actual da
 ruta: se xa non o é, porque outra decisión a substituíu ou restaurou a ruta
 cunha revisión nova, remata con código 2 e non cambia nada. Unha revisión que
 nunca foi pública, ou unha ruta ou revisión inexistente, tamén devolven
