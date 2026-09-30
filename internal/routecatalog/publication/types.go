@@ -58,6 +58,27 @@ type Decision struct {
 	DecidedAt time.Time
 }
 
+// WithdrawInput identifies the public revision to withdraw and the nonblank
+// actor and reason of the decision. The reason is administrative audit data.
+type WithdrawInput struct {
+	RouteID        uuid.UUID
+	RevisionNumber int
+	Actor          string
+	Reason         string
+}
+
+// WithdrawResult reports a route's committed withdrawal. Decision is the
+// original withdrawal decision, even when a later request confirmed it.
+// Retired is true once every forecast target reference of the withdrawn
+// revision has a saved retirement outcome; otherwise the retirement is
+// pending and a repeated withdrawal resumes it.
+type WithdrawResult struct {
+	RouteID        uuid.UUID
+	RevisionNumber int
+	Decision       Decision
+	Retired        bool
+}
+
 // Candidate is the locked view of one revision that promotion needs.
 // Revision.Published reports whether this revision is the route's public
 // pointer, even while the route is withdrawn. Current is the route's public
@@ -66,10 +87,11 @@ type Decision struct {
 // decision replaced.
 type Candidate struct {
 	staging.Revision
-	Current   *PublicRevision
-	Withdrawn bool
-	Decision  *Decision
-	Replaced  *PublicRevision
+	Current    *PublicRevision
+	Withdrawn  bool
+	Decision   *Decision
+	Replaced   *PublicRevision
+	Withdrawal *Decision
 }
 
 // PublicRevision is a revision that is or was the route's public one, with

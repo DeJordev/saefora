@@ -109,6 +109,9 @@ func (s *publicationSession) Load(ctx context.Context) (publication.Candidate, e
 		c.Decision = &publication.Decision{ID: row.DecisionID.Int64, Actor: row.Actor.String, DecidedAt: row.DecidedAt.Time}
 		c.Replaced = publicRevision(row.ReplacedRevisionID, row.ReplacedRevisionNumber, row.ReplacedRetirement)
 	}
+	if row.WithdrawalID.Valid {
+		c.Withdrawal = &publication.Decision{ID: row.WithdrawalID.Int64, Actor: row.WithdrawalActor.String, DecidedAt: row.WithdrawalDecidedAt.Time}
+	}
 	if c.Track, err = WKBToCoordinates(row.TrackWkb); err != nil {
 		return publication.Candidate{}, publication.Failure(publication.ErrCorruptData, fmt.Errorf("decode track geometry: %w", err))
 	}
@@ -166,15 +169,50 @@ func (s *publicationSession) Publish(ctx context.Context, revisionID, replacing 
 	return publication.Decision{ID: d.ID, Actor: d.Actor, DecidedAt: d.DecidedAt.Time}, nil
 }
 
-// releaseStaging makes the replaced revision's reference retirement pending,
-// keeping any status and outcomes a withdrawal already recorded.
+// Withdraw hides the route only while it is still visibly public at
+// revisionID, appends the withdrawal decision with its administrative reason
+// and releases the revision's staging for retirement. The decision carries the
+// stored, microsecond-precision instant. Nothing is visible unless the
+// transaction commits.
+func (s *publicationSession) Withdraw(ctx context.Context, revisionID int64, actor, reason string, at time.Time) (publication.Decision, error) {
+	routeID := pgtype.UUID{Bytes: s.routeID, Valid: true}
+	q := generated.New(s.tx)
+	rows, err := q.WithdrawPublicRevision(ctx, generated.WithdrawPublicRevisionParams{
+		WithdrawnAt: pgtype.Timestamptz{Time: at, Valid: true},
+		RouteID:     routeID,
+		RevisionID:  pgtype.Int8{Int64: revisionID, Valid: true},
+	})
+	if err != nil {
+		return publication.Decision{}, fmt.Errorf("withdraw public revision: %w", err)
+	}
+	if rows != 1 {
+		return publication.Decision{}, publication.ErrConflict
+	}
+	d, err := q.InsertWithdrawalDecision(ctx, generated.InsertWithdrawalDecisionParams{
+		RouteID:         routeID,
+		RouteRevisionID: revisionID,
+		Actor:           actor,
+		Reason:          reason,
+		DecidedAt:       pgtype.Timestamptz{Time: at, Valid: true},
+	})
+	if err != nil {
+		return publication.Decision{}, fmt.Errorf("insert withdrawal decision: %w", err)
+	}
+	if err := releaseStaging(ctx, q, revisionID); err != nil {
+		return publication.Decision{}, err
+	}
+	return publication.Decision{ID: d.ID, Actor: d.Actor, DecidedAt: d.DecidedAt.Time}, nil
+}
+
+// releaseStaging makes a released revision's reference retirement pending,
+// keeping any status and outcomes already recorded.
 func releaseStaging(ctx context.Context, q *generated.Queries, revisionID int64) error {
 	rows, err := q.ReleasePublicStaging(ctx, revisionID)
 	if err != nil {
 		return fmt.Errorf("release replaced staging: %w", err)
 	}
 	if rows != 1 {
-		return publication.Failure(publication.ErrCorruptData, errors.New("replaced public revision has no ready staging"))
+		return publication.Failure(publication.ErrCorruptData, errors.New("released public revision has no ready staging"))
 	}
 	return nil
 }

@@ -44,13 +44,47 @@ func (q *Queries) InsertPublicationDecision(ctx context.Context, arg InsertPubli
 	return i, err
 }
 
+const insertWithdrawalDecision = `-- name: InsertWithdrawalDecision :one
+INSERT INTO route_withdrawal_decisions (route_id, route_revision_id, actor, reason, decided_at)
+VALUES ($1, $2, $3, $4, $5)
+RETURNING id, actor, decided_at
+`
+
+type InsertWithdrawalDecisionParams struct {
+	RouteID         pgtype.UUID
+	RouteRevisionID int64
+	Actor           string
+	Reason          string
+	DecidedAt       pgtype.Timestamptz
+}
+
+type InsertWithdrawalDecisionRow struct {
+	ID        int64
+	Actor     string
+	DecidedAt pgtype.Timestamptz
+}
+
+func (q *Queries) InsertWithdrawalDecision(ctx context.Context, arg InsertWithdrawalDecisionParams) (InsertWithdrawalDecisionRow, error) {
+	row := q.db.QueryRow(ctx, insertWithdrawalDecision,
+		arg.RouteID,
+		arg.RouteRevisionID,
+		arg.Actor,
+		arg.Reason,
+		arg.DecidedAt,
+	)
+	var i InsertWithdrawalDecisionRow
+	err := row.Scan(&i.ID, &i.Actor, &i.DecidedAt)
+	return i, err
+}
+
 const loadPromotion = `-- name: LoadPromotion :one
 SELECT r.revision_number, r.editorial_state, r.resolved_into_revision_id,
        ro.current_public_revision_id, ro.withdrawn_at,
        cur.revision_number AS current_revision_number, cs.retirement_status AS current_retirement,
        r.permission_expires_at, ST_AsBinary(r.track)::bytea AS track_wkb,
        d.id AS decision_id, d.actor, d.decided_at, d.replaced_revision_id,
-       rep.revision_number AS replaced_revision_number, rs.retirement_status AS replaced_retirement
+       rep.revision_number AS replaced_revision_number, rs.retirement_status AS replaced_retirement,
+       w.id AS withdrawal_id, w.actor AS withdrawal_actor, w.decided_at AS withdrawal_decided_at
 FROM route_revisions r
 JOIN routes ro ON ro.id = r.route_id
 LEFT JOIN route_revisions cur ON cur.id = ro.current_public_revision_id
@@ -58,6 +92,7 @@ LEFT JOIN route_target_stagings cs ON cs.route_revision_id = ro.current_public_r
 LEFT JOIN route_publication_decisions d ON d.route_revision_id = r.id
 LEFT JOIN route_revisions rep ON rep.id = d.replaced_revision_id
 LEFT JOIN route_target_stagings rs ON rs.route_revision_id = d.replaced_revision_id
+LEFT JOIN route_withdrawal_decisions w ON w.route_revision_id = r.id
 WHERE r.id = $1
 `
 
@@ -77,6 +112,9 @@ type LoadPromotionRow struct {
 	ReplacedRevisionID      pgtype.Int8
 	ReplacedRevisionNumber  pgtype.Int4
 	ReplacedRetirement      pgtype.Text
+	WithdrawalID            pgtype.Int8
+	WithdrawalActor         pgtype.Text
+	WithdrawalDecidedAt     pgtype.Timestamptz
 }
 
 func (q *Queries) LoadPromotion(ctx context.Context, id int64) (LoadPromotionRow, error) {
@@ -98,6 +136,9 @@ func (q *Queries) LoadPromotion(ctx context.Context, id int64) (LoadPromotionRow
 		&i.ReplacedRevisionID,
 		&i.ReplacedRevisionNumber,
 		&i.ReplacedRetirement,
+		&i.WithdrawalID,
+		&i.WithdrawalActor,
+		&i.WithdrawalDecidedAt,
 	)
 	return i, err
 }
@@ -159,6 +200,27 @@ type SwitchPublicRevisionParams struct {
 
 func (q *Queries) SwitchPublicRevision(ctx context.Context, arg SwitchPublicRevisionParams) (int64, error) {
 	result, err := q.db.Exec(ctx, switchPublicRevision, arg.RevisionID, arg.RouteID, arg.ReplacingRevisionID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const withdrawPublicRevision = `-- name: WithdrawPublicRevision :execrows
+UPDATE routes SET withdrawn_at = $1
+WHERE id = $2
+  AND current_public_revision_id = $3
+  AND withdrawn_at IS NULL
+`
+
+type WithdrawPublicRevisionParams struct {
+	WithdrawnAt pgtype.Timestamptz
+	RouteID     pgtype.UUID
+	RevisionID  pgtype.Int8
+}
+
+func (q *Queries) WithdrawPublicRevision(ctx context.Context, arg WithdrawPublicRevisionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, withdrawPublicRevision, arg.WithdrawnAt, arg.RouteID, arg.RevisionID)
 	if err != nil {
 		return 0, err
 	}

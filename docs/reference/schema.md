@@ -359,6 +359,16 @@ vixente de cada ruta. Reverter a migración de substitución elimina a marca de
 ruta retirada e a revisión substituída de cada decisión; as preparacións con
 retirada pendente conservan ese estado.
 
+`route_withdrawal_decisions` garda a retirada administrativa dunha revisión
+publicada co actor, o motivo e o momento da decisión. Escríbese na mesma
+transacción que fixa `routes.withdrawn_at` e deixa pendente a retirada das
+referencias da revisión, polo que todo iso confírmase ou desfaise xunto. O
+motivo é un dato privado de auditoría que non se mostra en saídas ordinarias
+nin en erros. Cada revisión admite como máximo unha retirada, que pertence á
+súa ruta e á súa decisión de publicación; restaurar a ruta esixe unha
+revisión nova e deixa esta fila como historial. Reverter esta migración
+elimina ese historial de retiradas, pero non a marca de ruta retirada.
+
 ```mermaid
 erDiagram
     routes ||--o{ route_revisions : "ten"
@@ -372,6 +382,7 @@ erDiagram
     route_revision_points ||--o| route_target_references : "identifica"
     route_target_stagings ||--o| route_publication_decisions : "publica"
     route_publication_decisions ||--o| route_publication_decisions : "substitúe"
+    route_publication_decisions ||--o| route_withdrawal_decisions : "retira"
     routes {
         uuid id PK
         timestamptz created_at
@@ -502,6 +513,15 @@ erDiagram
         timestamptz decided_at
         timestamptz created_at
         bigint replaced_revision_id FK
+    }
+    route_withdrawal_decisions {
+        bigint id PK
+        uuid route_id FK
+        bigint route_revision_id FK,UK
+        text actor
+        text reason
+        timestamptz decided_at
+        timestamptz created_at
     }
 ```
 

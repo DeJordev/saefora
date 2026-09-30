@@ -62,6 +62,10 @@ type fakeStore struct {
 	mu        sync.Mutex
 	candidate publication.Candidate
 	decisions []publication.Decision
+	// withdrawals and withdrawalReasons record the committed withdrawal
+	// decisions; the reason stays in the store and never reaches a result.
+	withdrawals       []publication.Decision
+	withdrawalReasons []string
 	// replacedBy records, per written decision id, the revision id it replaced.
 	replacedBy  map[int64]int64
 	missing     bool
@@ -69,6 +73,8 @@ type fakeStore struct {
 	failObserve error
 	// failPublish fails the pointer and decision writes, rolling them back.
 	failPublish error
+	// failWithdraw fails the withdrawal writes, rolling them back.
+	failWithdraw error
 	// loseCommit commits the transaction but reports a failure, as a lost
 	// commit acknowledgement does.
 	loseCommit error
@@ -92,6 +98,8 @@ func (s *fakeStore) WithPromotion(ctx context.Context, routeID uuid.UUID, number
 	}
 	s.candidate = tx.candidate
 	s.decisions = append(s.decisions, tx.written...)
+	s.withdrawals = append(s.withdrawals, tx.withdrawn...)
+	s.withdrawalReasons = append(s.withdrawalReasons, tx.reasons...)
 	for id, old := range tx.replacedBy {
 		s.replacedBy[id] = old
 	}
@@ -142,6 +150,8 @@ type fakeSession struct {
 	store      *fakeStore
 	candidate  publication.Candidate
 	written    []publication.Decision
+	withdrawn  []publication.Decision
+	reasons    []string
 	replacedBy map[int64]int64
 }
 
@@ -176,6 +186,24 @@ func (s *fakeSession) Publish(_ context.Context, revisionID, replacing int64, ac
 	s.candidate.Current = &publication.PublicRevision{ID: revisionID, Number: s.candidate.Number}
 	s.candidate.Published, s.candidate.Withdrawn, s.candidate.Decision = true, false, &d
 	s.written = append(s.written, d)
+	return d, nil
+}
+
+// Withdraw hides the route only while revisionID is still its visible public
+// revision, and releases that revision's staging as the SQL session does.
+func (s *fakeSession) Withdraw(_ context.Context, revisionID int64, actor, reason string, at time.Time) (publication.Decision, error) {
+	if s.store.failWithdraw != nil {
+		return publication.Decision{}, s.store.failWithdraw
+	}
+	if s.candidate.Current == nil || s.candidate.Current.ID != revisionID || s.candidate.Withdrawn {
+		return publication.Decision{}, publication.ErrConflict
+	}
+	d := publication.Decision{ID: int64(len(s.store.withdrawals) + 1), Actor: actor, DecidedAt: at}
+	if s.candidate.Current.Retirement == "" {
+		s.candidate.Current.Retirement = staging.RetirementPending
+	}
+	s.candidate.Withdrawn, s.candidate.Withdrawal = true, &d
+	s.withdrawn, s.reasons = append(s.withdrawn, d), append(s.reasons, reason)
 	return d, nil
 }
 

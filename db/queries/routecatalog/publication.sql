@@ -7,7 +7,8 @@ SELECT r.revision_number, r.editorial_state, r.resolved_into_revision_id,
        cur.revision_number AS current_revision_number, cs.retirement_status AS current_retirement,
        r.permission_expires_at, ST_AsBinary(r.track)::bytea AS track_wkb,
        d.id AS decision_id, d.actor, d.decided_at, d.replaced_revision_id,
-       rep.revision_number AS replaced_revision_number, rs.retirement_status AS replaced_retirement
+       rep.revision_number AS replaced_revision_number, rs.retirement_status AS replaced_retirement,
+       w.id AS withdrawal_id, w.actor AS withdrawal_actor, w.decided_at AS withdrawal_decided_at
 FROM route_revisions r
 JOIN routes ro ON ro.id = r.route_id
 LEFT JOIN route_revisions cur ON cur.id = ro.current_public_revision_id
@@ -15,6 +16,7 @@ LEFT JOIN route_target_stagings cs ON cs.route_revision_id = ro.current_public_r
 LEFT JOIN route_publication_decisions d ON d.route_revision_id = r.id
 LEFT JOIN route_revisions rep ON rep.id = d.replaced_revision_id
 LEFT JOIN route_target_stagings rs ON rs.route_revision_id = d.replaced_revision_id
+LEFT JOIN route_withdrawal_decisions w ON w.route_revision_id = r.id
 WHERE r.id = $1;
 
 -- name: ObserveRoute :one
@@ -36,3 +38,14 @@ RETURNING id, actor, decided_at;
 -- name: ReleasePublicStaging :execrows
 UPDATE route_target_stagings SET retirement_status = COALESCE(retirement_status, 'pending')
 WHERE route_revision_id = $1 AND status = 'ready';
+
+-- name: WithdrawPublicRevision :execrows
+UPDATE routes SET withdrawn_at = sqlc.arg(withdrawn_at)
+WHERE id = sqlc.arg(route_id)
+  AND current_public_revision_id = sqlc.arg(revision_id)
+  AND withdrawn_at IS NULL;
+
+-- name: InsertWithdrawalDecision :one
+INSERT INTO route_withdrawal_decisions (route_id, route_revision_id, actor, reason, decided_at)
+VALUES ($1, $2, $3, $4, $5)
+RETURNING id, actor, decided_at;

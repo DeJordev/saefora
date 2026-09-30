@@ -147,3 +147,13 @@ type RouteTargetStaging struct {
 	LastRetirementAttemptAt pgtype.Timestamptz
 	RetiredAt               pgtype.Timestamptz
 }
+
+type RouteWithdrawalDecision struct {
+	ID              int64
+	RouteID         pgtype.UUID
+	RouteRevisionID int64
+	Actor           string
+	Reason          string
+	DecidedAt       pgtype.Timestamptz
+	CreatedAt       pgtype.Timestamptz
+}
