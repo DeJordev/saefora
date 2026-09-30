@@ -11,6 +11,7 @@ import (
 	"github.com/DeJordev/saefora/internal/routecatalog/duplicates"
 	"github.com/DeJordev/saefora/internal/routecatalog/publication"
 	"github.com/DeJordev/saefora/internal/routecatalog/readiness"
+	"github.com/DeJordev/saefora/internal/routecatalog/reconcile"
 	"github.com/DeJordev/saefora/internal/routecatalog/review"
 	"github.com/DeJordev/saefora/internal/routecatalog/staging"
 )
@@ -25,6 +26,7 @@ type services struct {
 	review      reviewService
 	staging     stagingService
 	publication publicationService
+	reconcile   reconcileService
 	now         func() time.Time
 }
 
@@ -36,6 +38,10 @@ type publicationService interface {
 	Observe(ctx context.Context, routeID uuid.UUID) (publication.RouteState, error)
 	Promote(ctx context.Context, input publication.PromoteInput) (publication.Result, error)
 	Withdraw(ctx context.Context, input publication.WithdrawInput) (publication.WithdrawResult, error)
+}
+
+type reconcileService interface {
+	Run(ctx context.Context, limit int) (reconcile.Report, error)
 }
 
 // connectFunc opens the command's database resource and returns the services

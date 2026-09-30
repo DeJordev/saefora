@@ -17,6 +17,7 @@ import (
 	"github.com/DeJordev/saefora/internal/routecatalog/postgres"
 	"github.com/DeJordev/saefora/internal/routecatalog/publication"
 	"github.com/DeJordev/saefora/internal/routecatalog/readiness"
+	"github.com/DeJordev/saefora/internal/routecatalog/reconcile"
 	"github.com/DeJordev/saefora/internal/routecatalog/review"
 	"github.com/DeJordev/saefora/internal/routecatalog/staging"
 )
@@ -45,13 +46,15 @@ func connectDatabase(ctx context.Context) (services, func(), error) {
 
 	store := postgres.NewStore(pool)
 	targets := staging.NewUseCase(store, forecastpostgres.NewTargetRegistry(pool), time.Now)
+	published := publication.NewUseCase(store, targets, time.Now)
 	return services{
 		drafts:      drafts.NewUseCase(store),
 		readiness:   readiness.NewUseCase(store, store),
 		duplicates:  duplicates.NewUseCase(store, store),
 		review:      review.NewUseCase(store),
 		staging:     targets,
-		publication: publication.NewUseCase(store, targets, time.Now),
+		publication: published,
+		reconcile:   reconcile.NewUseCase(published, targets),
 		now:         time.Now,
 	}, pool.Close, nil
 }

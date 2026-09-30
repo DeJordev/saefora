@@ -26,6 +26,7 @@ datos. Os argumentos seguintes son os que anuncian esas axudas.
 | `admin route correct` | `--route-id <UUID> --revision <number>` | `DATABASE_URL` |
 | `admin route publish` | `--route-id <UUID> --revision <number> --actor <name>` | `DATABASE_URL` |
 | `admin route withdraw` | `--route-id <UUID> --revision <number> --actor <name> --reason <text>` | `DATABASE_URL` |
+| `admin route reconcile` | `[--limit <number>]` | `DATABASE_URL` |
 | `worker forecast sync` | Sen argumentos | `DATABASE_URL`, `METEOSIX_API_KEY` |
 | `worker forecast prune` | Sen argumentos | `DATABASE_URL` |
 
@@ -366,6 +367,65 @@ state: withdrawn
 decision_id: <id>
 target_retirement: retired
 ```
+
+### Reconciliación
+
+`admin route reconcile [--limit <number>]` fai unha soa pasada acotada, a man
+ou desde un planificador externo; non hai daemon nin reintento inmediato. Non
+precisa a clave de MeteoSIX nin fai unha consulta en vivo ao provedor. O
+límite é un enteiro decimal de 1 a 100, por defecto 100; un valor fóra do
+intervalo, non enteiro ou baleiro remata con código 2 antes de abrir a base
+de datos.
+
+Unha ruta deixa de ser elixible no instante exacto en que caduca o permiso da
+súa revisión pública, sen esperar á orde: a consulta pública compara
+`permission_expires_at <= instante`. A orde só **rexistra** esa caducidade
+(`route_permission_expiries`, sen actor e distinta dunha retirada) e retira as
+referencias de predición da revisión. Non toca o punteiro público, o historial
+nin o arquivo, e unha revisión non caducada nunca se rexistra. Unha ruta
+retirada non recibe rexistro de caducidade: conserva a súa decisión de
+retirada. Se a revisión caducada foi substituída, non se rexistra nin afecta á
+revisión nova.
+
+Na mesma pasada, e dentro do mesmo orzamento, a orde pecha os borradores
+preparados en privado cuxo permiso caducou e retoma a retirada que quedou
+pendente tras unha caducidade, unha cancelación, unha retirada ou unha
+substitución. Procesa como máximo `--limit` revisións distintas en total, e
+ningunha máis dunha vez por pasada: primeiro a caducidade das revisións
+públicas, despois o resto, co traballo menos recentemente intentado primeiro,
+de modo que unha revisión que falla sempre non impide avanzar ás demais. Un
+fallo dunha revisión non detén as outras. Só se retiran as referencias da
+propia revisión, aínda que outra comparta coordenada ou obxectivo.
+
+Escribe unha liña por revisión procesada e os totais:
+
+```text
+$ admin route reconcile --limit 10
+revision: route_id=<UUID> revision_number=2 category=public_expiry expiry_recorded=true target_retirement=retired
+revision: route_id=<UUID> revision_number=1 category=released expiry_recorded=false target_retirement=pending problem=retirement_pending
+limit: 10
+limit_reached: false
+processed: 2
+expiries_recorded: 1
+retired: 1
+pending: 1
+failed: 0
+```
+
+`category` é `public_expiry`, `private_expiry`, `cancelled` ou `released`
+(retirada ou substituída). `expiry_recorded` indica que esta pasada gardou a
+caducidade ou o peche. `target_retirement` é `retired` ou `pending`, e
+`problem` aparece só se hai un fallo seguro: `retirement_pending`,
+`storage_failure` ou `failure`. Os totais poden solaparse, porque unha
+revisión pode rexistrar a caducidade e quedar con retirada pendente.
+
+Código 0: pasada baleira ou cuxo traballo intentado quedou resolto. Alcanzar o
+límite (`limit_reached: true`) non é un erro e non significa que a cola estea
+baleira: executa outra pasada. Código 1: algunha revisión fallou ou a súa
+retirada segue pendente (stderr indica cantas), ou unha lectura da base de
+datos falla ou se cancela; o que xa se gardou consérvase no resultado e
+repetir a orde retoma o traballo sen duplicar decisións. Non mostra
+evidencias de permiso, GPX, coordenadas, motivos nin referencias do rexistro.
 
 ### Exemplo: fronteira e duplicado
 

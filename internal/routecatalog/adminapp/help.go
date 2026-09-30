@@ -21,6 +21,7 @@ Commands:
   correct            --route-id <UUID> --revision <number>
   publish            --route-id <UUID> --revision <number> --actor <name>
   withdraw           --route-id <UUID> --revision <number> --actor <name> --reason <text>
+  reconcile          [--limit <number>]
 
 Approval never publishes a route. Run 'admin route <command> --help' for a
 command's flags.
@@ -60,6 +61,25 @@ Flags:
   --revision int      public revision number (positive integer)
   --actor string      editor recorded with the decision
   --reason string     administrative reason recorded with the decision
+`)
+}
+
+func printReconcileHelp(w io.Writer) {
+	fmt.Fprint(w, `Usage: admin route reconcile [--limit <number>]
+
+Runs one bounded pass, manually or from an external scheduler. It records the
+permission expiry of public routes, closes private stagings whose permission
+expired and retries forecast target retirement still pending after an expiry,
+a cancellation, a withdrawal or a replacement. A route is already hidden at
+its expiry instant; this only records it and retires its references. The pass
+processes each revision at most once and stops at the limit, which does not
+mean nothing is left: run it again. It prints one line per processed revision
+and the counts, never permission evidence or coordinates. Exit status 1 means
+a revision failed or its retirement is still pending; repeat the command.
+Requires DATABASE_URL.
+
+Flags:
+  --limit int   maximum revisions to process, from 1 to 100 (default 100)
 `)
 }
 
