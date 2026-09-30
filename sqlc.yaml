@@ -42,6 +42,7 @@ sql:
       - "db/migrations/00018_route_publication_decisions.sql"
       - "db/migrations/00019_route_publication_replacement.sql"
       - "db/migrations/00020_route_withdrawal_decisions.sql"
+      - "db/migrations/00021_route_permission_expiries.sql"
     queries:
       - "db/queries/routecatalog/drafts.sql"
       - "db/queries/routecatalog/publication.sql"

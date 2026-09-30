@@ -45,6 +45,15 @@ type RouteDuplicateResolution struct {
 	CreatedAt            pgtype.Timestamptz
 }
 
+type RoutePermissionExpiry struct {
+	ID              int64
+	RouteID         pgtype.UUID
+	RouteRevisionID int64
+	EffectiveAt     pgtype.Timestamptz
+	RecordedAt      pgtype.Timestamptz
+	CreatedAt       pgtype.Timestamptz
+}
+
 type RoutePublicationDecision struct {
 	ID                 int64
 	RouteID            pgtype.UUID

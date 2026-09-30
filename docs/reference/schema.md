@@ -369,6 +369,17 @@ súa ruta e á súa decisión de publicación; restaurar a ruta esixe unha
 revisión nova e deixa esta fila como historial. Reverter esta migración
 elimina ese historial de retiradas, pero non a marca de ruta retirada.
 
+`route_permission_expiries` garda o rexistro automático de que caducou o
+permiso dunha revisión publicada: `effective_at` é o instante de caducidade
+almacenado e `recorded_at` cando o achou unha reconciliación. A ruta deixa de
+ser elixible en `effective_at` con ou sen esta fila. Non ten actor, non fixa
+`routes.withdrawn_at` e non toca `route_withdrawal_decisions`, polo que unha
+retirada editorial anterior ou posterior conserva a súa decisión. Escríbese
+unha vez, na mesma transacción que deixa pendente a retirada das referencias
+da revisión, e pertence á súa ruta e á súa decisión de publicación. Reverter a
+migración elimina ese historial de caducidades, pero non deixa ningunha ruta
+retirada nin cambia as retiradas pendentes das referencias.
+
 ```mermaid
 erDiagram
     routes ||--o{ route_revisions : "ten"
@@ -383,6 +394,7 @@ erDiagram
     route_target_stagings ||--o| route_publication_decisions : "publica"
     route_publication_decisions ||--o| route_publication_decisions : "substitúe"
     route_publication_decisions ||--o| route_withdrawal_decisions : "retira"
+    route_publication_decisions ||--o| route_permission_expiries : "caduca"
     routes {
         uuid id PK
         timestamptz created_at
@@ -521,6 +533,14 @@ erDiagram
         text actor
         text reason
         timestamptz decided_at
+        timestamptz created_at
+    }
+    route_permission_expiries {
+        bigint id PK
+        uuid route_id FK
+        bigint route_revision_id FK,UK
+        timestamptz effective_at
+        timestamptz recorded_at
         timestamptz created_at
     }
 ```

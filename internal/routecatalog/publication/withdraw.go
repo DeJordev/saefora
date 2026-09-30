@@ -63,7 +63,7 @@ func (uc *UseCase) withdraw(ctx context.Context, s Session, c Candidate, in With
 	case c.Withdrawn:
 		return confirmedWithdrawal(c)
 	}
-	if err := requireLiveStaging(c.Staging); err != nil {
+	if err := requireLiveStaging(c); err != nil {
 		return WithdrawResult{}, err
 	}
 	at := uc.now()
@@ -90,9 +90,11 @@ func confirmedWithdrawal(c Candidate) (WithdrawResult, error) {
 }
 
 // requireLiveStaging checks that a visible public revision's staging is ready
-// and carries no retirement state.
-func requireLiveStaging(st *staging.Staging) error {
-	if st == nil || st.Status != staging.StatusReady || st.Retirement != "" {
+// and carries no retirement state, unless its recorded expiry already
+// released it for retirement.
+func requireLiveStaging(c Candidate) error {
+	st := c.Staging
+	if st == nil || st.Status != staging.StatusReady || (st.Retirement != "" && c.Expiry == nil) {
 		return Failure(ErrCorruptData, errors.New("public revision staging is not ready"))
 	}
 	return nil

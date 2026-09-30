@@ -75,6 +75,15 @@ type fakeStore struct {
 	failPublish error
 	// failWithdraw fails the withdrawal writes, rolling them back.
 	failWithdraw error
+	// failExpire fails the expiry writes, rolling them back.
+	failExpire error
+	// failScan fails the due-expiry scan.
+	failScan error
+	// scanStale makes the due-expiry scan offer the revision whatever its
+	// state, as a scan that raced with a competing decision does.
+	scanStale bool
+	// expiries records the committed automatic expiry records.
+	expiries []publication.Expiry
 	// loseCommit commits the transaction but reports a failure, as a lost
 	// commit acknowledgement does.
 	loseCommit error
@@ -99,6 +108,7 @@ func (s *fakeStore) WithPromotion(ctx context.Context, routeID uuid.UUID, number
 	s.candidate = tx.candidate
 	s.decisions = append(s.decisions, tx.written...)
 	s.withdrawals = append(s.withdrawals, tx.withdrawn...)
+	s.expiries = append(s.expiries, tx.expired...)
 	s.withdrawalReasons = append(s.withdrawalReasons, tx.reasons...)
 	for id, old := range tx.replacedBy {
 		s.replacedBy[id] = old
@@ -151,8 +161,43 @@ type fakeSession struct {
 	candidate  publication.Candidate
 	written    []publication.Decision
 	withdrawn  []publication.Decision
+	expired    []publication.Expiry
 	reasons    []string
 	replacedBy map[int64]int64
+}
+
+// ListDueExpiries returns the route's public revision when its unrecorded
+// permission expiry is due, as the SQL scan does.
+func (s *fakeStore) ListDueExpiries(_ context.Context, at time.Time, limit int) ([]staging.RevisionKey, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.failScan != nil {
+		return nil, s.failScan
+	}
+	c := s.candidate
+	due := c.Published && !c.Withdrawn && c.Expiry == nil && c.PermissionExpiresAt != nil && !c.PermissionExpiresAt.After(at)
+	if limit < 1 || (!due && !s.scanStale) {
+		return nil, nil
+	}
+	return []staging.RevisionKey{{RouteID: c.RouteID, RevisionNumber: c.Number}}, nil
+}
+
+// Expire records the automatic expiry of the visible public revision and
+// releases its staging for retirement, as the SQL session does.
+func (s *fakeSession) Expire(_ context.Context, revisionID int64, effectiveAt, recordedAt time.Time) (publication.Expiry, error) {
+	if s.store.failExpire != nil {
+		return publication.Expiry{}, s.store.failExpire
+	}
+	if s.candidate.Current == nil || s.candidate.Current.ID != revisionID || s.candidate.Withdrawn || s.candidate.Expiry != nil {
+		return publication.Expiry{}, publication.ErrConflict
+	}
+	e := publication.Expiry{ID: int64(len(s.store.expiries) + 1), EffectiveAt: effectiveAt, RecordedAt: recordedAt}
+	if s.candidate.Current.Retirement == "" {
+		s.candidate.Current.Retirement = staging.RetirementPending
+	}
+	s.candidate.Expiry = &e
+	s.expired = append(s.expired, e)
+	return e, nil
 }
 
 func (s *fakeSession) Load(context.Context) (publication.Candidate, error) {

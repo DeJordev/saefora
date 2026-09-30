@@ -144,6 +144,9 @@ func confirmed(c Candidate) (Result, error) {
 	if !c.Published || c.Withdrawn {
 		return Result{}, ErrWrongState
 	}
+	if c.Expiry != nil {
+		return Result{}, ErrPermissionExpired
+	}
 	targets, err := readyTargets(c.Revision)
 	if err != nil {
 		return Result{}, err

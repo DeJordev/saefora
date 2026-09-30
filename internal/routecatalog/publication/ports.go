@@ -20,6 +20,10 @@ type Store interface {
 	// ObserveRoute reads the route's committed publication state without
 	// locks. It returns ErrNotFound for a missing route.
 	ObserveRoute(ctx context.Context, routeID uuid.UUID) (RouteState, error)
+	// ListDueExpiries returns, without locks, at most limit visible public
+	// revisions whose permission expired at or before at and whose expiry is
+	// not recorded, earliest expiry first. Callers recheck each under its lock.
+	ListDueExpiries(ctx context.Context, at time.Time, limit int) ([]staging.RevisionKey, error)
 }
 
 // Session reads and writes one locked revision and route inside the
@@ -41,6 +45,12 @@ type Session interface {
 	// the revision's reference retirement pending. It returns ErrConflict when
 	// the route is no longer visibly public at revisionID.
 	Withdraw(ctx context.Context, revisionID int64, actor, reason string, at time.Time) (Decision, error)
+	// Expire records, once, that the visible public revisionID's permission
+	// expired at effectiveAt, found at recordedAt, and makes the revision's
+	// reference retirement pending. It leaves the public pointer and any
+	// withdrawal untouched and returns ErrConflict when the route is no longer
+	// visibly public at revisionID or the expiry is already recorded.
+	Expire(ctx context.Context, revisionID int64, effectiveAt, recordedAt time.Time) (Expiry, error)
 }
 
 // Retirer retires the forecast target references of a revision released

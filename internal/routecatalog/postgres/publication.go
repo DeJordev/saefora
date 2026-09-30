@@ -112,6 +112,9 @@ func (s *publicationSession) Load(ctx context.Context) (publication.Candidate, e
 	if row.WithdrawalID.Valid {
 		c.Withdrawal = &publication.Decision{ID: row.WithdrawalID.Int64, Actor: row.WithdrawalActor.String, DecidedAt: row.WithdrawalDecidedAt.Time}
 	}
+	if row.ExpiryID.Valid {
+		c.Expiry = &publication.Expiry{ID: row.ExpiryID.Int64, EffectiveAt: row.ExpiryEffectiveAt.Time, RecordedAt: row.ExpiryRecordedAt.Time}
+	}
 	if c.Track, err = WKBToCoordinates(row.TrackWkb); err != nil {
 		return publication.Candidate{}, publication.Failure(publication.ErrCorruptData, fmt.Errorf("decode track geometry: %w", err))
 	}
@@ -205,6 +208,39 @@ func (s *publicationSession) Withdraw(ctx context.Context, revisionID int64, act
 	return publication.Decision{ID: d.ID, Actor: d.Actor, DecidedAt: d.DecidedAt.Time}, nil
 }
 
+// Expire appends the automatic expiry record of the visible public revision
+// and releases its staging for retirement, leaving the public pointer and any
+// withdrawal untouched. It refuses, as a conflict, a route that is no longer
+// visibly public at revisionID or an expiry that is already recorded. The
+// record carries the stored, microsecond-precision instants. Nothing is
+// visible unless the transaction commits.
+func (s *publicationSession) Expire(ctx context.Context, revisionID int64, effectiveAt, recordedAt time.Time) (publication.Expiry, error) {
+	q := generated.New(s.tx)
+	visible, err := q.IsVisiblePublicRevision(ctx, generated.IsVisiblePublicRevisionParams{
+		RouteID:    pgtype.UUID{Bytes: s.routeID, Valid: true},
+		RevisionID: pgtype.Int8{Int64: revisionID, Valid: true},
+	})
+	if err != nil {
+		return publication.Expiry{}, fmt.Errorf("check visible public revision: %w", err)
+	}
+	if !visible {
+		return publication.Expiry{}, publication.ErrConflict
+	}
+	e, err := q.InsertPermissionExpiry(ctx, generated.InsertPermissionExpiryParams{
+		RouteID:         pgtype.UUID{Bytes: s.routeID, Valid: true},
+		RouteRevisionID: revisionID,
+		EffectiveAt:     pgtype.Timestamptz{Time: effectiveAt, Valid: true},
+		RecordedAt:      pgtype.Timestamptz{Time: recordedAt, Valid: true},
+	})
+	if err != nil {
+		return publication.Expiry{}, fmt.Errorf("insert permission expiry: %w", err)
+	}
+	if err := releaseStaging(ctx, q, revisionID); err != nil {
+		return publication.Expiry{}, err
+	}
+	return publication.Expiry{ID: e.ID, EffectiveAt: e.EffectiveAt.Time, RecordedAt: e.RecordedAt.Time}, nil
+}
+
 // releaseStaging makes a released revision's reference retirement pending,
 // keeping any status and outcomes already recorded.
 func releaseStaging(ctx context.Context, q *generated.Queries, revisionID int64) error {
@@ -228,4 +264,20 @@ func (s *Store) ObserveRoute(ctx context.Context, routeID uuid.UUID) (publicatio
 		return publication.RouteState{}, publication.Failure(publication.ErrStorageFailure, fmt.Errorf("observe route: %w", err))
 	}
 	return publication.RouteState{PublicRevision: int(row.PublicRevisionNumber.Int32), Withdrawn: row.WithdrawnAt.Valid}, nil
+}
+
+// ListDueExpiries implements publication.Store.
+func (s *Store) ListDueExpiries(ctx context.Context, at time.Time, limit int) ([]staging.RevisionKey, error) {
+	rows, err := generated.New(s.pool).ListDueExpiries(ctx, generated.ListDueExpiriesParams{
+		At:       pgtype.Timestamptz{Time: at, Valid: true},
+		RowLimit: int32(limit),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list due expiries: %w", err)
+	}
+	keys := make([]staging.RevisionKey, len(rows))
+	for i, row := range rows {
+		keys[i] = staging.RevisionKey{RouteID: uuid.UUID(row.RouteID.Bytes), RevisionNumber: int(row.RevisionNumber)}
+	}
+	return keys, nil
 }

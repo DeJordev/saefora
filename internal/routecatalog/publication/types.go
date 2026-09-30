@@ -79,6 +79,29 @@ type WithdrawResult struct {
 	Retired        bool
 }
 
+// Expiry is the immutable automatic record that a public revision's
+// publication permission expired. EffectiveAt is the stored permission expiry
+// instant, from which the revision is ineligible; RecordedAt is when a
+// reconciliation saved the record. It has no actor and is never a withdrawal.
+type Expiry struct {
+	ID          int64
+	EffectiveAt time.Time
+	RecordedAt  time.Time
+}
+
+// ExpiryOutcome reports one revision a reconciliation processed. RecordedNow
+// is true when this pass saved the expiry. Retired is true once every
+// forecast target reference of the revision has a saved retirement outcome.
+// Err carries a safe category, such as ErrRetirementPending or
+// ErrStorageFailure, and retains its cause.
+type ExpiryOutcome struct {
+	RouteID        uuid.UUID
+	RevisionNumber int
+	RecordedNow    bool
+	Retired        bool
+	Err            error
+}
+
 // Candidate is the locked view of one revision that promotion needs.
 // Revision.Published reports whether this revision is the route's public
 // pointer, even while the route is withdrawn. Current is the route's public
@@ -92,6 +115,8 @@ type Candidate struct {
 	Decision   *Decision
 	Replaced   *PublicRevision
 	Withdrawal *Decision
+	// Expiry is the recorded automatic expiry of this revision, if any.
+	Expiry *Expiry
 }
 
 // PublicRevision is a revision that is or was the route's public one, with

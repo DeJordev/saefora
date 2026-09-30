@@ -8,7 +8,8 @@ SELECT r.revision_number, r.editorial_state, r.resolved_into_revision_id,
        r.permission_expires_at, ST_AsBinary(r.track)::bytea AS track_wkb,
        d.id AS decision_id, d.actor, d.decided_at, d.replaced_revision_id,
        rep.revision_number AS replaced_revision_number, rs.retirement_status AS replaced_retirement,
-       w.id AS withdrawal_id, w.actor AS withdrawal_actor, w.decided_at AS withdrawal_decided_at
+       w.id AS withdrawal_id, w.actor AS withdrawal_actor, w.decided_at AS withdrawal_decided_at,
+       x.id AS expiry_id, x.effective_at AS expiry_effective_at, x.recorded_at AS expiry_recorded_at
 FROM route_revisions r
 JOIN routes ro ON ro.id = r.route_id
 LEFT JOIN route_revisions cur ON cur.id = ro.current_public_revision_id
@@ -17,6 +18,7 @@ LEFT JOIN route_publication_decisions d ON d.route_revision_id = r.id
 LEFT JOIN route_revisions rep ON rep.id = d.replaced_revision_id
 LEFT JOIN route_target_stagings rs ON rs.route_revision_id = d.replaced_revision_id
 LEFT JOIN route_withdrawal_decisions w ON w.route_revision_id = r.id
+LEFT JOIN route_permission_expiries x ON x.route_revision_id = r.id
 WHERE r.id = $1;
 
 -- name: ObserveRoute :one
@@ -49,3 +51,32 @@ WHERE id = sqlc.arg(route_id)
 INSERT INTO route_withdrawal_decisions (route_id, route_revision_id, actor, reason, decided_at)
 VALUES ($1, $2, $3, $4, $5)
 RETURNING id, actor, decided_at;
+
+-- name: IsVisiblePublicRevision :one
+SELECT EXISTS (
+  SELECT 1 FROM routes
+  WHERE id = sqlc.arg(route_id) AND current_public_revision_id = sqlc.arg(revision_id) AND withdrawn_at IS NULL
+);
+
+-- name: InsertPermissionExpiry :one
+INSERT INTO route_permission_expiries (route_id, route_revision_id, effective_at, recorded_at)
+VALUES ($1, $2, $3, $4)
+RETURNING id, effective_at, recorded_at;
+
+-- name: ListDueExpiries :many
+SELECT r.route_id, r.revision_number
+FROM routes ro
+JOIN route_revisions r ON r.id = ro.current_public_revision_id
+WHERE ro.withdrawn_at IS NULL
+  AND r.permission_expires_at <= sqlc.arg(at)::timestamptz
+  AND NOT EXISTS (SELECT 1 FROM route_permission_expiries x WHERE x.route_revision_id = r.id)
+ORDER BY r.permission_expires_at, r.id
+LIMIT sqlc.arg(row_limit)::int;
+
+-- name: EligiblePublicRevision :one
+SELECT r.revision_number
+FROM routes ro
+JOIN route_revisions r ON r.id = ro.current_public_revision_id
+WHERE ro.id = $1
+  AND ro.withdrawn_at IS NULL
+  AND (r.permission_expires_at IS NULL OR r.permission_expires_at > sqlc.arg(at)::timestamptz);

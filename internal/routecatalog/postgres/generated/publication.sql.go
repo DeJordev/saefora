@@ -11,6 +11,58 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const eligiblePublicRevision = `-- name: EligiblePublicRevision :one
+SELECT r.revision_number
+FROM routes ro
+JOIN route_revisions r ON r.id = ro.current_public_revision_id
+WHERE ro.id = $1
+  AND ro.withdrawn_at IS NULL
+  AND (r.permission_expires_at IS NULL OR r.permission_expires_at > $2::timestamptz)
+`
+
+type EligiblePublicRevisionParams struct {
+	ID pgtype.UUID
+	At pgtype.Timestamptz
+}
+
+func (q *Queries) EligiblePublicRevision(ctx context.Context, arg EligiblePublicRevisionParams) (int32, error) {
+	row := q.db.QueryRow(ctx, eligiblePublicRevision, arg.ID, arg.At)
+	var revision_number int32
+	err := row.Scan(&revision_number)
+	return revision_number, err
+}
+
+const insertPermissionExpiry = `-- name: InsertPermissionExpiry :one
+INSERT INTO route_permission_expiries (route_id, route_revision_id, effective_at, recorded_at)
+VALUES ($1, $2, $3, $4)
+RETURNING id, effective_at, recorded_at
+`
+
+type InsertPermissionExpiryParams struct {
+	RouteID         pgtype.UUID
+	RouteRevisionID int64
+	EffectiveAt     pgtype.Timestamptz
+	RecordedAt      pgtype.Timestamptz
+}
+
+type InsertPermissionExpiryRow struct {
+	ID          int64
+	EffectiveAt pgtype.Timestamptz
+	RecordedAt  pgtype.Timestamptz
+}
+
+func (q *Queries) InsertPermissionExpiry(ctx context.Context, arg InsertPermissionExpiryParams) (InsertPermissionExpiryRow, error) {
+	row := q.db.QueryRow(ctx, insertPermissionExpiry,
+		arg.RouteID,
+		arg.RouteRevisionID,
+		arg.EffectiveAt,
+		arg.RecordedAt,
+	)
+	var i InsertPermissionExpiryRow
+	err := row.Scan(&i.ID, &i.EffectiveAt, &i.RecordedAt)
+	return i, err
+}
+
 const insertPublicationDecision = `-- name: InsertPublicationDecision :one
 INSERT INTO route_publication_decisions (route_id, route_revision_id, outcome, actor, decided_at, replaced_revision_id)
 VALUES ($1, $2, 'published', $3, $4, $5)
@@ -77,6 +129,66 @@ func (q *Queries) InsertWithdrawalDecision(ctx context.Context, arg InsertWithdr
 	return i, err
 }
 
+const isVisiblePublicRevision = `-- name: IsVisiblePublicRevision :one
+SELECT EXISTS (
+  SELECT 1 FROM routes
+  WHERE id = $1 AND current_public_revision_id = $2 AND withdrawn_at IS NULL
+)
+`
+
+type IsVisiblePublicRevisionParams struct {
+	RouteID    pgtype.UUID
+	RevisionID pgtype.Int8
+}
+
+func (q *Queries) IsVisiblePublicRevision(ctx context.Context, arg IsVisiblePublicRevisionParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isVisiblePublicRevision, arg.RouteID, arg.RevisionID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const listDueExpiries = `-- name: ListDueExpiries :many
+SELECT r.route_id, r.revision_number
+FROM routes ro
+JOIN route_revisions r ON r.id = ro.current_public_revision_id
+WHERE ro.withdrawn_at IS NULL
+  AND r.permission_expires_at <= $1::timestamptz
+  AND NOT EXISTS (SELECT 1 FROM route_permission_expiries x WHERE x.route_revision_id = r.id)
+ORDER BY r.permission_expires_at, r.id
+LIMIT $2::int
+`
+
+type ListDueExpiriesParams struct {
+	At       pgtype.Timestamptz
+	RowLimit int32
+}
+
+type ListDueExpiriesRow struct {
+	RouteID        pgtype.UUID
+	RevisionNumber int32
+}
+
+func (q *Queries) ListDueExpiries(ctx context.Context, arg ListDueExpiriesParams) ([]ListDueExpiriesRow, error) {
+	rows, err := q.db.Query(ctx, listDueExpiries, arg.At, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListDueExpiriesRow
+	for rows.Next() {
+		var i ListDueExpiriesRow
+		if err := rows.Scan(&i.RouteID, &i.RevisionNumber); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const loadPromotion = `-- name: LoadPromotion :one
 SELECT r.revision_number, r.editorial_state, r.resolved_into_revision_id,
        ro.current_public_revision_id, ro.withdrawn_at,
@@ -84,7 +196,8 @@ SELECT r.revision_number, r.editorial_state, r.resolved_into_revision_id,
        r.permission_expires_at, ST_AsBinary(r.track)::bytea AS track_wkb,
        d.id AS decision_id, d.actor, d.decided_at, d.replaced_revision_id,
        rep.revision_number AS replaced_revision_number, rs.retirement_status AS replaced_retirement,
-       w.id AS withdrawal_id, w.actor AS withdrawal_actor, w.decided_at AS withdrawal_decided_at
+       w.id AS withdrawal_id, w.actor AS withdrawal_actor, w.decided_at AS withdrawal_decided_at,
+       x.id AS expiry_id, x.effective_at AS expiry_effective_at, x.recorded_at AS expiry_recorded_at
 FROM route_revisions r
 JOIN routes ro ON ro.id = r.route_id
 LEFT JOIN route_revisions cur ON cur.id = ro.current_public_revision_id
@@ -93,6 +206,7 @@ LEFT JOIN route_publication_decisions d ON d.route_revision_id = r.id
 LEFT JOIN route_revisions rep ON rep.id = d.replaced_revision_id
 LEFT JOIN route_target_stagings rs ON rs.route_revision_id = d.replaced_revision_id
 LEFT JOIN route_withdrawal_decisions w ON w.route_revision_id = r.id
+LEFT JOIN route_permission_expiries x ON x.route_revision_id = r.id
 WHERE r.id = $1
 `
 
@@ -115,6 +229,9 @@ type LoadPromotionRow struct {
 	WithdrawalID            pgtype.Int8
 	WithdrawalActor         pgtype.Text
 	WithdrawalDecidedAt     pgtype.Timestamptz
+	ExpiryID                pgtype.Int8
+	ExpiryEffectiveAt       pgtype.Timestamptz
+	ExpiryRecordedAt        pgtype.Timestamptz
 }
 
 func (q *Queries) LoadPromotion(ctx context.Context, id int64) (LoadPromotionRow, error) {
@@ -139,6 +256,9 @@ func (q *Queries) LoadPromotion(ctx context.Context, id int64) (LoadPromotionRow
 		&i.WithdrawalID,
 		&i.WithdrawalActor,
 		&i.WithdrawalDecidedAt,
+		&i.ExpiryID,
+		&i.ExpiryEffectiveAt,
+		&i.ExpiryRecordedAt,
 	)
 	return i, err
 }
