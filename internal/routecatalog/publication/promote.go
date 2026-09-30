@@ -110,10 +110,10 @@ func (uc *UseCase) retireReplaced(ctx context.Context, result Result) (Result, e
 	}
 	key := staging.RevisionKey{RouteID: result.RouteID, RevisionNumber: result.Replaced.RevisionNumber}
 	retired, err := uc.retirer.RetireReleased(ctx, key)
-	result.Replaced.Retired = retired && err == nil
 	if err != nil {
 		return result, Failure(ErrRetirementPending, err)
 	}
+	result.Replaced.Retired = retired
 	return result, nil
 }
 

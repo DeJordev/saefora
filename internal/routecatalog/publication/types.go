@@ -83,8 +83,9 @@ type PublicRevision struct {
 
 // state returns the route's publication state as the candidate sees it.
 func (c Candidate) state() RouteState {
-	if c.Current == nil {
-		return RouteState{Withdrawn: c.Withdrawn}
+	state := RouteState{Withdrawn: c.Withdrawn}
+	if c.Current != nil {
+		state.PublicRevision = c.Current.Number
 	}
-	return RouteState{PublicRevision: c.Current.Number, Withdrawn: c.Withdrawn}
+	return state
 }
