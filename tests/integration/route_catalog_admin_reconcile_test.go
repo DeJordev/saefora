@@ -17,15 +17,7 @@ func TestRouteCatalogAdminProcessReconcile(t *testing.T) {
 	cli.approveByAdmin(flags)
 	cli.route(0, append([]string{"publish", "--actor", "editora"}, flags...)...)
 
-	// Invalid input and help never reach the database.
-	for _, limit := range []string{"0", "101", "ten"} {
-		if msg := cli.route(2, "reconcile", "--limit", limit); !strings.Contains(msg, "--limit must be an integer from 1 to 100") {
-			t.Fatalf("limit %q: %q", limit, msg)
-		}
-	}
-	if help := cli.route(0, "reconcile", "--help"); !strings.Contains(help, "Usage: admin route reconcile") {
-		t.Fatalf("help = %q", help)
-	}
+	assertReconcileRejectsInvalidInput(t, cli)
 
 	// While the permission is valid the route is left alone.
 	before := cli.route(0, "reconcile")
@@ -58,4 +50,18 @@ func TestRouteCatalogAdminProcessReconcile(t *testing.T) {
 		t.Fatalf("repeat = %q, want the recorded route skipped", repeated)
 	}
 	cli.assertNothingPrivatePrinted(adminEvidenceSecret, "<gpx", "postgres://", "latitude", "route-catalog/")
+}
+
+// assertReconcileRejectsInvalidInput proves that invalid limits exit 2 and
+// help exits 0, none of them reaching the database.
+func assertReconcileRejectsInvalidInput(t *testing.T, cli *adminCLI) {
+	t.Helper()
+	for _, limit := range []string{"0", "101", "ten"} {
+		if msg := cli.route(2, "reconcile", "--limit", limit); !strings.Contains(msg, "--limit must be an integer from 1 to 100") {
+			t.Fatalf("limit %q: %q", limit, msg)
+		}
+	}
+	if help := cli.route(0, "reconcile", "--help"); !strings.Contains(help, "Usage: admin route reconcile") {
+		t.Fatalf("help = %q", help)
+	}
 }

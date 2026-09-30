@@ -165,9 +165,7 @@ func TestRouteCatalogExpiry_RecordsOnceRetiresAndKeepsThePublicHistory(t *testin
 	if err != nil {
 		t.Fatalf("ExpireDue before expiry: %v", err)
 	}
-	if _, found := dueOutcome(t, early, routeID); found || len(expiryRows(t, f.pool, routeID)) != 0 {
-		t.Fatalf("outcomes = %+v; want nothing before the expiry instant", early)
-	}
+	assertNotDue(t, f, early, routeID, 0)
 
 	at := expires.Add(time.Minute)
 	got, err := f.publisher(at).ExpireDue(ctx, staging.MaxReconcileBatch)
@@ -179,35 +177,26 @@ func TestRouteCatalogExpiry_RecordsOnceRetiresAndKeepsThePublicHistory(t *testin
 		t.Fatalf("outcome = %+v (found %v), want the expiry recorded and retired", out, found)
 	}
 
-	rows := expiryRows(t, f.pool, routeID)
-	if len(rows) != 1 || rows[0].revision != 1 || !rows[0].effectiveAt.Equal(expires) || !rows[0].recorded.Equal(at) {
-		t.Fatalf("expiries = %+v, want one at %v recorded %v", rows, expires, at)
-	}
-	// The public pointer, publication history and withdrawal state are untouched.
-	f.assertObserved(t, routeID, publication.RouteState{PublicRevision: 1})
-	if w := withdrawalRows(t, f.pool, routeID); len(w) != 0 {
-		t.Fatalf("withdrawals = %+v, want none: expiry is not a withdrawal", w)
-	}
-	if decisions := publicationDecisions(t, f.pool, routeID); len(decisions) != 1 {
-		t.Fatalf("publication decisions = %+v, want the original only", decisions)
-	}
-	assertStagingClosure(t, f.pool, routeID, 1, stagingClosure{status: "ready", retirement: "retired", attempts: 1, outcomes: []string{"deactivated", "deactivated", "deactivated"}})
-	assertKeysInactive(t, f.pool, routeID, 1, 3)
-
-	// A route whose permission has not expired is neither recorded nor retired.
-	if _, found := dueOutcome(t, got, unexpired); found || len(expiryRows(t, f.pool, unexpired)) != 0 {
-		t.Fatalf("unexpired route was processed: %+v", got)
-	}
-	assertKeysRegistered(t, f.pool, unexpired, 1, 3)
-	f.assertObserved(t, unexpired, publication.RouteState{PublicRevision: 1})
+	assertExpiryRecorded(t, f, routeID, expires, at)
+	assertUnexpiredUntouched(t, f, got, unexpired)
 
 	// A repeat finds nothing due for the recorded revision and changes nothing.
 	again, err := f.publisher(at.Add(time.Hour)).ExpireDue(ctx, staging.MaxReconcileBatch)
-	if _, found := dueOutcome(t, again, routeID); err != nil || found {
-		t.Fatalf("repeat = %+v, %v; want the recorded revision skipped", again, err)
+	if err != nil {
+		t.Fatalf("repeat ExpireDue: %v", err)
 	}
-	if rows := expiryRows(t, f.pool, routeID); len(rows) != 1 || !rows[0].recorded.Equal(at) {
+	assertNotDue(t, f, again, routeID, 1)
+	if rows := expiryRows(t, f.pool, routeID); !rows[0].recorded.Equal(at) {
 		t.Fatalf("expiries after repeat = %+v, want the original record", rows)
+	}
+}
+
+// assertNotDue checks that a pass skipped routeID and left exactly want
+// expiry records for it.
+func assertNotDue(t *testing.T, f stagingFixture, pass []publication.ExpiryOutcome, routeID uuid.UUID, want int) {
+	t.Helper()
+	if _, found := dueOutcome(t, pass, routeID); found || len(expiryRows(t, f.pool, routeID)) != want {
+		t.Fatalf("outcomes = %+v; want the route skipped with %d expiry records", pass, want)
 	}
 }
 
@@ -252,4 +241,35 @@ func TestRouteCatalogExpiry_AWithdrawnRouteKeepsItsWithdrawalDecisionOnly(t *tes
 		t.Fatalf("outcomes = %+v; a withdrawn route has no expiry to record", got)
 	}
 	assertOriginalWithdrawal(t, f.pool, routeID, withdrawn)
+}
+
+// assertExpiryRecorded checks the single expiry record of revision 1 and that
+// it left the public pointer, publication history and withdrawals untouched
+// while retiring every reference.
+func assertExpiryRecorded(t *testing.T, f stagingFixture, routeID uuid.UUID, expires, at time.Time) {
+	t.Helper()
+	rows := expiryRows(t, f.pool, routeID)
+	if len(rows) != 1 || rows[0].revision != 1 || !rows[0].effectiveAt.Equal(expires) || !rows[0].recorded.Equal(at) {
+		t.Fatalf("expiries = %+v, want one at %v recorded %v", rows, expires, at)
+	}
+	f.assertObserved(t, routeID, publication.RouteState{PublicRevision: 1})
+	if w := withdrawalRows(t, f.pool, routeID); len(w) != 0 {
+		t.Fatalf("withdrawals = %+v, want none: expiry is not a withdrawal", w)
+	}
+	if decisions := publicationDecisions(t, f.pool, routeID); len(decisions) != 1 {
+		t.Fatalf("publication decisions = %+v, want the original only", decisions)
+	}
+	assertStagingClosure(t, f.pool, routeID, 1, stagingClosure{status: "ready", retirement: "retired", attempts: 1, outcomes: []string{"deactivated", "deactivated", "deactivated"}})
+	assertKeysInactive(t, f.pool, routeID, 1, 3)
+}
+
+// assertUnexpiredUntouched checks that a pass neither recorded nor retired a
+// route whose permission has not expired.
+func assertUnexpiredUntouched(t *testing.T, f stagingFixture, pass []publication.ExpiryOutcome, routeID uuid.UUID) {
+	t.Helper()
+	if _, found := dueOutcome(t, pass, routeID); found || len(expiryRows(t, f.pool, routeID)) != 0 {
+		t.Fatalf("unexpired route was processed: %+v", pass)
+	}
+	assertKeysRegistered(t, f.pool, routeID, 1, 3)
+	f.assertObserved(t, routeID, publication.RouteState{PublicRevision: 1})
 }

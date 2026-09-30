@@ -169,9 +169,9 @@ func TestReleasedRevisionIsClosedForPublication(t *testing.T) {
 	if _, err := uc.Cancel(context.Background(), cancelInput(store.rev)); !errors.Is(err, staging.ErrClosed) {
 		t.Fatalf("Cancel = %v, want ErrClosed", err)
 	}
-	report, err := uc.Reconcile(context.Background(), staging.MaxReconcileBatch)
-	if err != nil || len(report.Outcomes) != 1 || report.Outcomes[0].ClosedNow || !report.Outcomes[0].Released || !report.Outcomes[0].Retired {
-		t.Fatalf("Reconcile = %+v, %v; want only the release's retirement resumed", report, err)
+	out := reconcileOne(t, uc)
+	if !isReleased(out) || !out.Retired {
+		t.Fatalf("Reconcile outcome = %+v, want only the release's retirement resumed", out)
 	}
 	after := store.snapshot()
 	if after.Staging.Status != before.Staging.Status || after.Staging.Closure != nil || after.Staging.Retirement != staging.RetirementRetired {

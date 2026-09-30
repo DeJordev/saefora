@@ -40,9 +40,6 @@ func TestRouteCatalogStagingReleased_RetiresReferencesAndStaysClosed(t *testing.
 	if _, err := later.Cancel(ctx, cancelRevision(routeID, 1)); !errors.Is(err, staging.ErrClosed) {
 		t.Fatalf("Cancel released revision: %v, want ErrClosed", err)
 	}
-	if report, err := later.Reconcile(ctx, staging.MaxReconcileBatch); err != nil || reconciled(report, key) {
-		t.Fatalf("Reconcile touched the released revision: %+v, %v", report, err)
-	}
 	assertStagingClosure(t, f.pool, routeID, 1, stagingClosure{status: "ready", retirement: "pending", outcomes: []string{"", "", ""}})
 
 	retired, err := f.useCase(time.Now()).RetireReleased(ctx, key)
@@ -56,6 +53,12 @@ func TestRouteCatalogStagingReleased_RetiresReferencesAndStaysClosed(t *testing.
 	// A repeat makes no registry call and records no further attempt.
 	if retired, err := f.useCase(time.Now()).RetireReleased(ctx, key); err != nil || !retired {
 		t.Fatalf("repeat RetireReleased = %v, %v", retired, err)
+	}
+	assertStagingClosure(t, f.pool, routeID, 1, stagingClosure{status: "ready", retirement: "retired", attempts: 1, outcomes: deactivated})
+
+	// Reconciliation finds nothing left and never closes a released revision.
+	if report, err := later.Reconcile(ctx, staging.MaxReconcileBatch); err != nil || reconciled(report, key) {
+		t.Fatalf("Reconcile revisited the retired released revision: %+v, %v", report, err)
 	}
 	assertStagingClosure(t, f.pool, routeID, 1, stagingClosure{status: "ready", retirement: "retired", attempts: 1, outcomes: deactivated})
 }

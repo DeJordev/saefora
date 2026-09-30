@@ -200,12 +200,12 @@ func TestReconcileRetriesRetirementOfReleasedRevisions(t *testing.T) {
 	uc := staging.NewUseCase(store, registry, fixedClock(stageTime))
 
 	first := reconcileOne(t, uc)
-	if !first.Released || first.ClosedNow || first.Closure != "" || first.Retired || !errors.Is(first.Err, staging.ErrRetirementPending) {
+	if !isReleased(first) || first.Retired || !errors.Is(first.Err, staging.ErrRetirementPending) {
 		t.Fatalf("first outcome = %+v, want a released revision with retirement pending", first)
 	}
 
 	second := reconcileOne(t, uc)
-	if !second.Released || !second.Retired || second.Err != nil {
+	if !isReleased(second) || !second.Retired || second.Err != nil {
 		t.Fatalf("second outcome = %+v, want retirement completed", second)
 	}
 	assertReleasedStaging(t, store.snapshot().Staging, staging.RetirementRetired, 2)
@@ -215,6 +215,11 @@ func TestReconcileRetriesRetirementOfReleasedRevisions(t *testing.T) {
 	if third, _ := uc.Reconcile(context.Background(), 10); len(third.Outcomes) != 0 {
 		t.Fatalf("converged reconciliation still reports %+v", third.Outcomes)
 	}
+}
+
+// isReleased reports an outcome of a released revision, which has no closure.
+func isReleased(out staging.ReconcileOutcome) bool {
+	return out.Released && !out.ClosedNow && out.Closure == ""
 }
 
 func TestReconcileSkipsRevisionsTheCallerAlreadyProcessed(t *testing.T) {

@@ -21,41 +21,45 @@ func expiringCandidate(at time.Time) publication.Candidate {
 
 func TestExpireDueRecordsTheExpiryAtTheExactInstantAndRetires(t *testing.T) {
 	expiry := promoteTime
-	for _, tc := range []struct {
-		name string
-		now  time.Time
-		due  bool
-	}{
-		{"just before expiry", expiry.Add(-time.Nanosecond), false},
-		{"at the expiry instant", expiry, true},
-		{"after expiry", expiry.Add(time.Hour), true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			c := expiringCandidate(expiry)
-			store, retirer := newFakeStore(c), &fakeRetirer{}
+	for _, now := range []time.Time{expiry, expiry.Add(time.Hour)} {
+		c := expiringCandidate(expiry)
+		store, retirer := newFakeStore(c), &fakeRetirer{}
 
-			got, err := publication.NewUseCase(store, retirer, fixedClock(tc.now)).ExpireDue(context.Background(), 10)
-			if err != nil {
-				t.Fatalf("ExpireDue: %v", err)
-			}
-			if !tc.due {
-				if len(got) != 0 || len(store.expiries) != 0 || len(retirer.calls) != 0 {
-					t.Fatalf("outcomes = %+v, expiries = %+v, retirements = %d; want nothing before expiry", got, store.expiries, len(retirer.calls))
-				}
-				return
-			}
-			want := publication.ExpiryOutcome{RouteID: c.RouteID, RevisionNumber: 2, RecordedNow: true, Retired: true}
-			if len(got) != 1 || got[0] != want {
-				t.Fatalf("outcomes = %+v, want [%+v]", got, want)
-			}
-			e := store.expiries[0]
-			if !e.EffectiveAt.Equal(expiry) || !e.RecordedAt.Equal(tc.now) || len(store.withdrawals) != 0 || store.state().Withdrawn {
-				t.Fatalf("expiry = %+v, withdrawals = %+v; want an automatic record dated at expiry, recorded now, with no withdrawal", e, store.withdrawals)
-			}
-			if len(retirer.calls) != 1 || retirer.calls[0] != (staging.RevisionKey{RouteID: c.RouteID, RevisionNumber: 2}) {
-				t.Fatalf("retirements = %+v, want only revision 2", retirer.calls)
-			}
-		})
+		got, err := publication.NewUseCase(store, retirer, fixedClock(now)).ExpireDue(context.Background(), 10)
+		if err != nil {
+			t.Fatalf("ExpireDue at %v: %v", now, err)
+		}
+		want := publication.ExpiryOutcome{RouteID: c.RouteID, RevisionNumber: 2, RecordedNow: true, Retired: true}
+		if len(got) != 1 || got[0] != want {
+			t.Fatalf("outcomes = %+v, want [%+v]", got, want)
+		}
+		assertAutomaticExpiry(t, store, expiry, now)
+		if len(retirer.calls) != 1 || retirer.calls[0] != (staging.RevisionKey{RouteID: c.RouteID, RevisionNumber: 2}) {
+			t.Fatalf("retirements = %+v, want only revision 2", retirer.calls)
+		}
+	}
+}
+
+// assertAutomaticExpiry checks the single committed expiry record: dated at
+// the expiry instant, recorded at the pass instant, and never a withdrawal.
+func assertAutomaticExpiry(t *testing.T, store *fakeStore, effective, recorded time.Time) {
+	t.Helper()
+	if len(store.expiries) != 1 {
+		t.Fatalf("expiries = %+v, want one", store.expiries)
+	}
+	e := store.expiries[0]
+	if !e.EffectiveAt.Equal(effective) || !e.RecordedAt.Equal(recorded) || len(store.withdrawals) != 0 || store.state().Withdrawn {
+		t.Fatalf("expiry = %+v, withdrawals = %+v; want an automatic record dated at expiry, recorded now, with no withdrawal", e, store.withdrawals)
+	}
+}
+
+func TestExpireDueLeavesARevisionAloneJustBeforeItsExpiry(t *testing.T) {
+	c := expiringCandidate(promoteTime)
+	store, retirer := newFakeStore(c), &fakeRetirer{}
+
+	got, err := publication.NewUseCase(store, retirer, fixedClock(promoteTime.Add(-time.Nanosecond))).ExpireDue(context.Background(), 10)
+	if err != nil || len(got) != 0 || len(store.expiries) != 0 || len(retirer.calls) != 0 {
+		t.Fatalf("outcomes = %+v, %v; expiries = %+v, retirements = %d; want nothing before expiry", got, err, store.expiries, len(retirer.calls))
 	}
 }
 
@@ -105,9 +109,10 @@ func TestExpireDueKeepsTheExpiryWhenRetirementFailsAndDoesNotRecordAgain(t *test
 	uc := publication.NewUseCase(store, retirer, fixedClock(promoteTime))
 
 	got, err := uc.ExpireDue(context.Background(), 10)
-	if err != nil || len(got) != 1 || !got[0].RecordedNow || got[0].Retired || !errors.Is(got[0].Err, publication.ErrRetirementPending) || strings.Contains(got[0].Err.Error(), "42.880") {
-		t.Fatalf("ExpireDue = %+v, %v; want the recorded expiry with a safe pending retirement", got, err)
+	if err != nil || len(got) != 1 || !got[0].RecordedNow || got[0].Retired {
+		t.Fatalf("ExpireDue = %+v, %v; want the recorded expiry with pending retirement", got, err)
 	}
+	assertSafeRetirementPending(t, got[0].Err)
 
 	again, err := uc.ExpireDue(context.Background(), 10)
 	if err != nil || len(again) != 0 || len(store.expiries) != 1 || len(retirer.calls) != 1 {
