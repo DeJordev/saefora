@@ -154,6 +154,7 @@ func TestRetireReleasedRefusesRevisionsThatWereNotReleased(t *testing.T) {
 
 // A released revision is closed for publication: it cannot be staged again,
 // cancelled or closed by expiry, so nothing can overwrite its retirement.
+// Reconciliation only resumes that retirement.
 func TestReleasedRevisionIsClosedForPublication(t *testing.T) {
 	store, registry, _ := releasedFixture(t, 3)
 	expired := stageTime.Add(-time.Hour)
@@ -169,11 +170,11 @@ func TestReleasedRevisionIsClosedForPublication(t *testing.T) {
 		t.Fatalf("Cancel = %v, want ErrClosed", err)
 	}
 	report, err := uc.Reconcile(context.Background(), staging.MaxReconcileBatch)
-	if err != nil || len(report.Outcomes) != 0 {
-		t.Fatalf("Reconcile = %+v, %v; want nothing to do", report, err)
+	if err != nil || len(report.Outcomes) != 1 || report.Outcomes[0].ClosedNow || !report.Outcomes[0].Released || !report.Outcomes[0].Retired {
+		t.Fatalf("Reconcile = %+v, %v; want only the release's retirement resumed", report, err)
 	}
 	after := store.snapshot()
-	if after.Staging.Status != before.Staging.Status || after.Staging.Closure != nil || after.Staging.Retirement != staging.RetirementPending {
+	if after.Staging.Status != before.Staging.Status || after.Staging.Closure != nil || after.Staging.Retirement != staging.RetirementRetired {
 		t.Fatalf("released staging changed: %+v", after.Staging)
 	}
 }

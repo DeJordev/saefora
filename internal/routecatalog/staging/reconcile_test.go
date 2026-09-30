@@ -193,3 +193,38 @@ func reconcileOne(t *testing.T, uc *staging.UseCase) staging.ReconcileOutcome {
 	}
 	return report.Outcomes[0]
 }
+
+func TestReconcileRetriesRetirementOfReleasedRevisions(t *testing.T) {
+	store, registry, shared := releasedFixture(t, 3)
+	registry.failDeactivate[1] = errInjected
+	uc := staging.NewUseCase(store, registry, fixedClock(stageTime))
+
+	first := reconcileOne(t, uc)
+	if !first.Released || first.ClosedNow || first.Closure != "" || first.Retired || !errors.Is(first.Err, staging.ErrRetirementPending) {
+		t.Fatalf("first outcome = %+v, want a released revision with retirement pending", first)
+	}
+
+	second := reconcileOne(t, uc)
+	if !second.Released || !second.Retired || second.Err != nil {
+		t.Fatalf("second outcome = %+v, want retirement completed", second)
+	}
+	assertReleasedStaging(t, store.snapshot().Staging, staging.RetirementRetired, 2)
+	if _, active := registry.active(staging.SourceCapability, shared); !active {
+		t.Fatal("the newer revision's shared reference was deactivated")
+	}
+	if third, _ := uc.Reconcile(context.Background(), 10); len(third.Outcomes) != 0 {
+		t.Fatalf("converged reconciliation still reports %+v", third.Outcomes)
+	}
+}
+
+func TestReconcileSkipsRevisionsTheCallerAlreadyProcessed(t *testing.T) {
+	store, registry, _ := releasedFixture(t, 3)
+	calls := len(registry.calls)
+	skip := releasedKey(store)
+
+	report, err := staging.NewUseCase(store, registry, fixedClock(stageTime)).Reconcile(context.Background(), 10, skip)
+
+	if err != nil || len(report.Outcomes) != 0 || len(registry.calls) != calls {
+		t.Fatalf("Reconcile = %+v, %v; %d registry calls; want the skipped revision untouched", report, err, len(registry.calls)-calls)
+	}
+}

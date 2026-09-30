@@ -23,48 +23,61 @@ type ReconcileReport struct {
 }
 
 // ReconcileOutcome reports one processed revision. ClosedNow is true when
-// this reconciliation recorded the expiry closure. Err carries a safe
-// category, such as ErrRetirementPending, and retains its cause.
+// this reconciliation recorded the expiry closure. Released is true for a
+// revision that was public and stopped being, whose retirement is resumed; it
+// has no Closure. Err carries a safe category, such as ErrRetirementPending,
+// and retains its cause.
 type ReconcileOutcome struct {
 	RouteID        uuid.UUID
 	RevisionNumber int
 	Closure        ClosureKind
 	ClosedNow      bool
+	Released       bool
 	Retired        bool
 	Err            error
 }
 
 // Reconcile durably closes private stagings whose permission has expired and
-// retries pending retirement, including after cancellation, processing at
-// most limit revisions and five registry calls per revision. A staging is
-// already closed for publication at its expiry instant; this operation only
-// records that closure, dated at the instant, and retires its references.
-// Published revisions are left to the withdrawal workflow. A failure on one
-// revision is reported in its outcome and does not stop the others.
-func (uc *UseCase) Reconcile(ctx context.Context, limit int) (ReconcileReport, error) {
+// retries pending retirement, whether it follows a closure or the release of
+// a revision from publication, processing at most limit revisions and five
+// registry calls per revision. A staging is already closed for publication at
+// its expiry instant; this operation only records that closure, dated at the
+// instant, and retires its references. Revisions in skip were already
+// processed by the caller and count toward neither the scans nor the limit.
+// Published revisions are left to the expiry and withdrawal workflows. A
+// failure on one revision is reported in its outcome and does not stop the
+// others.
+func (uc *UseCase) Reconcile(ctx context.Context, limit int, skip ...RevisionKey) (ReconcileReport, error) {
 	if limit < 1 || limit > MaxReconcileBatch {
 		return ReconcileReport{}, ErrInvalidInput
 	}
 	now := uc.now()
-	expired, err := uc.store.ListExpiredStagings(ctx, now, limit)
-	if err != nil {
-		return ReconcileReport{}, Failure(ErrStorageFailure, fmt.Errorf("list expired stagings: %w", err))
+	seen := make(map[RevisionKey]bool, limit+len(skip))
+	for _, key := range skip {
+		seen[key] = true
 	}
 	var report ReconcileReport
-	seen := make(map[RevisionKey]bool, limit)
-	for _, key := range expired {
-		seen[key] = true
-		report.Outcomes = append(report.Outcomes, uc.reconcileRevision(ctx, key, now))
+	scans := []struct {
+		name string
+		list func(int) ([]RevisionKey, error)
+	}{
+		{"expired stagings", func(n int) ([]RevisionKey, error) { return uc.store.ListExpiredStagings(ctx, now, n) }},
+		{"pending retirements", func(n int) ([]RevisionKey, error) { return uc.store.ListPendingRetirements(ctx, n) }},
 	}
-	if len(report.Outcomes) >= limit {
-		return report, nil
-	}
-	pending, err := uc.store.ListPendingRetirements(ctx, limit-len(report.Outcomes))
-	if err != nil {
-		return report, Failure(ErrStorageFailure, fmt.Errorf("list pending retirements: %w", err))
-	}
-	for _, key := range pending {
-		if !seen[key] {
+	for _, scan := range scans {
+		remaining := limit - len(report.Outcomes)
+		if remaining == 0 {
+			break
+		}
+		keys, err := scan.list(remaining + len(skip))
+		if err != nil {
+			return report, Failure(ErrStorageFailure, fmt.Errorf("list %s: %w", scan.name, err))
+		}
+		for _, key := range keys {
+			if seen[key] || len(report.Outcomes) == limit {
+				continue
+			}
+			seen[key] = true
 			report.Outcomes = append(report.Outcomes, uc.reconcileRevision(ctx, key, now))
 		}
 	}
@@ -89,6 +102,8 @@ func (uc *UseCase) reconcileRevision(ctx context.Context, key RevisionKey, now t
 			out.ClosedNow, out.Closure = true, closure.Kind
 		case rev.closed() && rev.Staging.Closure != nil:
 			out.Closure = rev.Staging.Closure.Kind
+		case rev.released():
+			out.Released = true
 		default:
 			return nil
 		}

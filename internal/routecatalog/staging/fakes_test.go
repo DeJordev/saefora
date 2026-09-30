@@ -97,7 +97,7 @@ func (s *fakeStore) ListPendingRetirements(_ context.Context, limit int) ([]stag
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.listLimits = append(s.listLimits, limit)
-	if st := s.rev.Staging; st == nil || st.Status != staging.StatusClosed || st.Retirement != staging.RetirementPending {
+	if st := s.rev.Staging; st == nil || st.Status == staging.StatusStaging || st.Retirement != staging.RetirementPending {
 		return nil, nil
 	}
 	return []staging.RevisionKey{{RouteID: s.rev.RouteID, RevisionNumber: s.rev.Number}}, nil

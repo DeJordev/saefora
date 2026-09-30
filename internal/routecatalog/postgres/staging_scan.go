@@ -33,13 +33,15 @@ func (s *Store) ListExpiredStagings(ctx context.Context, at time.Time, limit int
 	return s.listRevisionKeys(ctx, listExpiredStagingsQuery, at, limit)
 }
 
-// listPendingRetirementsQuery orders never-retried work first so that one
+// listPendingRetirementsQuery finds closed stagings and ready stagings
+// released from publication whose retirement is pending. It orders
+// never-retried work first, then the least recently attempted, so that one
 // persistently failing revision cannot starve the others.
 const listPendingRetirementsQuery = `
 SELECT r.route_id, r.revision_number
 FROM route_target_stagings s
 JOIN route_revisions r ON r.id = s.route_revision_id
-WHERE s.status = 'closed' AND s.retirement_status = 'pending'
+WHERE s.status IN ('closed', 'ready') AND s.retirement_status = 'pending'
 ORDER BY s.last_retirement_attempt_at NULLS FIRST, s.route_revision_id
 LIMIT $1`
 
