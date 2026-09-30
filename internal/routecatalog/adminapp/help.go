@@ -29,8 +29,11 @@ command's flags.
 func printPublishHelp(w io.Writer) {
 	fmt.Fprint(w, `Usage: admin route publish --route-id <UUID> --revision <number> --actor <name>
 
-Stages the approved revision's ordered forecast targets, then publishes it.
-Only first publication is supported. Requires DATABASE_URL.
+Stages the approved revision's ordered forecast targets, then publishes it:
+first publication, replacement of the public revision, or restoration of a
+withdrawn route. The old public revision stays usable until the switch. A
+repeat confirms the original decision and retries pending retirement of the
+replaced revision's forecast targets. Requires DATABASE_URL.
 
 Flags:
   --route-id string   route UUID

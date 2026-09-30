@@ -18,7 +18,7 @@ import (
 func TestRouteCatalogAdminProcessFirstPublication(t *testing.T) {
 	cli := newAdminCLI(t)
 	assertRejectedCannotPublish(t, cli)
-	assertConflictingRevisionStaysPrivate(t, cli)
+	assertReplacementAndRestorationByAdmin(t, cli)
 	routeID := cli.importRoute(reviewInteriorGPX(41))
 	t.Cleanup(func() { deleteRouteForecastReferences(t, cli.pool, routeID) })
 	flags := revisionFlags(routeID, 1)
@@ -40,36 +40,72 @@ func TestRouteCatalogAdminProcessFirstPublication(t *testing.T) {
 	cli.assertNothingPrivatePrinted(adminEvidenceSecret, "<gpx", "postgres://")
 }
 
-// assertConflictingRevisionStaysPrivate proves that publishing a second
-// approved revision while the first is public fails without changing the
-// public revision, and that the reported staged targets are really active.
-// Editing an approved revision derives the second one without cancelling it.
-func assertConflictingRevisionStaysPrivate(t *testing.T, cli *adminCLI) {
+// assertReplacementAndRestorationByAdmin proves through the process that a
+// derived revision of a public route replaces it only on publish, that the
+// old targets retire, that a superseded revision cannot publish again, and
+// that a withdrawn route returns under its id through a new revision.
+func assertReplacementAndRestorationByAdmin(t *testing.T, cli *adminCLI) {
 	t.Helper()
 	routeID := cli.importRoute(reviewInteriorGPX(43))
 	t.Cleanup(func() { deleteRouteForecastReferences(t, cli.pool, routeID) })
-	first, second := revisionFlags(routeID, 1), revisionFlags(routeID, 2)
-	cli.route(0, append([]string{"edit", "--file", cli.file("conflict-ready.json", readyEditJSON())}, first...)...)
-	cli.route(0, append([]string{"validate", "--actor", "editora"}, first...)...)
-	cli.route(0, append([]string{"approve", "--actor", "editora"}, first...)...)
-	edited := strings.Replace(readyEditJSON(), "Ruta do Tambre", "Ruta do Tambre revisada", 1)
-	cli.route(0, append([]string{"edit", "--file", cli.file("conflict-revised.json", edited)}, first...)...)
-	cli.route(0, append([]string{"validate", "--actor", "editora"}, second...)...)
-	cli.route(0, append([]string{"approve", "--actor", "editora"}, second...)...)
+	first, second, third := revisionFlags(routeID, 1), revisionFlags(routeID, 2), revisionFlags(routeID, 3)
+	cli.route(0, append([]string{"edit", "--file", cli.file("replace-ready.json", readyEditJSON())}, first...)...)
+	cli.approveByAdmin(first)
 	cli.route(0, append([]string{"publish", "--actor", "editora"}, first...)...)
 
-	failed := cli.route(2, append([]string{"publish", "--actor", "editora"}, second...)...)
-	if !strings.Contains(failed, "already public") || !strings.Contains(failed, "remain staged privately") {
-		t.Fatalf("conflicting publication failure = %q", failed)
-	}
+	edited := strings.Replace(readyEditJSON(), "Ruta do Tambre", "Ruta do Tambre revisada", 1)
+	cli.route(0, append([]string{"edit", "--file", cli.file("replace-revised.json", edited)}, first...)...)
+	cli.approveByAdmin(second)
 	assertPublicRevisionNumber(t, cli.pool, routeID, 1)
-	if decisions := publicationDecisions(t, cli.pool, routeID); len(decisions) != 1 {
-		t.Fatalf("publication decisions after conflict = %+v", decisions)
+	replaced := cli.route(0, append([]string{"publish", "--actor", "editora"}, second...)...)
+	assertReplacedByAdmin(t, cli, routeID, replaced, 2, 1)
+	if repeated := cli.route(0, append([]string{"publish", "--actor", "outra-editora"}, second...)...); repeated != replaced {
+		t.Fatalf("repeat changed the replacement: first=%q repeat=%q", replaced, repeated)
 	}
+	if superseded := cli.route(2, append([]string{"publish", "--actor", "editora"}, first...)...); !strings.Contains(superseded, "error: route revision staging is closed") {
+		t.Fatalf("superseded revision publication = %q", superseded)
+	}
+
+	// Withdrawal is RC-15's command; its stored state is seeded here.
+	mustExec(t, cli.pool, `UPDATE routes SET withdrawn_at = now() WHERE id = $1`, routeID)
+	cli.route(0, append([]string{"edit", "--file", cli.file("restore.json", readyEditJSON())}, second...)...)
+	cli.approveByAdmin(third)
+	restored := cli.route(0, append([]string{"publish", "--actor", "editora"}, third...)...)
+	assertReplacedByAdmin(t, cli, routeID, restored, 3, 2)
+}
+
+func (cli *adminCLI) approveByAdmin(flags []string) {
+	cli.route(0, append([]string{"validate", "--actor", "editora"}, flags...)...)
+	cli.route(0, append([]string{"approve", "--actor", "editora"}, flags...)...)
+}
+
+// assertReplacedByAdmin checks a replacement's output and stored state: the
+// new revision is public and not withdrawn, the decision names the replaced
+// revision, and the replaced revision's references are retired.
+func assertReplacedByAdmin(t *testing.T, cli *adminCLI, routeID uuid.UUID, output string, number, old int) {
+	t.Helper()
+	if outputField(t, output, "revision_number") != strconv.Itoa(number) ||
+		outputField(t, output, "replaced_revision_number") != strconv.Itoa(old) ||
+		outputField(t, output, "replaced_target_retirement") != "retired" {
+		t.Fatalf("replacement output = %q", output)
+	}
+	assertPublicRevisionNumber(t, cli.pool, routeID, number)
+	var withdrawn bool
+	if err := cli.pool.QueryRow(context.Background(), `SELECT withdrawn_at IS NOT NULL FROM routes WHERE id = $1`, routeID).Scan(&withdrawn); err != nil || withdrawn {
+		t.Fatalf("route withdrawn = %v (%v)", withdrawn, err)
+	}
+	if replacedRevisionOf(t, cli.pool, routeID, number) != old || len(publicationDecisions(t, cli.pool, routeID)) != number {
+		t.Fatalf("decisions = %+v", publicationDecisions(t, cli.pool, routeID))
+	}
+	assertKeysInactive(t, cli.pool, routeID, old, 3)
+	assertKeysActive(t, cli, routeID, number)
+}
+
+func assertKeysActive(t *testing.T, cli *adminCLI, routeID uuid.UUID, number int) {
+	t.Helper()
 	for ordinal := range 3 {
-		refs := registryReferences(t, cli.pool, staging.SourceReference(routeID, 2, ordinal))
-		if len(refs) != 1 || !refs[0].active {
-			t.Fatalf("revision 2 target %d: registry refs %+v", ordinal, refs)
+		if refs := registryReferences(t, cli.pool, staging.SourceReference(routeID, number, ordinal)); len(refs) != 1 || !refs[0].active {
+			t.Fatalf("revision %d target %d: registry refs %+v", number, ordinal, refs)
 		}
 	}
 }

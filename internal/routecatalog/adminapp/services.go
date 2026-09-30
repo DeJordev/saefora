@@ -33,6 +33,7 @@ type stagingService interface {
 }
 
 type publicationService interface {
+	Observe(ctx context.Context, routeID uuid.UUID) (publication.RouteState, error)
 	Promote(ctx context.Context, input publication.PromoteInput) (publication.Result, error)
 }
 

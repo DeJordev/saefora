@@ -264,29 +264,62 @@ $ admin route approve --route-id $ROUTE --revision 2 --actor revisora
 A revisión 1 segue rexeitada cos seus motivos. A 2 pasa de novo todas as
 comprobacións antes de quedar aprobada e privada.
 
-### Primeira publicación
+### Publicación, substitución e restauración
 
 `admin route publish` rexistra os tres a cinco obxectivos de predición dunha
 revisión aprobada e, só cando todos están preparados, publícaa. A orde esixe
 `--route-id`, `--revision` e un `--actor` non baleiro. Non precisa a clave de
 MeteoSIX nin fai unha consulta en vivo ao provedor. Unha revisión só validada,
-rexeitada, cun permiso caducado ou cun rexistro pechado non se publica. Esta
-orde fai a primeira publicación dunha ruta; a substitución dunha revisión xa
-pública corresponde ao fluxo editorial posterior. Se a ruta xa ten outra
-revisión pública, a orde rexistra igualmente os obxectivos da revisión
-indicada antes de rexeitala con código 2: a revisión pública non cambia e eses
-obxectivos quedan preparados en privado, e a mensaxe de erro indícao.
+rexeitada, cun permiso caducado ou cun rexistro pechado non se publica.
+
+A mesma orde fai a primeira publicación dunha ruta, substitúe a súa revisión
+pública por outra revisión aprobada e restaura unha ruta retirada co mesmo
+identificador. Para corrixir unha ruta publicada edítase a súa revisión
+pública, o que crea un borrador novo, e ese borrador valídase e apróbase. A
+revisión pública anterior e os seus obxectivos seguen dispoñibles mentres se
+preparan os da nova; o cambio só ocorre ao publicala. Unha ruta retirada só
+volve cunha revisión nova aprobada: a revisión que estaba pública ao
+retirala non se pode publicar outra vez, e tampouco unha revisión xa
+substituída.
+
+A orde le o estado público da ruta antes de preparar os obxectivos. Se outra
+decisión o cambia mentres tanto, por exemplo outra publicación simultánea,
+remata con código 2 sen cambiar a revisión pública, e os obxectivos da
+revisión indicada quedan preparados en privado; a mensaxe de erro indícao.
+Pódese repetir a orde contra o novo estado.
 
 No éxito escribe `route_id`, `revision_number`, `state: published`,
 `decision_id` e unha liña `target_revision_id` por punto na orde editorial.
+Cando a publicación substitúe ou restaura unha revisión, engade
+`replaced_revision_number` e `replaced_target_retirement`, con valor `retired`
+ou `pending`. Despois do cambio, a orde retira as referencias de predición da
+revisión anterior, sen tocar as da nova aínda que compartan coordenadas. Se
+algunha retirada falla, a publicación mantense, a orde remata con código 0,
+indica `pending` e escribe un aviso en stderr; repetir a mesma orde retoma só
+as retiradas pendentes.
+
 Non mostra o GPX, as coordenadas nin as evidencias privadas. Repetir a orde
 para a mesma revisión pública confirma a decisión orixinal, mesmo se se indica
 outro actor, sen crear outra publicación. Un fallo ao rexistrar obxectivos ou
 ao gardar a publicación non imprime resultado de éxito: o rexistro parcial
 queda recuperable e a ruta conserva o seu estado público anterior. Nese caso,
-repítese a mesma orde. Unha transición non permitida ou conflito devolve
-código 2; os fallos operativos e os datos gardados corruptos devolven código
-1 cunha mensaxe segura.
+repítese a mesma orde; se a resposta da base de datos se perdeu, a repetición
+descobre a publicación xa confirmada. Unha transición non permitida ou
+conflito devolve código 2; os fallos operativos e os datos gardados corruptos
+devolven código 1 cunha mensaxe segura.
+
+```text
+$ admin route publish --route-id $ROUTE --revision 2 --actor editora
+route_id: <UUID>
+revision_number: 2
+state: published
+decision_id: <id>
+target_revision_id: <id>
+target_revision_id: <id>
+target_revision_id: <id>
+replaced_revision_number: 1
+replaced_target_retirement: retired
+```
 
 ### Exemplo: fronteira e duplicado
 
