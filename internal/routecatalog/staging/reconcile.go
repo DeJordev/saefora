@@ -57,22 +57,7 @@ func (uc *UseCase) Reconcile(ctx context.Context, limit int, skip ...RevisionKey
 		seen[key] = true
 	}
 	var report ReconcileReport
-	scans := []struct {
-		name string
-		list func(int) ([]RevisionKey, error)
-	}{
-		{"expired stagings", func(n int) ([]RevisionKey, error) { return uc.store.ListExpiredStagings(ctx, now, n) }},
-		{"pending retirements", func(n int) ([]RevisionKey, error) { return uc.store.ListPendingRetirements(ctx, n) }},
-	}
-	for _, scan := range scans {
-		remaining := limit - len(report.Outcomes)
-		if remaining == 0 {
-			break
-		}
-		keys, err := scan.list(remaining + len(skip))
-		if err != nil {
-			return report, Failure(ErrStorageFailure, fmt.Errorf("list %s: %w", scan.name, err))
-		}
+	reconcileNew := func(keys []RevisionKey) {
 		for _, key := range keys {
 			if seen[key] || len(report.Outcomes) == limit {
 				continue
@@ -81,6 +66,20 @@ func (uc *UseCase) Reconcile(ctx context.Context, limit int, skip ...RevisionKey
 			report.Outcomes = append(report.Outcomes, uc.reconcileRevision(ctx, key, now))
 		}
 	}
+	expired, err := uc.store.ListExpiredStagings(ctx, now, limit+len(skip))
+	if err != nil {
+		return report, Failure(ErrStorageFailure, fmt.Errorf("list expired stagings: %w", err))
+	}
+	reconcileNew(expired)
+	remaining := limit - len(report.Outcomes)
+	if remaining == 0 {
+		return report, nil
+	}
+	pending, err := uc.store.ListPendingRetirements(ctx, remaining+len(skip))
+	if err != nil {
+		return report, Failure(ErrStorageFailure, fmt.Errorf("list pending retirements: %w", err))
+	}
+	reconcileNew(pending)
 	return report, nil
 }
 
