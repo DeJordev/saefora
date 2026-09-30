@@ -113,17 +113,14 @@ func (uc *UseCase) retireReplaced(ctx context.Context, result Result) (Result, e
 	return result, err
 }
 
-// retire attempts once to retire a released revision's references. It returns
-// ErrRetirementPending unless every reference now has a saved outcome.
+// retire attempts once to retire a released revision's references and reports
+// whether every one now has a saved outcome. A failure is ErrRetirementPending.
 func (uc *UseCase) retire(ctx context.Context, routeID uuid.UUID, revisionNumber int) (bool, error) {
 	retired, err := uc.retirer.RetireReleased(ctx, staging.RevisionKey{RouteID: routeID, RevisionNumber: revisionNumber})
 	if err != nil {
 		return false, Failure(ErrRetirementPending, err)
 	}
-	if !retired {
-		return false, ErrRetirementPending
-	}
-	return true, nil
+	return retired, nil
 }
 
 func replaced(rev *PublicRevision) *Replaced {

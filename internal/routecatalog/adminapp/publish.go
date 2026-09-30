@@ -70,9 +70,13 @@ func printPublication(w io.Writer, result publication.Result) {
 	if result.Replaced == nil {
 		return
 	}
-	retirement := "pending"
-	if result.Replaced.Retired {
-		retirement = "retired"
+	fmt.Fprintf(w, "replaced_revision_number: %d\nreplaced_target_retirement: %s\n", result.Replaced.RevisionNumber, retirementLabel(result.Replaced.Retired))
+}
+
+// retirementLabel names the state of a revision's forecast target retirement.
+func retirementLabel(retired bool) string {
+	if retired {
+		return "retired"
 	}
-	fmt.Fprintf(w, "replaced_revision_number: %d\nreplaced_target_retirement: %s\n", result.Replaced.RevisionNumber, retirement)
+	return "pending"
 }

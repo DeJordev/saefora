@@ -176,9 +176,10 @@ func (s *publicationSession) Publish(ctx context.Context, revisionID, replacing 
 // transaction commits.
 func (s *publicationSession) Withdraw(ctx context.Context, revisionID int64, actor, reason string, at time.Time) (publication.Decision, error) {
 	routeID := pgtype.UUID{Bytes: s.routeID, Valid: true}
+	decidedAt := pgtype.Timestamptz{Time: at, Valid: true}
 	q := generated.New(s.tx)
 	rows, err := q.WithdrawPublicRevision(ctx, generated.WithdrawPublicRevisionParams{
-		WithdrawnAt: pgtype.Timestamptz{Time: at, Valid: true},
+		WithdrawnAt: decidedAt,
 		RouteID:     routeID,
 		RevisionID:  pgtype.Int8{Int64: revisionID, Valid: true},
 	})
@@ -193,7 +194,7 @@ func (s *publicationSession) Withdraw(ctx context.Context, revisionID int64, act
 		RouteRevisionID: revisionID,
 		Actor:           actor,
 		Reason:          reason,
-		DecidedAt:       pgtype.Timestamptz{Time: at, Valid: true},
+		DecidedAt:       decidedAt,
 	})
 	if err != nil {
 		return publication.Decision{}, fmt.Errorf("insert withdrawal decision: %w", err)

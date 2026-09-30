@@ -67,10 +67,6 @@ func checkWithdrawReason(reason string) error {
 
 // printWithdrawal writes a committed withdrawal without private data.
 func printWithdrawal(w io.Writer, result publication.WithdrawResult) {
-	retirement := "pending"
-	if result.Retired {
-		retirement = "retired"
-	}
 	fmt.Fprintf(w, "route_id: %s\nrevision_number: %d\nstate: withdrawn\ndecision_id: %d\ntarget_retirement: %s\n",
-		result.RouteID, result.RevisionNumber, result.Decision.ID, retirement)
+		result.RouteID, result.RevisionNumber, result.Decision.ID, retirementLabel(result.Retired))
 }
