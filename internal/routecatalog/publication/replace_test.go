@@ -77,11 +77,15 @@ func TestPromoteKeepsACommittedReplacementWhenRetirementFails(t *testing.T) {
 	}
 	assertAttempts(t, store, retirer, 1, 2)
 
+	// The real retirer persists completion; reflect that state in the store
+	// because this stub only returns the retirement result.
+	store.candidate.Replaced.Retirement = staging.RetirementRetired
+
 	// Once retired, a further repeat makes no retirement attempt.
 	if _, err := publication.NewUseCase(store, retirer, fixedClock(promoteTime)).Promote(context.Background(), in); err != nil {
 		t.Fatalf("third Promote: %v", err)
 	}
-	assertAttempts(t, store, retirer, 1, 3)
+	assertAttempts(t, store, retirer, 1, 2)
 }
 
 func assertSafeRetirementPending(t *testing.T, err error) {
