@@ -16,6 +16,8 @@ import (
 	"github.com/DeJordev/saefora/internal/platform/config"
 	"github.com/DeJordev/saefora/internal/platform/database"
 	"github.com/DeJordev/saefora/internal/platform/httpserver"
+	routepostgres "github.com/DeJordev/saefora/internal/routecatalog/postgres"
+	"github.com/DeJordev/saefora/internal/routecatalog/publicroute"
 )
 
 const (
@@ -25,9 +27,36 @@ const (
 	shutdownTimeout         = 10 * time.Second
 )
 
-type readinessChecker interface {
+// dependencies are the API's database-backed collaborators. Close releases
+// the one PostgreSQL pool they share, after the server has stopped.
+type dependencies interface {
 	health.DependencyChecker
+	Routes() *publicroute.UseCase
 	Close()
+}
+
+// postgresDependencies shares one pool between readiness and public routes;
+// the embedded Checker owns the pool and closes it.
+type postgresDependencies struct {
+	*database.Checker
+	routes *publicroute.UseCase
+}
+
+func (d postgresDependencies) Routes() *publicroute.UseCase {
+	return d.routes
+}
+
+// openPostgres creates the shared pool without connecting, so the API starts
+// and reports unreadiness while PostgreSQL is unavailable.
+func openPostgres(ctx context.Context, databaseURL string, expectedVersion int64) (dependencies, error) {
+	pool, err := database.NewPool(ctx, databaseURL)
+	if err != nil {
+		return nil, err
+	}
+	return postgresDependencies{
+		Checker: database.NewForPool(pool, expectedVersion),
+		routes:  publicroute.NewUseCase(routepostgres.NewStore(pool), time.Now),
+	}, nil
 }
 
 type server interface {
@@ -38,8 +67,8 @@ type server interface {
 type runtime struct {
 	loadConfig      func() (config.Config, error)
 	expectedVersion func() (int64, error)
-	newChecker      func(context.Context, string, int64) (readinessChecker, error)
-	newServer       func(string, readinessChecker) (server, error)
+	newDependencies func(context.Context, string, int64) (dependencies, error)
+	newServer       func(string, dependencies) (server, error)
 	signalContext   func() (context.Context, context.CancelFunc)
 	logger          *slog.Logger
 }
@@ -50,11 +79,9 @@ func Run() int {
 	return run(runtime{
 		loadConfig:      config.Load,
 		expectedVersion: migrations.ExpectedVersion,
-		newChecker: func(ctx context.Context, databaseURL string, expectedVersion int64) (readinessChecker, error) {
-			return database.New(ctx, databaseURL, expectedVersion)
-		},
-		newServer: func(addr string, checker readinessChecker) (server, error) {
-			return httpserver.New(addr, health.NewHandler(checker), logger)
+		newDependencies: openPostgres,
+		newServer: func(addr string, deps dependencies) (server, error) {
+			return httpserver.New(addr, NewHandler(deps, deps.Routes()), logger)
 		},
 		signalContext: func() (context.Context, context.CancelFunc) {
 			return signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -81,14 +108,14 @@ func run(runtime runtime) int {
 		return startupExitStatus
 	}
 
-	checker, err := runtime.newChecker(context.Background(), configuration.DatabaseURL, expectedVersion)
+	deps, err := runtime.newDependencies(context.Background(), configuration.DatabaseURL, expectedVersion)
 	if err != nil {
-		logger.Error("create API database checker", "error", err)
+		logger.Error("create API database dependencies", "error", err)
 		return startupExitStatus
 	}
-	defer checker.Close()
+	defer deps.Close()
 
-	server, err := runtime.newServer(configuration.HTTPAddr, checker)
+	server, err := runtime.newServer(configuration.HTTPAddr, deps)
 	if err != nil {
 		logger.Error("assemble API server", "error", err)
 		return startupExitStatus

@@ -2,9 +2,10 @@
 // the published contract documents, and that a response the contract does not
 // document fails validation.
 //
-// These tests need no database. The dependency checker is a stub because what
-// is under test is the shape of each response, not what makes readiness choose
-// one. They carry no build tag for the same reason.
+// These tests need no database. The dependency checker and the route reader
+// are stubs because what is under test is the shape of each response, not
+// what makes readiness or route eligibility choose one. They carry no build
+// tag for the same reason.
 package contract_test
 
 import (
@@ -17,18 +18,22 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	api "github.com/DeJordev/saefora/internal/generated"
 	"github.com/DeJordev/saefora/internal/generated/spec"
 	"github.com/DeJordev/saefora/internal/health"
+	"github.com/DeJordev/saefora/internal/platform/app"
 	"github.com/DeJordev/saefora/internal/platform/httpserver"
+	"github.com/DeJordev/saefora/internal/routecatalog/publicroute"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/getkin/kin-openapi/routers"
 	"github.com/getkin/kin-openapi/routers/legacy"
 )
 
-// The health handler must satisfy the interface generated from the contract.
-var _ api.StrictServerInterface = health.Handler{}
+// The composed API handler must satisfy the interface generated from the
+// contract.
+var _ = api.StrictServerInterface(app.NewHandler(readyChecker{}, nil))
 
 // Every response the handlers can produce is served through the real mounted
 // handler and validated against the operation it answers, headers included.
@@ -56,6 +61,30 @@ func TestServedResponsesSatisfyTheContract(t *testing.T) {
 			path:           "/api/v1/health/ready",
 			checker:        unavailableChecker{},
 			expectedStatus: http.StatusServiceUnavailable,
+		},
+		{
+			name:           "published route",
+			path:           "/api/v1/routes/" + publishedRouteID.String(),
+			checker:        readyChecker{},
+			expectedStatus: http.StatusOK,
+		},
+		{
+			name:           "route without a public revision",
+			path:           "/api/v1/routes/" + unpublishedRouteID.String(),
+			checker:        readyChecker{},
+			expectedStatus: http.StatusNotFound,
+		},
+		{
+			name:           "malformed route id",
+			path:           "/api/v1/routes/not-a-uuid",
+			checker:        readyChecker{},
+			expectedStatus: http.StatusBadRequest,
+		},
+		{
+			name:           "route storage failure",
+			path:           "/api/v1/routes/" + brokenRouteID.String(),
+			checker:        readyChecker{},
+			expectedStatus: http.StatusInternalServerError,
 		},
 	}
 
@@ -117,6 +146,20 @@ func TestUndocumentedResponsesFailValidation(t *testing.T) {
 			body:           `{"status":"live"}`,
 			expectedReason: "response body doesn't match schema",
 		},
+		{
+			name:           "route detail carrying a private field",
+			path:           "/api/v1/routes/" + publishedRouteID.String(),
+			status:         http.StatusOK,
+			body:           routeDetailWith(`"rightsDescription":"CC-BY-SA 4.0"`),
+			expectedReason: "response body doesn't match schema",
+		},
+		{
+			name:           "route error code outside the enum",
+			path:           "/api/v1/routes/" + publishedRouteID.String(),
+			status:         http.StatusNotFound,
+			body:           `{"code":"withdrawn"}`,
+			expectedReason: "response body doesn't match schema",
+		},
 	}
 
 	for _, testCase := range cases {
@@ -142,7 +185,8 @@ func TestUndocumentedResponsesFailValidation(t *testing.T) {
 func serve(t *testing.T, checker health.DependencyChecker, request *http.Request) *httptest.ResponseRecorder {
 	t.Helper()
 
-	server, err := httpserver.New("", health.NewHandler(checker), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	routes := publicroute.NewUseCase(routeTable{}, time.Now)
+	server, err := httpserver.New("", app.NewHandler(checker, routes), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatalf("create server: %v", err)
 	}

@@ -10,10 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DeJordev/saefora/internal/health"
 	"github.com/DeJordev/saefora/internal/platform/config"
-	"github.com/DeJordev/saefora/internal/platform/database"
 	"github.com/DeJordev/saefora/internal/platform/httpserver"
+	"github.com/DeJordev/saefora/internal/routecatalog/publicroute"
 )
 
 func TestRunReturnsConfigurationExitStatus(t *testing.T) {
@@ -35,10 +34,10 @@ func TestRunReturnsStartupExitStatusAndClosesDatabase(t *testing.T) {
 		expectedVersion: func() (int64, error) {
 			return 1, nil
 		},
-		newChecker: func(context.Context, string, int64) (readinessChecker, error) {
+		newDependencies: func(context.Context, string, int64) (dependencies, error) {
 			return checker, nil
 		},
-		newServer: func(string, readinessChecker) (server, error) {
+		newServer: func(string, dependencies) (server, error) {
 			return fakeServer{listenAndServe: func() error {
 				return errors.New("listen failed")
 			}}, nil
@@ -73,7 +72,7 @@ func TestRunReturnsStartupExitStatusWhenCreatingCheckerFails(t *testing.T) {
 		expectedVersion: func() (int64, error) {
 			return 1, nil
 		},
-		newChecker: func(context.Context, string, int64) (readinessChecker, error) {
+		newDependencies: func(context.Context, string, int64) (dependencies, error) {
 			return nil, errors.New("database configuration is invalid")
 		},
 	})
@@ -94,10 +93,10 @@ func TestRunShutsDownForSignalAndClosesDatabase(t *testing.T) {
 		expectedVersion: func() (int64, error) {
 			return 1, nil
 		},
-		newChecker: func(context.Context, string, int64) (readinessChecker, error) {
+		newDependencies: func(context.Context, string, int64) (dependencies, error) {
 			return checker, nil
 		},
-		newServer: func(string, readinessChecker) (server, error) {
+		newServer: func(string, dependencies) (server, error) {
 			return fakeServer{
 				listenAndServe: func() error {
 					<-stopped
@@ -137,10 +136,10 @@ func TestRunReturnsStartupExitStatusWhenShutdownFailsAndClosesDatabase(t *testin
 		expectedVersion: func() (int64, error) {
 			return 1, nil
 		},
-		newChecker: func(context.Context, string, int64) (readinessChecker, error) {
+		newDependencies: func(context.Context, string, int64) (dependencies, error) {
 			return checker, nil
 		},
-		newServer: func(string, readinessChecker) (server, error) {
+		newServer: func(string, dependencies) (server, error) {
 			return fakeServer{
 				listenAndServe: func() error {
 					<-stopped
@@ -188,12 +187,10 @@ func TestRunServesLivenessWhenPostgreSQLIsUnavailable(t *testing.T) {
 			expectedVersion: func() (int64, error) {
 				return 1, nil
 			},
-			newChecker: func(ctx context.Context, databaseURL string, expectedVersion int64) (readinessChecker, error) {
-				return database.New(ctx, databaseURL, expectedVersion)
-			},
-			newServer: func(addr string, checker readinessChecker) (server, error) {
+			newDependencies: openPostgres,
+			newServer: func(addr string, deps dependencies) (server, error) {
 				logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-				return httpserver.New(addr, health.NewHandler(checker), logger)
+				return httpserver.New(addr, NewHandler(deps, deps.Routes()), logger)
 			},
 			signalContext: func() (context.Context, context.CancelFunc) {
 				return signals, func() {}
@@ -271,6 +268,10 @@ func (c *fakeChecker) Ready(context.Context) error {
 	return errors.New("database unavailable")
 }
 
+func (c *fakeChecker) Routes() *publicroute.UseCase {
+	return nil
+}
+
 func (c *fakeChecker) Close() {
 	c.closed = true
 }
@@ -298,10 +299,10 @@ func TestRunReturnsStartupExitStatusWhenServerAssemblyFails(t *testing.T) {
 		expectedVersion: func() (int64, error) {
 			return 1, nil
 		},
-		newChecker: func(context.Context, string, int64) (readinessChecker, error) {
+		newDependencies: func(context.Context, string, int64) (dependencies, error) {
 			return checker, nil
 		},
-		newServer: func(string, readinessChecker) (server, error) {
+		newServer: func(string, dependencies) (server, error) {
 			return nil, errors.New("load the embedded API specification")
 		},
 		signalContext: neverSignalContext,

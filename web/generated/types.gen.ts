@@ -20,6 +20,74 @@ export type ErrorHealth = {
     status: 'error';
 };
 
+export type ApiError = {
+    code: 'invalid_request' | 'not_found';
+};
+
+export type RouteDetail = {
+    id: string;
+    name: LocalizedText;
+    shortDescription: LocalizedText;
+    distanceMeters: number;
+    /**
+     * GPX-calculated ascent when present, otherwise the documented editorial ascent.
+     */
+    ascentMeters: number;
+    /**
+     * Unrounded intended duration; consumers take the ceiling in hours.
+     */
+    intendedDurationMinutes: number;
+    rights: RouteRights;
+    /**
+     * Europe/Madrid calendar day of the latest access review.
+     */
+    accessReviewedOn: string;
+    evaluationPoints: Array<EvaluationPoint>;
+    track: LineString;
+};
+
+/**
+ * Galician text with an optional editorially reviewed Spanish version.
+ */
+export type LocalizedText = {
+    gl: string;
+    es?: string;
+};
+
+export type RouteRights = {
+    author: string;
+    source: string;
+    rightsBasis: 'license' | 'express_permission';
+    publicAttribution: string;
+};
+
+/**
+ * A vertex of the track whose forecast conditions are evaluated.
+ */
+export type EvaluationPoint = {
+    /**
+     * 1-based editorial order.
+     */
+    order: number;
+    latitude: number;
+    longitude: number;
+    /**
+     * Editorial altitude when present, otherwise the GPX elevation.
+     */
+    altitudeMeters?: number;
+};
+
+/**
+ * GeoJSON LineString geometry with WGS 84 [longitude, latitude] positions.
+ */
+export type LineString = {
+    type: 'LineString';
+    coordinates: Array<[
+        number,
+        number
+    ]>;
+};
+
 export type GetLivenessData = {
     body?: never;
     path?: never;
@@ -73,3 +141,41 @@ export type GetReadinessResponses = {
 };
 
 export type GetReadinessResponse = GetReadinessResponses[keyof GetReadinessResponses];
+
+export type GetRouteData = {
+    body?: never;
+    path: {
+        /**
+         * Stable route identifier.
+         */
+        routeId: string;
+    };
+    query?: never;
+    url: '/api/v1/routes/{routeId}';
+};
+
+export type GetRouteErrors = {
+    /**
+     * The request does not satisfy the contract.
+     */
+    400: ApiError;
+    /**
+     * The requested resource is not publicly available.
+     */
+    404: ApiError;
+    /**
+     * An internal contract or handler failure occurred.
+     */
+    500: ErrorHealth;
+};
+
+export type GetRouteError = GetRouteErrors[keyof GetRouteErrors];
+
+export type GetRouteResponses = {
+    /**
+     * The route's public detail.
+     */
+    200: RouteDetail;
+};
+
+export type GetRouteResponse = GetRouteResponses[keyof GetRouteResponses];

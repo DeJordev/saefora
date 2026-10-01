@@ -1,0 +1,82 @@
+// Package publicapi serves route-catalog's public HTTP operations by mapping
+// the publicroute use case onto the generated API contract.
+//
+// It owns only the translation between domain results and generated types:
+// eligibility and the public presentation rules stay in publicroute, and the
+// transport's generic 500 answers every failure other than a missing route.
+package publicapi
+
+import (
+	"context"
+	"errors"
+
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
+	api "github.com/DeJordev/saefora/internal/generated"
+	"github.com/DeJordev/saefora/internal/routecatalog/publicroute"
+)
+
+const cacheControlNoStore = "no-store"
+
+// Handler implements the generated strict route operations.
+type Handler struct {
+	routes *publicroute.UseCase
+}
+
+// NewHandler returns a Handler that reads public routes through routes.
+func NewHandler(routes *publicroute.UseCase) Handler {
+	return Handler{routes: routes}
+}
+
+// GetRoute answers the public detail of an eligible route, the documented 404
+// for any route without one, or an error for the transport's generic 500.
+func (h Handler) GetRoute(ctx context.Context, request api.GetRouteRequestObject) (api.GetRouteResponseObject, error) {
+	route, err := h.routes.Get(ctx, request.RouteId)
+	if errors.Is(err, publicroute.ErrNotFound) {
+		return api.GetRoute404JSONResponse{NotFoundJSONResponse: api.NotFoundJSONResponse{
+			Body:    api.ApiError{Code: api.ApiErrorCodeNotFound},
+			Headers: api.NotFoundResponseHeaders{CacheControl: cacheControlNoStore},
+		}}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return api.GetRoute200JSONResponse{
+		Body:    routeDetail(route),
+		Headers: api.GetRoute200ResponseHeaders{CacheControl: cacheControlNoStore},
+	}, nil
+}
+
+func routeDetail(route publicroute.Route) api.RouteDetail {
+	points := make([]api.EvaluationPoint, len(route.Points))
+	for i, p := range route.Points {
+		points[i] = api.EvaluationPoint{
+			Order:          p.Order,
+			Latitude:       p.Coordinate.Latitude,
+			Longitude:      p.Coordinate.Longitude,
+			AltitudeMeters: p.AltitudeMeters,
+		}
+	}
+	// GeoJSON positions are [longitude, latitude].
+	positions := make([][]float64, len(route.Track))
+	for i, c := range route.Track {
+		positions[i] = []float64{c.Longitude, c.Latitude}
+	}
+	return api.RouteDetail{
+		Id:                      route.ID,
+		Name:                    api.LocalizedText{Gl: route.Name.GL, Es: route.Name.ES},
+		ShortDescription:        api.LocalizedText{Gl: route.ShortDescription.GL, Es: route.ShortDescription.ES},
+		DistanceMeters:          route.DistanceMeters,
+		AscentMeters:            route.AscentMeters,
+		IntendedDurationMinutes: route.IntendedDurationMinutes,
+		Rights: api.RouteRights{
+			Author:            route.Rights.Author,
+			Source:            route.Rights.Source,
+			RightsBasis:       api.RouteRightsRightsBasis(route.Rights.Basis),
+			PublicAttribution: route.Rights.PublicAttribution,
+		},
+		AccessReviewedOn: openapi_types.Date{Time: route.AccessReviewedOn},
+		EvaluationPoints: points,
+		Track:            api.LineString{Type: api.LineStringTypeLineString, Coordinates: positions},
+	}
+}

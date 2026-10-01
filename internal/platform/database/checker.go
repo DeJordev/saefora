@@ -33,8 +33,19 @@ type Checker struct {
 	expectedVersion int64
 }
 
-// New creates a Checker without connecting to PostgreSQL.
+// New creates a Checker without connecting to PostgreSQL. The Checker owns
+// its pool and Close releases it.
 func New(ctx context.Context, databaseURL string, expectedVersion int64) (*Checker, error) {
+	pool, err := NewPool(ctx, databaseURL)
+	if err != nil {
+		return nil, err
+	}
+	return NewForPool(pool, expectedVersion), nil
+}
+
+// NewPool creates a PostgreSQL pool without connecting, so the API can start
+// and report unreadiness while PostgreSQL is unavailable.
+func NewPool(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
 	config, err := pgxpool.ParseConfig(databaseURL)
 	if err != nil {
 		return nil, fmt.Errorf("parse PostgreSQL pool configuration: %w", err)
@@ -46,10 +57,15 @@ func New(ctx context.Context, databaseURL string, expectedVersion int64) (*Check
 	if err != nil {
 		return nil, fmt.Errorf("create PostgreSQL pool: %w", err)
 	}
+	return pool, nil
+}
 
+// NewForPool creates a Checker over pool and takes ownership of it: Close
+// releases the pool, so every other user of the pool must stop first.
+func NewForPool(pool *pgxpool.Pool, expectedVersion int64) *Checker {
 	checker := newChecker(pool, expectedVersion)
 	checker.close = pool.Close
-	return checker, nil
+	return checker
 }
 
 func newChecker(pool queryer, expectedVersion int64) *Checker {

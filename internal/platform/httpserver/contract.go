@@ -26,11 +26,10 @@ import (
 // contract tests, which prove the handlers only produce documented responses;
 // repeating the check on every served request would buy nothing.
 //
-// A validation failure answers with the contract's generic 500 rather than a
-// 400. These operations document no 400, so answering one would itself emit an
-// undocumented response — the defect this validator exists to prevent. The
-// first contract with real request parameters must document a 400 and repoint
-// this mapping at it.
+// A validation failure answers with the operation's documented 400. An
+// operation that documents no 400, such as health, answers with the generic
+// 500 instead, because a 400 would itself be an undocumented response — the
+// defect this validator exists to prevent.
 type contractValidator struct {
 	router   routers.Router
 	logger   *slog.Logger
@@ -69,7 +68,7 @@ func (v *contractValidator) middleware(next http.Handler) http.Handler {
 				next.ServeHTTP(w, r)
 				return
 			}
-			v.reject(w)
+			v.reject(w, nil)
 			return
 		}
 
@@ -78,7 +77,7 @@ func (v *contractValidator) middleware(next http.Handler) http.Handler {
 			PathParams: pathParams,
 			Route:      route,
 		}); err != nil {
-			v.reject(w)
+			v.reject(w, route)
 			return
 		}
 
@@ -102,9 +101,27 @@ func isUndocumentedRequest(err error) bool {
 		routeError.Error() == routers.ErrMethodNotAllowed.Error()
 }
 
-// reject answers with the generic error and records the refusal exactly once.
+// rejectUnboundParameters answers a request whose parameters the generated
+// router cannot bind, such as a malformed route id. Binding happens before
+// middleware runs, so this refusal never reaches middleware; it answers
+// exactly as a failed validation of the same operation would.
+func (v *contractValidator) rejectUnboundParameters(w http.ResponseWriter, r *http.Request, _ error) {
+	route, _, err := v.router.FindRoute(r)
+	if err != nil {
+		route = nil
+	}
+	v.reject(w, route)
+}
+
+// reject answers with route's documented 400, or the generic error when the
+// route is unknown or documents none, and records the refusal exactly once.
 // Neither the response nor the log carries why validation failed.
-func (v *contractValidator) reject(w http.ResponseWriter) {
+func (v *contractValidator) reject(w http.ResponseWriter, route *routers.Route) {
+	if route != nil && route.Operation.Responses.Status(http.StatusBadRequest) != nil {
+		v.logger.Warn("contract request validation failed")
+		writeInvalidRequest(w)
+		return
+	}
 	v.logger.Error("contract request validation failed")
 	writeGenericError(w)
 }

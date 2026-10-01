@@ -49,6 +49,39 @@ paths:
                 $ref: "#/components/schemas/UnavailableHealth"
         "500":
           $ref: "#/components/responses/InternalError"
+  /api/v1/routes/{routeId}:
+    get:
+      operationId: getRoute
+      summary: Read the public detail of a published route
+      description: >-
+        Returns the route's current public revision while it is eligible at
+        the request instant. An absent, never-published, withdrawn or
+        permission-expired route answers the same 404.
+      tags: [routes]
+      parameters:
+        - name: routeId
+          in: path
+          required: true
+          description: Stable route identifier.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The route's public detail.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RouteDetail"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
 components:
   headers:
     NoStoreCacheControl:
@@ -58,6 +91,24 @@ components:
         type: string
         enum: [no-store]
   responses:
+    InvalidRequest:
+      description: The request does not satisfy the contract.
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/NoStoreCacheControl"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+    NotFound:
+      description: The requested resource is not publicly available.
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/NoStoreCacheControl"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
     InternalError:
       description: An internal contract or handler failure occurred.
       headers:
@@ -100,3 +151,133 @@ components:
         status:
           type: string
           enum: [error]
+    ApiError:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code:
+          type: string
+          enum: [invalid_request, not_found]
+    RouteDetail:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - shortDescription
+        - distanceMeters
+        - ascentMeters
+        - intendedDurationMinutes
+        - rights
+        - accessReviewedOn
+        - evaluationPoints
+        - track
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          $ref: "#/components/schemas/LocalizedText"
+        shortDescription:
+          $ref: "#/components/schemas/LocalizedText"
+        distanceMeters:
+          type: number
+          format: double
+          minimum: 0
+        ascentMeters:
+          description: GPX-calculated ascent when present, otherwise the documented editorial ascent.
+          type: number
+          format: double
+          minimum: 0
+        intendedDurationMinutes:
+          description: Unrounded intended duration; consumers take the ceiling in hours.
+          type: integer
+          minimum: 1
+        rights:
+          $ref: "#/components/schemas/RouteRights"
+        accessReviewedOn:
+          description: Europe/Madrid calendar day of the latest access review.
+          type: string
+          format: date
+        evaluationPoints:
+          type: array
+          minItems: 3
+          maxItems: 5
+          items:
+            $ref: "#/components/schemas/EvaluationPoint"
+        track:
+          $ref: "#/components/schemas/LineString"
+    LocalizedText:
+      description: Galician text with an optional editorially reviewed Spanish version.
+      type: object
+      additionalProperties: false
+      required: [gl]
+      properties:
+        gl:
+          type: string
+          minLength: 1
+        es:
+          type: string
+          minLength: 1
+    RouteRights:
+      type: object
+      additionalProperties: false
+      required: [author, source, rightsBasis, publicAttribution]
+      properties:
+        author:
+          type: string
+          minLength: 1
+        source:
+          type: string
+          minLength: 1
+        rightsBasis:
+          type: string
+          enum: [license, express_permission]
+        publicAttribution:
+          type: string
+          minLength: 1
+    EvaluationPoint:
+      description: A vertex of the track whose forecast conditions are evaluated.
+      type: object
+      additionalProperties: false
+      required: [order, latitude, longitude]
+      properties:
+        order:
+          description: 1-based editorial order.
+          type: integer
+          minimum: 1
+          maximum: 5
+        latitude:
+          type: number
+          format: double
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          format: double
+          minimum: -180
+          maximum: 180
+        altitudeMeters:
+          description: Editorial altitude when present, otherwise the GPX elevation.
+          type: number
+          format: double
+    LineString:
+      description: GeoJSON LineString geometry with WGS 84 [longitude, latitude] positions.
+      type: object
+      additionalProperties: false
+      required: [type, coordinates]
+      properties:
+        type:
+          type: string
+          enum: [LineString]
+        coordinates:
+          type: array
+          minItems: 2
+          items:
+            type: array
+            minItems: 2
+            maxItems: 2
+            items:
+              type: number
+              format: double

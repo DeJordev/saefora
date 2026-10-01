@@ -12,11 +12,14 @@ import (
 	"slices"
 	"sort"
 	"testing"
+	"time"
 
 	"github.com/DeJordev/saefora/db/migrations"
-	"github.com/DeJordev/saefora/internal/health"
+	"github.com/DeJordev/saefora/internal/platform/app"
 	"github.com/DeJordev/saefora/internal/platform/database"
 	"github.com/DeJordev/saefora/internal/platform/httpserver"
+	"github.com/DeJordev/saefora/internal/routecatalog/postgres"
+	"github.com/DeJordev/saefora/internal/routecatalog/publicroute"
 )
 
 const (
@@ -51,13 +54,15 @@ func expectedVersion(t *testing.T) int64 {
 func newHealthHandler(t *testing.T, databaseURL string, version int64) http.Handler {
 	t.Helper()
 
-	checker, err := database.New(context.Background(), databaseURL, version)
+	pool, err := database.NewPool(context.Background(), databaseURL)
 	if err != nil {
-		t.Fatalf("create readiness checker: %v", err)
+		t.Fatalf("create API database pool: %v", err)
 	}
+	checker := database.NewForPool(pool, version)
 	t.Cleanup(checker.Close)
+	routes := publicroute.NewUseCase(postgres.NewStore(pool), time.Now)
 
-	server, err := httpserver.New("", health.NewHandler(checker), silentLogger())
+	server, err := httpserver.New("", app.NewHandler(checker, routes), silentLogger())
 	if err != nil {
 		t.Fatalf("create server: %v", err)
 	}

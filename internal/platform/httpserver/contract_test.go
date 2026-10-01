@@ -158,9 +158,9 @@ func newTestContractValidator(t *testing.T, logger *slog.Logger) *contractValida
 }
 
 // failingContractValidator builds a real validator over the embedded contract
-// and then substitutes its request check. Both health operations take no
-// parameters, body or authentication, so no real request can fail validation
-// today; substitution is the only way to exercise the failure path.
+// and then substitutes its request check. The generated router rejects a
+// malformed route id before validation runs, so no real request reaches the
+// validator invalid today; substitution is the only way to exercise it.
 func failingContractValidator(t *testing.T, logger *slog.Logger) *contractValidator {
 	t.Helper()
 
@@ -263,6 +263,15 @@ func (healthyHandler) GetReadiness(context.Context, api.GetReadinessRequestObjec
 	}, nil
 }
 
+// GetRoute answers the documented 404, so a request that reaches it is
+// distinguishable from one the transport refused.
+func (healthyHandler) GetRoute(context.Context, api.GetRouteRequestObject) (api.GetRouteResponseObject, error) {
+	return api.GetRoute404JSONResponse{NotFoundJSONResponse: api.NotFoundJSONResponse{
+		Body:    api.ApiError{Code: api.ApiErrorCodeNotFound},
+		Headers: api.NotFoundResponseHeaders{CacheControl: cacheControlNoStore},
+	}}, nil
+}
+
 func silentLogger() *slog.Logger {
 	return slog.New(slog.NewTextHandler(io.Discard, nil))
 }
@@ -272,11 +281,14 @@ func silentLogger() *slog.Logger {
 // refuses everything stops every operation from answering.
 func TestNewMountsValidationInFrontOfEveryOperation(t *testing.T) {
 	cases := []struct {
-		name string
-		path string
+		name       string
+		path       string
+		wantStatus int
+		wantBody   string
 	}{
-		{name: "liveness", path: "/api/v1/health/live"},
-		{name: "readiness", path: "/api/v1/health/ready"},
+		{name: "liveness", path: "/api/v1/health/live", wantStatus: http.StatusInternalServerError, wantBody: "{\"status\":\"error\"}\n"},
+		{name: "readiness", path: "/api/v1/health/ready", wantStatus: http.StatusInternalServerError, wantBody: "{\"status\":\"error\"}\n"},
+		{name: "route", path: "/api/v1/routes/" + validRouteID, wantStatus: http.StatusBadRequest, wantBody: "{\"code\":\"invalid_request\"}\n"},
 	}
 
 	for _, testCase := range cases {
@@ -287,12 +299,71 @@ func TestNewMountsValidationInFrontOfEveryOperation(t *testing.T) {
 			response := httptest.NewRecorder()
 			handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, testCase.path, nil))
 
-			if response.Code != http.StatusInternalServerError {
-				t.Fatalf("expected status %d, got %d", http.StatusInternalServerError, response.Code)
+			if response.Code != testCase.wantStatus {
+				t.Fatalf("expected status %d, got %d", testCase.wantStatus, response.Code)
 			}
-			if got := response.Body.String(); got != "{\"status\":\"error\"}\n" {
-				t.Fatalf("expected the generic error, got %q", got)
+			if got := response.Body.String(); got != testCase.wantBody {
+				t.Fatalf("expected body %q, got %q", testCase.wantBody, got)
 			}
 		})
+	}
+}
+
+const validRouteID = "6f1d2c1e-8a8c-4c47-9f61-5d1c8c2a6b10"
+
+// An operation that documents a 400 answers a refused request with it; the
+// health operations document none and keep the generic 500.
+func TestContractValidationAnswersAnOperationThatDocumentsA400WithIt(t *testing.T) {
+	validator := failingContractValidator(t, silentLogger())
+
+	served := httptest.NewRecorder()
+	validator.middleware(refusedHandler(t)).ServeHTTP(
+		served,
+		httptest.NewRequest(http.MethodGet, "/api/v1/routes/"+validRouteID, nil),
+	)
+
+	assertInvalidRequest(t, served)
+}
+
+func TestNewAnswersAMalformedRouteIDWithTheDocumentedInvalidRequest(t *testing.T) {
+	for _, routeID := range []string{"not-a-uuid", "6f1d2c1e-8a8c-4c47-9f61", "%20"} {
+		t.Run(routeID, func(t *testing.T) {
+			var logs bytes.Buffer
+			server := mustNewServer(t, "", healthyHandler{}, slog.New(slog.NewJSONHandler(&logs, nil)))
+
+			served := httptest.NewRecorder()
+			server.Handler.ServeHTTP(served, httptest.NewRequest(http.MethodGet, "/api/v1/routes/"+routeID, nil))
+
+			assertInvalidRequest(t, served)
+			if strings.Count(logs.String(), "\n") != 1 || !strings.Contains(logs.String(), `"level":"WARN"`) {
+				t.Fatalf("expected one WARN record, got %s", logs.String())
+			}
+			if strings.Contains(logs.String(), "routeId") {
+				t.Fatalf("log must not describe the rejected parameter: %s", logs.String())
+			}
+		})
+	}
+}
+
+// assertInvalidRequest compares a response with the generated rendering of
+// getRoute's documented 400.
+func assertInvalidRequest(t *testing.T, served *httptest.ResponseRecorder) {
+	t.Helper()
+	expected := httptest.NewRecorder()
+	contract := api.GetRoute400JSONResponse{InvalidRequestJSONResponse: api.InvalidRequestJSONResponse{
+		Body:    api.ApiError{Code: api.ApiErrorCodeInvalidRequest},
+		Headers: api.InvalidRequestResponseHeaders{CacheControl: cacheControlNoStore},
+	}}
+	if err := contract.VisitGetRouteResponse(expected); err != nil {
+		t.Fatalf("render generated contract response: %v", err)
+	}
+	if served.Code != expected.Code {
+		t.Errorf("expected status %d, got %d", expected.Code, served.Code)
+	}
+	if got, want := served.Header(), expected.Header(); !maps.EqualFunc(got, want, slices.Equal) {
+		t.Errorf("expected headers %v, got %v", want, got)
+	}
+	if got, want := served.Body.String(), expected.Body.String(); got != want {
+		t.Errorf("expected body %q, got %q", want, got)
 	}
 }

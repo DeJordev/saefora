@@ -11,7 +11,28 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+
+	"github.com/oapi-codegen/runtime"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// Defines values for ApiErrorCode.
+const (
+	ApiErrorCodeInvalidRequest ApiErrorCode = "invalid_request"
+	ApiErrorCodeNotFound       ApiErrorCode = "not_found"
+)
+
+// Valid indicates whether the value is a known member of the ApiErrorCode enum.
+func (e ApiErrorCode) Valid() bool {
+	switch e {
+	case ApiErrorCodeInvalidRequest:
+		return true
+	case ApiErrorCodeNotFound:
+		return true
+	default:
+		return false
+	}
+}
 
 // Defines values for ErrorHealthStatus.
 const (
@@ -22,6 +43,21 @@ const (
 func (e ErrorHealthStatus) Valid() bool {
 	switch e {
 	case Error:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LineStringType.
+const (
+	LineStringTypeLineString LineStringType = "LineString"
+)
+
+// Valid indicates whether the value is a known member of the LineStringType enum.
+func (e LineStringType) Valid() bool {
+	switch e {
+	case LineStringTypeLineString:
 		return true
 	default:
 		return false
@@ -58,6 +94,24 @@ func (e ReadyHealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for RouteRightsRightsBasis.
+const (
+	ExpressPermission RouteRightsRightsBasis = "express_permission"
+	License           RouteRightsRightsBasis = "license"
+)
+
+// Valid indicates whether the value is a known member of the RouteRightsRightsBasis enum.
+func (e RouteRightsRightsBasis) Valid() bool {
+	switch e {
+	case ExpressPermission:
+		return true
+	case License:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for UnavailableHealthStatus.
 const (
 	Unavailable UnavailableHealthStatus = "unavailable"
@@ -73,6 +127,14 @@ func (e UnavailableHealthStatus) Valid() bool {
 	}
 }
 
+// ApiError defines model for ApiError.
+type ApiError struct {
+	Code ApiErrorCode `json:"code"`
+}
+
+// ApiErrorCode defines model for ApiError.Code.
+type ApiErrorCode string
+
 // ErrorHealth defines model for ErrorHealth.
 type ErrorHealth struct {
 	Status ErrorHealthStatus `json:"status"`
@@ -80,6 +142,26 @@ type ErrorHealth struct {
 
 // ErrorHealthStatus defines model for ErrorHealth.Status.
 type ErrorHealthStatus string
+
+// EvaluationPoint A vertex of the track whose forecast conditions are evaluated.
+type EvaluationPoint struct {
+	// AltitudeMeters Editorial altitude when present, otherwise the GPX elevation.
+	AltitudeMeters *float64 `json:"altitudeMeters,omitempty"`
+	Latitude       float64  `json:"latitude"`
+	Longitude      float64  `json:"longitude"`
+
+	// Order 1-based editorial order.
+	Order int `json:"order"`
+}
+
+// LineString GeoJSON LineString geometry with WGS 84 [longitude, latitude] positions.
+type LineString struct {
+	Coordinates [][]float64    `json:"coordinates"`
+	Type        LineStringType `json:"type"`
+}
+
+// LineStringType defines model for LineString.Type.
+type LineStringType string
 
 // LiveHealth defines model for LiveHealth.
 type LiveHealth struct {
@@ -89,6 +171,12 @@ type LiveHealth struct {
 // LiveHealthStatus defines model for LiveHealth.Status.
 type LiveHealthStatus string
 
+// LocalizedText Galician text with an optional editorially reviewed Spanish version.
+type LocalizedText struct {
+	Es *string `json:"es,omitempty"`
+	Gl string  `json:"gl"`
+}
+
 // ReadyHealth defines model for ReadyHealth.
 type ReadyHealth struct {
 	Status ReadyHealthStatus `json:"status"`
@@ -96,6 +184,42 @@ type ReadyHealth struct {
 
 // ReadyHealthStatus defines model for ReadyHealth.Status.
 type ReadyHealthStatus string
+
+// RouteDetail defines model for RouteDetail.
+type RouteDetail struct {
+	// AccessReviewedOn Europe/Madrid calendar day of the latest access review.
+	AccessReviewedOn openapi_types.Date `json:"accessReviewedOn"`
+
+	// AscentMeters GPX-calculated ascent when present, otherwise the documented editorial ascent.
+	AscentMeters     float64            `json:"ascentMeters"`
+	DistanceMeters   float64            `json:"distanceMeters"`
+	EvaluationPoints []EvaluationPoint  `json:"evaluationPoints"`
+	Id               openapi_types.UUID `json:"id"`
+
+	// IntendedDurationMinutes Unrounded intended duration; consumers take the ceiling in hours.
+	IntendedDurationMinutes int `json:"intendedDurationMinutes"`
+
+	// Name Galician text with an optional editorially reviewed Spanish version.
+	Name   LocalizedText `json:"name"`
+	Rights RouteRights   `json:"rights"`
+
+	// ShortDescription Galician text with an optional editorially reviewed Spanish version.
+	ShortDescription LocalizedText `json:"shortDescription"`
+
+	// Track GeoJSON LineString geometry with WGS 84 [longitude, latitude] positions.
+	Track LineString `json:"track"`
+}
+
+// RouteRights defines model for RouteRights.
+type RouteRights struct {
+	Author            string                 `json:"author"`
+	PublicAttribution string                 `json:"publicAttribution"`
+	RightsBasis       RouteRightsRightsBasis `json:"rightsBasis"`
+	Source            string                 `json:"source"`
+}
+
+// RouteRightsRightsBasis defines model for RouteRights.RightsBasis.
+type RouteRightsRightsBasis string
 
 // UnavailableHealth defines model for UnavailableHealth.
 type UnavailableHealth struct {
@@ -108,6 +232,12 @@ type UnavailableHealthStatus string
 // InternalError defines model for InternalError.
 type InternalError = ErrorHealth
 
+// InvalidRequest defines model for InvalidRequest.
+type InvalidRequest = ApiError
+
+// NotFound defines model for NotFound.
+type NotFound = ApiError
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// GetLiveness Report whether the API process is running
@@ -116,6 +246,9 @@ type ServerInterface interface {
 	// GetReadiness Report whether required dependencies are available
 	// (GET /api/v1/health/ready)
 	GetReadiness(w http.ResponseWriter, r *http.Request)
+	// GetRoute Read the public detail of a published route
+	// (GET /api/v1/routes/{routeId})
+	GetRoute(w http.ResponseWriter, r *http.Request, routeId openapi_types.UUID)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -146,6 +279,32 @@ func (siw *ServerInterfaceWrapper) GetReadiness(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetReadiness(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRoute operation middleware
+func (siw *ServerInterfaceWrapper) GetRoute(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "routeId" -------------
+	var routeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "routeId", r.PathValue("routeId"), &routeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "routeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRoute(w, r, routeId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -277,6 +436,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/health/live", wrapper.GetLiveness)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/health/ready", wrapper.GetReadiness)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/routes/{routeId}", wrapper.GetRoute)
 
 	return m
 }
@@ -288,6 +448,24 @@ type InternalErrorJSONResponse struct {
 	Body ErrorHealth
 
 	Headers InternalErrorResponseHeaders
+}
+
+type InvalidRequestResponseHeaders struct {
+	CacheControl string
+}
+type InvalidRequestJSONResponse struct {
+	Body ApiError
+
+	Headers InvalidRequestResponseHeaders
+}
+
+type NotFoundResponseHeaders struct {
+	CacheControl string
+}
+type NotFoundJSONResponse struct {
+	Body ApiError
+
+	Headers NotFoundResponseHeaders
 }
 
 type GetLivenessRequestObject struct {
@@ -400,6 +578,81 @@ func (response GetReadiness503JSONResponse) VisitGetReadinessResponse(w http.Res
 	return err
 }
 
+type GetRouteRequestObject struct {
+	RouteId openapi_types.UUID `json:"routeId"`
+}
+
+type GetRouteResponseObject interface {
+	VisitGetRouteResponse(w http.ResponseWriter) error
+}
+
+type GetRoute200ResponseHeaders struct {
+	CacheControl string
+}
+
+type GetRoute200JSONResponse struct {
+	Body    RouteDetail
+	Headers GetRoute200ResponseHeaders
+}
+
+func (response GetRoute200JSONResponse) VisitGetRouteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRoute400JSONResponse struct{ InvalidRequestJSONResponse }
+
+func (response GetRoute400JSONResponse) VisitGetRouteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRoute404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetRoute404JSONResponse) VisitGetRouteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRoute500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response GetRoute500JSONResponse) VisitGetRouteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// GetLiveness Report whether the API process is running
@@ -408,6 +661,9 @@ type StrictServerInterface interface {
 	// GetReadiness Report whether required dependencies are available
 	// (GET /api/v1/health/ready)
 	GetReadiness(ctx context.Context, request GetReadinessRequestObject) (GetReadinessResponseObject, error)
+	// GetRoute Read the public detail of a published route
+	// (GET /api/v1/routes/{routeId})
+	GetRoute(ctx context.Context, request GetRouteRequestObject) (GetRouteResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -490,6 +746,32 @@ func (sh *strictHandler) GetReadiness(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetReadinessResponseObject); ok {
 		if err := validResponse.VisitGetReadinessResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetRoute operation middleware
+func (sh *strictHandler) GetRoute(w http.ResponseWriter, r *http.Request, routeId openapi_types.UUID) {
+	var request GetRouteRequestObject
+
+	request.RouteId = routeId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetRoute(ctx, request.(GetRouteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRoute")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetRouteResponseObject); ok {
+		if err := validResponse.VisitGetRouteResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

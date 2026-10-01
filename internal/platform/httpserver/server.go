@@ -50,7 +50,8 @@ func newHandler(handler api.StrictServerInterface, logger *slog.Logger, validato
 	})
 
 	return api.HandlerWithOptions(strictHandler, api.StdHTTPServerOptions{
-		Middlewares: []api.MiddlewareFunc{validator.middleware},
+		Middlewares:      []api.MiddlewareFunc{validator.middleware},
+		ErrorHandlerFunc: validator.rejectUnboundParameters,
 	})
 }
 
@@ -59,6 +60,15 @@ func strictErrorHandler(logger *slog.Logger) func(http.ResponseWriter, *http.Req
 		logger.Error("strict handler failure")
 		writeGenericError(w)
 	}
+}
+
+// writeInvalidRequest writes the contract's documented 400 for an operation
+// whose request does not satisfy the contract.
+func writeInvalidRequest(w http.ResponseWriter) {
+	w.Header().Set("Cache-Control", cacheControlNoStore)
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusBadRequest)
+	_ = json.NewEncoder(w).Encode(api.ApiError{Code: api.ApiErrorCodeInvalidRequest})
 }
 
 // writeGenericError writes the contract's generic error response. A failing
