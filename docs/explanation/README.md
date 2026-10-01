@@ -15,5 +15,7 @@ deseñou así: contexto, alternativas descartadas e consecuencias.
 - [Traballos operativos](operation-jobs.md): estados e resultados.
 - [Valoración do sendeirismo](hiking-evaluation.md): política `hiking-v1`,
   categorías e códigos do resultado.
+- [Ciclo editorial das rutas](route-lifecycle.md): revisións, publicación,
+  caducidade e recuperación das referencias.
 
 Volver á [documentación](../README.md).

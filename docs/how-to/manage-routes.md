@@ -1,0 +1,104 @@
+# Xestionar o ciclo editorial dunha ruta
+
+Traballa desde a raíz do repositorio cunha base migrada e `DATABASE_URL`
+exportada, como indica o [contorno local](local-environment.md). As ordes non
+cargan `.env` nin precisan unha clave de MeteoSIX. Os argumentos, JSON, saídas
+e códigos exactos están na [referencia da CLI](../reference/cli.md).
+
+## Importar e preparar a revisión
+
+Importa só un trazado cuxa procedencia poidas documentar:
+
+```sh
+go run ./cmd/admin route import --gpx "$GPX_FILE" --source "$ROUTE_SOURCE"
+```
+
+Copia `route_id` e `revision_number` da saída nas variables `ROUTE_ID` e
+`ROUTE_REVISION`. A importación aínda non publica nada. Consulta a revisión,
+edita cun ficheiro JSON parcial e comproba os bloqueos e duplicados:
+
+```sh
+go run ./cmd/admin route inspect --route-id "$ROUTE_ID" --revision "$ROUTE_REVISION"
+go run ./cmd/admin route edit --route-id "$ROUTE_ID" --revision "$ROUTE_REVISION" --file "$EDITORIAL_FILE"
+go run ./cmd/admin route readiness --route-id "$ROUTE_ID" --revision "$ROUTE_REVISION"
+go run ./cmd/admin route duplicates --route-id "$ROUTE_ID" --revision "$ROUTE_REVISION"
+```
+
+O JSON debe achegar texto galego, duración, dereitos e acceso revisados,
+atribución e tres a cinco índices GPX ordenados. Achega unha fonte editorial
+para o desnivel se non pode calcularse do GPX. `points` substitúe a selección
+enteira; os índices comezan en cero. Campos omitidos conservan o valor.
+Un informe de readiness con bloqueos remata con código 0: revisa `ready` e
+as liñas `blocker`, non só o código de saída.
+
+Se aparecen candidatos, prepara a decisión co conxunto completo do informe:
+
+```sh
+go run ./cmd/admin route resolve-duplicate --route-id "$ROUTE_ID" --revision "$ROUTE_REVISION" --actor "$EDITOR_ACTOR" --decision "$DUPLICATE_DECISION_FILE"
+```
+
+Se a resolución crea unha revisión doutra ruta, usa a identidade e o número
+que devolve para continuar. Se o conxunto cambiou, repite a lectura e revisa
+a decisión. Non declares unha identidade distinta só para evitar un bloqueo.
+
+## Validar, aprobar e publicar
+
+```sh
+go run ./cmd/admin route validate --route-id "$ROUTE_ID" --revision "$ROUTE_REVISION" --actor "$EDITOR_ACTOR"
+go run ./cmd/admin route approve --route-id "$ROUTE_ID" --revision "$ROUTE_REVISION" --actor "$REVIEW_ACTOR"
+go run ./cmd/admin route publish --route-id "$ROUTE_ID" --revision "$ROUTE_REVISION" --actor "$EDITOR_ACTOR"
+```
+
+Para unha liña na banda xeográfica de revisión, a validación require ademais
+`--finding "$BOUNDARY_FINDING_FILE"`, cun achado humano completo e ligado ao
+informe desa revisión. Unha saída clara de Galicia non admite esa excepción.
+Unha aprobación non publica; comproba `state: published` tras a última orde.
+
+Se unha decisión editorial devolve un resultado incerto, inspecciona antes de
+repetila: outra invocación leva un instante novo. Se `publish` falla, a ruta
+conserva o estado público anterior; consulta o estado e repite a publicación
+da mesma revisión cando se resolva a causa. A preparación xa rexistrada pode
+continuar de maneira idempotente. Se a publicación confirma o cambio pero
+indica retirada pendente, usa a reconciliación.
+
+## Corrixir, substituír ou restaurar
+
+Editar unha revisión conxelada ou pública deriva un borrador novo. Copia o
+novo número da saída antes de validar, aprobar e publicar. A antiga revisión
+pública permanece ata o cambio explícito. Para unha revisión rexeitada:
+
+```sh
+go run ./cmd/admin route correct --route-id "$ROUTE_ID" --revision "$ROUTE_REVISION"
+```
+
+Continúa co novo borrador. Restaurar unha ruta retirada segue tamén ese ciclo;
+non reutilices a aprobación antiga para publicala de novo.
+
+## Retirar e resolver efectos pendentes
+
+```sh
+go run ./cmd/admin route withdraw --route-id "$ROUTE_ID" --revision "$ROUTE_REVISION" --actor "$EDITOR_ACTOR" --reason "$WITHDRAWAL_REASON"
+go run ./cmd/admin route reconcile --limit 10
+```
+
+`withdraw` esixe a revisión pública actual. Código 0 con
+`target_retirement: pending` significa que a retirada xa se confirmou, pero
+quedan referencias por retirar. `reconcile` comparte o límite entre caducidades,
+peches privados e reintentos; consulta cada resultado e o resumo. Unha pasada
+limitada non asegura que non quede traballo. Código 1 ou contadores `pending` ou `failed` non nulos requiren
+corrixir a causa e executar outra pasada. Non elimines historial mediante SQL.
+
+## Comprobar a visibilidade
+
+Coa API local en execución e `API_BASE_URL` definido, por exemplo
+`http://127.0.0.1:8080`:
+
+```sh
+curl -i "$API_BASE_URL/api/v1/routes/$ROUTE_ID"
+curl -i "$API_BASE_URL/api/v1/routes?limit=20"
+```
+
+O detalle debe devolver 200 só para a revisión pública elixible; tras retirar
+ou caducar, 404. Un resumo non inclúe a pista completa. Para percorrer o
+listado, usa `nextCursor` sen modificalo e repite o mesmo `limit` e `bbox`,
+como explica a [referencia HTTP](../reference/http-api.md#listaxe-de-rutas).

@@ -15,6 +15,10 @@ Estas guías resolven tarefas concretas para quen xa coñece o sistema. Parte da
 - [Executar e interpretar unha sincronización](run-sync.md).
 - [Consultar un punto e executar a poda](point-query-and-prune.md).
 
+## Operación do catálogo
+
+- [Xestionar o ciclo editorial dunha ruta](manage-routes.md).
+
 ## Cambios no código
 
 - [Engadir unha migración e unha consulta sqlc](add-migration-and-query.md).

@@ -1,8 +1,8 @@
-# Glosario de predición e valoración
+# Glosario de predición, valoración e rutas
 
 Estes termos distinguen o que se solicita, o que a fonte devolve, o que se
-conserva e como se valoran as condicións. A columna técnica sinala o tipo,
-función ou táboa que materializa hoxe cada concepto; non implica que exista
+conserva, como se valoran as condicións e como se publica unha ruta. A columna
+técnica sinala o tipo, función ou táboa que materializa hoxe cada concepto; non implica que exista
 unha pantalla pública para el.
 
 | Termo | Significado neste código | Identificador técnico |
@@ -33,6 +33,20 @@ unha pantalla pública para el.
 | Aviso informativo | Dato relevante que non altera a categoría da xanela. | `hiking.WarningCode` |
 | Política de valoración | Criterios versionados e comúns para interpretar as condicións. | `windows.PolicyVersion` |
 | Punto de avaliación | Punto valorado durante toda a xanela candidata, sen simular o avance pola ruta. | `hiking.PointForecast` |
+
+## Catálogo de rutas
+
+| Termo | Significado neste código | Identificador técnico |
+|---|---|---|
+| Ruta | Percorrido curado de sendeirismo cunha identidade estable. | `routes` |
+| Revisión de ruta | Versión editorial que conserva o seu contido e decisións sen substituír automaticamente a pública. | `route_revisions` |
+| Ruta en borrador | Revisión importada e privada que aínda require validación e revisión humana. | `route_revisions` |
+| Ruta publicada | Ruta cuxa revisión aprobada foi publicada expresamente e segue sendo elixible. | `routes.current_public_revision_id` |
+| Ruta retirada | Ruta que deixou de aparecer no catálogo sen perder identidade nin historia. | `route_withdrawal_decisions` |
+| Duración prevista | Minutos editoriais; o teito en horas debe ser compatible coa valoración. | `route_revisions` |
+
+O [ciclo editorial](../explanation/route-lifecycle.md) explica a conxelación
+das revisións, os permisos e a recuperación dos efectos pendentes.
 
 Véxanse o [modelo de predición](../explanation/forecast-model.md) e as
 [variables canónicas](weather-variables.md). A

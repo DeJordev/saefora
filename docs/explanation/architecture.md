@@ -12,6 +12,10 @@ flowchart LR
     api --> routes[Lectura pública de rutas]
     worker[Worker] --> forecast[Casos de uso de predición]
     admin[Admin] --> forecast
+    admin --> editorial[Control editorial de rutas]
+    editorial --> postgres
+    editorial --> registry[Rexistro de obxectivos]
+    registry --> postgres
     forecast --> postgres[(PostgreSQL e PostGIS)]
     forecast --> meteosix[MeteoSIX]
     health --> postgres
@@ -27,9 +31,15 @@ regras sen acoplalas a HTTP, SQL ou á resposta do provedor.
 
 O contrato HTTP nace en [`api/openapi.yaml`](../../api/openapi.yaml). A
 xeración produce o servidor estrito e os tipos do cliente; a API publica a
-saúde e o detalle das rutas publicadas. Cada capacidade achega o seu manexador
-e a API compóñeos sobre un único pool de PostgreSQL. Os comandos de predición
+saúde, o detalle e a listaxe paginada das rutas publicadas. Cada capacidade
+achega o seu manexador e a API compóñeos sobre un único pool de PostgreSQL. Os comandos de predición
 non implican unha API de predición.
+
+`internal/routecatalog` posúe o ciclo editorial, a preparación dos obxectivos
+e as lecturas públicas. Consume o rexistro de predición para asociar os puntos
+sen escribir directamente as súas táboas. A revisión pública só cambia cando
+a nova está preparada; a retirada de referencias ten recuperación durable.
+Véxase o [ciclo editorial](route-lifecycle.md).
 
 Véxanse o [mapa de paquetes](../reference/packages.md) e a
 [referencia da API](../reference/http-api.md).

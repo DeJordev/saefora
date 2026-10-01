@@ -27,6 +27,8 @@ sistema.
   predición WRF de 1 km de MeteoSIX, e consultas puntuais.
 - [Valoración do sendeirismo](areas/hiking.md): xanelas candidatas e criterios
   `hiking-v1`.
+- [Catálogo de rutas](areas/routes.md): importación GPX, revisión editorial,
+  publicación e lectura pública.
 
 ## Percorridos de lectura
 
@@ -37,6 +39,10 @@ persistencia.
 
 **Queres operar a predición.** Os comandos de predición están descritos nas
 [referencia da CLI](reference/cli.md).
+
+**Queres operar o catálogo.** Comeza polo [titorial de publicación](tutorials/first-route-publication.md)
+ou consulta a [guía editorial](how-to/manage-routes.md) para traballar cunha
+ruta existente.
 
 **Queres entender o sistema.** Le a [área de predición](areas/forecast.md) e o
 [esquema da base de datos](reference/schema.md), que mostra como se relacionan
