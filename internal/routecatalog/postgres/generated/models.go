@@ -65,6 +65,12 @@ type RoutePublicationDecision struct {
 	ReplacedRevisionID pgtype.Int8
 }
 
+type RouteReconciliationAttempt struct {
+	RouteRevisionID int64
+	AttemptedAt     pgtype.Timestamptz
+	AttemptOrder    int64
+}
+
 type RouteRevision struct {
 	ID                          int64
 	RouteID                     pgtype.UUID

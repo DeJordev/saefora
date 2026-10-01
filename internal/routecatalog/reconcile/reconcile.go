@@ -1,20 +1,10 @@
-// Package reconcile runs one bounded pass over a route's permission expiry
-// and its unfinished forecast target retirement.
-//
-// A pass records the expiry of public revisions first, through the
-// publication use case, then spends the remaining budget on the staging
-// reconciliation: private stagings whose permission expired, and retirement
-// still pending after a cancellation, an expiry, a withdrawal or a
-// replacement. The two parts share one budget of distinct revisions, and a
-// revision that the first part processed is never revisited by the second.
-// Recording public expiry first keeps a persistently failing retirement from
-// starving it: the staging scan retries the least recently attempted work.
+// Package reconcile runs one bounded pass over route permission expiry and
+// unfinished target retirement. A common queue records selection before
+// business effects so a persistent local failure yields to other revisions.
 package reconcile
 
 import (
-	"context"
 	"errors"
-	"time"
 
 	"github.com/google/uuid"
 
@@ -44,34 +34,6 @@ func (err failure) Unwrap() []error { return []error{err.category, err.cause} }
 
 // MaxBatch bounds the revisions one pass may process.
 const MaxBatch = staging.MaxReconcileBatch
-
-// Expirer records the expiry of public revisions. publication.UseCase
-// satisfies it.
-type Expirer interface {
-	ExpireDueAt(ctx context.Context, at time.Time, limit int) ([]publication.ExpiryOutcome, error)
-}
-
-// Stager reconciles private stagings and pending retirement, skipping the
-// revisions already processed. staging.UseCase satisfies it.
-type Stager interface {
-	ReconcileAt(ctx context.Context, at time.Time, limit int, skip ...staging.RevisionKey) (staging.ReconcileReport, error)
-}
-
-// UseCase runs one reconciliation pass.
-type UseCase struct {
-	expirer Expirer
-	stager  Stager
-	now     func() time.Time
-}
-
-// NewUseCase constructs a UseCase.
-func NewUseCase(expirer Expirer, stager Stager, clock ...func() time.Time) *UseCase {
-	now := time.Now
-	if len(clock) > 0 {
-		now = clock[0]
-	}
-	return &UseCase{expirer: expirer, stager: stager, now: now}
-}
 
 // Category is why a revision was processed.
 type Category string
@@ -156,40 +118,6 @@ func (r Report) Counts() Counts {
 func (r Report) Unresolved() bool {
 	c := r.Counts()
 	return c.Pending > 0 || c.Failed > 0
-}
-
-// Run processes at most limit distinct revisions: first the expiry of public
-// revisions, then staging closure and retirement with what remains. A failure
-// on one revision is reported in its outcome and does not stop the others. A
-// scan failure or a cancelled context stops the pass and returns the outcomes
-// already recorded together with ErrStorageFailure.
-func (uc *UseCase) Run(ctx context.Context, limit int) (Report, error) {
-	if limit < 1 || limit > MaxBatch {
-		return Report{}, ErrInvalidInput
-	}
-	var report Report
-	at := uc.now()
-	public, err := uc.expirer.ExpireDueAt(ctx, at, limit)
-	skip := make([]staging.RevisionKey, len(public))
-	for i, out := range public {
-		skip[i] = staging.RevisionKey{RouteID: out.RouteID, RevisionNumber: out.RevisionNumber}
-		report.Outcomes = append(report.Outcomes, publicOutcome(out))
-	}
-	if err != nil {
-		return report, failure{category: ErrStorageFailure, cause: err}
-	}
-	remaining := limit - len(public)
-	if remaining == 0 {
-		return report, nil
-	}
-	staged, err := uc.stager.ReconcileAt(ctx, at, remaining, skip...)
-	for _, out := range staged.Outcomes {
-		report.Outcomes = append(report.Outcomes, stagedOutcome(out))
-	}
-	if err != nil {
-		return report, failure{category: ErrStorageFailure, cause: err}
-	}
-	return report, nil
 }
 
 func publicOutcome(out publication.ExpiryOutcome) Outcome {

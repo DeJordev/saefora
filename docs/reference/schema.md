@@ -380,6 +380,17 @@ da revisión, e pertence á súa ruta e á súa decisión de publicación. Rever
 migración elimina ese historial de caducidades, pero non deixa ningunha ruta
 retirada nin cambia as retiradas pendentes das referencias.
 
+`route_reconciliation_attempts` conserva o último intento de selección dunha
+revisión, antes dos seus efectos de caducidade ou retirada. `attempted_at` é o
+instante da pasada e `attempt_order` procede dunha secuencia crecente, polo que
+instantes iguais non alteran a orde de reintento. Todas as categorías usan esa
+orde: nunca intentadas primeiro, despois as menos recentemente intentadas.
+A escritura confírmase separadamente dos efectos de negocio; non é unha decisión
+editorial nin modifica permisos, auditoría ou referencias. A fila pertence á
+revisión e elimínase con ela. Reverter a migración elimina só estes metadatos e
+a súa secuencia: conserva caducidades e retiradas pendentes, pero perde a
+garantía de orde equitativa ata reaplicala.
+
 ```mermaid
 erDiagram
     routes ||--o{ route_revisions : "ten"
@@ -389,6 +400,7 @@ erDiagram
     route_revisions ||--o{ route_revision_decisions : "decide"
     route_revision_decisions ||--o| route_boundary_findings : "acepta"
     route_revisions ||--o| route_target_stagings : "prepara"
+    route_revisions ||--o| route_reconciliation_attempts : "intenta"
     route_target_stagings ||--o{ route_target_references : "rexistra"
     route_revision_points ||--o| route_target_references : "identifica"
     route_target_stagings ||--o| route_publication_decisions : "publica"
@@ -534,6 +546,11 @@ erDiagram
         text reason
         timestamptz decided_at
         timestamptz created_at
+    }
+    route_reconciliation_attempts {
+        bigint route_revision_id PK,FK
+        timestamptz attempted_at
+        bigint attempt_order UK
     }
     route_permission_expiries {
         bigint id PK

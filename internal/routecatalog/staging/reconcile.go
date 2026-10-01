@@ -82,9 +82,9 @@ func (uc *UseCase) ReconcileAt(ctx context.Context, now time.Time, limit int, sk
 	return report, nil
 }
 
-// reconcileRevision rechecks one scanned revision under its lock, records an
+// ReconcileOneAt rechecks one scanned revision under its lock, records an
 // expiry closure when still due and retires a closed staging's references.
-func (uc *UseCase) reconcileRevision(ctx context.Context, key RevisionKey, now time.Time) ReconcileOutcome {
+func (uc *UseCase) ReconcileOneAt(ctx context.Context, key RevisionKey, now time.Time) ReconcileOutcome {
 	out := ReconcileOutcome{RouteID: key.RouteID, RevisionNumber: key.RevisionNumber}
 	err := uc.store.WithRevision(ctx, key.RouteID, key.RevisionNumber, func(ctx context.Context, s Session) error {
 		rev, err := s.Load(ctx)
@@ -133,7 +133,7 @@ func (uc *UseCase) reconcileCandidates(ctx context.Context, keys []RevisionKey, 
 			continue
 		}
 		seen[key] = true
-		report.Outcomes = append(report.Outcomes, uc.reconcileRevision(ctx, key, now))
+		report.Outcomes = append(report.Outcomes, uc.ReconcileOneAt(ctx, key, now))
 	}
 	if ctx.Err() != nil {
 		return Failure(ErrStorageFailure, ctx.Err())

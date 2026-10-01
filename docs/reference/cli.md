@@ -393,9 +393,12 @@ pendente tras unha caducidade, unha cancelación, unha retirada ou unha
 substitución. Captura un único instante para avaliar as caducidades públicas e privadas.
 Se se cancela o contexto, detén a pasada e conserva os resultados xa obtidos.
 Procesa como máximo `--limit` revisións distintas en total, e
-ningunha máis dunha vez por pasada: primeiro a caducidade das revisións
-públicas, despois o resto, co traballo menos recentemente intentado primeiro,
-de modo que unha revisión que falla sempre non impide avanzar ás demais. Un
+ningunha máis dunha vez por pasada. Todas as categorías comparten unha cola:
+primeiro as revisións nunca intentadas e despois as que teñen o intento máis
+antigo. A selección gárdase antes de intentar a operación, cunha orde crecente
+que distingue intentos no mesmo instante. Así, un fallo antes de gardar unha
+caducidade ou un peche tampouco bloquea as demais revisións. Se non se pode
+gardar o intento, a pasada detense antes de facer efectos desa revisión. Un
 fallo dunha revisión non detén as outras. Só se retiran as referencias da
 propia revisión, aínda que outra comparta coordenada ou obxectivo.
 

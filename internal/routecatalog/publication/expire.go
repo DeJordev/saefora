@@ -39,7 +39,7 @@ func (uc *UseCase) ExpireDueAt(ctx context.Context, now time.Time, limit int) ([
 		if ctx.Err() != nil {
 			return outcomes, Failure(ErrStorageFailure, ctx.Err())
 		}
-		if out, processed := uc.expire(ctx, key, now); processed {
+		if out, processed := uc.ExpireOneAt(ctx, key, now); processed {
 			outcomes = append(outcomes, out)
 		}
 	}
@@ -49,9 +49,9 @@ func (uc *UseCase) ExpireDueAt(ctx context.Context, now time.Time, limit int) ([
 	return outcomes, nil
 }
 
-// expire rechecks one scanned revision under its lock and records its expiry
+// ExpireOneAt rechecks one scanned revision under its lock and records its expiry
 // when still due. It reports false when nothing was due.
-func (uc *UseCase) expire(ctx context.Context, key staging.RevisionKey, now time.Time) (ExpiryOutcome, bool) {
+func (uc *UseCase) ExpireOneAt(ctx context.Context, key staging.RevisionKey, now time.Time) (ExpiryOutcome, bool) {
 	out := ExpiryOutcome{RouteID: key.RouteID, RevisionNumber: key.RevisionNumber}
 	due := false
 	err := uc.store.WithPromotion(ctx, key.RouteID, key.RevisionNumber, func(ctx context.Context, s Session) error {

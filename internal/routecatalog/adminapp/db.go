@@ -54,7 +54,7 @@ func connectDatabase(ctx context.Context) (services, func(), error) {
 		review:      review.NewUseCase(store),
 		staging:     targets,
 		publication: published,
-		reconcile:   reconcile.NewUseCase(published, targets),
+		reconcile:   reconcile.NewUseCase(store, published, targets, time.Now),
 		now:         time.Now,
 	}, pool.Close, nil
 }
