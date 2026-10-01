@@ -47,6 +47,7 @@ sql:
     queries:
       - "db/queries/routecatalog/drafts.sql"
       - "db/queries/routecatalog/publication.sql"
+      - "db/queries/routecatalog/public.sql"
       - "db/queries/routecatalog/reconciliation.sql"
     gen:
       go:
