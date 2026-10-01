@@ -27,8 +27,9 @@ RUN ?=
 
 # Whole-run bound for `test-integration`. The full suite imports and validates
 # many routes against emulated PostGIS and outgrows go test's 10-minute
-# default; a hung test still fails at this bound.
-INTEGRATION_TIMEOUT ?= 30m
+# default; the route-catalog subset alone took about 35 minutes on
+# 2026-10-01. A hung test still fails at this bound.
+INTEGRATION_TIMEOUT ?= 45m
 
 # Set to 0 to bootstrap without Playwright's Chromium. `check` never launches a
 # browser, so CI skips the download; the E2E suite requires the default.
