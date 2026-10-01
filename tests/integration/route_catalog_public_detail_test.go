@@ -144,7 +144,7 @@ func TestRouteCatalogPublicDetail_ReaderHidesIneligibleRoutes(t *testing.T) {
 		{"after expiry", expiring, expires.Add(time.Hour), publicroute.ErrNotFound},
 	} {
 		_, err := publicReaderAt(f, tc.at).Get(ctx, tc.routeID)
-		if !errors.Is(err, tc.wantErr) || (tc.wantErr == nil && err != nil) {
+		if !errors.Is(err, tc.wantErr) {
 			t.Errorf("%s: err = %v, want %v", tc.name, err, tc.wantErr)
 		}
 	}
