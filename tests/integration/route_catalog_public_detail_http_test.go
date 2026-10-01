@@ -19,6 +19,7 @@ import (
 	"github.com/DeJordev/saefora/internal/routecatalog/drafts"
 	"github.com/DeJordev/saefora/internal/routecatalog/publication"
 	"github.com/DeJordev/saefora/internal/routecatalog/publicroute"
+	"github.com/DeJordev/saefora/internal/routecatalog/review"
 )
 
 const (
@@ -180,11 +181,16 @@ func TestRouteCatalogPublicDetail_HidesDraftsAndExpiredRoutesOverHTTP(t *testing
 	api := publicAPI(t, f, &now)
 
 	draft := f.importReady(t, publicDetailTrackGPX(5)).RouteID
+	validated := f.importReady(t, publicDetailTrackGPX(7)).RouteID
+	if _, err := f.review.Validate(context.Background(), review.ValidateInput{RouteID: validated, RevisionNumber: 1, Actor: "editora", DecidedAt: reviewTime}); err != nil {
+		t.Fatalf("validate: %v", err)
+	}
 	expiring := f.importExpiringPublicDetailTrack(t, 6, expires)
 	f.publishFirst(t, expiring)
 
 	assertRouteNotFound(t, "absent", getRoute(t, api, uuid.New()))
 	assertRouteNotFound(t, "draft", getRoute(t, api, draft))
+	assertRouteNotFound(t, "validated", getRoute(t, api, validated))
 	decodeDetail(t, getRoute(t, api, expiring))
 
 	now = expires
