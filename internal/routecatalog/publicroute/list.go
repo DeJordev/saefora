@@ -162,8 +162,9 @@ func positionOf(request ListRequest) (listPosition, error) {
 }
 
 func pageOf(records []SummaryRecord, position listPosition) (Page, error) {
-	page := Page{Items: make([]Summary, 0, min(len(records), position.limit))}
-	for _, record := range records[:min(len(records), position.limit)] {
+	served := records[:min(len(records), position.limit)]
+	page := Page{Items: make([]Summary, 0, len(served))}
+	for _, record := range served {
 		summary, err := summaryOf(record)
 		if err != nil {
 			return Page{}, err

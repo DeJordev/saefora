@@ -78,12 +78,11 @@ func decodeCursorArea(raw []byte) (*Area, error) {
 	case raw[cursorAreaFlagIndex] == cursorWithoutArea && len(raw) == cursorHeaderLength:
 		return nil, nil
 	case raw[cursorAreaFlagIndex] == cursorWithArea && len(raw) == cursorHeaderLength+cursorAreaLength:
-		area := Area{
-			West:  getFloat(raw[19:27]),
-			South: getFloat(raw[27:35]),
-			East:  getFloat(raw[35:43]),
-			North: getFloat(raw[43:51]),
+		var v [4]float64
+		for i := range v {
+			v[i] = math.Float64frombits(binary.BigEndian.Uint64(raw[cursorHeaderLength+8*i:]))
 		}
+		area := Area{West: v[0], South: v[1], East: v[2], North: v[3]}
 		if !area.valid() {
 			return nil, fmt.Errorf("%w: cursor area", ErrInvalidRequest)
 		}
@@ -91,8 +90,4 @@ func decodeCursorArea(raw []byte) (*Area, error) {
 	default:
 		return nil, fmt.Errorf("%w: cursor layout", ErrInvalidRequest)
 	}
-}
-
-func getFloat(b []byte) float64 {
-	return math.Float64frombits(binary.BigEndian.Uint64(b))
 }

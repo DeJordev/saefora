@@ -33,14 +33,14 @@ func TestRouteCatalogPublicList_PagesInStableAscendingOrder(t *testing.T) {
 	want := f.publishListBand(t, band, 5)
 	lister := listerAt(f, time.Now())
 
-	got, sizes := listPages(t, lister, publicroute.ListRequest{Limit: ptrTo(2), Area: bandArea(band)})
+	got, sizes := listPages(t, lister, publicroute.ListRequest{Limit: ptr(2), Area: bandArea(band)})
 	if !slices.Equal(got, want) || !slices.Equal(sizes, []int{2, 2, 1}) {
 		t.Fatalf("served %v in pages %v, want %v in pages [2 2 1]", got, sizes, want)
 	}
 
 	// Other tests may publish concurrently, so the unfiltered catalogue is
 	// checked for order and for each of this test's routes exactly once.
-	assertAscendingWith(t, listAll(t, lister, publicroute.ListRequest{Limit: ptrTo(100)}), want)
+	assertAscendingWith(t, listAll(t, lister, publicroute.ListRequest{Limit: ptr(100)}), want)
 }
 
 func assertAscendingWith(t *testing.T, all, want []uuid.UUID) {
@@ -60,7 +60,7 @@ func TestRouteCatalogPublicList_ContinuesAfterChangesBetweenPages(t *testing.T) 
 	f := newStagingFixture(t)
 	ctx := context.Background()
 	ids := f.publishListBand(t, band, 4)
-	request := publicroute.ListRequest{Limit: ptrTo(2), Area: bandArea(band)}
+	request := publicroute.ListRequest{Limit: ptr(2), Area: bandArea(band)}
 
 	first, err := listerAt(f, time.Now()).List(ctx, request)
 	if err != nil || first.NextCursor == nil || !slices.Equal([]uuid.UUID{first.Items[0].ID, first.Items[1].ID}, ids[:2]) {
@@ -102,5 +102,3 @@ func (f stagingFixture) renameAndReplace(t *testing.T, routeID uuid.UUID, name s
 		t.Fatalf("replace with revision 2: %v", err)
 	}
 }
-
-func ptrTo[T any](v T) *T { return &v }
