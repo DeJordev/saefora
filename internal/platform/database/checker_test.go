@@ -11,15 +11,15 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-func TestNewCreatesPoolWithoutConnecting(t *testing.T) {
-	checker, err := New(context.Background(), "postgres://saefora:development-only@127.0.0.1:1/saefora?sslmode=disable", 1)
+func TestNewPoolDoesNotConnect(t *testing.T) {
+	pool, err := NewPool(context.Background(), "postgres://saefora:development-only@127.0.0.1:1/saefora?sslmode=disable")
 	if err != nil {
-		t.Fatalf("create checker without PostgreSQL: %v", err)
+		t.Fatalf("create pool without PostgreSQL: %v", err)
 	}
-	defer checker.Close()
+	defer pool.Close()
 }
 
-func TestNewDoesNotConnectWhenURLSetsPoolMinimumConnections(t *testing.T) {
+func TestNewPoolDoesNotConnectWhenURLSetsPoolMinimumConnections(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatalf("listen for unexpected PostgreSQL connection: %v", err)
@@ -35,19 +35,18 @@ func TestNewDoesNotConnectWhenURLSetsPoolMinimumConnections(t *testing.T) {
 		}
 	}()
 
-	checker, err := New(
+	pool, err := NewPool(
 		context.Background(),
 		fmt.Sprintf("postgres://saefora:development-only@%s/saefora?sslmode=disable&pool_min_conns=1", listener.Addr()),
-		1,
 	)
 	if err != nil {
-		t.Fatalf("create checker without PostgreSQL: %v", err)
+		t.Fatalf("create pool without PostgreSQL: %v", err)
 	}
-	defer checker.Close()
+	defer pool.Close()
 
 	select {
 	case <-connected:
-		t.Fatal("checker construction connected to PostgreSQL")
+		t.Fatal("pool construction connected to PostgreSQL")
 	case <-time.After(500 * time.Millisecond):
 	}
 }

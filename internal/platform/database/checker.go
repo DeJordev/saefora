@@ -33,16 +33,6 @@ type Checker struct {
 	expectedVersion int64
 }
 
-// New creates a Checker without connecting to PostgreSQL. The Checker owns
-// its pool and Close releases it.
-func New(ctx context.Context, databaseURL string, expectedVersion int64) (*Checker, error) {
-	pool, err := NewPool(ctx, databaseURL)
-	if err != nil {
-		return nil, err
-	}
-	return NewForPool(pool, expectedVersion), nil
-}
-
 // NewPool creates a PostgreSQL pool without connecting, so the API can start
 // and report unreadiness while PostgreSQL is unavailable.
 func NewPool(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
