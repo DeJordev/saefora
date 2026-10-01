@@ -133,7 +133,7 @@ func (u *UseCase) Get(ctx context.Context, routeID uuid.UUID) (Route, error) {
 }
 
 func present(r Record) (Route, error) {
-	ascent, err := ascentOf(r)
+	ascent, err := ascentOf(r.CalculatedAscentMeters, r.EditorialAscentMeters)
 	if err != nil {
 		return Route{}, err
 	}
@@ -141,7 +141,7 @@ func present(r Record) (Route, error) {
 	if err != nil {
 		return Route{}, err
 	}
-	name, description := spanishOf(r)
+	name, description := spanishOf(r.NameES, r.ShortDescriptionES, r.SpanishReviewStatus)
 	return Route{
 		ID:                      r.RouteID,
 		Name:                    Text{GL: r.NameGL, ES: name},
@@ -162,22 +162,21 @@ func present(r Record) (Route, error) {
 }
 
 // spanishOf returns both Spanish texts only when both exist and were reviewed.
-func spanishOf(r Record) (name, description *string) {
-	if r.NameES == nil || r.ShortDescriptionES == nil ||
-		r.SpanishReviewStatus == nil || *r.SpanishReviewStatus != spanishReviewed {
+func spanishOf(nameES, descriptionES, reviewStatus *string) (name, description *string) {
+	if nameES == nil || descriptionES == nil || reviewStatus == nil || *reviewStatus != spanishReviewed {
 		return nil, nil
 	}
-	return r.NameES, r.ShortDescriptionES
+	return nameES, descriptionES
 }
 
 // ascentOf applies readiness's preference: GPX-calculated ascent, otherwise
 // the documented editorial ascent.
-func ascentOf(r Record) (float64, error) {
-	if r.CalculatedAscentMeters != nil {
-		return *r.CalculatedAscentMeters, nil
+func ascentOf(calculated, editorial *float64) (float64, error) {
+	if calculated != nil {
+		return *calculated, nil
 	}
-	if r.EditorialAscentMeters != nil {
-		return *r.EditorialAscentMeters, nil
+	if editorial != nil {
+		return *editorial, nil
 	}
 	return 0, fmt.Errorf("%w: public revision has no ascent", ErrCorruptData)
 }
