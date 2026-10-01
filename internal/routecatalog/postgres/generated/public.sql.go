@@ -85,3 +85,110 @@ func (q *Queries) GetEligiblePublicRevision(ctx context.Context, arg GetEligible
 	)
 	return i, err
 }
+
+const listEligiblePublicSummaries = `-- name: ListEligiblePublicSummaries :many
+SELECT
+	ro.id AS route_id,
+	r.distance_m,
+	r.calculated_ascent_m,
+	r.editorial_ascent_m,
+	r.name_gl,
+	r.short_description_gl,
+	r.name_es,
+	r.short_description_es,
+	r.spanish_review_status,
+	r.intended_duration_minutes,
+	ST_XMin(r.track)::float8 AS extent_west,
+	ST_YMin(r.track)::float8 AS extent_south,
+	ST_XMax(r.track)::float8 AS extent_east,
+	ST_YMax(r.track)::float8 AS extent_north
+FROM routes ro
+JOIN route_revisions r ON r.id = ro.current_public_revision_id
+WHERE ro.withdrawn_at IS NULL
+  AND (r.permission_expires_at IS NULL OR r.permission_expires_at > $1::timestamptz)
+  AND ($2::uuid IS NULL OR ro.id > $2::uuid)
+  AND (
+	NOT $3::boolean
+	OR ST_Intersects(r.track, ST_MakeEnvelope(
+		$4::float8, $5::float8,
+		$6::float8, $7::float8, 4326))
+  )
+ORDER BY ro.id
+LIMIT $8
+`
+
+type ListEligiblePublicSummariesParams struct {
+	At       pgtype.Timestamptz
+	After    pgtype.UUID
+	Filtered bool
+	West     float64
+	South    float64
+	East     float64
+	North    float64
+	RowLimit int32
+}
+
+type ListEligiblePublicSummariesRow struct {
+	RouteID                 pgtype.UUID
+	DistanceM               float64
+	CalculatedAscentM       pgtype.Float8
+	EditorialAscentM        pgtype.Float8
+	NameGl                  pgtype.Text
+	ShortDescriptionGl      pgtype.Text
+	NameEs                  pgtype.Text
+	ShortDescriptionEs      pgtype.Text
+	SpanishReviewStatus     pgtype.Text
+	IntendedDurationMinutes pgtype.Int4
+	ExtentWest              float64
+	ExtentSouth             float64
+	ExtentEast              float64
+	ExtentNorth             float64
+}
+
+// Applies the same eligibility rule as GetEligiblePublicRevision. One
+// statement reads one snapshot, so a concurrent replacement never mixes two
+// revisions in a page. The area test is exact line/box intersection, boundary
+// included; ST_Intersects uses the track index only as a prefilter.
+func (q *Queries) ListEligiblePublicSummaries(ctx context.Context, arg ListEligiblePublicSummariesParams) ([]ListEligiblePublicSummariesRow, error) {
+	rows, err := q.db.Query(ctx, listEligiblePublicSummaries,
+		arg.At,
+		arg.After,
+		arg.Filtered,
+		arg.West,
+		arg.South,
+		arg.East,
+		arg.North,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListEligiblePublicSummariesRow
+	for rows.Next() {
+		var i ListEligiblePublicSummariesRow
+		if err := rows.Scan(
+			&i.RouteID,
+			&i.DistanceM,
+			&i.CalculatedAscentM,
+			&i.EditorialAscentM,
+			&i.NameGl,
+			&i.ShortDescriptionGl,
+			&i.NameEs,
+			&i.ShortDescriptionEs,
+			&i.SpanishReviewStatus,
+			&i.IntendedDurationMinutes,
+			&i.ExtentWest,
+			&i.ExtentSouth,
+			&i.ExtentEast,
+			&i.ExtentNorth,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

@@ -23,3 +23,37 @@ JOIN route_revisions r ON r.id = ro.current_public_revision_id
 WHERE ro.id = sqlc.arg(route_id)
   AND ro.withdrawn_at IS NULL
   AND (r.permission_expires_at IS NULL OR r.permission_expires_at > sqlc.arg(at)::timestamptz);
+
+-- name: ListEligiblePublicSummaries :many
+-- Applies the same eligibility rule as GetEligiblePublicRevision. One
+-- statement reads one snapshot, so a concurrent replacement never mixes two
+-- revisions in a page. The area test is exact line/box intersection, boundary
+-- included; ST_Intersects uses the track index only as a prefilter.
+SELECT
+	ro.id AS route_id,
+	r.distance_m,
+	r.calculated_ascent_m,
+	r.editorial_ascent_m,
+	r.name_gl,
+	r.short_description_gl,
+	r.name_es,
+	r.short_description_es,
+	r.spanish_review_status,
+	r.intended_duration_minutes,
+	ST_XMin(r.track)::float8 AS extent_west,
+	ST_YMin(r.track)::float8 AS extent_south,
+	ST_XMax(r.track)::float8 AS extent_east,
+	ST_YMax(r.track)::float8 AS extent_north
+FROM routes ro
+JOIN route_revisions r ON r.id = ro.current_public_revision_id
+WHERE ro.withdrawn_at IS NULL
+  AND (r.permission_expires_at IS NULL OR r.permission_expires_at > sqlc.arg(at)::timestamptz)
+  AND (sqlc.narg(after)::uuid IS NULL OR ro.id > sqlc.narg(after)::uuid)
+  AND (
+	NOT sqlc.arg(filtered)::boolean
+	OR ST_Intersects(r.track, ST_MakeEnvelope(
+		sqlc.arg(west)::float8, sqlc.arg(south)::float8,
+		sqlc.arg(east)::float8, sqlc.arg(north)::float8, 4326))
+  )
+ORDER BY ro.id
+LIMIT sqlc.arg(row_limit);
