@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetLivenessData, GetLivenessErrors, GetLivenessResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetRouteData, GetRouteErrors, GetRouteResponses } from './types.gen';
+import type { GetLivenessData, GetLivenessErrors, GetLivenessResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetRouteData, GetRouteErrors, GetRouteResponses, ListRoutesData, ListRoutesErrors, ListRoutesResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -27,6 +27,17 @@ export const getLiveness = <ThrowOnError extends boolean = false>(options?: Opti
  * Report whether required dependencies are available
  */
 export const getReadiness = <ThrowOnError extends boolean = false>(options?: Options<GetReadinessData, ThrowOnError>): RequestResult<GetReadinessResponses, GetReadinessErrors, ThrowOnError> => (options?.client ?? client).get<GetReadinessResponses, GetReadinessErrors, ThrowOnError>({ url: '/api/v1/health/ready', ...options });
+
+/**
+ * List published routes for the catalogue and map
+ *
+ * Returns lightweight summaries of the routes whose current public revision is eligible at the request instant, in ascending route id order. Each continuation judges eligibility afresh, so routes may appear, change or disappear between pages; it is not a frozen snapshot. Unchanged eligible routes appear once.
+ */
+export const listRoutes = <ThrowOnError extends boolean = false>(options?: Options<ListRoutesData, ThrowOnError>): RequestResult<ListRoutesResponses, ListRoutesErrors, ThrowOnError> => (options?.client ?? client).get<ListRoutesResponses, ListRoutesErrors, ThrowOnError>({
+    querySerializer: { parameters: { bbox: { array: { explode: false } } } },
+    url: '/api/v1/routes',
+    ...options
+});
 
 /**
  * Read the public detail of a published route

@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -210,6 +211,14 @@ type RouteDetail struct {
 	Track LineString `json:"track"`
 }
 
+// RouteList defines model for RouteList.
+type RouteList struct {
+	Items []RouteSummary `json:"items"`
+
+	// NextCursor Continuation for the next page; absent on the last page.
+	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
 // RouteRights defines model for RouteRights.
 type RouteRights struct {
 	Author            string                 `json:"author"`
@@ -220,6 +229,26 @@ type RouteRights struct {
 
 // RouteRightsRightsBasis defines model for RouteRights.RightsBasis.
 type RouteRightsRightsBasis string
+
+// RouteSummary defines model for RouteSummary.
+type RouteSummary struct {
+	// AscentMeters GPX-calculated ascent when present, otherwise the documented editorial ascent.
+	AscentMeters float64 `json:"ascentMeters"`
+
+	// Bbox Extent of the whole track as [west, south, east, north] WGS 84 degrees. It may extend beyond the requested area and is degenerate on one axis for a straight track.
+	Bbox           []float64          `json:"bbox"`
+	DistanceMeters float64            `json:"distanceMeters"`
+	Id             openapi_types.UUID `json:"id"`
+
+	// IntendedDurationMinutes Unrounded intended duration; consumers take the ceiling in hours.
+	IntendedDurationMinutes int `json:"intendedDurationMinutes"`
+
+	// Name Galician text with an optional editorially reviewed Spanish version.
+	Name LocalizedText `json:"name"`
+
+	// ShortDescription Galician text with an optional editorially reviewed Spanish version.
+	ShortDescription LocalizedText `json:"shortDescription"`
+}
 
 // UnavailableHealth defines model for UnavailableHealth.
 type UnavailableHealth struct {
@@ -238,6 +267,18 @@ type InvalidRequest = ApiError
 // NotFound defines model for NotFound.
 type NotFound = ApiError
 
+// ListRoutesParams defines parameters for ListRoutes.
+type ListRoutesParams struct {
+	// Limit Page size; 20 when absent.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Bbox WGS 84 area as west,south,east,north degrees. Only routes whose track intersects it, boundary included, are listed. West must be less than east and south less than north; boxes crossing the antimeridian are invalid.
+	Bbox *[]float64 `form:"bbox,omitempty" json:"bbox,omitempty"`
+
+	// Cursor Opaque continuation from a previous page's nextCursor. The request must repeat that page's limit and bbox.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// GetLiveness Report whether the API process is running
@@ -246,6 +287,9 @@ type ServerInterface interface {
 	// GetReadiness Report whether required dependencies are available
 	// (GET /api/v1/health/ready)
 	GetReadiness(w http.ResponseWriter, r *http.Request)
+	// ListRoutes List published routes for the catalogue and map
+	// (GET /api/v1/routes)
+	ListRoutes(w http.ResponseWriter, r *http.Request, params ListRoutesParams)
 	// GetRoute Read the public detail of a published route
 	// (GET /api/v1/routes/{routeId})
 	GetRoute(w http.ResponseWriter, r *http.Request, routeId openapi_types.UUID)
@@ -279,6 +323,65 @@ func (siw *ServerInterfaceWrapper) GetReadiness(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetReadiness(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRoutes operation middleware
+func (siw *ServerInterfaceWrapper) ListRoutes(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListRoutesParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "bbox" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "bbox", r.URL.Query(), &params.Bbox, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "bbox"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bbox", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRoutes(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -436,6 +539,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/health/live", wrapper.GetLiveness)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/health/ready", wrapper.GetReadiness)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/routes", wrapper.ListRoutes)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/routes/{routeId}", wrapper.GetRoute)
 
 	return m
@@ -578,6 +682,66 @@ func (response GetReadiness503JSONResponse) VisitGetReadinessResponse(w http.Res
 	return err
 }
 
+type ListRoutesRequestObject struct {
+	Params ListRoutesParams
+}
+
+type ListRoutesResponseObject interface {
+	VisitListRoutesResponse(w http.ResponseWriter) error
+}
+
+type ListRoutes200ResponseHeaders struct {
+	CacheControl string
+}
+
+type ListRoutes200JSONResponse struct {
+	Body    RouteList
+	Headers ListRoutes200ResponseHeaders
+}
+
+func (response ListRoutes200JSONResponse) VisitListRoutesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRoutes400JSONResponse struct{ InvalidRequestJSONResponse }
+
+func (response ListRoutes400JSONResponse) VisitListRoutesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRoutes500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response ListRoutes500JSONResponse) VisitListRoutesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetRouteRequestObject struct {
 	RouteId openapi_types.UUID `json:"routeId"`
 }
@@ -661,6 +825,9 @@ type StrictServerInterface interface {
 	// GetReadiness Report whether required dependencies are available
 	// (GET /api/v1/health/ready)
 	GetReadiness(ctx context.Context, request GetReadinessRequestObject) (GetReadinessResponseObject, error)
+	// ListRoutes List published routes for the catalogue and map
+	// (GET /api/v1/routes)
+	ListRoutes(ctx context.Context, request ListRoutesRequestObject) (ListRoutesResponseObject, error)
 	// GetRoute Read the public detail of a published route
 	// (GET /api/v1/routes/{routeId})
 	GetRoute(ctx context.Context, request GetRouteRequestObject) (GetRouteResponseObject, error)
@@ -746,6 +913,32 @@ func (sh *strictHandler) GetReadiness(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetReadinessResponseObject); ok {
 		if err := validResponse.VisitGetReadinessResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListRoutes operation middleware
+func (sh *strictHandler) ListRoutes(w http.ResponseWriter, r *http.Request, params ListRoutesParams) {
+	var request ListRoutesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListRoutes(ctx, request.(ListRoutesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListRoutes")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListRoutesResponseObject); ok {
+		if err := validResponse.VisitListRoutesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

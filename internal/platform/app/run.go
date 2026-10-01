@@ -32,6 +32,7 @@ const (
 type dependencies interface {
 	health.DependencyChecker
 	Routes() *publicroute.UseCase
+	RouteList() *publicroute.ListUseCase
 	Close()
 }
 
@@ -40,10 +41,15 @@ type dependencies interface {
 type postgresDependencies struct {
 	*database.Checker
 	routes *publicroute.UseCase
+	list   *publicroute.ListUseCase
 }
 
 func (d postgresDependencies) Routes() *publicroute.UseCase {
 	return d.routes
+}
+
+func (d postgresDependencies) RouteList() *publicroute.ListUseCase {
+	return d.list
 }
 
 // openPostgres creates the shared pool without connecting, so the API starts
@@ -53,9 +59,11 @@ func openPostgres(ctx context.Context, databaseURL string, expectedVersion int64
 	if err != nil {
 		return nil, err
 	}
+	store := routepostgres.NewStore(pool)
 	return postgresDependencies{
 		Checker: database.NewForPool(pool, expectedVersion),
-		routes:  publicroute.NewUseCase(routepostgres.NewStore(pool), time.Now),
+		routes:  publicroute.NewUseCase(store, time.Now),
+		list:    publicroute.NewListUseCase(store, time.Now),
 	}, nil
 }
 
@@ -81,7 +89,7 @@ func Run() int {
 		expectedVersion: migrations.ExpectedVersion,
 		newDependencies: openPostgres,
 		newServer: func(addr string, deps dependencies) (server, error) {
-			return httpserver.New(addr, NewHandler(deps, deps.Routes()), logger)
+			return httpserver.New(addr, NewHandler(deps, deps.Routes(), deps.RouteList()), logger)
 		},
 		signalContext: func() (context.Context, context.CancelFunc) {
 			return signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

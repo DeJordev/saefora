@@ -190,7 +190,7 @@ func TestRunServesLivenessWhenPostgreSQLIsUnavailable(t *testing.T) {
 			newDependencies: openPostgres,
 			newServer: func(addr string, deps dependencies) (server, error) {
 				logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-				return httpserver.New(addr, NewHandler(deps, deps.Routes()), logger)
+				return httpserver.New(addr, NewHandler(deps, deps.Routes(), deps.RouteList()), logger)
 			},
 			signalContext: func() (context.Context, context.CancelFunc) {
 				return signals, func() {}
@@ -269,6 +269,10 @@ func (c *fakeChecker) Ready(context.Context) error {
 }
 
 func (c *fakeChecker) Routes() *publicroute.UseCase {
+	return nil
+}
+
+func (c *fakeChecker) RouteList() *publicroute.ListUseCase {
 	return nil
 }
 

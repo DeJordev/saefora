@@ -33,7 +33,7 @@ import (
 
 // The composed API handler must satisfy the interface generated from the
 // contract.
-var _ = api.StrictServerInterface(app.NewHandler(readyChecker{}, nil))
+var _ = api.StrictServerInterface(app.NewHandler(readyChecker{}, nil, nil))
 
 // Every response the handlers can produce is served through the real mounted
 // handler and validated against the operation it answers, headers included.
@@ -186,7 +186,8 @@ func serve(t *testing.T, checker health.DependencyChecker, request *http.Request
 	t.Helper()
 
 	routes := publicroute.NewUseCase(routeTable{}, time.Now)
-	server, err := httpserver.New("", app.NewHandler(checker, routes), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	list := publicroute.NewListUseCase(routeTable{}, time.Now)
+	server, err := httpserver.New("", app.NewHandler(checker, routes, list), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatalf("create server: %v", err)
 	}

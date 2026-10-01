@@ -48,7 +48,7 @@ func (readyChecker) Ready(context.Context) error { return nil }
 func TestHandlerServesTheLargestTrackUnsimplified(t *testing.T) {
 	const vertices = (10 << 20) / 30
 	routes := publicroute.NewUseCase(largeTrackReader{vertices: vertices}, time.Now)
-	server, err := httpserver.New("", NewHandler(readyChecker{}, routes), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	server, err := httpserver.New("", NewHandler(readyChecker{}, routes, nil), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatalf("create server: %v", err)
 	}

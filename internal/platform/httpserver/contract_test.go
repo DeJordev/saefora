@@ -272,6 +272,15 @@ func (healthyHandler) GetRoute(context.Context, api.GetRouteRequestObject) (api.
 	}}, nil
 }
 
+// ListRoutes answers an empty final page, so a request that reaches it is
+// distinguishable from one the transport refused.
+func (healthyHandler) ListRoutes(context.Context, api.ListRoutesRequestObject) (api.ListRoutesResponseObject, error) {
+	return api.ListRoutes200JSONResponse{
+		Body:    api.RouteList{Items: []api.RouteSummary{}},
+		Headers: api.ListRoutes200ResponseHeaders{CacheControl: cacheControlNoStore},
+	}, nil
+}
+
 func silentLogger() *slog.Logger {
 	return slog.New(slog.NewTextHandler(io.Discard, nil))
 }
@@ -289,6 +298,7 @@ func TestNewMountsValidationInFrontOfEveryOperation(t *testing.T) {
 		{name: "liveness", path: "/api/v1/health/live", wantStatus: http.StatusInternalServerError, wantBody: "{\"status\":\"error\"}\n"},
 		{name: "readiness", path: "/api/v1/health/ready", wantStatus: http.StatusInternalServerError, wantBody: "{\"status\":\"error\"}\n"},
 		{name: "route", path: "/api/v1/routes/" + validRouteID, wantStatus: http.StatusBadRequest, wantBody: "{\"code\":\"invalid_request\"}\n"},
+		{name: "route list", path: "/api/v1/routes", wantStatus: http.StatusBadRequest, wantBody: "{\"code\":\"invalid_request\"}\n"},
 	}
 
 	for _, testCase := range cases {

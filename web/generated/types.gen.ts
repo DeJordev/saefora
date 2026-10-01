@@ -46,6 +46,38 @@ export type RouteDetail = {
     track: LineString;
 };
 
+export type RouteList = {
+    items: Array<RouteSummary>;
+    /**
+     * Continuation for the next page; absent on the last page.
+     */
+    nextCursor?: string;
+};
+
+export type RouteSummary = {
+    id: string;
+    name: LocalizedText;
+    shortDescription: LocalizedText;
+    distanceMeters: number;
+    /**
+     * GPX-calculated ascent when present, otherwise the documented editorial ascent.
+     */
+    ascentMeters: number;
+    /**
+     * Unrounded intended duration; consumers take the ceiling in hours.
+     */
+    intendedDurationMinutes: number;
+    /**
+     * Extent of the whole track as [west, south, east, north] WGS 84 degrees. It may extend beyond the requested area and is degenerate on one axis for a straight track.
+     */
+    bbox: [
+        number,
+        number,
+        number,
+        number
+    ];
+};
+
 /**
  * Galician text with an optional editorially reviewed Spanish version.
  */
@@ -141,6 +173,53 @@ export type GetReadinessResponses = {
 };
 
 export type GetReadinessResponse = GetReadinessResponses[keyof GetReadinessResponses];
+
+export type ListRoutesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Page size; 20 when absent.
+         */
+        limit?: number;
+        /**
+         * WGS 84 area as west,south,east,north degrees. Only routes whose track intersects it, boundary included, are listed. West must be less than east and south less than north; boxes crossing the antimeridian are invalid.
+         */
+        bbox?: [
+            number,
+            number,
+            number,
+            number
+        ];
+        /**
+         * Opaque continuation from a previous page's nextCursor. The request must repeat that page's limit and bbox.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/routes';
+};
+
+export type ListRoutesErrors = {
+    /**
+     * The request does not satisfy the contract.
+     */
+    400: ApiError;
+    /**
+     * An internal contract or handler failure occurred.
+     */
+    500: ErrorHealth;
+};
+
+export type ListRoutesError = ListRoutesErrors[keyof ListRoutesErrors];
+
+export type ListRoutesResponses = {
+    /**
+     * One page of route summaries.
+     */
+    200: RouteList;
+};
+
+export type ListRoutesResponse = ListRoutesResponses[keyof ListRoutesResponses];
 
 export type GetRouteData = {
     body?: never;

@@ -7,6 +7,7 @@ actual expón estes extremos públicos, sen autenticación:
 |---|---|
 | `GET /api/v1/health/live` | `200 {"status":"live"}`; `500 {"status":"error"}` ante fallo interno. |
 | `GET /api/v1/health/ready` | `200 {"status":"ready"}`; `503 {"status":"unavailable"}` se a dependencia non está lista; `500 {"status":"error"}` ante fallo interno. |
+| `GET /api/v1/routes` | `200` cunha páxina de resumos de rutas; `400 {"code":"invalid_request"}` se `limit`, `bbox` ou `cursor` non son válidos; `500 {"status":"error"}` ante fallo interno. |
 | `GET /api/v1/routes/{routeId}` | `200` co detalle público da ruta; `400 {"code":"invalid_request"}` se `routeId` non é un UUID; `404 {"code":"not_found"}` se a ruta non está publicada; `500 {"status":"error"}` ante fallo interno. |
 
 Todas as respostas definen `Cache-Control: no-store` e JSON. Non existe aínda
@@ -46,3 +47,61 @@ descarga pública do GPX.
 
 `Cache-Control: no-store` impide que unha caché sirva a ruta despois do
 instante en que caduca o seu permiso.
+
+## Listaxe de rutas
+
+`GET /api/v1/routes` devolve resumos lixeiros das rutas cuxa revisión pública
+vixente é elixible no instante da petición, coa mesma regra ca o detalle, en
+orde ascendente de identificador. Serve o catálogo e o mapa; non inclúe
+busca de texto, ordenación por relevancia nin categorías meteorolóxicas.
+
+| Parámetro | Contido |
+|---|---|
+| `limit` | Tamaño da páxina, de 1 a 100; 20 se se omite. |
+| `bbox` | Área opcional `oeste,sur,leste,norte` en graos WGS 84. Só se listan as rutas cuxa pista real corta a área, bordo incluído; o punto de inicio pode quedar fóra. O oeste ha de ser menor ca o leste e o sur menor ca o norte; non se admiten caixas degradadas nin que crucen o antimeridiano. Unha área válida sen rutas devolve unha páxina baleira. |
+| `cursor` | Continuación opaca, como máximo de 1024 caracteres, tomada de `nextCursor`. A petición ha de repetir o mesmo `limit` efectivo e a mesma `bbox`; omitir `limit` equivale a 20 e dúas `bbox` numericamente iguais son a mesma. |
+
+Un parámetro repetido, un número non finito, unha coordenada fóra de rango ou
+un cursor mal formado, dunha versión descoñecida ou doutra petición responden
+o mesmo `400`, sen indicar o parámetro nin o motivo.
+
+Exemplo de resposta a `GET /api/v1/routes?limit=1` cando hai máis rutas:
+
+```json
+{
+  "items": [
+    {
+      "id": "6f1d2c1e-8a8c-4c47-9f61-5d1c8c2a6b10",
+      "name": {"gl": "Ruta do Tambre", "es": "Ruta del Tambre"},
+      "shortDescription": {"gl": "Ruta pola beira do río."},
+      "distanceMeters": 1234.5,
+      "ascentMeters": 40,
+      "intendedDurationMinutes": 185,
+      "bbox": [-8.22, 42.6, -8.2, 42.62]
+    }
+  ],
+  "nextCursor": "AW8dLB6KjExHn2FdHIwqaxABAA"
+}
+```
+
+| Campo | Contido |
+|---|---|
+| `items` | Resumos da páxina; `[]` se non hai ningún. |
+| `nextCursor` | Continuación da seguinte páxina; non aparece na última. Non hai total, número de páxina nin cursor cara atrás. |
+| `id`, `name`, `shortDescription`, `distanceMeters`, `ascentMeters`, `intendedDurationMinutes` | Igual ca no detalle. |
+| `bbox` | Extensión da pista completa como `[oeste, sur, leste, norte]`; pode exceder a área pedida e é degradada nun eixe se a pista é recta. |
+
+O resumo omite a pista, os puntos de avaliación, os dereitos e a atribución,
+a data de revisión do acceso e todo o que tampouco aparece no detalle.
+
+Cada páxina avalía a elixibilidade de novo e continúa despois do último
+identificador da anterior; non é unha instantánea do catálogo. Entre páxinas
+pode aparecer unha ruta nova cun identificador posterior ao cursor, mentres que
+unha anterior só aparece nun percorrido novo. Unha retirada ou unha caducidade
+poden eliminar resultados pendentes e unha substitución pode cambiar o seu
+resumo. Unha ruta elixible que non cambia aparece unha soa vez. O cursor segue
+sendo válido aínda que a súa última ruta xa non sexa elixible; non concede
+ningún acceso.
+
+A lectura ten o mesmo límite de cinco segundos ca o detalle e as respostas
+definen `Cache-Control: no-store`.

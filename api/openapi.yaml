@@ -49,6 +49,69 @@ paths:
                 $ref: "#/components/schemas/UnavailableHealth"
         "500":
           $ref: "#/components/responses/InternalError"
+  /api/v1/routes:
+    get:
+      operationId: listRoutes
+      summary: List published routes for the catalogue and map
+      description: >-
+        Returns lightweight summaries of the routes whose current public
+        revision is eligible at the request instant, in ascending route id
+        order. Each continuation judges eligibility afresh, so routes may
+        appear, change or disappear between pages; it is not a frozen
+        snapshot. Unchanged eligible routes appear once.
+      tags: [routes]
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: Page size; 20 when absent.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: bbox
+          in: query
+          required: false
+          description: >-
+            WGS 84 area as west,south,east,north degrees. Only routes whose
+            track intersects it, boundary included, are listed. West must be
+            less than east and south less than north; boxes crossing the
+            antimeridian are invalid.
+          style: form
+          explode: false
+          schema:
+            type: array
+            minItems: 4
+            maxItems: 4
+            items:
+              type: number
+              format: double
+        - name: cursor
+          in: query
+          required: false
+          description: >-
+            Opaque continuation from a previous page's nextCursor. The request
+            must repeat that page's limit and bbox.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 1024
+            pattern: "^[A-Za-z0-9_-]+$"
+      responses:
+        "200":
+          description: One page of route summaries.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RouteList"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /api/v1/routes/{routeId}:
     get:
       operationId: getRoute
@@ -208,6 +271,64 @@ components:
             $ref: "#/components/schemas/EvaluationPoint"
         track:
           $ref: "#/components/schemas/LineString"
+    RouteList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/RouteSummary"
+        nextCursor:
+          description: Continuation for the next page; absent on the last page.
+          type: string
+          minLength: 1
+          maxLength: 1024
+    RouteSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - shortDescription
+        - distanceMeters
+        - ascentMeters
+        - intendedDurationMinutes
+        - bbox
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          $ref: "#/components/schemas/LocalizedText"
+        shortDescription:
+          $ref: "#/components/schemas/LocalizedText"
+        distanceMeters:
+          type: number
+          format: double
+          minimum: 0
+        ascentMeters:
+          description: GPX-calculated ascent when present, otherwise the documented editorial ascent.
+          type: number
+          format: double
+          minimum: 0
+        intendedDurationMinutes:
+          description: Unrounded intended duration; consumers take the ceiling in hours.
+          type: integer
+          minimum: 1
+        bbox:
+          description: >-
+            Extent of the whole track as [west, south, east, north] WGS 84
+            degrees. It may extend beyond the requested area and is
+            degenerate on one axis for a straight track.
+          type: array
+          minItems: 4
+          maxItems: 4
+          items:
+            type: number
+            format: double
     LocalizedText:
       description: Galician text with an optional editorially reviewed Spanish version.
       type: object

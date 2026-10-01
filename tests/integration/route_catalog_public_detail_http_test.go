@@ -36,8 +36,10 @@ func (alwaysReady) Ready(context.Context) error { return nil }
 // whatever instant *now holds when a request arrives.
 func publicAPI(t *testing.T, f stagingFixture, now *time.Time) http.Handler {
 	t.Helper()
-	routes := publicroute.NewUseCase(f.store, func() time.Time { return *now })
-	server, err := httpserver.New("", app.NewHandler(alwaysReady{}, routes), silentLogger())
+	clock := func() time.Time { return *now }
+	routes := publicroute.NewUseCase(f.store, clock)
+	list := publicroute.NewListUseCase(f.store, clock)
+	server, err := httpserver.New("", app.NewHandler(alwaysReady{}, routes, list), silentLogger())
 	if err != nil {
 		t.Fatalf("create API server: %v", err)
 	}
@@ -94,8 +96,17 @@ func (f stagingFixture) importPrivatePublicDetailTrack(t *testing.T, slot int) u
 	t.Helper()
 	imported := f.importReady(t, publicDetailTrackGPX(slot))
 	t.Cleanup(func() { deleteRouteForecastReferences(t, f.pool, imported.RouteID) })
+	f.seedReviewedSpanishAndSentinels(t, imported.RouteID)
+	f.approve(t, imported.RouteID, 1)
+	return imported.RouteID
+}
+
+// seedReviewedSpanishAndSentinels gives draft revision 1 of routeID reviewed
+// Spanish text and sentinel values in its private rights fields.
+func (f stagingFixture) seedReviewedSpanishAndSentinels(t *testing.T, routeID uuid.UUID) {
+	t.Helper()
 	_, err := f.drafts.Edit(context.Background(), drafts.EditInput{
-		RouteID: imported.RouteID, RevisionNumber: 1,
+		RouteID: routeID, RevisionNumber: 1,
 		NameES: drafts.Set("Ruta del Tambre"), ShortDescriptionES: drafts.Set("Ruta por la orilla del Tambre."),
 		RightsDescription:           drafts.Set(rightsDescriptionMark),
 		PermissionEvidenceReference: drafts.Set(evidenceMark),
@@ -105,11 +116,9 @@ func (f stagingFixture) importPrivatePublicDetailTrack(t *testing.T, slot int) u
 	}
 	// Changing Spanish resets its review, so the review is a later edit.
 	reviewed := true
-	if _, err := f.drafts.Edit(context.Background(), drafts.EditInput{RouteID: imported.RouteID, RevisionNumber: 1, SpanishReviewed: &reviewed}); err != nil {
+	if _, err := f.drafts.Edit(context.Background(), drafts.EditInput{RouteID: routeID, RevisionNumber: 1, SpanishReviewed: &reviewed}); err != nil {
 		t.Fatalf("review Spanish: %v", err)
 	}
-	f.approve(t, imported.RouteID, 1)
-	return imported.RouteID
 }
 
 func TestRouteCatalogPublicDetail_ServesPublicationReplacementAndWithdrawalOverHTTP(t *testing.T) {

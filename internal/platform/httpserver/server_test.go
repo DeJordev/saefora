@@ -88,6 +88,10 @@ func (strictFailureHandler) GetRoute(context.Context, api.GetRouteRequestObject)
 	return nil, errors.New("private strict handler failure")
 }
 
+func (strictFailureHandler) ListRoutes(context.Context, api.ListRoutesRequestObject) (api.ListRoutesResponseObject, error) {
+	return nil, errors.New("private strict handler failure")
+}
+
 func TestStrictErrorResponseMatchesGeneratedContract(t *testing.T) {
 	contractResponse := api.InternalErrorJSONResponse{
 		Body:    api.ErrorHealth{Status: api.Error},
@@ -166,6 +170,10 @@ func (invalidResponseHandler) GetReadiness(context.Context, api.GetReadinessRequ
 }
 
 func (invalidResponseHandler) GetRoute(context.Context, api.GetRouteRequestObject) (api.GetRouteResponseObject, error) {
+	return nil, errors.New("private strict handler failure")
+}
+
+func (invalidResponseHandler) ListRoutes(context.Context, api.ListRoutesRequestObject) (api.ListRoutesResponseObject, error) {
 	return nil, errors.New("private strict handler failure")
 }
 

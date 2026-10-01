@@ -49,8 +49,8 @@ func TestRouteCatalogPublicDetail_CancelsPoolWaitAndReturnsSafeError(t *testing.
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	pool := occupiedPublicDetailPool(t, ctx)
-	routes := publicroute.NewUseCase(postgres.NewStore(pool), time.Now)
-	server, err := httpserver.New("", app.NewHandler(alwaysReady{}, routes), silentLogger())
+	store := postgres.NewStore(pool)
+	server, err := httpserver.New("", app.NewHandler(alwaysReady{}, publicroute.NewUseCase(store, time.Now), publicroute.NewListUseCase(store, time.Now)), silentLogger())
 	if err != nil {
 		t.Fatalf("create server: %v", err)
 	}

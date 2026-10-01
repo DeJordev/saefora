@@ -60,9 +60,11 @@ func newHealthHandler(t *testing.T, databaseURL string, version int64) http.Hand
 	}
 	checker := database.NewForPool(pool, version)
 	t.Cleanup(checker.Close)
-	routes := publicroute.NewUseCase(postgres.NewStore(pool), time.Now)
+	store := postgres.NewStore(pool)
+	routes := publicroute.NewUseCase(store, time.Now)
+	list := publicroute.NewListUseCase(store, time.Now)
 
-	server, err := httpserver.New("", app.NewHandler(checker, routes), silentLogger())
+	server, err := httpserver.New("", app.NewHandler(checker, routes, list), silentLogger())
 	if err != nil {
 		t.Fatalf("create server: %v", err)
 	}

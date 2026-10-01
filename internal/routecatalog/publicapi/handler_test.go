@@ -30,7 +30,7 @@ func (s stubReader) ReadPublicRoute(context.Context, uuid.UUID, time.Time) (publ
 func ptr[T any](v T) *T { return &v }
 
 func handlerFor(reader publicroute.Reader) publicapi.Handler {
-	return publicapi.NewHandler(publicroute.NewUseCase(reader, time.Now))
+	return publicapi.NewHandler(publicroute.NewUseCase(reader, time.Now), nil)
 }
 
 func record() publicroute.Record {

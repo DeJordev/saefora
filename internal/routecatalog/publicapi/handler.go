@@ -1,9 +1,10 @@
 // Package publicapi serves route-catalog's public HTTP operations by mapping
-// the publicroute use case onto the generated API contract.
+// the publicroute use cases onto the generated API contract.
 //
 // It owns only the translation between domain results and generated types:
-// eligibility and the public presentation rules stay in publicroute, and the
-// transport's generic 500 answers every failure other than a missing route.
+// eligibility, request validation and the public presentation rules stay in
+// publicroute, and the transport's generic 500 answers every failure other
+// than a missing route or an invalid list request.
 package publicapi
 
 import (
@@ -26,11 +27,13 @@ const routeReadTimeout = 5 * time.Second
 // Handler implements the generated strict route operations.
 type Handler struct {
 	routes *publicroute.UseCase
+	list   *publicroute.ListUseCase
 }
 
-// NewHandler returns a Handler that reads public routes through routes.
-func NewHandler(routes *publicroute.UseCase) Handler {
-	return Handler{routes: routes}
+// NewHandler returns a Handler that reads route detail through routes and
+// pages of summaries through list.
+func NewHandler(routes *publicroute.UseCase, list *publicroute.ListUseCase) Handler {
+	return Handler{routes: routes, list: list}
 }
 
 // GetRoute answers the public detail of an eligible route, the documented 404
