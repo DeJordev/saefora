@@ -1,4 +1,5 @@
-// Package publication makes an approved route revision public.
+// Package publication makes an approved route revision public and takes a
+// public revision out of public view by withdrawal or permission expiry.
 //
 // Promotion is fail-closed: a revision becomes the route's public revision
 // only after target staging has durably confirmed every ordered forecast
@@ -17,4 +18,10 @@
 //
 // Promotion serializes with staging, cancellation and retirement of the same
 // revision, and with every other promotion of the same route.
+//
+// Withdrawal and expiry never move the public pointer. A withdrawal records
+// the actor's decision; an expiry record has no actor and dates the instant
+// from which the revision was already ineligible. Both commit before a single
+// retirement attempt, whose incomplete outcome stays pending for
+// reconciliation.
 package publication

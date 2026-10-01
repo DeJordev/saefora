@@ -17,8 +17,19 @@
 | [`internal/hiking/windows`](../../internal/hiking/windows) | Núcleo puro da política `hiking-v1`: xanelas, categorías, ausencias e avisos. |
 | [`internal/hiking/targeteval`](../../internal/hiking/targeteval) | Valoración de revisións do obxectivo de predición cunha soa lectura da execución promovida. |
 | [`internal/hiking/pointeval`](../../internal/hiking/pointeval) | Valoración dunha coordenada cunha soa consulta puntual, sen conservar a entrada. |
+| [`internal/routecatalog`](../../internal/routecatalog) | Tipos compartidos do catálogo de rutas e do seu estado editorial. |
+| [`internal/routecatalog/gpx`](../../internal/routecatalog/gpx), [`internal/routecatalog/geography`](../../internal/routecatalog/geography) | Lectura limitada dun único track GPX continuo e elixibilidade da liña completa fronte ao límite oficial de Galicia fixado. |
+| [`internal/routecatalog/drafts`](../../internal/routecatalog/drafts) | Importación, lectura e edición de borradores privados, con datos editoriais e puntos ordenados. |
+| [`internal/routecatalog/readiness`](../../internal/routecatalog/readiness), [`internal/routecatalog/duplicates`](../../internal/routecatalog/duplicates) | Validación para a revisión humana e resolución explícita de tracks duplicados. |
+| [`internal/routecatalog/review`](../../internal/routecatalog/review) | Decisións editoriais privadas: validar, aprobar e rexeitar revisións. |
+| [`internal/routecatalog/staging`](../../internal/routecatalog/staging) | Preparación privada dos obxectivos de predición ordenados e retirada das súas referencias ao pechala. |
+| [`internal/routecatalog/publication`](../../internal/routecatalog/publication) | Publicación, substitución e restauración dunha revisión aprobada; retirada e caducidade do permiso. |
+| [`internal/routecatalog/reconcile`](../../internal/routecatalog/reconcile) | Pasada limitada de caducidades e retiradas de referencias pendentes. |
+| [`internal/routecatalog/publicroute`](../../internal/routecatalog/publicroute), [`internal/routecatalog/publicapi`](../../internal/routecatalog/publicapi) | Lecturas públicas de detalle e listaxe paginada e o seu servizo HTTP. |
+| [`internal/routecatalog/postgres`](../../internal/routecatalog/postgres), [`internal/routecatalog/adminapp`](../../internal/routecatalog/adminapp) | Adaptador PostgreSQL/PostGIS e composición, argumentos e saída das ordes administrativas. |
 
 As consultas SQL fonte están en [`db/queries`](../../db/queries), as migracións
 en [`db/migrations`](../../db/migrations) e os tipos xerados baixo
-`internal/generated` e `web/generated`. Modifícanse as fontes e execútase
+`internal/generated`, `web/generated` e o `postgres/generated` de cada
+capacidade. Modifícanse as fontes e execútase
 `make generate`; non se editan os resultados da xeración.
