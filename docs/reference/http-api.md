@@ -73,7 +73,7 @@ Exemplo de resposta a `GET /api/v1/routes?limit=1` cando hai máis rutas:
     {
       "id": "6f1d2c1e-8a8c-4c47-9f61-5d1c8c2a6b10",
       "name": {"gl": "Ruta do Tambre", "es": "Ruta del Tambre"},
-      "shortDescription": {"gl": "Ruta pola beira do río."},
+      "shortDescription": {"gl": "Ruta pola beira do río.", "es": "Ruta por la orilla del río."},
       "distanceMeters": 1234.5,
       "ascentMeters": 40,
       "intendedDurationMinutes": 185,
