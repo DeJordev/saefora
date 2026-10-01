@@ -9,6 +9,7 @@ package publicapi
 import (
 	"context"
 	"errors"
+	"time"
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
@@ -17,6 +18,10 @@ import (
 )
 
 const cacheControlNoStore = "no-store"
+
+// routeReadTimeout bounds pool acquisition and queries, leaving time to render
+// the response before the transport's ten-second write deadline.
+const routeReadTimeout = 5 * time.Second
 
 // Handler implements the generated strict route operations.
 type Handler struct {
@@ -31,6 +36,8 @@ func NewHandler(routes *publicroute.UseCase) Handler {
 // GetRoute answers the public detail of an eligible route, the documented 404
 // for any route without one, or an error for the transport's generic 500.
 func (h Handler) GetRoute(ctx context.Context, request api.GetRouteRequestObject) (api.GetRouteResponseObject, error) {
+	ctx, cancel := context.WithTimeout(ctx, routeReadTimeout)
+	defer cancel()
 	route, err := h.routes.Get(ctx, request.RouteId)
 	if errors.Is(err, publicroute.ErrNotFound) {
 		return api.GetRoute404JSONResponse{NotFoundJSONResponse: api.NotFoundJSONResponse{

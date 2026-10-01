@@ -22,6 +22,10 @@ aínda que a reconciliación non se executase. Unha ruta inexistente, nunca
 publicada, retirada ou con permiso caducado responde o mesmo `404`, sen
 indicar a causa.
 
+A lectura ten un límite de cinco segundos, incluída a espera por unha conexión
+de PostgreSQL. Se se esgota, responde o `500` xenérico con `no-store`; unha
+cancelación da petición tamén cancela a lectura.
+
 | Campo | Contido |
 |---|---|
 | `id` | Identificador estable da ruta. |
