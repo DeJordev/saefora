@@ -25,6 +25,14 @@ desde `S+1 h` ata `E`. A luz diúrna utiliza a saída e a posta do sol da data
 UTC de `S`. Avalíase a xanela completa en todos os puntos, sen simular o
 avance dunha persoa por unha ruta.
 
+Unha valoración recibe de un a cinco **puntos de avaliación**. Varios puntos
+poden compartir o mesmo obxectivo monitorizado de predición: a serie dese
+obxectivo lese unha soa vez da mesma execución, pero cada punto conserva a súa
+posición, a súa altitude e a súa propia evidencia. Por iso as ausencias, as
+condicións limitantes e o aviso de cota de neve identifican o punto orixinal,
+e dous puntos co mesmo obxectivo e altitudes distintas poden recibir avisos
+diferentes. O límite de cinco conta puntos, non obxectivos distintos.
+
 ## Criterios da política `hiking-v1`
 
 Os límites inferiores de cada tramo son inclusivos. As categorías son

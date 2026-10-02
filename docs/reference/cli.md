@@ -53,8 +53,9 @@ despois, liñas `effective_point`, `value`, `absence`, `solar` e
 `cache_hit`, `cache_filled`, `uncached_no_run`, `uncached_stale_run` e
 `uncached_solar_failed`.
 
-`admin hiking evaluate` valora as xanelas candidatas dunha a cinco revisións
-monitorizadas, na orde indicada. `--duration` son horas enteiras; a altitude
+`admin hiking evaluate` valora as xanelas candidatas de un a cinco puntos de
+revisións monitorizadas, na orde indicada. Unha revisión pode repetirse con
+altitudes distintas; cada aparición é un punto propio. `--duration` son horas enteiras; a altitude
 opcional é un número finito de metros entre -500 e 9000, e se se omite queda
 descoñecida. Só consulta a execución WRF de 1 km promovida e non necesita a
 clave de MeteoSIX. A saída diagnóstica mostra política, modelo, malla,
