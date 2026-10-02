@@ -31,9 +31,7 @@ func assertPublicationState(t *testing.T, name string, checker *publicroute.Eval
 func (f stagingFixture) replaceWithPointCorrection(t *testing.T, routeID uuid.UUID, edit2 func()) {
 	t.Helper()
 	points := []drafts.PointSelection{{GPXIndex: 1}, {GPXIndex: 2}, {GPXIndex: 3}}
-	if _, err := f.drafts.Edit(context.Background(), drafts.EditInput{RouteID: routeID, RevisionNumber: 1, Points: &points}); err != nil {
-		t.Fatalf("derive point correction: %v", err)
-	}
+	f.editDraft(t, routeID, 1, drafts.EditInput{Points: &points})
 	if edit2 != nil {
 		edit2()
 	}
@@ -74,13 +72,9 @@ func TestRouteExperienceInput_CheckPublicationFollowsReplacementAndWithdrawal(t 
 
 func TestRouteExperienceInput_CheckPublicationJudgesEachInstant(t *testing.T) {
 	f := newStagingFixture(t)
-	ctx := context.Background()
 	expires := time.Now().Add(time.Hour).UTC().Truncate(time.Microsecond)
 	setExpiry := func(routeID uuid.UUID, number int) {
-		edit := drafts.EditInput{RouteID: routeID, RevisionNumber: number, PermissionExpiresAt: drafts.Set(expires)}
-		if _, err := f.drafts.Edit(ctx, edit); err != nil {
-			t.Fatalf("set permission expiry of revision %d: %v", number, err)
-		}
+		f.editDraft(t, routeID, number, drafts.EditInput{PermissionExpiresAt: drafts.Set(expires)})
 	}
 	expiring, _ := f.publishEvaluationInputTrack(t, 21, func(routeID uuid.UUID) { setExpiry(routeID, 1) })
 	expiringRevision := publicRevisionID(t, f.pool, expiring)
@@ -104,7 +98,7 @@ func TestRouteExperienceInput_CheckPublicationJudgesEachInstant(t *testing.T) {
 		{"eligible replacement", replaced, replacedRevision, expires.Add(-time.Microsecond), publicroute.PublicationReplaced},
 		{"expired replacement", replaced, replacedRevision, expires, publicroute.PublicationUnavailable},
 	} {
-		assertPublicationState(t, tc.name, publicroute.NewEvaluationUseCase(f.store, func() time.Time { return tc.at }), tc.routeID, tc.expected, tc.want)
+		assertPublicationState(t, tc.name, evaluationInputAt(f.store, tc.at), tc.routeID, tc.expected, tc.want)
 	}
 }
 

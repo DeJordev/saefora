@@ -59,6 +59,15 @@ func (f stagingFixture) publishEvaluationInputTrack(t *testing.T, slot int, prep
 	return routeID, stagedTargetIDs(staged)
 }
 
+// editDraft applies edit to draft revision number of routeID.
+func (f stagingFixture) editDraft(t *testing.T, routeID uuid.UUID, number int, edit drafts.EditInput) {
+	t.Helper()
+	edit.RouteID, edit.RevisionNumber = routeID, number
+	if _, err := f.drafts.Edit(context.Background(), edit); err != nil {
+		t.Fatalf("edit draft revision %d: %v", number, err)
+	}
+}
+
 func evaluationInputAt(store publicroute.EvaluationReader, at time.Time) *publicroute.EvaluationUseCase {
 	return publicroute.NewEvaluationUseCase(store, func() time.Time { return at })
 }
@@ -89,9 +98,7 @@ func TestRouteExperienceInput_ReadsCoherentPublishedRevision(t *testing.T) {
 			{GPXIndex: 2, EditorialAltitude: &drafts.EditorialAltitude{AltitudeMeters: 999, Source: "IGN"}},
 			{GPXIndex: 3}, {GPXIndex: 4},
 		}
-		if _, err := f.drafts.Edit(ctx, drafts.EditInput{RouteID: routeID, RevisionNumber: 1, Points: &points}); err != nil {
-			t.Fatalf("select five points: %v", err)
-		}
+		f.editDraft(t, routeID, 1, drafts.EditInput{Points: &points})
 		f.seedReviewedSpanishAndSentinels(t, routeID)
 	}
 	for _, tc := range []struct {
@@ -139,10 +146,7 @@ func TestRouteExperienceInput_PreservesDurationsAboveEvaluationLimit(t *testing.
 	ctx := context.Background()
 	for i, minutes := range []int{721, 2147483647} {
 		routeID, _ := f.publishEvaluationInputTrack(t, 2+i, func(routeID uuid.UUID) {
-			edit := drafts.EditInput{RouteID: routeID, RevisionNumber: 1, IntendedDurationMinutes: drafts.Set(minutes)}
-			if _, err := f.drafts.Edit(ctx, edit); err != nil {
-				t.Fatalf("set %d-minute duration: %v", minutes, err)
-			}
+			f.editDraft(t, routeID, 1, drafts.EditInput{IntendedDurationMinutes: drafts.Set(minutes)})
 		})
 
 		got, err := evaluationInputAt(f.store, time.Now()).GetEvaluationInput(ctx, routeID)
@@ -160,10 +164,7 @@ func TestRouteExperienceInput_HidesIneligibleRoutes(t *testing.T) {
 	draft := f.importReady(t, evaluationInputTrackGPX(4)).RouteID
 	approved := f.importEvaluationInputTrack(t, 5, nil)
 	expiring, _ := f.publishEvaluationInputTrack(t, 6, func(routeID uuid.UUID) {
-		edit := drafts.EditInput{RouteID: routeID, RevisionNumber: 1, PermissionExpiresAt: drafts.Set(expires)}
-		if _, err := f.drafts.Edit(ctx, edit); err != nil {
-			t.Fatalf("set permission expiry: %v", err)
-		}
+		f.editDraft(t, routeID, 1, drafts.EditInput{PermissionExpiresAt: drafts.Set(expires)})
 	})
 	withdrawn, _ := f.publishEvaluationInputTrack(t, 7, nil)
 	// A deactivation outage leaves retirement pending; withdrawal still hides the route.
