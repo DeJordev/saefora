@@ -37,8 +37,11 @@ silencio.
 
 A revisión require texto galego, dereitos de publicación demostrados,
 atribución, revisión do acceso, desnivel verificable e tres a cinco puntos
-ordenados do trazado. A duración prevista conserva os minutos editoriais; o
-seu teito en horas debe estar entre 1 e 12. A altitude dun punto é opcional.
+ordenados do trazado. A duración prevista conserva os minutos editoriais e
+debe ser positiva,
+sen límite de publicación por duración. O límite de 12 horas pertence á
+valoración de condicións; non impide publicar nin consultar a ruta. A altitude
+dun punto é opcional.
 O castelán aparece só coa parella de textos revisada, sen tradución automática.
 Nada disto certifica que o percorrido sexa seguro nin que o acceso siga permitido.
 

@@ -184,16 +184,6 @@ func validateDuration(snap RevisionSnapshot) []Blocker {
 		}}
 	}
 
-	mins := *snap.IntendedDurationMinutes
-	ceilingHours := int(math.Ceil(float64(mins) / 60.0))
-	if ceilingHours < 1 || ceilingHours > 12 {
-		return []Blocker{{
-			Field:   "intended_duration_minutes",
-			Code:    "out_of_range",
-			Message: "intended duration ceiling must be between 1 and 12 hours",
-		}}
-	}
-
 	return nil
 }
 

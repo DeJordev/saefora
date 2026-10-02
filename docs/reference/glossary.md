@@ -43,7 +43,7 @@ unha pantalla pública para el.
 | Ruta en borrador | Revisión importada e privada que aínda require validación e revisión humana. | `route_revisions` |
 | Ruta publicada | Ruta cuxa revisión aprobada foi publicada expresamente e segue sendo elixible. | `routes.current_public_revision_id` |
 | Ruta retirada | Ruta que deixou de aparecer no catálogo sen perder identidade nin historia. | `route_withdrawal_decisions` |
-| Duración prevista | Minutos editoriais; o teito en horas debe ser compatible coa valoración. | `route_revisions` |
+| Duración prevista | Minutos editoriais positivos, sen límite de publicación por duración; a valoración admite un teito de ata 12 horas. | `route_revisions` |
 
 O [ciclo editorial](../explanation/route-lifecycle.md) explica a conxelación
 das revisións, os permisos e a recuperación dos efectos pendentes.

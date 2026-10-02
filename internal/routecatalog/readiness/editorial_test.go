@@ -72,7 +72,8 @@ func TestValidateEditorialReadiness_DurationBoundaries(t *testing.T) {
 		{name: "1 minute duration (ceil 1 hour)", minutes: ptr(1), wantBlocker: false},
 		{name: "60 minutes duration (ceil 1 hour)", minutes: ptr(60), wantBlocker: false},
 		{name: "720 minutes duration (ceil 12 hours)", minutes: ptr(720), wantBlocker: false},
-		{name: "721 minutes duration (ceil 13 hours)", minutes: ptr(721), wantBlocker: true},
+		{name: "721 minutes duration (ceil 13 hours)", minutes: ptr(721), wantBlocker: false},
+		{name: "maximum integer duration", minutes: ptr(int(^uint(0) >> 1)), wantBlocker: false},
 	}
 
 	for _, tc := range tests {
