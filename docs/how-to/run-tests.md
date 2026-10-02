@@ -38,6 +38,18 @@ de carreiras. O gate de CI usa esa opción:
 make test GO_TEST_FLAGS=-race
 ```
 
+`make check` tamén executa a proba do garda de rutas de Caddy,
+[`deploy/caddy/route-guard.caddy`](../../deploy/caddy/route-guard.caddy). Non
+precisa PostgreSQL nin instalar Caddy: usa a versión fixada en `tools/caddy/go.mod`, que Go compila e garda na
+caché a primeira vez. A proba arrinca Caddy como proceso nativo en portos de
+loopback, substitúe a comprobación de dispoñibilidade de Go por un stub e
+comproba que ningunha ruta retirada, caducada ou substituída se serve. Para
+executala soa:
+
+```sh
+go test -count=1 ./deploy/caddy/
+```
+
 A proba real de MeteoSIX é manual e queda fóra do gate. Execútaa só cunha
 clave propia no ambiente; sen `METEOSIX_API_KEY` omítese antes da chamada á
 rede:

@@ -60,6 +60,7 @@ bootstrap:
 	@command -v "$(GO)" >/dev/null 2>&1 || { echo 'Go is required (see go.mod).' >&2; exit 2; }
 	$(GO) mod download
 	$(GO) mod download -modfile=tools/golangci-lint/go.mod
+	$(GO) mod download -modfile=tools/caddy/go.mod
 	@command -v "$(NPM)" >/dev/null 2>&1 || { echo 'npm is required (see .node-version).' >&2; exit 2; }
 	"$(NPM)" --prefix api/generation ci --ignore-scripts
 	@if [ -f web/package-lock.json ]; then \

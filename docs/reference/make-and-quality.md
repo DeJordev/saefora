@@ -5,7 +5,7 @@ actual. Os máis usados son:
 
 | Target | Efecto |
 |---|---|
-| `bootstrap` | Descarga ferramentas Go, dependencias npm e o navegador de proba. |
+| `bootstrap` | Descarga ferramentas Go (incluído Caddy fixado), dependencias npm e o navegador de proba. |
 | `dev-db`, `migrate` | Inicia PostgreSQL/PostGIS local e aplica as migracións. |
 | `generate` | Valida OpenAPI e rexenera código Go, cliente TypeScript e consultas sqlc. |
 | `test`, `test-integration` | Probas unitarias e de scripts; integración contra a base de desenvolvemento. |

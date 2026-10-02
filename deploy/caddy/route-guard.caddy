@@ -1,0 +1,87 @@
+# Route guard for the prerendered web client.
+#
+# Route detail artifacts embed published route facts, so serving them must not
+# depend on regeneration having caught up with a withdrawal, an expiry or a
+# replacement. Every route document and payload request first asks Go whether
+# the route is currently available, and the answer selects the artifact.
+#
+# Import this file at the top level of a Caddyfile, then inside the site block
+# that serves the static client:
+#
+#     import saefora_route_guard <check-upstream> <artifact-root>
+#
+# Place the import before every other handle in that site block. Caddy keeps
+# the guard's named matchers in source order, so an earlier handle whose path
+# covers /rutas/, /es/ or /internal would answer those requests unchecked.
+#
+# <check-upstream>  Loopback host:port of the Go availability check.
+# <artifact-root>   Directory of token-addressed artifacts, outside the public
+#                   site root so that no public path reaches them unguarded:
+#                     routes/<id>/<token>/{index.html,_payload.json}
+#                     routes/es/<id>/<token>/{index.html,_payload.json}
+#                     shell/index.html, shell/es/index.html
+#
+# The check answers 204 with X-Saefora-Publication-Token for an available
+# route, 404 for any unavailable route and 503 when it cannot verify. Errors
+# are raised, not written, so the importing site renders them in handle_errors;
+# that block must set its own root, because the guard points root at the
+# artifact directory.
+(saefora_route_guard) {
+	@saeforaInternal path /internal /internal/*
+	handle @saeforaInternal {
+		error 404
+	}
+
+	@saeforaRouteBare path_regexp ^/(es/)?rutas/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+	handle @saeforaRouteBare {
+		redir {path}/{?query} 308
+	}
+
+	@saeforaRoute path_regexp saeforaRoute ^/(es/)?rutas/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/(index\.html|_payload\.json)?$
+	handle @saeforaRoute {
+		header Cache-Control no-store
+		route {
+			forward_auth {args[0]} {
+				uri /internal/route-availability?route={re.saeforaRoute.2}
+				copy_headers X-Saefora-Publication-Token
+				transport http {
+					response_header_timeout 5s
+				}
+
+				@saeforaUnavailable status 404
+				handle_response @saeforaUnavailable {
+					error 404
+				}
+				handle_response {
+					error 503
+				}
+			}
+
+			# The token becomes a path segment, so anything but the documented
+			# base64url HMAC shape fails closed instead of reaching the filesystem.
+			@saeforaTokenInvalid not header_regexp X-Saefora-Publication-Token ^[A-Za-z0-9_-]{43}$
+			error @saeforaTokenInvalid 503
+
+			root * {args[1]}
+			@saeforaPayload path */_payload.json
+			handle @saeforaPayload {
+				rewrite * /routes/{re.saeforaRoute.1}{re.saeforaRoute.2}/{header.X-Saefora-Publication-Token}/_payload.json
+				file_server
+			}
+			handle {
+				try_files /routes/{re.saeforaRoute.1}{re.saeforaRoute.2}/{header.X-Saefora-Publication-Token}/index.html /shell/{re.saeforaRoute.1}index.html
+				file_server
+			}
+		}
+	}
+
+	# Any other path in the route space is malformed or ambiguous. It fails
+	# closed rather than reaching files the site root might hold.
+	@saeforaRouteSpace {
+		path /rutas/* /es/rutas/*
+		not path /rutas/ /rutas/index.html /rutas/_payload.json /es/rutas/ /es/rutas/index.html /es/rutas/_payload.json
+	}
+	handle @saeforaRouteSpace {
+		error 404
+	}
+}
