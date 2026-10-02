@@ -1,5 +1,6 @@
-// Package publicroute reads published routes: the public detail of one route
-// and pages of lightweight summaries for the catalogue and map.
+// Package publicroute reads published routes: the public detail of one route,
+// pages of lightweight summaries for the catalogue and map, and the coherent
+// evaluation input of one route.
 //
 // A route is visible only while its current public revision is eligible at
 // the request instant: the route is not withdrawn and its publication
@@ -12,6 +13,12 @@
 // Spanish appears only when both Spanish fields exist and were reviewed. The
 // original GPX, rights description, permission evidence and expiry, review
 // states, decisions, actors and forecast references never enter it.
+//
+// Evaluation input pairs the public detail with the server-only identity of
+// its revision and the confirmed forecast target of every evaluation point,
+// all read from one snapshot. A point without exactly one confirmed, active
+// target at its own vertex makes the whole input ErrCorruptData. Revision and
+// target identifiers never enter a public representation.
 //
 // A list page continues by keyset over ascending route id through an opaque
 // cursor bound to the page size and area of the request that produced it.

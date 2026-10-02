@@ -192,3 +192,52 @@ func (q *Queries) ListEligiblePublicSummaries(ctx context.Context, arg ListEligi
 	}
 	return items, nil
 }
+
+const listEvaluationTargets = `-- name: ListEvaluationTargets :many
+SELECT
+	ordinal,
+	latitude,
+	longitude,
+	target_revision_id,
+	(retired_at IS NOT NULL)::boolean AS retired
+FROM route_target_references
+WHERE route_revision_id = $1
+ORDER BY ordinal
+`
+
+type ListEvaluationTargetsRow struct {
+	Ordinal          int32
+	Latitude         float64
+	Longitude        float64
+	TargetRevisionID pgtype.Int8
+	Retired          bool
+}
+
+// Returns the staged forecast target references of one revision in editorial
+// order. Callers read it in the snapshot that selected the eligible revision,
+// so the references and the revision always belong together.
+func (q *Queries) ListEvaluationTargets(ctx context.Context, routeRevisionID int64) ([]ListEvaluationTargetsRow, error) {
+	rows, err := q.db.Query(ctx, listEvaluationTargets, routeRevisionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListEvaluationTargetsRow
+	for rows.Next() {
+		var i ListEvaluationTargetsRow
+		if err := rows.Scan(
+			&i.Ordinal,
+			&i.Latitude,
+			&i.Longitude,
+			&i.TargetRevisionID,
+			&i.Retired,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

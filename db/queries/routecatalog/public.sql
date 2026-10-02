@@ -57,3 +57,17 @@ WHERE ro.withdrawn_at IS NULL
   )
 ORDER BY ro.id
 LIMIT sqlc.arg(row_limit);
+
+-- name: ListEvaluationTargets :many
+-- Returns the staged forecast target references of one revision in editorial
+-- order. Callers read it in the snapshot that selected the eligible revision,
+-- so the references and the revision always belong together.
+SELECT
+	ordinal,
+	latitude,
+	longitude,
+	target_revision_id,
+	(retired_at IS NOT NULL)::boolean AS retired
+FROM route_target_references
+WHERE route_revision_id = $1
+ORDER BY ordinal;
