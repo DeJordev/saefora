@@ -18,7 +18,10 @@
 // its revision and the confirmed forecast target of every evaluation point,
 // all read from one snapshot. A point without exactly one confirmed, active
 // target at its own vertex makes the whole input ErrCorruptData. Revision and
-// target identifiers never enter a public representation.
+// target identifiers never enter a public representation. A later
+// publication check, a fresh read outside that snapshot, reports whether the
+// revision is unchanged, replaced or unavailable at its own instant;
+// unavailability takes precedence and storage failures stay errors.
 //
 // A list page continues by keyset over ascending route id through an opaque
 // cursor bound to the page size and area of the request that produced it.

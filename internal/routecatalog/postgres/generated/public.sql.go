@@ -86,6 +86,29 @@ func (q *Queries) GetEligiblePublicRevision(ctx context.Context, arg GetEligible
 	return i, err
 }
 
+const getEligiblePublicRevisionID = `-- name: GetEligiblePublicRevisionID :one
+SELECT r.id
+FROM routes ro
+JOIN route_revisions r ON r.id = ro.current_public_revision_id
+WHERE ro.id = $1
+  AND ro.withdrawn_at IS NULL
+  AND (r.permission_expires_at IS NULL OR r.permission_expires_at > $2::timestamptz)
+`
+
+type GetEligiblePublicRevisionIDParams struct {
+	RouteID pgtype.UUID
+	At      pgtype.Timestamptz
+}
+
+// Applies the same eligibility rule as GetEligiblePublicRevision but projects
+// only the immutable revision id: a minimal, lock-free publication check.
+func (q *Queries) GetEligiblePublicRevisionID(ctx context.Context, arg GetEligiblePublicRevisionIDParams) (int64, error) {
+	row := q.db.QueryRow(ctx, getEligiblePublicRevisionID, arg.RouteID, arg.At)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const listEligiblePublicSummaries = `-- name: ListEligiblePublicSummaries :many
 SELECT
 	ro.id AS route_id,

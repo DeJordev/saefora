@@ -153,3 +153,60 @@ func TestGetEvaluationInputSeparatesAbsenceFromStorageFailure(t *testing.T) {
 		}
 	}
 }
+
+func (f *fakeEvaluationReader) ReadPublicRevisionID(_ context.Context, id uuid.UUID, at time.Time) (publicroute.RevisionID, error) {
+	f.gotID, f.gotTime = id, at
+	return f.record.RevisionID, f.err
+}
+
+func TestCheckPublicationComparesTheCurrentRevision(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		current publicroute.RevisionID
+		err     error
+		want    publicroute.PublicationState
+	}{
+		{"same revision", 42, nil, publicroute.PublicationUnchanged},
+		{"another revision", 43, nil, publicroute.PublicationReplaced},
+		{"not eligible", 0, publicroute.ErrNotFound, publicroute.PublicationUnavailable},
+	} {
+		reader := &fakeEvaluationReader{record: publicroute.EvaluationRecord{RevisionID: tc.current}, err: tc.err}
+
+		got, err := publicroute.NewEvaluationUseCase(reader, func() time.Time { return requestInstant }).CheckPublication(context.Background(), routeID, 42)
+		if err != nil || got != tc.want {
+			t.Errorf("%s: state = %v, %v; want %v", tc.name, got, err, tc.want)
+		}
+		if reader.gotID != routeID {
+			t.Errorf("%s: checked %s, want %s", tc.name, reader.gotID, routeID)
+		}
+	}
+}
+
+func TestCheckPublicationSamplesTheClockOnEveryCall(t *testing.T) {
+	reader := &fakeEvaluationReader{record: publicroute.EvaluationRecord{RevisionID: 42}}
+	instant := requestInstant
+	checker := publicroute.NewEvaluationUseCase(reader, func() time.Time { return instant })
+
+	for _, want := range []time.Time{requestInstant, requestInstant.Add(time.Second)} {
+		instant = want
+		if _, err := checker.CheckPublication(context.Background(), routeID, 42); err != nil {
+			t.Fatalf("check at %s: %v", want, err)
+		}
+		if !reader.gotTime.Equal(want) {
+			t.Errorf("checked at %s, want %s", reader.gotTime, want)
+		}
+	}
+}
+
+func TestCheckPublicationKeepsStorageFailuresApartFromUnavailability(t *testing.T) {
+	cause := context.Canceled
+	reader := &fakeEvaluationReader{err: cause}
+
+	got, err := publicroute.NewEvaluationUseCase(reader, func() time.Time { return requestInstant }).CheckPublication(context.Background(), routeID, 42)
+	if !errors.Is(err, publicroute.ErrStorageFailure) || !errors.Is(err, cause) {
+		t.Fatalf("err = %v, want a storage failure caused by %v", err, cause)
+	}
+	if got == publicroute.PublicationUnavailable || got == publicroute.PublicationUnchanged || got == publicroute.PublicationReplaced {
+		t.Fatalf("state = %v, want no state with an error", got)
+	}
+}

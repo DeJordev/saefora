@@ -71,3 +71,13 @@ SELECT
 FROM route_target_references
 WHERE route_revision_id = $1
 ORDER BY ordinal;
+
+-- name: GetEligiblePublicRevisionID :one
+-- Applies the same eligibility rule as GetEligiblePublicRevision but projects
+-- only the immutable revision id: a minimal, lock-free publication check.
+SELECT r.id
+FROM routes ro
+JOIN route_revisions r ON r.id = ro.current_public_revision_id
+WHERE ro.id = sqlc.arg(route_id)
+  AND ro.withdrawn_at IS NULL
+  AND (r.permission_expires_at IS NULL OR r.permission_expires_at > sqlc.arg(at)::timestamptz);

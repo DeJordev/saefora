@@ -75,3 +75,19 @@ func evaluationTargets(rows []generated.ListEvaluationTargetsRow) []publicroute.
 	}
 	return targets
 }
+
+// ReadPublicRevisionID implements publicroute.EvaluationReader with one
+// committed statement outside any snapshot and without publication locks.
+func (s *Store) ReadPublicRevisionID(ctx context.Context, routeID uuid.UUID, at time.Time) (publicroute.RevisionID, error) {
+	id, err := s.queries.GetEligiblePublicRevisionID(ctx, generated.GetEligiblePublicRevisionIDParams{
+		RouteID: pgtype.UUID{Bytes: routeID, Valid: true},
+		At:      pgtype.Timestamptz{Time: at, Valid: true},
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, publicroute.ErrNotFound
+	}
+	if err != nil {
+		return 0, fmt.Errorf("query eligible public revision id: %w", err)
+	}
+	return publicroute.RevisionID(id), nil
+}

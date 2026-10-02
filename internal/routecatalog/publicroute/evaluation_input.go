@@ -23,7 +23,26 @@ type EvaluationReader interface {
 	// identity and its staged target references when it is eligible at
 	// instant at, all read from one consistent snapshot, or ErrNotFound.
 	ReadEvaluationInput(ctx context.Context, routeID uuid.UUID, at time.Time) (EvaluationRecord, error)
+	// ReadPublicRevisionID returns the identity of routeID's current public
+	// revision when it is eligible at instant at, or ErrNotFound. It is a
+	// fresh committed read, never part of an earlier snapshot.
+	ReadPublicRevisionID(ctx context.Context, routeID uuid.UUID, at time.Time) (RevisionID, error)
 }
+
+// PublicationState is a route's publication relative to an expected revision
+// at the instant of one check. The zero value is no state.
+type PublicationState int
+
+const (
+	// PublicationUnchanged means the route is eligible with the expected revision.
+	PublicationUnchanged PublicationState = iota + 1
+	// PublicationReplaced means the route is eligible with another revision,
+	// even one whose public text is identical.
+	PublicationReplaced
+	// PublicationUnavailable means the route has no eligible public revision,
+	// whatever the reason, which takes precedence over any revision change.
+	PublicationUnavailable
+)
 
 // EvaluationRecord is the stored public revision with its identity and
 // staged forecast target references, before integrity checks apply.
@@ -110,4 +129,21 @@ func targetsOf(r EvaluationRecord) ([]forecast.TargetRevisionID, error) {
 		targets[i] = *target.TargetRevisionID
 	}
 	return targets, nil
+}
+
+// CheckPublication reports routeID's publication relative to expected at a
+// newly sampled instant. The state holds at that instant only. Storage
+// failures, cancellation and deadlines are errors, never PublicationUnavailable.
+func (u *EvaluationUseCase) CheckPublication(ctx context.Context, routeID uuid.UUID, expected RevisionID) (PublicationState, error) {
+	current, err := u.reader.ReadPublicRevisionID(ctx, routeID, u.now())
+	if errors.Is(err, ErrNotFound) {
+		return PublicationUnavailable, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("%w: %w", ErrStorageFailure, err)
+	}
+	if current != expected {
+		return PublicationReplaced, nil
+	}
+	return PublicationUnchanged, nil
 }
