@@ -18,34 +18,74 @@ import (
 	"github.com/DeJordev/saefora/internal/routeexperience"
 )
 
+// evaluationBudget bounds one whole evaluation, including its single retry.
+const evaluationBudget = 5 * time.Second
+
+// errReplaced marks an attempt whose revision was replaced before its check.
+var errReplaced = errors.New("route publication replaced")
+
 // UseCase evaluates published routes.
 type UseCase struct {
 	routes    routeexperience.RoutePublication
 	evaluator routeexperience.HikingEvaluator
 	now       func() time.Time
+	// withBudget derives the operation context; tests replace it to observe
+	// or expire the budget without waiting.
+	withBudget func(context.Context, time.Duration) (context.Context, context.CancelFunc)
 }
 
 // NewUseCase returns a UseCase that samples the consultation instant from now
-// once per evaluation.
+// once per evaluation and bounds each evaluation by five seconds or by the
+// caller's earlier deadline.
 func NewUseCase(routes routeexperience.RoutePublication, evaluator routeexperience.HikingEvaluator, now func() time.Time) *UseCase {
-	return &UseCase{routes: routes, evaluator: evaluator, now: now}
+	return &UseCase{routes: routes, evaluator: evaluator, now: now, withBudget: context.WithTimeout}
 }
 
 // Evaluate returns routeID's current published revision with the evaluation
 // of its points. Meteorological outcomes are statuses of a successful result;
 // an unavailable route, a publication that keeps changing, a route read
 // failure, cancellation and deadlines are errors without any route data.
+//
+// A publication replaced during the first attempt discards everything and is
+// retried once under the same budget and consultation instant. Cancellation
+// and deadlines wrap the context's errors and, for an expired budget, also
+// context.DeadlineExceeded; they take precedence over every other outcome.
 func (u *UseCase) Evaluate(ctx context.Context, routeID uuid.UUID) (routeexperience.RouteEvaluation, error) {
+	ctx, cancel := u.withBudget(ctx, evaluationBudget)
+	defer cancel()
+	if err := interrupted(ctx); err != nil {
+		return routeexperience.RouteEvaluation{}, err
+	}
 	consultedAt := u.now().UTC()
-	result, state, err := u.attempt(ctx, routeID, consultedAt)
-	if err != nil {
+	for range 2 {
+		result, err := u.attempt(ctx, routeID, consultedAt)
+		if !errors.Is(err, errReplaced) {
+			return result, err
+		}
+	}
+	return routeexperience.RouteEvaluation{}, routeexperience.ErrPublicationChanged
+}
+
+// attempt reads one coherent input, evaluates it and returns it only if a
+// later check finds the same revision still published and the context live.
+func (u *UseCase) attempt(ctx context.Context, routeID uuid.UUID, consultedAt time.Time) (routeexperience.RouteEvaluation, error) {
+	input, err := u.routes.GetEvaluationInput(ctx, routeID)
+	if err := firstFailure(ctx, err); err != nil {
+		return routeexperience.RouteEvaluation{}, err
+	}
+	result, err := u.evaluateInput(ctx, input, consultedAt)
+	if err := firstFailure(ctx, err); err != nil {
+		return routeexperience.RouteEvaluation{}, err
+	}
+	state, err := u.routes.CheckPublication(ctx, routeID, input.RevisionID)
+	if err := firstFailure(ctx, err); err != nil {
 		return routeexperience.RouteEvaluation{}, err
 	}
 	switch state {
 	case publicroute.PublicationUnchanged:
 		return result, nil
 	case publicroute.PublicationReplaced:
-		return routeexperience.RouteEvaluation{}, routeexperience.ErrPublicationChanged
+		return routeexperience.RouteEvaluation{}, errReplaced
 	case publicroute.PublicationUnavailable:
 		return routeexperience.RouteEvaluation{}, routeexperience.ErrRouteUnavailable
 	default:
@@ -53,25 +93,35 @@ func (u *UseCase) Evaluate(ctx context.Context, routeID uuid.UUID) (routeexperie
 	}
 }
 
-// attempt reads one coherent input, evaluates it and checks its publication
-// afterwards. The result is meaningful only when the state is unchanged.
-func (u *UseCase) attempt(ctx context.Context, routeID uuid.UUID, consultedAt time.Time) (routeexperience.RouteEvaluation, publicroute.PublicationState, error) {
-	input, err := u.routes.GetEvaluationInput(ctx, routeID)
-	if errors.Is(err, publicroute.ErrNotFound) {
-		return routeexperience.RouteEvaluation{}, 0, routeexperience.ErrRouteUnavailable
+// firstFailure reports interruption before any route outcome, so a call
+// that failed or succeeded after cancellation never counts.
+func firstFailure(ctx context.Context, err error) error {
+	if stop := interrupted(ctx); stop != nil {
+		return stop
 	}
-	if err != nil {
-		return routeexperience.RouteEvaluation{}, 0, fmt.Errorf("%w: %w", routeexperience.ErrRouteRead, err)
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, publicroute.ErrNotFound):
+		return routeexperience.ErrRouteUnavailable
+	case errors.Is(err, routeexperience.ErrRouteRead):
+		return err
+	default:
+		return fmt.Errorf("%w: %w", routeexperience.ErrRouteRead, err)
 	}
-	result, err := u.evaluateInput(ctx, input, consultedAt)
-	if err != nil {
-		return routeexperience.RouteEvaluation{}, 0, err
+}
+
+// interrupted returns the context's error together with its cause when the
+// cause differs, such as an expired budget cancelled with a cause.
+func interrupted(ctx context.Context) error {
+	err := ctx.Err()
+	if err == nil {
+		return nil
 	}
-	state, err := u.routes.CheckPublication(ctx, routeID, input.RevisionID)
-	if err != nil {
-		return routeexperience.RouteEvaluation{}, 0, fmt.Errorf("%w: %w", routeexperience.ErrRouteRead, err)
+	if cause := context.Cause(ctx); cause != nil && !errors.Is(err, cause) {
+		return fmt.Errorf("evaluate route: %w: %w", err, cause)
 	}
-	return result, state, nil
+	return fmt.Errorf("evaluate route: %w", err)
 }
 
 func (u *UseCase) evaluateInput(ctx context.Context, input publicroute.EvaluationInput, consultedAt time.Time) (routeexperience.RouteEvaluation, error) {
