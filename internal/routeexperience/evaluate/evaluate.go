@@ -104,8 +104,6 @@ func firstFailure(ctx context.Context, err error) error {
 		return nil
 	case errors.Is(err, publicroute.ErrNotFound):
 		return routeexperience.ErrRouteUnavailable
-	case errors.Is(err, routeexperience.ErrRouteRead):
-		return err
 	default:
 		return fmt.Errorf("%w: %w", routeexperience.ErrRouteRead, err)
 	}
@@ -127,7 +125,7 @@ func interrupted(ctx context.Context) error {
 func (u *UseCase) evaluateInput(ctx context.Context, input publicroute.EvaluationInput, consultedAt time.Time) (routeexperience.RouteEvaluation, error) {
 	minutes := input.Route.IntendedDurationMinutes
 	if minutes <= 0 || len(input.Targets) != len(input.Route.Points) {
-		return routeexperience.RouteEvaluation{}, fmt.Errorf("%w: evaluation input breaks its invariants", routeexperience.ErrRouteRead)
+		return routeexperience.RouteEvaluation{}, errors.New("evaluation input breaks its invariants")
 	}
 	result := routeexperience.RouteEvaluation{Route: input.Route, RevisionID: input.RevisionID,
 		ConsultedAt: consultedAt, EvaluationDurationHours: evaluationDurationHours(minutes)}

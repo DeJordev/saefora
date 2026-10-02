@@ -36,14 +36,11 @@ func TestEvaluateUnavailableRouteIsGenericBeforeAnyForecastRead(t *testing.T) {
 }
 
 func TestEvaluateFinalUnavailabilityDiscardsEveryOutcome(t *testing.T) {
-	run := consulted.Add(-6 * time.Hour)
-	ready := &memoryForecast{snapshot: reads.Snapshot{Model: "WRF", Grid: "1km", ModelRun: run, Series: []reads.Series{
-		forecastSeries(1, run, []float64{12, 12}, []float64{0, 0}, 3000)}}}
 	for name, test := range map[string]struct {
 		minutes int
 		reader  *memoryForecast
 	}{
-		"ready":                 {60, ready},
+		"ready":                 {60, readyForecast()},
 		"unsupported duration":  {721, &memoryForecast{}},
 		"temporary failure":     {60, &memoryForecast{err: errors.New("archive offline")}},
 		"no promoted run":       {60, &memoryForecast{err: reads.ErrNoPromotedRun}},
