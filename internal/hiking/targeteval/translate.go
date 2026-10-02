@@ -21,13 +21,15 @@ func translate(snapshot reads.Snapshot, request hiking.Request) (hiking.Forecast
 	return input, nil
 }
 
+// validatedSeriesByID requires exactly one consistent series per distinct
+// requested target revision; points sharing a target reuse that series.
 func validatedSeriesByID(snapshot reads.Snapshot, request hiking.Request) (map[hiking.TargetRevisionID]reads.Series, error) {
-	if !validSnapshotHeader(snapshot, len(request.Points)) {
-		return nil, fmt.Errorf("read current hiking forecast: inconsistent snapshot identity or series count")
-	}
 	requested := make(map[hiking.TargetRevisionID]struct{}, len(request.Points))
 	for _, point := range request.Points {
 		requested[point.TargetRevision] = struct{}{}
+	}
+	if !validSnapshotHeader(snapshot, len(requested)) {
+		return nil, fmt.Errorf("read current hiking forecast: inconsistent snapshot identity or series count")
 	}
 	seriesByID := make(map[hiking.TargetRevisionID]reads.Series, len(snapshot.Series))
 	for _, series := range snapshot.Series {
@@ -46,8 +48,8 @@ func validatedSeriesByID(snapshot reads.Snapshot, request hiking.Request) (map[h
 	return seriesByID, nil
 }
 
-func validSnapshotHeader(snapshot reads.Snapshot, points int) bool {
-	return snapshot.Model == "WRF" && snapshot.Grid == "1km" && !snapshot.ModelRun.IsZero() && len(snapshot.Series) == points
+func validSnapshotHeader(snapshot reads.Snapshot, targets int) bool {
+	return snapshot.Model == "WRF" && snapshot.Grid == "1km" && !snapshot.ModelRun.IsZero() && len(snapshot.Series) == targets
 }
 
 func translateSeries(series reads.Series, request hiking.PointRequest) hiking.PointForecast {

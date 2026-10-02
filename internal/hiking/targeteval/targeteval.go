@@ -47,14 +47,12 @@ func Evaluate(ctx context.Context, request hiking.Request, reader currentReader,
 	if err := request.Validate(); err != nil {
 		return hiking.Result{}, err
 	}
-	ids := make([]forecast.TargetRevisionID, len(request.Points))
 	for i, point := range request.Points {
 		if point.Source != hiking.SourceTargetRevision {
 			return hiking.Result{}, hiking.ValidationError{Field: hiking.FieldPoint, Index: i, Reason: hiking.ReasonWrongSource}
 		}
-		ids[i] = forecast.TargetRevisionID(point.TargetRevision)
 	}
-	snapshot, err := reader.ReadCurrent(ctx, "WRF", "1km", ids)
+	snapshot, err := reader.ReadCurrent(ctx, "WRF", "1km", uniqueTargetIDs(request.Points))
 	if err != nil {
 		return hiking.Result{}, mapReadError(err)
 	}
@@ -63,6 +61,21 @@ func Evaluate(ctx context.Context, request hiking.Request, reader currentReader,
 		return hiking.Result{}, err
 	}
 	return windows.Evaluate(input, request.Duration, clock().UTC()), nil
+}
+
+// uniqueTargetIDs returns each requested target revision once, in first
+// occurrence order, so points sharing a monitored target cause a single read.
+func uniqueTargetIDs(points []hiking.PointRequest) []forecast.TargetRevisionID {
+	ids := make([]forecast.TargetRevisionID, 0, len(points))
+	seen := make(map[hiking.TargetRevisionID]struct{}, len(points))
+	for _, point := range points {
+		if _, repeated := seen[point.TargetRevision]; repeated {
+			continue
+		}
+		seen[point.TargetRevision] = struct{}{}
+		ids = append(ids, forecast.TargetRevisionID(point.TargetRevision))
+	}
+	return ids
 }
 
 func mapReadError(err error) error {
