@@ -27,7 +27,7 @@ func (f *fakeCurrentReader) ReadCurrent(_ context.Context, _, _ string, ids []fo
 }
 
 func TestEvaluateRejectsArgumentsBeforeConnection(t *testing.T) {
-	for _, args := range [][]string{{"--duration", "2"}, {"--duration", "0", "--target-revision", "1"}, {"--duration", "2", "--target-revision", "1", "--target-revision", "1"}} {
+	for _, args := range [][]string{{"--duration", "2"}, {"--duration", "0", "--target-revision", "1"}, {"--duration", "13", "--target-revision", "1", "--target-revision", "1"}} {
 		var stdout, stderr bytes.Buffer
 		connected := false
 		status := runEvaluate(context.Background(), args, &stdout, &stderr, func(context.Context) (currentReader, func(), error) {

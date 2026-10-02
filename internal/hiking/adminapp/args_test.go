@@ -46,7 +46,7 @@ func TestParseEvaluateArgsRejectsInvalidInput(t *testing.T) {
 	cases := map[string][]string{
 		"missing duration":    {"--target-revision", "1"},
 		"missing revision":    {"--duration", "2"},
-		"duplicate":           {"--duration", "2", "--target-revision", "1", "--target-revision", "1"},
+		"six revisions":       {"--duration", "2", "--target-revision", "1", "--target-revision", "1", "--target-revision", "1", "--target-revision", "1", "--target-revision", "1", "--target-revision", "1"},
 		"zero id":             {"--duration", "2", "--target-revision", "0"},
 		"negative id":         {"--duration", "2", "--target-revision", "-1"},
 		"bad id":              {"--duration", "2", "--target-revision", "x"},
@@ -62,5 +62,16 @@ func TestParseEvaluateArgsRejectsInvalidInput(t *testing.T) {
 				t.Fatalf("accepted %v", args)
 			}
 		})
+	}
+}
+
+func TestParseEvaluateArgsAcceptsSharedRevisionAsSeparatePoints(t *testing.T) {
+	request, err := parseEvaluateArgs([]string{"--duration", "2", "--target-revision", "3@400", "--target-revision", "3@1600"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(request.Points) != 2 || request.Points[0].TargetRevision != 3 || request.Points[1].TargetRevision != 3 ||
+		*request.Points[0].Altitude != 400 || *request.Points[1].Altitude != 1600 {
+		t.Fatalf("request = %+v", request)
 	}
 }

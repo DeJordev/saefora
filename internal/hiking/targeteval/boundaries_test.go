@@ -35,7 +35,10 @@ func TestEvaluateValidatesBeforeReadingOrCheckingClock(t *testing.T) {
 		{"invalid revision", hiking.Request{Duration: 1, Points: []hiking.PointRequest{targetPoint(0)}}, hiking.FieldPoint, hiking.ReasonInvalidTargetRevision, 0},
 		{"invalid altitude", hiking.Request{Duration: 1, Points: []hiking.PointRequest{{Source: hiking.SourceTargetRevision, TargetRevision: 1, Altitude: &altitude}}}, hiking.FieldAltitude, hiking.ReasonNotFinite, 0},
 		{"altitude out of range", hiking.Request{Duration: 1, Points: []hiking.PointRequest{{Source: hiking.SourceTargetRevision, TargetRevision: 1, Altitude: &tooHigh}}}, hiking.FieldAltitude, hiking.ReasonOutOfRange, 0},
-		{"duplicate revision", hiking.Request{Duration: 1, Points: []hiking.PointRequest{targetPoint(1), targetPoint(1)}}, hiking.FieldPoints, hiking.ReasonDuplicateTargetRevision, -1},
+		{"six points sharing one revision", hiking.Request{Duration: 1, Points: []hiking.PointRequest{targetPoint(1), targetPoint(1), targetPoint(1), targetPoint(1), targetPoint(1), targetPoint(1)}}, hiking.FieldPoints, hiking.ReasonOutOfRange, -1},
+		{"repeated revision with invalid altitude", hiking.Request{Duration: 1, Points: []hiking.PointRequest{targetPoint(1), {Source: hiking.SourceTargetRevision, TargetRevision: 1, Altitude: &tooHigh}}}, hiking.FieldAltitude, hiking.ReasonOutOfRange, 1},
+		{"repeated revision with too long duration", hiking.Request{Duration: 13, Points: []hiking.PointRequest{targetPoint(1), targetPoint(1)}}, hiking.FieldDuration, hiking.ReasonOutOfRange, -1},
+		{"repeated revision with coordinate", hiking.Request{Duration: 1, Points: []hiking.PointRequest{targetPoint(1), targetPoint(1), {Source: hiking.SourceCoordinate}}}, hiking.FieldPoints, hiking.ReasonMixedSources, -1},
 		{"mixed sources", hiking.Request{Duration: 1, Points: []hiking.PointRequest{targetPoint(1), {Source: hiking.SourceCoordinate}}}, hiking.FieldPoints, hiking.ReasonMixedSources, -1},
 		{"coordinate only", hiking.Request{Duration: 1, Points: []hiking.PointRequest{{Source: hiking.SourceCoordinate}}}, hiking.FieldPoint, hiking.ReasonWrongSource, 0},
 	} {

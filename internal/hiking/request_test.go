@@ -72,8 +72,15 @@ func TestRequestValidate(t *testing.T) {
 			want: &ValidationError{Field: FieldPoints, Index: -1, Reason: ReasonMixedSources}},
 		{name: "two coordinate points", edit: func(r *Request) { r.Points = []PointRequest{coordinatePoint(), coordinatePoint()} },
 			want: &ValidationError{Field: FieldPoints, Index: -1, Reason: ReasonTooManyCoordinates}},
-		{name: "same revision twice", edit: func(r *Request) { r.Points = revisionPoints(3, 1, 3) },
-			want: &ValidationError{Field: FieldPoints, Index: -1, Reason: ReasonDuplicateTargetRevision}},
+		{name: "same revision twice", edit: func(r *Request) { r.Points = revisionPoints(3, 1, 3) }},
+		{name: "five points sharing one revision", edit: func(r *Request) { r.Points = revisionPoints(7, 7, 7, 7, 7) }},
+		{name: "shared revision with distinct and absent altitudes", edit: func(r *Request) {
+			r.Points = revisionPoints(4, 4, 4)
+			r.Points[0].Altitude = altitude(300)
+			r.Points[1].Altitude = altitude(1800)
+		}},
+		{name: "six points sharing one revision", edit: func(r *Request) { r.Points = revisionPoints(7, 7, 7, 7, 7, 7) },
+			want: &ValidationError{Field: FieldPoints, Index: -1, Reason: ReasonOutOfRange}},
 		{name: "duration reported before points", edit: func(r *Request) { r.Duration = 0; r.Points = nil },
 			want: &ValidationError{Field: FieldDuration, Index: -1, Reason: ReasonOutOfRange}},
 		{name: "point count reported before point rules", edit: func(r *Request) {
@@ -91,7 +98,7 @@ func TestRequestValidate(t *testing.T) {
 			r.Points = []PointRequest{revisionPoints(1)[0], coordinatePoint()}
 			r.Points[1].Altitude = altitude(-600)
 		}, want: &ValidationError{Field: FieldAltitude, Index: 1, Reason: ReasonOutOfRange}},
-		{name: "mixed sources reported before duplicates", edit: func(r *Request) {
+		{name: "mixed sources with a repeated revision", edit: func(r *Request) {
 			r.Points = append(revisionPoints(1, 1), coordinatePoint())
 		}, want: &ValidationError{Field: FieldPoints, Index: -1, Reason: ReasonMixedSources}},
 	}

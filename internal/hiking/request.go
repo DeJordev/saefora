@@ -70,8 +70,9 @@ type Request struct {
 
 // Validate reports the first rule the request violates, or nil. Rules are
 // checked in a fixed order: duration, point count, each point in caller
-// order, then the point set as a whole (one source, at most one coordinate,
-// no repeated target revision). The error is a ValidationError.
+// order, then the point set as a whole (one source, at most one coordinate).
+// Several points may share a target revision; each remains a distinct point.
+// The error is a ValidationError.
 func (r Request) Validate() error {
 	if r.Duration < MinDuration || r.Duration > MaxDuration {
 		return requestError(FieldDuration, ReasonOutOfRange)
@@ -112,18 +113,8 @@ func validatePointSet(points []PointRequest) error {
 			return requestError(FieldPoints, ReasonMixedSources)
 		}
 	}
-	if source == SourceCoordinate {
-		if len(points) > 1 {
-			return requestError(FieldPoints, ReasonTooManyCoordinates)
-		}
-		return nil
-	}
-	seen := make(map[TargetRevisionID]struct{}, len(points))
-	for _, point := range points {
-		if _, repeated := seen[point.TargetRevision]; repeated {
-			return requestError(FieldPoints, ReasonDuplicateTargetRevision)
-		}
-		seen[point.TargetRevision] = struct{}{}
+	if source == SourceCoordinate && len(points) > 1 {
+		return requestError(FieldPoints, ReasonTooManyCoordinates)
 	}
 	return nil
 }
@@ -162,8 +153,6 @@ const (
 	// ReasonTooManyCoordinates means a coordinate request has more than one
 	// point.
 	ReasonTooManyCoordinates ValidationReason = "too_many_coordinates"
-	// ReasonDuplicateTargetRevision means a target revision is repeated.
-	ReasonDuplicateTargetRevision ValidationReason = "duplicate_target_revision"
 )
 
 // ValidationError reports a request rejected before any forecast read. It
