@@ -26,6 +26,7 @@
 | [`internal/routecatalog/publication`](../../internal/routecatalog/publication) | Publicación, substitución e restauración dunha revisión aprobada; retirada e caducidade do permiso. |
 | [`internal/routecatalog/reconcile`](../../internal/routecatalog/reconcile) | Pasada limitada de caducidades e retiradas de referencias pendentes. |
 | [`internal/routecatalog/publicroute`](../../internal/routecatalog/publicroute), [`internal/routecatalog/publicapi`](../../internal/routecatalog/publicapi) | Lecturas públicas de detalle e listaxe paginada e o seu servizo HTTP; entrada de valoración dunha ruta: revisión publicada e obxectivo confirmado de cada punto, lidos nunha soa instantánea e só para uso no servidor, e comprobación fresca de se a revisión segue sen cambios, foi substituída ou xa non está dispoñible. |
+| [`internal/routeexperience`](../../internal/routeexperience), [`internal/routeexperience/evaluate`](../../internal/routeexperience/evaluate) | Valoración dunha ruta publicada: tipos de resultado e portos consumidos, e caso de uso que valora todos os puntos dunha mesma revisión e a comproba de novo antes de devolvela. |
 | [`internal/routecatalog/postgres`](../../internal/routecatalog/postgres), [`internal/routecatalog/adminapp`](../../internal/routecatalog/adminapp) | Adaptador PostgreSQL/PostGIS e composición, argumentos e saída das ordes administrativas. |
 
 As consultas SQL fonte están en [`db/queries`](../../db/queries), as migracións

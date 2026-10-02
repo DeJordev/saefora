@@ -17,5 +17,7 @@ deseñou así: contexto, alternativas descartadas e consecuencias.
   categorías e códigos do resultado.
 - [Ciclo editorial das rutas](route-lifecycle.md): revisións, publicación,
   caducidade e recuperación das referencias.
+- [Valoración dunha ruta publicada](route-evaluation.md): unha revisión
+  coherente, estados da valoración e límite de tempo.
 
 Volver á [documentación](../README.md).

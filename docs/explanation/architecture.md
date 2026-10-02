@@ -41,5 +41,9 @@ sen escribir directamente as súas táboas. A revisión pública só cambia cand
 a nova está preparada; a retirada de referencias ten recuperación durable.
 Véxase o [ciclo editorial](route-lifecycle.md).
 
+`internal/routeexperience` consume as lecturas públicas do catálogo e o
+avaliador do sendeirismo para valorar unha ruta publicada; ningún dos dous
+provedores depende del. Véxase a [valoración dunha ruta](route-evaluation.md).
+
 Véxanse o [mapa de paquetes](../reference/packages.md) e a
 [referencia da API](../reference/http-api.md).
