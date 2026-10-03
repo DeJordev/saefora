@@ -135,6 +135,7 @@ const catalogueShellForbidden = [
 const entryForbidden = [
   'Comprobando',
   'seguridade',
+  'seguridad',
   'intendedDurationMinutes',
 ]
 
@@ -158,14 +159,16 @@ const pages = [
     path: '/es/index.html',
     requestPath: '/es/',
     lang: 'es',
-    canonical: 'https://saefora.com/es/',
+    canonical: 'https://saefora.com/es/rutas/',
     alternateLanguage: 'gl',
-    alternate: 'https://saefora.com/',
+    alternate: 'https://saefora.com/rutas/',
     content: [
       'Sae Fora',
-      'Información meteorológica para planificar actividades al aire libre con mayor seguridad.',
-      'Comprobando la disponibilidad del servicio.',
+      'Información meteorológica para elegir rutas de senderismo y entender las condiciones previstas.',
+      'href="/es/rutas/"',
+      'Ir al catálogo de rutas',
     ],
+    forbidden: entryForbidden,
   },
   {
     path: '/rutas/index.html',

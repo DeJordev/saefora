@@ -40,7 +40,7 @@ export const messages = {
   },
   es: {
     brand: 'Sae Fora',
-    presentation: 'Información meteorológica para planificar actividades al aire libre con mayor seguridad.',
+    presentation: 'Información meteorológica para elegir rutas de senderismo y entender las condiciones previstas.',
     entry: {
       catalogueLink: 'Ir al catálogo de rutas',
     },

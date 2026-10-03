@@ -1,16 +1,23 @@
 <script setup lang="ts">
-import ServiceState from '../../components/ServiceState.vue'
 import { messages } from '../../i18n/messages'
 
-defineOptions({ name: 'SpanishHomePage' })
+defineOptions({ name: 'SpanishEntryPage' })
+
+const catalogue = '/es/rutas/'
 
 useHead({
   title: messages.es.brand,
   htmlAttrs: { lang: 'es' },
   link: [
-    { rel: 'canonical', href: 'https://saefora.com/es/' },
-    { rel: 'alternate', hreflang: 'gl', href: 'https://saefora.com/' },
+    { rel: 'canonical', href: 'https://saefora.com/es/rutas/' },
+    { rel: 'alternate', hreflang: 'gl', href: 'https://saefora.com/rutas/' },
   ],
+})
+
+// Static hosts cannot redirect, so the entry moves to the catalogue after
+// hydration and keeps an ordinary link for visitors without scripting.
+onMounted(() => {
+  void navigateTo(catalogue, { replace: true })
 })
 </script>
 
@@ -18,7 +25,9 @@ useHead({
   <header>{{ messages.es.brand }}</header>
   <main>
     <p>{{ messages.es.presentation }}</p>
-    <ServiceState locale="es" />
+    <p>
+      <a :href="catalogue">{{ messages.es.entry.catalogueLink }}</a>
+    </p>
   </main>
   <footer />
 </template>

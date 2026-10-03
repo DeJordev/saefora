@@ -6,16 +6,6 @@ import { type BrowserConsoleError, unexpectedConsoleErrors } from '../support/co
 import { type BrowserHTTPResponse, unexpectedHTTPResponses } from '../support/network'
 import { resolveScenario } from '../support/scenario'
 
-const homes = [
-  {
-    path: '/es/',
-    language: 'es',
-    presentation: 'Información meteorológica para planificar actividades al aire libre con mayor seguridad.',
-    available: 'El servicio está disponible.',
-    unavailable: 'El servicio no está disponible en este momento.',
-  },
-]
-
 const entries = [
   {
     path: '/',
@@ -28,11 +18,25 @@ const entries = [
     error: 'Non foi posible cargar as rutas. Téntao de novo.',
     more: 'Hai máis rutas no catálogo que non se amosan aquí.',
     names: ['Fervenza do Toxa', 'Camiño Longo'],
+    fallbackNameLanguage: null,
+    facts: ['3 h 40 min', '12,3 km', '846 m'],
+  },
+  {
+    path: '/es/',
+    catalogue: '/es/rutas/',
+    language: 'es',
+    presentation: 'Información meteorológica para elegir rutas de senderismo y entender las condiciones previstas.',
+    link: 'Ir al catálogo de rutas',
+    title: 'Rutas de senderismo',
+    loading: 'Cargando las rutas.',
+    error: 'No ha sido posible cargar las rutas. Inténtalo de nuevo.',
+    more: 'Hay más rutas en el catálogo que no se muestran aquí.',
+    names: ['Cascada del Toxa', 'Camiño Longo'],
+    fallbackNameLanguage: 'gl',
     facts: ['3 h 40 min', '12,3 km', '846 m'],
   },
 ]
 
-const readinessPath = '/api/v1/health/ready'
 const listPath = '/api/v1/routes'
 const scenario = resolveScenario(process.env.E2E_SCENARIO)
 
@@ -126,6 +130,11 @@ for (const entry of entries) {
     const links = page.getByRole('main').getByRole('listitem').getByRole('link')
     await expect(links).toHaveText(entry.names)
     await expect(links.first()).toHaveAttribute('href', `${entry.catalogue}ruta-toxa/`)
+    if (entry.fallbackNameLanguage === null) {
+      await expect(links.nth(1)).not.toHaveAttribute('lang')
+    } else {
+      await expect(links.nth(1)).toHaveAttribute('lang', entry.fallbackNameLanguage)
+    }
     await expect(page.getByRole('main').getByRole('listitem').first().locator('dd')).toHaveText(entry.facts)
     await expect(page.getByText(entry.more)).toBeVisible()
     await expect(page.getByRole('button')).toHaveCount(0)
@@ -212,47 +221,5 @@ for (const entry of entries) {
     expect(log.unsuccessfulResponses).toEqual([contractualListResponse])
     expect(unexpectedConsoleErrors(log.consoleErrors, contractualListResponse.url)).toEqual([])
     expect(log.failedRequests).toEqual([])
-  })
-}
-
-for (const home of homes) {
-  test(`ready: ${home.path} renders its localized available shell accessibly`, async ({ page }, testInfo) => {
-    test.skip(scenario !== 'ready', 'This assertion belongs to the ready scenario; the runner asserts it in that pass.')
-    const log = observe(page)
-
-    await page.goto(home.path)
-
-    await expect(page.locator('html')).toHaveAttribute('lang', home.language)
-    await expect(page.locator('header')).toHaveCount(1)
-    await expect(page.locator('main')).toHaveCount(1)
-    await expect(page.locator('footer')).toHaveCount(1)
-    await expect(page.getByText(home.presentation)).toBeVisible()
-    await expect(page.getByText(home.available)).toBeVisible()
-
-    expect(await blockingAxeViolations(page, testInfo)).toEqual([])
-    expect(unexpectedConsoleErrors(log.consoleErrors)).toEqual([])
-    expect(log.failedRequests).toEqual([])
-    expect(unexpectedHTTPResponses(log.unsuccessfulResponses)).toEqual([])
-  })
-
-  test(`unavailable: ${home.path} renders localized safe feedback without diagnostics`, async ({ page }, testInfo) => {
-    test.skip(scenario !== 'unavailable', 'This assertion belongs to the unavailable scenario; the runner asserts it in that pass.')
-    const log = observe(page)
-
-    await page.goto(home.path)
-
-    await expect(page.locator('html')).toHaveAttribute('lang', home.language)
-    await expect(page.getByText(home.presentation)).toBeVisible()
-    await expect(page.getByText(home.unavailable)).toBeVisible()
-    await expect(page.getByText(home.available)).not.toBeVisible()
-    // The readiness `503` is contractual in this scenario, so it is tolerated by
-    // the resource it came from and still proven exactly by the response below.
-    const readinessURL = new URL(readinessPath, page.url()).toString()
-    const contractualReadinessResponse = { status: 503, url: readinessURL }
-    expect(await blockingAxeViolations(page, testInfo)).toEqual([])
-    expect(unexpectedConsoleErrors(log.consoleErrors, readinessURL)).toEqual([])
-    expect(log.failedRequests).toEqual([])
-    expect(log.unsuccessfulResponses).toEqual([contractualReadinessResponse])
-    expect(unexpectedHTTPResponses(log.unsuccessfulResponses, [contractualReadinessResponse])).toEqual([])
   })
 }
