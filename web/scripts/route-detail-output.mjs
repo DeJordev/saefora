@@ -25,6 +25,13 @@ const pageFiles = ['_payload.json', 'index.html']
 // always distinctive.
 const MIN_TEXT_LENGTH = 6
 
+// These strings exist independently of route input in shared assets and
+// generic shells. Their presence cannot identify an editorial publication.
+function interfaceStrings(value) {
+  return typeof value === 'string' ? [value] : Object.values(value).flatMap(interfaceStrings)
+}
+const genericTexts = interfaceStrings(messages)
+
 function outputError(message) {
   return new Error(`unexpected route page output: ${message}`)
 }
@@ -95,7 +102,8 @@ function sentinels(publications) {
     values.add(publicationToken)
     const texts = [route.name.gl, route.name.es, route.shortDescription.gl, route.shortDescription.es, route.rights.publicAttribution]
     for (const text of texts) {
-      if (typeof text === 'string' && text.length >= MIN_TEXT_LENGTH) {
+      if (typeof text === 'string' && text.length >= MIN_TEXT_LENGTH
+        && !genericTexts.some((generic) => generic.includes(text))) {
         values.add(text)
       }
     }

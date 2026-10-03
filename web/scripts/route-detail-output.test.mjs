@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import test from 'node:test'
 
+import { messages } from '../app/i18n/messages.ts'
+
 import { arrangeRouteRelease, SHELL_ROUTE_ID } from './route-detail-output.mjs'
 
 const ID = '0b5c3f2e-6a1d-4c8e-9f7a-2d4b6e8a0c11'
@@ -185,3 +187,25 @@ for (const [name, change] of incomplete) {
     await assert.rejects(arrange(paths), /route page output/)
   })
 }
+
+for (const locale of ['gl', 'es']) {
+  test(`accepts ${locale} editorial text also present in the generic interface`, async (t) => {
+    const generic = messages[locale]
+    const colliding = publication(ID, TOKEN, generic.detail.title)
+    colliding.route.shortDescription.gl = generic.detail.loading
+    colliding.route.rights.publicAttribution = generic.brand
+    const extra = {
+      'nuxt/public/_nuxt/entry.js': JSON.stringify(generic),
+      [`nuxt/public/${locale === 'es' ? 'es/' : ''}rutas/${SHELL_ROUTE_ID}/index.html`]: `<h1>${generic.detail.title}</h1>`,
+    }
+    const paths = await nuxtOutput(t, extra)
+    await arrange(paths, { publications: [colliding, publications[1]] })
+    assert.equal(await readFile(join(paths.release, 'public/_nuxt/entry.js'), 'utf8'), JSON.stringify(generic))
+  })
+}
+
+test('still rejects a publication token beside coincident generic editorial text', async (t) => {
+  const colliding = publication(ID, TOKEN, messages.gl.detail.title)
+  const paths = await nuxtOutput(t, { 'nuxt/public/_nuxt/entry.js': JSON.stringify([messages.gl, TOKEN]) })
+  await assert.rejects(arrange(paths, { publications: [colliding, publications[1]] }), /route data outside its guarded artifact/)
+})

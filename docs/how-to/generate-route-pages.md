@@ -75,7 +75,10 @@ Nuxt escribe as páxinas de ruta dentro do sitio público; a xeración móveas a
 `artifacts` e falla se falta algunha páxina ou carga útil, se sobra algún
 ficheiro ou unha páxina dunha ruta non listada, ou se o identificador, o token,
 o nome, a descrición ou a atribución dalgunha ruta aparecen no sitio público ou
-nas carcasas, mesmo escapados en JSON ou HTML. Por iso o manifesto público de
+nas carcasas, mesmo escapados en JSON ou HTML. Os textos que xa existen
+nos recursos xenéricos da interface non se consideran unha fuga pola súa
+coincidencia cun texto editorial; os identificadores e tokens compróbanse
+sempre. Por iso o manifesto público de
 Nuxt (`experimental.appManifest`) está desactivado: listaría os identificadores
 das rutas xeradas. A carcasa sae de prerenderizar
 `/rutas/00000000-0000-0000-0000-000000000000/` sen entrada e non contén datos
