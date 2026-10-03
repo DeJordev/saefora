@@ -36,6 +36,34 @@ o esquema completo está no contrato.
   sequera unha xa calculada, e a cancelación propia do cliente non se
   rexistra como erro do servidor.
 
+A API non arrinca sen a clave `ROUTE_PUBLICATION_TOKEN_KEY`, que asina os
+tokens; véxase [a clave de sinatura de publicacións](environment.md#clave-de-sinatura-de-publicacións).
+
+| Campo | Contido |
+|---|---|
+| `publicationToken` | 43 caracteres base64url que identifican a publicación valorada. Repítese mentres non cambien a revisión publicada nin a clave; substituír a revisión ou rotar a clave cámbiao. Non revela a revisión nin é unha credencial. |
+| `consultedAt` | Instante UTC da consulta da predición; a antigüidade da execución mídese nese instante. |
+| `evaluationDurationHours` | Teito en horas de `route.intendedDurationMinutes`, tamén cando supera o máximo valorado. |
+| `evaluation.status` | `ready`, `no_forecast`, `insufficient_horizon`, `unsupported_duration` ou `temporary_failure`; o seu significado está na [valoración dunha ruta publicada](../explanation/route-evaluation.md#estados-da-valoración). |
+| `evaluation.forecast` | Execución promovida valorada: modelo, malla, `referenceTime` UTC, `runAgeSeconds` e avisos `stale_run` coa súa idade en segundos. |
+| `evaluation.points` | Os mesmos puntos ca `route.evaluationPoints`, na mesma orde editorial, coa altitude usada se se coñece, a coordenada rexistrada `forecastCoordinate` e, por variable, a coordenada que a fonte usou realmente en `effectivePoints`. |
+| `evaluation.candidates` | Xanelas candidatas que comezan en horas UTC enteiras, cos indicadores de precipitación, vento, temperatura e luz diúrna nesa orde, a condición limitante só nas xanelas `mixed` e `unfavorable`, as lecturas e ausencias da cota de neve e os avisos informativos. |
+
+Cada evidencia sinala o seu punto con `pointOrder`, a orde editorial desde 1.
+Todos os instantes son UTC. A precipitación é horaria en milímetros, o vento
+en km/h redondeados e a súa dirección en graos, a temperatura en graos Celsius
+e as altitudes e cotas de neve en metros. Un valor ausente aparece como
+ausencia coa súa causa, nunca como cero nin como valor desfavorable.
+
+Un `temporary_failure` confirma que a ruta segue publicada e pódese repetir
+máis tarde. Un `503` indica que a publicación cambiou dúas veces durante a
+valoración; unha petición nova valora a revisión vixente. O `404` e o `500`
+non achegan datos da ruta.
+
+A resposta omite todo o que tampouco aparece no detalle, a identidade da
+revisión, os identificadores dos obxectivos de predición e a causa interna
+dun fallo temporal.
+
 ## Detalle dunha ruta
 
 `GET /api/v1/routes/{routeId}` devolve a revisión pública vixente dunha ruta

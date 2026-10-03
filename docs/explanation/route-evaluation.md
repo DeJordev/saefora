@@ -2,8 +2,9 @@
 
 `internal/routeexperience` une unha ruta publicada coa
 [valoración do sendeirismo](hiking-evaluation.md) dos seus puntos. Esta páxina
-describe o contrato interno do caso de uso `evaluate`. Aínda non hai unha
-operación HTTP nin unha interface que o expoñan.
+describe o contrato interno do caso de uso `evaluate`.
+[`GET /api/v1/routes/{routeId}/evaluation`](../reference/http-api.md#valoración-dunha-ruta)
+publica o seu resultado sen os datos só para o servidor.
 
 ## Unha soa revisión en cada resultado
 
@@ -56,5 +57,6 @@ converten en `temporary_failure`. Non quedan tarefas en segundo plano.
 
 O resultado interno contén a identidade da revisión, os identificadores dos
 obxectivos de predición dentro dos puntos valorados e a causa interna dun
-fallo temporal. Ningún deles forma parte dunha representación pública: quen
-expoña este resultado debe proxectalo e retiralos.
+fallo temporal. Ningún deles forma parte dunha representación pública: a
+operación HTTP proxéctao, identifica cada punto pola súa orde editorial e
+substitúe a revisión por un token de publicación.
