@@ -16,9 +16,9 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/DeJordev/saefora/internal/platform/config"
-	"github.com/DeJordev/saefora/internal/platform/httpserver"
 	"github.com/DeJordev/saefora/internal/routecatalog/publicroute"
 	"github.com/DeJordev/saefora/internal/routeexperience"
+	"github.com/DeJordev/saefora/internal/routeexperience/availability"
 	evaluationapi "github.com/DeJordev/saefora/internal/routeexperience/publicapi"
 	"github.com/DeJordev/saefora/internal/routeexperience/publicationtoken"
 )
@@ -249,8 +249,7 @@ func TestRunServesLivenessWhenPostgreSQLIsUnavailable(t *testing.T) {
 			},
 			newDependencies: openPostgres,
 			newServer: func(configuration config.Config, deps dependencies) (server, error) {
-				logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-				return httpserver.New(configuration.HTTPAddr, assembleHandler(configuration, deps, logger), logger)
+				return newAPIServer(configuration, deps, slog.New(slog.NewTextHandler(io.Discard, nil)))
 			},
 			signalContext: func() (context.Context, context.CancelFunc) {
 				return signals, func() {}
@@ -285,6 +284,8 @@ func TestRunServesLivenessWhenPostgreSQLIsUnavailable(t *testing.T) {
 	if response.StatusCode != http.StatusServiceUnavailable {
 		t.Fatalf("expected readiness status %d, got %d", http.StatusServiceUnavailable, response.StatusCode)
 	}
+
+	assertCheckFailsVerification(t, &client, address)
 }
 
 // waitForLiveness polls address's liveness endpoint for up to two seconds
@@ -337,6 +338,10 @@ func (c *fakeChecker) RouteList() *publicroute.ListUseCase {
 }
 
 func (c *fakeChecker) RouteEvaluations() evaluationapi.Evaluator {
+	return nil
+}
+
+func (c *fakeChecker) RouteAvailability() availability.Reader {
 	return nil
 }
 
@@ -412,7 +417,8 @@ func assemblyConfig() config.Config {
 
 func assembledEvaluations(t *testing.T, deps dependencies) *evaluationapi.Handler {
 	t.Helper()
-	handler, ok := assembleHandler(assemblyConfig(), deps, slog.New(slog.NewTextHandler(io.Discard, nil))).(apiHandler)
+	signer := publicationtoken.NewSigner(assemblyConfig().RoutePublicationTokenKey)
+	handler, ok := assembleHandler(deps, signer, slog.New(slog.NewTextHandler(io.Discard, nil))).(apiHandler)
 	if !ok || handler.evaluations == nil {
 		t.Fatal("production assembly did not wire route evaluation")
 	}

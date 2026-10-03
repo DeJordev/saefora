@@ -22,6 +22,7 @@ import (
 	"github.com/DeJordev/saefora/internal/platform/httpserver"
 	routepostgres "github.com/DeJordev/saefora/internal/routecatalog/postgres"
 	"github.com/DeJordev/saefora/internal/routecatalog/publicroute"
+	"github.com/DeJordev/saefora/internal/routeexperience/availability"
 	"github.com/DeJordev/saefora/internal/routeexperience/evaluate"
 	evaluationapi "github.com/DeJordev/saefora/internal/routeexperience/publicapi"
 	"github.com/DeJordev/saefora/internal/routeexperience/publicationtoken"
@@ -41,13 +42,16 @@ type dependencies interface {
 	Routes() *publicroute.UseCase
 	RouteList() *publicroute.ListUseCase
 	RouteEvaluations() evaluationapi.Evaluator
+	RouteAvailability() availability.Reader
 	Close()
 }
 
-// postgresDependencies shares one pool between readiness, public routes and
-// route evaluation; the embedded Checker owns the pool and closes it.
+// postgresDependencies shares one pool between readiness, public routes,
+// route evaluation and route availability; the embedded Checker owns the pool
+// and closes it.
 type postgresDependencies struct {
 	*database.Checker
+	store       *routepostgres.Store
 	routes      *publicroute.UseCase
 	list        *publicroute.ListUseCase
 	evaluations *evaluate.UseCase
@@ -65,6 +69,12 @@ func (d postgresDependencies) RouteEvaluations() evaluationapi.Evaluator {
 	return d.evaluations
 }
 
+// RouteAvailability reads eligibility with the store's fresh committed
+// statement, outside any snapshot.
+func (d postgresDependencies) RouteAvailability() availability.Reader {
+	return d.store
+}
+
 // openPostgres creates the shared pool without connecting, so the API starts
 // and reports unreadiness while PostgreSQL is unavailable.
 func openPostgres(ctx context.Context, databaseURL string, expectedVersion int64) (dependencies, error) {
@@ -75,6 +85,7 @@ func openPostgres(ctx context.Context, databaseURL string, expectedVersion int64
 	store := routepostgres.NewStore(pool)
 	return postgresDependencies{
 		Checker:     database.NewForPool(pool, expectedVersion),
+		store:       store,
 		routes:      publicroute.NewUseCase(store, time.Now),
 		list:        publicroute.NewListUseCase(store, time.Now),
 		evaluations: newRouteEvaluations(store, forecastpostgres.NewSeriesReader(pool)),
@@ -114,7 +125,7 @@ func Run() int {
 		expectedVersion: migrations.ExpectedVersion,
 		newDependencies: openPostgres,
 		newServer: func(configuration config.Config, deps dependencies) (server, error) {
-			return httpserver.New(configuration.HTTPAddr, assembleHandler(configuration, deps, logger), logger)
+			return newAPIServer(configuration, deps, logger)
 		},
 		signalContext: func() (context.Context, context.CancelFunc) {
 			return signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -157,11 +168,19 @@ func run(runtime runtime) int {
 	return serveUntilSignal(runtime, server, logger)
 }
 
-// assembleHandler composes every operation for production. Route evaluation
-// is always wired, signing with the configured key, which configuration
-// loading has already validated.
-func assembleHandler(configuration config.Config, deps dependencies, logger *slog.Logger) api.StrictServerInterface {
+// newAPIServer assembles the production server: every public operation and
+// the internal route availability check, both signing with one signer of the
+// configured key, which configuration loading has already validated. It
+// fails unless HTTPAddr is a literal loopback binding.
+func newAPIServer(configuration config.Config, deps dependencies, logger *slog.Logger) (*http.Server, error) {
 	signer := publicationtoken.NewSigner(configuration.RoutePublicationTokenKey)
+	check := availability.NewHandler(deps.RouteAvailability(), signer, time.Now, logger)
+	return httpserver.NewWithRouteAvailability(configuration.HTTPAddr, assembleHandler(deps, signer, logger), check, logger)
+}
+
+// assembleHandler composes every public operation for production. Route
+// evaluation is always wired and signs with signer.
+func assembleHandler(deps dependencies, signer publicationtoken.Signer, logger *slog.Logger) api.StrictServerInterface {
 	evaluations := evaluationapi.NewHandler(deps.RouteEvaluations(), signer, logger)
 	return NewHandlerWithEvaluation(deps, deps.Routes(), deps.RouteList(), evaluations)
 }
