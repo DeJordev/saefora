@@ -375,17 +375,25 @@ func (c *expiringContext) Err() error {
 }
 
 func TestHandlerFailsVerificationWhenTheDeadlinePassesAfterTheRead(t *testing.T) {
-	ctx := newExpiringContext(t)
-	handler, logs := newTestHandler(readerFunc(func(context.Context, uuid.UUID, time.Time) (publicroute.RevisionID, error) {
-		ctx.expire()
-		return 42, nil
-	}))
+	for name, read := range map[string]readerFunc{
+		"eligible":     returning(42, nil),
+		"absent":       returning(0, publicroute.ErrNotFound),
+		"read failure": returning(0, errors.New("connection refused")),
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx := newExpiringContext(t)
+			handler, logs := newTestHandler(readerFunc(func(rctx context.Context, id uuid.UUID, at time.Time) (publicroute.RevisionID, error) {
+				ctx.expire()
+				return read(rctx, id, at)
+			}))
 
-	w := serve(handler, loopbackRequest(ctx, http.MethodGet, validURL))
+			w := serve(handler, loopbackRequest(ctx, http.MethodGet, validURL))
 
-	assertAnswer(t, w, http.StatusServiceUnavailable)
-	if logLines(logs) != 1 {
-		t.Fatalf("want one verification log, got %q", logs)
+			assertAnswer(t, w, http.StatusServiceUnavailable)
+			if logLines(logs) != 1 || !strings.Contains(logs.String(), context.DeadlineExceeded.Error()) {
+				t.Fatalf("want one deadline verification log, got %q", logs)
+			}
+		})
 	}
 }
 

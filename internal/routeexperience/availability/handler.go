@@ -80,6 +80,9 @@ func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if errors.Is(r.Context().Err(), context.Canceled) {
 		return
 	}
+	if interruption := ctx.Err(); interruption != nil {
+		err = fmt.Errorf("route availability interrupted: %w", interruption)
+	}
 	switch {
 	case errors.Is(err, publicroute.ErrNotFound):
 		answer(w, http.StatusNotFound)
@@ -92,8 +95,7 @@ func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// verify returns the token of routeID's eligible revision, provided the
-// budget still holds once the token is ready for handoff.
+// verify returns the token of routeID's eligible revision.
 func (h Handler) verify(ctx context.Context, routeID uuid.UUID) (string, error) {
 	revision, err := h.reader.ReadPublicRevisionID(ctx, routeID, h.now())
 	if err != nil {
@@ -102,9 +104,6 @@ func (h Handler) verify(ctx context.Context, routeID uuid.UUID) (string, error) 
 	token, err := h.signer.Token(routeID, revision)
 	if err != nil {
 		return "", fmt.Errorf("sign route publication: %w", err)
-	}
-	if err := ctx.Err(); err != nil {
-		return "", fmt.Errorf("route availability interrupted: %w", err)
 	}
 	return token, nil
 }
