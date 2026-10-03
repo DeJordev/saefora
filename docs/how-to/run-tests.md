@@ -87,6 +87,23 @@ substitucións:
 make test-integration RUN=TestRouteExperienceDuration
 ```
 
+Ese filtro tamén selecciona as probas `TestRouteExperienceDurationHTTP`, que
+repiten os mesmos casos a través do enrutador xerado e do validador do
+contrato sobre PostgreSQL real, nas bandas 11 a 14: `maxDurationMinutes`
+incluído e con ceros á esquerda, a intersección coa área, páxinas de 2, 2 e
+1 rutas, a continuación co mesmo máximo, o 400 xenérico ao cambiar calquera
+filtro do cursor ou ao engadir un máximo a un cursor anterior, a
+elixibilidade actual entre páxinas e o rexeitamento de valores mal escritos.
+Para executalas soas:
+
+```sh
+make test-integration RUN=TestRouteExperienceDurationHTTP
+```
+
+A serialización desa consulta no cliente TypeScript xerado próbase en
+`web/tests/route-list-client.test.ts` cun `fetch` simulado, sen rede, dentro
+de `npm --prefix web test`.
+
 Cando cambies código concorrente, executa os tests unitarios de Go co detector
 de carreiras. O gate de CI usa esa opción:
 
