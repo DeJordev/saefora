@@ -35,7 +35,7 @@ const hasMore = ref(false)
 const heading = ref<HTMLHeadingElement>()
 const retryButton = ref<HTMLButtonElement>()
 const durationSelectId = useId()
-// Undefined means any duration: the request then omits the limit entirely.
+// Undefined means any duration; the generated client then omits the limit.
 const maxDuration = ref<DurationLimit>()
 let activeRequest: AbortController | undefined
 
@@ -58,9 +58,8 @@ async function requestFirstPage(
   maxDurationMinutes: DurationLimit | undefined,
   signal: AbortSignal,
 ): Promise<RouteList | undefined> {
-  const query = maxDurationMinutes === undefined ? { limit: PAGE_SIZE } : { limit: PAGE_SIZE, maxDurationMinutes }
   try {
-    const result = await listRoutes({ query, signal })
+    const result = await listRoutes({ query: { limit: PAGE_SIZE, maxDurationMinutes }, signal })
     return Array.isArray(result.data?.items) ? result.data : undefined
   } catch {
     return undefined

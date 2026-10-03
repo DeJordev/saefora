@@ -80,16 +80,16 @@ function mountCatalogue(locale: 'gl' | 'es') {
   return wrapper
 }
 
+beforeEach(() => {
+  mockedListRoutes.mockReset()
+})
+
+afterEach(() => {
+  wrapper?.unmount()
+  wrapper = undefined
+})
+
 describe('RouteCatalogue', () => {
-  beforeEach(() => {
-    mockedListRoutes.mockReset()
-  })
-
-  afterEach(() => {
-    wrapper?.unmount()
-    wrapper = undefined
-  })
-
   it.each(locales)('requests one %s first page of twenty with an owned signal and shows loading', (locale) => {
     deferredRequests()
 
@@ -332,15 +332,6 @@ describe('RouteCatalogue', () => {
 
 // RE-08: the maximum-duration select applies immediately and owns its requests.
 describe('RouteCatalogue duration filter', () => {
-  beforeEach(() => {
-    mockedListRoutes.mockReset()
-  })
-
-  afterEach(() => {
-    wrapper?.unmount()
-    wrapper = undefined
-  })
-
   function query(call: number) {
     return mockedListRoutes.mock.calls[call]![0]!.query
   }
@@ -379,11 +370,8 @@ describe('RouteCatalogue duration filter', () => {
   it('maps every choice to a fresh first page and omits the limit again for any', async () => {
     deferredRequests()
     const catalogue = mountCatalogue('gl')
-    const select = catalogue.get('select')
-    const values = select.findAll('option').map((option) => (option.element as HTMLOptionElement).value)
-
-    for (const value of [...values.slice(1), values[0]!]) {
-      await select.setValue(value)
+    for (const value of ['120', '240', '360', '480', '']) {
+      await catalogue.get('select').setValue(value)
     }
 
     expect(mockedListRoutes).toHaveBeenCalledTimes(6)
@@ -508,9 +496,9 @@ describe('RouteCatalogue duration filter', () => {
   })
 
   it.each([
-    ['before', [1, 2]],
-    ['after', [2, 1]],
-  ] as const)('does not let an obsolete retry settled %s the new limit move focus or status', async (_, order) => {
+    ['before', [[1, text.gl.loading], [2, text.gl.error]]],
+    ['after', [[2, text.gl.error], [1, text.gl.error]]],
+  ] as const)('does not let an obsolete retry settled %s the new limit move focus or status', async (_, settlementsInOrder) => {
     const { settlements } = deferredRequests()
     const catalogue = mountCatalogue('gl')
     settlements[0]!(failure({ status: 'error' }))
@@ -521,12 +509,10 @@ describe('RouteCatalogue duration filter', () => {
     const select = await focusedSelectChange(catalogue, '240')
     expect(signal(1).aborted).toBe(true)
 
-    let latestSettled = false
-    for (const call of order) {
+    for (const [call, status] of settlementsInOrder) {
       settlements[call]!(failure({ status: 'error' }))
-      latestSettled ||= call === 2
       await flushPromises()
-      expect(catalogue.get('[role="status"]').text()).toBe(latestSettled ? text.gl.error : text.gl.loading)
+      expect(catalogue.get('[role="status"]').text()).toBe(status)
       expect(document.activeElement).toBe(select)
     }
 
