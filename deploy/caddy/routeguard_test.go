@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/DeJordev/saefora/deploy/caddy/caddytest"
 )
 
 // Route ids, one per availability scenario.
@@ -32,15 +34,15 @@ var forbiddenSentinels = []string{
 }
 
 var (
-	tokenCurrent    = publicationToken("current")
-	tokenCurrentOld = publicationToken("current-old")
-	tokenReplaced   = publicationToken("replaced-new")
-	tokenReplacedV1 = publicationToken("replaced-old")
-	tokenNew        = publicationToken("new")
-	tokenWithdrawn  = publicationToken("withdrawn")
-	tokenFailing    = publicationToken("failing")
-	tokenNoToken    = publicationToken("no-token")
-	tokenBadToken   = publicationToken("bad-token")
+	tokenCurrent    = caddytest.PublicationToken("current")
+	tokenCurrentOld = caddytest.PublicationToken("current-old")
+	tokenReplaced   = caddytest.PublicationToken("replaced-new")
+	tokenReplacedV1 = caddytest.PublicationToken("replaced-old")
+	tokenNew        = caddytest.PublicationToken("new")
+	tokenWithdrawn  = caddytest.PublicationToken("withdrawn")
+	tokenFailing    = caddytest.PublicationToken("failing")
+	tokenNoToken    = caddytest.PublicationToken("no-token")
+	tokenBadToken   = caddytest.PublicationToken("bad-token")
 )
 
 func checkRoutes() map[string]checkRoute {
@@ -151,9 +153,9 @@ func guardCases() map[string]guardCase {
 func TestRouteGuard(t *testing.T) {
 	stub, checkAddr := startStub(t, checkRoutes())
 	siteRoot, artifactRoot := t.TempDir(), t.TempDir()
-	writeTree(t, siteRoot, siteFiles())
-	writeTree(t, artifactRoot, artifactFiles())
-	baseURL := startCaddy(t, checkAddr, siteRoot, artifactRoot)
+	caddytest.WriteTree(t, siteRoot, siteFiles())
+	caddytest.WriteTree(t, artifactRoot, artifactFiles())
+	baseURL := caddytest.Start(t, checkAddr, siteRoot, artifactRoot)
 
 	for name, test := range guardCases() {
 		t.Run(name, func(t *testing.T) {
@@ -163,7 +165,7 @@ func TestRouteGuard(t *testing.T) {
 				method = http.MethodGet
 			}
 
-			got := send(t, baseURL, method, test.path, test.header)
+			got := caddytest.Send(t, baseURL, method, test.path, test.header)
 
 			assertResponse(t, test, got)
 			assertCheck(t, test, method, stub.takeCalls())
@@ -171,25 +173,25 @@ func TestRouteGuard(t *testing.T) {
 	}
 }
 
-func assertResponse(t *testing.T, test guardCase, got response) {
+func assertResponse(t *testing.T, test guardCase, got caddytest.Response) {
 	t.Helper()
 
-	if got.status != test.wantStatus {
-		t.Fatalf("status = %d, want %d; body %q", got.status, test.wantStatus, got.body)
+	if got.Status != test.wantStatus {
+		t.Fatalf("status = %d, want %d; body %q", got.Status, test.wantStatus, got.Body)
 	}
-	if !strings.Contains(got.body, test.wantBody) {
-		t.Errorf("body = %q, want it to contain %q", got.body, test.wantBody)
+	if !strings.Contains(got.Body, test.wantBody) {
+		t.Errorf("body = %q, want it to contain %q", got.Body, test.wantBody)
 	}
-	if location := got.header.Get("Location"); location != test.wantLocation {
+	if location := got.Header.Get("Location"); location != test.wantLocation {
 		t.Errorf("Location = %q, want %q", location, test.wantLocation)
 	}
 	for _, sentinel := range forbiddenSentinels {
-		if strings.Contains(got.body, sentinel) {
-			t.Errorf("body leaks %q: %q", sentinel, got.body)
+		if strings.Contains(got.Body, sentinel) {
+			t.Errorf("body leaks %q: %q", sentinel, got.Body)
 		}
 	}
 	if test.checkedRoute != "" {
-		if cacheControl := got.header.Get("Cache-Control"); cacheControl != "no-store" {
+		if cacheControl := got.Header.Get("Cache-Control"); cacheControl != "no-store" {
 			t.Errorf("Cache-Control = %q, want no-store", cacheControl)
 		}
 	}
@@ -221,19 +223,19 @@ func assertCheck(t *testing.T, test guardCase, method string, calls []checkCall)
 func TestRouteGuardIgnoresClientForwardingHeaders(t *testing.T) {
 	stub, checkAddr := startStub(t, checkRoutes())
 	siteRoot, artifactRoot := t.TempDir(), t.TempDir()
-	writeTree(t, siteRoot, siteFiles())
-	writeTree(t, artifactRoot, artifactFiles())
-	baseURL := startCaddy(t, checkAddr, siteRoot, artifactRoot)
+	caddytest.WriteTree(t, siteRoot, siteFiles())
+	caddytest.WriteTree(t, artifactRoot, artifactFiles())
+	baseURL := caddytest.Start(t, checkAddr, siteRoot, artifactRoot)
 
 	path := "/rutas/" + routeCurrent + "/"
 	header := http.Header{
 		"X-Forwarded-Uri":             {"/rutas/" + routeWithdrawn + "/"},
 		"X-Saefora-Publication-Token": {tokenCurrentOld},
 	}
-	got := send(t, baseURL, http.MethodGet, path, header)
+	got := caddytest.Send(t, baseURL, http.MethodGet, path, header)
 
-	if got.status != http.StatusOK || !strings.Contains(got.body, "CURRENT document gl") {
-		t.Fatalf("got %d %q, want the current artifact", got.status, got.body)
+	if got.Status != http.StatusOK || !strings.Contains(got.Body, "CURRENT document gl") {
+		t.Fatalf("got %d %q, want the current artifact", got.Status, got.Body)
 	}
 	calls := stub.takeCalls()
 	if len(calls) != 1 || calls[0].forwardedURI != path {
@@ -246,29 +248,29 @@ func TestRouteGuardIgnoresClientForwardingHeaders(t *testing.T) {
 func TestRouteGuardBlocksWithoutAnswer(t *testing.T) {
 	_, checkAddr := startStub(t, checkRoutes())
 	siteRoot, artifactRoot := t.TempDir(), t.TempDir()
-	writeTree(t, siteRoot, siteFiles())
-	writeTree(t, artifactRoot, artifactFiles())
+	caddytest.WriteTree(t, siteRoot, siteFiles())
+	caddytest.WriteTree(t, artifactRoot, artifactFiles())
 
 	tests := map[string]struct {
 		checkAddr string
 		route     string
 	}{
 		"hanging check":     {checkAddr: checkAddr, route: routeHanging},
-		"unreachable check": {checkAddr: reserveClosedAddr(t), route: routeCurrent},
+		"unreachable check": {checkAddr: caddytest.ReserveClosedAddr(t), route: routeCurrent},
 	}
 
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
-			baseURL := startCaddy(t, test.checkAddr, siteRoot, artifactRoot)
+			baseURL := caddytest.Start(t, test.checkAddr, siteRoot, artifactRoot)
 
 			started := time.Now()
-			got := send(t, baseURL, http.MethodGet, "/rutas/"+test.route+"/", nil)
+			got := caddytest.Send(t, baseURL, http.MethodGet, "/rutas/"+test.route+"/", nil)
 
-			if got.status < 500 {
-				t.Fatalf("status = %d, want a server error; body %q", got.status, got.body)
+			if got.Status < 500 {
+				t.Fatalf("status = %d, want a server error; body %q", got.Status, got.Body)
 			}
-			if strings.Contains(got.body, "CURRENT") {
-				t.Errorf("body leaks the artifact: %q", got.body)
+			if strings.Contains(got.Body, "CURRENT") {
+				t.Errorf("body leaks the artifact: %q", got.Body)
 			}
 			if elapsed := time.Since(started); elapsed > 8*time.Second {
 				t.Errorf("blocked after %s, want within the 5s check bound", elapsed)

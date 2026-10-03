@@ -1,4 +1,8 @@
-package caddy_test
+// Package caddytest runs the Caddy version pinned in tools/caddy/go.mod with
+// the shared route guard fragment, for tests that prove the guard against a
+// stubbed or a real availability check. Every process, temporary directory
+// and connection it starts belongs to the calling test and ends at cleanup.
+package caddytest
 
 import (
 	"bufio"
@@ -13,6 +17,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"syscall"
@@ -21,12 +26,18 @@ import (
 )
 
 const (
-	repoRoot         = "../.."
 	startupAttempts  = 120
 	siteAddrAttempts = 10
 	startupInterval  = 100 * time.Millisecond
 	shutdownTimeout  = 10 * time.Second
 )
+
+// repoRoot is the repository root, located from this file so that tests in
+// any package resolve the pinned tool and the fragment alike.
+var repoRoot = func() string {
+	_, file, _, _ := runtime.Caller(0)
+	return filepath.Join(filepath.Dir(file), "..", "..", "..")
+}()
 
 // syncBuffer collects Caddy's output, written by exec's copying goroutine while
 // a failing test reads it.
@@ -49,17 +60,17 @@ func (b *syncBuffer) String() string {
 	return b.buffer.String()
 }
 
-// publicationToken derives a deterministic token with the production shape:
+// PublicationToken derives a deterministic token with the production shape:
 // unpadded base64url of a 32-byte digest, 43 characters.
-func publicationToken(seed string) string {
+func PublicationToken(seed string) string {
 	sum := sha256.Sum256([]byte(seed))
 
 	return base64.RawURLEncoding.EncodeToString(sum[:])
 }
 
-// writeTree creates files under root from a map of slash-separated relative
+// WriteTree creates files under root from a map of slash-separated relative
 // paths to contents.
-func writeTree(t *testing.T, root string, files map[string]string) {
+func WriteTree(t *testing.T, root string, files map[string]string) {
 	t.Helper()
 
 	for name, content := range files {
@@ -93,10 +104,10 @@ func caddyBinary(t *testing.T) string {
 	return strings.TrimSpace(string(output))
 }
 
-// reserveClosedAddr returns a loopback address that was free a moment ago.
-// Another process can take it before Caddy binds; startCaddy then reports the
+// ReserveClosedAddr returns a loopback address that was free a moment ago.
+// Another process can take it before Caddy binds; Start then reports the
 // exit instead of a timeout.
-func reserveClosedAddr(t *testing.T) string {
+func ReserveClosedAddr(t *testing.T) string {
 	t.Helper()
 
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
@@ -118,7 +129,7 @@ func reserveSiteAddr(t *testing.T, checkAddr string) string {
 	t.Helper()
 
 	for range siteAddrAttempts {
-		if addr := reserveClosedAddr(t); addr != checkAddr {
+		if addr := ReserveClosedAddr(t); addr != checkAddr {
 			return addr
 		}
 	}
@@ -158,9 +169,9 @@ http://%[2]s {
 }
 `
 
-// startCaddy runs the pinned Caddy against the shared fragment and returns the
+// Start runs the pinned Caddy against the shared fragment and returns the
 // site's base URL. The process is owned by the test and stopped at cleanup.
-func startCaddy(t *testing.T, checkAddr, siteRoot, artifactRoot string) string {
+func Start(t *testing.T, checkAddr, siteRoot, artifactRoot string) string {
 	t.Helper()
 
 	binary := caddyBinary(t)
@@ -229,17 +240,17 @@ func stopCaddy(t *testing.T, cmd *exec.Cmd, exited <-chan error, output *syncBuf
 	}
 }
 
-// response is the observable part of one exchange with Caddy.
-type response struct {
-	status int
-	header http.Header
-	body   string
+// Response is the observable part of one exchange with Caddy.
+type Response struct {
+	Status int
+	Header http.Header
+	Body   string
 }
 
-// send writes one HTTP/1.1 request with the path verbatim on the wire, so
-// encoded and unclean paths reach Caddy exactly as an attacker would send them;
+// Send writes one HTTP/1.1 request with the path verbatim on the wire, so
+// encoded and unclean paths reach Caddy exactly as an attacker would Send them;
 // net/http would reinterpret a path starting with "//" as an absolute URL.
-func send(t *testing.T, baseURL, method, rawPath string, header http.Header) response {
+func Send(t *testing.T, baseURL, method, rawPath string, header http.Header) Response {
 	t.Helper()
 
 	host := strings.TrimPrefix(baseURL, "http://")
@@ -272,5 +283,5 @@ func send(t *testing.T, baseURL, method, rawPath string, header http.Header) res
 		t.Fatalf("read %s %s: %v", method, rawPath, err)
 	}
 
-	return response{status: result.StatusCode, header: result.Header, body: string(body)}
+	return Response{Status: result.StatusCode, Header: result.Header, Body: string(body)}
 }
