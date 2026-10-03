@@ -7,7 +7,7 @@ actual expón estes extremos públicos, sen autenticación:
 |---|---|
 | `GET /api/v1/health/live` | `200 {"status":"live"}`; `500 {"status":"error"}` ante fallo interno. |
 | `GET /api/v1/health/ready` | `200 {"status":"ready"}`; `503 {"status":"unavailable"}` se a dependencia non está lista; `500 {"status":"error"}` ante fallo interno. |
-| `GET /api/v1/routes` | `200` cunha páxina de resumos de rutas; `400 {"code":"invalid_request"}` se `limit`, `bbox` ou `cursor` non son válidos; `500 {"status":"error"}` ante fallo interno. |
+| `GET /api/v1/routes` | `200` cunha páxina de resumos de rutas; `400 {"code":"invalid_request"}` se `limit`, `bbox`, `maxDurationMinutes` ou `cursor` non son válidos; `500 {"status":"error"}` ante fallo interno. |
 | `GET /api/v1/routes/{routeId}` | `200` co detalle público da ruta; `400 {"code":"invalid_request"}` se `routeId` non é un UUID; `404 {"code":"not_found"}` se a ruta non está publicada; `500 {"status":"error"}` ante fallo interno. |
 | `GET /api/v1/routes/{routeId}/evaluation` | `200` co detalle público da ruta e a valoración dos seus puntos; `400 {"code":"invalid_request"}` se `routeId` non é un UUID ou hai calquera query string; `404 {"code":"not_found"}` se a ruta non está publicada; `503 {"status":"unavailable"}` se a publicación cambia de novo mentres se valora; `500 {"status":"error"}` ante fallo interno ou prazo esgotado. |
 
@@ -109,11 +109,14 @@ busca de texto, ordenación por relevancia nin categorías meteorolóxicas.
 |---|---|
 | `limit` | Tamaño da páxina, de 1 a 100; 20 se se omite. |
 | `bbox` | Área opcional `oeste,sur,leste,norte` en graos WGS 84. Só se listan as rutas cuxa pista real corta a área, bordo incluído; o punto de inicio pode quedar fóra. O oeste ha de ser menor ca o leste e o sur menor ca o norte; non se admiten caixas degradadas nin que crucen o antimeridiano. Unha área válida sen rutas devolve unha páxina baleira. |
-| `cursor` | Continuación opaca, como máximo de 1024 caracteres, tomada de `nextCursor`. A petición ha de repetir o mesmo `limit` efectivo e a mesma `bbox`; omitir `limit` equivale a 20 e dúas `bbox` numericamente iguais son a mesma. O formato pode cambiar; os cursores emitidos por versións anteriores da API seguen sendo válidos coas mesmas condicións. |
+| `maxDurationMinutes` | Duración máxima opcional en minutos, de 1 a 2147483647. Só se listan as rutas cuxa duración editorial `intendedDurationMinutes`, sen redondear, é menor ou igual ca ela; con 240 entran 220 e 240 e quedan fóra 241 e 250. O filtro aplícase antes de paxinar, xunto coa `bbox` e a elixibilidade. Se se omite, non hai filtro de duración e entran tamén as rutas de máis de 12 horas. Admítese calquera enteiro do rango, non só valores de horas enteiras. Escríbese cunha ou máis cifras decimais ASCII, sen signo nin espazos; admítense ceros á esquerda, polo que `0240` e `240` son o mesmo máximo. |
+| `cursor` | Continuación opaca, como máximo de 1024 caracteres, tomada de `nextCursor`. A petición ha de repetir o mesmo `limit` efectivo, a mesma `bbox` e o mesmo `maxDurationMinutes`, ou omitilo se a páxina anterior non o tiña; omitir `limit` equivale a 20, e dúas `bbox` ou dous máximos numericamente iguais son o mesmo. Para cambiar o filtro hai que comezar de novo sen `cursor`. O formato pode cambiar; os cursores emitidos por versións anteriores da API seguen sendo válidos coas mesmas condicións. |
 
-Un parámetro repetido, un número non finito, unha coordenada fóra de rango ou
-un cursor mal formado, dunha versión descoñecida ou doutra petición responden
-o mesmo `400`, sen indicar o parámetro nin o motivo.
+Un parámetro repetido, un número non finito, unha coordenada fóra de rango,
+un `maxDurationMinutes` baleiro, cero, fóra de rango, con signo, espazos,
+decimais, expoñente ou cifras non ASCII, ou un cursor mal formado, dunha
+versión descoñecida ou doutra petición responden o mesmo `400`, sen indicar o
+parámetro nin o motivo e sen consultar o catálogo.
 
 Exemplo de resposta a `GET /api/v1/routes?limit=1` cando hai máis rutas:
 
@@ -140,6 +143,14 @@ Exemplo de resposta a `GET /api/v1/routes?limit=1` cando hai máis rutas:
 | `nextCursor` | Continuación da seguinte páxina; non aparece na última. Non hai total, número de páxina nin cursor cara atrás. |
 | `id`, `name`, `shortDescription`, `distanceMeters`, `ascentMeters`, `intendedDurationMinutes` | Igual ca no detalle. |
 | `bbox` | Extensión da pista completa como `[oeste, sur, leste, norte]`; pode exceder a área pedida e é degradada nun eixe se a pista é recta. |
+
+Para continuar unha listaxe filtrada repítense todos os parámetros da
+páxina anterior e engádese o seu `nextCursor`:
+
+```text
+GET /api/v1/routes?limit=20&bbox=-9.3,41.8,-6.7,43.8&maxDurationMinutes=240
+GET /api/v1/routes?limit=20&bbox=-9.3,41.8,-6.7,43.8&maxDurationMinutes=240&cursor=<nextCursor>
+```
 
 O resumo omite a pista, os puntos de avaliación, os dereitos e a atribución,
 a data de revisión do acceso e todo o que tampouco aparece no detalle.

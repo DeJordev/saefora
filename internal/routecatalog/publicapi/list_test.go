@@ -3,6 +3,11 @@ package publicapi_test
 import (
 	"context"
 	"errors"
+	"io"
+	"log/slog"
+	"math"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"testing"
 	"time"
@@ -10,6 +15,8 @@ import (
 	"github.com/google/uuid"
 
 	api "github.com/DeJordev/saefora/internal/generated"
+	"github.com/DeJordev/saefora/internal/platform/app"
+	"github.com/DeJordev/saefora/internal/platform/httpserver"
 	"github.com/DeJordev/saefora/internal/routecatalog/publicapi"
 	"github.com/DeJordev/saefora/internal/routecatalog/publicroute"
 )
@@ -86,11 +93,11 @@ func TestListRoutesAnswersAnEmptyFinalPage(t *testing.T) {
 
 func TestListRoutesPassesTheRequestToTheUseCase(t *testing.T) {
 	var query publicroute.ListQuery
-	params := api.ListRoutesParams{Limit: ptr(7), Bbox: &[]float64{-9.3, 41.8, -6.7, 43.8}}
+	params := api.ListRoutesParams{Limit: ptr(7), Bbox: &[]float64{-9.3, 41.8, -6.7, 43.8}, MaxDurationMinutes: ptr(int32(240))}
 	if _, err := listHandlerFor(stubLister{query: &query}).ListRoutes(context.Background(), api.ListRoutesRequestObject{Params: params}); err != nil {
 		t.Fatalf("list routes: %v", err)
 	}
-	want := publicroute.ListQuery{Limit: 8, Area: &publicroute.Area{West: -9.3, South: 41.8, East: -6.7, North: 43.8}}
+	want := publicroute.ListQuery{Limit: 8, Area: &publicroute.Area{West: -9.3, South: 41.8, East: -6.7, North: 43.8}, MaxDurationMinutes: ptr(240)}
 	if !reflect.DeepEqual(query, want) {
 		t.Fatalf("query = %+v, want %+v", query, want)
 	}
@@ -172,5 +179,87 @@ func TestListRoutesPreservesAnEarlierDeadlineAndClientCancellation(t *testing.T)
 		if response != nil || !errors.Is(err, want) {
 			t.Fatalf("response = %v, error = %v; want only %v", response, err, want)
 		}
+	}
+}
+
+// serveList answers target through the production API composition: the
+// generated router and binding, the contract validator and the real list use
+// case over lister.
+func serveList(t *testing.T, lister publicroute.Lister, target string) *httptest.ResponseRecorder {
+	t.Helper()
+	handler := app.NewHandler(nil, nil, publicroute.NewListUseCase(lister, time.Now))
+	server, err := httpserver.New("", handler, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatalf("create server: %v", err)
+	}
+	response := httptest.NewRecorder()
+	server.Handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, target, nil))
+	return response
+}
+
+func TestListRoutesOverHTTPForwardsTheMaximumDuration(t *testing.T) {
+	cases := map[string]struct {
+		query string
+		want  *int
+	}{
+		"omitted":                {"", nil},
+		"undeclared key ignored": {"?unrelated=1", nil},
+		"one minute":             {"?maxDurationMinutes=1", ptr(1)},
+		"below the boundary":     {"?maxDurationMinutes=239", ptr(239)},
+		"boundary":               {"?maxDurationMinutes=240", ptr(240)},
+		"above the boundary":     {"?maxDurationMinutes=241", ptr(241)},
+		"int32 maximum":          {"?maxDurationMinutes=2147483647", ptr(math.MaxInt32)},
+		"leading zero":           {"?maxDurationMinutes=0240", ptr(240)},
+		"percent-encoded digits": {"?maxDurationMinutes=%32%34%30", ptr(240)},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			var query publicroute.ListQuery
+			response := serveList(t, stubLister{query: &query}, "/api/v1/routes"+c.query)
+			if response.Code != http.StatusOK || response.Header().Get("Cache-Control") != "no-store" {
+				t.Fatalf("response = %d %v %q, want a no-store 200", response.Code, response.Header(), response.Body.String())
+			}
+			if !reflect.DeepEqual(query.MaxDurationMinutes, c.want) || query.Limit != 21 {
+				t.Fatalf("query = %+v, want maximum %v and the default page", query, c.want)
+			}
+		})
+	}
+}
+
+func TestListRoutesOverHTTPRefusesAMalformedMaximumDurationBeforeReading(t *testing.T) {
+	queries := map[string]string{
+		"empty value":           "maxDurationMinutes=",
+		"bare parameter":        "maxDurationMinutes",
+		"repeated identically":  "maxDurationMinutes=240&maxDurationMinutes=240",
+		"repeated differently":  "maxDurationMinutes=240&maxDurationMinutes=241",
+		"plus sign":             "maxDurationMinutes=%2B240",
+		"form-encoded space":    "maxDurationMinutes=+240",
+		"minus sign":            "maxDurationMinutes=-240",
+		"leading space":         "maxDurationMinutes=%20240",
+		"trailing space":        "maxDurationMinutes=240%20",
+		"decimal":               "maxDurationMinutes=240.0",
+		"exponent":              "maxDurationMinutes=2.4e2",
+		"non-ASCII digits":      "maxDurationMinutes=%D9%A2%D9%A4%D9%A0",
+		"non-numeric":           "maxDurationMinutes=four",
+		"zero":                  "maxDurationMinutes=0",
+		"zeros only":            "maxDurationMinutes=000",
+		"above int32":           "maxDurationMinutes=2147483648",
+		"far above int64":       "maxDurationMinutes=99999999999999999999",
+		"beside a valid limit":  "maxDurationMinutes=x&limit=5",
+		"hexadecimal":           "maxDurationMinutes=0xF0",
+		"digit-separated value": "maxDurationMinutes=2_40",
+	}
+	for name, query := range queries {
+		t.Run(name, func(t *testing.T) {
+			reads := 0
+			lister := stubLister{read: func(context.Context) error { reads++; return nil }}
+			response := serveList(t, lister, "/api/v1/routes?"+query)
+			if response.Code != http.StatusBadRequest || response.Body.String() != "{\"code\":\"invalid_request\"}\n" || reads != 0 {
+				t.Fatalf("response = %d %q after %d reads, want the generic 400 before reading", response.Code, response.Body.String(), reads)
+			}
+			if response.Header().Get("Cache-Control") != "no-store" || response.Header().Get("Content-Type") != "application/json" {
+				t.Fatalf("unsafe refusal headers: %v", response.Header())
+			}
+		})
 	}
 }

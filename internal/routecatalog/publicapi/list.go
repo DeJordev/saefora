@@ -32,9 +32,14 @@ func (h Handler) ListRoutes(ctx context.Context, request api.ListRoutesRequestOb
 }
 
 // listRequestOf converts the bound parameters, rejecting a bbox that is not
-// exactly four numbers; the use case validates everything else.
+// exactly four numbers; the use case validates everything else. An absent
+// maximum duration stays nil, meaning no duration filter.
 func listRequestOf(params api.ListRoutesParams) (publicroute.ListRequest, bool) {
 	request := publicroute.ListRequest{Limit: params.Limit, Cursor: params.Cursor}
+	if params.MaxDurationMinutes != nil {
+		minutes := int(*params.MaxDurationMinutes)
+		request.MaxDurationMinutes = &minutes
+	}
 	if params.Bbox == nil {
 		return request, true
 	}

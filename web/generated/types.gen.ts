@@ -519,7 +519,11 @@ export type ListRoutesData = {
             number
         ];
         /**
-         * Opaque continuation from a previous page's nextCursor. The request must repeat that page's limit and bbox.
+         * Inclusive maximum editorial duration in minutes; no duration filter when absent. Routes are compared by their unrounded intendedDurationMinutes before paging, alongside bbox and eligibility. The value must appear at most once and be one or more ASCII decimal digits without sign or whitespace; leading zeros are accepted.
+         */
+        maxDurationMinutes?: number;
+        /**
+         * Opaque continuation from a previous page's nextCursor. The request must repeat that page's limit, bbox and maxDurationMinutes.
          */
         cursor?: string;
     };

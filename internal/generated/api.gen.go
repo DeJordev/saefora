@@ -1119,7 +1119,10 @@ type ListRoutesParams struct {
 	// Bbox WGS 84 area as west,south,east,north degrees. Only routes whose track intersects it, boundary included, are listed. West must be less than east and south less than north; boxes crossing the antimeridian are invalid.
 	Bbox *[]float64 `form:"bbox,omitempty" json:"bbox,omitempty"`
 
-	// Cursor Opaque continuation from a previous page's nextCursor. The request must repeat that page's limit and bbox.
+	// MaxDurationMinutes Inclusive maximum editorial duration in minutes; no duration filter when absent. Routes are compared by their unrounded intendedDurationMinutes before paging, alongside bbox and eligibility. The value must appear at most once and be one or more ASCII decimal digits without sign or whitespace; leading zeros are accepted.
+	MaxDurationMinutes *int32 `form:"maxDurationMinutes,omitempty" json:"maxDurationMinutes,omitempty"`
+
+	// Cursor Opaque continuation from a previous page's nextCursor. The request must repeat that page's limit, bbox and maxDurationMinutes.
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
@@ -1902,6 +1905,19 @@ func (siw *ServerInterfaceWrapper) ListRoutes(w http.ResponseWriter, r *http.Req
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "bbox"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bbox", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "maxDurationMinutes" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "maxDurationMinutes", r.URL.Query(), &params.MaxDurationMinutes, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "maxDurationMinutes"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "maxDurationMinutes", Err: err})
 		}
 		return
 	}

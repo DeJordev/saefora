@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
+	"strconv"
 
 	"github.com/DeJordev/saefora/internal/generated/spec"
 	"github.com/getkin/kin-openapi/openapi3filter"
@@ -20,6 +22,14 @@ import (
 // receives no response; both rules are scoped to it so other operations keep
 // theirs.
 const routeEvaluationOperationID = "GetRouteEvaluation"
+
+// listRoutesOperationID names the route list operation as the embedded
+// specification presents it, capitalized like routeEvaluationOperationID.
+const listRoutesOperationID = "ListRoutes"
+
+// maximumDurationParameter is the list operation's optional query parameter
+// whose spelling is checked beyond integer request validation.
+const maximumDurationParameter = "maxDurationMinutes"
 
 // contractValidator checks incoming requests against the embedded OpenAPI
 // specification before they reach a handler.
@@ -85,6 +95,11 @@ func (v *contractValidator) middleware(next http.Handler) http.Handler {
 			return
 		}
 
+		if !acceptsMaximumDurationSpelling(route, r.URL.Query()) {
+			v.reject(w, route)
+			return
+		}
+
 		if err := v.validate(r.Context(), &openapi3filter.RequestValidationInput{
 			Request:    r,
 			PathParams: pathParams,
@@ -103,6 +118,40 @@ func (v *contractValidator) middleware(next http.Handler) http.Handler {
 // parameters, which request validation alone would ignore.
 func refusesQuery(route *routers.Route) bool {
 	return route.Operation != nil && route.Operation.OperationID == routeEvaluationOperationID
+}
+
+// acceptsMaximumDurationSpelling reports whether the list operation's
+// maximum duration, when present, occurs exactly once as one or more ASCII
+// decimal digits naming an integer in 1..2147483647. Leading zeros are
+// accepted. Integer request validation alone accepts a sign, so the count
+// and spelling are checked here on the decoded values rather than left to
+// the validator's or binder's incidental behaviour. Every other operation
+// and parameter is left to request validation.
+func acceptsMaximumDurationSpelling(route *routers.Route, query url.Values) bool {
+	if route.Operation == nil || route.Operation.OperationID != listRoutesOperationID {
+		return true
+	}
+	values, present := query[maximumDurationParameter]
+	if !present {
+		return true
+	}
+	if len(values) != 1 || !isASCIIDigits(values[0]) {
+		return false
+	}
+	minutes, err := strconv.ParseInt(values[0], 10, 32)
+	return err == nil && minutes >= 1
+}
+
+func isASCIIDigits(value string) bool {
+	if value == "" {
+		return false
+	}
+	for i := 0; i < len(value); i++ {
+		if value[i] < '0' || value[i] > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 // isUndocumentedRequest reports whether the router declined the request
