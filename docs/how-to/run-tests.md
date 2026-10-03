@@ -106,8 +106,9 @@ de `npm --prefix web test`.
 
 O catálogo web próbase en tres niveis. `web/tests/route-catalogue.test.ts`
 cobre co cliente xerado simulado os estados de carga, baleiro, éxito e erro,
-o reintento, a cancelación ao desmontar, o formato dos feitos e o idioma dos
-nomes; entra en `npm --prefix web test`. Despois de `make check`, que xera a
+o reintento, a cancelación ao desmontar, o formato dos feitos, o idioma dos
+nomes e o selector de duración máxima, incluídas as respostas obsoletas que
+chegan fóra de orde; entra en `npm --prefix web test`. Despois de `make check`, que xera a
 web, `npm --prefix web run verify-static` comproba que `/`, `/es/`, `/rutas/`
 e `/es/rutas/` levan os metadatos do seu idioma, que as entradas só ligan ao
 catálogo e que as carcasas do catálogo non conteñen feitos nin ligazóns de
@@ -123,7 +124,8 @@ DATABASE_URL='postgres://saefora:development-only@127.0.0.1:55432/saefora?sslmod
 No escenario dispoñible intercepta só a primeira páxina da lista cunha
 resposta fixa, polo que non precisa rutas sementadas, e comproba nos dous
 idiomas a entrada cara ao catálogo, as tarxetas, o teclado, Axe, o reintento
-tras un erro inducido e a ligazón sen JavaScript. No escenario sen base de
+tras un erro inducido, a ligazón sen JavaScript e o cambio de duración máxima
+co teclado, que pide de novo a primeira páxina e conserva o foco. No escenario sen base de
 datos comproba o erro xenérico da lista. Calquera outro erro de consola ou de
 rede fai fallar a proba. Non substitúe a aceptación completa do catálogo e do
 detalle no navegador.

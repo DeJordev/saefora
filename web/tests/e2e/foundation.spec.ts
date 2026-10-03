@@ -15,9 +15,11 @@ const entries = [
     link: 'Ir ao catálogo de rutas',
     title: 'Rutas de sendeirismo',
     durationLabel: 'Duración máxima',
+    durationKey: 'a',
     loading: 'Cargando as rutas.',
     error: 'Non foi posible cargar as rutas. Téntao de novo.',
     more: 'Hai máis rutas no catálogo que non se amosan aquí.',
+    filteredEmpty: 'Non hai rutas que se axusten á duración máxima escollida.',
     names: ['Fervenza do Toxa', 'Camiño Longo'],
     fallbackNameLanguage: null,
     facts: ['3 h 40 min', '12,3 km', '846 m'],
@@ -30,9 +32,11 @@ const entries = [
     link: 'Ir al catálogo de rutas',
     title: 'Rutas de senderismo',
     durationLabel: 'Duración máxima',
+    durationKey: 'h',
     loading: 'Cargando las rutas.',
     error: 'No ha sido posible cargar las rutas. Inténtalo de nuevo.',
     more: 'Hay más rutas en el catálogo que no se muestran aquí.',
+    filteredEmpty: 'No hay rutas que se ajusten a la duración máxima elegida.',
     names: ['Cascada del Toxa', 'Camiño Longo'],
     fallbackNameLanguage: 'gl',
     facts: ['3 h 40 min', '12,3 km', '846 m'],
@@ -180,6 +184,43 @@ for (const entry of entries) {
     expect(unexpectedHTTPResponses(log.unsuccessfulResponses, [inducedFailure])).toEqual([])
     expect(unexpectedConsoleErrors(log.consoleErrors, inducedFailure.url)).toEqual([])
     expect(log.failedRequests).toEqual([])
+  })
+
+  test(`ready: ${entry.catalogue} applies keyboard duration choices on the server`, async ({ page }, testInfo) => {
+    test.skip(scenario !== 'ready', 'This assertion belongs to the ready scenario; the runner asserts it in that pass.')
+    const log = observe(page)
+    await interceptList(page, [
+      { status: 200, body: firstPage },
+      { status: 200, body: { items: [] } },
+      { status: 200, body: { items: [firstPage.items[0]] } },
+    ])
+
+    await page.goto(entry.catalogue)
+    const links = page.getByRole('main').getByRole('listitem').getByRole('link')
+    await expect(links).toHaveText(entry.names)
+    const select = page.getByLabel(entry.durationLabel)
+    await select.focus()
+
+    // Type-ahead changes a closed native select on every desktop platform,
+    // unlike arrow keys, which open the picker on macOS.
+    await page.keyboard.press(entry.durationKey)
+
+    await expect(page.getByRole('status')).toHaveText(entry.filteredEmpty)
+    await expect(page.getByRole('list')).toHaveCount(0)
+    await expect(page.getByText(entry.more)).toHaveCount(0)
+    await expect(select).toBeFocused()
+    expect(await blockingAxeViolations(page, testInfo)).toEqual([])
+
+    await page.keyboard.press(entry.durationKey)
+
+    await expect(links).toHaveText([entry.names[0]!])
+    await expect(page.getByText(entry.more)).toHaveCount(0)
+    await expect(select).toBeFocused()
+    expect(log.listRequests.map((url) => url.search))
+      .toEqual(['?limit=20', '?limit=20&maxDurationMinutes=120', '?limit=20&maxDurationMinutes=240'])
+    expect(unexpectedConsoleErrors(log.consoleErrors)).toEqual([])
+    expect(log.failedRequests).toEqual([])
+    expect(unexpectedHTTPResponses(log.unsuccessfulResponses)).toEqual([])
   })
 
   test.describe('without JavaScript', () => {
