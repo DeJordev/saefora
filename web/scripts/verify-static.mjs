@@ -130,19 +130,29 @@ const catalogueShellForbidden = [
   'distanceMeters',
 ]
 
+// An entry page only points to its catalogue: no readiness check, safety
+// promise or route facts.
+const entryForbidden = [
+  'Comprobando',
+  'seguridade',
+  'intendedDurationMinutes',
+]
+
 const pages = [
   {
     path: '/index.html',
     requestPath: '/',
     lang: 'gl',
-    canonical: 'https://saefora.com/',
+    canonical: 'https://saefora.com/rutas/',
     alternateLanguage: 'es',
-    alternate: 'https://saefora.com/es/',
+    alternate: 'https://saefora.com/es/rutas/',
     content: [
       'Sae Fora',
-      'Información meteorolóxica para planificar actividades ao aire libre con máis seguridade.',
-      'Comprobando a dispoñibilidade do servizo.',
+      'Información meteorolóxica para escoller rutas de sendeirismo e entender as condicións previstas.',
+      'href="/rutas/"',
+      'Ir ao catálogo de rutas',
     ],
+    forbidden: entryForbidden,
   },
   {
     path: '/es/index.html',

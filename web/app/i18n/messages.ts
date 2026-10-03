@@ -8,7 +8,10 @@ export type Locale = 'gl' | 'es'
 export const messages = {
   gl: {
     brand: 'Sae Fora',
-    presentation: 'Información meteorolóxica para planificar actividades ao aire libre con máis seguridade.',
+    presentation: 'Información meteorolóxica para escoller rutas de sendeirismo e entender as condicións previstas.',
+    entry: {
+      catalogueLink: 'Ir ao catálogo de rutas',
+    },
     service: {
       available: 'O servizo está dispoñible.',
       loading: 'Comprobando a dispoñibilidade do servizo.',
@@ -38,6 +41,9 @@ export const messages = {
   es: {
     brand: 'Sae Fora',
     presentation: 'Información meteorológica para planificar actividades al aire libre con mayor seguridad.',
+    entry: {
+      catalogueLink: 'Ir al catálogo de rutas',
+    },
     service: {
       available: 'El servicio está disponible.',
       loading: 'Comprobando la disponibilidad del servicio.',
