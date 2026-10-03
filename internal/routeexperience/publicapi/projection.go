@@ -58,9 +58,7 @@ func Response(evaluation routeexperience.RouteEvaluation, token string) (api.Rou
 }
 
 func projectOutcome(e routeexperience.RouteEvaluation) (api.RouteEvaluationOutcome, error) {
-	var outcome api.RouteEvaluationOutcome
-	evaluation := e.Evaluation
-	switch evaluation.Status {
+	switch e.Evaluation.Status {
 	case routeexperience.StatusReady:
 		return readyOutcome(e)
 	case routeexperience.StatusNoForecast:
@@ -70,13 +68,18 @@ func projectOutcome(e routeexperience.RouteEvaluation) (api.RouteEvaluationOutco
 	case routeexperience.StatusUnsupportedDuration:
 		return unsupportedOutcome(e)
 	case routeexperience.StatusTemporaryFailure:
-		if evaluation.Result != nil || evaluation.Reason != "" {
-			return outcome, defect("temporary failure outcome carries a result")
-		}
-		return outcome, encoded(outcome.FromTemporaryFailureEvaluation(api.TemporaryFailureEvaluation{Status: api.TemporaryFailure}))
+		return temporaryFailureOutcome(e)
 	default:
-		return outcome, defect("unknown evaluation status %q", evaluation.Status)
+		return api.RouteEvaluationOutcome{}, defect("unknown evaluation status %q", e.Evaluation.Status)
 	}
+}
+
+func temporaryFailureOutcome(e routeexperience.RouteEvaluation) (api.RouteEvaluationOutcome, error) {
+	var outcome api.RouteEvaluationOutcome
+	if e.Evaluation.Result != nil || e.Evaluation.Reason != "" {
+		return outcome, defect("temporary failure outcome carries a result")
+	}
+	return outcome, encoded(outcome.FromTemporaryFailureEvaluation(api.TemporaryFailureEvaluation{Status: api.TemporaryFailure}))
 }
 
 // unsupportedOutcome requires a duration above the evaluated maximum and no
@@ -140,29 +143,29 @@ func readyOutcome(e routeexperience.RouteEvaluation) (api.RouteEvaluationOutcome
 func noForecastOutcome(e routeexperience.RouteEvaluation) (api.RouteEvaluationOutcome, error) {
 	var outcome api.RouteEvaluationOutcome
 	var noForecast api.NoForecastEvaluation
+	var err error
 	switch e.Evaluation.Reason {
 	case routeexperience.ReasonNoPromotedRun:
 		if e.Evaluation.Result != nil {
 			return outcome, defect("no promoted run outcome carries a result")
 		}
-		if err := noForecast.FromNoPromotedRunEvaluation(api.NoPromotedRunEvaluation{
+		err = noForecast.FromNoPromotedRunEvaluation(api.NoPromotedRunEvaluation{
 			Status: api.NoPromotedRunEvaluationStatusNoForecast, Reason: api.NoPromotedRun,
-		}); err != nil {
-			return outcome, encoded(err)
-		}
+		})
 	case routeexperience.ReasonNoHorizon:
-		parts, err := outcomeResult(e, hiking.EmptyNoHorizon)
-		if err != nil {
-			return outcome, err
+		parts, partsErr := outcomeResult(e, hiking.EmptyNoHorizon)
+		if partsErr != nil {
+			return outcome, partsErr
 		}
-		if err := noForecast.FromNoHorizonEvaluation(api.NoHorizonEvaluation{
+		err = noForecast.FromNoHorizonEvaluation(api.NoHorizonEvaluation{
 			Status: api.NoHorizonEvaluationStatusNoForecast, Reason: api.NoHorizon, PolicyVersion: parts.policy,
 			Forecast: parts.forecast, Points: parts.points, Candidates: parts.candidates,
-		}); err != nil {
-			return outcome, encoded(err)
-		}
+		})
 	default:
 		return outcome, defect("no forecast outcome has reason %q", e.Evaluation.Reason)
+	}
+	if err != nil {
+		return outcome, encoded(err)
 	}
 	return outcome, encoded(outcome.FromNoForecastEvaluation(noForecast))
 }
