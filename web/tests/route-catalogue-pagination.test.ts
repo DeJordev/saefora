@@ -91,7 +91,7 @@ function signal(call: number) {
   return mockedListRoutes.mock.calls[call]![0]!.signal!
 }
 
-function ids(catalogue: VueWrapper) {
+function hrefs(catalogue: VueWrapper) {
   return catalogue.findAll('ul > li a').map((link) => link.attributes('href'))
 }
 
@@ -108,12 +108,12 @@ function link(catalogue: VueWrapper, index: number) {
 }
 
 // Mounts a Galician or Spanish catalogue whose first page holds the given
-// routes and continuation, leaving the continuation button focused.
-async function firstPage(locale: 'gl' | 'es', firstIds: string[], cursor = 'cursor-2') {
+// routes and continues at cursor-2, leaving the continuation button focused.
+async function firstPage(locale: 'gl' | 'es', firstIds: string[]) {
   const requests = deferredRequests()
   const catalogue = mount(RouteCatalogue, { props: { locale }, attachTo: document.body })
   wrapper = catalogue
-  requests.settlements[0]!(page(firstIds, cursor))
+  requests.settlements[0]!(page(firstIds, 'cursor-2'))
   await flushPromises()
   ;(continuation(catalogue).element as HTMLButtonElement).focus()
   return { catalogue, ...requests }
@@ -146,7 +146,7 @@ describe('RouteCatalogue continuation', () => {
     await flushPromises()
 
     expect(query(1)).toEqual({ limit: 20, cursor: 'cursor-2' })
-    expect(ids(catalogue)).toHaveLength(3)
+    expect(hrefs(catalogue)).toHaveLength(3)
     expect(document.activeElement).toBe(link(catalogue, 2))
     expect(status(catalogue).text()).toContain(text[locale].more)
 
@@ -156,7 +156,7 @@ describe('RouteCatalogue continuation', () => {
     await flushPromises()
 
     expect(query(2)).toEqual({ limit: 20, cursor: 'cursor-3' })
-    expect(ids(catalogue)).toEqual(['a', 'b', 'c', 'd', 'e'].map((id) => expect.stringContaining(`/${id}/`)))
+    expect(hrefs(catalogue)).toEqual(['a', 'b', 'c', 'd', 'e'].map((id) => expect.stringContaining(`/${id}/`)))
     expect(document.activeElement).toBe(link(catalogue, 3))
     expect(continuation(catalogue).exists()).toBe(true)
   })
@@ -182,9 +182,8 @@ describe('RouteCatalogue continuation', () => {
     await button.trigger('click')
 
     expect(mockedListRoutes).toHaveBeenCalledTimes(2)
-    expect(ids(catalogue)).toHaveLength(2)
+    expect(hrefs(catalogue)).toHaveLength(2)
     expect(status(catalogue).text()).toBe(text[locale].loadingMore)
-    expect(status(catalogue).text()).not.toBe(text[locale].loading)
     expect(continuation(catalogue).element).toBe(button.element)
     expect(document.activeElement).toBe(button.element)
     expect(catalogue.get('select').attributes('disabled')).toBeUndefined()
@@ -197,7 +196,7 @@ describe('RouteCatalogue continuation', () => {
     settlements[1]!(page(['b']))
     await flushPromises()
 
-    expect(ids(catalogue)).toHaveLength(2)
+    expect(hrefs(catalogue)).toHaveLength(2)
     expect(continuation(catalogue).exists()).toBe(false)
     expect(status(catalogue).text()).toBe(text[locale].noMore)
     expect(document.activeElement).toBe(link(catalogue, 1))
@@ -214,7 +213,7 @@ describe('RouteCatalogue continuation', () => {
     await flushPromises()
 
     expect(mockedListRoutes).toHaveBeenCalledTimes(2)
-    expect(ids(catalogue)).toHaveLength(1)
+    expect(hrefs(catalogue)).toHaveLength(1)
     expect(continuation(catalogue).exists()).toBe(false)
     expect(status(catalogue).text()).toBe(text.es.noMore)
     expect(status(catalogue).attributes('tabindex')).toBe('-1')
@@ -250,7 +249,7 @@ describe('RouteCatalogue continuation failure', () => {
     fail(settlements[1]!, rejections[1]!)
     await flushPromises()
 
-    expect(ids(catalogue)).toHaveLength(1)
+    expect(hrefs(catalogue)).toHaveLength(1)
     expect(status(catalogue).text()).toBe(text[locale].moreError)
     expect(catalogue.text()).not.toContain('secret')
     expect(continuation(catalogue).element).toBe(button.element)
@@ -284,7 +283,7 @@ describe('RouteCatalogue continuation failure', () => {
     await flushPromises()
 
     expect([1, 2, 3].map(query)).toEqual(Array(3).fill({ limit: 20, cursor: 'cursor-2' }))
-    expect(ids(catalogue)).toHaveLength(2)
+    expect(hrefs(catalogue)).toHaveLength(2)
     expect(continuation(catalogue).text()).toBe(text.gl.loadMore)
     expect(document.activeElement).toBe(link(catalogue, 1))
 
@@ -337,7 +336,7 @@ describe('RouteCatalogue continuation ownership', () => {
           expect(document.activeElement).toBe(select.element)
         }
 
-        expect(ids(catalogue)).toEqual(['/rutas/new/'])
+        expect(hrefs(catalogue)).toEqual(['/rutas/new/'])
         expect(status(catalogue).text()).toContain(text.gl.more)
         expect(continuation(catalogue).text()).toBe(text.gl.loadMore)
 

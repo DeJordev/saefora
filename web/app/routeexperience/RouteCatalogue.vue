@@ -47,9 +47,6 @@ const durationSelectId = useId()
 // Undefined means any duration; the generated client then omits the limit.
 const maxDuration = ref<DurationLimit>()
 let activeRequest: AbortController | undefined
-// Advanced by every first-page load, so the post-render focus work of an
-// append can tell that the catalogue it extended was replaced.
-let generation = 0
 
 const text = computed(() => messages[props.locale].catalogue)
 const statusMessage = computed(() => {
@@ -106,7 +103,6 @@ function settle(request: AbortController): boolean {
 // Resolves true only when this load settled as the active request.
 async function load(): Promise<boolean> {
   const request = startRequest()
-  generation++
   routes.value = []
   nextCursor.value = undefined
   appendState.value = 'idle'
@@ -135,7 +131,6 @@ async function loadMore(): Promise<void> {
     return
   }
   const request = startRequest()
-  const owner = generation
   appendState.value = 'loading'
 
   const page = await requestPage(maxDuration.value, cursor, request.signal)
@@ -150,14 +145,16 @@ async function loadMore(): Promise<void> {
   const firstNew = routes.value.length
   // An empty page is terminal even if it unexpectedly carries a cursor.
   const ended = page.items.length === 0 || page.nextCursor === undefined
-  routes.value = [...routes.value, ...page.items]
+  const appended = [...routes.value, ...page.items]
+  routes.value = appended
   nextCursor.value = ended ? undefined : page.nextCursor
   appendState.value = ended ? 'end' : 'idle'
   if (!ownsFocus) {
     return
   }
   await nextTick()
-  if (generation === owner) {
+  // A first-page load during the render replaces the routes this append showed.
+  if (routes.value === appended) {
     const firstNewLink = list.value?.children[firstNew]?.querySelector('a')
     ;(firstNewLink ?? statusLine.value)?.focus()
   }
