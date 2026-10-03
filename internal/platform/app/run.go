@@ -12,12 +12,19 @@ import (
 	"time"
 
 	"github.com/DeJordev/saefora/db/migrations"
+	forecastpostgres "github.com/DeJordev/saefora/internal/forecast/postgres"
+	api "github.com/DeJordev/saefora/internal/generated"
 	"github.com/DeJordev/saefora/internal/health"
+	"github.com/DeJordev/saefora/internal/hiking"
+	"github.com/DeJordev/saefora/internal/hiking/targeteval"
 	"github.com/DeJordev/saefora/internal/platform/config"
 	"github.com/DeJordev/saefora/internal/platform/database"
 	"github.com/DeJordev/saefora/internal/platform/httpserver"
 	routepostgres "github.com/DeJordev/saefora/internal/routecatalog/postgres"
 	"github.com/DeJordev/saefora/internal/routecatalog/publicroute"
+	"github.com/DeJordev/saefora/internal/routeexperience/evaluate"
+	evaluationapi "github.com/DeJordev/saefora/internal/routeexperience/publicapi"
+	"github.com/DeJordev/saefora/internal/routeexperience/publicationtoken"
 )
 
 const (
@@ -33,15 +40,17 @@ type dependencies interface {
 	health.DependencyChecker
 	Routes() *publicroute.UseCase
 	RouteList() *publicroute.ListUseCase
+	RouteEvaluations() evaluationapi.Evaluator
 	Close()
 }
 
-// postgresDependencies shares one pool between readiness and public routes;
-// the embedded Checker owns the pool and closes it.
+// postgresDependencies shares one pool between readiness, public routes and
+// route evaluation; the embedded Checker owns the pool and closes it.
 type postgresDependencies struct {
 	*database.Checker
-	routes *publicroute.UseCase
-	list   *publicroute.ListUseCase
+	routes      *publicroute.UseCase
+	list        *publicroute.ListUseCase
+	evaluations *evaluate.UseCase
 }
 
 func (d postgresDependencies) Routes() *publicroute.UseCase {
@@ -50,6 +59,10 @@ func (d postgresDependencies) Routes() *publicroute.UseCase {
 
 func (d postgresDependencies) RouteList() *publicroute.ListUseCase {
 	return d.list
+}
+
+func (d postgresDependencies) RouteEvaluations() evaluationapi.Evaluator {
+	return d.evaluations
 }
 
 // openPostgres creates the shared pool without connecting, so the API starts
@@ -61,10 +74,22 @@ func openPostgres(ctx context.Context, databaseURL string, expectedVersion int64
 	}
 	store := routepostgres.NewStore(pool)
 	return postgresDependencies{
-		Checker: database.NewForPool(pool, expectedVersion),
-		routes:  publicroute.NewUseCase(store, time.Now),
-		list:    publicroute.NewListUseCase(store, time.Now),
+		Checker:     database.NewForPool(pool, expectedVersion),
+		routes:      publicroute.NewUseCase(store, time.Now),
+		list:        publicroute.NewListUseCase(store, time.Now),
+		evaluations: newRouteEvaluations(store, forecastpostgres.NewSeriesReader(pool)),
 	}, nil
+}
+
+// newRouteEvaluations evaluates published routes from the shared pool: the
+// route catalogue samples its own fresh eligibility instants, and the
+// monitored WRF 1 km archive is read for every route point. Each consults
+// the wall clock through its own injected source.
+func newRouteEvaluations(store *routepostgres.Store, series *forecastpostgres.SeriesReader) *evaluate.UseCase {
+	evaluator := func(ctx context.Context, request hiking.Request, clock func() time.Time) (hiking.Result, error) {
+		return targeteval.Evaluate(ctx, request, series, clock)
+	}
+	return evaluate.NewUseCase(publicroute.NewEvaluationUseCase(store, time.Now), evaluator, time.Now)
 }
 
 type server interface {
@@ -76,7 +101,7 @@ type runtime struct {
 	loadConfig      func() (config.Config, error)
 	expectedVersion func() (int64, error)
 	newDependencies func(context.Context, string, int64) (dependencies, error)
-	newServer       func(string, dependencies) (server, error)
+	newServer       func(config.Config, dependencies) (server, error)
 	signalContext   func() (context.Context, context.CancelFunc)
 	logger          *slog.Logger
 }
@@ -88,8 +113,8 @@ func Run() int {
 		loadConfig:      config.Load,
 		expectedVersion: migrations.ExpectedVersion,
 		newDependencies: openPostgres,
-		newServer: func(addr string, deps dependencies) (server, error) {
-			return httpserver.New(addr, NewHandler(deps, deps.Routes(), deps.RouteList()), logger)
+		newServer: func(configuration config.Config, deps dependencies) (server, error) {
+			return httpserver.New(configuration.HTTPAddr, assembleHandler(configuration, deps, logger), logger)
 		},
 		signalContext: func() (context.Context, context.CancelFunc) {
 			return signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -123,13 +148,22 @@ func run(runtime runtime) int {
 	}
 	defer deps.Close()
 
-	server, err := runtime.newServer(configuration.HTTPAddr, deps)
+	server, err := runtime.newServer(configuration, deps)
 	if err != nil {
 		logger.Error("assemble API server", "error", err)
 		return startupExitStatus
 	}
 
 	return serveUntilSignal(runtime, server, logger)
+}
+
+// assembleHandler composes every operation for production. Route evaluation
+// is always wired, signing with the configured key, which configuration
+// loading has already validated.
+func assembleHandler(configuration config.Config, deps dependencies, logger *slog.Logger) api.StrictServerInterface {
+	signer := publicationtoken.NewSigner(configuration.RoutePublicationTokenKey)
+	evaluations := evaluationapi.NewHandler(deps.RouteEvaluations(), signer, logger)
+	return NewHandlerWithEvaluation(deps, deps.Routes(), deps.RouteList(), evaluations)
 }
 
 // serveUntilSignal serves until a shutdown signal or a server failure and

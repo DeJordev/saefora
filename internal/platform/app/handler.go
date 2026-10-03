@@ -7,6 +7,7 @@ import (
 	"github.com/DeJordev/saefora/internal/health"
 	"github.com/DeJordev/saefora/internal/routecatalog/publicapi"
 	"github.com/DeJordev/saefora/internal/routecatalog/publicroute"
+	evaluationapi "github.com/DeJordev/saefora/internal/routeexperience/publicapi"
 )
 
 // apiHandler serves every API operation by delegating to the capability that
@@ -14,13 +15,24 @@ import (
 type apiHandler struct {
 	health.Handler
 	routes publicapi.Handler
+	// evaluations is nil when composed without route evaluation, which must
+	// then fail closed.
+	evaluations *evaluationapi.Handler
 }
 
 // NewHandler composes the strict API from its capability handlers: health
 // checks through checker, route detail through routes and route summaries
-// through list.
+// through list. It wires no route evaluation; production composes with
+// NewHandlerWithEvaluation.
 func NewHandler(checker health.DependencyChecker, routes *publicroute.UseCase, list *publicroute.ListUseCase) api.StrictServerInterface {
 	return apiHandler{Handler: health.NewHandler(checker), routes: publicapi.NewHandler(routes, list)}
+}
+
+// NewHandlerWithEvaluation composes the strict API like NewHandler and also
+// presents route evaluations through evaluations.
+func NewHandlerWithEvaluation(checker health.DependencyChecker, routes *publicroute.UseCase, list *publicroute.ListUseCase,
+	evaluations evaluationapi.Handler) api.StrictServerInterface {
+	return apiHandler{Handler: health.NewHandler(checker), routes: publicapi.NewHandler(routes, list), evaluations: &evaluations}
 }
 
 // ListRoutes delegates to route-catalog's public handler.
