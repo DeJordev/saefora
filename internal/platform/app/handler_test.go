@@ -66,3 +66,25 @@ func TestHandlerServesTheLargestTrackUnsimplified(t *testing.T) {
 	}
 	t.Logf("%d vertices: %d bytes in %s", vertices, response.Body.Len(), elapsed)
 }
+
+// TestNewHandlerFailsClosedWithoutRouteEvaluation proves the composition
+// without route evaluation answers the operation with the generic 500 rather
+// than a response, so it can never present an unverified evaluation.
+func TestNewHandlerFailsClosedWithoutRouteEvaluation(t *testing.T) {
+	var logs bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&logs, nil))
+	server, err := httpserver.New("127.0.0.1:0", NewHandler(&fakeChecker{}, nil, nil), logger)
+	if err != nil {
+		t.Fatalf("assemble server: %v", err)
+	}
+	recorder := httptest.NewRecorder()
+	server.Handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet,
+		"/api/v1/routes/6f1d2c1e-8a8c-4c47-9f61-5d1c8c2a6b10/evaluation", nil))
+
+	if recorder.Code != http.StatusInternalServerError || recorder.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("got %d %v, want the generic 500", recorder.Code, recorder.Header())
+	}
+	if !bytes.Contains(logs.Bytes(), []byte("strict handler failure")) {
+		t.Fatalf("expected the transport's failure log, got %s", logs.String())
+	}
+}

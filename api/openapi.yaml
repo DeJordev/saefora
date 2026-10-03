@@ -145,6 +145,51 @@ paths:
           $ref: "#/components/responses/NotFound"
         "500":
           $ref: "#/components/responses/InternalError"
+  /api/v1/routes/{routeId}/evaluation:
+    get:
+      operationId: getRouteEvaluation
+      summary: Evaluate the forecast of a published route
+      description: >-
+        Evaluates every evaluation point of the route's current public revision
+        against the promoted WRF 1 km forecast and returns the pair only after
+        confirming that revision is still current. Meteorological outcomes,
+        including a temporary evaluation failure, are 200 responses. Any query
+        string is rejected. An absent, never-published, withdrawn or
+        permission-expired route answers the same 404.
+      tags: [routes]
+      parameters:
+        - name: routeId
+          in: path
+          required: true
+          description: Stable route identifier.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The route's public detail with the evaluation of its points.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RouteEvaluationResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          description: The route's publication changed again while it was being evaluated; a later request may succeed.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnavailableHealth"
 components:
   headers:
     NoStoreCacheControl:

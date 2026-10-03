@@ -9,26 +9,32 @@ actual expón estes extremos públicos, sen autenticación:
 | `GET /api/v1/health/ready` | `200 {"status":"ready"}`; `503 {"status":"unavailable"}` se a dependencia non está lista; `500 {"status":"error"}` ante fallo interno. |
 | `GET /api/v1/routes` | `200` cunha páxina de resumos de rutas; `400 {"code":"invalid_request"}` se `limit`, `bbox` ou `cursor` non son válidos; `500 {"status":"error"}` ante fallo interno. |
 | `GET /api/v1/routes/{routeId}` | `200` co detalle público da ruta; `400 {"code":"invalid_request"}` se `routeId` non é un UUID; `404 {"code":"not_found"}` se a ruta non está publicada; `500 {"status":"error"}` ante fallo interno. |
+| `GET /api/v1/routes/{routeId}/evaluation` | `200` co detalle público da ruta e a valoración dos seus puntos; `400 {"code":"invalid_request"}` se `routeId` non é un UUID ou hai calquera query string; `404 {"code":"not_found"}` se a ruta non está publicada; `503 {"status":"unavailable"}` se a publicación cambia de novo mentres se valora; `500 {"status":"error"}` ante fallo interno ou prazo esgotado. |
 
-Todas as respostas definen `Cache-Control: no-store` e JSON. Non existe aínda
-un extremo HTTP de predición. Para o significado da dispoñibilidade, véxase
+Todas as respostas definen `Cache-Control: no-store` e JSON. A predición só se
+expón dentro da valoración dunha ruta publicada. Para o significado da dispoñibilidade, véxase
 [vida e esquema](../explanation/readiness.md).
 
-## Valoración dunha ruta, en preparación
+## Valoración dunha ruta
 
-A operación `GET /api/v1/routes/{routeId}/evaluation` (`getRouteEvaluation`)
-aínda non está rexistrada nin figura no contrato servido: a táboa anterior
-recolle os únicos extremos dispoñibles. O transporte xa prepara dúas regras
-limitadas a esa operación, sen cambiar as demais:
+`GET /api/v1/routes/{routeId}/evaluation` valora todos os puntos da revisión
+pública vixente dunha ruta coa última execución promovida de WRF 1 km e só
+responde despois de comprobar de novo que esa revisión segue vixente. A
+resposta `RouteEvaluationResponse` contén o mesmo `route` ca o detalle, un
+`publicationToken` estable desa publicación, o instante `consultedAt`, as
+horas `evaluationDurationHours` e o resultado `evaluation`. Os resultados
+meteorolóxicos, incluído un fallo temporal da valoración, son respostas `200`;
+o esquema completo está no contrato.
 
 - Rexeita calquera query string non baleira, incluídos parámetros
-  descoñecidos, baleiros, repetidos ou mal formados, co mesmo
-  `400 {"code":"invalid_request"}` e sen indicar o motivo. Un `?` sen
-  parámetros non conta como query.
+  descoñecidos, baleiros, repetidos ou mal formados, co mesmo `400` e sen
+  indicar o motivo. Un `?` sen parámetros non conta como query.
+- O traballo ten un límite de cinco segundos, ou o prazo anterior da petición.
+  Esgotalo responde o `500` xenérico, aínda que o erro inclúa tamén unha
+  cancelación.
 - Se o cliente cancela a petición, non se intenta ningunha resposta, nin
-  sequera unha xa calculada, e a cancelación propia do cliente non se rexistra
-  como erro do servidor. Cun cliente aínda conectado, esgotar o prazo
-  responde o `500` xenérico, aínda que o erro inclúa tamén unha cancelación.
+  sequera unha xa calculada, e a cancelación propia do cliente non se
+  rexistra como erro do servidor.
 
 ## Detalle dunha ruta
 

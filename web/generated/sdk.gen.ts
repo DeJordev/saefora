@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetLivenessData, GetLivenessErrors, GetLivenessResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetRouteData, GetRouteErrors, GetRouteResponses, ListRoutesData, ListRoutesErrors, ListRoutesResponses } from './types.gen';
+import type { GetLivenessData, GetLivenessErrors, GetLivenessResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetRouteData, GetRouteErrors, GetRouteEvaluationData, GetRouteEvaluationErrors, GetRouteEvaluationResponses, GetRouteResponses, ListRoutesData, ListRoutesErrors, ListRoutesResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -45,3 +45,10 @@ export const listRoutes = <ThrowOnError extends boolean = false>(options?: Optio
  * Returns the route's current public revision while it is eligible at the request instant. An absent, never-published, withdrawn or permission-expired route answers the same 404.
  */
 export const getRoute = <ThrowOnError extends boolean = false>(options: Options<GetRouteData, ThrowOnError>): RequestResult<GetRouteResponses, GetRouteErrors, ThrowOnError> => (options.client ?? client).get<GetRouteResponses, GetRouteErrors, ThrowOnError>({ url: '/api/v1/routes/{routeId}', ...options });
+
+/**
+ * Evaluate the forecast of a published route
+ *
+ * Evaluates every evaluation point of the route's current public revision against the promoted WRF 1 km forecast and returns the pair only after confirming that revision is still current. Meteorological outcomes, including a temporary evaluation failure, are 200 responses. Any query string is rejected. An absent, never-published, withdrawn or permission-expired route answers the same 404.
+ */
+export const getRouteEvaluation = <ThrowOnError extends boolean = false>(options: Options<GetRouteEvaluationData, ThrowOnError>): RequestResult<GetRouteEvaluationResponses, GetRouteEvaluationErrors, ThrowOnError> => (options.client ?? client).get<GetRouteEvaluationResponses, GetRouteEvaluationErrors, ThrowOnError>({ url: '/api/v1/routes/{routeId}/evaluation', ...options });

@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 
 	api "github.com/DeJordev/saefora/internal/generated"
 	"github.com/DeJordev/saefora/internal/health"
@@ -43,4 +44,17 @@ func (h apiHandler) ListRoutes(ctx context.Context, request api.ListRoutesReques
 // GetRoute delegates to route-catalog's public handler.
 func (h apiHandler) GetRoute(ctx context.Context, request api.GetRouteRequestObject) (api.GetRouteResponseObject, error) {
 	return h.routes.GetRoute(ctx, request)
+}
+
+// errRouteEvaluationUnwired fails closed a composition without route
+// evaluation, which must never answer the operation.
+var errRouteEvaluationUnwired = errors.New("route evaluation is not composed")
+
+// GetRouteEvaluation delegates to route-experience's public adapter, or fails
+// closed with the transport's generic 500 when none was composed.
+func (h apiHandler) GetRouteEvaluation(ctx context.Context, request api.GetRouteEvaluationRequestObject) (api.GetRouteEvaluationResponseObject, error) {
+	if h.evaluations == nil {
+		return nil, errRouteEvaluationUnwired
+	}
+	return h.evaluations.GetRouteEvaluation(ctx, request)
 }

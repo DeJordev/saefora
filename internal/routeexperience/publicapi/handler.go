@@ -14,6 +14,8 @@ import (
 	"github.com/DeJordev/saefora/internal/routeexperience/publicationtoken"
 )
 
+const cacheControlNoStore = "no-store"
+
 // evaluationBudget bounds route, evaluation, projection and signing work. The
 // transport's write deadline separately bounds delivering the response.
 const evaluationBudget = 5 * time.Second
@@ -85,6 +87,35 @@ func (h Handler) Evaluate(ctx context.Context, routeID uuid.UUID) (Outcome, api.
 		h.logger.Error("route forecast evaluation temporarily failed")
 	}
 	return Evaluated, response, nil
+}
+
+// GetRouteEvaluation answers the generated route evaluation operation from
+// Evaluate: 200 with the evaluated pair, the documented 404 or 503, or an
+// error for the transport's generic 500 or a disconnected caller.
+func (h Handler) GetRouteEvaluation(ctx context.Context, request api.GetRouteEvaluationRequestObject) (api.GetRouteEvaluationResponseObject, error) {
+	outcome, response, err := h.Evaluate(ctx, request.RouteId)
+	if err != nil {
+		return nil, err
+	}
+	switch outcome {
+	case Evaluated:
+		return api.GetRouteEvaluation200JSONResponse{
+			Body:    response,
+			Headers: api.GetRouteEvaluation200ResponseHeaders{CacheControl: cacheControlNoStore},
+		}, nil
+	case RouteNotFound:
+		return api.GetRouteEvaluation404JSONResponse{NotFoundJSONResponse: api.NotFoundJSONResponse{
+			Body:    api.ApiError{Code: api.ApiErrorCodeNotFound},
+			Headers: api.NotFoundResponseHeaders{CacheControl: cacheControlNoStore},
+		}}, nil
+	case PublicationUnstable:
+		return api.GetRouteEvaluation503JSONResponse{
+			Body:    api.UnavailableHealth{Status: api.Unavailable},
+			Headers: api.GetRouteEvaluation503ResponseHeaders{CacheControl: cacheControlNoStore},
+		}, nil
+	default:
+		return nil, fmt.Errorf("unknown route evaluation outcome %d", outcome)
+	}
 }
 
 func (h Handler) present(evaluation routeexperience.RouteEvaluation) (api.RouteEvaluationResponse, error) {

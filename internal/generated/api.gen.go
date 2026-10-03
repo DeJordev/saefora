@@ -1829,6 +1829,9 @@ type ServerInterface interface {
 	// GetRoute Read the public detail of a published route
 	// (GET /api/v1/routes/{routeId})
 	GetRoute(w http.ResponseWriter, r *http.Request, routeId openapi_types.UUID)
+	// GetRouteEvaluation Evaluate the forecast of a published route
+	// (GET /api/v1/routes/{routeId}/evaluation)
+	GetRouteEvaluation(w http.ResponseWriter, r *http.Request, routeId openapi_types.UUID)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -1944,6 +1947,32 @@ func (siw *ServerInterfaceWrapper) GetRoute(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetRoute(w, r, routeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRouteEvaluation operation middleware
+func (siw *ServerInterfaceWrapper) GetRouteEvaluation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "routeId" -------------
+	var routeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "routeId", r.PathValue("routeId"), &routeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "routeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRouteEvaluation(w, r, routeId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2077,6 +2106,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/health/ready", wrapper.GetReadiness)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/routes", wrapper.ListRoutes)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/routes/{routeId}", wrapper.GetRoute)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/routes/{routeId}/evaluation", wrapper.GetRouteEvaluation)
 
 	return m
 }
@@ -2353,6 +2383,103 @@ func (response GetRoute500JSONResponse) VisitGetRouteResponse(w http.ResponseWri
 	return err
 }
 
+type GetRouteEvaluationRequestObject struct {
+	RouteId openapi_types.UUID `json:"routeId"`
+}
+
+type GetRouteEvaluationResponseObject interface {
+	VisitGetRouteEvaluationResponse(w http.ResponseWriter) error
+}
+
+type GetRouteEvaluation200ResponseHeaders struct {
+	CacheControl string
+}
+
+type GetRouteEvaluation200JSONResponse struct {
+	Body    RouteEvaluationResponse
+	Headers GetRouteEvaluation200ResponseHeaders
+}
+
+func (response GetRouteEvaluation200JSONResponse) VisitGetRouteEvaluationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRouteEvaluation400JSONResponse struct{ InvalidRequestJSONResponse }
+
+func (response GetRouteEvaluation400JSONResponse) VisitGetRouteEvaluationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRouteEvaluation404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetRouteEvaluation404JSONResponse) VisitGetRouteEvaluationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRouteEvaluation500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response GetRouteEvaluation500JSONResponse) VisitGetRouteEvaluationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRouteEvaluation503ResponseHeaders struct {
+	CacheControl string
+}
+
+type GetRouteEvaluation503JSONResponse struct {
+	Body    UnavailableHealth
+	Headers GetRouteEvaluation503ResponseHeaders
+}
+
+func (response GetRouteEvaluation503JSONResponse) VisitGetRouteEvaluationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// GetLiveness Report whether the API process is running
@@ -2367,6 +2494,9 @@ type StrictServerInterface interface {
 	// GetRoute Read the public detail of a published route
 	// (GET /api/v1/routes/{routeId})
 	GetRoute(ctx context.Context, request GetRouteRequestObject) (GetRouteResponseObject, error)
+	// GetRouteEvaluation Evaluate the forecast of a published route
+	// (GET /api/v1/routes/{routeId}/evaluation)
+	GetRouteEvaluation(ctx context.Context, request GetRouteEvaluationRequestObject) (GetRouteEvaluationResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -2501,6 +2631,32 @@ func (sh *strictHandler) GetRoute(w http.ResponseWriter, r *http.Request, routeI
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetRouteResponseObject); ok {
 		if err := validResponse.VisitGetRouteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetRouteEvaluation operation middleware
+func (sh *strictHandler) GetRouteEvaluation(w http.ResponseWriter, r *http.Request, routeId openapi_types.UUID) {
+	var request GetRouteEvaluationRequestObject
+
+	request.RouteId = routeId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetRouteEvaluation(ctx, request.(GetRouteEvaluationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRouteEvaluation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetRouteEvaluationResponseObject); ok {
+		if err := validResponse.VisitGetRouteEvaluationResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

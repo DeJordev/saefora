@@ -585,3 +585,45 @@ export type GetRouteResponses = {
 };
 
 export type GetRouteResponse = GetRouteResponses[keyof GetRouteResponses];
+
+export type GetRouteEvaluationData = {
+    body?: never;
+    path: {
+        /**
+         * Stable route identifier.
+         */
+        routeId: string;
+    };
+    query?: never;
+    url: '/api/v1/routes/{routeId}/evaluation';
+};
+
+export type GetRouteEvaluationErrors = {
+    /**
+     * The request does not satisfy the contract.
+     */
+    400: ApiError;
+    /**
+     * The requested resource is not publicly available.
+     */
+    404: ApiError;
+    /**
+     * An internal contract or handler failure occurred.
+     */
+    500: ErrorHealth;
+    /**
+     * The route's publication changed again while it was being evaluated; a later request may succeed.
+     */
+    503: UnavailableHealth;
+};
+
+export type GetRouteEvaluationError = GetRouteEvaluationErrors[keyof GetRouteEvaluationErrors];
+
+export type GetRouteEvaluationResponses = {
+    /**
+     * The route's public detail with the evaluation of its points.
+     */
+    200: RouteEvaluationResponse;
+};
+
+export type GetRouteEvaluationResponse = GetRouteEvaluationResponses[keyof GetRouteEvaluationResponses];
