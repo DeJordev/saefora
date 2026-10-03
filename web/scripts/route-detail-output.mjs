@@ -4,13 +4,16 @@
 //   public/                                  generic site, no route data
 //   artifacts/routes/[es/]<id>/<token>/      index.html and _payload.json
 //   artifacts/shell/[es/]index.html          generic locale loading shells
+//   errors/[es/]{404,error}.html             route error documents
 //
 // Nuxt writes each route page under the public site, so the pages are moved
 // out and the whole public site and both shells are then scanned for every
 // route's identity and text. Anything unexpected fails the release instead of
 // being copied or left reachable.
-import { mkdir, readdir, readFile, rename, rm } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join, relative } from 'node:path'
+
+import { messages } from '../app/i18n/messages.ts'
 
 /** Route id prerendered without input to produce the generic loading shell. */
 export const SHELL_ROUTE_ID = '00000000-0000-0000-0000-000000000000'
@@ -118,6 +121,44 @@ async function assertNoRouteData(directories, publications) {
   }
 }
 
+function escapeHTML(text) {
+  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
+}
+
+function errorDocument(locale, heading, retry) {
+  const text = messages[locale].detail
+  const catalogue = locale === 'gl' ? '/rutas/' : '/es/rutas/'
+  // An empty href reloads the same URL: an HTTP failure before the page
+  // loaded cannot be repaired by the page's own retry.
+  const retryLink = retry ? `<p><a href="">${escapeHTML(text.retry)}</a></p>` : ''
+  return `<!doctype html>
+<html lang="${locale}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escapeHTML(heading)} · ${escapeHTML(messages[locale].brand)}</title>
+</head>
+<body>
+<main>
+<h1>${escapeHTML(heading)}</h1>
+${retryLink}<p><a href="${catalogue}">${escapeHTML(text.catalogueLink)}</a></p>
+</main>
+</body>
+</html>
+`
+}
+
+// Static documents the importing site serves for route-space errors before
+// any page loads: generic, localized, and free of route data.
+async function writeErrorDocuments(directory) {
+  for (const [locale, prefix] of [['gl', ''], ['es', 'es/']]) {
+    const text = messages[locale].detail
+    await mkdir(join(directory, prefix), { recursive: true })
+    await writeFile(join(directory, prefix, '404.html'), errorDocument(locale, text.unavailable, false))
+    await writeFile(join(directory, prefix, 'error.html'), errorDocument(locale, text.error, true))
+  }
+}
+
 /**
  * Moves a route page Nuxt output into `releaseDirectory` and validates that
  * no route identity or text from `publications` remains in the public site
@@ -140,4 +181,5 @@ export async function arrangeRouteRelease({ nuxtOutput, releaseDirectory, public
   await assertNoRouteDirectories(publicDirectory)
   await assertNoRouteData([publicDirectory, join(artifacts, 'shell')], ordered)
   await rename(publicDirectory, join(releaseDirectory, 'public'))
+  await writeErrorDocuments(join(releaseDirectory, 'errors'))
 }

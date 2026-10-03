@@ -1,0 +1,45 @@
+# Error documents for a site that imports the route guard.
+#
+# Route-space errors raised by the guard are answered with the generic,
+# localized documents of the active route page release, never with a route
+# artifact; every error response is no-store. Other errors keep the site's
+# own 404 page.
+#
+# Import this file at the top level of a Caddyfile, then inside the site block
+# after the route guard:
+#
+#     import saefora_route_errors <errors-root> <site-root>
+#
+# <errors-root>  The release's errors directory:
+#                  404.html, error.html, es/404.html, es/error.html
+# <site-root>    The public site root, holding 404.html.
+(saefora_route_errors) {
+	handle_errors {
+		header Cache-Control no-store
+
+		@saeforaRouteError path /rutas/* /es/rutas/*
+		handle @saeforaRouteError {
+			root * {args[0]}
+			vars saeforaErrorLocale ""
+			vars saeforaErrorPage error
+			@saeforaSpanishError path /es/*
+			vars @saeforaSpanishError saeforaErrorLocale es/
+			@saeforaRouteNotFound expression {err.status_code} == 404
+			vars @saeforaRouteNotFound saeforaErrorPage 404
+			rewrite * /{vars.saeforaErrorLocale}{vars.saeforaErrorPage}.html
+			file_server
+		}
+
+		handle {
+			root * {args[1]}
+			@saeforaSiteNotFound expression {err.status_code} == 404
+			handle @saeforaSiteNotFound {
+				rewrite * /404.html
+				file_server
+			}
+			handle {
+				respond "{err.status_code}"
+			}
+		}
+	}
+}

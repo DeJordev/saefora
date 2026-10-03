@@ -138,51 +138,12 @@ func reserveSiteAddr(t *testing.T, checkAddr string) string {
 	return ""
 }
 
-// siteConfig is the minimal site the harness wraps around the shared fragment.
-// It mirrors what the production site must provide: the import, a fallback
-// file server for the public root and error pages with their own root.
-const siteConfig = `{
-	admin off
-	auto_https off
-	persist_config off
-}
-
-import %[1]s
-
-http://%[2]s {
-	root * %[3]s
-	import saefora_route_guard %[4]s %[5]s
-	handle {
-		file_server
-	}
-	handle_errors {
-		root * %[3]s
-		@notFound expression {err.status_code} == 404
-		handle @notFound {
-			rewrite * /404.html
-			file_server
-		}
-		handle {
-			respond "{err.status_code}"
-		}
-	}
-}
-`
-
-// Start runs the pinned Caddy against the shared fragment and returns the
-// site's base URL. The process is owned by the test and stopped at cleanup.
-func Start(t *testing.T, checkAddr, siteRoot, artifactRoot string) string {
+func run(t *testing.T, siteAddr, config string) string {
 	t.Helper()
 
 	binary := caddyBinary(t)
-	fragment, err := filepath.Abs(filepath.Join(repoRoot, "deploy", "caddy", "route-guard.caddy"))
-	if err != nil {
-		t.Fatalf("resolve fragment path: %v", err)
-	}
 	home := t.TempDir()
-	siteAddr := reserveSiteAddr(t, checkAddr)
 	configPath := filepath.Join(home, "Caddyfile")
-	config := fmt.Sprintf(siteConfig, fragment, siteAddr, siteRoot, checkAddr, artifactRoot)
 	if err := os.WriteFile(configPath, []byte(config), 0o644); err != nil {
 		t.Fatalf("write Caddyfile: %v", err)
 	}

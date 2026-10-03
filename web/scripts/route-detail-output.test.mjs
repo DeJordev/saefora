@@ -97,7 +97,26 @@ test('confines every route page to token-addressed artifacts and shells outside 
     '200.html', '404.html', '_nuxt/entry.js', '_payload.json', 'es/index.html',
     'es/rutas/_payload.json', 'es/rutas/index.html', 'index.html', 'rutas/_payload.json', 'rutas/index.html',
   ])
-  assert.deepEqual((await readdir(paths.release)).sort(), ['artifacts', 'public'])
+  assert.deepEqual((await readdir(paths.release)).sort(), ['artifacts', 'errors', 'public'])
+})
+
+test('adds localized route error documents with catalogue and retry links', async (t) => {
+  const paths = await nuxtOutput(t)
+
+  await arrange(paths)
+
+  assert.deepEqual(await tree(join(paths.release, 'errors')), ['404.html', 'error.html', 'es/404.html', 'es/error.html'])
+  const notFound = await readFile(join(paths.release, 'errors/404.html'), 'utf8')
+  assert.match(notFound, /<html lang="gl">/)
+  assert.match(notFound, /<h1>Esta ruta non está dispoñible\.<\/h1>/)
+  assert.match(notFound, /<a href="\/rutas\/">Volver ao catálogo de rutas<\/a>/)
+  assert.doesNotMatch(notFound, /Reintentar/)
+  const failure = await readFile(join(paths.release, 'errors/es/error.html'), 'utf8')
+  assert.match(failure, /<html lang="es">/)
+  assert.match(failure, /<h1>No ha sido posible cargar la ruta\. Inténtalo de nuevo\.<\/h1>/)
+  assert.match(failure, /<a href="">Reintentar<\/a>/)
+  assert.match(failure, /<a href="\/es\/rutas\/">Volver al catálogo de rutas<\/a>/)
+  assert.doesNotMatch(failure, /<script/)
 })
 
 test('arranges an empty catalogue with only the shells', async (t) => {

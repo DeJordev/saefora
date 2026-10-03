@@ -79,9 +79,21 @@ das rutas xeradas. A carcasa sae de prerenderizar
 `/rutas/00000000-0000-0000-0000-000000000000/` sen entrada e non contén datos
 de ningunha ruta.
 
+Cada versión leva tamén `errors/404.html`, `errors/error.html` e as súas
+versións en `errors/es/`, xerados desde os textos da interface: unha páxina
+xenérica de ruta non dispoñible e outra de erro temporal, cunha ligazón ao
+catálogo do idioma e, no erro temporal, «Reintentar», que recarga a mesma URL.
+Non levan JavaScript nin datos de rutas.
+
 Para servir a versión activa coa [garda de rutas](../areas/routes.md#garda-de-dispoñibilidade),
 a raíz do sitio é `current/public` e a raíz de artefactos é
-`current/artifacts`. Coa mesma entrada, dúas xeracións producen os mesmos
+`current/artifacts`. Despois da garda, o sitio importa
+[`deploy/caddy/route-errors.caddy`](../../deploy/caddy/route-errors.caddy) con
+`current/errors` e `current/public`: os erros do espazo `/rutas/` e
+`/es/rutas/` responden co documento do seu idioma (404 ou erro temporal) e
+todos os erros levan `Cache-Control: no-store`; os demais 404 usan o
+`404.html` do sitio. Un erro antes de entregar o HTML non se pode reparar
+desde a páxina, por iso o reintento é unha ligazón que volve pedila. Coa mesma entrada, dúas xeracións producen os mesmos
 ficheiros co mesmo contido salvo o identificador de construción de Nuxt e o
 instante de prerenderizado que Nuxt engade a cada páxina e carga útil.
 
