@@ -174,6 +174,26 @@ non é un límite garantido de cinco segundos de extremo a extremo:
 make test-integration RUN=TestRouteExperienceAvailability
 ```
 
+`TestRouteExperienceGeneratedDetail` xera de verdade as páxinas de ruta:
+publica rutas en PostgreSQL, serve a API coa valoración e a comprobación
+interna en loopback e executa `web/scripts/build-routes.mjs` dúas veces, sen
+pasarlle a clave de sinatura. Comproba que as dúas versións só difiren no
+identificador de construción e no instante de prerenderizado de Nuxt e que o
+sitio público, as carcasas e os documentos de erro non levan identificadores,
+tokens nin textos das rutas. Despois substitúe, retira e publica rutas, fai
+fallar unha xeración contra unha API ausente sen cambiar a versión activa e
+serve `current` co Caddy fixado e os fragmentos de garda e de erros: HTML con
+feitos, idioma, canónica e `hreflang` sen JavaScript, a duración de 14 h 5 min,
+carcasas para a ruta substituída e a nova, 404 localizado para a retirada, a
+caducada e as cargas útiles antigas, GET e HEAD, alias e camiños codificados,
+`no-store` e o erro temporal localizado cando Go non responde. Precisa Node e
+as dependencias de `web`; non a executes ao mesmo tempo que `make build`,
+porque comparten a caché de Nuxt:
+
+```sh
+make test-integration RUN=TestRouteExperienceGeneratedDetail
+```
+
 A proba real de MeteoSIX é manual e queda fóra do gate. Execútaa só cunha
 clave propia no ambiente; sen `METEOSIX_API_KEY` omítese antes da chamada á
 rede:

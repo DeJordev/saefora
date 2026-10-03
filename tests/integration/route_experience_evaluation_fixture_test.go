@@ -23,6 +23,7 @@ import (
 
 	"github.com/DeJordev/saefora/internal/forecast"
 	forecastpostgres "github.com/DeJordev/saefora/internal/forecast/postgres"
+	api "github.com/DeJordev/saefora/internal/generated"
 	"github.com/DeJordev/saefora/internal/hiking"
 	"github.com/DeJordev/saefora/internal/hiking/targeteval"
 	"github.com/DeJordev/saefora/internal/platform/app"
@@ -145,19 +146,25 @@ func deleteEvaluationValues(t *testing.T, pool *pgxpool.Pool, targets []forecast
 // WRF 1 km archive. Only the consultation instant is pinned, to *consultedAt.
 func evaluationAPI(t *testing.T, f stagingFixture, consultedAt *time.Time, key [publicationtoken.KeySize]byte, logs *bytes.Buffer) http.Handler {
 	t.Helper()
-	series := forecastpostgres.NewSeriesReader(f.pool)
-	evaluator := func(ctx context.Context, request hiking.Request, clock func() time.Time) (hiking.Result, error) {
-		return targeteval.Evaluate(ctx, request, series, clock)
-	}
-	evaluations := evaluate.NewUseCase(publicroute.NewEvaluationUseCase(f.store, time.Now), evaluator, func() time.Time { return *consultedAt })
 	logger := slog.New(slog.NewTextHandler(logs, nil))
-	handler := app.NewHandlerWithEvaluation(alwaysReady{}, publicroute.NewUseCase(f.store, time.Now), publicroute.NewListUseCase(f.store, time.Now),
-		evaluationapi.NewHandler(evaluations, publicationtoken.NewSigner(key), logger))
+	handler := evaluationOperations(f, func() time.Time { return *consultedAt }, key, logger)
 	server, err := httpserver.New("", handler, logger)
 	if err != nil {
 		t.Fatalf("create API server: %v", err)
 	}
 	return server.Handler
+}
+
+// evaluationOperations composes the API operations with route evaluation as
+// production does over f's database, consulting the forecast at clock.
+func evaluationOperations(f stagingFixture, clock func() time.Time, key [publicationtoken.KeySize]byte, logger *slog.Logger) api.StrictServerInterface {
+	series := forecastpostgres.NewSeriesReader(f.pool)
+	evaluator := func(ctx context.Context, request hiking.Request, at func() time.Time) (hiking.Result, error) {
+		return targeteval.Evaluate(ctx, request, series, at)
+	}
+	evaluations := evaluate.NewUseCase(publicroute.NewEvaluationUseCase(f.store, time.Now), evaluator, clock)
+	return app.NewHandlerWithEvaluation(alwaysReady{}, publicroute.NewUseCase(f.store, time.Now), publicroute.NewListUseCase(f.store, time.Now),
+		evaluationapi.NewHandler(evaluations, publicationtoken.NewSigner(key), logger))
 }
 
 var evaluationContract = func() routers.Router {

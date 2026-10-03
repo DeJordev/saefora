@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/DeJordev/saefora/deploy/caddy/caddytest"
+	api "github.com/DeJordev/saefora/internal/generated"
 	"github.com/DeJordev/saefora/internal/platform/app"
 	"github.com/DeJordev/saefora/internal/platform/database"
 	"github.com/DeJordev/saefora/internal/platform/httpserver"
@@ -90,13 +91,21 @@ func (r guardedRoutes) guardFiles() (site, artifacts map[string]string) {
 // pool behind store.
 func serveAvailability(t *testing.T, store *postgres.Store, key [publicationtoken.KeySize]byte, clock *atomic.Pointer[time.Time]) string {
 	t.Helper()
+	routes := app.NewHandler(alwaysReady{}, publicroute.NewUseCase(store, time.Now), publicroute.NewListUseCase(store, time.Now))
+	return serveWithAvailability(t, routes, store, key, clock)
+}
+
+// serveWithAvailability serves operations and the real availability check
+// over store with the production transport on an owned loopback listener.
+func serveWithAvailability(t *testing.T, operations api.StrictServerInterface, store *postgres.Store, key [publicationtoken.KeySize]byte,
+	clock *atomic.Pointer[time.Time]) string {
+	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatalf("listen: %v", err)
 	}
 	check := availability.NewHandler(store, publicationtoken.NewSigner(key), func() time.Time { return *clock.Load() }, silentLogger())
-	routes := app.NewHandler(alwaysReady{}, publicroute.NewUseCase(store, time.Now), publicroute.NewListUseCase(store, time.Now))
-	server, err := httpserver.NewWithRouteAvailability(listener.Addr().String(), routes, check, silentLogger())
+	server, err := httpserver.NewWithRouteAvailability(listener.Addr().String(), operations, check, silentLogger())
 	if err != nil {
 		t.Fatalf("assemble server: %v", err)
 	}
