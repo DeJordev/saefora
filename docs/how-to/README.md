@@ -18,6 +18,7 @@ Estas guías resolven tarefas concretas para quen xa coñece o sistema. Parte da
 ## Operación do catálogo
 
 - [Xestionar o ciclo editorial dunha ruta](manage-routes.md).
+- [Xerar as páxinas estáticas das rutas](generate-route-pages.md).
 
 ## Cambios no código
 
