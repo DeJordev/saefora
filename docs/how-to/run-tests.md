@@ -54,7 +54,10 @@ operación sen dobres: publican rutas reais, promoven unha execución WRF 1 km
 propia do ano 2098 sobre os seus puntos e consultan o arquivo real a través
 do enrutador xerado. Rexeitan comezar se esa execución xa existe, gardan e
 restauran a execución promovida anterior e borran só as súas propias filas,
-polo que non se executan en paralelo:
+polo que non se executan en paralelo. As variantes `Binary` compilan a API e
+arráncana como proceso propio: comproban que rexeita cada clave de sinatura
+inválida antes de escoitar, que segue viva sen base de datos e que o token de
+publicación se mantén entre reinicios coa mesma clave e cambia ao rotala:
 
 ```sh
 make test-integration RUN=TestRouteExperienceEvaluation
