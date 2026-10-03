@@ -101,6 +101,15 @@ function requireMetadata(document, page) {
   }
 }
 
+function rejectDocumentContent(document, forbidden, documentPath) {
+  for (const content of forbidden) {
+    const found = content instanceof RegExp ? content.test(document) : document.includes(content)
+    if (found) {
+      throw new Error(`Static document ${documentPath} must not contain ${String(content)}.`)
+    }
+  }
+}
+
 function requireLandmarks(document, documentPath) {
   for (const landmark of ['header', 'main', 'footer']) {
     if ((document.match(new RegExp(`<${landmark}>`, 'g')) ?? []).length !== 1) {
@@ -108,6 +117,18 @@ function requireLandmarks(document, documentPath) {
     }
   }
 }
+
+// A prerendered catalogue is a generic loading shell: live route facts,
+// detail links and outcome states must never enter unguarded static output.
+const catalogueShellForbidden = [
+  '<ul',
+  '<dl',
+  /<a\b[^>]*\bhref="\/(?:es\/)?rutas\//,
+  'Reintentar',
+  'Rutas cargadas.',
+  'intendedDurationMinutes',
+  'distanceMeters',
+]
 
 const pages = [
   {
@@ -136,6 +157,34 @@ const pages = [
       'Comprobando la disponibilidad del servicio.',
     ],
   },
+  {
+    path: '/rutas/index.html',
+    requestPath: '/rutas/',
+    lang: 'gl',
+    canonical: 'https://saefora.com/rutas/',
+    alternateLanguage: 'es',
+    alternate: 'https://saefora.com/es/rutas/',
+    content: [
+      'Sae Fora',
+      'Rutas de sendeirismo',
+      'Cargando as rutas.',
+    ],
+    forbidden: catalogueShellForbidden,
+  },
+  {
+    path: '/es/rutas/index.html',
+    requestPath: '/es/rutas/',
+    lang: 'es',
+    canonical: 'https://saefora.com/es/rutas/',
+    alternateLanguage: 'gl',
+    alternate: 'https://saefora.com/rutas/',
+    content: [
+      'Sae Fora',
+      'Rutas de senderismo',
+      'Cargando las rutas.',
+    ],
+    forbidden: catalogueShellForbidden,
+  },
 ]
 
 async function verifyStaticArtifact() {
@@ -146,6 +195,12 @@ async function verifyStaticArtifact() {
       requireMetadata(document, page)
       requireLandmarks(document, page.path)
       requireDocumentContent(document, page.content, page.path)
+      rejectDocumentContent(document, page.forbidden ?? [], page.path)
+      if (page.forbidden) {
+        const payloadPath = page.path.replace(/index\.html$/, '_payload.json')
+        const payload = await readFile(resolve(staticDirectory, `.${payloadPath}`), 'utf8')
+        rejectDocumentContent(payload, page.forbidden, payloadPath)
+      }
     } catch (error) {
       if (error.code === 'ENOENT') {
         throw new Error(`Static output is missing: ${documentPath}. Run npm run build first.`)

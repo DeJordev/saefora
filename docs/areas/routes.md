@@ -39,7 +39,15 @@ galego marcado con `lang="gl"`. Anuncia a carga, o catálogo baleiro, o aviso
 de máis resultados e un erro xenérico con reintento; ao desmontarse cancela a
 petición en curso.
 
-O compoñente aínda non está montado en ningunha páxina. As ligazóns de detalle
-apuntan a `/rutas/{id}/` e `/es/rutas/{id}/`, que aínda non existen.
+As páxinas `/rutas/` (galego, canónica) e `/es/rutas/` montan o compoñente.
+A xeración estática produce para elas só unha carcasa de carga xenérica, sen
+datos de rutas nin peticións á API; as rutas chegan no navegador, polo que as
+tarxetas requiren JavaScript. Só se amosa a primeira páxina: o catálogo indica
+se quedan máis rutas, pero aínda non permite filtralas nin cargar outras.
+`npm --prefix web run verify-static` comproba os metadatos de idioma e que a
+carcasa non contén feitos nin ligazóns de rutas.
+
+As ligazóns de detalle apuntan a `/rutas/{id}/` e `/es/rutas/{id}/`, que aínda
+non existen: a navegación do catálogo ao detalle aínda non funciona.
 
 Volver á [documentación](../README.md).
