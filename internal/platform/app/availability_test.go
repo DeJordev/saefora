@@ -20,12 +20,12 @@ import (
 	"github.com/DeJordev/saefora/internal/routeexperience/publicationtoken"
 )
 
-const assembledCheckURL = availability.Path + "?route=6f1d2c1e-8a8c-4c47-9f61-5d1c8c2a6b10"
+var assembledCheckURL = availability.Path + "?route=" + assembledRouteID.String()
 
 // availabilityDependencies replaces the route evaluation and availability
-// collaborators with fakes that both see revision 7.
+// collaborators that the joint operation and the check consume.
 type availabilityDependencies struct {
-	*fakeChecker
+	evaluationDependencies
 	reader availability.Reader
 }
 
@@ -39,7 +39,7 @@ func (f revisionReaderFunc) ReadPublicRevisionID(ctx context.Context, id uuid.UU
 	return f(ctx, id, at)
 }
 
-func checkFromLoopback(t *testing.T, handler http.Handler, target string) *httptest.ResponseRecorder {
+func serveFromLoopback(t *testing.T, handler http.Handler, target string) *httptest.ResponseRecorder {
 	t.Helper()
 	request := httptest.NewRequest(http.MethodGet, target, nil)
 	request.RemoteAddr = "127.0.0.1:41000"
@@ -60,7 +60,7 @@ func TestNewAPIServerSignsTheCheckAndTheEvaluationAlike(t *testing.T) {
 		EvaluationDurationHours: 1,
 		Evaluation:              routeexperience.Evaluation{Status: routeexperience.StatusTemporaryFailure},
 	}
-	deps := evaluationAndAvailabilityDependencies{
+	deps := availabilityDependencies{
 		evaluationDependencies: evaluationDependencies{fakeChecker: &fakeChecker{},
 			evaluator: evaluatorFunc(func(context.Context, uuid.UUID) (routeexperience.RouteEvaluation, error) { return evaluation, nil })},
 		reader: revisionReaderFunc(func(context.Context, uuid.UUID, time.Time) (publicroute.RevisionID, error) { return 7, nil }),
@@ -70,8 +70,8 @@ func TestNewAPIServerSignsTheCheckAndTheEvaluationAlike(t *testing.T) {
 		t.Fatalf("assemble server: %v", err)
 	}
 
-	check := checkFromLoopback(t, server.Handler, assembledCheckURL)
-	evaluated := checkFromLoopback(t, server.Handler, "/api/v1/routes/"+assembledRouteID.String()+"/evaluation")
+	check := serveFromLoopback(t, server.Handler, assembledCheckURL)
+	evaluated := serveFromLoopback(t, server.Handler, "/api/v1/routes/"+assembledRouteID.String()+"/evaluation")
 
 	if check.Code != http.StatusNoContent || evaluated.Code != http.StatusOK {
 		t.Fatalf("check %d, evaluation %d; want 204 and 200", check.Code, evaluated.Code)
@@ -91,19 +91,8 @@ func TestNewAPIServerSignsTheCheckAndTheEvaluationAlike(t *testing.T) {
 	}
 }
 
-// evaluationAndAvailabilityDependencies replaces both collaborators the
-// joint operation and the check consume.
-type evaluationAndAvailabilityDependencies struct {
-	evaluationDependencies
-	reader availability.Reader
-}
-
-func (d evaluationAndAvailabilityDependencies) RouteAvailability() availability.Reader {
-	return d.reader
-}
-
 func TestNewAPIServerAnswersOtherInternalPathsWithNotFound(t *testing.T) {
-	deps := availabilityDependencies{fakeChecker: &fakeChecker{},
+	deps := availabilityDependencies{evaluationDependencies: evaluationDependencies{fakeChecker: &fakeChecker{}},
 		reader: revisionReaderFunc(func(context.Context, uuid.UUID, time.Time) (publicroute.RevisionID, error) {
 			t.Error("unexpected provider read")
 			return 7, nil
@@ -114,7 +103,7 @@ func TestNewAPIServerAnswersOtherInternalPathsWithNotFound(t *testing.T) {
 	}
 
 	for _, path := range []string{"/internal", "/internal/", "/internal/other", availability.Path + "/"} {
-		if got := checkFromLoopback(t, server.Handler, path).Code; got != http.StatusNotFound {
+		if got := serveFromLoopback(t, server.Handler, path).Code; got != http.StatusNotFound {
 			t.Fatalf("%s answered %d, want 404", path, got)
 		}
 	}

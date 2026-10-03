@@ -97,9 +97,6 @@ func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (h Handler) verify(ctx context.Context, routeID uuid.UUID) (string, error) {
 	revision, err := h.reader.ReadPublicRevisionID(ctx, routeID, h.now())
 	if err != nil {
-		if errors.Is(err, publicroute.ErrNotFound) {
-			return "", err
-		}
 		return "", fmt.Errorf("read public revision: %w", err)
 	}
 	token, err := h.signer.Token(routeID, revision)
