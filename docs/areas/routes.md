@@ -99,7 +99,7 @@ move o foco. Cambiar de ruta ou desmontar cancela a petición, retira os feitos
 anteriores e fai inertes as respostas e movementos de foco atrasados.
 
 As ligazóns de detalle apuntan a `/rutas/{id}/` e `/es/rutas/{id}/`, cuxas
-páxinas montan `RouteDetail.vue` e toman o identificador da URL; véxase
+páxinas montan `RouteDetailPage.vue`, que toma o identificador da URL e presenta `RouteDetail.vue`; véxase
 [detalle dunha ruta](../explanation/route-detail.md). A construción xeral do
 sitio non as xera; `npm --prefix web run build:routes` produce as páxinas de
 todas as rutas publicadas e as carcasas de carga nunha versión local, como

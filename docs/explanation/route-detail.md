@@ -1,7 +1,8 @@
 # Detalle dunha ruta
 
 As páxinas `/rutas/{id}/` (galego, canónica) e `/es/rutas/{id}/` montan
-`RouteDetail.vue` e presentan os feitos editoriais da revisión publicada
+`RouteDetailPage.vue`, que le a publicación estática, describe a cabeceira e
+mostra `RouteDetail.vue`; presentan os feitos editoriais da revisión publicada
 vixente. Non amosan predicións: a valoración meteorolóxica chega noutra parte
 da páxina.
 
