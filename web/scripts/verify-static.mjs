@@ -208,12 +208,10 @@ async function verifyStaticArtifact() {
       requireMetadata(document, page)
       requireLandmarks(document, page.path)
       requireDocumentContent(document, page.content, page.path)
-      rejectDocumentContent(document, page.forbidden ?? [], page.path)
-      if (page.forbidden) {
-        const payloadPath = page.path.replace(/index\.html$/, '_payload.json')
-        const payload = await readFile(resolve(staticDirectory, `.${payloadPath}`), 'utf8')
-        rejectDocumentContent(payload, page.forbidden, payloadPath)
-      }
+      rejectDocumentContent(document, page.forbidden, page.path)
+      const payloadPath = page.path.replace(/index\.html$/, '_payload.json')
+      const payload = await readFile(resolve(staticDirectory, `.${payloadPath}`), 'utf8')
+      rejectDocumentContent(payload, page.forbidden, payloadPath)
     } catch (error) {
       if (error.code === 'ENOENT') {
         throw new Error(`Static output is missing: ${documentPath}. Run npm run build first.`)

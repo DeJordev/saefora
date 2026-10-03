@@ -119,9 +119,8 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  const request = activeRequest
+  activeRequest?.abort()
   activeRequest = undefined
-  request?.abort()
 })
 </script>
 
