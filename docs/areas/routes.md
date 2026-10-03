@@ -10,7 +10,7 @@ aparecer na API. O catálogo non valora o tempo nin certifica acceso ou segurida
 |---|---|
 | Titorial | [Primeira ruta publicada nun contorno local](../tutorials/first-route-publication.md) |
 | Guía | [Xestionar o ciclo editorial dunha ruta](../how-to/manage-routes.md) |
-| Explicación | [Revisións, publicación e recuperación](../explanation/route-lifecycle.md) |
+| Explicación | [Revisións, publicación e recuperación](../explanation/route-lifecycle.md), [detalle dunha ruta](../explanation/route-detail.md) |
 | Referencia | [CLI](../reference/cli.md#revisión-editorial-de-rutas), [API HTTP](../reference/http-api.md), [esquema](../reference/schema.md#catálogo-de-rutas) |
 | Referencia | [Glosario](../reference/glossary.md), [mapa de paquetes](../reference/packages.md) |
 
@@ -98,8 +98,10 @@ de non dispoñible só se o visitante segue no botón; a carga inicial nunca
 move o foco. Cambiar de ruta ou desmontar cancela a petición, retira os feitos
 anteriores e fai inertes as respostas e movementos de foco atrasados.
 
-As ligazóns de detalle apuntan a `/rutas/{id}/` e `/es/rutas/{id}/`, que aínda
-non existen: a navegación do catálogo ao detalle aínda non funciona.
+As ligazóns de detalle apuntan a `/rutas/{id}/` e `/es/rutas/{id}/`, cuxas
+páxinas montan `RouteDetail.vue` e toman o identificador da URL; véxase
+[detalle dunha ruta](../explanation/route-detail.md). A construción xeral do
+sitio aínda non xera as súas páxinas estáticas.
 
 ## Garda de dispoñibilidade
 

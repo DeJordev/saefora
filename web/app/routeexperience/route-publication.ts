@@ -12,11 +12,12 @@ export type RoutePublication = {
   publicationToken: string
 }
 
-const ROUTE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+// Lowercase only, as the static route guard and canonical paths accept.
+const ROUTE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const PUBLICATION_TOKEN = /^[A-Za-z0-9_-]{43}$/
 const CALENDAR_DAY = /^\d{4}-\d{2}-\d{2}$/
 
-/** Reports whether a value has the public route identifier (UUID) shape. */
+/** Reports whether a value has the canonical public route identifier (lowercase UUID) shape. */
 export function isRouteId(value: string): boolean {
   return ROUTE_ID.test(value)
 }

@@ -229,8 +229,12 @@ describe('RouteDetail facts', () => {
     expect(detail.get('h1').text()).toBe('<img src=x onerror="alert(1)">Ruta')
   })
 
-  it.each(locales)('renders the %s unavailable page without requesting a malformed id', (locale) => {
-    const detail = mountDetail({ locale, routeId: 'not-a-route', initial: undefined })
+  it.each([
+    ['gl', 'not-a-route'],
+    ['es', 'not-a-route'],
+    ['gl', ROUTE_ID.toUpperCase()],
+  ] as const)('renders the %s unavailable page without requesting the malformed id %s', (locale, routeId) => {
+    const detail = mountDetail({ locale, routeId, initial: undefined })
 
     expect(mockedGetRouteEvaluation).not.toHaveBeenCalled()
     expect(detail.get('[role="status"]').text()).toBe(text[locale].unavailable)
@@ -285,6 +289,17 @@ describe('RouteDetail live consultation', () => {
     expect(detail.find('button').exists()).toBe(false)
     expect(document.activeElement).toBe(document.body)
     expect(detail.text()).not.toContain(TOKEN)
+    expect(detail.emitted('shown')).toEqual([[{ route: route(), publicationToken: TOKEN }]])
+  })
+
+  it('reports only later changes of a shown static publication', async () => {
+    deferredRequests()
+    const detail = mountDetail({ locale: 'gl', routeId: ROUTE_ID, initial: { route: route(), publicationToken: TOKEN } })
+    await flushPromises()
+
+    await detail.setProps({ routeId: OTHER_ID, initial: undefined })
+
+    expect(detail.emitted('shown')).toEqual([[undefined]])
   })
 
   it.each(locales)('replaces the %s shell with the generic unavailable page on 404', async (locale) => {

@@ -11,7 +11,9 @@
  * aborts the consultation, clears earlier facts and makes every late
  * settlement and pending focus move inert. Retry is explicit, keeps focus on
  * its button while loading and moves focus afterwards only when the button
- * still owns it. Initial loading never moves focus.
+ * still owns it. Initial loading never moves focus. Later changes of the
+ * shown publication, including its removal, are emitted as `shown` so the
+ * page can describe the route it presents.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 
@@ -25,6 +27,10 @@ const props = defineProps<{
   routeId: string
   /** Guarded static publication; used only when it belongs to routeId. */
   initial?: RoutePublication
+}>()
+
+const emit = defineEmits<{
+  shown: [publication: RoutePublication | undefined]
 }>()
 
 const catalogueHref: Record<Locale, string> = { gl: '/rutas/', es: '/es/rutas/' }
@@ -45,7 +51,8 @@ let consultation = 0
 const text = computed(() => messages[props.locale].detail)
 const factLabels = computed(() => messages[props.locale].routeFacts)
 const facts = computed(() => routeFactFormat(props.locale))
-const shownRoute = computed(() => (state.value === 'shown' ? publication.value?.route : undefined))
+const shownPublication = computed(() => (state.value === 'shown' ? publication.value : undefined))
+const shownRoute = computed(() => shownPublication.value?.route)
 const name = computed(() => shownRoute.value && displayText(shownRoute.value.name, props.locale))
 const description = computed(() => shownRoute.value && displayText(shownRoute.value.shortDescription, props.locale))
 const statusMessage = computed(() => {
@@ -144,6 +151,8 @@ async function retry(): Promise<void> {
 }
 
 open()
+
+watch(shownPublication, (current) => emit('shown', current))
 
 watch([() => props.routeId, () => props.initial], () => {
   open()

@@ -1,0 +1,48 @@
+# Detalle dunha ruta
+
+As páxinas `/rutas/{id}/` (galego, canónica) e `/es/rutas/{id}/` montan
+`RouteDetail.vue` e presentan os feitos editoriais da revisión publicada
+vixente. Non amosan predicións: a valoración meteorolóxica chega noutra parte
+da páxina.
+
+## Identidade desde a URL
+
+O identificador sae sempre da URL do navegador, nunca do documento servido.
+Por iso unha mesma carcasa de carga xenérica pode servir calquera ruta: o
+servidor estático entrégaa cando aínda non existe o artefacto da publicación
+vixente e o navegador pide a ruta á API ao abrir a páxina. Só se aceptan UUID
+en minúsculas, a mesma forma que admite a garda estática; calquera outro
+identificador, ou un parámetro con varios segmentos, produce a páxina xenérica
+de ruta non dispoñible sen ningunha petición.
+
+## Publicación estática
+
+Durante a xeración das páxinas de ruta, a variable
+`SAEFORA_ROUTE_DETAIL_INPUT` indica un directorio con publicacións públicas,
+un ficheiro `{id}.json` por ruta con `route` e `publicationToken`. O servidor
+de renderizado le só o ficheiro do identificador xa validado. Se existe, a
+páxina contén os feitos no HTML e na súa carga útil antes de executar
+JavaScript; se non existe, a páxina é a carcasa de carga. Un ficheiro que non
+sexa a publicación válida desa ruta fai fallar a xeración en lugar de
+producir en silencio unha carcasa. Sen a variable, como na construción xeral
+do sitio, ningunha páxina de detalle contén datos de rutas. O navegador nunca
+le esa entrada: o código que a le só existe na construción do servidor.
+
+## Metadatos
+
+O título, a ligazón canónica e a alternativa `hreflang` do outro idioma só
+aparecen cando a páxina presenta unha publicación validada: a estática ou,
+despois de JavaScript, a que acaba de chegar da API. A carcasa compartida
+leva só o título xenérico e o idioma da interface, porque non pertence a
+ningunha ruta concreta e non promete identidade antes de executar
+JavaScript. A canónica constrúese só co identificador, sen parámetros de
+consulta. Na interface castelá, o título usa o nome revisado en castelán ou o
+galego se non existe.
+
+## Límites
+
+Os feitos amosados son os validados na consulta actual. Unha páxina aberta
+non detecta unha retirada posterior sen outra consulta; a garda estática
+comproba a dispoñibilidade cando serve cada documento.
+
+Volver ás [explicacións](README.md).

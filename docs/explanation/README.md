@@ -19,5 +19,7 @@ deseñou así: contexto, alternativas descartadas e consecuencias.
   caducidade e recuperación das referencias.
 - [Valoración dunha ruta publicada](route-evaluation.md): unha revisión
   coherente, estados da valoración e límite de tempo.
+- [Detalle dunha ruta](route-detail.md): identidade desde a URL, publicación
+  estática, carcasa de carga e metadatos.
 
 Volver á [documentación](../README.md).
