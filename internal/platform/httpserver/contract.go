@@ -13,10 +13,13 @@ import (
 	"github.com/getkin/kin-openapi/routers/legacy"
 )
 
-// routeEvaluationOperationID names the route evaluation operation. It
-// accepts no query parameters at all, and a caller that disconnects receives
-// no response; both rules are scoped to it so other operations keep theirs.
-const routeEvaluationOperationID = "getRouteEvaluation"
+// routeEvaluationOperationID names the route evaluation operation as the
+// generated strict handler and the embedded specification both present it:
+// oapi-codegen capitalizes the contract's getRouteEvaluation operationId. The
+// operation accepts no query parameters at all, and a caller that disconnects
+// receives no response; both rules are scoped to it so other operations keep
+// theirs.
+const routeEvaluationOperationID = "GetRouteEvaluation"
 
 // contractValidator checks incoming requests against the embedded OpenAPI
 // specification before they reach a handler.

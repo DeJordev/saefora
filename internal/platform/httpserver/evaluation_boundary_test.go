@@ -18,9 +18,10 @@ import (
 	api "github.com/DeJordev/saefora/internal/generated"
 )
 
-// The route evaluation operation is not registered yet, so these tests give
-// the boundary its operation metadata explicitly: a minimal contract for the
-// query refusal, and the operation id for the cancellation middleware.
+// These tests give the boundary its operation metadata explicitly: a minimal
+// contract for the query refusal, and the operation id for the cancellation
+// middleware. Operation ids appear as the embedded specification and the
+// generated strict handler present them, capitalized by oapi-codegen.
 
 const boundaryContract = `
 openapi: 3.0.3
@@ -28,7 +29,7 @@ info: {title: boundary, version: 0.0.0}
 paths:
   /api/v1/routes/{routeId}/evaluation:
     get:
-      operationId: getRouteEvaluation
+      operationId: GetRouteEvaluation
       parameters:
         - {name: routeId, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -36,7 +37,7 @@ paths:
         "400": {description: invalid}
   /api/v1/routes/{routeId}:
     get:
-      operationId: getRoute
+      operationId: GetRoute
       parameters:
         - {name: routeId, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -202,7 +203,7 @@ func TestRouteEvaluationPassesThroughAResponseForAConnectedCaller(t *testing.T) 
 func TestCallerCancellationLeavesOtherOperationsUnchanged(t *testing.T) {
 	var logs bytes.Buffer
 	recorder := httptest.NewRecorder()
-	serveStrict(recorder, cancelledContext(), "getRoute", slog.New(slog.NewJSONHandler(&logs, nil)),
+	serveStrict(recorder, cancelledContext(), "GetRoute", slog.New(slog.NewJSONHandler(&logs, nil)),
 		func() (any, error) { return nil, context.Canceled })
 
 	assertGenericError(t, recorder)
