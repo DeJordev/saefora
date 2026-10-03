@@ -155,6 +155,25 @@ executala soa:
 go test -count=1 ./deploy/caddy/
 ```
 
+As probas `TestRouteExperienceAvailability` usan PostgreSQL real e o mesmo
+Caddy fixado, mediante o paquete de probas
+[`deploy/caddy/caddytest`](../../deploy/caddy/caddytest). Comproban a
+comprobación interna de Go coa lectura real do provedor: ruta ausente,
+borrador aprobado, publicada, substituída, retirada e caducidade exacta do
+permiso, o mesmo token que a valoración pública, e o 503 cando a base de
+datos falla ou se esgota o prazo propio de cinco segundos, que esperan de
+verdade. Despois arrincan Caddy contra o transporte real de Go en loopback e
+comproban nos dous idiomas, con GET e HEAD, alias `index.html`, cargas útiles,
+camiños codificados ou mal formados, tokens antigos e cabeceiras falsificadas,
+que só se serve o artefacto da revisión vixente e que `/internal` segue negado.
+Un fallo de Go, o seu prazo ou un Go inaccesible non serven ningún ficheiro,
+e o 503 de Go distínguese do erro de transporte de Caddy. O prazo de Caddy
+non é un límite garantido de cinco segundos de extremo a extremo:
+
+```sh
+make test-integration RUN=TestRouteExperienceAvailability
+```
+
 A proba real de MeteoSIX é manual e queda fóra do gate. Execútaa só cunha
 clave propia no ambiente; sen `METEOSIX_API_KEY` omítese antes da chamada á
 rede:

@@ -83,4 +83,22 @@ súa canónica é o catálogo. Non son redireccións HTTP do servidor estático.
 As ligazóns de detalle apuntan a `/rutas/{id}/` e `/es/rutas/{id}/`, que aínda
 non existen: a navegación do catálogo ao detalle aínda non funciona.
 
+## Garda de dispoñibilidade
+
+O servidor estático serve cada documento ou carga útil de detalle só despois
+de preguntar á API se a ruta segue dispoñible.
+[`deploy/caddy/route-guard.caddy`](../../deploy/caddy/route-guard.caddy)
+chama a `GET /internal/route-availability?route={id}`, que
+[`internal/routeexperience/availability`](../../internal/routeexperience/availability)
+responde cunha lectura fresca da revisión pública: 204 co token de publicación
+da revisión vixente, 404 xenérico se a ruta non existe, está retirada ou o seu
+permiso caducou, e 503 se non pode verificalo. A garda serve o artefacto
+dese token; se aínda non existe serve a carcasa de carga, e nunca serve o
+artefacto dunha revisión substituída, retirada ou caducada aínda que siga no
+disco. Unha substitución, retirada ou caducidade aplícase na seguinte petición,
+sen rexenerar nin reconciliar. O punto non pertence ao contrato público: a API
+só o monta se `HTTP_ADDR` é unha IP literal de loopback, só responde a pares de
+loopback e a garda nega `/internal` desde fóra. A xeración dos artefactos e o
+despregamento pertencen a tarefas posteriores.
+
 Volver á [documentación](../README.md).
