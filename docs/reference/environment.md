@@ -6,8 +6,28 @@ A aplicación le o ambiente do proceso; non carga ficheiros `.env`.
 | Variable | Uso |
 |---|---|
 | `DATABASE_URL` | Obrigatoria para a API e as ordes de predición, valoración e catálogo que acceden á base de datos. `make migrate` usa por defecto a base local de desenvolvemento. |
+| `ROUTE_PUBLICATION_TOKEN_KEY` | Obrigatoria en cada arranque da API: codificación base64 estándar, con recheo, de exactamente 32 bytes. Asina os tokens públicos das revisións publicadas. Consulta [a clave de sinatura de publicacións](#clave-de-sinatura-de-publicacións). |
 | `HTTP_ADDR` | Enderezo da API; por defecto `127.0.0.1:8080`. |
 | `METEOSIX_API_KEY` | Obrigatoria para `worker forecast sync` e `admin forecast point`; a proba en vivo úsaa só cando se invoca expresamente. |
+
+## Clave de sinatura de publicacións
+
+A API valida `ROUTE_PUBLICATION_TOKEN_KEY` antes de abrir a conexión coa base
+de datos e de escoitar. Se falta, está baleira, non é base64 estándar
+canónico con recheo ou non decodifica a 32 bytes, remata co estado de
+configuración e o erro nomea só a variable, nunca o valor. Non hai xeración
+automática nin opción para desactivala; non reutilices a clave de MeteoSIX.
+
+Xera unha clave local e gárdaa fóra dos ficheiros rastrexados:
+
+```sh
+openssl rand -base64 32
+```
+
+Todas as instancias da API deben compartir a mesma clave. Rotala cambia
+todos os tokens de publicación aínda que ningunha ruta cambie. O token só
+identifica unha revisión publicada; non é unha credencial de autorización.
+As probas que arrincan a API xeran a súa propia clave desbotable.
 
 Non gardes unha clave real en ficheiros rastrexados. As variables de Make que
 modifican as comprobacións ou o bootstrap figuran na

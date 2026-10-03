@@ -1,12 +1,15 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
 	"log/slog"
 	"net"
 	"net/http"
+	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -24,6 +27,58 @@ func TestRunReturnsConfigurationExitStatus(t *testing.T) {
 
 	if status != configurationExitStatus {
 		t.Fatalf("expected configuration exit status %d, got %d", configurationExitStatus, status)
+	}
+}
+
+// TestRunRejectsRoutePublicationTokenKeyBeforeStarting loads the real process
+// environment: a missing or malformed signing key must stop the API before it
+// creates the database pool or listens, and the log must not reveal the value.
+func TestRunRejectsRoutePublicationTokenKeyBeforeStarting(t *testing.T) {
+	tests := map[string]struct {
+		value string
+		set   bool
+	}{
+		"absent":    {set: false},
+		"malformed": {value: "c2FlZm9yYS1tYWxmb3JtZWQta2V5LXZhbHVl", set: true},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("DATABASE_URL", "postgres://saefora:development-only@127.0.0.1:1/saefora?sslmode=disable")
+			t.Setenv("ROUTE_PUBLICATION_TOKEN_KEY", test.value)
+			if !test.set {
+				if err := os.Unsetenv("ROUTE_PUBLICATION_TOKEN_KEY"); err != nil {
+					t.Fatalf("unset key: %v", err)
+				}
+			}
+			var logs bytes.Buffer
+
+			status := run(runtime{
+				loadConfig: config.Load,
+				expectedVersion: func() (int64, error) {
+					t.Fatal("read migrations before validating configuration")
+					return 0, nil
+				},
+				newDependencies: func(context.Context, string, int64) (dependencies, error) {
+					t.Fatal("opened the database pool with an invalid signing key")
+					return nil, nil
+				},
+				newServer: func(string, dependencies) (server, error) {
+					t.Fatal("assembled the server with an invalid signing key")
+					return nil, nil
+				},
+				logger: slog.New(slog.NewTextHandler(&logs, nil)),
+			})
+
+			if status != configurationExitStatus {
+				t.Fatalf("expected configuration exit status %d, got %d", configurationExitStatus, status)
+			}
+			if !strings.Contains(logs.String(), "ROUTE_PUBLICATION_TOKEN_KEY") {
+				t.Fatalf("expected the log to name the variable, got %q", logs.String())
+			}
+			if test.value != "" && strings.Contains(logs.String(), test.value) {
+				t.Fatalf("log reveals the configured key: %q", logs.String())
+			}
+		})
 	}
 }
 
