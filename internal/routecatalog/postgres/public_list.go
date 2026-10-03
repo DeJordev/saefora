@@ -26,6 +26,10 @@ func (s *Store) ListPublicRoutes(ctx context.Context, query publicroute.ListQuer
 		params.Filtered = true
 		params.West, params.South, params.East, params.North = query.Area.West, query.Area.South, query.Area.East, query.Area.North
 	}
+	if query.MaxDurationMinutes != nil {
+		// The list use case validates the maximum to 1..math.MaxInt32.
+		params.MaxDurationMinutes = pgtype.Int4{Int32: int32(*query.MaxDurationMinutes), Valid: true}
+	}
 	rows, err := s.queries.ListEligiblePublicSummaries(ctx, params)
 	if err != nil {
 		return nil, fmt.Errorf("list eligible public summaries: %w", err)

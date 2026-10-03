@@ -136,19 +136,24 @@ WHERE ro.withdrawn_at IS NULL
 		$4::float8, $5::float8,
 		$6::float8, $7::float8, 4326))
   )
+  AND (
+	$8::integer IS NULL
+	OR r.intended_duration_minutes <= $8::integer
+  )
 ORDER BY ro.id
-LIMIT $8
+LIMIT $9
 `
 
 type ListEligiblePublicSummariesParams struct {
-	At       pgtype.Timestamptz
-	After    pgtype.UUID
-	Filtered bool
-	West     float64
-	South    float64
-	East     float64
-	North    float64
-	RowLimit int32
+	At                 pgtype.Timestamptz
+	After              pgtype.UUID
+	Filtered           bool
+	West               float64
+	South              float64
+	East               float64
+	North              float64
+	MaxDurationMinutes pgtype.Int4
+	RowLimit           int32
 }
 
 type ListEligiblePublicSummariesRow struct {
@@ -171,7 +176,9 @@ type ListEligiblePublicSummariesRow struct {
 // Applies the same eligibility rule as GetEligiblePublicRevision. One
 // statement reads one snapshot, so a concurrent replacement never mixes two
 // revisions in a page. The area test is exact line/box intersection, boundary
-// included; ST_Intersects uses the track index only as a prefilter.
+// included; ST_Intersects uses the track index only as a prefilter. A present
+// maximum keeps editorial intended durations at or below it, unrounded. Every
+// predicate applies before LIMIT, so a filtered page never loses a match.
 func (q *Queries) ListEligiblePublicSummaries(ctx context.Context, arg ListEligiblePublicSummariesParams) ([]ListEligiblePublicSummariesRow, error) {
 	rows, err := q.db.Query(ctx, listEligiblePublicSummaries,
 		arg.At,
@@ -181,6 +188,7 @@ func (q *Queries) ListEligiblePublicSummaries(ctx context.Context, arg ListEligi
 		arg.South,
 		arg.East,
 		arg.North,
+		arg.MaxDurationMinutes,
 		arg.RowLimit,
 	)
 	if err != nil {

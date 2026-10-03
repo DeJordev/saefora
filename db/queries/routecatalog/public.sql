@@ -28,7 +28,9 @@ WHERE ro.id = sqlc.arg(route_id)
 -- Applies the same eligibility rule as GetEligiblePublicRevision. One
 -- statement reads one snapshot, so a concurrent replacement never mixes two
 -- revisions in a page. The area test is exact line/box intersection, boundary
--- included; ST_Intersects uses the track index only as a prefilter.
+-- included; ST_Intersects uses the track index only as a prefilter. A present
+-- maximum keeps editorial intended durations at or below it, unrounded. Every
+-- predicate applies before LIMIT, so a filtered page never loses a match.
 SELECT
 	ro.id AS route_id,
 	r.distance_m,
@@ -54,6 +56,10 @@ WHERE ro.withdrawn_at IS NULL
 	OR ST_Intersects(r.track, ST_MakeEnvelope(
 		sqlc.arg(west)::float8, sqlc.arg(south)::float8,
 		sqlc.arg(east)::float8, sqlc.arg(north)::float8, 4326))
+  )
+  AND (
+	sqlc.narg(max_duration_minutes)::integer IS NULL
+	OR r.intended_duration_minutes <= sqlc.narg(max_duration_minutes)::integer
   )
 ORDER BY ro.id
 LIMIT sqlc.arg(row_limit);

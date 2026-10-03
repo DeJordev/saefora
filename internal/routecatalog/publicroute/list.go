@@ -37,20 +37,27 @@ func (a Area) valid() bool {
 }
 
 // ListRequest is an untrusted request for one page of public routes. A nil
-// Limit means the default page size; a nil Area means no spatial filter.
+// Limit means the default page size; a nil Area means no spatial filter; a
+// nil MaxDurationMinutes means no duration filter. A present maximum is the
+// largest editorial intended duration, in minutes, to include, from 1 to
+// math.MaxInt32; it is never rounded to evaluation hours.
 type ListRequest struct {
-	Limit  *int
-	Area   *Area
-	Cursor *string
+	Limit              *int
+	Area               *Area
+	MaxDurationMinutes *int
+	Cursor             *string
 }
 
 // ListQuery is what a Lister reads: at most Limit eligible summaries whose
-// route id is greater than After, when set, and whose stored track intersects
-// Area, boundary included, when set.
+// route id is greater than After, when set, whose stored track intersects
+// Area, boundary included, when set, and whose current revision's intended
+// duration is at most MaxDurationMinutes, when set. Every predicate applies
+// before Limit.
 type ListQuery struct {
-	After *uuid.UUID
-	Area  *Area
-	Limit int
+	After              *uuid.UUID
+	Area               *Area
+	MaxDurationMinutes *int
+	Limit              int
 }
 
 // Lister reads summaries of eligible public revisions.
@@ -120,7 +127,12 @@ func (u *ListUseCase) List(ctx context.Context, request ListRequest) (Page, erro
 	if err != nil {
 		return Page{}, err
 	}
-	query := ListQuery{After: position.after, Area: position.area, Limit: position.limit + 1}
+	query := ListQuery{
+		After:              position.after,
+		Area:               position.area,
+		MaxDurationMinutes: position.maxDuration,
+		Limit:              position.limit + 1,
+	}
 	records, err := u.lister.ListPublicRoutes(ctx, query, u.now())
 	if err != nil {
 		return Page{}, fmt.Errorf("%w: %w", ErrStorageFailure, err)
@@ -128,16 +140,38 @@ func (u *ListUseCase) List(ctx context.Context, request ListRequest) (Page, erro
 	return pageOf(records, position)
 }
 
-// listPosition is a validated request: its page size, optional area and the
-// route id it continues after, if any.
+// listPosition is a validated request: its page size, optional area and
+// maximum duration, and the route id it continues after, if any.
 type listPosition struct {
-	limit int
-	area  *Area
-	after *uuid.UUID
+	limit       int
+	area        *Area
+	maxDuration *int
+	after       *uuid.UUID
 }
 
 func positionOf(request ListRequest) (listPosition, error) {
-	position := listPosition{limit: defaultPageSize, area: request.Area}
+	position, err := filtersOf(request)
+	if err != nil {
+		return listPosition{}, err
+	}
+	if request.Cursor == nil {
+		return position, nil
+	}
+	continued, err := decodeCursor(*request.Cursor)
+	if err != nil {
+		return listPosition{}, err
+	}
+	if continued.limit != position.limit || !sameArea(continued.area, position.area) ||
+		!sameMaximum(continued.maxDuration, position.maxDuration) {
+		return listPosition{}, fmt.Errorf("%w: cursor belongs to another request", ErrInvalidRequest)
+	}
+	position.after = &continued.after
+	return position, nil
+}
+
+// filtersOf validates the page size, area and maximum duration of request.
+func filtersOf(request ListRequest) (listPosition, error) {
+	position := listPosition{limit: defaultPageSize, area: request.Area, maxDuration: request.MaxDurationMinutes}
 	if request.Limit != nil {
 		position.limit = *request.Limit
 	}
@@ -147,17 +181,9 @@ func positionOf(request ListRequest) (listPosition, error) {
 	if position.area != nil && !position.area.valid() {
 		return listPosition{}, fmt.Errorf("%w: area", ErrInvalidRequest)
 	}
-	if request.Cursor == nil {
-		return position, nil
+	if m := position.maxDuration; m != nil && (*m < 1 || *m > math.MaxInt32) {
+		return listPosition{}, fmt.Errorf("%w: maximum duration %d", ErrInvalidRequest, *m)
 	}
-	continued, err := decodeCursor(*request.Cursor)
-	if err != nil {
-		return listPosition{}, err
-	}
-	if continued.limit != position.limit || !sameArea(continued.area, position.area) {
-		return listPosition{}, fmt.Errorf("%w: cursor belongs to another request", ErrInvalidRequest)
-	}
-	position.after = &continued.after
 	return position, nil
 }
 
@@ -173,7 +199,7 @@ func pageOf(records []SummaryRecord, position listPosition) (Page, error) {
 	}
 	if len(records) > position.limit {
 		last := page.Items[len(page.Items)-1].ID
-		next := encodeCursor(cursor{after: last, limit: position.limit, area: position.area})
+		next := encodeCursor(cursor{after: last, limit: position.limit, area: position.area, maxDuration: position.maxDuration})
 		page.NextCursor = &next
 	}
 	return page, nil
@@ -198,6 +224,15 @@ func summaryOf(r SummaryRecord) (Summary, error) {
 
 // sameArea compares areas numerically, so -0 and 0 are the same boundary.
 func sameArea(a, b *Area) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return *a == *b
+}
+
+// sameMaximum reports whether two optional maximum durations are both absent
+// or both present with the same value.
+func sameMaximum(a, b *int) bool {
 	if a == nil || b == nil {
 		return a == nil && b == nil
 	}

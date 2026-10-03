@@ -23,8 +23,10 @@
 // revision is unchanged, replaced or unavailable at its own instant;
 // unavailability takes precedence and storage failures stay errors.
 //
-// A list page continues by keyset over ascending route id through an opaque
-// cursor bound to the page size and area of the request that produced it.
+// A list page may be limited to an area and to a maximum editorial intended
+// duration, both applied before the page limit. It continues by keyset over
+// ascending route id through an opaque cursor bound to the page size, area
+// and maximum duration of the request that produced it.
 // Every page judges eligibility afresh, so the catalogue may change between
 // pages; the cursor is never a frozen snapshot or an authorization.
 package publicroute

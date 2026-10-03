@@ -109,6 +109,14 @@ func TestListRejectsInvalidRequestsBeforeReading(t *testing.T) {
 		{"degenerate longitude", areaRequest(-8, 42, -8, 43)},
 		{"degenerate latitude", areaRequest(-9, 42, -8, 42)},
 		{"wraps the antimeridian", areaRequest(170, -10, -170, 10)},
+		{"maximum duration zero", publicroute.ListRequest{MaxDurationMinutes: ptr(0)}},
+		{"negative maximum duration", publicroute.ListRequest{MaxDurationMinutes: ptr(-1)}},
+	}
+	if math.MaxInt > math.MaxInt32 {
+		cases = append(cases, struct {
+			name    string
+			request publicroute.ListRequest
+		}{"maximum duration above int32", publicroute.ListRequest{MaxDurationMinutes: ptr(math.MaxInt32 + 1)}})
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -133,6 +141,19 @@ func TestListAcceptsTheWholeCoordinateRange(t *testing.T) {
 	}
 	if lister.query.Area == nil || *lister.query.Area != *request.Area {
 		t.Fatalf("area = %v, want %v", lister.query.Area, *request.Area)
+	}
+}
+
+func TestListForwardsAnyValidMaximumDuration(t *testing.T) {
+	for _, minutes := range []int{1, 240, math.MaxInt32} {
+		lister := &fakeLister{}
+		if _, err := listWith(lister, publicroute.ListRequest{MaxDurationMinutes: ptr(minutes), Area: &galicia}); err != nil {
+			t.Fatalf("maximum %d: %v", minutes, err)
+		}
+		want := publicroute.ListQuery{Area: &galicia, MaxDurationMinutes: ptr(minutes), Limit: 21}
+		if !reflect.DeepEqual(lister.query, want) {
+			t.Fatalf("query = %+v, want %+v", lister.query, want)
+		}
 	}
 }
 
@@ -173,6 +194,70 @@ func TestListContinuesAfterTheLastReturnedRouteWithTheSameFilter(t *testing.T) {
 	want := publicroute.ListQuery{After: ptr(idNumber(2)), Area: &galicia, Limit: 3}
 	if !reflect.DeepEqual(lister.query, want) {
 		t.Fatalf("continuation query = %+v, want %+v", lister.query, want)
+	}
+}
+
+func TestListContinuesWithTheSameMaximumDuration(t *testing.T) {
+	request := publicroute.ListRequest{Limit: ptr(2), Area: &galicia, MaxDurationMinutes: ptr(240)}
+	first, err := listWith(&fakeLister{records: records(3)}, request)
+	if err != nil || first.NextCursor == nil {
+		t.Fatalf("first page = %+v, %v; want a continuation", first, err)
+	}
+
+	lister := &fakeLister{}
+	request.Cursor = first.NextCursor
+	if _, err := listWith(lister, request); err != nil {
+		t.Fatalf("continue: %v", err)
+	}
+	want := publicroute.ListQuery{After: ptr(idNumber(2)), Area: &galicia, MaxDurationMinutes: ptr(240), Limit: 3}
+	if !reflect.DeepEqual(lister.query, want) {
+		t.Fatalf("continuation query = %+v, want %+v", lister.query, want)
+	}
+}
+
+// legacyCursor is a literal version-1 token, issued before the duration
+// filter existed, continuing after route 6f1d2c1e-… with the default page
+// size and no area.
+const legacyCursor = "AW8dLB6KjExHn2FdHIwqaxAUAA"
+
+func TestListAcceptsALegacyCursorOnlyWithoutMaximumDuration(t *testing.T) {
+	lister := &fakeLister{}
+	if _, err := listWith(lister, publicroute.ListRequest{Cursor: ptr(legacyCursor)}); err != nil {
+		t.Fatalf("unrestricted legacy continuation: %v", err)
+	}
+	want := publicroute.ListQuery{After: ptr(uuid.MustParse("6f1d2c1e-8a8c-4c47-9f61-5d1c8c2a6b10")), Limit: 21}
+	if !reflect.DeepEqual(lister.query, want) {
+		t.Fatalf("legacy continuation query = %+v, want %+v", lister.query, want)
+	}
+
+	lister = &fakeLister{}
+	request := publicroute.ListRequest{Cursor: ptr(legacyCursor), MaxDurationMinutes: ptr(240)}
+	if _, err := listWith(lister, request); !errors.Is(err, publicroute.ErrInvalidRequest) || lister.calls != 0 {
+		t.Fatalf("legacy cursor with a maximum: err = %v after %d reads, want ErrInvalidRequest", err, lister.calls)
+	}
+}
+
+func TestListRejectsACursorForAnotherMaximumDuration(t *testing.T) {
+	cases := []struct {
+		name       string
+		first, now *int
+	}{
+		{"added", nil, ptr(240)},
+		{"removed", ptr(240), nil},
+		{"changed", ptr(240), ptr(241)},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			first, err := listWith(&fakeLister{records: records(3)}, publicroute.ListRequest{Limit: ptr(2), MaxDurationMinutes: tc.first})
+			if err != nil || first.NextCursor == nil {
+				t.Fatalf("first page = %+v, %v; want a continuation", first, err)
+			}
+			lister := &fakeLister{}
+			request := publicroute.ListRequest{Limit: ptr(2), MaxDurationMinutes: tc.now, Cursor: first.NextCursor}
+			if _, err := listWith(lister, request); !errors.Is(err, publicroute.ErrInvalidRequest) || lister.calls != 0 {
+				t.Fatalf("err = %v after %d reads, want ErrInvalidRequest", err, lister.calls)
+			}
+		})
 	}
 }
 
@@ -266,5 +351,12 @@ func TestListReportsStorageFailure(t *testing.T) {
 	_, err := listWith(&fakeLister{err: errors.New("connection reset")}, publicroute.ListRequest{})
 	if !errors.Is(err, publicroute.ErrStorageFailure) || errors.Is(err, publicroute.ErrInvalidRequest) {
 		t.Fatalf("err = %v, want ErrStorageFailure only", err)
+	}
+}
+
+func TestListPreservesTheReaderCancellationCause(t *testing.T) {
+	_, err := listWith(&fakeLister{err: context.Canceled}, publicroute.ListRequest{MaxDurationMinutes: ptr(240)})
+	if !errors.Is(err, publicroute.ErrStorageFailure) || !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want ErrStorageFailure wrapping context.Canceled", err)
 	}
 }
