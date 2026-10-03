@@ -57,7 +57,10 @@ restauran a execución promovida anterior e borran só as súas propias filas,
 polo que non se executan en paralelo. As variantes `Binary` compilan a API e
 arráncana como proceso propio: comproban que rexeita cada clave de sinatura
 inválida antes de escoitar, que segue viva sen base de datos e que o token de
-publicación se mantén entre reinicios coa mesma clave e cambia ao rotala:
+publicación se mantén entre reinicios coa mesma clave e cambia ao rotala.
+As variantes `Races` confirman substitucións e retiradas reais, ou fan
+caducar o permiso, entre as etapas da valoración: sempre se executan o
+lector e o avaliador reais, e só se intercala a acción da proba antes deles:
 
 ```sh
 make test-integration RUN=TestRouteExperienceEvaluation
