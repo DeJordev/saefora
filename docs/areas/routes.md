@@ -31,7 +31,7 @@ A experiencia web e a valoración meteorolóxica non forman parte destas lectura
 ## Experiencia web
 
 [`web/app/routeexperience`](../../web/app/routeexperience) consome a API
-pública desde o navegador. `RouteCatalogue.vue` pide só a primeira páxina de
+pública desde o navegador. `RouteCatalogue.vue` pide a primeira páxina de
 20 rutas, sen área, e amosa na orde recibida o nome, a duración editorial
 exacta (220 minutos son 3 h 40 min), a distancia e o desnivel. Na interface en
 castelán usa o nome revisado en castelán ou, se non existe, o galego marcado
@@ -51,11 +51,28 @@ axusta á duración escollida. Un erro conserva o límite e o reintento pídeo d
 novo; unha resposta ou reintento obsoletos non cambian o resultado, o estado
 nin o foco.
 
+Se a resposta trae `nextCursor`, despois das tarxetas aparece o botón nativo
+«Cargar máis» («Cargar más»). Cada activación pide unha soa páxina de 20 co
+mesmo límite de duración e o cursor opaco exacto da última páxina correcta;
+non hai desprazamento infinito, precarga nin reintento automático, e o
+catálogo non indica totais. Mentres carga, as tarxetas e o selector seguen
+dispoñibles, o estado anuncia a carga e o botón segue enfocado sen pedir dúas
+veces a mesma páxina. As rutas novas engádense na orde recibida e o foco pasa
+á ligazón da primeira delas. Sen novo cursor, o botón desaparece e anúnciase
+«Non hai máis rutas»; unha páxina adicional baleira tamén remata o catálogo,
+aínda que traia cursor, e se o foco estaba no botón pasa a esa mensaxe. Se a
+páxina falla, as tarxetas consérvanse, anúnciase un erro xenérico e o mesmo
+botón, agora «Reintentar», pide de novo esa páxina co mesmo cursor. O foco só
+se move se o visitante segue no botón. Cambiar a duración cancela a carga
+pendente, descarta as páxinas engadidas e volve á primeira páxina; unha
+resposta obsoleta non engade rutas nin move o foco. Cada páxina relé a
+elixibilidade, polo que o catálogo non é unha instantánea inmutable.
+
 As páxinas `/rutas/` (galego, canónica) e `/es/rutas/` montan o compoñente.
 A xeración estática produce para elas só unha carcasa de carga xenérica, co
 selector na opción predeterminada e sen datos de rutas nin peticións á API; as rutas chegan no navegador, polo que as
-tarxetas requiren JavaScript. Só se amosa a primeira páxina: o catálogo indica
-se quedan máis rutas, pero aínda non permite cargar outras.
+tarxetas requiren JavaScript. Os filtros e as páxinas cargadas non se
+conservan na URL nin ao volver atrás.
 `npm --prefix web run verify-static` comproba os metadatos de idioma e que a
 carcasa non contén feitos nin ligazóns de rutas.
 

@@ -26,6 +26,10 @@ export const messages = {
       retry: 'Reintentar',
       loaded: 'Rutas cargadas.',
       moreRemaining: 'Hai máis rutas no catálogo que non se amosan aquí.',
+      loadMore: 'Cargar máis',
+      loadingMore: 'Cargando máis rutas.',
+      moreError: 'Non foi posible cargar máis rutas. Téntao de novo.',
+      noMore: 'Non hai máis rutas.',
       duration: {
         label: 'Duración máxima',
         any: 'Calquera duración',
@@ -64,6 +68,10 @@ export const messages = {
       retry: 'Reintentar',
       loaded: 'Rutas cargadas.',
       moreRemaining: 'Hay más rutas en el catálogo que no se muestran aquí.',
+      loadMore: 'Cargar más',
+      loadingMore: 'Cargando más rutas.',
+      moreError: 'No ha sido posible cargar más rutas. Inténtalo de nuevo.',
+      noMore: 'No hay más rutas.',
       duration: {
         label: 'Duración máxima',
         any: 'Cualquier duración',

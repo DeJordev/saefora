@@ -219,7 +219,6 @@ describe('RouteCatalogue', () => {
 
     expect(catalogue.text()).toContain(text[locale].more)
     expect(catalogue.text()).not.toContain('opaque')
-    expect(catalogue.find('button').exists()).toBe(false)
 
     wrapper!.unmount()
     const last = deferredRequests()

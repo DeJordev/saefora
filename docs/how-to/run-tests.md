@@ -108,7 +108,10 @@ O catálogo web próbase en tres niveis. `web/tests/route-catalogue.test.ts`
 cobre co cliente xerado simulado os estados de carga, baleiro, éxito e erro,
 o reintento, a cancelación ao desmontar, o formato dos feitos, o idioma dos
 nomes e o selector de duración máxima, incluídas as respostas obsoletas que
-chegan fóra de orde; entra en `npm --prefix web test`. Despois de `make check`, que xera a
+chegan fóra de orde. `web/tests/route-catalogue-pagination.test.ts` cobre
+«Cargar máis»: cursores, fin, páxina baleira, erro e reintento, activacións
+repetidas, foco e respostas obsoletas tras cambiar a duración. Ambas entran en
+`npm --prefix web test`. Despois de `make check`, que xera a
 web, `npm --prefix web run verify-static` comproba que `/`, `/es/`, `/rutas/`
 e `/es/rutas/` levan os metadatos do seu idioma, que as entradas só ligan ao
 catálogo e que as carcasas do catálogo non conteñen feitos nin ligazóns de
