@@ -10,7 +10,12 @@ da páxina.
 O identificador sae sempre da URL do navegador, nunca do documento servido.
 Por iso unha mesma carcasa de carga xenérica pode servir calquera ruta: o
 servidor estático entrégaa cando aínda non existe o artefacto da publicación
-vixente e o navegador pide a ruta á API ao abrir a páxina. Só se aceptan UUID
+vixente e o navegador pide a ruta á API ao abrir a páxina. A carcasa xérase
+prerenderizando un identificador marcador sen publicación e non garda o
+camiño renderizado na súa carga útil: se o gardase, o enrutador de Nuxt
+retomaría ese camiño marcador en lugar da URL pedida. A carcasa aínda pide a
+súa propia carga útil nese camiño marcador; a garda respóndelle 404 e a páxina
+segue sen ela. Só se aceptan UUID
 en minúsculas, a mesma forma que admite a garda estática; calquera outro
 identificador, ou un parámetro con varios segmentos, produce a páxina xenérica
 de ruta non dispoñible sen ningunha petición.

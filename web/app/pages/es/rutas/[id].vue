@@ -17,6 +17,13 @@ const { data: initial } = await useAsyncData(
 )
 const shown = shallowRef<RoutePublication | undefined>(initial.value ?? undefined)
 
+// Without a static publication this render is the generic shell shared by
+// every route. Nuxt's client router would otherwise resume at the rendered
+// placeholder path instead of the requested URL.
+if (import.meta.server && !initial.value) {
+  useNuxtApp().payload.path = undefined
+}
+
 useHead(() => detailHead('es', shown.value))
 </script>
 
