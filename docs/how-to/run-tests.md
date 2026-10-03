@@ -75,6 +75,18 @@ traballo despois de expirar; a espera real consérvase nas probas do pool:
 make test-integration RUN=TestRouteExperienceEvaluation
 ```
 
+As probas `TestRouteExperienceDuration` publican rutas reais nas bandas de
+latitude 7 a 10 da listaxe pública para comprobar a duración máxima do
+provedor: o límite incluído en minutos editoriais, a intersección coa área,
+o filtro antes da paxinación con rutas curtas e longas alternadas, o cursor
+ligado a todos os filtros, a compatibilidade dos cursores anteriores e a
+elixibilidade actual entre páxinas tras retiradas, caducidades e
+substitucións:
+
+```sh
+make test-integration RUN=TestRouteExperienceDuration
+```
+
 Cando cambies código concorrente, executa os tests unitarios de Go co detector
 de carreiras. O gate de CI usa esa opción:
 
