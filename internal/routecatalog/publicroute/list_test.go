@@ -111,12 +111,7 @@ func TestListRejectsInvalidRequestsBeforeReading(t *testing.T) {
 		{"wraps the antimeridian", areaRequest(170, -10, -170, 10)},
 		{"maximum duration zero", publicroute.ListRequest{MaxDurationMinutes: ptr(0)}},
 		{"negative maximum duration", publicroute.ListRequest{MaxDurationMinutes: ptr(-1)}},
-	}
-	if math.MaxInt > math.MaxInt32 {
-		cases = append(cases, struct {
-			name    string
-			request publicroute.ListRequest
-		}{"maximum duration above int32", publicroute.ListRequest{MaxDurationMinutes: ptr(math.MaxInt32 + 1)}})
+		{"maximum duration above int32", publicroute.ListRequest{MaxDurationMinutes: ptr(math.MaxInt32 + 1)}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

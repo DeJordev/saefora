@@ -159,13 +159,7 @@ func putDuration(b []byte, minutes uint32) {
 }
 
 func sameCursor(a, b cursor) bool {
-	if a.after != b.after || a.limit != b.limit || !sameArea(a.area, b.area) {
-		return false
-	}
-	if a.maxDuration == nil || b.maxDuration == nil {
-		return a.maxDuration == nil && b.maxDuration == nil
-	}
-	return *a.maxDuration == *b.maxDuration
+	return a.after == b.after && a.limit == b.limit && sameArea(a.area, b.area) && sameMaximum(a.maxDuration, b.maxDuration)
 }
 
 func intPtr(v int) *int { return &v }
