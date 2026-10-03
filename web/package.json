@@ -10,6 +10,7 @@
     "build:routes": "node scripts/build-routes.mjs",
     "lint": "eslint .",
     "test": "vitest run && node --test scripts/*.test.mjs",
+    "test:detail-static": "node tests/e2e/route-detail-static.mjs",
     "test:e2e": "node scripts/run-e2e.mjs",
     "typecheck": "nuxt typecheck",
     "verify-static": "node scripts/verify-static.mjs"

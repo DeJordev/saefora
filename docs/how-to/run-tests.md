@@ -194,6 +194,25 @@ porque comparten a caché de Nuxt:
 make test-integration RUN=TestRouteExperienceGeneratedDetail
 ```
 
+A proba de navegador das páxinas de ruta xeradas é independente da base de
+datos. Arrinca unha API de proba en loopback que tamén responde a comprobación
+interna, xera unha versión real con `build:routes`, cambia despois as
+publicacións e serve a versión co Caddy fixado, os dous fragmentos e un proxy
+de `/api/`. En Chromium percorre seis escenarios: a ligazón do catálogo galego
+á páxina estática, a URL directa castelá co texto galego marcado, a carcasa
+dunha ruta nova cuxo «Reintentar» por teclado recupera a ruta e move o foco ao
+título, outra cuxo reintento remata en ruta non dispoñible co foco na mensaxe,
+a ligazón do catálogo castelán a unha ruta nova e a URL dunha ruta retirada.
+Cada escenario pasa Axe e falla con calquera erro de consola ou resposta non
+satisfactoria que non estea prevista: as respostas 503 e 404 provocadas e a
+carga útil da propia carcasa no camiño marcador, que a garda responde con 404.
+Imprime os escenarios executados e falla se non se executaron todos. Non
+substitúe a revisión manual de teclado nin a aceptación WCAG completa:
+
+```sh
+npm --prefix web run test:detail-static
+```
+
 A proba real de MeteoSIX é manual e queda fóra do gate. Execútaa só cunha
 clave propia no ambiente; sen `METEOSIX_API_KEY` omítese antes da chamada á
 rede:
