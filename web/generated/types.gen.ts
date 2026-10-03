@@ -120,6 +120,333 @@ export type LineString = {
     ]>;
 };
 
+/**
+ * Forecast evaluation of every evaluation point of one published route revision, paired with that revision's public detail. The pair was verified as still current at a final publication check.
+ */
+export type RouteEvaluationResponse = {
+    route: RouteDetail;
+    /**
+     * Stable identifier of the evaluated publication. It changes when the route's published revision is replaced or the signing key rotates; it is not an authorization credential.
+     */
+    publicationToken: string;
+    /**
+     * UTC instant at which the forecast was consulted.
+     */
+    consultedAt: string;
+    /**
+     * Ceiling in hours of the route's intended duration, including durations above the evaluated maximum.
+     */
+    evaluationDurationHours: number;
+    evaluation: RouteEvaluationOutcome;
+};
+
+export type RouteEvaluationOutcome = ReadyEvaluation | NoForecastEvaluation | InsufficientHorizonEvaluation | UnsupportedDurationEvaluation | TemporaryFailureEvaluation;
+
+/**
+ * At least one candidate window, whatever its category; no favourable window is still ready.
+ */
+export type ReadyEvaluation = {
+    status: 'ready';
+    policyVersion: PolicyVersion;
+    forecast: ForecastRun;
+    points: RouteForecastPoints;
+    candidates: Array<CandidateWindow>;
+};
+
+/**
+ * No candidate window can be offered; reason tells whether a promoted run exists.
+ */
+export type NoForecastEvaluation = ({
+    reason: 'no_promoted_run';
+} & NoPromotedRunEvaluation) | ({
+    reason: 'no_horizon';
+} & NoHorizonEvaluation);
+
+/**
+ * No forecast run has been promoted, so there is no run or point evidence.
+ */
+export type NoPromotedRunEvaluation = {
+    status: 'no_forecast';
+    reason: 'no_promoted_run';
+};
+
+/**
+ * The promoted run has no instant at or after the first candidate start.
+ */
+export type NoHorizonEvaluation = {
+    status: 'no_forecast';
+    reason: 'no_horizon';
+    policyVersion: PolicyVersion;
+    forecast: ForecastRun;
+    points: RouteForecastPoints;
+    candidates: NoCandidateWindows;
+};
+
+/**
+ * The promoted run's horizon ends before the first candidate window would.
+ */
+export type InsufficientHorizonEvaluation = {
+    status: 'insufficient_horizon';
+    reason: 'horizon_shorter_than_duration';
+    policyVersion: PolicyVersion;
+    forecast: ForecastRun;
+    points: RouteForecastPoints;
+    candidates: NoCandidateWindows;
+};
+
+/**
+ * The route lasts longer than the evaluated maximum; no forecast was read.
+ */
+export type UnsupportedDurationEvaluation = {
+    status: 'unsupported_duration';
+    maximumDurationHours: 12;
+};
+
+/**
+ * The forecast could not be evaluated now; retrying later may succeed.
+ */
+export type TemporaryFailureEvaluation = {
+    status: 'temporary_failure';
+};
+
+/**
+ * Version of the hiking evaluation policy that produced the result.
+ */
+export type PolicyVersion = string;
+
+export type NoCandidateWindows = Array<CandidateWindow>;
+
+/**
+ * The promoted forecast run that was evaluated.
+ */
+export type ForecastRun = {
+    model: string;
+    grid: string;
+    /**
+     * UTC reference time of the model run.
+     */
+    referenceTime: string;
+    /**
+     * Run age at consultation, in seconds, as computed by the evaluator.
+     */
+    runAgeSeconds: number;
+    warnings: Array<RunWarning>;
+};
+
+export type RunWarning = {
+    code: 'stale_run';
+    ageSeconds: number;
+};
+
+/**
+ * Every evaluation point of the route, in editorial order.
+ */
+export type RouteForecastPoints = Array<RouteForecastPoint>;
+
+/**
+ * One route evaluation point with its registered forecast coordinate, distinct from the variable-specific effective coordinates.
+ */
+export type RouteForecastPoint = {
+    order: PointOrder;
+    latitude: Latitude;
+    longitude: Longitude;
+    /**
+     * Altitude used by the evaluation, when known.
+     */
+    altitudeMeters?: number;
+    forecastCoordinate: Coordinate;
+    /**
+     * Variable-specific coordinates the forecast actually used; absent variables have no entry.
+     */
+    effectivePoints: Array<EffectiveForecastPoint>;
+};
+
+/**
+ * 1-based editorial order of a route evaluation point.
+ */
+export type PointOrder = number;
+
+export type Latitude = number;
+
+export type Longitude = number;
+
+/**
+ * WGS 84 coordinate.
+ */
+export type Coordinate = {
+    latitude: Latitude;
+    longitude: Longitude;
+};
+
+export type EffectiveForecastPoint = {
+    variable: 'air_temperature' | 'hourly_precipitation' | 'wind_speed' | 'wind_direction' | 'snow_level';
+    coordinate: Coordinate;
+};
+
+/**
+ * One candidate window on whole UTC hours, evaluated at every route point. limitingCondition is the principal limiting evidence, present exactly for mixed and unfavorable windows.
+ */
+export type CandidateWindow = {
+    start: string;
+    end: string;
+    category: WindowCategory;
+    /**
+     * Precipitation, wind, temperature and daylight, in that order.
+     */
+    indicators: [
+        ConditionIndicator,
+        ConditionIndicator,
+        ConditionIndicator,
+        ConditionIndicator
+    ];
+    limitingCondition?: ConditionObservation;
+    snowAbsences: Array<SnowLevelAbsence>;
+    snowReadings: Array<SnowReading>;
+    /**
+     * Informational snow findings; they never change a category.
+     */
+    warnings: Array<WindowWarning>;
+};
+
+export type WindowCategory = 'favorable' | 'mixed' | 'unfavorable' | 'incomplete';
+
+/**
+ * Category derived only from known evidence.
+ */
+export type KnownCategory = 'favorable' | 'mixed' | 'unfavorable';
+
+/**
+ * Category and evidence of one condition. worstKnown is the worst category among known evidence and is absent when no required value was known; a missing value is never a zero or an unfavorable value.
+ */
+export type ConditionIndicator = {
+    indicator: 'precipitation' | 'wind' | 'temperature' | 'daylight';
+    category: WindowCategory;
+    worstKnown?: KnownCategory;
+    worstObservation?: ConditionObservation;
+    absences: Array<ConditionAbsence>;
+};
+
+export type ConditionObservation = ({
+    indicator: 'precipitation';
+} & PrecipitationObservation) | ({
+    indicator: 'wind';
+} & WindObservation) | ({
+    indicator: 'temperature';
+} & TemperatureObservation) | ({
+    indicator: 'daylight';
+} & DaylightObservation);
+
+export type PrecipitationObservation = {
+    indicator: 'precipitation';
+    category: KnownCategory;
+    pointOrder: PointOrder;
+    instant: string;
+    /**
+     * Hourly precipitation in millimetres.
+     */
+    value: number;
+};
+
+export type WindObservation = {
+    indicator: 'wind';
+    category: KnownCategory;
+    pointOrder: PointOrder;
+    instant: string;
+    /**
+     * Wind speed in km/h, as rounded by the evaluator.
+     */
+    value: number;
+    /**
+     * Wind direction in degrees, present only when the evaluator supplies it.
+     */
+    windDirectionDegrees?: number;
+};
+
+export type TemperatureObservation = {
+    indicator: 'temperature';
+    category: KnownCategory;
+    pointOrder: PointOrder;
+    instant: string;
+    /**
+     * Air temperature in degrees Celsius.
+     */
+    value: number;
+};
+
+export type DaylightObservation = {
+    indicator: 'daylight';
+    category: KnownCategory;
+    pointOrder: PointOrder;
+    instant: string;
+    sunrise: string;
+    sunset: string;
+};
+
+export type ConditionAbsence = ({
+    indicator: 'precipitation';
+} & PrecipitationAbsence) | ({
+    indicator: 'wind';
+} & WindAbsence) | ({
+    indicator: 'temperature';
+} & TemperatureAbsence) | ({
+    indicator: 'snow_level';
+} & SnowLevelAbsence) | ({
+    indicator: 'daylight';
+} & DaylightAbsence);
+
+export type PrecipitationAbsence = {
+    indicator: 'precipitation';
+    pointOrder: PointOrder;
+    instant: string;
+    cause: AbsenceCause;
+};
+
+export type WindAbsence = {
+    indicator: 'wind';
+    pointOrder: PointOrder;
+    instant: string;
+    cause: AbsenceCause;
+};
+
+export type TemperatureAbsence = {
+    indicator: 'temperature';
+    pointOrder: PointOrder;
+    instant: string;
+    cause: AbsenceCause;
+};
+
+export type SnowLevelAbsence = {
+    indicator: 'snow_level';
+    pointOrder: PointOrder;
+    instant: string;
+    cause: AbsenceCause;
+};
+
+export type DaylightAbsence = {
+    indicator: 'daylight';
+    pointOrder: PointOrder;
+    /**
+     * UTC solar date whose sunrise or sunset is unknown, not a local day.
+     */
+    solarDate: string;
+    cause: AbsenceCause;
+};
+
+export type AbsenceCause = 'missing' | 'source_absent' | 'target_error' | 'normalization_rejected' | 'unprocessed' | 'attempt_failed' | 'not_attempted';
+
+export type SnowReading = {
+    pointOrder: PointOrder;
+    instant: string;
+    levelMeters: number;
+};
+
+export type WindowWarning = {
+    code: 'snow_level_near_point';
+    pointOrder: PointOrder;
+    instant: string;
+    lowestLevelMeters: number;
+};
+
 export type GetLivenessData = {
     body?: never;
     path?: never;

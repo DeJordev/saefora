@@ -12,10 +12,44 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// Defines values for AbsenceCause.
+const (
+	AttemptFailed         AbsenceCause = "attempt_failed"
+	Missing               AbsenceCause = "missing"
+	NormalizationRejected AbsenceCause = "normalization_rejected"
+	NotAttempted          AbsenceCause = "not_attempted"
+	SourceAbsent          AbsenceCause = "source_absent"
+	TargetError           AbsenceCause = "target_error"
+	Unprocessed           AbsenceCause = "unprocessed"
+)
+
+// Valid indicates whether the value is a known member of the AbsenceCause enum.
+func (e AbsenceCause) Valid() bool {
+	switch e {
+	case AttemptFailed:
+		return true
+	case Missing:
+		return true
+	case NormalizationRejected:
+		return true
+	case NotAttempted:
+		return true
+	case SourceAbsent:
+		return true
+	case TargetError:
+		return true
+	case Unprocessed:
+		return true
+	default:
+		return false
+	}
+}
 
 // Defines values for ApiErrorCode.
 const (
@@ -35,6 +69,87 @@ func (e ApiErrorCode) Valid() bool {
 	}
 }
 
+// Defines values for ConditionIndicatorIndicator.
+const (
+	ConditionIndicatorIndicatorDaylight      ConditionIndicatorIndicator = "daylight"
+	ConditionIndicatorIndicatorPrecipitation ConditionIndicatorIndicator = "precipitation"
+	ConditionIndicatorIndicatorTemperature   ConditionIndicatorIndicator = "temperature"
+	ConditionIndicatorIndicatorWind          ConditionIndicatorIndicator = "wind"
+)
+
+// Valid indicates whether the value is a known member of the ConditionIndicatorIndicator enum.
+func (e ConditionIndicatorIndicator) Valid() bool {
+	switch e {
+	case ConditionIndicatorIndicatorDaylight:
+		return true
+	case ConditionIndicatorIndicatorPrecipitation:
+		return true
+	case ConditionIndicatorIndicatorTemperature:
+		return true
+	case ConditionIndicatorIndicatorWind:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DaylightAbsenceIndicator.
+const (
+	DaylightAbsenceIndicatorDaylight DaylightAbsenceIndicator = "daylight"
+)
+
+// Valid indicates whether the value is a known member of the DaylightAbsenceIndicator enum.
+func (e DaylightAbsenceIndicator) Valid() bool {
+	switch e {
+	case DaylightAbsenceIndicatorDaylight:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DaylightObservationIndicator.
+const (
+	DaylightObservationIndicatorDaylight DaylightObservationIndicator = "daylight"
+)
+
+// Valid indicates whether the value is a known member of the DaylightObservationIndicator enum.
+func (e DaylightObservationIndicator) Valid() bool {
+	switch e {
+	case DaylightObservationIndicatorDaylight:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EffectiveForecastPointVariable.
+const (
+	EffectiveForecastPointVariableAirTemperature      EffectiveForecastPointVariable = "air_temperature"
+	EffectiveForecastPointVariableHourlyPrecipitation EffectiveForecastPointVariable = "hourly_precipitation"
+	EffectiveForecastPointVariableSnowLevel           EffectiveForecastPointVariable = "snow_level"
+	EffectiveForecastPointVariableWindDirection       EffectiveForecastPointVariable = "wind_direction"
+	EffectiveForecastPointVariableWindSpeed           EffectiveForecastPointVariable = "wind_speed"
+)
+
+// Valid indicates whether the value is a known member of the EffectiveForecastPointVariable enum.
+func (e EffectiveForecastPointVariable) Valid() bool {
+	switch e {
+	case EffectiveForecastPointVariableAirTemperature:
+		return true
+	case EffectiveForecastPointVariableHourlyPrecipitation:
+		return true
+	case EffectiveForecastPointVariableSnowLevel:
+		return true
+	case EffectiveForecastPointVariableWindDirection:
+		return true
+	case EffectiveForecastPointVariableWindSpeed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ErrorHealthStatus.
 const (
 	Error ErrorHealthStatus = "error"
@@ -44,6 +159,57 @@ const (
 func (e ErrorHealthStatus) Valid() bool {
 	switch e {
 	case Error:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InsufficientHorizonEvaluationReason.
+const (
+	HorizonShorterThanDuration InsufficientHorizonEvaluationReason = "horizon_shorter_than_duration"
+)
+
+// Valid indicates whether the value is a known member of the InsufficientHorizonEvaluationReason enum.
+func (e InsufficientHorizonEvaluationReason) Valid() bool {
+	switch e {
+	case HorizonShorterThanDuration:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InsufficientHorizonEvaluationStatus.
+const (
+	InsufficientHorizon InsufficientHorizonEvaluationStatus = "insufficient_horizon"
+)
+
+// Valid indicates whether the value is a known member of the InsufficientHorizonEvaluationStatus enum.
+func (e InsufficientHorizonEvaluationStatus) Valid() bool {
+	switch e {
+	case InsufficientHorizon:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for KnownCategory.
+const (
+	KnownCategoryFavorable   KnownCategory = "favorable"
+	KnownCategoryMixed       KnownCategory = "mixed"
+	KnownCategoryUnfavorable KnownCategory = "unfavorable"
+)
+
+// Valid indicates whether the value is a known member of the KnownCategory enum.
+func (e KnownCategory) Valid() bool {
+	switch e {
+	case KnownCategoryFavorable:
+		return true
+	case KnownCategoryMixed:
+		return true
+	case KnownCategoryUnfavorable:
 		return true
 	default:
 		return false
@@ -74,6 +240,111 @@ const (
 func (e LiveHealthStatus) Valid() bool {
 	switch e {
 	case Live:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NoHorizonEvaluationReason.
+const (
+	NoHorizon NoHorizonEvaluationReason = "no_horizon"
+)
+
+// Valid indicates whether the value is a known member of the NoHorizonEvaluationReason enum.
+func (e NoHorizonEvaluationReason) Valid() bool {
+	switch e {
+	case NoHorizon:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NoHorizonEvaluationStatus.
+const (
+	NoHorizonEvaluationStatusNoForecast NoHorizonEvaluationStatus = "no_forecast"
+)
+
+// Valid indicates whether the value is a known member of the NoHorizonEvaluationStatus enum.
+func (e NoHorizonEvaluationStatus) Valid() bool {
+	switch e {
+	case NoHorizonEvaluationStatusNoForecast:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NoPromotedRunEvaluationReason.
+const (
+	NoPromotedRun NoPromotedRunEvaluationReason = "no_promoted_run"
+)
+
+// Valid indicates whether the value is a known member of the NoPromotedRunEvaluationReason enum.
+func (e NoPromotedRunEvaluationReason) Valid() bool {
+	switch e {
+	case NoPromotedRun:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NoPromotedRunEvaluationStatus.
+const (
+	NoPromotedRunEvaluationStatusNoForecast NoPromotedRunEvaluationStatus = "no_forecast"
+)
+
+// Valid indicates whether the value is a known member of the NoPromotedRunEvaluationStatus enum.
+func (e NoPromotedRunEvaluationStatus) Valid() bool {
+	switch e {
+	case NoPromotedRunEvaluationStatusNoForecast:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PrecipitationAbsenceIndicator.
+const (
+	PrecipitationAbsenceIndicatorPrecipitation PrecipitationAbsenceIndicator = "precipitation"
+)
+
+// Valid indicates whether the value is a known member of the PrecipitationAbsenceIndicator enum.
+func (e PrecipitationAbsenceIndicator) Valid() bool {
+	switch e {
+	case PrecipitationAbsenceIndicatorPrecipitation:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PrecipitationObservationIndicator.
+const (
+	PrecipitationObservationIndicatorPrecipitation PrecipitationObservationIndicator = "precipitation"
+)
+
+// Valid indicates whether the value is a known member of the PrecipitationObservationIndicator enum.
+func (e PrecipitationObservationIndicator) Valid() bool {
+	switch e {
+	case PrecipitationObservationIndicatorPrecipitation:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReadyEvaluationStatus.
+const (
+	ReadyEvaluationStatusReady ReadyEvaluationStatus = "ready"
+)
+
+// Valid indicates whether the value is a known member of the ReadyEvaluationStatus enum.
+func (e ReadyEvaluationStatus) Valid() bool {
+	switch e {
+	case ReadyEvaluationStatusReady:
 		return true
 	default:
 		return false
@@ -113,6 +384,81 @@ func (e RouteRightsRightsBasis) Valid() bool {
 	}
 }
 
+// Defines values for RunWarningCode.
+const (
+	StaleRun RunWarningCode = "stale_run"
+)
+
+// Valid indicates whether the value is a known member of the RunWarningCode enum.
+func (e RunWarningCode) Valid() bool {
+	switch e {
+	case StaleRun:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SnowLevelAbsenceIndicator.
+const (
+	SnowLevelAbsenceIndicatorSnowLevel SnowLevelAbsenceIndicator = "snow_level"
+)
+
+// Valid indicates whether the value is a known member of the SnowLevelAbsenceIndicator enum.
+func (e SnowLevelAbsenceIndicator) Valid() bool {
+	switch e {
+	case SnowLevelAbsenceIndicatorSnowLevel:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TemperatureAbsenceIndicator.
+const (
+	TemperatureAbsenceIndicatorTemperature TemperatureAbsenceIndicator = "temperature"
+)
+
+// Valid indicates whether the value is a known member of the TemperatureAbsenceIndicator enum.
+func (e TemperatureAbsenceIndicator) Valid() bool {
+	switch e {
+	case TemperatureAbsenceIndicatorTemperature:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TemperatureObservationIndicator.
+const (
+	TemperatureObservationIndicatorTemperature TemperatureObservationIndicator = "temperature"
+)
+
+// Valid indicates whether the value is a known member of the TemperatureObservationIndicator enum.
+func (e TemperatureObservationIndicator) Valid() bool {
+	switch e {
+	case TemperatureObservationIndicatorTemperature:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TemporaryFailureEvaluationStatus.
+const (
+	TemporaryFailure TemporaryFailureEvaluationStatus = "temporary_failure"
+)
+
+// Valid indicates whether the value is a known member of the TemporaryFailureEvaluationStatus enum.
+func (e TemporaryFailureEvaluationStatus) Valid() bool {
+	switch e {
+	case TemporaryFailure:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for UnavailableHealthStatus.
 const (
 	Unavailable UnavailableHealthStatus = "unavailable"
@@ -128,6 +474,108 @@ func (e UnavailableHealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for UnsupportedDurationEvaluationMaximumDurationHours.
+const (
+	N12 UnsupportedDurationEvaluationMaximumDurationHours = 12
+)
+
+// Valid indicates whether the value is a known member of the UnsupportedDurationEvaluationMaximumDurationHours enum.
+func (e UnsupportedDurationEvaluationMaximumDurationHours) Valid() bool {
+	switch e {
+	case N12:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UnsupportedDurationEvaluationStatus.
+const (
+	UnsupportedDuration UnsupportedDurationEvaluationStatus = "unsupported_duration"
+)
+
+// Valid indicates whether the value is a known member of the UnsupportedDurationEvaluationStatus enum.
+func (e UnsupportedDurationEvaluationStatus) Valid() bool {
+	switch e {
+	case UnsupportedDuration:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WindAbsenceIndicator.
+const (
+	WindAbsenceIndicatorWind WindAbsenceIndicator = "wind"
+)
+
+// Valid indicates whether the value is a known member of the WindAbsenceIndicator enum.
+func (e WindAbsenceIndicator) Valid() bool {
+	switch e {
+	case WindAbsenceIndicatorWind:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WindObservationIndicator.
+const (
+	WindObservationIndicatorWind WindObservationIndicator = "wind"
+)
+
+// Valid indicates whether the value is a known member of the WindObservationIndicator enum.
+func (e WindObservationIndicator) Valid() bool {
+	switch e {
+	case WindObservationIndicatorWind:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WindowCategory.
+const (
+	WindowCategoryFavorable   WindowCategory = "favorable"
+	WindowCategoryIncomplete  WindowCategory = "incomplete"
+	WindowCategoryMixed       WindowCategory = "mixed"
+	WindowCategoryUnfavorable WindowCategory = "unfavorable"
+)
+
+// Valid indicates whether the value is a known member of the WindowCategory enum.
+func (e WindowCategory) Valid() bool {
+	switch e {
+	case WindowCategoryFavorable:
+		return true
+	case WindowCategoryIncomplete:
+		return true
+	case WindowCategoryMixed:
+		return true
+	case WindowCategoryUnfavorable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WindowWarningCode.
+const (
+	SnowLevelNearPoint WindowWarningCode = "snow_level_near_point"
+)
+
+// Valid indicates whether the value is a known member of the WindowWarningCode enum.
+func (e WindowWarningCode) Valid() bool {
+	switch e {
+	case SnowLevelNearPoint:
+		return true
+	default:
+		return false
+	}
+}
+
+// AbsenceCause defines model for AbsenceCause.
+type AbsenceCause string
+
 // ApiError defines model for ApiError.
 type ApiError struct {
 	Code ApiErrorCode `json:"code"`
@@ -135,6 +583,93 @@ type ApiError struct {
 
 // ApiErrorCode defines model for ApiError.Code.
 type ApiErrorCode string
+
+// CandidateWindow One candidate window on whole UTC hours, evaluated at every route point. limitingCondition is the principal limiting evidence, present exactly for mixed and unfavorable windows.
+type CandidateWindow struct {
+	Category WindowCategory `json:"category"`
+	End      time.Time      `json:"end"`
+
+	// Indicators Precipitation, wind, temperature and daylight, in that order.
+	Indicators        []ConditionIndicator  `json:"indicators"`
+	LimitingCondition *ConditionObservation `json:"limitingCondition,omitempty"`
+	SnowAbsences      []SnowLevelAbsence    `json:"snowAbsences"`
+	SnowReadings      []SnowReading         `json:"snowReadings"`
+	Start             time.Time             `json:"start"`
+
+	// Warnings Informational snow findings; they never change a category.
+	Warnings []WindowWarning `json:"warnings"`
+}
+
+// ConditionAbsence defines model for ConditionAbsence.
+type ConditionAbsence struct {
+	union json.RawMessage
+}
+
+// ConditionIndicator Category and evidence of one condition. worstKnown is the worst category among known evidence and is absent when no required value was known; a missing value is never a zero or an unfavorable value.
+type ConditionIndicator struct {
+	Absences  []ConditionAbsence          `json:"absences"`
+	Category  WindowCategory              `json:"category"`
+	Indicator ConditionIndicatorIndicator `json:"indicator"`
+
+	// WorstKnown Category derived only from known evidence.
+	WorstKnown       *KnownCategory        `json:"worstKnown,omitempty"`
+	WorstObservation *ConditionObservation `json:"worstObservation,omitempty"`
+}
+
+// ConditionIndicatorIndicator defines model for ConditionIndicator.Indicator.
+type ConditionIndicatorIndicator string
+
+// ConditionObservation defines model for ConditionObservation.
+type ConditionObservation struct {
+	union json.RawMessage
+}
+
+// Coordinate WGS 84 coordinate.
+type Coordinate struct {
+	Latitude  Latitude  `json:"latitude"`
+	Longitude Longitude `json:"longitude"`
+}
+
+// DaylightAbsence defines model for DaylightAbsence.
+type DaylightAbsence struct {
+	Cause     AbsenceCause             `json:"cause"`
+	Indicator DaylightAbsenceIndicator `json:"indicator"`
+
+	// PointOrder 1-based editorial order of a route evaluation point.
+	PointOrder PointOrder `json:"pointOrder"`
+
+	// SolarDate UTC solar date whose sunrise or sunset is unknown, not a local day.
+	SolarDate openapi_types.Date `json:"solarDate"`
+}
+
+// DaylightAbsenceIndicator defines model for DaylightAbsence.Indicator.
+type DaylightAbsenceIndicator string
+
+// DaylightObservation defines model for DaylightObservation.
+type DaylightObservation struct {
+	// Category Category derived only from known evidence.
+	Category  KnownCategory                `json:"category"`
+	Indicator DaylightObservationIndicator `json:"indicator"`
+	Instant   time.Time                    `json:"instant"`
+
+	// PointOrder 1-based editorial order of a route evaluation point.
+	PointOrder PointOrder `json:"pointOrder"`
+	Sunrise    time.Time  `json:"sunrise"`
+	Sunset     time.Time  `json:"sunset"`
+}
+
+// DaylightObservationIndicator defines model for DaylightObservation.Indicator.
+type DaylightObservationIndicator string
+
+// EffectiveForecastPoint defines model for EffectiveForecastPoint.
+type EffectiveForecastPoint struct {
+	// Coordinate WGS 84 coordinate.
+	Coordinate Coordinate                     `json:"coordinate"`
+	Variable   EffectiveForecastPointVariable `json:"variable"`
+}
+
+// EffectiveForecastPointVariable defines model for EffectiveForecastPoint.Variable.
+type EffectiveForecastPointVariable string
 
 // ErrorHealth defines model for ErrorHealth.
 type ErrorHealth struct {
@@ -154,6 +689,47 @@ type EvaluationPoint struct {
 	// Order 1-based editorial order.
 	Order int `json:"order"`
 }
+
+// ForecastRun The promoted forecast run that was evaluated.
+type ForecastRun struct {
+	Grid  string `json:"grid"`
+	Model string `json:"model"`
+
+	// ReferenceTime UTC reference time of the model run.
+	ReferenceTime time.Time `json:"referenceTime"`
+
+	// RunAgeSeconds Run age at consultation, in seconds, as computed by the evaluator.
+	RunAgeSeconds float64      `json:"runAgeSeconds"`
+	Warnings      []RunWarning `json:"warnings"`
+}
+
+// InsufficientHorizonEvaluation The promoted run's horizon ends before the first candidate window would.
+type InsufficientHorizonEvaluation struct {
+	Candidates NoCandidateWindows `json:"candidates"`
+
+	// Forecast The promoted forecast run that was evaluated.
+	Forecast ForecastRun `json:"forecast"`
+
+	// Points Every evaluation point of the route, in editorial order.
+	Points RouteForecastPoints `json:"points"`
+
+	// PolicyVersion Version of the hiking evaluation policy that produced the result.
+	PolicyVersion PolicyVersion                       `json:"policyVersion"`
+	Reason        InsufficientHorizonEvaluationReason `json:"reason"`
+	Status        InsufficientHorizonEvaluationStatus `json:"status"`
+}
+
+// InsufficientHorizonEvaluationReason defines model for InsufficientHorizonEvaluation.Reason.
+type InsufficientHorizonEvaluationReason string
+
+// InsufficientHorizonEvaluationStatus defines model for InsufficientHorizonEvaluation.Status.
+type InsufficientHorizonEvaluationStatus string
+
+// KnownCategory Category derived only from known evidence.
+type KnownCategory string
+
+// Latitude defines model for Latitude.
+type Latitude = float64
 
 // LineString GeoJSON LineString geometry with WGS 84 [longitude, latitude] positions.
 type LineString struct {
@@ -177,6 +753,105 @@ type LocalizedText struct {
 	Es *string `json:"es,omitempty"`
 	Gl string  `json:"gl"`
 }
+
+// Longitude defines model for Longitude.
+type Longitude = float64
+
+// NoCandidateWindows defines model for NoCandidateWindows.
+type NoCandidateWindows = []CandidateWindow
+
+// NoForecastEvaluation No candidate window can be offered; reason tells whether a promoted run exists.
+type NoForecastEvaluation struct {
+	union json.RawMessage
+}
+
+// NoHorizonEvaluation The promoted run has no instant at or after the first candidate start.
+type NoHorizonEvaluation struct {
+	Candidates NoCandidateWindows `json:"candidates"`
+
+	// Forecast The promoted forecast run that was evaluated.
+	Forecast ForecastRun `json:"forecast"`
+
+	// Points Every evaluation point of the route, in editorial order.
+	Points RouteForecastPoints `json:"points"`
+
+	// PolicyVersion Version of the hiking evaluation policy that produced the result.
+	PolicyVersion PolicyVersion             `json:"policyVersion"`
+	Reason        NoHorizonEvaluationReason `json:"reason"`
+	Status        NoHorizonEvaluationStatus `json:"status"`
+}
+
+// NoHorizonEvaluationReason defines model for NoHorizonEvaluation.Reason.
+type NoHorizonEvaluationReason string
+
+// NoHorizonEvaluationStatus defines model for NoHorizonEvaluation.Status.
+type NoHorizonEvaluationStatus string
+
+// NoPromotedRunEvaluation No forecast run has been promoted, so there is no run or point evidence.
+type NoPromotedRunEvaluation struct {
+	Reason NoPromotedRunEvaluationReason `json:"reason"`
+	Status NoPromotedRunEvaluationStatus `json:"status"`
+}
+
+// NoPromotedRunEvaluationReason defines model for NoPromotedRunEvaluation.Reason.
+type NoPromotedRunEvaluationReason string
+
+// NoPromotedRunEvaluationStatus defines model for NoPromotedRunEvaluation.Status.
+type NoPromotedRunEvaluationStatus string
+
+// PointOrder 1-based editorial order of a route evaluation point.
+type PointOrder = int
+
+// PolicyVersion Version of the hiking evaluation policy that produced the result.
+type PolicyVersion = string
+
+// PrecipitationAbsence defines model for PrecipitationAbsence.
+type PrecipitationAbsence struct {
+	Cause     AbsenceCause                  `json:"cause"`
+	Indicator PrecipitationAbsenceIndicator `json:"indicator"`
+	Instant   time.Time                     `json:"instant"`
+
+	// PointOrder 1-based editorial order of a route evaluation point.
+	PointOrder PointOrder `json:"pointOrder"`
+}
+
+// PrecipitationAbsenceIndicator defines model for PrecipitationAbsence.Indicator.
+type PrecipitationAbsenceIndicator string
+
+// PrecipitationObservation defines model for PrecipitationObservation.
+type PrecipitationObservation struct {
+	// Category Category derived only from known evidence.
+	Category  KnownCategory                     `json:"category"`
+	Indicator PrecipitationObservationIndicator `json:"indicator"`
+	Instant   time.Time                         `json:"instant"`
+
+	// PointOrder 1-based editorial order of a route evaluation point.
+	PointOrder PointOrder `json:"pointOrder"`
+
+	// Value Hourly precipitation in millimetres.
+	Value float64 `json:"value"`
+}
+
+// PrecipitationObservationIndicator defines model for PrecipitationObservation.Indicator.
+type PrecipitationObservationIndicator string
+
+// ReadyEvaluation At least one candidate window, whatever its category; no favourable window is still ready.
+type ReadyEvaluation struct {
+	Candidates []CandidateWindow `json:"candidates"`
+
+	// Forecast The promoted forecast run that was evaluated.
+	Forecast ForecastRun `json:"forecast"`
+
+	// Points Every evaluation point of the route, in editorial order.
+	Points RouteForecastPoints `json:"points"`
+
+	// PolicyVersion Version of the hiking evaluation policy that produced the result.
+	PolicyVersion PolicyVersion         `json:"policyVersion"`
+	Status        ReadyEvaluationStatus `json:"status"`
+}
+
+// ReadyEvaluationStatus defines model for ReadyEvaluation.Status.
+type ReadyEvaluationStatus string
 
 // ReadyHealth defines model for ReadyHealth.
 type ReadyHealth struct {
@@ -210,6 +885,45 @@ type RouteDetail struct {
 	// Track GeoJSON LineString geometry with WGS 84 [longitude, latitude] positions.
 	Track LineString `json:"track"`
 }
+
+// RouteEvaluationOutcome defines model for RouteEvaluationOutcome.
+type RouteEvaluationOutcome struct {
+	union json.RawMessage
+}
+
+// RouteEvaluationResponse Forecast evaluation of every evaluation point of one published route revision, paired with that revision's public detail. The pair was verified as still current at a final publication check.
+type RouteEvaluationResponse struct {
+	// ConsultedAt UTC instant at which the forecast was consulted.
+	ConsultedAt time.Time              `json:"consultedAt"`
+	Evaluation  RouteEvaluationOutcome `json:"evaluation"`
+
+	// EvaluationDurationHours Ceiling in hours of the route's intended duration, including durations above the evaluated maximum.
+	EvaluationDurationHours int `json:"evaluationDurationHours"`
+
+	// PublicationToken Stable identifier of the evaluated publication. It changes when the route's published revision is replaced or the signing key rotates; it is not an authorization credential.
+	PublicationToken string      `json:"publicationToken"`
+	Route            RouteDetail `json:"route"`
+}
+
+// RouteForecastPoint One route evaluation point with its registered forecast coordinate, distinct from the variable-specific effective coordinates.
+type RouteForecastPoint struct {
+	// AltitudeMeters Altitude used by the evaluation, when known.
+	AltitudeMeters *float64 `json:"altitudeMeters,omitempty"`
+
+	// EffectivePoints Variable-specific coordinates the forecast actually used; absent variables have no entry.
+	EffectivePoints []EffectiveForecastPoint `json:"effectivePoints"`
+
+	// ForecastCoordinate WGS 84 coordinate.
+	ForecastCoordinate Coordinate `json:"forecastCoordinate"`
+	Latitude           Latitude   `json:"latitude"`
+	Longitude          Longitude  `json:"longitude"`
+
+	// Order 1-based editorial order of a route evaluation point.
+	Order PointOrder `json:"order"`
+}
+
+// RouteForecastPoints Every evaluation point of the route, in editorial order.
+type RouteForecastPoints = []RouteForecastPoint
 
 // RouteList defines model for RouteList.
 type RouteList struct {
@@ -250,6 +964,75 @@ type RouteSummary struct {
 	ShortDescription LocalizedText `json:"shortDescription"`
 }
 
+// RunWarning defines model for RunWarning.
+type RunWarning struct {
+	AgeSeconds float64        `json:"ageSeconds"`
+	Code       RunWarningCode `json:"code"`
+}
+
+// RunWarningCode defines model for RunWarning.Code.
+type RunWarningCode string
+
+// SnowLevelAbsence defines model for SnowLevelAbsence.
+type SnowLevelAbsence struct {
+	Cause     AbsenceCause              `json:"cause"`
+	Indicator SnowLevelAbsenceIndicator `json:"indicator"`
+	Instant   time.Time                 `json:"instant"`
+
+	// PointOrder 1-based editorial order of a route evaluation point.
+	PointOrder PointOrder `json:"pointOrder"`
+}
+
+// SnowLevelAbsenceIndicator defines model for SnowLevelAbsence.Indicator.
+type SnowLevelAbsenceIndicator string
+
+// SnowReading defines model for SnowReading.
+type SnowReading struct {
+	Instant     time.Time `json:"instant"`
+	LevelMeters float64   `json:"levelMeters"`
+
+	// PointOrder 1-based editorial order of a route evaluation point.
+	PointOrder PointOrder `json:"pointOrder"`
+}
+
+// TemperatureAbsence defines model for TemperatureAbsence.
+type TemperatureAbsence struct {
+	Cause     AbsenceCause                `json:"cause"`
+	Indicator TemperatureAbsenceIndicator `json:"indicator"`
+	Instant   time.Time                   `json:"instant"`
+
+	// PointOrder 1-based editorial order of a route evaluation point.
+	PointOrder PointOrder `json:"pointOrder"`
+}
+
+// TemperatureAbsenceIndicator defines model for TemperatureAbsence.Indicator.
+type TemperatureAbsenceIndicator string
+
+// TemperatureObservation defines model for TemperatureObservation.
+type TemperatureObservation struct {
+	// Category Category derived only from known evidence.
+	Category  KnownCategory                   `json:"category"`
+	Indicator TemperatureObservationIndicator `json:"indicator"`
+	Instant   time.Time                       `json:"instant"`
+
+	// PointOrder 1-based editorial order of a route evaluation point.
+	PointOrder PointOrder `json:"pointOrder"`
+
+	// Value Air temperature in degrees Celsius.
+	Value float64 `json:"value"`
+}
+
+// TemperatureObservationIndicator defines model for TemperatureObservation.Indicator.
+type TemperatureObservationIndicator string
+
+// TemporaryFailureEvaluation The forecast could not be evaluated now; retrying later may succeed.
+type TemporaryFailureEvaluation struct {
+	Status TemporaryFailureEvaluationStatus `json:"status"`
+}
+
+// TemporaryFailureEvaluationStatus defines model for TemporaryFailureEvaluation.Status.
+type TemporaryFailureEvaluationStatus string
+
 // UnavailableHealth defines model for UnavailableHealth.
 type UnavailableHealth struct {
 	Status UnavailableHealthStatus `json:"status"`
@@ -257,6 +1040,67 @@ type UnavailableHealth struct {
 
 // UnavailableHealthStatus defines model for UnavailableHealth.Status.
 type UnavailableHealthStatus string
+
+// UnsupportedDurationEvaluation The route lasts longer than the evaluated maximum; no forecast was read.
+type UnsupportedDurationEvaluation struct {
+	MaximumDurationHours UnsupportedDurationEvaluationMaximumDurationHours `json:"maximumDurationHours"`
+	Status               UnsupportedDurationEvaluationStatus               `json:"status"`
+}
+
+// UnsupportedDurationEvaluationMaximumDurationHours defines model for UnsupportedDurationEvaluation.MaximumDurationHours.
+type UnsupportedDurationEvaluationMaximumDurationHours int
+
+// UnsupportedDurationEvaluationStatus defines model for UnsupportedDurationEvaluation.Status.
+type UnsupportedDurationEvaluationStatus string
+
+// WindAbsence defines model for WindAbsence.
+type WindAbsence struct {
+	Cause     AbsenceCause         `json:"cause"`
+	Indicator WindAbsenceIndicator `json:"indicator"`
+	Instant   time.Time            `json:"instant"`
+
+	// PointOrder 1-based editorial order of a route evaluation point.
+	PointOrder PointOrder `json:"pointOrder"`
+}
+
+// WindAbsenceIndicator defines model for WindAbsence.Indicator.
+type WindAbsenceIndicator string
+
+// WindObservation defines model for WindObservation.
+type WindObservation struct {
+	// Category Category derived only from known evidence.
+	Category  KnownCategory            `json:"category"`
+	Indicator WindObservationIndicator `json:"indicator"`
+	Instant   time.Time                `json:"instant"`
+
+	// PointOrder 1-based editorial order of a route evaluation point.
+	PointOrder PointOrder `json:"pointOrder"`
+
+	// Value Wind speed in km/h, as rounded by the evaluator.
+	Value float64 `json:"value"`
+
+	// WindDirectionDegrees Wind direction in degrees, present only when the evaluator supplies it.
+	WindDirectionDegrees *float64 `json:"windDirectionDegrees,omitempty"`
+}
+
+// WindObservationIndicator defines model for WindObservation.Indicator.
+type WindObservationIndicator string
+
+// WindowCategory defines model for WindowCategory.
+type WindowCategory string
+
+// WindowWarning defines model for WindowWarning.
+type WindowWarning struct {
+	Code              WindowWarningCode `json:"code"`
+	Instant           time.Time         `json:"instant"`
+	LowestLevelMeters float64           `json:"lowestLevelMeters"`
+
+	// PointOrder 1-based editorial order of a route evaluation point.
+	PointOrder PointOrder `json:"pointOrder"`
+}
+
+// WindowWarningCode defines model for WindowWarning.Code.
+type WindowWarningCode string
 
 // InternalError defines model for InternalError.
 type InternalError = ErrorHealth
@@ -277,6 +1121,698 @@ type ListRoutesParams struct {
 
 	// Cursor Opaque continuation from a previous page's nextCursor. The request must repeat that page's limit and bbox.
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// AsPrecipitationAbsence returns the union data inside the ConditionAbsence as a PrecipitationAbsence
+func (t ConditionAbsence) AsPrecipitationAbsence() (PrecipitationAbsence, error) {
+	var body PrecipitationAbsence
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPrecipitationAbsence overwrites any union data inside the ConditionAbsence as the provided PrecipitationAbsence
+func (t *ConditionAbsence) FromPrecipitationAbsence(v PrecipitationAbsence) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"indicator":"precipitation"}`))
+	t.union = b
+	return err
+}
+
+// MergePrecipitationAbsence performs a merge with any union data inside the ConditionAbsence, using the provided PrecipitationAbsence
+func (t *ConditionAbsence) MergePrecipitationAbsence(v PrecipitationAbsence) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"indicator":"precipitation"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsWindAbsence returns the union data inside the ConditionAbsence as a WindAbsence
+func (t ConditionAbsence) AsWindAbsence() (WindAbsence, error) {
+	var body WindAbsence
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWindAbsence overwrites any union data inside the ConditionAbsence as the provided WindAbsence
+func (t *ConditionAbsence) FromWindAbsence(v WindAbsence) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"indicator":"wind"}`))
+	t.union = b
+	return err
+}
+
+// MergeWindAbsence performs a merge with any union data inside the ConditionAbsence, using the provided WindAbsence
+func (t *ConditionAbsence) MergeWindAbsence(v WindAbsence) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"indicator":"wind"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsTemperatureAbsence returns the union data inside the ConditionAbsence as a TemperatureAbsence
+func (t ConditionAbsence) AsTemperatureAbsence() (TemperatureAbsence, error) {
+	var body TemperatureAbsence
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromTemperatureAbsence overwrites any union data inside the ConditionAbsence as the provided TemperatureAbsence
+func (t *ConditionAbsence) FromTemperatureAbsence(v TemperatureAbsence) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"indicator":"temperature"}`))
+	t.union = b
+	return err
+}
+
+// MergeTemperatureAbsence performs a merge with any union data inside the ConditionAbsence, using the provided TemperatureAbsence
+func (t *ConditionAbsence) MergeTemperatureAbsence(v TemperatureAbsence) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"indicator":"temperature"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsSnowLevelAbsence returns the union data inside the ConditionAbsence as a SnowLevelAbsence
+func (t ConditionAbsence) AsSnowLevelAbsence() (SnowLevelAbsence, error) {
+	var body SnowLevelAbsence
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromSnowLevelAbsence overwrites any union data inside the ConditionAbsence as the provided SnowLevelAbsence
+func (t *ConditionAbsence) FromSnowLevelAbsence(v SnowLevelAbsence) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"indicator":"snow_level"}`))
+	t.union = b
+	return err
+}
+
+// MergeSnowLevelAbsence performs a merge with any union data inside the ConditionAbsence, using the provided SnowLevelAbsence
+func (t *ConditionAbsence) MergeSnowLevelAbsence(v SnowLevelAbsence) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"indicator":"snow_level"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsDaylightAbsence returns the union data inside the ConditionAbsence as a DaylightAbsence
+func (t ConditionAbsence) AsDaylightAbsence() (DaylightAbsence, error) {
+	var body DaylightAbsence
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromDaylightAbsence overwrites any union data inside the ConditionAbsence as the provided DaylightAbsence
+func (t *ConditionAbsence) FromDaylightAbsence(v DaylightAbsence) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"indicator":"daylight"}`))
+	t.union = b
+	return err
+}
+
+// MergeDaylightAbsence performs a merge with any union data inside the ConditionAbsence, using the provided DaylightAbsence
+func (t *ConditionAbsence) MergeDaylightAbsence(v DaylightAbsence) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"indicator":"daylight"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t ConditionAbsence) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"indicator"`
+	}
+	err := json.Unmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t ConditionAbsence) ValueByDiscriminator() (interface{}, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "daylight":
+		return t.AsDaylightAbsence()
+	case "precipitation":
+		return t.AsPrecipitationAbsence()
+	case "snow_level":
+		return t.AsSnowLevelAbsence()
+	case "temperature":
+		return t.AsTemperatureAbsence()
+	case "wind":
+		return t.AsWindAbsence()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t ConditionAbsence) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ConditionAbsence) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsPrecipitationObservation returns the union data inside the ConditionObservation as a PrecipitationObservation
+func (t ConditionObservation) AsPrecipitationObservation() (PrecipitationObservation, error) {
+	var body PrecipitationObservation
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPrecipitationObservation overwrites any union data inside the ConditionObservation as the provided PrecipitationObservation
+func (t *ConditionObservation) FromPrecipitationObservation(v PrecipitationObservation) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"indicator":"precipitation"}`))
+	t.union = b
+	return err
+}
+
+// MergePrecipitationObservation performs a merge with any union data inside the ConditionObservation, using the provided PrecipitationObservation
+func (t *ConditionObservation) MergePrecipitationObservation(v PrecipitationObservation) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"indicator":"precipitation"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsWindObservation returns the union data inside the ConditionObservation as a WindObservation
+func (t ConditionObservation) AsWindObservation() (WindObservation, error) {
+	var body WindObservation
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWindObservation overwrites any union data inside the ConditionObservation as the provided WindObservation
+func (t *ConditionObservation) FromWindObservation(v WindObservation) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"indicator":"wind"}`))
+	t.union = b
+	return err
+}
+
+// MergeWindObservation performs a merge with any union data inside the ConditionObservation, using the provided WindObservation
+func (t *ConditionObservation) MergeWindObservation(v WindObservation) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"indicator":"wind"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsTemperatureObservation returns the union data inside the ConditionObservation as a TemperatureObservation
+func (t ConditionObservation) AsTemperatureObservation() (TemperatureObservation, error) {
+	var body TemperatureObservation
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromTemperatureObservation overwrites any union data inside the ConditionObservation as the provided TemperatureObservation
+func (t *ConditionObservation) FromTemperatureObservation(v TemperatureObservation) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"indicator":"temperature"}`))
+	t.union = b
+	return err
+}
+
+// MergeTemperatureObservation performs a merge with any union data inside the ConditionObservation, using the provided TemperatureObservation
+func (t *ConditionObservation) MergeTemperatureObservation(v TemperatureObservation) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"indicator":"temperature"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsDaylightObservation returns the union data inside the ConditionObservation as a DaylightObservation
+func (t ConditionObservation) AsDaylightObservation() (DaylightObservation, error) {
+	var body DaylightObservation
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromDaylightObservation overwrites any union data inside the ConditionObservation as the provided DaylightObservation
+func (t *ConditionObservation) FromDaylightObservation(v DaylightObservation) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"indicator":"daylight"}`))
+	t.union = b
+	return err
+}
+
+// MergeDaylightObservation performs a merge with any union data inside the ConditionObservation, using the provided DaylightObservation
+func (t *ConditionObservation) MergeDaylightObservation(v DaylightObservation) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"indicator":"daylight"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t ConditionObservation) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"indicator"`
+	}
+	err := json.Unmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t ConditionObservation) ValueByDiscriminator() (interface{}, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "daylight":
+		return t.AsDaylightObservation()
+	case "precipitation":
+		return t.AsPrecipitationObservation()
+	case "temperature":
+		return t.AsTemperatureObservation()
+	case "wind":
+		return t.AsWindObservation()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t ConditionObservation) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ConditionObservation) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsNoPromotedRunEvaluation returns the union data inside the NoForecastEvaluation as a NoPromotedRunEvaluation
+func (t NoForecastEvaluation) AsNoPromotedRunEvaluation() (NoPromotedRunEvaluation, error) {
+	var body NoPromotedRunEvaluation
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromNoPromotedRunEvaluation overwrites any union data inside the NoForecastEvaluation as the provided NoPromotedRunEvaluation
+func (t *NoForecastEvaluation) FromNoPromotedRunEvaluation(v NoPromotedRunEvaluation) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"reason":"no_promoted_run"}`))
+	t.union = b
+	return err
+}
+
+// MergeNoPromotedRunEvaluation performs a merge with any union data inside the NoForecastEvaluation, using the provided NoPromotedRunEvaluation
+func (t *NoForecastEvaluation) MergeNoPromotedRunEvaluation(v NoPromotedRunEvaluation) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"reason":"no_promoted_run"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsNoHorizonEvaluation returns the union data inside the NoForecastEvaluation as a NoHorizonEvaluation
+func (t NoForecastEvaluation) AsNoHorizonEvaluation() (NoHorizonEvaluation, error) {
+	var body NoHorizonEvaluation
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromNoHorizonEvaluation overwrites any union data inside the NoForecastEvaluation as the provided NoHorizonEvaluation
+func (t *NoForecastEvaluation) FromNoHorizonEvaluation(v NoHorizonEvaluation) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"reason":"no_horizon"}`))
+	t.union = b
+	return err
+}
+
+// MergeNoHorizonEvaluation performs a merge with any union data inside the NoForecastEvaluation, using the provided NoHorizonEvaluation
+func (t *NoForecastEvaluation) MergeNoHorizonEvaluation(v NoHorizonEvaluation) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"reason":"no_horizon"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t NoForecastEvaluation) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"reason"`
+	}
+	err := json.Unmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t NoForecastEvaluation) ValueByDiscriminator() (interface{}, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "no_horizon":
+		return t.AsNoHorizonEvaluation()
+	case "no_promoted_run":
+		return t.AsNoPromotedRunEvaluation()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t NoForecastEvaluation) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *NoForecastEvaluation) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsReadyEvaluation returns the union data inside the RouteEvaluationOutcome as a ReadyEvaluation
+func (t RouteEvaluationOutcome) AsReadyEvaluation() (ReadyEvaluation, error) {
+	var body ReadyEvaluation
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromReadyEvaluation overwrites any union data inside the RouteEvaluationOutcome as the provided ReadyEvaluation
+func (t *RouteEvaluationOutcome) FromReadyEvaluation(v ReadyEvaluation) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"status":"ready"}`))
+	t.union = b
+	return err
+}
+
+// MergeReadyEvaluation performs a merge with any union data inside the RouteEvaluationOutcome, using the provided ReadyEvaluation
+func (t *RouteEvaluationOutcome) MergeReadyEvaluation(v ReadyEvaluation) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"status":"ready"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsNoForecastEvaluation returns the union data inside the RouteEvaluationOutcome as a NoForecastEvaluation
+func (t RouteEvaluationOutcome) AsNoForecastEvaluation() (NoForecastEvaluation, error) {
+	var body NoForecastEvaluation
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromNoForecastEvaluation overwrites any union data inside the RouteEvaluationOutcome as the provided NoForecastEvaluation
+func (t *RouteEvaluationOutcome) FromNoForecastEvaluation(v NoForecastEvaluation) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"status":"no_forecast"}`))
+	t.union = b
+	return err
+}
+
+// MergeNoForecastEvaluation performs a merge with any union data inside the RouteEvaluationOutcome, using the provided NoForecastEvaluation
+func (t *RouteEvaluationOutcome) MergeNoForecastEvaluation(v NoForecastEvaluation) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"status":"no_forecast"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsInsufficientHorizonEvaluation returns the union data inside the RouteEvaluationOutcome as a InsufficientHorizonEvaluation
+func (t RouteEvaluationOutcome) AsInsufficientHorizonEvaluation() (InsufficientHorizonEvaluation, error) {
+	var body InsufficientHorizonEvaluation
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromInsufficientHorizonEvaluation overwrites any union data inside the RouteEvaluationOutcome as the provided InsufficientHorizonEvaluation
+func (t *RouteEvaluationOutcome) FromInsufficientHorizonEvaluation(v InsufficientHorizonEvaluation) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"status":"insufficient_horizon"}`))
+	t.union = b
+	return err
+}
+
+// MergeInsufficientHorizonEvaluation performs a merge with any union data inside the RouteEvaluationOutcome, using the provided InsufficientHorizonEvaluation
+func (t *RouteEvaluationOutcome) MergeInsufficientHorizonEvaluation(v InsufficientHorizonEvaluation) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"status":"insufficient_horizon"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsUnsupportedDurationEvaluation returns the union data inside the RouteEvaluationOutcome as a UnsupportedDurationEvaluation
+func (t RouteEvaluationOutcome) AsUnsupportedDurationEvaluation() (UnsupportedDurationEvaluation, error) {
+	var body UnsupportedDurationEvaluation
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromUnsupportedDurationEvaluation overwrites any union data inside the RouteEvaluationOutcome as the provided UnsupportedDurationEvaluation
+func (t *RouteEvaluationOutcome) FromUnsupportedDurationEvaluation(v UnsupportedDurationEvaluation) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"status":"unsupported_duration"}`))
+	t.union = b
+	return err
+}
+
+// MergeUnsupportedDurationEvaluation performs a merge with any union data inside the RouteEvaluationOutcome, using the provided UnsupportedDurationEvaluation
+func (t *RouteEvaluationOutcome) MergeUnsupportedDurationEvaluation(v UnsupportedDurationEvaluation) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"status":"unsupported_duration"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsTemporaryFailureEvaluation returns the union data inside the RouteEvaluationOutcome as a TemporaryFailureEvaluation
+func (t RouteEvaluationOutcome) AsTemporaryFailureEvaluation() (TemporaryFailureEvaluation, error) {
+	var body TemporaryFailureEvaluation
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromTemporaryFailureEvaluation overwrites any union data inside the RouteEvaluationOutcome as the provided TemporaryFailureEvaluation
+func (t *RouteEvaluationOutcome) FromTemporaryFailureEvaluation(v TemporaryFailureEvaluation) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"status":"temporary_failure"}`))
+	t.union = b
+	return err
+}
+
+// MergeTemporaryFailureEvaluation performs a merge with any union data inside the RouteEvaluationOutcome, using the provided TemporaryFailureEvaluation
+func (t *RouteEvaluationOutcome) MergeTemporaryFailureEvaluation(v TemporaryFailureEvaluation) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"status":"temporary_failure"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t RouteEvaluationOutcome) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"status"`
+	}
+	err := json.Unmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t RouteEvaluationOutcome) ValueByDiscriminator() (interface{}, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "insufficient_horizon":
+		return t.AsInsufficientHorizonEvaluation()
+	case "no_forecast":
+		return t.AsNoForecastEvaluation()
+	case "ready":
+		return t.AsReadyEvaluation()
+	case "temporary_failure":
+		return t.AsTemporaryFailureEvaluation()
+	case "unsupported_duration":
+		return t.AsUnsupportedDurationEvaluation()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t RouteEvaluationOutcome) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *RouteEvaluationOutcome) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
 }
 
 // ServerInterface represents all server handlers.

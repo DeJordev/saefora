@@ -9,4 +9,9 @@ generate:
   # into every binary built from these shared API types.
   # Contract validity is gated ahead of generation by ./api/generation/validate.
   embedded-spec: false
+output-options:
+  # Temporary: keeps the route evaluation schemas, which no operation
+  # references until getRouteEvaluation is registered. Remove it then and
+  # confirm no required model disappears.
+  skip-prune: true
 output: internal/generated/api.gen.go

@@ -402,3 +402,547 @@ components:
             items:
               type: number
               format: double
+    RouteEvaluationResponse:
+      description: >-
+        Forecast evaluation of every evaluation point of one published route
+        revision, paired with that revision's public detail. The pair was
+        verified as still current at a final publication check.
+      type: object
+      additionalProperties: false
+      required: [route, publicationToken, consultedAt, evaluationDurationHours, evaluation]
+      properties:
+        route:
+          $ref: "#/components/schemas/RouteDetail"
+        publicationToken:
+          description: >-
+            Stable identifier of the evaluated publication. It changes when the
+            route's published revision is replaced or the signing key rotates;
+            it is not an authorization credential.
+          type: string
+          pattern: "^[A-Za-z0-9_-]{43}$"
+        consultedAt:
+          description: UTC instant at which the forecast was consulted.
+          type: string
+          format: date-time
+        evaluationDurationHours:
+          description: Ceiling in hours of the route's intended duration, including durations above the evaluated maximum.
+          type: integer
+          minimum: 1
+        evaluation:
+          $ref: "#/components/schemas/RouteEvaluationOutcome"
+    RouteEvaluationOutcome:
+      oneOf:
+        - $ref: "#/components/schemas/ReadyEvaluation"
+        - $ref: "#/components/schemas/NoForecastEvaluation"
+        - $ref: "#/components/schemas/InsufficientHorizonEvaluation"
+        - $ref: "#/components/schemas/UnsupportedDurationEvaluation"
+        - $ref: "#/components/schemas/TemporaryFailureEvaluation"
+      discriminator:
+        propertyName: status
+        mapping:
+          ready: "#/components/schemas/ReadyEvaluation"
+          no_forecast: "#/components/schemas/NoForecastEvaluation"
+          insufficient_horizon: "#/components/schemas/InsufficientHorizonEvaluation"
+          unsupported_duration: "#/components/schemas/UnsupportedDurationEvaluation"
+          temporary_failure: "#/components/schemas/TemporaryFailureEvaluation"
+    ReadyEvaluation:
+      description: At least one candidate window, whatever its category; no favourable window is still ready.
+      type: object
+      additionalProperties: false
+      required: [status, policyVersion, forecast, points, candidates]
+      properties:
+        status:
+          type: string
+          enum: [ready]
+          # Keeps this generated Go constant distinct from ReadyHealth's
+          # "ready", whose existing name would otherwise gain a type prefix.
+          x-enum-varnames: [ReadyEvaluationStatusReady]
+        policyVersion:
+          $ref: "#/components/schemas/PolicyVersion"
+        forecast:
+          $ref: "#/components/schemas/ForecastRun"
+        points:
+          $ref: "#/components/schemas/RouteForecastPoints"
+        candidates:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/CandidateWindow"
+    NoForecastEvaluation:
+      description: No candidate window can be offered; reason tells whether a promoted run exists.
+      oneOf:
+        - $ref: "#/components/schemas/NoPromotedRunEvaluation"
+        - $ref: "#/components/schemas/NoHorizonEvaluation"
+      discriminator:
+        propertyName: reason
+        mapping:
+          no_promoted_run: "#/components/schemas/NoPromotedRunEvaluation"
+          no_horizon: "#/components/schemas/NoHorizonEvaluation"
+    NoPromotedRunEvaluation:
+      description: No forecast run has been promoted, so there is no run or point evidence.
+      type: object
+      additionalProperties: false
+      required: [status, reason]
+      properties:
+        status:
+          type: string
+          enum: [no_forecast]
+        reason:
+          type: string
+          enum: [no_promoted_run]
+    NoHorizonEvaluation:
+      description: The promoted run has no instant at or after the first candidate start.
+      type: object
+      additionalProperties: false
+      required: [status, reason, policyVersion, forecast, points, candidates]
+      properties:
+        status:
+          type: string
+          enum: [no_forecast]
+        reason:
+          type: string
+          enum: [no_horizon]
+        policyVersion:
+          $ref: "#/components/schemas/PolicyVersion"
+        forecast:
+          $ref: "#/components/schemas/ForecastRun"
+        points:
+          $ref: "#/components/schemas/RouteForecastPoints"
+        candidates:
+          $ref: "#/components/schemas/NoCandidateWindows"
+    InsufficientHorizonEvaluation:
+      description: The promoted run's horizon ends before the first candidate window would.
+      type: object
+      additionalProperties: false
+      required: [status, reason, policyVersion, forecast, points, candidates]
+      properties:
+        status:
+          type: string
+          enum: [insufficient_horizon]
+        reason:
+          type: string
+          enum: [horizon_shorter_than_duration]
+        policyVersion:
+          $ref: "#/components/schemas/PolicyVersion"
+        forecast:
+          $ref: "#/components/schemas/ForecastRun"
+        points:
+          $ref: "#/components/schemas/RouteForecastPoints"
+        candidates:
+          $ref: "#/components/schemas/NoCandidateWindows"
+    UnsupportedDurationEvaluation:
+      description: The route lasts longer than the evaluated maximum; no forecast was read.
+      type: object
+      additionalProperties: false
+      required: [status, maximumDurationHours]
+      properties:
+        status:
+          type: string
+          enum: [unsupported_duration]
+        maximumDurationHours:
+          type: integer
+          enum: [12]
+    TemporaryFailureEvaluation:
+      description: The forecast could not be evaluated now; retrying later may succeed.
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [temporary_failure]
+    PolicyVersion:
+      description: Version of the hiking evaluation policy that produced the result.
+      type: string
+      minLength: 1
+    NoCandidateWindows:
+      type: array
+      maxItems: 0
+      items:
+        $ref: "#/components/schemas/CandidateWindow"
+    ForecastRun:
+      description: The promoted forecast run that was evaluated.
+      type: object
+      additionalProperties: false
+      required: [model, grid, referenceTime, runAgeSeconds, warnings]
+      properties:
+        model:
+          type: string
+        grid:
+          type: string
+        referenceTime:
+          description: UTC reference time of the model run.
+          type: string
+          format: date-time
+        runAgeSeconds:
+          description: Run age at consultation, in seconds, as computed by the evaluator.
+          type: number
+          format: double
+        warnings:
+          type: array
+          items:
+            $ref: "#/components/schemas/RunWarning"
+    RunWarning:
+      type: object
+      additionalProperties: false
+      required: [code, ageSeconds]
+      properties:
+        code:
+          type: string
+          enum: [stale_run]
+        ageSeconds:
+          type: number
+          format: double
+    RouteForecastPoints:
+      description: Every evaluation point of the route, in editorial order.
+      type: array
+      minItems: 3
+      maxItems: 5
+      items:
+        $ref: "#/components/schemas/RouteForecastPoint"
+    RouteForecastPoint:
+      description: >-
+        One route evaluation point with its registered forecast coordinate,
+        distinct from the variable-specific effective coordinates.
+      type: object
+      additionalProperties: false
+      required: [order, latitude, longitude, forecastCoordinate, effectivePoints]
+      properties:
+        order:
+          $ref: "#/components/schemas/PointOrder"
+        latitude:
+          $ref: "#/components/schemas/Latitude"
+        longitude:
+          $ref: "#/components/schemas/Longitude"
+        altitudeMeters:
+          description: Altitude used by the evaluation, when known.
+          type: number
+          format: double
+        forecastCoordinate:
+          $ref: "#/components/schemas/Coordinate"
+        effectivePoints:
+          description: Variable-specific coordinates the forecast actually used; absent variables have no entry.
+          type: array
+          items:
+            $ref: "#/components/schemas/EffectiveForecastPoint"
+    PointOrder:
+      description: 1-based editorial order of a route evaluation point.
+      type: integer
+      minimum: 1
+      maximum: 5
+    Latitude:
+      type: number
+      format: double
+      minimum: -90
+      maximum: 90
+    Longitude:
+      type: number
+      format: double
+      minimum: -180
+      maximum: 180
+    Coordinate:
+      description: WGS 84 coordinate.
+      type: object
+      additionalProperties: false
+      required: [latitude, longitude]
+      properties:
+        latitude:
+          $ref: "#/components/schemas/Latitude"
+        longitude:
+          $ref: "#/components/schemas/Longitude"
+    EffectiveForecastPoint:
+      type: object
+      additionalProperties: false
+      required: [variable, coordinate]
+      properties:
+        variable:
+          type: string
+          enum: [air_temperature, hourly_precipitation, wind_speed, wind_direction, snow_level]
+        coordinate:
+          $ref: "#/components/schemas/Coordinate"
+    CandidateWindow:
+      description: >-
+        One candidate window on whole UTC hours, evaluated at every route
+        point. limitingCondition is the principal limiting evidence, present
+        exactly for mixed and unfavorable windows.
+      type: object
+      additionalProperties: false
+      required: [start, end, category, indicators, snowAbsences, snowReadings, warnings]
+      properties:
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        category:
+          $ref: "#/components/schemas/WindowCategory"
+        indicators:
+          description: Precipitation, wind, temperature and daylight, in that order.
+          type: array
+          minItems: 4
+          maxItems: 4
+          items:
+            $ref: "#/components/schemas/ConditionIndicator"
+        limitingCondition:
+          $ref: "#/components/schemas/ConditionObservation"
+        snowAbsences:
+          type: array
+          items:
+            $ref: "#/components/schemas/SnowLevelAbsence"
+        snowReadings:
+          type: array
+          items:
+            $ref: "#/components/schemas/SnowReading"
+        warnings:
+          description: Informational snow findings; they never change a category.
+          type: array
+          items:
+            $ref: "#/components/schemas/WindowWarning"
+    WindowCategory:
+      type: string
+      enum: [favorable, mixed, unfavorable, incomplete]
+    KnownCategory:
+      description: Category derived only from known evidence.
+      type: string
+      enum: [favorable, mixed, unfavorable]
+    ConditionIndicator:
+      description: >-
+        Category and evidence of one condition. worstKnown is the worst
+        category among known evidence and is absent when no required value
+        was known; a missing value is never a zero or an unfavorable value.
+      type: object
+      additionalProperties: false
+      required: [indicator, category, absences]
+      properties:
+        indicator:
+          type: string
+          enum: [precipitation, wind, temperature, daylight]
+        category:
+          $ref: "#/components/schemas/WindowCategory"
+        worstKnown:
+          $ref: "#/components/schemas/KnownCategory"
+        worstObservation:
+          $ref: "#/components/schemas/ConditionObservation"
+        absences:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConditionAbsence"
+    ConditionObservation:
+      oneOf:
+        - $ref: "#/components/schemas/PrecipitationObservation"
+        - $ref: "#/components/schemas/WindObservation"
+        - $ref: "#/components/schemas/TemperatureObservation"
+        - $ref: "#/components/schemas/DaylightObservation"
+      discriminator:
+        propertyName: indicator
+        mapping:
+          precipitation: "#/components/schemas/PrecipitationObservation"
+          wind: "#/components/schemas/WindObservation"
+          temperature: "#/components/schemas/TemperatureObservation"
+          daylight: "#/components/schemas/DaylightObservation"
+    PrecipitationObservation:
+      type: object
+      additionalProperties: false
+      required: [indicator, category, pointOrder, instant, value]
+      properties:
+        indicator:
+          type: string
+          enum: [precipitation]
+        category:
+          $ref: "#/components/schemas/KnownCategory"
+        pointOrder:
+          $ref: "#/components/schemas/PointOrder"
+        instant:
+          type: string
+          format: date-time
+        value:
+          description: Hourly precipitation in millimetres.
+          type: number
+          format: double
+    WindObservation:
+      type: object
+      additionalProperties: false
+      required: [indicator, category, pointOrder, instant, value]
+      properties:
+        indicator:
+          type: string
+          enum: [wind]
+        category:
+          $ref: "#/components/schemas/KnownCategory"
+        pointOrder:
+          $ref: "#/components/schemas/PointOrder"
+        instant:
+          type: string
+          format: date-time
+        value:
+          description: Wind speed in km/h, as rounded by the evaluator.
+          type: number
+          format: double
+        windDirectionDegrees:
+          description: Wind direction in degrees, present only when the evaluator supplies it.
+          type: number
+          format: double
+    TemperatureObservation:
+      type: object
+      additionalProperties: false
+      required: [indicator, category, pointOrder, instant, value]
+      properties:
+        indicator:
+          type: string
+          enum: [temperature]
+        category:
+          $ref: "#/components/schemas/KnownCategory"
+        pointOrder:
+          $ref: "#/components/schemas/PointOrder"
+        instant:
+          type: string
+          format: date-time
+        value:
+          description: Air temperature in degrees Celsius.
+          type: number
+          format: double
+    DaylightObservation:
+      type: object
+      additionalProperties: false
+      required: [indicator, category, pointOrder, instant, sunrise, sunset]
+      properties:
+        indicator:
+          type: string
+          enum: [daylight]
+        category:
+          $ref: "#/components/schemas/KnownCategory"
+        pointOrder:
+          $ref: "#/components/schemas/PointOrder"
+        instant:
+          type: string
+          format: date-time
+        sunrise:
+          type: string
+          format: date-time
+        sunset:
+          type: string
+          format: date-time
+    ConditionAbsence:
+      oneOf:
+        - $ref: "#/components/schemas/PrecipitationAbsence"
+        - $ref: "#/components/schemas/WindAbsence"
+        - $ref: "#/components/schemas/TemperatureAbsence"
+        - $ref: "#/components/schemas/SnowLevelAbsence"
+        - $ref: "#/components/schemas/DaylightAbsence"
+      discriminator:
+        propertyName: indicator
+        mapping:
+          precipitation: "#/components/schemas/PrecipitationAbsence"
+          wind: "#/components/schemas/WindAbsence"
+          temperature: "#/components/schemas/TemperatureAbsence"
+          snow_level: "#/components/schemas/SnowLevelAbsence"
+          daylight: "#/components/schemas/DaylightAbsence"
+    PrecipitationAbsence:
+      type: object
+      additionalProperties: false
+      required: [indicator, pointOrder, instant, cause]
+      properties:
+        indicator:
+          type: string
+          enum: [precipitation]
+        pointOrder:
+          $ref: "#/components/schemas/PointOrder"
+        instant:
+          type: string
+          format: date-time
+        cause:
+          $ref: "#/components/schemas/AbsenceCause"
+    WindAbsence:
+      type: object
+      additionalProperties: false
+      required: [indicator, pointOrder, instant, cause]
+      properties:
+        indicator:
+          type: string
+          enum: [wind]
+        pointOrder:
+          $ref: "#/components/schemas/PointOrder"
+        instant:
+          type: string
+          format: date-time
+        cause:
+          $ref: "#/components/schemas/AbsenceCause"
+    TemperatureAbsence:
+      type: object
+      additionalProperties: false
+      required: [indicator, pointOrder, instant, cause]
+      properties:
+        indicator:
+          type: string
+          enum: [temperature]
+        pointOrder:
+          $ref: "#/components/schemas/PointOrder"
+        instant:
+          type: string
+          format: date-time
+        cause:
+          $ref: "#/components/schemas/AbsenceCause"
+    SnowLevelAbsence:
+      type: object
+      additionalProperties: false
+      required: [indicator, pointOrder, instant, cause]
+      properties:
+        indicator:
+          type: string
+          enum: [snow_level]
+        pointOrder:
+          $ref: "#/components/schemas/PointOrder"
+        instant:
+          type: string
+          format: date-time
+        cause:
+          $ref: "#/components/schemas/AbsenceCause"
+    DaylightAbsence:
+      type: object
+      additionalProperties: false
+      required: [indicator, pointOrder, solarDate, cause]
+      properties:
+        indicator:
+          type: string
+          enum: [daylight]
+        pointOrder:
+          $ref: "#/components/schemas/PointOrder"
+        solarDate:
+          description: UTC solar date whose sunrise or sunset is unknown, not a local day.
+          type: string
+          format: date
+        cause:
+          $ref: "#/components/schemas/AbsenceCause"
+    AbsenceCause:
+      type: string
+      enum: [missing, source_absent, target_error, normalization_rejected, unprocessed, attempt_failed, not_attempted]
+    SnowReading:
+      type: object
+      additionalProperties: false
+      required: [pointOrder, instant, levelMeters]
+      properties:
+        pointOrder:
+          $ref: "#/components/schemas/PointOrder"
+        instant:
+          type: string
+          format: date-time
+        levelMeters:
+          type: number
+          format: double
+    WindowWarning:
+      type: object
+      additionalProperties: false
+      required: [code, pointOrder, instant, lowestLevelMeters]
+      properties:
+        code:
+          type: string
+          enum: [snow_level_near_point]
+        pointOrder:
+          $ref: "#/components/schemas/PointOrder"
+        instant:
+          type: string
+          format: date-time
+        lowestLevelMeters:
+          type: number
+          format: double
