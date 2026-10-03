@@ -37,6 +37,18 @@ nese límite; `INTEGRATION_TIMEOUT` cámbiao cun valor de duración de Go:
 make test-integration INTEGRATION_TIMEOUT=60m
 ```
 
+As probas HTTP da valoración dunha ruta percorren o enrutador xerado, a
+composición de produción da API e o caso de uso real, con dobres controlados
+só para a publicación da ruta e o avaliador da predición. Validan cada
+resposta entregada contra o esquema do seu código no contrato e cobren os
+resultados meteorolóxicos, os rexeitamentos antes de ler nada, a privacidade
+de corpos e rexistros, e a cancelación e o prazo en cada etapa. Non precisan
+PostgreSQL:
+
+```sh
+go test -race ./internal/routeexperience/publicapi/...
+```
+
 Cando cambies código concorrente, executa os tests unitarios de Go co detector
 de carreiras. O gate de CI usa esa opción:
 
