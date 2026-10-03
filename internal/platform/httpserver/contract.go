@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 
 	"github.com/DeJordev/saefora/internal/generated/spec"
 	"github.com/getkin/kin-openapi/openapi3filter"
@@ -135,23 +136,11 @@ func acceptsMaximumDurationSpelling(route *routers.Route, query url.Values) bool
 	if !present {
 		return true
 	}
-	if len(values) != 1 || !isASCIIDigits(values[0]) {
+	if len(values) != 1 || strings.TrimLeft(values[0], "0123456789") != "" {
 		return false
 	}
 	minutes, err := strconv.ParseInt(values[0], 10, 32)
 	return err == nil && minutes >= 1
-}
-
-func isASCIIDigits(value string) bool {
-	if value == "" {
-		return false
-	}
-	for i := 0; i < len(value); i++ {
-		if value[i] < '0' || value[i] > '9' {
-			return false
-		}
-	}
-	return true
 }
 
 // isUndocumentedRequest reports whether the router declined the request

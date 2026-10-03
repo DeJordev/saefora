@@ -112,7 +112,7 @@ func TestRouteExperienceDurationHTTP_FiltersBeforePaging(t *testing.T) {
 			t.Errorf("%s: served %v, want %v", name, page.ids(), short[2:4])
 		}
 	}
-	legacy := legacyQueryCursor(short[1], 2, band)
+	legacy := legacyListCursor(short[1], 2, *bandArea(band))
 	if page := durationPage(t, api, withCursor(durationQuery(2, band, ""), legacy)); !slices.Equal(page.ids(), all[4:6]) {
 		t.Errorf("unfiltered legacy cursor: served %v, want %v", page.ids(), all[4:6])
 	}
@@ -127,13 +127,12 @@ func assertChangedFiltersRefuseCursor(t *testing.T, api http.Handler, band int, 
 	unfiltered := durationPage(t, api, durationQuery(2, band, ""))
 	otherArea := bandArea(band)
 	otherArea.North += 0.001
-	filteredArea := bboxQuery(bandArea(band)) + "&maxDurationMinutes=240"
 	for name, query := range map[string]string{
 		"removed maximum":            withCursor(durationQuery(2, band, ""), cursor),
 		"changed maximum":            withCursor(durationQuery(2, band, "241"), cursor),
 		"added maximum":              withCursor(durationQuery(2, band, "240"), *unfiltered.NextCursor),
 		"changed limit":              withCursor(durationQuery(3, band, "240"), cursor),
-		"default limit":              withCursor(filteredArea, cursor),
+		"default limit":              withCursor(bboxQuery(bandArea(band))+"&maxDurationMinutes=240", cursor),
 		"changed area":               withCursor("limit=2&"+bboxQuery(otherArea)+"&maxDurationMinutes=240", cursor),
 		"maximum on a legacy cursor": withCursor(durationQuery(2, band, "240"), legacy),
 	} {

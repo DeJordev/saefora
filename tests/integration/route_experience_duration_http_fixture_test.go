@@ -117,12 +117,6 @@ func assertGenericListRefusal(t *testing.T, api http.Handler, name, query string
 	}
 }
 
-// legacyQueryCursor spells a version-1 cursor continuing after the route
-// after for the unfiltered request of page size limit over band's area.
-func legacyQueryCursor(after uuid.UUID, limit, band int) string {
-	return legacyListCursor(after, limit, *bandArea(band))
-}
-
 // publishHTTPChangingRoutes publishes six routes of band in ascending id
 // order: four of 200 minutes, a fifth of 200 minutes whose permission ends at
 // expires and a sixth of 300 minutes.
