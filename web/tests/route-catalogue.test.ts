@@ -151,6 +151,27 @@ describe('RouteCatalogue', () => {
       .toEqual(['3 h 40 min', '8 km', '120 m'])
   })
 
+  it('keeps Galician numeric conventions when the runtime lacks Galician locale data', async () => {
+    const RealNumberFormat = Intl.NumberFormat
+    // Some browser builds ship no Galician ICU data and silently fall back to English.
+    const withoutGalician = function (locales?: string | string[], options?: Intl.NumberFormatOptions) {
+      const available = ([] as string[]).concat(locales ?? []).filter((locale) => locale !== 'gl')
+      return new RealNumberFormat(available.length > 0 ? available : 'en', options)
+    }
+    vi.stubGlobal('Intl', { ...Intl, NumberFormat: withoutGalician })
+    try {
+      const { settlements } = deferredRequests()
+      const catalogue = mountCatalogue('gl')
+
+      settlements[0]!(success({ items: [summary()] }))
+      await flushPromises()
+
+      expect(catalogue.findAll('dd').map((value) => value.text())).toEqual(['3 h 40 min', '12,3 km', '846 m'])
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it.each([
     [60, '1 h'],
     [45, '45 min'],

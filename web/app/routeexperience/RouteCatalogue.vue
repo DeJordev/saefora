@@ -19,6 +19,9 @@ const props = defineProps<{
 
 const PAGE_SIZE = 20
 const detailBase: Record<Locale, string> = { gl: '/rutas/', es: '/es/rutas/' }
+// Browsers without Galician ICU data would otherwise fall back to English
+// separators; Spanish shares Galician numeric conventions.
+const numberLocales: Record<Locale, string[]> = { gl: ['gl', 'es'], es: ['es'] }
 
 type State = 'loading' | 'empty' | 'success' | 'error'
 
@@ -37,8 +40,8 @@ const statusMessage = computed(() => {
   return hasMore.value ? `${text.value.loaded} ${text.value.moreRemaining}` : text.value.loaded
 })
 const numbers = computed(() => ({
-  distance: new Intl.NumberFormat(props.locale, { maximumFractionDigits: 1 }),
-  ascent: new Intl.NumberFormat(props.locale, { maximumFractionDigits: 0 }),
+  distance: new Intl.NumberFormat(numberLocales[props.locale], { maximumFractionDigits: 1 }),
+  ascent: new Intl.NumberFormat(numberLocales[props.locale], { maximumFractionDigits: 0 }),
 }))
 
 async function requestFirstPage(signal: AbortSignal): Promise<RouteList | undefined> {
