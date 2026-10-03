@@ -47,9 +47,9 @@ se quedan máis rutas, pero aínda non permite filtralas nin cargar outras.
 `npm --prefix web run verify-static` comproba os metadatos de idioma e que a
 carcasa non contén feitos nin ligazóns de rutas.
 
-A entrada galega `/` leva ao catálogo `/rutas/` despois da hidratación e
-ofrece unha ligazón HTML ordinaria se non hai JavaScript; a súa canónica é o
-catálogo. Non é unha redirección HTTP do servidor estático.
+As entradas `/` e `/es/` levan ao catálogo do seu idioma despois da
+hidratación e ofrecen unha ligazón HTML ordinaria se non hai JavaScript; a
+súa canónica é o catálogo. Non son redireccións HTTP do servidor estático.
 
 As ligazóns de detalle apuntan a `/rutas/{id}/` e `/es/rutas/{id}/`, que aínda
 non existen: a navegación do catálogo ao detalle aínda non funciona.
