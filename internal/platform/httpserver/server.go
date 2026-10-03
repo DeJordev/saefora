@@ -5,8 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"time"
 
 	api "github.com/DeJordev/saefora/internal/generated"
@@ -17,6 +19,10 @@ const (
 	readHeaderTimeout   = 5 * time.Second
 	writeTimeout        = 10 * time.Second
 	idleTimeout         = 60 * time.Second
+
+	// routeAvailabilityPath is the exact path of the internal route
+	// availability check that deploy/caddy/route-guard.caddy calls.
+	routeAvailabilityPath = "/internal/route-availability"
 )
 
 // New creates an HTTP server with the API's required transport limits, serving
@@ -42,6 +48,42 @@ func New(addr string, handler api.StrictServerInterface, logger *slog.Logger) (*
 		WriteTimeout:      writeTimeout,
 		IdleTimeout:       idleTimeout,
 	}, nil
+}
+
+// NewWithRouteAvailability creates the server New does and additionally hands
+// requests for the exact internal route availability path to check, outside
+// the public contract and its validation. Every other path, including any
+// other /internal path, is served as New serves it.
+//
+// Because check answers only loopback peers but the listener would serve any
+// interface it binds, addr must be a literal loopback IP with a numeric port;
+// wildcard, nonloopback and hostname bindings are rejected rather than
+// exposing the check.
+func NewWithRouteAvailability(addr string, handler api.StrictServerInterface, check http.Handler, logger *slog.Logger) (*http.Server, error) {
+	if err := requireLoopbackBinding(addr); err != nil {
+		return nil, err
+	}
+	server, err := New(addr, handler, logger)
+	if err != nil {
+		return nil, err
+	}
+	public := server.Handler
+	server.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == routeAvailabilityPath {
+			check.ServeHTTP(w, r)
+			return
+		}
+		public.ServeHTTP(w, r)
+	})
+	return server, nil
+}
+
+func requireLoopbackBinding(addr string) error {
+	bound, err := netip.ParseAddrPort(addr)
+	if err != nil || !bound.Addr().IsLoopback() {
+		return fmt.Errorf("HTTP address must be a literal loopback IP and port to serve the internal route availability check, got %q", addr)
+	}
+	return nil
 }
 
 // newHandler mounts the generated router with contract validation in front of
