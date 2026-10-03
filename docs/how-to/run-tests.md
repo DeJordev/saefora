@@ -124,11 +124,14 @@ make migrate
 DATABASE_URL='postgres://saefora:development-only@127.0.0.1:55432/saefora?sslmode=disable' npm --prefix web run test:e2e
 ```
 
-No escenario dispoñible intercepta só a primeira páxina da lista cunha
-resposta fixa, polo que non precisa rutas sementadas, e comproba nos dous
-idiomas a entrada cara ao catálogo, as tarxetas, o teclado, Axe, o reintento
-tras un erro inducido, a ligazón sen JavaScript e o cambio de duración máxima
-co teclado, que pide de novo a primeira páxina e conserva o foco. No escenario sen base de
+No escenario dispoñible intercepta as páxinas da lista con respostas fixas,
+polo que non precisa rutas sementadas, e comproba nos dous idiomas a entrada
+cara ao catálogo, as tarxetas, o teclado, Axe, o reintento tras un erro
+inducido, a ligazón sen JavaScript, o cambio de duración máxima co teclado,
+que pide de novo a primeira páxina e conserva o foco, e «Cargar máis» co
+teclado: tarxetas conservadas durante a carga, unha soa petición por páxina,
+reintento da mesma páxina tras un erro, foco na primeira ruta nova e na
+mensaxe final. No escenario sen base de
 datos comproba o erro xenérico da lista. Calquera outro erro de consola ou de
 rede fai fallar a proba. Non substitúe a aceptación completa do catálogo e do
 detalle no navegador.

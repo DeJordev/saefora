@@ -20,6 +20,11 @@ const entries = [
     error: 'Non foi posible cargar as rutas. Téntao de novo.',
     more: 'Hai máis rutas no catálogo que non se amosan aquí.',
     filteredEmpty: 'Non hai rutas que se axusten á duración máxima escollida.',
+    loadMore: 'Cargar máis',
+    retry: 'Reintentar',
+    loadingMore: 'Cargando máis rutas.',
+    moreError: 'Non foi posible cargar máis rutas. Téntao de novo.',
+    noMore: 'Non hai máis rutas.',
     names: ['Fervenza do Toxa', 'Camiño Longo'],
     fallbackNameLanguage: null,
     facts: ['3 h 40 min', '12,3 km', '846 m'],
@@ -37,6 +42,11 @@ const entries = [
     error: 'No ha sido posible cargar las rutas. Inténtalo de nuevo.',
     more: 'Hay más rutas en el catálogo que no se muestran aquí.',
     filteredEmpty: 'No hay rutas que se ajusten a la duración máxima elegida.',
+    loadMore: 'Cargar más',
+    retry: 'Reintentar',
+    loadingMore: 'Cargando más rutas.',
+    moreError: 'No ha sido posible cargar más rutas. Inténtalo de nuevo.',
+    noMore: 'No hay más rutas.',
     names: ['Cascada del Toxa', 'Camiño Longo'],
     fallbackNameLanguage: 'gl',
     facts: ['3 h 40 min', '12,3 km', '846 m'],
@@ -71,6 +81,21 @@ const firstPage = {
   nextCursor: 'opaque-continuation',
 }
 
+const secondPage = {
+  items: [
+    {
+      id: 'ruta-terceira',
+      name: { gl: 'Ruta Terceira' },
+      shortDescription: { gl: 'Descrición' },
+      distanceMeters: 5000,
+      ascentMeters: 90,
+      intendedDurationMinutes: 95,
+      bbox: [-8.3, 42.6, -8.2, 42.7],
+    },
+  ],
+  nextCursor: 'second-continuation',
+}
+
 type FailureLog = {
   consoleErrors: BrowserConsoleError[]
   failedRequests: string[]
@@ -100,12 +125,17 @@ function observe(page: Page): FailureLog {
   return log
 }
 
-// Answers at most the given number of list requests in order; any further
-// request reaches the managed API and is caught by the request count.
-async function interceptList(page: Page, answers: ReadonlyArray<{ status: number; body: unknown }>) {
+// Answers at most the given number of list requests in order, each after its
+// optional hold settles; any further request reaches the managed API and is
+// caught by the request count.
+async function interceptList(
+  page: Page,
+  answers: ReadonlyArray<{ status: number; body: unknown; hold?: Promise<void> }>,
+) {
   let next = 0
   await page.route((url) => url.pathname === listPath, async (route) => {
     const answer = answers[next++]!
+    await answer.hold
     await route.fulfill({ status: answer.status, json: answer.body })
   }, { times: answers.length })
 }
@@ -143,7 +173,7 @@ for (const entry of entries) {
     }
     await expect(page.getByRole('main').getByRole('listitem').first().locator('dd')).toHaveText(entry.facts)
     await expect(page.getByText(entry.more)).toBeVisible()
-    await expect(page.getByRole('button')).toHaveCount(0)
+    await expect(page.getByRole('button')).toHaveText([entry.loadMore])
 
     await page.keyboard.press('Tab')
     await expect(page.getByLabel(entry.durationLabel)).toBeFocused()
@@ -221,6 +251,66 @@ for (const entry of entries) {
     expect(unexpectedConsoleErrors(log.consoleErrors)).toEqual([])
     expect(log.failedRequests).toEqual([])
     expect(unexpectedHTTPResponses(log.unsuccessfulResponses)).toEqual([])
+  })
+
+  test(`ready: ${entry.catalogue} appends pages by keyboard and retries a failed page`, async ({ page }, testInfo) => {
+    test.skip(scenario !== 'ready', 'This assertion belongs to the ready scenario; the runner asserts it in that pass.')
+    const log = observe(page)
+    let releaseFailure!: () => void
+    const failureHold = new Promise<void>((resolve) => {
+      releaseFailure = resolve
+    })
+    await interceptList(page, [
+      { status: 200, body: firstPage },
+      { status: 500, body: { status: 'error' }, hold: failureHold },
+      { status: 200, body: secondPage },
+      { status: 200, body: { items: [] } },
+    ])
+
+    await page.goto(entry.catalogue)
+    const links = page.getByRole('main').getByRole('listitem').getByRole('link')
+    await expect(links).toHaveText(entry.names)
+    const button = page.getByRole('button')
+    await button.focus()
+
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('status')).toHaveText(entry.loadingMore)
+    await page.keyboard.press('Enter')
+    await expect(links).toHaveText(entry.names)
+    await expect(button).toBeFocused()
+    releaseFailure()
+
+    await expect(page.getByRole('status')).toHaveText(entry.moreError)
+    await expect(button).toHaveText(entry.retry)
+    await expect(button).toBeFocused()
+    await expect(links).toHaveText(entry.names)
+    expect(await blockingAxeViolations(page, testInfo)).toEqual([])
+
+    await page.keyboard.press('Enter')
+
+    await expect(links).toHaveText([...entry.names, 'Ruta Terceira'])
+    await expect(links.nth(2)).toBeFocused()
+    await expect(button).toHaveText(entry.loadMore)
+
+    await button.focus()
+    await page.keyboard.press('Enter')
+
+    await expect(page.getByRole('status')).toHaveText(entry.noMore)
+    await expect(page.getByRole('status')).toBeFocused()
+    await expect(page.getByRole('button')).toHaveCount(0)
+    await expect(links).toHaveCount(3)
+    expect(await blockingAxeViolations(page, testInfo)).toEqual([])
+    expect(log.listRequests.map((url) => url.search)).toEqual([
+      '?limit=20',
+      '?limit=20&cursor=opaque-continuation',
+      '?limit=20&cursor=opaque-continuation',
+      '?limit=20&cursor=second-continuation',
+    ])
+    // The induced 500 is the only tolerated failure, matched by its resource.
+    const inducedFailure = { status: 500, url: new URL(`${listPath}?limit=20&cursor=opaque-continuation`, page.url()).toString() }
+    expect(log.unsuccessfulResponses).toEqual([inducedFailure])
+    expect(unexpectedConsoleErrors(log.consoleErrors, inducedFailure.url)).toEqual([])
+    expect(log.failedRequests).toEqual([])
   })
 
   test.describe('without JavaScript', () => {
