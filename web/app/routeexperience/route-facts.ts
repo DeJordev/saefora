@@ -19,6 +19,8 @@ export type RouteFactFormat = {
   duration(minutes: number): string
   distance(meters: number): string
   ascent(meters: number): string
+  /** Numeric calendar day of a YYYY-MM-DD source date, without time-zone shift. */
+  calendarDay(day: string): string
 }
 
 /**
@@ -50,5 +52,14 @@ export function routeFactFormat(locale: Locale): RouteFactFormat {
     },
     distance: (meters) => `${distance.format(meters / 1000)} ${units.kilometres}`,
     ascent: (meters) => `${ascent.format(meters)} ${units.metres}`,
+    calendarDay(day) {
+      // Numeric parts avoid Spanish month names under the Galician ICU
+      // fallback; UTC keeps the source calendar day.
+      const calendar = new Intl.DateTimeFormat(numberLocales[locale], {
+        timeZone: 'UTC', day: 'numeric', month: 'numeric', year: 'numeric',
+      })
+      const [year, month, date] = day.split('-').map(Number)
+      return calendar.format(Date.UTC(year!, month! - 1, date!))
+    },
   }
 }

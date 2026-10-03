@@ -80,6 +80,24 @@ As entradas `/` e `/es/` levan ao catálogo do seu idioma despois da
 hidratación e ofrecen unha ligazón HTML ordinaria se non hai JavaScript; a
 súa canónica é o catálogo. Non son redireccións HTTP do servidor estático.
 
+`RouteDetail.vue` amosa os feitos editoriais dunha ruta: nome, descrición,
+duración exacta (845 minutos son 14 h 5 min, sen redondear nin substituír as
+rutas de máis de 12 horas), distancia, desnivel, data rexistrada da última
+revisión do acceso (`5/9/2026`, sen desprazamento horario) e atribución
+pública, sempre como texto e cunha ligazón ao catálogo do seu idioma. A data
+de revisión non garante o acceso actual nin a seguridade, e o compoñente non
+amosa datos meteorolóxicos. Unha publicación estática da mesma ruta móstrase
+sen petición; doutro xeito pide unha soa vez `getRouteEvaluation` e só amosa a
+ruta se a resposta trae xuntos a ruta pedida e un token de publicación válido.
+Unha avaliación con `temporary_failure` non impide amosar a ruta. Un
+identificador que non é UUID, 400 ou 404 producen a mesma páxina xenérica de
+ruta non dispoñible; 500, 503, un fallo de transporte ou unha resposta
+inválida ofrecen «Reintentar», sen detalles. O reintento é explícito, mantén
+o foco no botón mentres carga e despois pásao ao título da ruta ou á mensaxe
+de non dispoñible só se o visitante segue no botón; a carga inicial nunca
+move o foco. Cambiar de ruta ou desmontar cancela a petición, retira os feitos
+anteriores e fai inertes as respostas e movementos de foco atrasados.
+
 As ligazóns de detalle apuntan a `/rutas/{id}/` e `/es/rutas/{id}/`, que aínda
 non existen: a navegación do catálogo ao detalle aínda non funciona.
 
