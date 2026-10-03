@@ -116,7 +116,9 @@ Un parámetro repetido, un número non finito, unha coordenada fóra de rango,
 un `maxDurationMinutes` baleiro, cero, fóra de rango, con signo, espazos,
 decimais, expoñente ou cifras non ASCII, ou un cursor mal formado, dunha
 versión descoñecida ou doutra petición responden o mesmo `400`, sen indicar o
-parámetro nin o motivo e sen consultar o catálogo.
+parámetro nin o motivo e sen consultar o catálogo. Os escapes URL mal formados
+ou un punto e coma sen codificar no valor de `maxDurationMinutes` tamén se
+rexeitan; nunca se interpretan como ausencia do filtro.
 
 Exemplo de resposta a `GET /api/v1/routes?limit=1` cando hai máis rutas:
 

@@ -96,7 +96,7 @@ func (v *contractValidator) middleware(next http.Handler) http.Handler {
 			return
 		}
 
-		if !acceptsMaximumDurationSpelling(route, r.URL.Query()) {
+		if !acceptsMaximumDurationSpelling(route, r.URL.RawQuery) {
 			v.reject(w, route)
 			return
 		}
@@ -124,23 +124,38 @@ func refusesQuery(route *routers.Route) bool {
 // acceptsMaximumDurationSpelling reports whether the list operation's
 // maximum duration, when present, occurs exactly once as one or more ASCII
 // decimal digits naming an integer in 1..2147483647. Leading zeros are
-// accepted. Integer request validation alone accepts a sign, so the count
-// and spelling are checked here on the decoded values rather than left to
-// the validator's or binder's incidental behaviour. Every other operation
-// and parameter is left to request validation.
-func acceptsMaximumDurationSpelling(route *routers.Route, query url.Values) bool {
+// accepted. Inspect matching raw fields before decoding their values: URL.Query
+// silently drops malformed fields, which would hide presence or repetition.
+// Every other operation and parameter retains its existing validation.
+func acceptsMaximumDurationSpelling(route *routers.Route, rawQuery string) bool {
 	if route.Operation == nil || route.Operation.OperationID != listRoutesOperationID {
 		return true
 	}
-	values, present := query[maximumDurationParameter]
-	if !present {
-		return true
+	present := false
+	for field := range strings.SplitSeq(rawQuery, "&") {
+		rawName, _, _ := strings.Cut(field, "=")
+		name, _ := url.QueryUnescape(rawName)
+		if name != maximumDurationParameter {
+			continue
+		}
+		if present {
+			return false
+		}
+		present = true
+		query, err := url.ParseQuery(field)
+		if err != nil {
+			return false
+		}
+		value := query.Get(maximumDurationParameter)
+		if strings.TrimLeft(value, "0123456789") != "" {
+			return false
+		}
+		minutes, err := strconv.ParseInt(value, 10, 32)
+		if err != nil || minutes < 1 {
+			return false
+		}
 	}
-	if len(values) != 1 || strings.TrimLeft(values[0], "0123456789") != "" {
-		return false
-	}
-	minutes, err := strconv.ParseInt(values[0], 10, 32)
-	return err == nil && minutes >= 1
+	return true
 }
 
 // isUndocumentedRequest reports whether the router declined the request
