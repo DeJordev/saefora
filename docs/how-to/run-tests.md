@@ -49,6 +49,17 @@ PostgreSQL:
 go test -race ./internal/routeexperience/publicapi/...
 ```
 
+As probas de integración `TestRouteExperienceEvaluation` repiten esa
+operación sen dobres: publican rutas reais, promoven unha execución WRF 1 km
+propia do ano 2098 sobre os seus puntos e consultan o arquivo real a través
+do enrutador xerado. Rexeitan comezar se esa execución xa existe, gardan e
+restauran a execución promovida anterior e borran só as súas propias filas,
+polo que non se executan en paralelo:
+
+```sh
+make test-integration RUN=TestRouteExperienceEvaluation
+```
+
 Cando cambies código concorrente, executa os tests unitarios de Go co detector
 de carreiras. O gate de CI usa esa opción:
 
