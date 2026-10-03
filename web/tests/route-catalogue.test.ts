@@ -465,34 +465,46 @@ describe('RouteCatalogue duration filter', () => {
     expect(durations(catalogue)).toEqual(['5 h'])
   })
 
-  it.each([
-    ['success', (settle: (result: ListResult) => void) => settle(success({ items: [summary({ id: 'old' })] }))],
-    ['API error', (settle: (result: ListResult) => void) => settle(failure({ status: 'error' }))],
-    ['rejection', (_: unknown, reject: (reason: unknown) => void) => reject(new DOMException('aborted', 'AbortError'))],
-  ] as const)('ignores an obsolete %s settled before or after the latest choice', async (_, settleOld) => {
-    const { settlements, rejections } = deferredRequests()
-    const catalogue = mountCatalogue('gl')
-    settlements[0]!(success({ items: [summary()] }))
-    await flushPromises()
+  describe.each(['before', 'after'] as const)('obsolete response arrives %s the current response', (order) => {
+    it.each([
+      ['success', (settle: (result: ListResult) => void) => settle(success({ items: [summary({ id: 'old' })] }))],
+      ['API error', (settle: (result: ListResult) => void) => settle(failure({ status: 'error' }))],
+      ['rejection', (_: unknown, reject: (reason: unknown) => void) => reject(new DOMException('aborted', 'AbortError'))],
+    ] as const)('ignores an obsolete %s settlement', async (_, settleOld) => {
+      const { settlements, rejections } = deferredRequests()
+      const catalogue = mountCatalogue('gl')
+      settlements[0]!(success({ items: [summary()] }))
+      await flushPromises()
 
-    await catalogue.get('select').setValue('240')
-    const select = await focusedSelectChange(catalogue, '480')
-    expect(signal(1).aborted).toBe(true)
-    expect(signal(2).aborted).toBe(false)
+      await catalogue.get('select').setValue('240')
+      const select = await focusedSelectChange(catalogue, '480')
+      expect(signal(1).aborted).toBe(true)
+      expect(signal(2).aborted).toBe(false)
 
-    settleOld(settlements[1]!, rejections[1]!)
-    await flushPromises()
-    expect(catalogue.get('[role="status"]').text()).toBe(text.gl.loading)
-    expect(catalogue.find('ul').exists()).toBe(false)
+      const settleLatest = () => settlements[2]!(success({
+        items: [summary({ id: 'latest', intendedDurationMinutes: 480 })],
+      }))
+      const settleObsolete = () => settleOld(settlements[1]!, rejections[1]!)
+      const orderedSettlements = order === 'before'
+        ? [settleObsolete, settleLatest]
+        : [settleLatest, settleObsolete]
 
-    settlements[2]!(success({ items: [summary({ id: 'latest', intendedDurationMinutes: 480 })] }))
-    await flushPromises()
-    settleOld(settlements[1]!, rejections[1]!)
-    await flushPromises()
+      for (const [index, settle] of orderedSettlements.entries()) {
+        settle()
+        await flushPromises()
+        if (order === 'before' && index === 0) {
+          expect(catalogue.get('[role="status"]').text()).toBe(text.gl.loading)
+          expect(catalogue.find('ul').exists()).toBe(false)
+        } else {
+          expect(durations(catalogue)).toEqual(['8 h'])
+        }
+        expect(document.activeElement).toBe(select)
+      }
 
-    expect(durations(catalogue)).toEqual(['8 h'])
-    expect(catalogue.get('a').attributes('href')).toBe('/rutas/latest/')
-    expect(document.activeElement).toBe(select)
+      expect(durations(catalogue)).toEqual(['8 h'])
+      expect(catalogue.get('a').attributes('href')).toBe('/rutas/latest/')
+      expect(document.activeElement).toBe(select)
+    })
   })
 
   it.each([
