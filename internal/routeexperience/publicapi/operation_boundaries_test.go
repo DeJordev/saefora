@@ -179,29 +179,25 @@ func TestOperationWritesNothingWhenTheCallerCancels(t *testing.T) {
 	}
 }
 
-// blockUntilDone simulates a stage that is still working when the request's
-// deadline passes.
-func blockUntilDone(ctx context.Context) { <-ctx.Done() }
-
 func TestOperationAnswersAnExpiredRequestDeadlineWithTheGenericError(t *testing.T) {
-	tests := map[string]func(s *operationStack){
-		"during the forecast": func(s *operationStack) {
+	tests := map[string]func(s *operationStack, expireAt func(context.Context)){
+		"during the forecast": func(s *operationStack, expireAt func(context.Context)) {
 			s.forecast = func(ctx context.Context, _ hiking.Request, _ func() time.Time) (hiking.Result, error) {
-				blockUntilDone(ctx)
+				expireAt(ctx)
 				return hiking.Result{}, ctx.Err()
 			}
 		},
-		"during the final check": func(s *operationStack) {
+		"during the final check": func(s *operationStack, expireAt func(context.Context)) {
 			s.check = func(ctx context.Context, _ int) (publicroute.PublicationState, error) {
-				blockUntilDone(ctx)
+				expireAt(ctx)
 				return publicroute.PublicationUnchanged, nil
 			}
 		},
-		"during the retry": func(s *operationStack) {
+		"during the retry": func(s *operationStack, expireAt func(context.Context)) {
 			s.check = replacedOnce
 			s.input = func(ctx context.Context, call int) (publicroute.EvaluationInput, error) {
 				if call == 2 {
-					blockUntilDone(ctx)
+					expireAt(ctx)
 				}
 				return operationInput(3, 241), nil
 			}
@@ -209,14 +205,28 @@ func TestOperationAnswersAnExpiredRequestDeadlineWithTheGenericError(t *testing.
 	}
 	for name, configure := range tests {
 		t.Run(name, func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
-			defer cancel()
+			ctx, expire := newRequestDeadline(t)
 			stack := newOperationStack(3, testResult(3, favorableWindow(9)))
-			configure(stack)
+			reached := false
+			configure(stack, func(ctx context.Context) {
+				if err := ctx.Err(); err != nil {
+					t.Fatalf("stage reached after interruption: %v", err)
+				}
+				reached = true
+				expire()
+				<-ctx.Done()
+			})
 			request := httptest.NewRequest(http.MethodGet, evaluationTarget(), nil).WithContext(ctx)
 			recorder := httptest.NewRecorder()
 			stack.handler(t).ServeHTTP(recorder, request)
 
+			if !reached {
+				t.Fatal("deadline expired before the intended stage")
+			}
+			want := map[string][3]int{"during the forecast": {1, 1, 0}, "during the final check": {1, 1, 1}, "during the retry": {2, 1, 1}}[name]
+			if got := [3]int{stack.inputCalls, stack.forecastCalls, stack.checkCalls}; got != want {
+				t.Fatalf("stage work = %v, want %v with no work after expiry", got, want)
+			}
 			validateDelivered(t, request, recorder)
 			if recorder.Code != http.StatusInternalServerError || strings.TrimSpace(recorder.Body.String()) != `{"status":"error"}` {
 				t.Fatalf("got %d %s, want the generic 500", recorder.Code, recorder.Body)

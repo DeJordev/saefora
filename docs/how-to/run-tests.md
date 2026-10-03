@@ -65,7 +65,11 @@ As variantes `Boundaries` ocupan a única conexión dun pool real para probar
 o prazo da petición, a cancelación do cliente e o límite propio de cinco
 segundos, que esperan de verdade, e interrompen a petición en cada etapa:
 unha cancelación non escribe nada nin rexistra nada, e un prazo esgotado
-responde o 500 xenérico sen executar etapas posteriores:
+responde o 500 xenérico sen executar etapas posteriores. As probas de prazo
+por etapa, tanto HTTP como de integración, provocan a expiración desde a
+etapa elixida cun contexto controlado, sen esperar un temporizador real.
+Comproban que a petición chegou viva a esa etapa e que non continuou o
+traballo despois de expirar; a espera real consérvase nas probas do pool:
 
 ```sh
 make test-integration RUN=TestRouteExperienceEvaluation

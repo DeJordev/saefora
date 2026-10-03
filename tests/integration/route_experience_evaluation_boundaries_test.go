@@ -284,17 +284,3 @@ func assertCancelledAt(t *testing.T, f stagingFixture, start time.Time, stage in
 		t.Errorf("cancelled at %s: %d final checks, logged %q; want %d and no logs", stage.name, stages.checks, logs.String(), stage.checks)
 	}
 }
-
-func assertDeadlineAt(t *testing.T, f stagingFixture, start time.Time, stage interruptionStage, routeID uuid.UUID) {
-	t.Helper()
-	requestCtx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
-	defer cancel()
-	stages := stagesFor(t, f, stage, routeID, func(ctx context.Context) { <-ctx.Done() })
-	var logs bytes.Buffer
-	recorder := httptest.NewRecorder()
-	request := serveEvaluationWithin(requestCtx, stagedEvaluationAPI(t, f.pool, start, nil, stages, &logs), routeID, recorder)
-	assertGenericDeadlineError(t, "deadline at "+stage.name, request, recorder, &logs)
-	if stages.checks != stage.checks {
-		t.Errorf("deadline at %s: %d final checks, want %d", stage.name, stages.checks, stage.checks)
-	}
-}
