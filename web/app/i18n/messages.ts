@@ -35,11 +35,11 @@ export const messages = {
         any: 'Calquera duración',
         limits: { 120: 'Ata 2 h', 240: 'Ata 4 h', 360: 'Ata 6 h', 480: 'Ata 8 h' },
       },
-      facts: {
-        duration: 'Duración prevista',
-        distance: 'Distancia',
-        ascent: 'Desnivel positivo',
-      },
+    },
+    routeFacts: {
+      duration: 'Duración prevista',
+      distance: 'Distancia',
+      ascent: 'Desnivel positivo',
       units: {
         hours: 'h',
         minutes: 'min',
@@ -77,11 +77,11 @@ export const messages = {
         any: 'Cualquier duración',
         limits: { 120: 'Hasta 2 h', 240: 'Hasta 4 h', 360: 'Hasta 6 h', 480: 'Hasta 8 h' },
       },
-      facts: {
-        duration: 'Duración prevista',
-        distance: 'Distancia',
-        ascent: 'Desnivel positivo',
-      },
+    },
+    routeFacts: {
+      duration: 'Duración prevista',
+      distance: 'Distancia',
+      ascent: 'Desnivel positivo',
       units: {
         hours: 'h',
         minutes: 'min',

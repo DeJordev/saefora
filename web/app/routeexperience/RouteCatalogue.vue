@@ -15,8 +15,9 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId } from 'vue'
 
 import { listRoutes } from '../../generated'
-import type { LocalizedText, RouteList, RouteSummary } from '../../generated/types.gen'
+import type { RouteList, RouteSummary } from '../../generated/types.gen'
 import { messages, type Locale } from '../i18n/messages'
+import { displayText, routeFactFormat } from './route-facts'
 
 const props = defineProps<{
   locale: Locale
@@ -26,9 +27,6 @@ const PAGE_SIZE = 20
 const DURATION_LIMITS = [120, 240, 360, 480] as const
 type DurationLimit = typeof DURATION_LIMITS[number]
 const detailBase: Record<Locale, string> = { gl: '/rutas/', es: '/es/rutas/' }
-// Browsers without Galician ICU data would otherwise fall back to English
-// separators; Spanish shares Galician numeric conventions.
-const numberLocales: Record<Locale, string[]> = { gl: ['gl', 'es'], es: ['es'] }
 
 type State = 'loading' | 'empty' | 'success' | 'error'
 // Continuation feedback once a first page succeeded; 'end' admits no further page.
@@ -67,10 +65,8 @@ const statusMessage = computed(() => {
   }
   return nextCursor.value === undefined ? text.value.loaded : `${text.value.loaded} ${text.value.moreRemaining}`
 })
-const numbers = computed(() => ({
-  distance: new Intl.NumberFormat(numberLocales[props.locale], { maximumFractionDigits: 1 }),
-  ascent: new Intl.NumberFormat(numberLocales[props.locale], { maximumFractionDigits: 0 }),
-}))
+const factLabels = computed(() => messages[props.locale].routeFacts)
+const facts = computed(() => routeFactFormat(props.locale))
 
 async function requestPage(
   maxDurationMinutes: DurationLimit | undefined,
@@ -178,34 +174,8 @@ function selectDuration(event: Event): void {
   void load()
 }
 
-function displayName(name: LocalizedText): { text: string; lang?: 'gl' } {
-  if (props.locale === 'gl') {
-    return { text: name.gl }
-  }
-  return name.es === undefined ? { text: name.gl, lang: 'gl' } : { text: name.es }
-}
-
 function detailHref(route: RouteSummary): string {
   return `${detailBase[props.locale]}${encodeURIComponent(route.id)}/`
-}
-
-// Exact editorial duration; the catalogue never rounds it up.
-function formatDuration(minutes: number): string {
-  const { hours: h, minutes: min } = text.value.units
-  const wholeHours = Math.floor(minutes / 60)
-  const remainder = minutes % 60
-  if (wholeHours === 0) {
-    return `${remainder} ${min}`
-  }
-  return remainder === 0 ? `${wholeHours} ${h}` : `${wholeHours} ${h} ${remainder} ${min}`
-}
-
-function formatDistance(meters: number): string {
-  return `${numbers.value.distance.format(meters / 1000)} ${text.value.units.kilometres}`
-}
-
-function formatAscent(meters: number): string {
-  return `${numbers.value.ascent.format(meters)} ${text.value.units.metres}`
 }
 
 onMounted(() => {
@@ -270,16 +240,16 @@ onBeforeUnmount(() => {
         <h2>
           <a
             :href="detailHref(route)"
-            :lang="displayName(route.name).lang"
-          >{{ displayName(route.name).text }}</a>
+            :lang="displayText(route.name, locale).lang"
+          >{{ displayText(route.name, locale).text }}</a>
         </h2>
         <dl>
-          <dt>{{ text.facts.duration }}</dt>
-          <dd>{{ formatDuration(route.intendedDurationMinutes) }}</dd>
-          <dt>{{ text.facts.distance }}</dt>
-          <dd>{{ formatDistance(route.distanceMeters) }}</dd>
-          <dt>{{ text.facts.ascent }}</dt>
-          <dd>{{ formatAscent(route.ascentMeters) }}</dd>
+          <dt>{{ factLabels.duration }}</dt>
+          <dd>{{ facts.duration(route.intendedDurationMinutes) }}</dd>
+          <dt>{{ factLabels.distance }}</dt>
+          <dd>{{ facts.distance(route.distanceMeters) }}</dd>
+          <dt>{{ factLabels.ascent }}</dt>
+          <dd>{{ facts.ascent(route.ascentMeters) }}</dd>
         </dl>
       </li>
     </ul>
