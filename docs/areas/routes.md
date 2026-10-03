@@ -101,7 +101,9 @@ anteriores e fai inertes as respostas e movementos de foco atrasados.
 As ligazóns de detalle apuntan a `/rutas/{id}/` e `/es/rutas/{id}/`, cuxas
 páxinas montan `RouteDetail.vue` e toman o identificador da URL; véxase
 [detalle dunha ruta](../explanation/route-detail.md). A construción xeral do
-sitio aínda non xera as súas páxinas estáticas.
+sitio non as xera; `npm --prefix web run build:routes` produce as páxinas de
+todas as rutas publicadas e as carcasas de carga nunha versión local, como
+explica [xerar as páxinas estáticas das rutas](../how-to/generate-route-pages.md).
 
 ## Garda de dispoñibilidade
 

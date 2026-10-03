@@ -1,0 +1,168 @@
+import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join, relative } from 'node:path'
+import test from 'node:test'
+
+import { arrangeRouteRelease, SHELL_ROUTE_ID } from './route-detail-output.mjs'
+
+const ID = '0b5c3f2e-6a1d-4c8e-9f7a-2d4b6e8a0c11'
+const OTHER = '7e9d1c3b-5a2f-4e6d-8c0b-1a3f5e7d9b22'
+const TOKEN = `${'A'.repeat(42)}_`
+const OTHER_TOKEN = `${'B'.repeat(42)}-`
+
+function publication(id, token, name) {
+  return {
+    route: {
+      id,
+      name: { gl: name, es: `${name} es` },
+      shortDescription: { gl: `Descrición de ${name}` },
+      rights: { publicAttribution: `Atribución de ${name}` },
+    },
+    publicationToken: token,
+  }
+}
+
+const publications = [publication(ID, TOKEN, 'Fervenza <Toxa>'), publication(OTHER, OTHER_TOKEN, 'Outra ruta')]
+
+async function write(root, path, content) {
+  await mkdir(dirname(join(root, path)), { recursive: true })
+  await writeFile(join(root, path), content)
+}
+
+// Mirrors the actual `nuxt generate` layout of a route page build.
+async function nuxtOutput(t, extra = {}) {
+  const root = await mkdtemp(join(tmpdir(), 'saefora-route-output-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const files = {
+    'nuxt/nitro.json': '{}',
+    'nuxt/public/index.html': '<h1>Sae Fora</h1>',
+    'nuxt/public/_payload.json': '[{}]',
+    'nuxt/public/200.html': 'fallback',
+    'nuxt/public/404.html': 'not found',
+    'nuxt/public/_nuxt/entry.js': 'console.log(1)',
+    'nuxt/public/rutas/index.html': 'catalogue',
+    'nuxt/public/rutas/_payload.json': '[{}]',
+    'nuxt/public/es/index.html': 'inicio',
+    'nuxt/public/es/rutas/index.html': 'catálogo',
+    'nuxt/public/es/rutas/_payload.json': '[{}]',
+  }
+  for (const prefix of ['', 'es/']) {
+    files[`nuxt/public/${prefix}rutas/${SHELL_ROUTE_ID}/index.html`] = `shell ${prefix}`
+    files[`nuxt/public/${prefix}rutas/${SHELL_ROUTE_ID}/_payload.json`] = '[null]'
+    for (const { route, publicationToken } of publications) {
+      // Nuxt's payload escapes "<" and "/" as < and /.
+      const name = JSON.stringify(route.name.gl).replaceAll('<', '\\u003C')
+      files[`nuxt/public/${prefix}rutas/${route.id}/index.html`] = `<h1>${route.name.gl.replace('<', '&lt;').replace('>', '&gt;')}</h1>`
+      files[`nuxt/public/${prefix}rutas/${route.id}/_payload.json`] = `["${route.id}",${name},"${publicationToken}"]`
+    }
+  }
+  Object.assign(files, extra)
+  for (const [path, content] of Object.entries(files)) {
+    if (content !== undefined) {
+      await write(root, path, content)
+    }
+  }
+  return { root, nuxt: join(root, 'nuxt'), release: join(root, 'release') }
+}
+
+async function tree(root) {
+  const entries = await readdir(root, { recursive: true, withFileTypes: true })
+  return entries.filter((entry) => entry.isFile()).map((entry) => relative(root, join(entry.parentPath, entry.name))).sort()
+}
+
+function arrange(paths, overrides = {}) {
+  return arrangeRouteRelease({ nuxtOutput: paths.nuxt, releaseDirectory: paths.release, publications, ...overrides })
+}
+
+test('confines every route page to token-addressed artifacts and shells outside the public site', async (t) => {
+  const paths = await nuxtOutput(t)
+
+  await arrange(paths)
+
+  assert.deepEqual(await tree(join(paths.release, 'artifacts')), [
+    `routes/${ID}/${TOKEN}/_payload.json`,
+    `routes/${ID}/${TOKEN}/index.html`,
+    `routes/${OTHER}/${OTHER_TOKEN}/_payload.json`,
+    `routes/${OTHER}/${OTHER_TOKEN}/index.html`,
+    `routes/es/${ID}/${TOKEN}/_payload.json`,
+    `routes/es/${ID}/${TOKEN}/index.html`,
+    `routes/es/${OTHER}/${OTHER_TOKEN}/_payload.json`,
+    `routes/es/${OTHER}/${OTHER_TOKEN}/index.html`,
+    'shell/es/index.html',
+    'shell/index.html',
+  ])
+  assert.equal(await readFile(join(paths.release, 'artifacts/shell/es/index.html'), 'utf8'), 'shell es/')
+  assert.deepEqual(await tree(join(paths.release, 'public')), [
+    '200.html', '404.html', '_nuxt/entry.js', '_payload.json', 'es/index.html',
+    'es/rutas/_payload.json', 'es/rutas/index.html', 'index.html', 'rutas/_payload.json', 'rutas/index.html',
+  ])
+  assert.deepEqual((await readdir(paths.release)).sort(), ['artifacts', 'public'])
+})
+
+test('arranges an empty catalogue with only the shells', async (t) => {
+  const paths = await nuxtOutput(t)
+  for (const { route } of publications) {
+    await rm(join(paths.nuxt, 'public/rutas', route.id), { recursive: true })
+    await rm(join(paths.nuxt, 'public/es/rutas', route.id), { recursive: true })
+  }
+
+  await arrange(paths, { publications: [] })
+
+  assert.deepEqual(await tree(join(paths.release, 'artifacts')), ['shell/es/index.html', 'shell/index.html'])
+})
+
+test('produces the same release from the same output', async (t) => {
+  const first = await nuxtOutput(t)
+  const second = await nuxtOutput(t)
+
+  await arrange(first)
+  await arrange(second, { publications: [...publications].reverse() })
+
+  const files = await tree(first.release)
+  assert.deepEqual(await tree(second.release), files)
+  for (const file of files) {
+    assert.equal(await readFile(join(second.release, file), 'utf8'), await readFile(join(first.release, file), 'utf8'))
+  }
+})
+
+const leaks = [
+  ['a shared asset holding a route name', { 'nuxt/public/_nuxt/entry.js': 'const n = "Fervenza <Toxa>"' }],
+  ['a public manifest listing a route id', { 'nuxt/public/_nuxt/builds/meta/x.json': `{"prerendered":["/rutas/${ID}"]}` }],
+  ['the catalogue shell holding a token', { 'nuxt/public/rutas/index.html': `token ${OTHER_TOKEN}` }],
+  ['an HTML-escaped description', { 'nuxt/public/404.html': 'Descrición de Outra ruta' }],
+  ['a JSON-escaped name', { 'nuxt/public/_payload.json': '["Fervenza \\u003CToxa>"]' }],
+  ['a loading shell holding an attribution', { [`nuxt/public/es/rutas/${SHELL_ROUTE_ID}/index.html`]: 'Atribución de Outra ruta' }],
+]
+
+for (const [name, extra] of leaks) {
+  test(`fails on ${name}`, async (t) => {
+    const paths = await nuxtOutput(t, extra)
+
+    await assert.rejects(arrange(paths), /route data outside its guarded artifact/)
+  })
+}
+
+const incomplete = [
+  ['a missing route page', { [`nuxt/public/es/rutas/${OTHER}/index.html`]: undefined }],
+  ['a missing payload', { [`nuxt/public/rutas/${ID}/_payload.json`]: undefined }],
+  ['an extra file in a route page', { [`nuxt/public/rutas/${ID}/extra.js`]: 'x' }],
+  ['a route page without its token', { [`nuxt/public/rutas/${ID}/_payload.json`]: `["${ID}"]` }],
+  ['a page for an unlisted route', { 'nuxt/public/rutas/11111111-1111-4111-8111-111111111111/index.html': 'x' }],
+  ['a missing shell', { [`nuxt/public/rutas/${SHELL_ROUTE_ID}/index.html`]: undefined }],
+]
+
+for (const [name, change] of incomplete) {
+  test(`fails on ${name}`, async (t) => {
+    const paths = await nuxtOutput(t)
+    for (const [path, content] of Object.entries(change)) {
+      if (content === undefined) {
+        await rm(join(paths.root, path))
+      } else {
+        await write(paths.root, path, content)
+      }
+    }
+
+    await assert.rejects(arrange(paths), /route page output/)
+  })
+}

@@ -6,6 +6,21 @@ do sitio, que non contén datos de rutas. Non recibe a clave de sinatura nin
 desprega nada: a programación, o cambio da raíz web e o despregamento quedan
 fóra desta guía.
 
+## Xerar
+
+Coa API local en marcha e unha base con rutas publicadas, desde a raíz do
+repositorio:
+
+```sh
+npm --prefix web run build:routes -- --api-base http://127.0.0.1:8080 --output "$ROUTE_PAGES_DIR"
+```
+
+`ROUTE_PAGES_DIR` é un directorio absoluto fóra de `web`. A orde le a entrada,
+executa `nuxt generate` con todas as páxinas de ruta, ordena a saída e activa a
+versión; remata con `activated <versión> with <n> routes`. Ctrl+C cancela e
+conserva a versión anterior. Non a executes ao mesmo tempo que `make build`,
+porque as dúas comparten a caché de construción de Nuxt.
+
 ## Entrada pública
 
 [`web/scripts/route-detail-input.mjs`](../../web/scripts/route-detail-input.mjs)
@@ -45,5 +60,29 @@ operación atómica. Se falla a lectura, a xeración ou a activación, ou se se
 cancela, `current` segue apuntando á versión anterior e o `staging-*`
 elimínase. A entrada pública nunca forma parte dunha versión. As versións
 anteriores consérvanse; borralas é unha decisión de operación.
+
+## Contido dunha versión
+
+```text
+public/                                  sitio xeral, sen datos de rutas
+artifacts/routes/[es/]<id>/<token>/      index.html e _payload.json da ruta
+artifacts/shell/[es/]index.html          carcasa de carga de cada idioma
+```
+
+Nuxt escribe as páxinas de ruta dentro do sitio público; a xeración móveas a
+`artifacts` e falla se falta algunha páxina ou carga útil, se sobra algún
+ficheiro ou unha páxina dunha ruta non listada, ou se o identificador, o token,
+o nome, a descrición ou a atribución dalgunha ruta aparecen no sitio público ou
+nas carcasas, mesmo escapados en JSON ou HTML. Por iso o manifesto público de
+Nuxt (`experimental.appManifest`) está desactivado: listaría os identificadores
+das rutas xeradas. A carcasa sae de prerenderizar
+`/rutas/00000000-0000-0000-0000-000000000000/` sen entrada e non contén datos
+de ningunha ruta.
+
+Para servir a versión activa coa [garda de rutas](../areas/routes.md#garda-de-dispoñibilidade),
+a raíz do sitio é `current/public` e a raíz de artefactos é
+`current/artifacts`. Coa mesma entrada, dúas xeracións producen os mesmos
+ficheiros co mesmo contido salvo o identificador de construción de Nuxt e o
+instante de prerenderizado que Nuxt engade a cada páxina e carga útil.
 
 Volver ás [guías](README.md).

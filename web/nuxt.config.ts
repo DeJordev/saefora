@@ -1,12 +1,38 @@
+import { readdirSync } from 'node:fs'
+
+import { SHELL_ROUTE_ID } from './scripts/route-detail-output.mjs'
+
+// Route page generation (scripts/build-routes.mjs) sets both variables: the
+// public input directory of <route id>.json files and an owned output
+// directory. The generic build sets neither and contains no route data.
+const routeDetailInput = process.env.SAEFORA_ROUTE_DETAIL_INPUT
+const routePagesOutput = process.env.SAEFORA_ROUTE_PAGES_OUTPUT
+
+// The shell id has no input, so it renders the generic loading shell.
+function routeDetailPaths(directory: string): string[] {
+  const ids = readdirSync(directory)
+    .filter((file) => file.endsWith('.json'))
+    .map((file) => file.slice(0, -'.json'.length))
+    .sort()
+  return [SHELL_ROUTE_ID, ...ids].flatMap((id) => [`/rutas/${id}/`, `/es/rutas/${id}/`])
+}
+
 export default defineNuxtConfig({
   typescript: {
     strict: true,
   },
+  experimental: {
+    // The public build manifest lists every prerendered path, which would
+    // disclose route ids outside the guarded artifacts. Pages link with
+    // ordinary anchors, so client navigation never needs it.
+    appManifest: false,
+  },
   nitro: {
+    ...(routePagesOutput ? { output: { dir: routePagesOutput } } : {}),
     prerender: {
       // Catalogue shells are generated explicitly rather than discovered
       // through crawled entry links; they carry no route facts.
-      routes: ['/rutas/', '/es/rutas/'],
+      routes: ['/rutas/', '/es/rutas/', ...(routeDetailInput ? routeDetailPaths(routeDetailInput) : [])],
     },
   },
 })

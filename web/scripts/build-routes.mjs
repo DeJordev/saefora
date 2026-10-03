@@ -9,13 +9,17 @@
 // A failure at any step leaves `current` on the previous release. Release
 // retention, event coalescing, scheduling, the web-root switch and
 // deployment belong to platform operations.
+import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { lstat, mkdir, mkdtemp, readdir, rename, rm, stat, symlink, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, symlink, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, parse, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { parseArgs } from 'node:util'
 
 import { collectRouteDetailInput, writeRouteDetailInput } from './route-detail-input.mjs'
+import { arrangeRouteRelease } from './route-detail-output.mjs'
 
 const MARKER = '.saefora-route-pages'
 const defaultWebRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -78,16 +82,51 @@ async function activate(root, releaseDirectory) {
   }
 }
 
+async function runNuxtGenerate({ webRoot, inputDirectory, outputDirectory, signal }) {
+  const manifest = createRequire(join(webRoot, 'package.json')).resolve('nuxt/package.json')
+  const nuxt = join(dirname(manifest), JSON.parse(await readFile(manifest, 'utf8')).bin.nuxt)
+  const child = spawn(process.execPath, [nuxt, 'generate'], {
+    cwd: webRoot,
+    env: { ...process.env, SAEFORA_ROUTE_DETAIL_INPUT: inputDirectory, SAEFORA_ROUTE_PAGES_OUTPUT: outputDirectory },
+    signal,
+    stdio: 'inherit',
+  })
+  return new Promise((resolveRun, rejectRun) => {
+    child.once('error', rejectRun)
+    child.once('exit', (code, exitSignal) => {
+      if (code === 0) {
+        resolveRun()
+        return
+      }
+      rejectRun(new Error(`nuxt generate failed (${exitSignal ?? `exit ${code}`})`))
+    })
+  })
+}
+
+/**
+ * Generates the whole site with the route pages in `workDirectory` and
+ * arranges it into the guarded release layout.
+ */
+export async function generateRoutePages({ webRoot = defaultWebRoot, inputDirectory, releaseDirectory, workDirectory, signal }) {
+  const outputDirectory = join(workDirectory, 'nuxt')
+  await runNuxtGenerate({ webRoot, inputDirectory, outputDirectory, signal })
+  const publications = []
+  for (const file of (await readdir(inputDirectory)).sort()) {
+    publications.push(JSON.parse(await readFile(join(inputDirectory, file), 'utf8')))
+  }
+  await arrangeRouteRelease({ nuxtOutput: outputDirectory, releaseDirectory, publications })
+}
+
 /**
  * Builds and activates one complete local release of route pages. `generate`
- * receives the public input directory and the sorted route ids, and must
- * write the whole release into `releaseDirectory`. Resolves with the active
+ * receives the public input directory, the sorted route ids and a private
+ * work directory, and must write the whole release into `releaseDirectory`. Resolves with the active
  * release path and the number of generated routes.
  */
 export async function buildRoutes({
   apiBase,
   outputRoot,
-  generate,
+  generate = generateRoutePages,
   signal,
   webRoot = defaultWebRoot,
   collect = collectRouteDetailInput,
@@ -103,7 +142,7 @@ export async function buildRoutes({
     const routeIds = publications.map((publication) => publication.route.id).sort()
     const stagedRelease = join(staging, 'release')
     await mkdir(stagedRelease)
-    await generate({ inputDirectory, routeIds, releaseDirectory: stagedRelease, signal })
+    await generate({ inputDirectory, routeIds, releaseDirectory: stagedRelease, workDirectory: staging, signal })
     signal?.throwIfAborted()
 
     await mkdir(join(root, 'releases'), { recursive: true })
@@ -122,4 +161,24 @@ export async function buildRoutes({
   } finally {
     await rm(staging, { recursive: true, force: true })
   }
+}
+
+async function main() {
+  const { values } = parseArgs({ options: { 'api-base': { type: 'string' }, output: { type: 'string' } } })
+  if (!values['api-base'] || !values.output) {
+    throw new Error('usage: build-routes --api-base http://127.0.0.1:<port> --output <absolute directory>')
+  }
+  const controller = new AbortController()
+  for (const name of ['SIGINT', 'SIGTERM']) {
+    process.once(name, () => controller.abort())
+  }
+  const { release, routes } = await buildRoutes({ apiBase: values['api-base'], outputRoot: values.output, signal: controller.signal })
+  console.log(`activated ${release} with ${routes} routes`)
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((error) => {
+    console.error(`build-routes: ${error.message}`)
+    process.exitCode = 1
+  })
 }
