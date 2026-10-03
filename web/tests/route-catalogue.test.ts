@@ -54,6 +54,9 @@ const text = {
     retry: 'Reintentar',
     more: 'Hai máis rutas no catálogo que non se amosan aquí.',
     detailPrefix: '/rutas/',
+    durationLabel: 'Duración máxima',
+    durationChoices: ['Calquera duración', 'Ata 2 h', 'Ata 4 h', 'Ata 6 h', 'Ata 8 h'],
+    filteredEmpty: 'Non hai rutas que se axusten á duración máxima escollida.',
   },
   es: {
     loading: 'Cargando las rutas.',
@@ -62,6 +65,9 @@ const text = {
     retry: 'Reintentar',
     more: 'Hay más rutas en el catálogo que no se muestran aquí.',
     detailPrefix: '/es/rutas/',
+    durationLabel: 'Duración máxima',
+    durationChoices: ['Cualquier duración', 'Hasta 2 h', 'Hasta 4 h', 'Hasta 6 h', 'Hasta 8 h'],
+    filteredEmpty: 'No hay rutas que se ajusten a la duración máxima elegida.',
   },
 } as const
 
@@ -321,5 +327,228 @@ describe('RouteCatalogue', () => {
     expect(catalogue.findAll('ul > li')).toHaveLength(2)
     expect(catalogue.findAll('a').every((link) => link.attributes('href')?.startsWith('/rutas/'))).toBe(true)
     expect(catalogue.find('[tabindex]:not(h1)').exists()).toBe(false)
+  })
+})
+
+// RE-08: the maximum-duration select applies immediately and owns its requests.
+describe('RouteCatalogue duration filter', () => {
+  beforeEach(() => {
+    mockedListRoutes.mockReset()
+  })
+
+  afterEach(() => {
+    wrapper?.unmount()
+    wrapper = undefined
+  })
+
+  function query(call: number) {
+    return mockedListRoutes.mock.calls[call]![0]!.query
+  }
+
+  function signal(call: number) {
+    return mockedListRoutes.mock.calls[call]![0]!.signal!
+  }
+
+  function durations(catalogue: VueWrapper) {
+    return catalogue.findAll('ul > li').map((item) => item.get('dd').text())
+  }
+
+  async function focusedSelectChange(catalogue: VueWrapper, value: string) {
+    const select = catalogue.get('select')
+    ;(select.element as HTMLSelectElement).focus()
+    await select.setValue(value)
+    return select.element
+  }
+
+  it.each(locales)('offers a labelled native %s select with five choices defaulting to any', (locale) => {
+    deferredRequests()
+
+    const catalogue = mountCatalogue(locale)
+
+    const select = catalogue.get('select')
+    const label = catalogue.get('label')
+    expect(label.text()).toBe(text[locale].durationLabel)
+    expect(select.attributes('id')).toBeTruthy()
+    expect(label.attributes('for')).toBe(select.attributes('id'))
+    expect(select.findAll('option').map((option) => option.text())).toEqual(text[locale].durationChoices)
+    expect((select.element as HTMLSelectElement).selectedIndex).toBe(0)
+    expect(select.attributes('disabled')).toBeUndefined()
+    expect(query(0)).toEqual({ limit: 20 })
+  })
+
+  it('maps every choice to a fresh first page and omits the limit again for any', async () => {
+    deferredRequests()
+    const catalogue = mountCatalogue('gl')
+    const select = catalogue.get('select')
+    const values = select.findAll('option').map((option) => (option.element as HTMLOptionElement).value)
+
+    for (const value of [...values.slice(1), values[0]!]) {
+      await select.setValue(value)
+    }
+
+    expect(mockedListRoutes).toHaveBeenCalledTimes(6)
+    expect([1, 2, 3, 4, 5].map(query)).toEqual([
+      { limit: 20, maxDurationMinutes: 120 },
+      { limit: 20, maxDurationMinutes: 240 },
+      { limit: 20, maxDurationMinutes: 360 },
+      { limit: 20, maxDurationMinutes: 480 },
+      { limit: 20 },
+    ])
+  })
+
+  it('replaces cards with the server-filtered page for a four-hour maximum', async () => {
+    const { settlements } = deferredRequests()
+    const catalogue = mountCatalogue('gl')
+    settlements[0]!(success({
+      items: [
+        summary({ id: 'a', intendedDurationMinutes: 220 }),
+        summary({ id: 'b', intendedDurationMinutes: 240 }),
+        summary({ id: 'c', intendedDurationMinutes: 250 }),
+        summary({ id: 'd', intendedDurationMinutes: 721 }),
+      ],
+      nextCursor: 'opaque',
+    }))
+    await flushPromises()
+    expect(durations(catalogue)).toEqual(['3 h 40 min', '4 h', '4 h 10 min', '12 h 1 min'])
+
+    const select = await focusedSelectChange(catalogue, '240')
+
+    expect(query(1)).toEqual({ limit: 20, maxDurationMinutes: 240 })
+    expect(catalogue.find('ul').exists()).toBe(false)
+    expect(catalogue.text()).not.toContain(text.gl.more)
+    expect(catalogue.get('[role="status"]').text()).toBe(text.gl.loading)
+    expect(document.activeElement).toBe(select)
+
+    settlements[1]!(success({
+      items: [summary({ id: 'b', intendedDurationMinutes: 240 }), summary({ id: 'a', intendedDurationMinutes: 220 })],
+    }))
+    await flushPromises()
+
+    expect(durations(catalogue)).toEqual(['4 h', '3 h 40 min'])
+    expect(catalogue.text()).not.toContain(text.gl.more)
+    expect(document.activeElement).toBe(select)
+  })
+
+  it.each(locales)('explains a %s empty result for an active limit and the empty catalogue for any', async (locale) => {
+    const { settlements } = deferredRequests()
+    const catalogue = mountCatalogue(locale)
+    settlements[0]!(success({ items: [summary()] }))
+    await flushPromises()
+
+    const select = await focusedSelectChange(catalogue, '120')
+    settlements[1]!(success({ items: [] }))
+    await flushPromises()
+
+    expect(catalogue.get('[role="status"]').text()).toBe(text[locale].filteredEmpty)
+    expect(catalogue.find('ul').exists()).toBe(false)
+    expect(document.activeElement).toBe(select)
+    expect(catalogue.get('select').attributes('disabled')).toBeUndefined()
+
+    await catalogue.get('select').setValue('')
+    settlements[2]!(success({ items: [] }))
+    await flushPromises()
+
+    expect(catalogue.get('[role="status"]').text()).toBe(text[locale].empty)
+  })
+
+  it.each([
+    ['an API error', (settle: (result: ListResult) => void) => settle(failure({ status: 'error' }))],
+    ['a thrown failure', (_: unknown, reject: (reason: unknown) => void) => reject(new Error('secret.example'))],
+  ] as const)('keeps the selected limit after %s and retries that limit from the first page', async (_, fail) => {
+    const { settlements, rejections } = deferredRequests()
+    const catalogue = mountCatalogue('es')
+    settlements[0]!(success({ items: [summary()], nextCursor: 'opaque' }))
+    await flushPromises()
+
+    await focusedSelectChange(catalogue, '360')
+    fail(settlements[1]!, rejections[1]!)
+    await flushPromises()
+
+    expect(catalogue.get('[role="status"]').text()).toBe(text.es.error)
+    expect((catalogue.get('select').element as HTMLSelectElement).value).toBe('360')
+    expect(catalogue.get('select').attributes('disabled')).toBeUndefined()
+    expect(catalogue.text()).not.toContain('secret')
+
+    await catalogue.get('button').trigger('click')
+    settlements[2]!(success({ items: [summary({ intendedDurationMinutes: 300 })] }))
+    await flushPromises()
+
+    expect(query(2)).toEqual({ limit: 20, maxDurationMinutes: 360 })
+    expect(durations(catalogue)).toEqual(['5 h'])
+  })
+
+  it.each([
+    ['success', (settle: (result: ListResult) => void) => settle(success({ items: [summary({ id: 'old' })] }))],
+    ['API error', (settle: (result: ListResult) => void) => settle(failure({ status: 'error' }))],
+    ['rejection', (_: unknown, reject: (reason: unknown) => void) => reject(new DOMException('aborted', 'AbortError'))],
+  ] as const)('ignores an obsolete %s settled before or after the latest choice', async (_, settleOld) => {
+    const { settlements, rejections } = deferredRequests()
+    const catalogue = mountCatalogue('gl')
+    settlements[0]!(success({ items: [summary()] }))
+    await flushPromises()
+
+    await catalogue.get('select').setValue('240')
+    const select = await focusedSelectChange(catalogue, '480')
+    expect(signal(1).aborted).toBe(true)
+    expect(signal(2).aborted).toBe(false)
+
+    settleOld(settlements[1]!, rejections[1]!)
+    await flushPromises()
+    expect(catalogue.get('[role="status"]').text()).toBe(text.gl.loading)
+    expect(catalogue.find('ul').exists()).toBe(false)
+
+    settlements[2]!(success({ items: [summary({ id: 'latest', intendedDurationMinutes: 480 })] }))
+    await flushPromises()
+    settleOld(settlements[1]!, rejections[1]!)
+    await flushPromises()
+
+    expect(durations(catalogue)).toEqual(['8 h'])
+    expect(catalogue.get('a').attributes('href')).toBe('/rutas/latest/')
+    expect(document.activeElement).toBe(select)
+  })
+
+  it.each([
+    ['before', [1, 2]],
+    ['after', [2, 1]],
+  ] as const)('does not let an obsolete retry settled %s the new limit move focus or status', async (_, order) => {
+    const { settlements } = deferredRequests()
+    const catalogue = mountCatalogue('gl')
+    settlements[0]!(failure({ status: 'error' }))
+    await flushPromises()
+
+    await catalogue.get('button').trigger('click')
+    expect(document.activeElement).toBe(catalogue.get('h1').element)
+    const select = await focusedSelectChange(catalogue, '240')
+    expect(signal(1).aborted).toBe(true)
+
+    let latestSettled = false
+    for (const call of order) {
+      settlements[call]!(failure({ status: 'error' }))
+      latestSettled ||= call === 2
+      await flushPromises()
+      expect(catalogue.get('[role="status"]').text()).toBe(latestSettled ? text.gl.error : text.gl.loading)
+      expect(document.activeElement).toBe(select)
+    }
+
+    expect(mockedListRoutes).toHaveBeenCalledTimes(3)
+  })
+
+  it('aborts a changed-limit request on unmount and ignores its late settlement', async () => {
+    const { settlements } = deferredRequests()
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const catalogue = mountCatalogue('gl')
+    await catalogue.get('select').setValue('120')
+
+    catalogue.unmount()
+    wrapper = undefined
+    expect(signal(1).aborted).toBe(true)
+
+    settlements[1]!(success({ items: [summary()] }))
+    settlements[0]!(failure({ status: 'error' }))
+    await flushPromises()
+
+    expect(mockedListRoutes).toHaveBeenCalledTimes(2)
+    expect(error).not.toHaveBeenCalled()
+    error.mockRestore()
   })
 })

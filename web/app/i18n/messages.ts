@@ -21,10 +21,16 @@ export const messages = {
       title: 'Rutas de sendeirismo',
       loading: 'Cargando as rutas.',
       empty: 'Aínda non hai rutas dispoñibles no catálogo.',
+      filteredEmpty: 'Non hai rutas que se axusten á duración máxima escollida.',
       error: 'Non foi posible cargar as rutas. Téntao de novo.',
       retry: 'Reintentar',
       loaded: 'Rutas cargadas.',
       moreRemaining: 'Hai máis rutas no catálogo que non se amosan aquí.',
+      duration: {
+        label: 'Duración máxima',
+        any: 'Calquera duración',
+        limits: { 120: 'Ata 2 h', 240: 'Ata 4 h', 360: 'Ata 6 h', 480: 'Ata 8 h' },
+      },
       facts: {
         duration: 'Duración prevista',
         distance: 'Distancia',
@@ -53,10 +59,16 @@ export const messages = {
       title: 'Rutas de senderismo',
       loading: 'Cargando las rutas.',
       empty: 'Todavía no hay rutas disponibles en el catálogo.',
+      filteredEmpty: 'No hay rutas que se ajusten a la duración máxima elegida.',
       error: 'No ha sido posible cargar las rutas. Inténtalo de nuevo.',
       retry: 'Reintentar',
       loaded: 'Rutas cargadas.',
       moreRemaining: 'Hay más rutas en el catálogo que no se muestran aquí.',
+      duration: {
+        label: 'Duración máxima',
+        any: 'Cualquier duración',
+        limits: { 120: 'Hasta 2 h', 240: 'Hasta 4 h', 360: 'Hasta 6 h', 480: 'Hasta 8 h' },
+      },
       facts: {
         duration: 'Duración prevista',
         distance: 'Distancia',

@@ -32,18 +32,30 @@ A experiencia web e a valoración meteorolóxica non forman parte destas lectura
 
 [`web/app/routeexperience`](../../web/app/routeexperience) consome a API
 pública desde o navegador. `RouteCatalogue.vue` pide só a primeira páxina de
-20 rutas, sen área nin duración, e amosa na orde recibida o nome, a duración
-editorial exacta (220 minutos son 3 h 40 min), a distancia e o desnivel. Na
-interface en castelán usa o nome revisado en castelán ou, se non existe, o
-galego marcado con `lang="gl"`. Anuncia a carga, o catálogo baleiro, o aviso
-de máis resultados e un erro xenérico con reintento; ao desmontarse cancela a
-petición en curso.
+20 rutas, sen área, e amosa na orde recibida o nome, a duración editorial
+exacta (220 minutos son 3 h 40 min), a distancia e o desnivel. Na interface en
+castelán usa o nome revisado en castelán ou, se non existe, o galego marcado
+con `lang="gl"`. Anuncia a carga, o catálogo baleiro, o aviso de máis
+resultados e un erro xenérico con reintento; ao desmontarse cancela a petición
+en curso.
+
+Un selector nativo etiquetado «Duración máxima» ofrece calquera duración
+(predeterminada, sen `maxDurationMinutes`) ou ata 2, 4, 6 ou 8 horas (120, 240,
+360 ou 480 minutos). O cambio aplícase de inmediato: cancela a petición
+anterior, retira as tarxetas e o aviso de máis resultados, anuncia a carga e
+pide unha primeira páxina nova sen cursor, mantendo o foco no selector. O
+servidor filtra a duración editorial sen redondear, polo que ata 4 h inclúe
+3 h 40 min e exclúe 4 h 10 min; o compoñente non filtra nin ordena as
+tarxetas. Cun límite activo, un resultado baleiro indica que ningunha ruta se
+axusta á duración escollida. Un erro conserva o límite e o reintento pídeo de
+novo; unha resposta ou reintento obsoletos non cambian o resultado, o estado
+nin o foco.
 
 As páxinas `/rutas/` (galego, canónica) e `/es/rutas/` montan o compoñente.
-A xeración estática produce para elas só unha carcasa de carga xenérica, sen
-datos de rutas nin peticións á API; as rutas chegan no navegador, polo que as
+A xeración estática produce para elas só unha carcasa de carga xenérica, co
+selector na opción predeterminada e sen datos de rutas nin peticións á API; as rutas chegan no navegador, polo que as
 tarxetas requiren JavaScript. Só se amosa a primeira páxina: o catálogo indica
-se quedan máis rutas, pero aínda non permite filtralas nin cargar outras.
+se quedan máis rutas, pero aínda non permite cargar outras.
 `npm --prefix web run verify-static` comproba os metadatos de idioma e que a
 carcasa non contén feitos nin ligazóns de rutas.
 

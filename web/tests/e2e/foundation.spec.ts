@@ -14,6 +14,7 @@ const entries = [
     presentation: 'Información meteorolóxica para escoller rutas de sendeirismo e entender as condicións previstas.',
     link: 'Ir ao catálogo de rutas',
     title: 'Rutas de sendeirismo',
+    durationLabel: 'Duración máxima',
     loading: 'Cargando as rutas.',
     error: 'Non foi posible cargar as rutas. Téntao de novo.',
     more: 'Hai máis rutas no catálogo que non se amosan aquí.',
@@ -28,6 +29,7 @@ const entries = [
     presentation: 'Información meteorológica para elegir rutas de senderismo y entender las condiciones previstas.',
     link: 'Ir al catálogo de rutas',
     title: 'Rutas de senderismo',
+    durationLabel: 'Duración máxima',
     loading: 'Cargando las rutas.',
     error: 'No ha sido posible cargar las rutas. Inténtalo de nuevo.',
     more: 'Hay más rutas en el catálogo que no se muestran aquí.',
@@ -139,6 +141,8 @@ for (const entry of entries) {
     await expect(page.getByText(entry.more)).toBeVisible()
     await expect(page.getByRole('button')).toHaveCount(0)
 
+    await page.keyboard.press('Tab')
+    await expect(page.getByLabel(entry.durationLabel)).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(links.first()).toBeFocused()
 

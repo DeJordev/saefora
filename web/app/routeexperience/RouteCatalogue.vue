@@ -1,13 +1,15 @@
 <script setup lang="ts">
 /**
- * First page of the live public route catalogue for one interface locale.
+ * First page of the live public route catalogue for one interface locale,
+ * optionally limited to a maximum intended duration that the server applies.
  *
- * Owns exactly one in-flight generated listRoutes request at a time: the
- * request is aborted on unmount and a settlement that no longer belongs to
- * the active request never changes state. Renders only returned summaries in
- * response order; failures show generic localized feedback with one retry.
+ * Owns exactly one in-flight generated listRoutes request at a time: a new
+ * duration choice or unmount aborts it, and a settlement that no longer
+ * belongs to the active request never changes state or focus. Renders only
+ * returned summaries in response order; failures show generic localized
+ * feedback with one retry of the selected limit.
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId } from 'vue'
 
 import { listRoutes } from '../../generated'
 import type { LocalizedText, RouteList, RouteSummary } from '../../generated/types.gen'
@@ -18,6 +20,8 @@ const props = defineProps<{
 }>()
 
 const PAGE_SIZE = 20
+const DURATION_LIMITS = [120, 240, 360, 480] as const
+type DurationLimit = typeof DURATION_LIMITS[number]
 const detailBase: Record<Locale, string> = { gl: '/rutas/', es: '/es/rutas/' }
 // Browsers without Galician ICU data would otherwise fall back to English
 // separators; Spanish shares Galician numeric conventions.
@@ -30,10 +34,16 @@ const routes = shallowRef<readonly RouteSummary[]>([])
 const hasMore = ref(false)
 const heading = ref<HTMLHeadingElement>()
 const retryButton = ref<HTMLButtonElement>()
+const durationSelectId = useId()
+// Undefined means any duration: the request then omits the limit entirely.
+const maxDuration = ref<DurationLimit>()
 let activeRequest: AbortController | undefined
 
 const text = computed(() => messages[props.locale].catalogue)
 const statusMessage = computed(() => {
+  if (state.value === 'empty' && maxDuration.value !== undefined) {
+    return text.value.filteredEmpty
+  }
   if (state.value !== 'success') {
     return text.value[state.value]
   }
@@ -44,32 +54,41 @@ const numbers = computed(() => ({
   ascent: new Intl.NumberFormat(numberLocales[props.locale], { maximumFractionDigits: 0 }),
 }))
 
-async function requestFirstPage(signal: AbortSignal): Promise<RouteList | undefined> {
+async function requestFirstPage(
+  maxDurationMinutes: DurationLimit | undefined,
+  signal: AbortSignal,
+): Promise<RouteList | undefined> {
+  const query = maxDurationMinutes === undefined ? { limit: PAGE_SIZE } : { limit: PAGE_SIZE, maxDurationMinutes }
   try {
-    const result = await listRoutes({ query: { limit: PAGE_SIZE }, signal })
+    const result = await listRoutes({ query, signal })
     return Array.isArray(result.data?.items) ? result.data : undefined
   } catch {
     return undefined
   }
 }
 
-async function load(): Promise<void> {
+// Resolves true only when this load settled as the active request.
+async function load(): Promise<boolean> {
+  activeRequest?.abort()
   const request = new AbortController()
   activeRequest = request
+  routes.value = []
+  hasMore.value = false
   state.value = 'loading'
 
-  const page = await requestFirstPage(request.signal)
+  const page = await requestFirstPage(maxDuration.value, request.signal)
   if (activeRequest !== request) {
-    return
+    return false
   }
   activeRequest = undefined
   if (page === undefined) {
     state.value = 'error'
-    return
+    return true
   }
   routes.value = page.items
   hasMore.value = page.nextCursor !== undefined
   state.value = page.items.length === 0 ? 'empty' : 'success'
+  return true
 }
 
 async function retry(): Promise<void> {
@@ -77,11 +96,17 @@ async function retry(): Promise<void> {
     return
   }
   heading.value?.focus()
-  await load()
-  if (state.value === 'error') {
+  const settled = await load()
+  if (settled && state.value === 'error') {
     await nextTick()
     retryButton.value?.focus()
   }
+}
+
+function selectDuration(event: Event): void {
+  const value = Number((event.target as HTMLSelectElement).value)
+  maxDuration.value = DURATION_LIMITS.find((limit) => limit === value)
+  void load()
 }
 
 function displayName(name: LocalizedText): { text: string; lang?: 'gl' } {
@@ -132,6 +157,23 @@ onBeforeUnmount(() => {
     >
       {{ text.title }}
     </h1>
+    <label :for="durationSelectId">{{ text.duration.label }}</label>
+    <select
+      :id="durationSelectId"
+      :value="maxDuration ?? ''"
+      @change="selectDuration"
+    >
+      <option value="">
+        {{ text.duration.any }}
+      </option>
+      <option
+        v-for="limit in DURATION_LIMITS"
+        :key="limit"
+        :value="limit"
+      >
+        {{ text.duration.limits[limit] }}
+      </option>
+    </select>
     <p
       role="status"
       aria-live="polite"
