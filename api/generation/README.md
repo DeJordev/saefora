@@ -21,14 +21,11 @@ exiting non-zero so an invalid contract never reaches generated clients.
 
 ## Route evaluation models
 
-The contract declares the route evaluation schemas (`RouteEvaluationResponse`
-and its outcome, forecast, point, window and evidence unions) before any
-operation references them; no route evaluation endpoint is served yet. The
-existing operations are the only ones registered. oapi-codegen prunes
-unreferenced schemas by default, so the Go models configuration temporarily
-sets the official `output-options.skip-prune: true`; it will be removed once
-the operation is registered and references every model. The embedded
-specification configuration is unchanged.
+`getRouteEvaluation` references every route evaluation schema
+(`RouteEvaluationResponse` and its outcome, forecast, point, window and
+evidence unions), so oapi-codegen's default pruning of unreferenced schemas
+keeps all of them. A schema that no operation references disappears from the
+generated Go models; declare it together with the operation that uses it.
 
 `go test ./api/generation/validate/...` validates complete documents of every
 outcome against these schemas, rejects unknown members, missing members, null
