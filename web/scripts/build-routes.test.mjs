@@ -4,7 +4,7 @@ import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 
-import { buildRoutes } from './build-routes.mjs'
+import { buildRoutes, generateRoutePages } from './build-routes.mjs'
 
 const API = 'http://127.0.0.1:8080'
 const TOKEN = `${'A'.repeat(42)}_`
@@ -188,3 +188,64 @@ test('refuses an output path that is a file', async (t) => {
 
   await assert.rejects(buildRoutes(options(paths)), /not a route page output/)
 })
+
+// A real subprocess with file gates makes cancellation ordering observable
+// without assuming how quickly the operating system delivers SIGTERM.
+async function cancellableNuxt(t, paths, ignoresTermination) {
+  const pkg = join(paths.webRoot, 'node_modules', 'nuxt')
+  await mkdir(pkg, { recursive: true })
+  await writeFile(join(paths.webRoot, 'package.json'), '{}')
+  await writeFile(join(pkg, 'package.json'), JSON.stringify({ bin: { nuxt: 'fixture.mjs' } }))
+  const ready = join(paths.directory, 'ready')
+  const stopping = join(paths.directory, 'stopping')
+  const finish = join(paths.directory, 'finish')
+  await writeFile(join(pkg, 'fixture.mjs'), `
+    import { existsSync, writeFileSync } from 'node:fs';
+    process.on('SIGTERM', () => writeFileSync(${JSON.stringify(stopping)}, 'stopping'));
+    writeFileSync(${JSON.stringify(ready)}, String(process.pid));
+    setInterval(() => { if (!${ignoresTermination} && existsSync(${JSON.stringify(finish)})) process.exit(0) }, 10);
+  `)
+  const child = { pid: undefined }
+  t.after(async () => {
+    try { process.kill(child.pid, 'SIGKILL') } catch { /* Already stopped or never started. */ }
+  })
+  return { ready, stopping, finish, child }
+}
+
+async function waitForFile(path) {
+  for (let attempt = 0; attempt < 500; attempt += 1) {
+    try { return await readFile(path, 'utf8') } catch (error) {
+      if (error.code !== 'ENOENT') throw error
+    }
+    await new Promise((resolveWait) => setTimeout(resolveWait, 10))
+  }
+  throw new Error(`subprocess did not reach ${path}`)
+}
+
+for (const ignoresTermination of [false, true]) {
+  test(`cancellation waits for the real generator before cleanup (ignores termination: ${ignoresTermination})`, async (t) => {
+    const paths = await workspace(t)
+    await buildRoutes(options(paths))
+    const gates = await cancellableNuxt(t, paths, ignoresTermination)
+    const controller = new AbortController()
+    let settled = false
+    const result = buildRoutes(options(paths, {
+      signal: controller.signal,
+      generate: (input) => generateRoutePages({ ...input, webRoot: paths.webRoot }),
+    })).catch((error) => { settled = true; return error })
+    const pid = Number(await waitForFile(gates.ready))
+    gates.child.pid = pid
+    controller.abort()
+    await waitForFile(gates.stopping)
+    try {
+      assert.equal(settled, false, 'generation must own the child until it exits')
+      assert.ok((await readdir(paths.outputRoot)).some((name) => name.startsWith('staging-')))
+    } finally {
+      if (!ignoresTermination) await writeFile(gates.finish, 'finish')
+    }
+    assert.equal((await result).name, 'AbortError')
+    assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' })
+    assert.equal(await current(paths.outputRoot), join('releases', 'release-1'))
+    assert.deepEqual((await readdir(paths.outputRoot)).sort(), ['.saefora-route-pages', 'current', 'releases'])
+  })
+}

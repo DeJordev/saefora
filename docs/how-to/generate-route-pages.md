@@ -18,7 +18,9 @@ npm --prefix web run build:routes -- --api-base http://127.0.0.1:8080 --output "
 `ROUTE_PAGES_DIR` é un directorio absoluto fóra de `web`. A orde le a entrada,
 executa `nuxt generate` con todas as páxinas de ruta, ordena a saída e activa a
 versión; remata con `activated <versión> with <n> routes`. Ctrl+C cancela e
-conserva a versión anterior. Non a executes ao mesmo tempo que `make build`,
+conserva a versión anterior. A limpeza agarda a que remate o proceso de
+xeración; se non remata nun segundo tras a cancelación, termínase á forza.
+Non a executes ao mesmo tempo que `make build`,
 porque as dúas comparten a caché de construción de Nuxt.
 
 ## Entrada pública

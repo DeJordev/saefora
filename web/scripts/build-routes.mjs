@@ -90,8 +90,22 @@ async function runNuxtGenerate({ webRoot, inputDirectory, outputDirectory, signa
     stdio: 'inherit',
   })
   return new Promise((resolveRun, rejectRun) => {
-    child.once('error', rejectRun)
-    child.once('exit', (code, exitSignal) => {
+    let failure
+    let terminationTimer
+    // AbortError reports the signal, not process completion. Keep ownership
+    // until close, forcing termination if graceful shutdown does not finish.
+    child.once('error', (error) => {
+      failure = error
+      if (error.name === 'AbortError') {
+        terminationTimer = setTimeout(() => child.kill('SIGKILL'), 1000)
+      }
+    })
+    child.once('close', (code, exitSignal) => {
+      clearTimeout(terminationTimer)
+      if (failure) {
+        rejectRun(failure)
+        return
+      }
       if (code === 0) {
         resolveRun()
         return
