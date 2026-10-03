@@ -22,6 +22,12 @@ mesma base e os mesmos argumentos fixos que a suite completa:
 make test-integration RUN='TestForecastRead(Current|Exact)'
 ```
 
+As probas que arrincan a API como proceso propio, `TestAPIBinary` e as de
+navegador, xeran en cada arranque unha clave de sinatura de publicacións
+desbotable e pásana só a ese proceso en `ROUTE_PUBLICATION_TOKEN_KEY`. Non
+precisas definila para executalas, e unha clave exportada na túa sesión
+nunca chega a eses procesos.
+
 A suite completa ten un límite de 45 minutos, porque supera o límite de 10
 minutos que `go test` aplica por defecto; só as probas do catálogo de rutas
 levan uns 35 minutos co PostGIS emulado. Unha proba bloqueada segue fallando

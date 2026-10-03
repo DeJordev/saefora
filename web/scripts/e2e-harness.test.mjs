@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -104,4 +105,42 @@ test('waits for a readiness check that is slow but within the contractual bound'
 
   const response = await fetch(`${scenario.origin}/api/v1/health/ready`)
   assert.equal(response.status, 200)
+})
+
+test('gives each owned API process its own disposable signing key instead of an inherited one', async (t) => {
+  const staticDirectory = await createStaticArtifact()
+  t.after(() => rm(staticDirectory, { recursive: true, force: true }))
+
+  const inheritedKey = Buffer.alloc(32, 7).toString('base64')
+  const previousKey = process.env.ROUTE_PUBLICATION_TOKEN_KEY
+  process.env.ROUTE_PUBLICATION_TOKEN_KEY = inheritedKey
+  t.after(() => {
+    if (previousKey === undefined) {
+      delete process.env.ROUTE_PUBLICATION_TOKEN_KEY
+    } else {
+      process.env.ROUTE_PUBLICATION_TOKEN_KEY = previousKey
+    }
+  })
+
+  // The fake API validates the key as the real startup will and records only
+  // its fingerprint, so the key itself never leaves the child process.
+  const fingerprints = []
+  for (const run of ['first', 'second']) {
+    const fingerprintFile = join(staticDirectory, `${run}.fingerprint`)
+    const scenario = await startManagedScenario({
+      name: 'ready',
+      staticDirectory,
+      databaseURL: 'postgres://saefora:unused@127.0.0.1:5432/saefora?sslmode=disable',
+      expectedStatus: 200,
+      api: fakeAPI(200, { FAKE_KEY_FINGERPRINT_FILE: fingerprintFile }),
+      readinessTimeoutMs: 1_000,
+    })
+    await scenario.stop()
+    fingerprints.push(await readFile(fingerprintFile, 'utf8'))
+  }
+
+  const inheritedFingerprint = createHash('sha256').update(Buffer.from(inheritedKey, 'base64')).digest('hex')
+  assert.notEqual(fingerprints[0], inheritedFingerprint)
+  assert.notEqual(fingerprints[1], inheritedFingerprint)
+  assert.notEqual(fingerprints[0], fingerprints[1])
 })

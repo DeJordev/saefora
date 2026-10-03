@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { createServer } from 'node:net'
 
@@ -11,6 +12,7 @@ const readinessPollIntervalMs = 50
 // would cancel a legitimate check and orphan it inside the API process.
 const readinessRequestTimeoutMs = 2_500
 const processShutdownTimeoutMs = 11_000
+const signingKeyBytes = 32
 
 function delay(milliseconds) {
   return new Promise((resolveDelay) => setTimeout(resolveDelay, milliseconds))
@@ -97,6 +99,10 @@ async function waitForReadiness({ name, origin, expectedStatus, apiProcess, star
  * Starts an owned API process, waits for its contractual readiness state, and
  * presents it through the loopback static/proxy origin used by browser tests.
  *
+ * Each process receives a freshly generated, disposable route publication
+ * signing key that replaces any inherited value, so a developer's key never
+ * reaches a test process and tokens never outlive the scenario.
+ *
  * When startup fails the owned process is stopped before the rejection, and the
  * rejected error carries its pid as `stoppedAPIPid` so a caller can verify that
  * nothing was orphaned.
@@ -116,6 +122,7 @@ export async function startManagedScenario({
       ...process.env,
       ...api.environment,
       DATABASE_URL: databaseURL,
+      ROUTE_PUBLICATION_TOKEN_KEY: randomBytes(signingKeyBytes).toString('base64'),
       HTTP_ADDR: `127.0.0.1:${apiPort}`,
     },
     stdio: 'ignore',

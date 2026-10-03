@@ -4,6 +4,8 @@ package integration_test
 
 import (
 	"bytes"
+	"crypto/rand"
+	"encoding/base64"
 	"io"
 	"net/http"
 	"os"
@@ -65,6 +67,7 @@ func TestAPIBinaryServesHealthAgainstDevelopmentDatabase(t *testing.T) {
 	cmd.Env = []string{
 		"DATABASE_URL=" + os.Getenv("DATABASE_URL"),
 		"HTTP_ADDR=" + addr,
+		"ROUTE_PUBLICATION_TOKEN_KEY=" + disposableSigningKey(t),
 	}
 	stderr := &syncBuffer{}
 	cmd.Stderr = stderr
@@ -105,6 +108,19 @@ func TestAPIBinaryServesHealthAgainstDevelopmentDatabase(t *testing.T) {
 	case <-time.After(shutdownTimeout):
 		t.Fatalf("expected exit within %s, got none\n%s", shutdownTimeout, stderr)
 	}
+}
+
+// disposableSigningKey returns a fresh route publication signing key in the
+// padded standard base64 form the API requires. It exists only for the owned
+// child process, so tests never depend on or reveal a developer's key.
+func disposableSigningKey(t *testing.T) string {
+	t.Helper()
+
+	key := make([]byte, 32)
+	if _, err := rand.Read(key); err != nil {
+		t.Fatalf("generate signing key: %v", err)
+	}
+	return base64.StdEncoding.EncodeToString(key)
 }
 
 // waitForLiveness blocks until the started binary answers liveness. A process that
