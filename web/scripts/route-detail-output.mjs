@@ -11,16 +11,16 @@
 // route's identity and text. Anything unexpected fails the release instead of
 // being copied or left reachable.
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import { join, relative } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 
 import { messages } from '../app/i18n/messages.ts'
+import { isRouteId } from '../app/routeexperience/route-publication.ts'
 
 /** Route id prerendered without input to produce the generic loading shell. */
 export const SHELL_ROUTE_ID = '00000000-0000-0000-0000-000000000000'
 
 const localePrefixes = ['', 'es/']
 const pageFiles = ['_payload.json', 'index.html']
-const routeDirectory = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 // Shorter texts could match ordinary interface words; ids and tokens are
 // always distinctive.
 const MIN_TEXT_LENGTH = 6
@@ -45,10 +45,10 @@ async function moveRoutePage(source, target, expected) {
   if (files.join() !== pageFiles.join()) {
     throw outputError(`${source} holds [${files.join(', ')}]`)
   }
-  for (const text of expected) {
-    if (!(await readFile(join(source, '_payload.json'), 'utf8')).includes(text)) {
-      throw outputError(`${source} payload does not carry ${text}`)
-    }
+  const payload = await readFile(join(source, '_payload.json'), 'utf8')
+  const missing = expected.find((text) => !payload.includes(text))
+  if (missing !== undefined) {
+    throw outputError(`${source} payload does not carry ${missing}`)
   }
   await mkdir(target, { recursive: true })
   for (const file of pageFiles) {
@@ -62,7 +62,7 @@ async function moveShell(source, target) {
   if (!files.includes('index.html')) {
     throw outputError(`missing loading shell ${source}`)
   }
-  await mkdir(join(target, '..'), { recursive: true })
+  await mkdir(dirname(target), { recursive: true })
   await rename(join(source, 'index.html'), target)
   // The shell's own payload is generic and never served.
   await rm(source, { recursive: true })
@@ -70,7 +70,7 @@ async function moveShell(source, target) {
 
 async function assertNoRouteDirectories(publicDirectory) {
   for (const prefix of localePrefixes) {
-    const remaining = (await filesIn(join(publicDirectory, `${prefix}rutas`))).filter((name) => routeDirectory.test(name))
+    const remaining = (await filesIn(join(publicDirectory, `${prefix}rutas`))).filter(isRouteId)
     if (remaining.length > 0) {
       throw outputError(`unlisted route pages ${remaining.join(', ')}`)
     }
@@ -125,12 +125,12 @@ function escapeHTML(text) {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 }
 
-function errorDocument(locale, heading, retry) {
+function errorDocument(locale, heading, { offersRetry }) {
   const text = messages[locale].detail
   const catalogue = locale === 'gl' ? '/rutas/' : '/es/rutas/'
   // An empty href reloads the same URL: an HTTP failure before the page
   // loaded cannot be repaired by the page's own retry.
-  const retryLink = retry ? `<p><a href="">${escapeHTML(text.retry)}</a></p>` : ''
+  const retryLink = offersRetry ? `<p><a href="">${escapeHTML(text.retry)}</a></p>` : ''
   return `<!doctype html>
 <html lang="${locale}">
 <head>
@@ -154,8 +154,8 @@ async function writeErrorDocuments(directory) {
   for (const [locale, prefix] of [['gl', ''], ['es', 'es/']]) {
     const text = messages[locale].detail
     await mkdir(join(directory, prefix), { recursive: true })
-    await writeFile(join(directory, prefix, '404.html'), errorDocument(locale, text.unavailable, false))
-    await writeFile(join(directory, prefix, 'error.html'), errorDocument(locale, text.error, true))
+    await writeFile(join(directory, prefix, '404.html'), errorDocument(locale, text.unavailable, { offersRetry: false }))
+    await writeFile(join(directory, prefix, 'error.html'), errorDocument(locale, text.error, { offersRetry: true }))
   }
 }
 

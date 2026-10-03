@@ -95,7 +95,7 @@ async function currentPublication(fetch, origin, id, options) {
   if (publication === undefined) {
     throw new Error(`route ${id} answered an invalid publication`)
   }
-  return { route: publication.route, publicationToken: publication.publicationToken }
+  return publication
 }
 
 /**

@@ -57,16 +57,14 @@ async function claimOutputRoot(outputRoot, webRoot) {
   if (root === parse(root).root || root === resolve(homedir()) || contains(web, root) || contains(root, web)) {
     throw new Error(`unsafe route page output: ${root}`)
   }
-  if (!(await exists(root))) {
-    await mkdir(root, { recursive: true })
-    await writeFile(join(root, MARKER), '')
-    return root
+  if (await exists(root)) {
+    const owned = (await stat(root)).isDirectory()
+      && ((await readdir(root)).length === 0 || await exists(join(root, MARKER)))
+    if (!owned) {
+      throw new Error(`existing path is not a route page output: ${root}`)
+    }
   }
-  const owned = (await stat(root)).isDirectory()
-    && ((await readdir(root)).length === 0 || await exists(join(root, MARKER)))
-  if (!owned) {
-    throw new Error(`existing path is not a route page output: ${root}`)
-  }
+  await mkdir(root, { recursive: true })
   await writeFile(join(root, MARKER), '')
   return root
 }
@@ -120,8 +118,8 @@ export async function generateRoutePages({ webRoot = defaultWebRoot, inputDirect
 /**
  * Builds and activates one complete local release of route pages. `generate`
  * receives the public input directory, the sorted route ids and a private
- * work directory, and must write the whole release into `releaseDirectory`. Resolves with the active
- * release path and the number of generated routes.
+ * work directory, and must write the whole release into `releaseDirectory`.
+ * Resolves with the active release path and the number of generated routes.
  */
 export async function buildRoutes({
   apiBase,
