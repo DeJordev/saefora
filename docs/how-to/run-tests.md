@@ -60,7 +60,12 @@ inválida antes de escoitar, que segue viva sen base de datos e que o token de
 publicación se mantén entre reinicios coa mesma clave e cambia ao rotala.
 As variantes `Races` confirman substitucións e retiradas reais, ou fan
 caducar o permiso, entre as etapas da valoración: sempre se executan o
-lector e o avaliador reais, e só se intercala a acción da proba antes deles:
+lector e o avaliador reais, e só se intercala a acción da proba antes deles.
+As variantes `Boundaries` ocupan a única conexión dun pool real para probar
+o prazo da petición, a cancelación do cliente e o límite propio de cinco
+segundos, que esperan de verdade, e interrompen a petición en cada etapa:
+unha cancelación non escribe nada nin rexistra nada, e un prazo esgotado
+responde o 500 xenérico sen executar etapas posteriores:
 
 ```sh
 make test-integration RUN=TestRouteExperienceEvaluation
