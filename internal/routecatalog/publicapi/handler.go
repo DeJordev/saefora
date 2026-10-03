@@ -52,12 +52,16 @@ func (h Handler) GetRoute(ctx context.Context, request api.GetRouteRequestObject
 		return nil, err
 	}
 	return api.GetRoute200JSONResponse{
-		Body:    routeDetail(route),
+		Body:    RouteDetail(route),
 		Headers: api.GetRoute200ResponseHeaders{CacheControl: cacheControlNoStore},
 	}, nil
 }
 
-func routeDetail(route publicroute.Route) api.RouteDetail {
+// RouteDetail is the public detail of route as every operation presents it:
+// reviewed localized text, attribution, access review day, 1-based evaluation
+// points and the complete track as a GeoJSON LineString. It is the single
+// projection of a published route, reused by consumers that embed one.
+func RouteDetail(route publicroute.Route) api.RouteDetail {
 	points := make([]api.EvaluationPoint, len(route.Points))
 	for i, p := range route.Points {
 		points[i] = api.EvaluationPoint{
