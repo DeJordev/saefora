@@ -14,6 +14,22 @@ Todas as respostas definen `Cache-Control: no-store` e JSON. Non existe aínda
 un extremo HTTP de predición. Para o significado da dispoñibilidade, véxase
 [vida e esquema](../explanation/readiness.md).
 
+## Valoración dunha ruta, en preparación
+
+A operación `GET /api/v1/routes/{routeId}/evaluation` (`getRouteEvaluation`)
+aínda non está rexistrada nin figura no contrato servido: a táboa anterior
+recolle os únicos extremos dispoñibles. O transporte xa prepara dúas regras
+limitadas a esa operación, sen cambiar as demais:
+
+- Rexeita calquera query string non baleira, incluídos parámetros
+  descoñecidos, baleiros, repetidos ou mal formados, co mesmo
+  `400 {"code":"invalid_request"}` e sen indicar o motivo. Un `?` sen
+  parámetros non conta como query.
+- Se o cliente cancela a petición, non se intenta ningunha resposta, nin
+  sequera unha xa calculada, e a cancelación propia do cliente non se rexistra
+  como erro do servidor. Cun cliente aínda conectado, esgotar o prazo
+  responde o `500` xenérico, aínda que o erro inclúa tamén unha cancelación.
+
 ## Detalle dunha ruta
 
 `GET /api/v1/routes/{routeId}` devolve a revisión pública vixente dunha ruta

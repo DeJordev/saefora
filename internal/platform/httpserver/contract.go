@@ -13,6 +13,11 @@ import (
 	"github.com/getkin/kin-openapi/routers/legacy"
 )
 
+// routeEvaluationOperationID names the route evaluation operation. It
+// accepts no query parameters at all, and a caller that disconnects receives
+// no response; both rules are scoped to it so other operations keep theirs.
+const routeEvaluationOperationID = "getRouteEvaluation"
+
 // contractValidator checks incoming requests against the embedded OpenAPI
 // specification before they reach a handler.
 //
@@ -72,6 +77,11 @@ func (v *contractValidator) middleware(next http.Handler) http.Handler {
 			return
 		}
 
+		if refusesQuery(route) && r.URL.RawQuery != "" {
+			v.reject(w, route)
+			return
+		}
+
 		if err := v.validate(r.Context(), &openapi3filter.RequestValidationInput{
 			Request:    r,
 			PathParams: pathParams,
@@ -83,6 +93,13 @@ func (v *contractValidator) middleware(next http.Handler) http.Handler {
 
 		next.ServeHTTP(w, r)
 	})
+}
+
+// refusesQuery reports whether route's operation rejects every nonempty query
+// string, including undeclared, empty-valued, repeated or malformed
+// parameters, which request validation alone would ignore.
+func refusesQuery(route *routers.Route) bool {
+	return route.Operation != nil && route.Operation.OperationID == routeEvaluationOperationID
 }
 
 // isUndocumentedRequest reports whether the router declined the request
