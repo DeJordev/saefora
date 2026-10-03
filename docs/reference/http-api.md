@@ -109,7 +109,7 @@ busca de texto, ordenación por relevancia nin categorías meteorolóxicas.
 |---|---|
 | `limit` | Tamaño da páxina, de 1 a 100; 20 se se omite. |
 | `bbox` | Área opcional `oeste,sur,leste,norte` en graos WGS 84. Só se listan as rutas cuxa pista real corta a área, bordo incluído; o punto de inicio pode quedar fóra. O oeste ha de ser menor ca o leste e o sur menor ca o norte; non se admiten caixas degradadas nin que crucen o antimeridiano. Unha área válida sen rutas devolve unha páxina baleira. |
-| `cursor` | Continuación opaca, como máximo de 1024 caracteres, tomada de `nextCursor`. A petición ha de repetir o mesmo `limit` efectivo e a mesma `bbox`; omitir `limit` equivale a 20 e dúas `bbox` numericamente iguais son a mesma. |
+| `cursor` | Continuación opaca, como máximo de 1024 caracteres, tomada de `nextCursor`. A petición ha de repetir o mesmo `limit` efectivo e a mesma `bbox`; omitir `limit` equivale a 20 e dúas `bbox` numericamente iguais son a mesma. O formato pode cambiar; os cursores emitidos por versións anteriores da API seguen sendo válidos coas mesmas condicións. |
 
 Un parámetro repetido, un número non finito, unha coordenada fóra de rango ou
 un cursor mal formado, dunha versión descoñecida ou doutra petición responden
@@ -130,7 +130,7 @@ Exemplo de resposta a `GET /api/v1/routes?limit=1` cando hai máis rutas:
       "bbox": [-8.22, 42.6, -8.2, 42.62]
     }
   ],
-  "nextCursor": "AW8dLB6KjExHn2FdHIwqaxABAA"
+  "nextCursor": "Am8dLB6KjExHn2FdHIwqaxABAAA"
 }
 ```
 
