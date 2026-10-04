@@ -81,6 +81,16 @@ ordénanse polo seu inicio sen fusionalas. A data nómease co día da semana dos
 recursos da interface e en forma numérica, para que un navegador sen datos
 ICU galegos non a amose noutro idioma.
 
+`candidate-day.ts` agrupa as xanelas pola data local do seu inicio en
+Europe/Madrid, nunca pola data UTC nin pola data de remate. Só existen os días
+nos que comeza polo menos unha xanela: non se inventan datas intermedias nin
+fóra do horizonte subministrado, e cada xanela segue separada, unha soa vez e
+na orde do seu inicio. Ao chegar unha nova valoración consérvase o día
+seleccionado se aínda ten xanelas; se non, selecciónase o primeiro dispoñible
+e indícase que o anterior desapareceu. A selección inicial do primeiro día non
+é unha substitución e non leva ese aviso. Mentres non hai xanelas, o día
+seleccionado gárdase para aplicar a mesma regra á seguinte valoración.
+
 Cada apertura válida, tamén a dunha publicación estática, fai unha soa
 consulta en directo despois de montar a páxina. Mentres tanto os feitos
 estáticos seguen visibles e o resumo anuncia a súa propia carga, sen mover o
