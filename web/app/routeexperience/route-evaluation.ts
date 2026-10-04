@@ -7,12 +7,13 @@
  * publication with a malformed evaluation keeps its facts and drops the whole
  * evaluation, so a candidate list never renders partially or with a changed
  * category. Validation covers the fields the evaluation presents — status,
- * reason, duration, consultation instant, the run of each run-bearing outcome,
- * candidate instants and categories, and each candidate's condition evidence
- * (candidate-evidence.ts). Supplied ages are only checked as finite and
- * nonnegative: they need not equal any timestamp difference. Unpresented
- * fields (policy, evaluation points) are preserved unchanged and are not
- * validated here.
+ * reason, duration, consultation instant, the applied policy version and the
+ * run of each run-bearing outcome, candidate instants and categories, and each
+ * candidate's condition evidence (candidate-evidence.ts). Any nonempty policy
+ * version is recognized, including one the page cannot explain. Supplied ages
+ * are only checked as finite and nonnegative: they need not equal any
+ * timestamp difference. Unpresented fields (evaluation points) are preserved
+ * unchanged and are not validated here.
  */
 import type { CandidateWindow, RouteEvaluationOutcome } from '../../generated/types.gen'
 import { isPresentedEvidence, utcInstantMs } from './candidate-evidence'
@@ -70,6 +71,10 @@ function isPresentedRun(value: unknown): boolean {
     && value.warnings.every(isRunWarning)
 }
 
+function isPresentedEvaluation(outcome: Record<string, unknown>): boolean {
+  return isNonEmptyText(outcome.policyVersion) && isPresentedRun(outcome.forecast)
+}
+
 function isPresentedCandidate(value: unknown, durationHours: number): value is CandidateWindow {
   if (!isObject(value) || typeof value.category !== 'string' || !CATEGORIES.has(value.category)) {
     return false
@@ -97,13 +102,13 @@ function hasNoCandidates(outcome: Record<string, unknown>): boolean {
 function isSupportedOutcome(outcome: Record<string, unknown>, durationHours: number): boolean {
   switch (outcome.status) {
     case 'ready':
-      return isPresentedRun(outcome.forecast) && hasPresentedCandidates(outcome, durationHours)
+      return isPresentedEvaluation(outcome) && hasPresentedCandidates(outcome, durationHours)
     case 'no_forecast':
       return (outcome.reason === 'no_promoted_run' && outcome.candidates === undefined && outcome.forecast === undefined)
-        || (outcome.reason === 'no_horizon' && isPresentedRun(outcome.forecast) && hasNoCandidates(outcome))
+        || (outcome.reason === 'no_horizon' && isPresentedEvaluation(outcome) && hasNoCandidates(outcome))
     case 'insufficient_horizon':
       return outcome.reason === 'horizon_shorter_than_duration'
-        && isPresentedRun(outcome.forecast)
+        && isPresentedEvaluation(outcome)
         && hasNoCandidates(outcome)
     case 'temporary_failure':
       return outcome.candidates === undefined && outcome.forecast === undefined
@@ -145,4 +150,15 @@ export function routeEvaluation(body: unknown, routeId: string): RecognizedRoute
     return { publication, evaluation: undefined }
   }
   return { publication, evaluation: { durationHours, consultedAt, outcome: body.evaluation } }
+}
+
+/**
+ * The policy version the server applied, which only ready, no_horizon and
+ * insufficient_horizon outcomes carry; other outcomes applied no policy.
+ */
+export function appliedPolicyVersion(evaluation: RouteEvaluation): string | undefined {
+  const { outcome } = evaluation
+  return outcome.status === 'ready' || outcome.status === 'insufficient_horizon'
+    || (outcome.status === 'no_forecast' && outcome.reason === 'no_horizon')
+    ? outcome.policyVersion : undefined
 }

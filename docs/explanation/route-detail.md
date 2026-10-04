@@ -72,12 +72,15 @@ desfavorables.
 
 Toda resposta aceptada ten que traer `consultedAt` como instante UTC real.
 Os estados que avaliaron unha execución (`ready`, `no_horizon` e
-`insufficient_horizon`) teñen ademais que traer modelo e malla non baleiros,
+`insufficient_horizon`) teñen ademais que traer `policyVersion` como texto
+non baleiro, modelo e malla non baleiros,
 `referenceTime` como instante UTC real, `runAgeSeconds` finito e non negativo
 e unha lista de avisos con só `stale_run` e a súa idade finita e non negativa.
 Os estados sen execución rexeitan un campo `forecast` inesperado; o contexto
 escolle a execución polo estado recoñecido, non pola presenza dun campo.
-As idades acéptanse tal como as dá o servidor: non se esixe que coincidan coa
+Acéptase calquera versión de política non baleira, tamén unha que a páxina
+non sabe explicar; `appliedPolicyVersion` devolve a versión aplicada só neses
+tres estados. As idades acéptanse tal como as dá o servidor: non se esixe que coincidan coa
 diferenza entre instantes. Se falla calquera destes campos, a valoración
 trátase como non válida. `forecast-context.ts` le ese instante e esa execución
 sen tomar nunca a execución doutra valoración, etiqueta os instantes en
@@ -100,8 +103,7 @@ inventan límites meteorolóxicos.
 
 É recoñecemento da forma do que se presenta, non unha segunda avaliación: non
 se recalculan peores valores, empates, luz do día, limiares nin categorías, e
-política e coordenadas efectivas, que non se presentan, consérvanse sen
-validar. Unha evidencia mal formada nunha soa xanela descarta toda a
+as coordenadas efectivas, que non se presentan, consérvanse sen validar. Unha evidencia mal formada nunha soa xanela descarta toda a
 valoración polo mesmo camiño de valoración non válida con reintento, sen
 omitir en silencio a parte errónea.
 

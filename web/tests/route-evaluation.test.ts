@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { routeEvaluation } from '../app/routeexperience/route-evaluation'
+import { appliedPolicyVersion, routeEvaluation } from '../app/routeexperience/route-evaluation'
 import type { CandidateWindow, ConditionIndicator, RouteDetail as PublicRoute } from '../generated/types.gen'
 
 const ROUTE_ID = '0b5c3f2e-6a1d-4c8e-9f7a-2d4b6e8a0c11'
@@ -223,6 +223,58 @@ describe('routeEvaluation', () => {
 
     expect(recognized?.publication.publicationToken).toBe(TOKEN)
     expect(recognized?.evaluation).toBeUndefined()
+  })
+
+  const malformedVersions: [string, unknown][] = [
+    ['a missing policy version', undefined],
+    ['an empty policy version', ''],
+    ['a numeric policy version', 1],
+    ['a null policy version', null],
+    ['an object policy version', { id: 'hiking-v1' }],
+  ]
+
+  it.each(malformedVersions.flatMap(([name, policyVersion]) => [
+    [`ready with ${name}`, { ...READY, policyVersion }],
+    [`no horizon with ${name}`, { ...NO_HORIZON, policyVersion }],
+    [`insufficient horizon with ${name}`, { ...INSUFFICIENT, policyVersion }],
+  ]))('keeps only the publication for %s', (_, outcome) => {
+    const recognized = routeEvaluation(body(outcome), ROUTE_ID)
+
+    expect(recognized?.publication.publicationToken).toBe(TOKEN)
+    expect(recognized?.evaluation).toBeUndefined()
+  })
+
+  it.each([
+    ['ready', READY],
+    ['no horizon', NO_HORIZON],
+    ['insufficient horizon', INSUFFICIENT],
+  ])('exposes the known or unknown applied policy version of a %s outcome', (_, outcome) => {
+    for (const policyVersion of ['hiking-v1', 'hiking-2026-09']) {
+      const evaluation = routeEvaluation(body({ ...outcome, policyVersion }), ROUTE_ID)?.evaluation
+
+      expect(evaluation).toBeDefined()
+      expect(appliedPolicyVersion(evaluation!)).toBe(policyVersion)
+    }
+  })
+
+  it.each([
+    ['no promoted run', { status: 'no_forecast', reason: 'no_promoted_run' }],
+    ['temporary failure', { status: 'temporary_failure' }],
+  ])('reports no applied policy for a %s outcome', (_, outcome) => {
+    const evaluation = routeEvaluation(body(outcome), ROUTE_ID)?.evaluation
+
+    expect(evaluation).toBeDefined()
+    expect(appliedPolicyVersion(evaluation!)).toBeUndefined()
+  })
+
+  it('reports no applied policy for an unsupported duration', () => {
+    const response = body({ status: 'unsupported_duration', maximumDurationHours: 12 }, {
+      route: route({ intendedDurationMinutes: 721 }), evaluationDurationHours: 13,
+    })
+    const evaluation = routeEvaluation(response, ROUTE_ID)?.evaluation
+
+    expect(evaluation).toBeDefined()
+    expect(appliedPolicyVersion(evaluation!)).toBeUndefined()
   })
 
   it.each([
