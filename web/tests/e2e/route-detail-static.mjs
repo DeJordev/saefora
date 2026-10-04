@@ -297,7 +297,10 @@ function scenarios(base) {
       refreshWithdrawal('/es', 'es', 'Esta ruta no está disponible.')],
     ['static gl HTML precedes the live summary', [], async (page) => {
       const html = await (await fetch(`${base}${path('', staticRoute)}`)).text()
-      if (!html.includes(staticRoute.name.gl) || html.includes('Favorable')) throw new Error('static HTML is not facts-only')
+      // Facts and the documented methodology are static; no evaluated window is.
+      if (!html.includes(staticRoute.name.gl) || html.includes('Condición limitante principal') || html.includes('<ol')) {
+        throw new Error('static HTML is not facts-only')
+      }
       await page.goto(`${base}${path('', staticRoute)}`)
       await expectText(summaryStatus(page), 'Valoración meteorolóxica cargada.')
       await expectText(summary(page).locator('ol > li > p'), 'Mixta. Condición limitante principal: vento')
