@@ -138,7 +138,9 @@ título do resumo, á mensaxe de ruta non dispoñible ou ao reintento da ruta
 se fallou a operación completa; se a valoración volve fallar, o foco queda no
 mesmo botón. Unha consulta pertence á ruta aberta: cambiar de ruta ou
 desmontar cancela tamén un reintento pendente e fai inertes as súas
-respostas e movementos de foco.
+respostas e movementos de foco. Un único propietario,
+`useRouteDetailConsultation.ts`, fai a consulta, controla a súa cancelación e
+garda o par publicación-valoración amosado; `RouteDetail.vue` só decide o foco.
 
 ## Límites
 
