@@ -39,24 +39,53 @@ const evidence = {
   forecast: { model: 'WRF', grid: '1km', referenceTime: '2026-10-05T00:00:00Z', runAgeSeconds: 3600, warnings: [] },
   points: [],
 }
-const indicators = ['precipitation', 'wind', 'temperature', 'daylight']
-  .map((indicator) => ({ indicator, category: 'favorable', worstKnown: 'favorable', absences: [] }))
+const favorable = (indicator, worstObservation) => ({
+  indicator, category: 'favorable', worstKnown: 'favorable', ...(worstObservation && { worstObservation }), absences: [],
+})
+const indicators = ['precipitation', 'wind', 'temperature', 'daylight'].map((indicator) => favorable(indicator))
 const window = (start, end, extra = {}) => ({
   start, end, category: 'favorable', indicators, snowAbsences: [], snowReadings: [], warnings: [], ...extra,
 })
 
+// Condition evidence the expanded candidates present; snow stays informational.
+const observed = (indicator, pointOrder, instant, extra) => ({ indicator, category: 'favorable', pointOrder, instant, ...extra })
+const windLimit = { indicator: 'wind', category: 'mixed', pointOrder: 1, instant: '2026-10-05T12:00:00Z', value: 38 }
 const firstDay = [
-  window('2026-10-05T08:00:00Z', '2026-10-05T12:00:00Z'),
+  window('2026-10-05T08:00:00Z', '2026-10-05T12:00:00Z', {
+    indicators: [
+      favorable('precipitation', observed('precipitation', 1, '2026-10-05T09:00:00Z', { value: 0 })),
+      favorable('wind', observed('wind', 2, '2026-10-05T11:00:00Z', { value: 12, windDirectionDegrees: 225 })),
+      favorable('temperature', observed('temperature', 1, '2026-10-05T08:00:00Z', { value: 14.5 })),
+      favorable('daylight', observed('daylight', 1, '2026-10-05T12:00:00Z', {
+        sunrise: '2026-10-05T06:15:00Z', sunset: '2026-10-05T17:45:00Z',
+      })),
+    ],
+    snowReadings: [{ pointOrder: 2, instant: '2026-10-05T10:00:00Z', levelMeters: 900 }],
+    warnings: [{ code: 'snow_level_near_point', pointOrder: 2, instant: '2026-10-05T10:00:00Z', lowestLevelMeters: 900 }],
+  }),
   window('2026-10-05T09:00:00Z', '2026-10-05T13:00:00Z', {
     category: 'mixed',
-    limitingCondition: { indicator: 'wind', category: 'mixed', pointOrder: 1, instant: '2026-10-05T12:00:00Z', value: 38 },
+    limitingCondition: windLimit,
+    indicators: [indicators[0], { ...indicators[1], category: 'mixed', worstKnown: 'mixed', worstObservation: windLimit }, indicators[2], indicators[3]],
   }),
 ]
+// A later day whose window lacks one precipitation value and so has no category.
+const incompleteDay = window('2026-10-06T08:00:00Z', '2026-10-06T12:00:00Z', {
+  category: 'incomplete',
+  indicators: [
+    {
+      ...favorable('precipitation', observed('precipitation', 1, '2026-10-06T09:00:00Z', { value: 0.2 })),
+      category: 'incomplete',
+      absences: [{ indicator: 'precipitation', pointOrder: 2, instant: '2026-10-06T10:00:00Z', cause: 'source_absent' }],
+    },
+    indicators[1], indicators[2], indicators[3],
+  ],
+})
 
 const evaluations = {
   ready: { status: 'ready', ...evidence, candidates: firstDay },
   // A second Europe/Madrid start day, supplied out of order.
-  twoDays: { status: 'ready', ...evidence, candidates: [window('2026-10-06T08:00:00Z', '2026-10-06T12:00:00Z'), ...firstDay] },
+  twoDays: { status: 'ready', ...evidence, candidates: [incompleteDay, ...firstDay] },
   temporary: { status: 'temporary_failure' },
   noRun: { status: 'no_forecast', reason: 'no_promoted_run' },
   noHorizon: { status: 'no_forecast', reason: 'no_horizon', ...evidence, candidates: [] },
