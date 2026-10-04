@@ -137,7 +137,8 @@ luz diurna, coa súa categoría en texto, a peor categoría cos datos coñecidos
 a peor observación se a resposta as trae; se non hai peor observación, dio,
 sen inventar valor, punto nin instante. Os valores van en mm de precipitación
 horaria, km/h coa dirección en graos se existe, e °C, co formato numérico do
-idioma e sen redondeo nin conversión adicionais; cero e temperaturas negativas
+idioma e ata 17 cifras significativas para conservar os valores de dobre precisión,
+sen redondeo nin conversión adicionais; cero e temperaturas negativas
 son valores reais. Cada punto nómease pola súa orde editorial («Punto 1») e
 cada instante en Europe/Madrid coa súa data e diferenza con UTC; na luz diurna
 amósanse o instante valorado, a saída e a posta do sol. Cada ausencia aparece

@@ -32,9 +32,9 @@ type Segment = { text: string } | { datetime: string, label: string }
 
 const text = computed(() => messages[props.locale].evaluation)
 const evidence = computed(() => text.value.evidence)
-// Supplied values keep all their digits.
+// Seventeen significant digits preserve a double without truncating small values.
 const numbers = computed(() => new Intl.NumberFormat(numberLocales[props.locale], {
-  maximumFractionDigits: 20, useGrouping: 'min2',
+  maximumSignificantDigits: 17, useGrouping: 'min2',
 }))
 const principal = computed(() => props.candidate.limitingCondition)
 const hasSnowInformation = computed(() => (

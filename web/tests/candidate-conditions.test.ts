@@ -47,6 +47,29 @@ afterEach(() => {
 })
 
 describe('CandidateConditions', () => {
+  it.each(['gl', 'es'] as const)('preserves supplied numeric precision and units in %s', (locale) => {
+    const conditions = mountConditions(candidate({
+      indicators: [
+        indicator('precipitation', { worstObservation: {
+          indicator: 'precipitation', category: 'favorable', pointOrder: 1, instant: '2026-10-04T09:00:00Z', value: 1e-21,
+        } }),
+        indicator('wind', { worstObservation: { ...WIND, value: 1.2345678901234566e-7, windDirectionDegrees: 0 } }),
+        indicator('temperature', { worstObservation: {
+          indicator: 'temperature', category: 'favorable', pointOrder: 1, instant: '2026-10-04T09:00:00Z', value: -1e-21,
+        } }),
+        indicator('daylight'),
+      ],
+      snowReadings: [{ pointOrder: 1, instant: '2026-10-04T09:00:00Z', levelMeters: 1450.5 }],
+    }), locale)
+
+    expect(indicatorText(conditions, 'precipitation')).toContain('0,000000000000000000001 mm')
+    expect(indicatorText(conditions, 'wind')).toContain('0,00000012345678901234566 km/h')
+    expect(indicatorText(conditions, 'wind')).toContain('0°')
+    expect(indicatorText(conditions, 'temperature')).toContain('-0,000000000000000000001 °C')
+    expect(conditions.get('[data-snow]').text()).toContain('1450,5 m')
+    expect(indicatorText(conditions, 'precipitation')).toContain('Precipitación: Favorable')
+  })
+
   it.each([
     ['gl', 'Ver condicións', 'Ver condicións da xanela'],
     ['es', 'Ver condiciones', 'Ver condiciones de la ventana'],
