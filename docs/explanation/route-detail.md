@@ -45,6 +45,28 @@ JavaScript. A canónica constrúese só co identificador, sen parámetros de
 consulta. Na interface castelá, o título usa o nome revisado en castelán ou o
 galego se non existe.
 
+## Valoración en directo
+
+A valoración meteorolóxica nunca forma parte da publicación estática: a
+entrada de xeración só leva feitos e `publicationToken`, e as xanelas, a
+execución e o instante de consulta só existen na resposta en directo de
+`getRouteEvaluation`. `route-evaluation.ts` recoñece esa resposta en dúas
+partes independentes. Se a publicación non é válida para a ruta pedida,
+rexéitase enteira. Se a publicación é válida pero algún campo presentado da
+valoración non o é, consérvanse só os feitos e descártase toda a valoración,
+de modo que nunca se amosa unha lista parcial de xanelas nin unha categoría
+alterada.
+
+A comprobación cobre o que presenta o resumo: estado e motivo coñecidos;
+duración en horas igual ao teito dos minutos editoriais da ruta, con
+`unsupported_duration` exactamente cando supera as 12 horas; xanelas `ready`
+non baleiras e listas baleiras nos estados sen xanelas; inicios en hora UTC
+exacta, instantes UTC reais e lonxitude igual á duración; categorías
+coñecidas; e condición limitante principal, cun indicador coñecido, só en
+xanelas mixtas ou desfavorables. O resto da evidencia (política, execución,
+puntos, indicadores, ausencias e avisos) consérvase sen cambios para quen a
+presente e non se valida aquí.
+
 ## Límites
 
 Os feitos amosados son os validados na consulta actual. Unha páxina aberta
