@@ -72,7 +72,9 @@ o fuso do navegador, e conserva o instante orixinal e a diferenza con UTC.
 No cambio de outono a mesma hora local aparece dúas veces e só a diferenza
 distingue os dous instantes; no de primavera a hora saltada nunca se inventa.
 Unha xanela que remata nunha data local posterior indícao, e as xanelas
-ordénanse polo seu inicio sen fusionalas.
+ordénanse polo seu inicio sen fusionalas. A data nómease co día da semana dos
+recursos da interface e en forma numérica, para que un navegador sen datos
+ICU galegos non a amose noutro idioma.
 
 ## Límites
 

@@ -5,7 +5,8 @@
  * change the same wall time occurs twice, and only the offset tells the two
  * instants apart. Candidates are never merged or shifted.
  */
-import type { Locale } from '../i18n/messages'
+import { messages, type Locale } from '../i18n/messages'
+import { routeFactFormat } from './route-facts'
 
 /** Time zone of every presented route instant. */
 export const ROUTE_TIME_ZONE = 'Europe/Madrid'
@@ -77,12 +78,14 @@ export function chronologicalCandidates<T extends { start: string }>(candidates:
   return [...candidates].sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
 }
 
-const DATE_LABELS: Record<Locale, Intl.DateTimeFormat> = {
-  gl: new Intl.DateTimeFormat('gl', { timeZone: ROUTE_TIME_ZONE, weekday: 'long', day: 'numeric', month: 'long' }),
-  es: new Intl.DateTimeFormat('es', { timeZone: ROUTE_TIME_ZONE, weekday: 'long', day: 'numeric', month: 'long' }),
-}
-
-/** Names the Europe/Madrid date of an instant in the interface locale. */
+/**
+ * Names the Europe/Madrid date of an instant in the interface locale. The
+ * weekday comes from interface resources and the date is numeric, so a
+ * browser without Galician ICU data never falls back to another language.
+ */
 export function localDateLabel(instant: string, locale: Locale): string {
-  return DATE_LABELS[locale].format(Date.parse(instant))
+  const { date } = localInstant(instant)
+  const [year, month, day] = date.split('-').map(Number)
+  const weekday = new Date(Date.UTC(year!, month! - 1, day!)).getUTCDay()
+  return `${messages[locale].calendar.weekdays[weekday]}, ${routeFactFormat(locale).calendarDay(date)}`
 }

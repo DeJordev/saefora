@@ -48,6 +48,10 @@ export const messages = {
       accessNote: 'É a data da última revisión rexistrada do acceso; non garante que hoxe se poida acceder nin que a ruta sexa segura.',
       attribution: 'Autoría e fonte',
     },
+    calendar: {
+      /** Sunday first, matching Date#getUTCDay. */
+      weekdays: ['domingo', 'luns', 'martes', 'mércores', 'xoves', 'venres', 'sábado'],
+    },
     routeFacts: {
       duration: 'Duración prevista',
       distance: 'Distancia',
@@ -101,6 +105,9 @@ export const messages = {
       accessReviewed: 'Última revisión del acceso',
       accessNote: 'Es la fecha de la última revisión registrada del acceso; no garantiza que hoy se pueda acceder ni que la ruta sea segura.',
       attribution: 'Autoría y fuente',
+    },
+    calendar: {
+      weekdays: ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'],
     },
     routeFacts: {
       duration: 'Duración prevista',

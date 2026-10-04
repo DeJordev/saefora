@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   candidateTime,
   chronologicalCandidates,
+  localDateLabel,
   localInstant,
 } from '../app/routeexperience/candidate-time'
 
@@ -104,11 +105,21 @@ describe('chronologicalCandidates', () => {
 
 describe('localDateLabel', () => {
   it.each([
-    ['gl', 'luns, 5 de outubro'],
-    ['es', 'lunes, 5 de octubre'],
+    ['gl', 'luns, 5/10/2026'],
+    ['es', 'lunes, 5/10/2026'],
   ] as const)('names the Europe/Madrid date in %s on a New York host', async (locale, label) => {
     const onHost = await importOnHost('America/New_York')
 
     expect(onHost.localDateLabel('2026-10-04T22:30:00Z', locale)).toBe(label)
+  })
+
+  it.each([
+    ['2026-10-25T10:00:00Z', 'gl', 'domingo, 25/10/2026'],
+    ['2026-10-28T10:00:00Z', 'gl', 'mércores, 28/10/2026'],
+    ['2026-10-29T10:00:00Z', 'gl', 'xoves, 29/10/2026'],
+    ['2026-10-30T10:00:00Z', 'gl', 'venres, 30/10/2026'],
+    ['2026-10-28T10:00:00Z', 'es', 'miércoles, 28/10/2026'],
+  ] as const)('takes the weekday of %s from %s interface resources', (instant, locale, label) => {
+    expect(localDateLabel(instant, locale)).toBe(label)
   })
 })
