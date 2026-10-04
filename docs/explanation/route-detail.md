@@ -70,6 +70,20 @@ exacta, instantes UTC reais e lonxitude igual á duración; categorías
 coñecidas; e condición limitante principal só en xanelas mixtas ou
 desfavorables.
 
+Toda resposta aceptada ten que traer `consultedAt` como instante UTC real.
+Os estados que avaliaron unha execución (`ready`, `no_horizon` e
+`insufficient_horizon`) teñen ademais que traer modelo e malla non baleiros,
+`referenceTime` como instante UTC real, `runAgeSeconds` finito e non negativo
+e unha lista de avisos con só `stale_run` e a súa idade finita e non negativa.
+As idades acéptanse tal como as dá o servidor: non se esixe que coincidan coa
+diferenza entre instantes. Se falla calquera destes campos, a valoración
+trátase como non válida. `forecast-context.ts` le ese instante e esa execución
+sen tomar nunca a execución doutra valoración, etiqueta os instantes en
+Europe/Madrid con data, hora e desprazamento UTC, e divide a idade en horas e
+minutos enteiros e segundos restantes, sen arredondar cara arriba nin
+depender do reloxo: a idade amosada é a do momento da consulta e non decide
+por si mesma se a execución é antiga.
+
 `candidate-evidence.ts` recoñece tamén a evidencia de condicións de cada
 xanela: os catro indicadores, únicos e na orde do contrato (precipitación,
 vento, temperatura e luz do día); categorías e peor categoría coñecida con
@@ -84,8 +98,8 @@ inventan límites meteorolóxicos.
 
 É recoñecemento da forma do que se presenta, non unha segunda avaliación: non
 se recalculan peores valores, empates, luz do día, limiares nin categorías, e
-política, execución e coordenadas efectivas, que non se presentan, consérvanse
-sen validar. Unha evidencia mal formada nunha soa xanela descarta toda a
+política e coordenadas efectivas, que non se presentan, consérvanse sen
+validar. Unha evidencia mal formada nunha soa xanela descarta toda a
 valoración polo mesmo camiño de valoración non válida con reintento, sen
 omitir en silencio a parte errónea.
 

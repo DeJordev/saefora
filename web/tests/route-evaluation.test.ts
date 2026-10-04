@@ -96,7 +96,7 @@ describe('routeEvaluation', () => {
     const recognized = routeEvaluation(response, ROUTE_ID)
 
     expect(recognized?.publication).toEqual({ route: response.route, publicationToken: TOKEN })
-    expect(recognized?.evaluation).toEqual({ durationHours: 4, outcome: READY })
+    expect(recognized?.evaluation).toEqual({ durationHours: 4, consultedAt: '2026-10-04T07:12:00Z', outcome: READY })
   })
 
   it.each([
@@ -105,7 +105,7 @@ describe('routeEvaluation', () => {
     ['insufficient horizon', { status: 'insufficient_horizon', reason: 'horizon_shorter_than_duration', ...EVIDENCE, candidates: [] }],
     ['temporary failure', { status: 'temporary_failure' }],
   ])('recognizes the %s outcome', (_, outcome) => {
-    expect(routeEvaluation(body(outcome), ROUTE_ID)?.evaluation).toEqual({ durationHours: 4, outcome })
+    expect(routeEvaluation(body(outcome), ROUTE_ID)?.evaluation).toEqual({ durationHours: 4, consultedAt: '2026-10-04T07:12:00Z', outcome })
   })
 
   it.each([
@@ -149,14 +149,82 @@ describe('routeEvaluation', () => {
     }
     const response = body(outcome, { route: route({ intendedDurationMinutes: 720 }), evaluationDurationHours: 12 })
 
-    expect(routeEvaluation(response, ROUTE_ID)?.evaluation).toEqual({ durationHours: 12, outcome })
+    expect(routeEvaluation(response, ROUTE_ID)?.evaluation).toEqual({ durationHours: 12, consultedAt: '2026-10-04T07:12:00Z', outcome })
   })
 
   it('recognizes a duration rounded above 12 hours as unsupported', () => {
     const outcome = { status: 'unsupported_duration', maximumDurationHours: 12 }
     const response = body(outcome, { route: route({ intendedDurationMinutes: 721 }), evaluationDurationHours: 13 })
 
-    expect(routeEvaluation(response, ROUTE_ID)?.evaluation).toEqual({ durationHours: 13, outcome })
+    expect(routeEvaluation(response, ROUTE_ID)?.evaluation).toEqual({ durationHours: 13, consultedAt: '2026-10-04T07:12:00Z', outcome })
+  })
+
+  it.each([
+    ['a zero run age', { runAgeSeconds: 0 }],
+    ['a fractional run age', { runAgeSeconds: 3600.25 }],
+    ['a supplied stale-run warning', { runAgeSeconds: 90_000, warnings: [{ code: 'stale_run', ageSeconds: 86_400.5 }] }],
+    ['a stale-run age that differs from the run age', { warnings: [{ code: 'stale_run', ageSeconds: 0 }] }],
+  ])('recognizes run metadata with %s', (_, forecast) => {
+    const outcome = { ...READY, forecast: { ...EVIDENCE.forecast, ...forecast } }
+
+    expect(routeEvaluation(body(outcome), ROUTE_ID)?.evaluation?.outcome).toEqual(outcome)
+  })
+
+  it('keeps a fractional consultation instant', () => {
+    const response = body(READY, { consultedAt: '2026-10-04T07:12:00.123456Z' })
+
+    expect(routeEvaluation(response, ROUTE_ID)?.evaluation?.consultedAt).toBe('2026-10-04T07:12:00.123456Z')
+  })
+
+  const NO_HORIZON = { status: 'no_forecast', reason: 'no_horizon', ...EVIDENCE, candidates: [] }
+  const INSUFFICIENT = { status: 'insufficient_horizon', reason: 'horizon_shorter_than_duration', ...EVIDENCE, candidates: [] }
+  const malformedRuns: [string, unknown][] = [
+    ['a missing run', undefined],
+    ['a non-object run', 'WRF'],
+    ['an empty model', { ...EVIDENCE.forecast, model: '' }],
+    ['a non-string model', { ...EVIDENCE.forecast, model: 7 }],
+    ['an empty grid', { ...EVIDENCE.forecast, grid: '' }],
+    ['a missing grid', { ...EVIDENCE.forecast, grid: undefined }],
+    ['a reference time with a local offset', { ...EVIDENCE.forecast, referenceTime: '2026-10-04T02:00:00+02:00' }],
+    ['an impossible reference time', { ...EVIDENCE.forecast, referenceTime: '2026-02-30T00:00:00Z' }],
+    ['a negative run age', { ...EVIDENCE.forecast, runAgeSeconds: -1 }],
+    ['an infinite run age', { ...EVIDENCE.forecast, runAgeSeconds: Infinity }],
+    ['a non-numeric run age', { ...EVIDENCE.forecast, runAgeSeconds: NaN }],
+    ['a textual run age', { ...EVIDENCE.forecast, runAgeSeconds: '3600' }],
+    ['a missing warning list', { ...EVIDENCE.forecast, warnings: undefined }],
+    ['a non-array warning list', { ...EVIDENCE.forecast, warnings: 'stale_run' }],
+    ['an unknown run warning', { ...EVIDENCE.forecast, warnings: [{ code: 'partial_run', ageSeconds: 10 }] }],
+    ['a stale-run warning without its age', { ...EVIDENCE.forecast, warnings: [{ code: 'stale_run' }] }],
+    ['a negative stale-run age', { ...EVIDENCE.forecast, warnings: [{ code: 'stale_run', ageSeconds: -5 }] }],
+    ['a non-object run warning', { ...EVIDENCE.forecast, warnings: [null] }],
+  ]
+
+  it.each(malformedRuns.flatMap(([name, forecast]) => [
+    [`ready with ${name}`, { ...READY, forecast }],
+    [`no horizon with ${name}`, { ...NO_HORIZON, forecast }],
+    [`insufficient horizon with ${name}`, { ...INSUFFICIENT, forecast }],
+  ]))('keeps only the publication for %s', (_, outcome) => {
+    const recognized = routeEvaluation(body(outcome), ROUTE_ID)
+
+    expect(recognized?.publication.publicationToken).toBe(TOKEN)
+    expect(recognized?.evaluation).toBeUndefined()
+  })
+
+  it.each([
+    ['a missing consultation instant', undefined],
+    ['a consultation instant with a local offset', '2026-10-04T09:12:00+02:00'],
+    ['an impossible consultation instant', '2026-02-30T07:12:00Z'],
+    ['a textual consultation instant', 'now'],
+  ])('keeps only the publication for %s in every outcome', (_, consultedAt) => {
+    const outcomes = [READY, NO_HORIZON, INSUFFICIENT, { status: 'temporary_failure' }, {
+      status: 'no_forecast', reason: 'no_promoted_run',
+    }]
+    for (const outcome of outcomes) {
+      const recognized = routeEvaluation(body(outcome, { consultedAt }), ROUTE_ID)
+
+      expect(recognized?.publication.publicationToken).toBe(TOKEN)
+      expect(recognized?.evaluation).toBeUndefined()
+    }
   })
 
   it.each([

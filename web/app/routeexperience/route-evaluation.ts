@@ -7,9 +7,12 @@
  * publication with a malformed evaluation keeps its facts and drops the whole
  * evaluation, so a candidate list never renders partially or with a changed
  * category. Validation covers the fields the evaluation presents — status,
- * reason, duration, candidate instants and categories, and each candidate's
- * condition evidence (candidate-evidence.ts). Unpresented fields (policy, run,
- * evaluation points) are preserved unchanged and are not validated here.
+ * reason, duration, consultation instant, the run of each run-bearing outcome,
+ * candidate instants and categories, and each candidate's condition evidence
+ * (candidate-evidence.ts). Supplied ages are only checked as finite and
+ * nonnegative: they need not equal any timestamp difference. Unpresented
+ * fields (policy, evaluation points) are preserved unchanged and are not
+ * validated here.
  */
 import type { CandidateWindow, RouteEvaluationOutcome } from '../../generated/types.gen'
 import { isPresentedEvidence, utcInstantMs } from './candidate-evidence'
@@ -19,6 +22,8 @@ import { routePublication, type RoutePublication } from './route-publication'
 export type RouteEvaluation = {
   /** Ceiling in hours of the route's intended duration. */
   durationHours: number
+  /** UTC instant at which the server consulted the forecast. */
+  consultedAt: string
   outcome: RouteEvaluationOutcome
 }
 
@@ -48,6 +53,23 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
+const isNonEmptyText = (value: unknown) => typeof value === 'string' && value.length > 0
+const isAge = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0
+
+function isRunWarning(value: unknown): boolean {
+  return isObject(value) && value.code === 'stale_run' && isAge(value.ageSeconds)
+}
+
+function isPresentedRun(value: unknown): boolean {
+  return isObject(value)
+    && isNonEmptyText(value.model)
+    && isNonEmptyText(value.grid)
+    && utcInstantMs(value.referenceTime) !== undefined
+    && isAge(value.runAgeSeconds)
+    && Array.isArray(value.warnings)
+    && value.warnings.every(isRunWarning)
+}
+
 function isPresentedCandidate(value: unknown, durationHours: number): value is CandidateWindow {
   if (!isObject(value) || typeof value.category !== 'string' || !CATEGORIES.has(value.category)) {
     return false
@@ -75,12 +97,14 @@ function hasNoCandidates(outcome: Record<string, unknown>): boolean {
 function isSupportedOutcome(outcome: Record<string, unknown>, durationHours: number): boolean {
   switch (outcome.status) {
     case 'ready':
-      return hasPresentedCandidates(outcome, durationHours)
+      return isPresentedRun(outcome.forecast) && hasPresentedCandidates(outcome, durationHours)
     case 'no_forecast':
       return (outcome.reason === 'no_promoted_run' && outcome.candidates === undefined)
-        || (outcome.reason === 'no_horizon' && hasNoCandidates(outcome))
+        || (outcome.reason === 'no_horizon' && isPresentedRun(outcome.forecast) && hasNoCandidates(outcome))
     case 'insufficient_horizon':
-      return outcome.reason === 'horizon_shorter_than_duration' && hasNoCandidates(outcome)
+      return outcome.reason === 'horizon_shorter_than_duration'
+        && isPresentedRun(outcome.forecast)
+        && hasNoCandidates(outcome)
     case 'temporary_failure':
       return outcome.candidates === undefined
     default:
@@ -104,7 +128,8 @@ function isPresentedOutcome(value: unknown, durationHours: number): value is Rou
  * Recognizes a route evaluation response body for the requested route.
  * Returns undefined when the publication itself is not valid; otherwise the
  * publication with its evaluation, or with no evaluation when the duration
- * disagrees with the route's minutes or any presented field is malformed.
+ * disagrees with the route's minutes or any presented field, including the
+ * consultation instant, is malformed.
  */
 export function routeEvaluation(body: unknown, routeId: string): RecognizedRouteEvaluation | undefined {
   const publication = routePublication(body, routeId)
@@ -113,8 +138,10 @@ export function routeEvaluation(body: unknown, routeId: string): RecognizedRoute
   }
   const durationHours = body.evaluationDurationHours
   const coherent = durationHours === Math.ceil(publication.route.intendedDurationMinutes / 60)
-  if (!coherent || !isPresentedOutcome(body.evaluation, durationHours)) {
+  const consultedAt = body.consultedAt
+  const consulted = typeof consultedAt === 'string' && utcInstantMs(consultedAt) !== undefined
+  if (!coherent || !consulted || !isPresentedOutcome(body.evaluation, durationHours)) {
     return { publication, evaluation: undefined }
   }
-  return { publication, evaluation: { durationHours, outcome: body.evaluation } }
+  return { publication, evaluation: { durationHours, consultedAt, outcome: body.evaluation } }
 }
