@@ -211,7 +211,9 @@ con foco visible, ábrese e péchase con Intro e Espazo mantendo o foco, amosa
 os límites exactos, a fonte, a execución amosada e a incerteza, segue aberto
 ao cambiar de día e tras unha actualización fallida coa execución anterior, e
 péchase coa actualización correcta, que explica a nova execución, con tres
-consultas en total e Axe co despregable aberto; en galego e en castelán, a
+consultas en total; a 320 px de ancho a páxina non se despraza en horizontal
+e a táboa conserva as súas doce celas, e Axe analiza o despregable aberto a
+ese ancho; en galego e en castelán, a
 actualización manual dunha
 execución antiga, que amosa a consulta, a antigüidade e o aviso subministrado;
 «Actualizar predición» («Actualizar predicción») por teclado falla unha vez e

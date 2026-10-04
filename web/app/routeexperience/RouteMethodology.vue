@@ -10,9 +10,11 @@
  * The owner holds the open state through `v-model:open`, so it can close the
  * same element for a new evaluation without remounting it or moving focus.
  * Opening performs no request and announces nothing: the content is read on
- * demand. Supplied strings are rendered as text.
+ * demand. Supplied strings are rendered as text. The limits table scrolls
+ * inside its own labelled, focusable region so narrow screens keep every
+ * cell without scrolling the page.
  */
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 
 import { messages, type Locale } from '../i18n/messages'
 import { contextInstant, type RunContext } from './forecast-context'
@@ -26,6 +28,8 @@ const props = defineProps<{
 }>()
 
 const open = defineModel<boolean>('open', { default: false })
+
+const captionId = useId()
 
 const INDICATORS = ['precipitation', 'wind', 'temperature', 'daylight'] as const
 const CATEGORIES = ['favorable', 'mixed', 'unfavorable'] as const
@@ -89,39 +93,48 @@ function onToggle(event: Event): void {
       {{ text.noRun }}
     </p>
     <template v-if="criteria">
-      <table>
-        <caption>{{ fill(text.caption, { version: policy.version }) }}</caption>
-        <thead>
-          <tr>
-            <th scope="col">
-              {{ text.indicator }}
-            </th>
-            <th
-              v-for="category in CATEGORIES"
-              :key="category"
-              scope="col"
+      <div
+        class="methodology-limits"
+        role="region"
+        tabindex="0"
+        :aria-labelledby="captionId"
+      >
+        <table>
+          <caption :id="captionId">
+            {{ fill(text.caption, { version: policy.version }) }}
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">
+                {{ text.indicator }}
+              </th>
+              <th
+                v-for="category in CATEGORIES"
+                :key="category"
+                scope="col"
+              >
+                {{ categoryText[category] }}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="indicator in INDICATORS"
+              :key="indicator"
             >
-              {{ categoryText[category] }}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="indicator in INDICATORS"
-            :key="indicator"
-          >
-            <th scope="row">
-              {{ text.limits[indicator].label }}
-            </th>
-            <td
-              v-for="category in CATEGORIES"
-              :key="category"
-            >
-              {{ fill(text.limits[indicator][category], limitValues(criteria, indicator)) }}
-            </td>
-          </tr>
-        </tbody>
-      </table>
+              <th scope="row">
+                {{ text.limits[indicator].label }}
+              </th>
+              <td
+                v-for="category in CATEGORIES"
+                :key="category"
+              >
+                {{ fill(text.limits[indicator][category], limitValues(criteria, indicator)) }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <p>
         {{ fill(text.wind, {
           factor: criteria.windKilometresPerHour.metresPerSecondFactor,
@@ -137,3 +150,9 @@ function onToggle(event: Event): void {
     <p>{{ text.access }}</p>
   </details>
 </template>
+
+<style scoped>
+.methodology-limits {
+  overflow-x: auto;
+}
+</style>

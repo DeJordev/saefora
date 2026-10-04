@@ -99,6 +99,17 @@ describe('RouteMethodology', () => {
     expect(methodology.findAll('tbody th').map((header) => header.attributes('scope'))).toEqual(['row', 'row', 'row', 'row'])
   })
 
+  it('lets the limits table scroll on its own inside a labelled keyboard region', () => {
+    const methodology = mountMethodology(APPLIED, RUN)
+    const region = methodology.get('[role="region"]')
+    const caption = methodology.get('table > caption')
+
+    expect(region.find('table').exists()).toBe(true)
+    expect(region.attributes('tabindex')).toBe('0')
+    expect(caption.attributes('id')).toBeTruthy()
+    expect(region.attributes('aria-labelledby')).toBe(caption.attributes('id'))
+  })
+
   it.each([
     ['gl', [
       'Esta valoración aplicou a política hiking-v1.',

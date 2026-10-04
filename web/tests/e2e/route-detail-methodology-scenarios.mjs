@@ -1,6 +1,7 @@
 // Generated route detail scenarios for the methodology disclosure, run by the
 // static proof's lifecycle (route-detail-static.mjs). Each ends with the
-// disclosure open so the runner's Axe analysis covers the expanded content.
+// disclosure open at 320 px so the runner's Axe analysis covers the expanded
+// content at the narrowest reflow width.
 import { methodologyRoutes } from './route-detail-evaluation-fixtures.mjs'
 import {
   assertFocused, expectText, focusByTab, forecastContext, summary, WAIT_MS,
@@ -73,6 +74,12 @@ const methodologyLifecycle = (base, path, prefix, text) => async (page) => {
   await focusByTab(page, toggle)
   await page.keyboard.press('Enter')
   await expectOpen(page, true)
+  // Only the limits region may scroll sideways at the narrowest reflow width.
+  await page.setViewportSize({ width: 320, height: 640 })
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  if (overflow > 0) throw new Error(`page scrolls ${overflow} px sideways at 320 px`)
+  const cells = await methodology(page).locator('[role="region"] td').count()
+  if (cells !== 12) throw new Error(`${cells} limit cells at 320 px`)
   if (consultations.length !== 3) throw new Error(`${consultations.length} evaluation consultations`)
 }
 

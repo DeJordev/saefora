@@ -179,6 +179,8 @@ afirmar que se usase. Identifica MeteoGalicia (MeteoSIX) e só a execución da
 valoración amosada, e lembra sempre que a predición é unha estimación incerta
 que non certifica a seguridade nin o acceso actual. Abrilo non fai peticións
 nin anuncia o contido; quen o monta controla o estado con `v-model:open`.
+A táboa desprázase dentro da súa propia rexión etiquetada e enfocable, de modo
+que a 320 px conserva todas as celas sen desprazar a páxina en horizontal.
 `npm --prefix web run test:detail-static` próbao en Chromium sobre a saída
 xerada: o resumo chega despois da hidratación tanto nas páxinas estáticas
 coma nas carcasas, e a saída xerada nunca contén datos da predición.
