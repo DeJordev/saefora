@@ -79,6 +79,52 @@ export const messages = {
       },
       limitingCondition: 'Condición limitante principal',
       conditions: { precipitation: 'precipitación', wind: 'vento', temperature: 'temperatura', daylight: 'luz diurna' },
+      evidence: {
+        show: 'Ver condicións',
+        /** {window} names the candidate's local start and end. */
+        showFor: 'Ver condicións da xanela {window}',
+        indicators: { precipitation: 'Precipitación', wind: 'Vento', temperature: 'Temperatura', daylight: 'Luz diurna' },
+        indicatorList: 'Indicadores de condición',
+        worstKnown: 'Peor categoría cos datos coñecidos',
+        worstObservation: 'Peor observación',
+        noWorstObservation: 'Non hai ningunha peor observación dispoñible.',
+        absences: 'Datos non dispoñibles',
+        /** {order} is the supplied 1-based editorial order of the evaluation point. */
+        point: 'Punto {order}',
+        /** {value} is the supplied hourly precipitation. */
+        precipitation: '{value} mm de precipitación horaria',
+        /** {value} is the supplied wind speed. */
+        wind: '{value} km/h',
+        /** {value} is the supplied wind direction. */
+        windDirection: 'dirección {value}°',
+        /** {value} is the supplied air temperature. */
+        temperature: '{value} °C',
+        evaluatedInstant: 'instante valorado',
+        sunrise: 'saída do sol',
+        sunset: 'posta do sol',
+        solarDate: 'data solar UTC',
+        causes: {
+          missing: 'falta o dato',
+          source_absent: 'a fonte non ofreceu o dato',
+          target_error: 'houbo un erro ao consultar este punto',
+          normalization_rejected: 'o dato rexeitouse ao normalizalo',
+          unprocessed: 'o dato non se procesou',
+          attempt_failed: 'fallou o intento de obter o dato',
+          not_attempted: 'non se intentou obter o dato',
+        },
+        snow: {
+          title: 'Neve: información complementaria',
+          note: 'Esta información non cambia a categoría da xanela. Que non haxa avisos informativos non quere dicir que non haxa neve.',
+          none: 'Non se subministrou información de cota de neve para esta xanela.',
+          readings: 'Cotas de neve',
+          /** {value} is the supplied snow level. */
+          reading: 'cota de neve de {value} m',
+          absences: 'Cotas de neve non dispoñibles',
+          warnings: 'Avisos informativos',
+          /** {value} is the supplied lowest snow level. */
+          nearPoint: 'cota de neve próxima ao punto, mínima de {value} m',
+        },
+      },
     },
     calendar: {
       /** Sunday first, matching Date#getUTCDay. */
@@ -166,6 +212,44 @@ export const messages = {
       },
       limitingCondition: 'Condición limitante principal',
       conditions: { precipitation: 'precipitación', wind: 'viento', temperature: 'temperatura', daylight: 'luz diurna' },
+      evidence: {
+        show: 'Ver condiciones',
+        showFor: 'Ver condiciones de la ventana {window}',
+        indicators: { precipitation: 'Precipitación', wind: 'Viento', temperature: 'Temperatura', daylight: 'Luz diurna' },
+        indicatorList: 'Indicadores de condición',
+        worstKnown: 'Peor categoría con los datos conocidos',
+        worstObservation: 'Peor observación',
+        noWorstObservation: 'No hay ninguna peor observación disponible.',
+        absences: 'Datos no disponibles',
+        point: 'Punto {order}',
+        precipitation: '{value} mm de precipitación horaria',
+        wind: '{value} km/h',
+        windDirection: 'dirección {value}°',
+        temperature: '{value} °C',
+        evaluatedInstant: 'instante valorado',
+        sunrise: 'salida del sol',
+        sunset: 'puesta del sol',
+        solarDate: 'fecha solar UTC',
+        causes: {
+          missing: 'falta el dato',
+          source_absent: 'la fuente no ofreció el dato',
+          target_error: 'hubo un error al consultar este punto',
+          normalization_rejected: 'el dato se rechazó al normalizarlo',
+          unprocessed: 'el dato no se procesó',
+          attempt_failed: 'falló el intento de obtener el dato',
+          not_attempted: 'no se intentó obtener el dato',
+        },
+        snow: {
+          title: 'Nieve: información complementaria',
+          note: 'Esta información no cambia la categoría de la ventana. Que no haya avisos informativos no quiere decir que no haya nieve.',
+          none: 'No se ha suministrado información de cota de nieve para esta ventana.',
+          readings: 'Cotas de nieve',
+          reading: 'cota de nieve de {value} m',
+          absences: 'Cotas de nieve no disponibles',
+          warnings: 'Avisos informativos',
+          nearPoint: 'cota de nieve próxima al punto, mínima de {value} m',
+        },
+      },
     },
     calendar: {
       weekdays: ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'],

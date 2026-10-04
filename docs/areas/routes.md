@@ -127,6 +127,28 @@ número de xanelas amosadas. O aviso de que ningunha xanela é favorable
 refírese sempre á valoración completa. Unha nova valoración conserva o día
 escollido se aínda ten xanelas; se non, amosa o primeiro e anuncia que o
 anterior xa non as ten. Sen xanelas desaparecen o selector e a lista.
+
+`CandidateConditions.vue` presenta a evidencia dunha xanela tras un
+despregable nativo `details`/`summary`, pechado ao comezo, co texto visible
+«Ver condicións» («Ver condiciones») e un nome accesible que inclúe as horas
+da xanela. Abrilo non fai ningunha consulta nin move o foco. Amosa os catro
+indicadores de condición sempre na orde precipitación, vento, temperatura e
+luz diurna, coa súa categoría en texto, a peor categoría cos datos coñecidos e
+a peor observación se a resposta as trae; se non hai peor observación, dio,
+sen inventar valor, punto nin instante. Os valores van en mm de precipitación
+horaria, km/h coa dirección en graos se existe, e °C, co formato numérico do
+idioma e sen redondeo nin conversión adicionais; cero e temperaturas negativas
+son valores reais. Cada punto nómease pola súa orde editorial («Punto 1») e
+cada instante en Europe/Madrid coa súa data e diferenza con UTC; na luz diurna
+amósanse o instante valorado, a saída e a posta do sol. Cada ausencia aparece
+xunto ao seu indicador co punto, o instante (ou a data solar UTC na luz
+diurna, sen convertela nun día local) e a causa subministrada, descrita como
+dato non dispoñible e nunca como mal tempo. A condición limitante principal
+só aparece, coa súa evidencia, se a resposta a trae; os indicadores empatados
+seguen visibles coa súa categoría. Un bloque separado de neve amosa as cotas,
+as cotas non dispoñibles e os avisos informativos de cota próxima ao punto,
+explica que non cambian a categoría e que a falta de avisos non quere dicir
+que non haxa neve; se non hai datos de neve, dio sen inventar ningún achado.
 `npm --prefix web run test:detail-static` próbao en Chromium sobre a saída
 xerada: o resumo chega despois da hidratación tanto nas páxinas estáticas
 coma nas carcasas, e a saída xerada nunca contén datos da predición.
