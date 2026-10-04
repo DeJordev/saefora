@@ -196,17 +196,25 @@ make test-integration RUN=TestRouteExperienceGeneratedDetail
 
 A proba de navegador das páxinas de ruta xeradas é independente da base de
 datos. Arrinca unha API de proba en loopback que tamén responde a comprobación
-interna, xera unha versión real con `build:routes`, cambia despois as
-publicacións e serve a versión co Caddy fixado, os dous fragmentos e un proxy
-de `/api/`. En Chromium percorre seis escenarios: a ligazón do catálogo galego
-á páxina estática, a URL directa castelá co texto galego marcado, a carcasa
-dunha ruta nova cuxo «Reintentar» por teclado recupera a ruta e move o foco ao
-título, outra cuxo reintento remata en ruta non dispoñible co foco na mensaxe,
-a ligazón do catálogo castelán a unha ruta nova e a URL dunha ruta retirada.
+interna, xera unha versión real con `build:routes`, comproba que ningún
+ficheiro xerado contén datos da predición, cambia despois as publicacións e
+serve a versión co Caddy fixado, os dous fragmentos e un proxy de `/api/`. Os
+fixtures de publicacións e respostas da valoración están en
+`web/tests/e2e/route-detail-evaluation-fixtures.mjs`. En Chromium percorre once
+escenarios: o HTML estático galego só con feitos antes de JavaScript e despois
+o resumo en directo coas súas xanelas; a páxina estática castelá dunha
+publicación substituída, que anuncia a vixente e actualiza o título; o
+«Reintentar» por teclado dunha valoración con fallo temporal, que move o foco
+ao título do resumo; a falta de execución promovida nunha páxina estática; a
+falta de horizonte na carcasa castelá; a ligazón do catálogo galego á páxina
+estática; a URL directa castelá co texto galego marcado; a carcasa dunha ruta
+nova cuxo «Reintentar» recupera a ruta e move o foco ao título; outra cuxo
+reintento remata en ruta non dispoñible co foco na mensaxe; a ligazón do
+catálogo castelán a unha ruta nova; e a URL dunha ruta retirada.
 Cada escenario pasa Axe e falla con calquera erro de consola ou resposta non
 satisfactoria que non estea prevista: as respostas 503 e 404 provocadas e a
 carga útil da propia carcasa no camiño marcador, que a garda responde con 404.
-Imprime os escenarios executados e falla se non se executaron todos. Non
+Imprime os escenarios executados e falla se non se executaron os once. Non
 substitúe a revisión manual de teclado nin a aceptación WCAG completa:
 
 ```sh

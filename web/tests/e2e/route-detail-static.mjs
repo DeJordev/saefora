@@ -6,44 +6,29 @@
 import AxeBuilder from '@axe-core/playwright'
 import { chromium } from '@playwright/test'
 import { execFile, spawn } from 'node:child_process'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 
+import {
+  allRoutes, evaluationAnswer, FORECAST_SENTINELS, fixtureStates, noHorizonRoute, noRunRoute, recovering, replacedRoute,
+  replacement, retryRoute, staticRoute, tokens, vanishing, withdrawn,
+} from './route-detail-evaluation-fixtures.mjs'
+
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 const run = promisify(execFile)
 const RUN_TIMEOUT_MS = 240_000
 const WAIT_MS = 10_000
 
-const route = (id, name, description) => ({
-  id: `00000000-0000-4000-8000-00000000000${id}`, name, shortDescription: description,
-  distanceMeters: 8400, ascentMeters: 312, intendedDurationMinutes: 220,
-  rights: { author: 'A', source: 'S', rightsBasis: 'license', publicAttribution: 'Trazado de proba, CC BY 4.0' },
-  accessReviewedOn: '2026-09-05', evaluationPoints: [], track: { type: 'LineString', coordinates: [[-8.2, 42.6], [-8.1, 42.7]] },
-})
-// Static artifact, without a Spanish review; withdrawn after generation;
-// published after generation, recovering or becoming unavailable on retry.
-const staticRoute = route(1, { gl: 'Fervenza estática' }, { gl: 'Camiño entre carballos.' })
-const withdrawn = route(2, { gl: 'Ruta retirada' }, { gl: 'Xa non se publica.' })
-const recovering = route(3, { gl: 'Ruta nova', es: 'Ruta nueva' }, { gl: 'Publicada despois.', es: 'Publicada después.' })
-const vanishing = route(4, { gl: 'Ruta en revisión' }, { gl: 'Retirada durante a consulta.' })
 // The shared loading shell preloads its own payload at the placeholder path,
 // which the guard answers 404; it carries no route data.
 const shellPayload = (prefix) => `404 ${prefix}/rutas/00000000-0000-0000-0000-000000000000/_payload.json`
-const token = (letter) => letter.repeat(43)
-const tokens = { [staticRoute.id]: token('S'), [withdrawn.id]: token('W'), [recovering.id]: token('R'), [vanishing.id]: token('V') }
+const EXPECTED_SCENARIOS = 11
 
-// Catalogue and evaluation answers during generation and while serving.
-const states = {
-  generation: { listed: [staticRoute, withdrawn], answers: { [staticRoute.id]: [200], [withdrawn.id]: [200] } },
-  serving: {
-    listed: [staticRoute, recovering, vanishing],
-    answers: { [staticRoute.id]: [200], [withdrawn.id]: [404], [recovering.id]: [503, 200], [vanishing.id]: [503, 404] },
-  },
-}
+const states = fixtureStates()
 let state = states.generation
 
 function respond(response, status, body, headers = {}) {
@@ -53,7 +38,6 @@ function respond(response, status, body, headers = {}) {
 
 function fixtureAPI(request, response) {
   const url = new URL(request.url, 'http://127.0.0.1')
-  const all = [staticRoute, withdrawn, recovering, vanishing]
   if (url.pathname === '/internal/route-availability') {
     const listed = state.listed.find((item) => item.id === url.searchParams.get('route'))
     return listed ? respond(response, 204, undefined, { 'x-saefora-publication-token': tokens[listed.id] }) : respond(response, 404, {})
@@ -61,16 +45,21 @@ function fixtureAPI(request, response) {
   if (url.pathname === '/api/v1/routes') {
     return respond(response, 200, { items: state.listed.map((item) => ({ ...item, bbox: [-8.2, 42.6, -8.1, 42.7] })) })
   }
-  const found = all.find((item) => url.pathname === `/api/v1/routes/${item.id}/evaluation`)
+  const found = allRoutes.find((item) => url.pathname === `/api/v1/routes/${item.id}/evaluation`)
   const answers = found && state.answers[found.id]
-  const status = answers ? (answers.length > 1 ? answers.shift() : answers[0]) : 404
-  if (status !== 200) {
-    return respond(response, status, { code: 'fixture', message: 'fixture' })
+  const answer = answers ? (answers.length > 1 ? answers.shift() : answers[0]) : { status: 404 }
+  const { status, body } = evaluationAnswer(found, answer)
+  respond(response, status, body)
+}
+
+// Forecast data are live-only: no generated file may contain them.
+async function assertNoForecastData(directory) {
+  for (const entry of await readdir(directory, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue
+    const content = await readFile(join(entry.parentPath, entry.name), 'utf8')
+    const leaked = FORECAST_SENTINELS.find((sentinel) => content.includes(sentinel))
+    if (leaked) throw new Error(`generated ${entry.name} contains forecast data ${leaked}`)
   }
-  respond(response, 200, {
-    route: found, publicationToken: tokens[found.id], consultedAt: '2026-10-03T08:00:00Z',
-    evaluationDurationHours: 4, evaluation: { status: 'temporary_failure' },
-  })
 }
 
 async function listen(server) {
@@ -165,7 +154,47 @@ async function assertFocused(locator) {
 
 function scenarios(base) {
   const path = (prefix, item) => `${prefix}/rutas/${item.id}/`
+  const summary = (page) => page.locator('section')
+  const summaryStatus = (page) => summary(page).getByRole('status')
   return [
+    ['static gl HTML precedes the live summary', [], async (page) => {
+      const html = await (await fetch(`${base}${path('', staticRoute)}`)).text()
+      if (!html.includes(staticRoute.name.gl) || html.includes('Favorable')) throw new Error('static HTML is not facts-only')
+      await page.goto(`${base}${path('', staticRoute)}`)
+      await expectText(summaryStatus(page), 'Valoración meteorolóxica cargada.')
+      await expectText(summary(page).locator('li'), 'Mixta. Condición limitante principal: vento')
+      const starts = await summary(page).locator('li time:first-child').evaluateAll((times) => times.map((time) => time.getAttribute('datetime')))
+      if (starts.join() !== '2026-10-05T08:00:00Z,2026-10-05T09:00:00Z') throw new Error(`candidate starts ${starts}`)
+      await expectText(summary(page).locator('li'), 'luns, 5/10/2026, 10:00 (UTC+02:00)')
+    }],
+    ['static es page announces the replaced publication', [], async (page) => {
+      await page.goto(`${base}${path('/es', replacedRoute)}`)
+      await expectText(page.locator('h1'), replacement.name.es)
+      await expectText(page.locator('article > [role="status"]'), 'Ruta cargada con la publicación vigente')
+      await expectText(summaryStatus(page), 'Valoración meteorológica cargada.')
+      await page.waitForFunction((name) => document.title.includes(name), replacement.name.es, { timeout: WAIT_MS })
+    }],
+    ['evaluation retry recovers on the static gl page', [], async (page) => {
+      await page.goto(`${base}${path('', retryRoute)}`)
+      await expectText(summaryStatus(page), 'Non foi posible valorar a predición neste momento.')
+      const retry = summary(page).getByRole('button', { name: 'Reintentar' })
+      await focusByTab(page, retry)
+      await page.keyboard.press('Enter')
+      await expectText(summaryStatus(page), 'Valoración meteorolóxica cargada.')
+      await assertFocused(summary(page).locator('h2'))
+      await expectText(page.locator('h1'), retryRoute.name.gl)
+    }],
+    ['static gl page explains a missing promoted run', [], async (page) => {
+      await page.goto(`${base}${path('', noRunRoute)}`)
+      await expectText(summaryStatus(page), 'Non hai ningunha execución da predición dispoñible')
+      if (await summary(page).locator('li, button').count() !== 0) throw new Error('no-run summary offers candidates or retry')
+    }],
+    ['shell es page explains an exhausted horizon', [shellPayload('/es')], async (page) => {
+      await page.goto(`${base}${path('/es', noHorizonRoute)}`)
+      await expectText(page.locator('h1'), noHorizonRoute.name.es)
+      await expectText(summaryStatus(page), 'La predicción disponible ya no cubre ninguna hora futura')
+      if (await summary(page).locator('li, button').count() !== 0) throw new Error('no-horizon summary offers candidates or retry')
+    }],
     ['catalogue link opens the static gl page', [], async (page) => {
       await page.goto(`${base}/rutas/`)
       const link = page.getByRole('link', { name: staticRoute.name.gl })
@@ -181,7 +210,7 @@ function scenarios(base) {
     }],
     ['shell retry recovers in gl', [shellPayload(''), `503 /api/v1/routes/${recovering.id}/evaluation`], async (page) => {
       await page.goto(`${base}${path('', recovering)}`)
-      const retry = page.getByRole('button', { name: 'Reintentar' })
+      const retry = page.locator('article > button')
       await retry.waitFor({ timeout: WAIT_MS })
       await assertFocused(page.locator('body'))
       await focusByTab(page, retry)
@@ -191,11 +220,11 @@ function scenarios(base) {
     }],
     ['shell retry becomes unavailable in es', [shellPayload('/es'), `503 /api/v1/routes/${vanishing.id}/evaluation`, `404 /api/v1/routes/${vanishing.id}/evaluation`], async (page) => {
       await page.goto(`${base}${path('/es', vanishing)}`)
-      const retry = page.getByRole('button', { name: 'Reintentar' })
+      const retry = page.locator('article > button')
       await retry.waitFor({ timeout: WAIT_MS })
       await focusByTab(page, retry)
       await page.keyboard.press('Enter')
-      const status = page.getByRole('status')
+      const status = page.locator('article > [role="status"]')
       await expectText(status, 'Esta ruta no está disponible.')
       await assertFocused(status)
     }],
@@ -225,6 +254,7 @@ async function main() {
     const apiAddress = await listen(api)
     cleanups.push(() => api.close())
     await run(process.execPath, [join(repository, 'web/scripts/build-routes.mjs'), '--api-base', `http://${apiAddress}`, '--output', join(work, 'pages')], { cwd: repository, maxBuffer: 64 * 1024 * 1024 })
+    await assertNoForecastData(join(work, 'pages'))
     state = states.serving
     const base = await startCaddy(work, apiAddress, join(work, 'pages/current'), cleanups)
     const browser = await chromium.launch()
@@ -234,8 +264,8 @@ async function main() {
     for (const [name, expected, body] of planned) {
       await scenario(browser, base, name, expected, body, executed)
     }
-    if (executed.length !== planned.length) {
-      throw new Error(`executed ${executed.length} of ${planned.length} scenarios`)
+    if (planned.length !== EXPECTED_SCENARIOS || executed.length !== planned.length) {
+      throw new Error(`executed ${executed.length} of ${planned.length} scenarios; expected ${EXPECTED_SCENARIOS}`)
     }
     console.log(JSON.stringify({ executed }, null, 2))
   } finally {

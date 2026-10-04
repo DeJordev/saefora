@@ -118,6 +118,9 @@ valoración ou unha valoración inválida ofrecen «Reintentar»: o compoñente 
 emite a petición, e mentres o reintento está pendente o botón segue montado
 e enfocable, anuncia a carga e non emite de novo. Quen o monta fai a consulta
 e decide o foco. As categorías enténdense sen cor.
+`npm --prefix web run test:detail-static` próbao en Chromium sobre a saída
+xerada: o resumo chega despois da hidratación tanto nas páxinas estáticas
+coma nas carcasas, e a saída xerada nunca contén datos da predición.
 
 As ligazóns de detalle apuntan a `/rutas/{id}/` e `/es/rutas/{id}/`, cuxas
 páxinas montan `RouteDetailPage.vue`, que toma o identificador da URL e presenta `RouteDetail.vue`; véxase
