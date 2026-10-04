@@ -80,7 +80,7 @@ const statusMessage = computed(() => {
 
 async function retry(): Promise<void> {
   const settled = await consultAgain('route')
-  if (settled === undefined) {
+  if (!settled?.owns()) {
     return
   }
   const { outcome } = settled
@@ -111,7 +111,7 @@ function evaluationRetryFocus(outcome: ConsultationOutcome): (() => void) | unde
 
 async function retryEvaluation(): Promise<void> {
   const settled = await consultAgain('evaluation')
-  if (settled === undefined) {
+  if (!settled?.owns()) {
     return
   }
   const ownsFocus = summary.value?.retryHasFocus() === true

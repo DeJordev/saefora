@@ -51,7 +51,7 @@ export type RefreshSettlement = {
   owns: () => boolean
 }
 
-/** A retry outcome that still owns the consultation when it settled. */
+/** A settled consultation outcome and whether its consultation is still current. */
 export interface RetrySettlement {
   outcome: ConsultationOutcome
   /** Whether no route change or unmount has happened since settlement. */
@@ -123,6 +123,15 @@ export function useRouteDetailConsultation(source: ConsultationSource) {
     return outcome
   }
 
+  // Settles a request that was not cancelled. A route change may still start
+  // after it settles and before the caller resumes, so callers apply the
+  // outcome only while `owns()` holds.
+  async function consultCurrent(): Promise<RetrySettlement | undefined> {
+    const owner = consultation
+    const outcome = await consult()
+    return outcome && { outcome, owns: () => owner === consultation }
+  }
+
   /** Applies a settled outcome; callers decide focus before or after. */
   function show(outcome: ConsultationOutcome): void {
     refreshState.value = 'idle'
@@ -167,11 +176,9 @@ export function useRouteDetailConsultation(source: ConsultationSource) {
     if (!isRouteId(source.routeId())) {
       return
     }
-    const owner = consultation
-    const outcome = await consult()
-    // A route change may start after the request settles but before this resumes.
-    if (outcome !== undefined && owner === consultation) {
-      show(outcome)
+    const settled = await consultCurrent()
+    if (settled?.owns()) {
+      show(settled.outcome)
     }
   }
 
@@ -184,15 +191,11 @@ export function useRouteDetailConsultation(source: ConsultationSource) {
     if (activeRequest !== undefined) {
       return undefined
     }
-    const owner = consultation
     if (kind === 'evaluation') {
       evaluationView.value = { kind: 'loading', retrying: true }
     }
-    const outcome = await consult()
-    if (outcome === undefined || owner !== consultation) {
-      return undefined
-    }
-    return { outcome, owns: () => owner === consultation }
+    const settled = await consultCurrent()
+    return settled?.owns() ? settled : undefined
   }
 
   /**
@@ -206,13 +209,13 @@ export function useRouteDetailConsultation(source: ConsultationSource) {
     if (activeRequest !== undefined || retained === undefined || retained.outcome.status === 'temporary_failure') {
       return undefined
     }
-    const owner = consultation
     refreshState.value = 'updating'
-    const outcome = await consult()
-    if (outcome === undefined || owner !== consultation) {
+    const current = await consultCurrent()
+    if (!current?.owns()) {
       return undefined
     }
-    const settled = { heldFocus: holdsFocus(), owns: () => owner === consultation }
+    const { outcome } = current
+    const settled = { heldFocus: holdsFocus(), owns: current.owns }
     if (outcome.kind === 'unavailable') {
       show(outcome)
       return { result: 'unavailable', ...settled }
@@ -245,7 +248,6 @@ export function useRouteDetailConsultation(source: ConsultationSource) {
 
   return {
     state,
-    publication,
     evaluationView,
     replaced,
     requesting,
