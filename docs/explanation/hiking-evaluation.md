@@ -113,3 +113,16 @@ hai xanelas candidatas. Os avisos son informativos e nunca cambian categorías.
 
 Os códigos describen a interpretación de estimacións dun modelo, non unha
 garantía do tempo futuro nin da seguridade dunha ruta.
+
+## Explicación dos criterios na web
+
+O detalle dunha ruta explica os límites desta política a partir dunha
+definición de presentación ligada á versión, en
+`web/app/routeexperience/methodology-policy.ts`. Esa definición só describe
+os criterios: non valora xanelas nin substitúe esta política. A proba
+`internal/hiking/windows/methodology_contract_test.go` compara a versión, os
+límites numéricos, a conversión e o redondeo do vento e a marxe de luz diúrna
+coas constantes do avaliador, e falla se diverxen. Cambiar a versión ou un
+límite obriga, polo tanto, a actualizar a explicación no mesmo cambio. Se unha
+valoración informa doutra versión, a web mostra o seu identificador sen
+atribuírlle os criterios de `hiking-v1`.
