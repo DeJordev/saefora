@@ -66,6 +66,26 @@ function body(evaluation: unknown, overrides: Record<string, unknown> = {}) {
 const READY = { status: 'ready', ...EVIDENCE, candidates: [candidate()] }
 
 describe('routeEvaluation', () => {
+  const withoutCandidates = [
+    { status: 'no_forecast', reason: 'no_promoted_run' },
+    { status: 'temporary_failure' },
+    { status: 'unsupported_duration', maximumDurationHours: 12 },
+  ]
+
+  it.each(withoutCandidates)('rejects contradictory or malformed candidates in $status', (outcome) => {
+    const unsupported = outcome.status === 'unsupported_duration'
+    for (const candidates of [[candidate()], [null], [], null, 'none']) {
+      const response = body({ ...outcome, candidates }, {
+        route: route({ intendedDurationMinutes: unsupported ? 721 : 220 }),
+        evaluationDurationHours: unsupported ? 13 : 4,
+      })
+      const recognized = routeEvaluation(response, ROUTE_ID)
+
+      expect(recognized?.publication.publicationToken).toBe(TOKEN)
+      expect(recognized?.evaluation).toBeUndefined()
+    }
+  })
+
   it('keeps the publication, duration and unchanged outcome of a ready response', () => {
     const response = body(READY)
 

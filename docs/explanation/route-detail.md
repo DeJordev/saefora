@@ -57,6 +57,11 @@ valoración non o é, consérvanse só os feitos e descártase toda a valoració
 de modo que nunca se amosa unha lista parcial de xanelas nin unha categoría
 alterada.
 
+Os estados sen execución promovida, fallo temporal e duración non admitida
+non levan `candidates`. Se a resposta inclúe ese campo, aínda que estea
+baleiro, a valoración rexéitase e mantéñense os feitos cun erro que permite
+reintentar, en lugar de ocultar unha resposta contraditoria.
+
 A comprobación cobre o que presenta o resumo: estado e motivo coñecidos;
 duración en horas igual ao teito dos minutos editoriais da ruta, con
 `unsupported_duration` exactamente cando supera as 12 horas; xanelas `ready`

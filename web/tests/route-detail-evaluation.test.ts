@@ -138,6 +138,21 @@ afterEach(() => {
 })
 
 describe('RouteDetail evaluation opening', () => {
+  it('keeps facts and offers evaluation retry for a no-run response carrying candidates', async () => {
+    const { settlements } = deferredRequests()
+    const detail = mountDetail({ routeId: ROUTE_ID, initial: STATIC })
+
+    settlements[0]!(success(response({ evaluation: {
+      status: 'no_forecast', reason: 'no_promoted_run', candidates: READY.candidates,
+    } })))
+    await flushPromises()
+
+    expect(detail.get('h1').text()).toBe('Fervenza do Toxa')
+    expect(summaryStatus(detail)).toBe(INVALID)
+    expect(summary(detail).find('li').exists()).toBe(false)
+    expect(evaluationRetry(detail).text()).toBe('Reintentar')
+  })
+
   it('keeps static facts while one consultation loads the evaluation, without moving focus', async () => {
     deferredRequests()
 
