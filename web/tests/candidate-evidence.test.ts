@@ -89,10 +89,12 @@ describe('isPresentedEvidence', () => {
   })
 
   it('recognizes a wind observation without direction', () => {
-    expect(isPresentedEvidence(withIndicator(1, (item) => {
-      const { windDirectionDegrees: _, ...worst } = item.worstObservation as { windDirectionDegrees: number }
-      return { ...item, worstObservation: worst }
-    }))).toBe(true)
+    const value = withIndicator(1, (item) => ({
+      ...item,
+      worstObservation: Object.fromEntries(Object.entries(item.worstObservation!).filter(([key]) => key !== 'windDirectionDegrees')),
+    }))
+
+    expect(isPresentedEvidence(value)).toBe(true)
   })
 
   it.each([
