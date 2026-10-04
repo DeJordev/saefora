@@ -23,13 +23,23 @@
  * retry already covers it. Refresh keeps focus on its control; only when an
  * unavailable answer removes the focused control does focus move to the
  * route status line, and only if the consultation is still current.
+ *
+ * The methodology disclosure comes last for as long as route facts are shown,
+ * explaining the applied policy or, without one, the documented policy. It is
+ * closed by each newly accepted evaluation, including an identical refresh,
+ * and by any change of the shown route; a day change, a rerender or a pending
+ * or failed refresh keeps it as it is. Closing reuses the same element, so a
+ * focused summary keeps focus.
  */
 import { computed, nextTick, ref, watch } from 'vue'
 
 import { messages, type Locale } from '../i18n/messages'
 import RouteEvaluationSummary from './RouteEvaluationSummary.vue'
 import RouteForecastContext, { type RefreshState } from './RouteForecastContext.vue'
+import RouteMethodology from './RouteMethodology.vue'
 import { forecastContext } from './forecast-context'
+import { methodologyPolicy } from './methodology-policy'
+import { appliedPolicyVersion } from './route-evaluation'
 import { displayText, routeFactFormat } from './route-facts'
 import type { RoutePublication } from './route-publication'
 import { useRouteDetailConsultation, type ConsultationOutcome } from './useRouteDetailConsultation'
@@ -64,6 +74,8 @@ const shownRoute = computed(() => shownPublication.value?.route)
 const name = computed(() => shownRoute.value && displayText(shownRoute.value.name, props.locale))
 const description = computed(() => shownRoute.value && displayText(shownRoute.value.shortDescription, props.locale))
 const context = computed(() => shownEvaluation.value && forecastContext(shownEvaluation.value))
+const policy = computed(() => methodologyPolicy(shownEvaluation.value && appliedPolicyVersion(shownEvaluation.value)))
+const methodologyOpen = ref(false)
 const refresh = computed<RefreshState>(() => (
   shownEvaluation.value?.outcome.status === 'temporary_failure' ? 'withheld' : refreshState.value
 ))
@@ -138,6 +150,11 @@ async function refreshEvaluation(): Promise<void> {
 }
 
 watch(shownPublication, (current) => emit('shown', current))
+watch([shownEvaluation, () => shownRoute.value?.id], ([evaluation, id], [, previousId]) => {
+  if (evaluation !== undefined || id !== previousId) {
+    methodologyOpen.value = false
+  }
+})
 </script>
 
 <template>
@@ -202,6 +219,13 @@ watch(shownPublication, (current) => emit('shown', current))
         :context="context"
         :refresh="refresh"
         @refresh="refreshEvaluation"
+      />
+      <RouteMethodology
+        :key="routeId"
+        v-model:open="methodologyOpen"
+        :locale="locale"
+        :policy="policy"
+        :run="context?.run"
       />
     </template>
     <a :href="catalogueHref[locale]">{{ text.catalogueLink }}</a>

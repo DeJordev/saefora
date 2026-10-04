@@ -186,6 +186,25 @@ a consulta segue sendo a vixente, o foco pasa á mensaxe. Noutro caso o foco
 queda no botón ou onde o levase o visitante. Cambiar de ruta ou desmontar
 cancela a actualización pendente e fai inertes as súas respostas.
 
+## Metodoloxía
+
+Mentres se amosan feitos válidos dunha ruta, o detalle remata co despregable
+«Como valoramos as condicións» de `RouteMethodology.vue`, despois do contexto
+da predición ou, se non o hai, do resumo. Aparece tamén cos feitos estáticos
+antes da primeira consulta, mentres se valora e cunha valoración inválida, un
+fallo temporal, sen execución ou cunha duración non admitida; nestes casos
+describe `hiking-v1` como política documentada e indica que esta consulta non
+ten política aplicada nin execución. Con `ready`, `no_horizon` ou
+`insufficient_horizon` indica a versión aplicada e só a execución da
+valoración amosada. Retírase cos feitos.
+
+Abrilo ou pechalo non consulta nin move o foco. Cambiar de día, volver
+renderizar a mesma valoración ou unha actualización pendente ou fallida
+conservan o estado aberto e a explicación do par conservado. Cada valoración
+aceptada de novo, mesmo idéntica tras actualizar, pecha o despregable, igual
+que calquera cambio da ruta amosada; péchase o mesmo elemento, de modo que o
+foco no seu título se mantén.
+
 ## Límites
 
 Os feitos amosados son os validados na consulta actual. Unha páxina aberta

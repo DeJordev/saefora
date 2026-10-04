@@ -141,8 +141,8 @@ describe('RouteDetail facts', () => {
     expect(heading.text()).toBe('Fervenza do Toxa')
     expect(heading.attributes('lang')).toBeUndefined()
     expect(detail.text()).toContain('Camiño entre carballos ata a fervenza.')
-    expect(detail.findAll('dt').map((term) => term.text())).toEqual(text.gl.terms)
-    expect(detail.findAll('dd').map((value) => value.text()))
+    expect(detail.findAll('article > dl > dt').map((term) => term.text())).toEqual(text.gl.terms)
+    expect(detail.findAll('article > dl > dd').map((value) => value.text()))
       .toEqual(['3 h 40 min', '12,3 km', '846 m', '5/9/2026', 'Trazado: Concello de Silleda, CC BY 4.0'])
     expect(detail.get('time').attributes('datetime')).toBe('2026-09-05')
     expect(detail.text()).toContain(text.gl.accessNote)
@@ -159,7 +159,7 @@ describe('RouteDetail facts', () => {
     expect(detail.get('h1').attributes('lang')).toBeUndefined()
     expect(detail.get('[data-description]').text()).toBe('Camino entre robles hasta la cascada.')
     expect(detail.get('[data-description]').attributes('lang')).toBeUndefined()
-    expect(detail.findAll('dt').map((term) => term.text())).toEqual(text.es.terms)
+    expect(detail.findAll('article > dl > dt').map((term) => term.text())).toEqual(text.es.terms)
     expect(detail.text()).toContain(text.es.accessNote)
     expectCatalogueLink(detail, 'es')
   })
@@ -186,7 +186,7 @@ describe('RouteDetail facts', () => {
       initial: { route: route({ intendedDurationMinutes: minutes, ascentMeters: ascent }), publicationToken: TOKEN },
     })
 
-    const values = detail.findAll('dd').map((value) => value.text())
+    const values = detail.findAll('article > dl > dd').map((value) => value.text())
     expect(values[0]).toBe(duration)
     expect(values[2]).toBe(ascentText)
   })
@@ -209,7 +209,7 @@ describe('RouteDetail facts', () => {
     try {
       const detail = mountDetail({ locale: 'gl', routeId: ROUTE_ID, initial: { route: route(), publicationToken: TOKEN } })
 
-      expect(detail.findAll('dd').map((value) => value.text()).slice(0, 4))
+      expect(detail.findAll('article > dl > dd').map((value) => value.text()).slice(0, 4))
         .toEqual(['3 h 40 min', '12,3 km', '846 m', '5/9/2026'])
     } finally {
       vi.unstubAllGlobals()
