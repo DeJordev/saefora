@@ -67,6 +67,13 @@ xanelas mixtas ou desfavorables. O resto da evidencia (política, execución,
 puntos, indicadores, ausencias e avisos) consérvase sen cambios para quen a
 presente e non se valida aquí.
 
+`candidate-time.ts` le cada instante na hora de Europe/Madrid, sexa cal sexa
+o fuso do navegador, e conserva o instante orixinal e a diferenza con UTC.
+No cambio de outono a mesma hora local aparece dúas veces e só a diferenza
+distingue os dous instantes; no de primavera a hora saltada nunca se inventa.
+Unha xanela que remata nunha data local posterior indícao, e as xanelas
+ordénanse polo seu inicio sen fusionalas.
+
 ## Límites
 
 Os feitos amosados son os validados na consulta actual. Unha páxina aberta
