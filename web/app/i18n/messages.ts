@@ -144,6 +144,56 @@ export const messages = {
       updated: 'Predición actualizada.',
       failed: 'Non foi posible actualizar a predición. Amósase a consulta anterior, coas súas datas. Téntao de novo.',
     },
+    methodology: {
+      summary: 'Como valoramos as condicións',
+      /** {version} is the supplied applied policy version. */
+      applied: 'Esta valoración aplicou a política {version}.',
+      /** {version} is the supplied applied policy version, whose criteria this page cannot explain. */
+      unknown: 'Esta valoración aplicou a política {version}. Os seus criterios non están dispoñibles nesta páxina.',
+      /** {version} is the documented policy version. */
+      documented: 'Esta consulta non ten dispoñible ningunha política de valoración aplicada. Descríbese a política documentada {version}, sen afirmar que se usase nesta consulta.',
+      source: 'Fonte da predición',
+      sourceName: 'MeteoGalicia (MeteoSIX)',
+      noRun: 'Esta consulta non ten ningunha execución da predición.',
+      /** {version} is the explained policy version. */
+      caption: 'Límites da política {version}. Os límites inferiores de cada tramo inclúense.',
+      indicator: 'Indicador',
+      /** Placeholders are the explained policy's numeric limits. */
+      limits: {
+        precipitation: {
+          label: 'Precipitación da hora anterior',
+          favorable: '< {mixedFrom} mm',
+          mixed: '≥ {mixedFrom} e < {unfavorableFrom} mm',
+          unfavorable: '≥ {unfavorableFrom} mm',
+        },
+        wind: {
+          label: 'Vento medio',
+          favorable: '< {mixedFrom} km/h',
+          mixed: '≥ {mixedFrom} e < {unfavorableFrom} km/h',
+          unfavorable: '≥ {unfavorableFrom} km/h',
+        },
+        temperature: {
+          label: 'Temperatura do aire',
+          favorable: '≥ {favorableFrom} e < {mixedFrom} °C',
+          mixed: '≥ {unfavorableBelow} e < {favorableFrom} °C, ou ≥ {mixedFrom} e < {unfavorableFrom} °C',
+          unfavorable: '< {unfavorableBelow} ou ≥ {unfavorableFrom} °C',
+        },
+        daylight: {
+          label: 'Luz diúrna',
+          favorable: 'Toda a xanela entre a saída e a posta do sol, extremos incluídos',
+          mixed: 'Noutro caso, dentro dos {margin} minutos anteriores á saída ou posteriores á posta do sol',
+          unfavorable: 'Fóra desas marxes, ou se a xanela alcanza a seguinte data UTC',
+        },
+      },
+      /** {factor} converts m/s into km/h; {step} is the rounding step in km/h. */
+      wind: 'O vento chega en m/s: multiplícase por {factor} e redondéase a {step} km/h antes de comparalo cos límites. Os refachos non se valoran.',
+      daylight: 'A luz diúrna usa a saída e a posta do sol da data UTC do inicio da xanela, aínda que as horas das xanelas se amosan na hora de Europe/Madrid.',
+      window: 'Valórase a xanela completa en todos os puntos de avaliación, sen simular o avance pola ruta. A temperatura, o vento e a cota de neve examínanse desde o inicio ata o final, ambos incluídos. A precipitación describe a hora anterior, polo que se examina desde unha hora despois do inicio ata o final.',
+      precedence: 'A evidencia menos favorable determina cada categoría, nesta orde: desfavorable, incompleta, mixta e favorable. Unha condición desfavorable coñecida prevalece aínda que falten datos; se non a hai, a falta dun dato necesario pode impedir unha categoría completa.',
+      notices: 'Os avisos de cota de neve e de execución antiga son informativos e non cambian as categorías. Que non haxa aviso de neve non significa que non haxa neve.',
+      uncertainty: 'A predición é unha estimación con incerteza, non unha observación. Unha categoría favorable non garante o tempo futuro nin certifica que a ruta ou a actividade sexan seguras.',
+      access: 'A data de revisión do acceso non garante que hoxe se poida acceder á ruta.',
+    },
     calendar: {
       /** Sunday first, matching Date#getUTCDay. */
       weekdays: ['domingo', 'luns', 'martes', 'mércores', 'xoves', 'venres', 'sábado'],
@@ -284,6 +334,56 @@ export const messages = {
       updating: 'Actualizando la predicción. Mientras tanto se muestra la consulta anterior.',
       updated: 'Predicción actualizada.',
       failed: 'No ha sido posible actualizar la predicción. Se muestra la consulta anterior, con sus fechas. Inténtalo de nuevo.',
+    },
+    methodology: {
+      summary: 'Cómo valoramos las condiciones',
+      /** {version} is the supplied applied policy version. */
+      applied: 'Esta valoración aplicó la política {version}.',
+      /** {version} is the supplied applied policy version, whose criteria this page cannot explain. */
+      unknown: 'Esta valoración aplicó la política {version}. Sus criterios no están disponibles en esta página.',
+      /** {version} is the documented policy version. */
+      documented: 'Esta consulta no tiene disponible ninguna política de valoración aplicada. Se describe la política documentada {version}, sin afirmar que se usase en esta consulta.',
+      source: 'Fuente de la predicción',
+      sourceName: 'MeteoGalicia (MeteoSIX)',
+      noRun: 'Esta consulta no tiene ninguna ejecución de la predicción.',
+      /** {version} is the explained policy version. */
+      caption: 'Límites de la política {version}. Los límites inferiores de cada tramo se incluyen.',
+      indicator: 'Indicador',
+      /** Placeholders are the explained policy's numeric limits. */
+      limits: {
+        precipitation: {
+          label: 'Precipitación de la hora anterior',
+          favorable: '< {mixedFrom} mm',
+          mixed: '≥ {mixedFrom} y < {unfavorableFrom} mm',
+          unfavorable: '≥ {unfavorableFrom} mm',
+        },
+        wind: {
+          label: 'Viento medio',
+          favorable: '< {mixedFrom} km/h',
+          mixed: '≥ {mixedFrom} y < {unfavorableFrom} km/h',
+          unfavorable: '≥ {unfavorableFrom} km/h',
+        },
+        temperature: {
+          label: 'Temperatura del aire',
+          favorable: '≥ {favorableFrom} y < {mixedFrom} °C',
+          mixed: '≥ {unfavorableBelow} y < {favorableFrom} °C, o ≥ {mixedFrom} y < {unfavorableFrom} °C',
+          unfavorable: '< {unfavorableBelow} o ≥ {unfavorableFrom} °C',
+        },
+        daylight: {
+          label: 'Luz diurna',
+          favorable: 'Toda la ventana entre la salida y la puesta del sol, extremos incluidos',
+          mixed: 'En otro caso, dentro de los {margin} minutos anteriores a la salida o posteriores a la puesta del sol',
+          unfavorable: 'Fuera de esos márgenes, o si la ventana alcanza la siguiente fecha UTC',
+        },
+      },
+      /** {factor} converts m/s into km/h; {step} is the rounding step in km/h. */
+      wind: 'El viento llega en m/s: se multiplica por {factor} y se redondea a {step} km/h antes de compararlo con los límites. Las rachas no se valoran.',
+      daylight: 'La luz diurna usa la salida y la puesta del sol de la fecha UTC del inicio de la ventana, aunque las horas de las ventanas se muestran en la hora de Europe/Madrid.',
+      window: 'Se valora la ventana completa en todos los puntos de evaluación, sin simular el avance por la ruta. La temperatura, el viento y la cota de nieve se examinan desde el inicio hasta el final, ambos incluidos. La precipitación describe la hora anterior, por lo que se examina desde una hora después del inicio hasta el final.',
+      precedence: 'La evidencia menos favorable determina cada categoría, en este orden: desfavorable, incompleta, mixta y favorable. Una condición desfavorable conocida prevalece aunque falten datos; si no la hay, la falta de un dato necesario puede impedir una categoría completa.',
+      notices: 'Los avisos de cota de nieve y de ejecución antigua son informativos y no cambian las categorías. Que no haya aviso de nieve no significa que no haya nieve.',
+      uncertainty: 'La predicción es una estimación con incertidumbre, no una observación. Una categoría favorable no garantiza el tiempo futuro ni certifica que la ruta o la actividad sean seguras.',
+      access: 'La fecha de revisión del acceso no garantiza que hoy se pueda acceder a la ruta.',
     },
     calendar: {
       weekdays: ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'],

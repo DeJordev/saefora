@@ -166,6 +166,19 @@ a petición: mentres se actualiza segue montado e enfocable, con
 despois anuncia o éxito ou o fallo, e tras un fallo o mesmo botón ofrece
 «Reintentar». Quen o monta fai a consulta e decide o foco; pode retirar o
 botón cando outro reintento xa cobre o resultado.
+`RouteMethodology.vue` é un despregable nativo, pechado ao comezo, titulado
+«Como valoramos as condicións» («Cómo valoramos las condiciones»). Indica a
+política de `appliedPolicyVersion` e, só para `hiking-v1`, unha táboa cos
+límites exactos de precipitación, vento, temperatura e luz diúrna, a
+conversión e o redondeo do vento, a data solar UTC, a valoración de toda a
+xanela en todos os puntos, a precedencia das categorías e o carácter
+informativo dos avisos. Unha versión descoñecida conserva o seu identificador
+e indica que os seus criterios non están dispoñibles, sen atribuírlle os de
+`hiking-v1`. Sen política aplicada, describe a política documentada sen
+afirmar que se usase. Identifica MeteoGalicia (MeteoSIX) e só a execución da
+valoración amosada, e lembra sempre que a predición é unha estimación incerta
+que non certifica a seguridade nin o acceso actual. Abrilo non fai peticións
+nin anuncia o contido; quen o monta controla o estado con `v-model:open`.
 `npm --prefix web run test:detail-static` próbao en Chromium sobre a saída
 xerada: o resumo chega despois da hidratación tanto nas páxinas estáticas
 coma nas carcasas, e a saída xerada nunca contén datos da predición.
