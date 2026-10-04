@@ -156,6 +156,32 @@ respostas e movementos de foco. Un único propietario,
 `useRouteDetailConsultation.ts`, fai a consulta, controla a súa cancelación e
 garda o par publicación-valoración amosado; `RouteDetail.vue` só decide o foco.
 
+## Actualización manual
+
+Despois do resumo, `RouteForecastContext.vue` amosa a consulta e a execución
+de calquera valoración recoñecida. Só se consulta ao abrir, ao reintentar e
+ao premer «Actualizar predición»: non hai consultas periódicas nin
+reintentos automáticos, e cambiar de día ou abrir condicións non consulta. O
+botón só se ofrece cando hai un par recoñecido que non é un fallo temporal;
+nese caso o reintento do resumo segue sendo o único control.
+
+Mentres se actualiza, o par anterior segue enteiro: feitos, token,
+valoración, instante de consulta, execución, día escollido e despregables
+abertos, que seguen funcionando. O botón segue no seu sitio con
+`aria-disabled`, unha segunda activación non fai nada e anúnciase que se
+amosa a consulta anterior. Unha resposta recoñecida que non sexa un fallo
+temporal substitúe todo o par á vez, tamén cando trae menos xanelas, ningunha
+ou unha duración non admitida; conserva o día se aínda ten xanelas ou volve
+ao primeiro cun aviso, pecha os despregables e anuncia a publicación vixente
+se cambiou o token. Calquera outra resposta (transporte, HTTP, publicación ou
+valoración inválidas, ou `temporary_failure` aínda que traia outro token)
+conserva o par anterior coas súas datas, anuncia que non se puido actualizar
+e o mesmo botón pasa a «Reintentar». Un 400 ou 404 retira o par e amosa a
+ruta non dispoñible; só entón, se o botón tiña o foco ao chegar a resposta e
+a consulta segue sendo a vixente, o foco pasa á mensaxe. Noutro caso o foco
+queda no botón ou onde o levase o visitante. Cambiar de ruta ou desmontar
+cancela a actualización pendente e fai inertes as súas respostas.
+
 ## Límites
 
 Os feitos amosados son os validados na consulta actual. Unha páxina aberta

@@ -12,8 +12,16 @@
  * One AbortController and one consultation counter govern opening and every
  * explicit retry: at most one request is active, a route change or unmount
  * aborts it and invalidates its settlement, and a superseded settlement never
- * reaches state. Focus belongs to the component; a retry result exposes
- * `owns()` so a deferred focus move can confirm the consultation is current.
+ * reaches state. Focus belongs to the component; a retry or refresh result
+ * exposes `owns()` so a deferred focus move can confirm the consultation is
+ * current.
+ *
+ * A manual refresh is offered only while a recognized evaluation other than
+ * a temporary failure is shown (the retained pair). While it is pending the
+ * pair stays shown untouched. A recognized non-temporary answer replaces the
+ * whole pair; 400/404 clears it as unavailable; any other answer (transport,
+ * HTTP, invalid publication or evaluation, or temporary_failure even with a
+ * new token) keeps the earlier pair and marks the update as failed.
  */
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 
@@ -30,6 +38,18 @@ export type ConsultationOutcome =
 
 /** Which explicit control asked for a repeated consultation. */
 export type RetryKind = 'route' | 'evaluation'
+
+/** Whether a manual refresh is pending and how the latest one ended. */
+export type RefreshProgress = 'idle' | 'updating' | 'updated' | 'failed'
+
+/** How a manual refresh ended: replaced, kept after a failure, or unavailable. */
+export type RefreshSettlement = {
+  result: 'updated' | 'failed' | 'unavailable'
+  /** What `holdsFocus` reported just before the settlement was applied. */
+  heldFocus: boolean
+  /** Whether no route change or unmount has happened since settlement. */
+  owns: () => boolean
+}
 
 /** A retry outcome that still owns the consultation when it settled. */
 export interface RetrySettlement {
@@ -71,11 +91,17 @@ export function useRouteDetailConsultation(source: ConsultationSource) {
   // The latest response replaced a different shown publication.
   const replaced = ref(false)
   const requesting = ref(false)
+  // The latest manual refresh; any other settlement or opening resets it.
+  const refreshState = ref<RefreshProgress>('idle')
   let activeRequest: AbortController | undefined
   // Identifies the current consultation; a route change or unmount replaces it.
   let consultation = 0
 
   const shownPublication = computed(() => (state.value === 'shown' ? publication.value : undefined))
+  const shownEvaluation = computed(() => {
+    const view = evaluationView.value
+    return state.value === 'shown' && view.kind === 'evaluated' ? view.evaluation : undefined
+  })
 
   function cancel(): void {
     activeRequest?.abort()
@@ -99,6 +125,7 @@ export function useRouteDetailConsultation(source: ConsultationSource) {
 
   /** Applies a settled outcome; callers decide focus before or after. */
   function show(outcome: ConsultationOutcome): void {
+    refreshState.value = 'idle'
     const shownToken = shownPublication.value?.publicationToken
     if (outcome.kind !== 'shown') {
       publication.value = undefined
@@ -121,6 +148,7 @@ export function useRouteDetailConsultation(source: ConsultationSource) {
     publication.value = undefined
     replaced.value = false
     evaluationView.value = { kind: 'loading', retrying: false }
+    refreshState.value = 'idle'
     const routeId = source.routeId()
     if (!isRouteId(routeId)) {
       state.value = 'unavailable'
@@ -167,6 +195,38 @@ export function useRouteDetailConsultation(source: ConsultationSource) {
     return { outcome, owns: () => owner === consultation }
   }
 
+  /**
+   * Consults again for the shown recognized evaluation. Resolves undefined
+   * when nothing is refreshable, a request is already active or the result
+   * was superseded. `holdsFocus` is read at settlement, before the DOM can
+   * change, so the caller knows whether its control still owned focus.
+   */
+  async function refresh(holdsFocus: () => boolean): Promise<RefreshSettlement | undefined> {
+    const retained = shownEvaluation.value
+    if (activeRequest !== undefined || retained === undefined || retained.outcome.status === 'temporary_failure') {
+      return undefined
+    }
+    const owner = consultation
+    refreshState.value = 'updating'
+    const outcome = await consult()
+    if (outcome === undefined || owner !== consultation) {
+      return undefined
+    }
+    const settled = { heldFocus: holdsFocus(), owns: () => owner === consultation }
+    if (outcome.kind === 'unavailable') {
+      show(outcome)
+      return { result: 'unavailable', ...settled }
+    }
+    const recognized = outcome.kind === 'shown' ? outcome.evaluation : undefined
+    if (recognized === undefined || recognized.outcome.status === 'temporary_failure') {
+      refreshState.value = 'failed'
+      return { result: 'failed', ...settled }
+    }
+    show(outcome)
+    refreshState.value = 'updated'
+    return { result: 'updated', ...settled }
+  }
+
   open()
 
   watch([source.routeId, source.initial], () => {
@@ -183,5 +243,17 @@ export function useRouteDetailConsultation(source: ConsultationSource) {
     consultation += 1
   })
 
-  return { state, publication, evaluationView, replaced, requesting, shownPublication, show, retry }
+  return {
+    state,
+    publication,
+    evaluationView,
+    replaced,
+    requesting,
+    refreshState,
+    shownPublication,
+    shownEvaluation,
+    show,
+    retry,
+    refresh,
+  }
 }

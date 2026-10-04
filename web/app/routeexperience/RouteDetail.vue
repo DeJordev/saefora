@@ -17,11 +17,19 @@
  * the page can describe the route it presents. The summary is keyed by route
  * id, so its selected day survives a same-route replacement, even with a
  * changed token, but never reaches another route.
+ *
+ * The forecast context follows the summary for any recognized evaluation.
+ * Its refresh control is withheld for a temporary failure, whose summary
+ * retry already covers it. Refresh keeps focus on its control; only when an
+ * unavailable answer removes the focused control does focus move to the
+ * route status line, and only if the consultation is still current.
  */
 import { computed, nextTick, ref, watch } from 'vue'
 
 import { messages, type Locale } from '../i18n/messages'
 import RouteEvaluationSummary from './RouteEvaluationSummary.vue'
+import RouteForecastContext, { type RefreshState } from './RouteForecastContext.vue'
+import { forecastContext } from './forecast-context'
 import { displayText, routeFactFormat } from './route-facts'
 import type { RoutePublication } from './route-publication'
 import { useRouteDetailConsultation, type ConsultationOutcome } from './useRouteDetailConsultation'
@@ -39,12 +47,15 @@ const emit = defineEmits<{
 
 const catalogueHref: Record<Locale, string> = { gl: '/rutas/', es: '/es/rutas/' }
 
-const { state, evaluationView, replaced, requesting, shownPublication, show, retry: consultAgain }
-  = useRouteDetailConsultation({ routeId: () => props.routeId, initial: () => props.initial })
+const {
+  state, evaluationView, replaced, requesting, refreshState, shownPublication, shownEvaluation, show,
+  retry: consultAgain, refresh: refreshForecast,
+} = useRouteDetailConsultation({ routeId: () => props.routeId, initial: () => props.initial })
 const heading = ref<HTMLHeadingElement>()
 const statusLine = ref<HTMLParagraphElement>()
 const retryButton = ref<HTMLButtonElement>()
 const summary = ref<InstanceType<typeof RouteEvaluationSummary>>()
+const contextPanel = ref<InstanceType<typeof RouteForecastContext>>()
 
 const text = computed(() => messages[props.locale].detail)
 const factLabels = computed(() => messages[props.locale].routeFacts)
@@ -52,6 +63,10 @@ const facts = computed(() => routeFactFormat(props.locale))
 const shownRoute = computed(() => shownPublication.value?.route)
 const name = computed(() => shownRoute.value && displayText(shownRoute.value.name, props.locale))
 const description = computed(() => shownRoute.value && displayText(shownRoute.value.shortDescription, props.locale))
+const context = computed(() => shownEvaluation.value && forecastContext(shownEvaluation.value))
+const refresh = computed<RefreshState>(() => (
+  shownEvaluation.value?.outcome.status === 'temporary_failure' ? 'withheld' : refreshState.value
+))
 const statusMessage = computed(() => {
   // An evaluation retry keeps the route shown; only route loading is announced here.
   if (state.value === 'loading' || (requesting.value && state.value === 'error')) {
@@ -108,6 +123,17 @@ async function retryEvaluation(): Promise<void> {
   await nextTick()
   if (settled.owns()) {
     moveFocus()
+  }
+}
+
+async function refreshEvaluation(): Promise<void> {
+  const settled = await refreshForecast(() => contextPanel.value?.controlHasFocus() === true)
+  if (settled?.result !== 'unavailable' || !settled.heldFocus) {
+    return
+  }
+  await nextTick()
+  if (settled.owns()) {
+    statusLine.value?.focus()
   }
 }
 
@@ -168,6 +194,14 @@ watch(shownPublication, (current) => emit('shown', current))
         :intended-duration-minutes="shownRoute.intendedDurationMinutes"
         :view="evaluationView"
         @retry="retryEvaluation"
+      />
+      <RouteForecastContext
+        v-if="context"
+        ref="contextPanel"
+        :locale="locale"
+        :context="context"
+        :refresh="refresh"
+        @refresh="refreshEvaluation"
       />
     </template>
     <a :href="catalogueHref[locale]">{{ text.catalogueLink }}</a>
