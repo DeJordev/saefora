@@ -46,7 +46,10 @@ const identity = computed(() => fill(text.value[props.policy.kind], { version: p
 function fill(template: string, values: Record<string, string | number>): string {
   return template.replace(/\{(\w+)\}/g, (placeholder, name: string) => {
     const value = values[name]
-    return value === undefined ? placeholder : typeof value === 'number' ? numbers.value.format(value) : value
+    if (value === undefined) {
+      return placeholder
+    }
+    return typeof value === 'number' ? numbers.value.format(value) : value
   })
 }
 
