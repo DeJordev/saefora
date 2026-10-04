@@ -7,7 +7,7 @@
  */
 import type { Locale } from '../i18n/messages'
 import { localDateLabel, localInstant } from './candidate-time'
-import type { RouteEvaluation } from './route-evaluation'
+import { isRunBearing, type RouteEvaluation } from './route-evaluation'
 
 /** The promoted run that a run-bearing outcome evaluated. */
 export type RunContext = {
@@ -40,9 +40,7 @@ export type RunAge = { hours: number, minutes: number, seconds: number }
 /** Reads the consultation and run of a recognized evaluation. */
 export function forecastContext(evaluation: RouteEvaluation): ForecastContext {
   const { outcome } = evaluation
-  const forecast = outcome.status === 'ready' || outcome.status === 'insufficient_horizon'
-    || (outcome.status === 'no_forecast' && outcome.reason === 'no_horizon')
-    ? outcome.forecast : undefined
+  const forecast = isRunBearing(outcome) ? outcome.forecast : undefined
   return {
     consultedAt: evaluation.consultedAt,
     run: forecast && {

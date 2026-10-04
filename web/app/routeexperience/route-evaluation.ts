@@ -15,7 +15,9 @@
  * timestamp difference. Unpresented fields (evaluation points) are preserved
  * unchanged and are not validated here.
  */
-import type { CandidateWindow, RouteEvaluationOutcome } from '../../generated/types.gen'
+import type {
+  CandidateWindow, InsufficientHorizonEvaluation, NoForecastEvaluation, ReadyEvaluation, RouteEvaluationOutcome,
+} from '../../generated/types.gen'
 import { isPresentedEvidence, utcInstantMs } from './candidate-evidence'
 import { routePublication, type RoutePublication } from './route-publication'
 
@@ -152,13 +154,16 @@ export function routeEvaluation(body: unknown, routeId: string): RecognizedRoute
   return { publication, evaluation: { durationHours, consultedAt, outcome: body.evaluation } }
 }
 
-/**
- * The policy version the server applied, which only ready, no_horizon and
- * insufficient_horizon outcomes carry; other outcomes applied no policy.
- */
-export function appliedPolicyVersion(evaluation: RouteEvaluation): string | undefined {
-  const { outcome } = evaluation
+/** An outcome that evaluated a promoted run, and so carries its policy and forecast. */
+type RunBearingOutcome = ReadyEvaluation | InsufficientHorizonEvaluation | (NoForecastEvaluation & { reason: 'no_horizon' })
+
+/** Whether the outcome is ready, no_horizon or insufficient_horizon. */
+export function isRunBearing(outcome: RouteEvaluationOutcome): outcome is RunBearingOutcome {
   return outcome.status === 'ready' || outcome.status === 'insufficient_horizon'
     || (outcome.status === 'no_forecast' && outcome.reason === 'no_horizon')
-    ? outcome.policyVersion : undefined
+}
+
+/** The policy version the server applied; outcomes without a run applied none. */
+export function appliedPolicyVersion(evaluation: RouteEvaluation): string | undefined {
+  return isRunBearing(evaluation.outcome) ? evaluation.outcome.policyVersion : undefined
 }
