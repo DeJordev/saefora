@@ -17,11 +17,11 @@ import {
   allRoutes, evaluationAnswer, FORECAST_SENTINELS, fixtureStates, noHorizonRoute, noRunRoute, recovering, refreshRoutes,
   replacedRoute, replacement, retryRoute, staticRoute, tokens, vanishing, withdrawn, withdrawnOnRefresh,
 } from './route-detail-evaluation-fixtures.mjs'
+import { assertFocused, expectExact, expectText, focusByTab, forecastContext, summary, WAIT_MS } from './route-detail-page.mjs'
 
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 const run = promisify(execFile)
 const RUN_TIMEOUT_MS = 240_000
-const WAIT_MS = 10_000
 
 // The shared loading shell preloads its own payload at the placeholder path,
 // which the guard answers 404; it carries no route data.
@@ -132,35 +132,9 @@ async function scenario(browser, base, name, expected, body, executed) {
   }
 }
 
-async function expectText(locator, text) {
-  await locator.filter({ hasText: text }).first().waitFor({ timeout: WAIT_MS })
-}
-
-async function focusByTab(page, locator) {
-  for (let presses = 0; presses < 10; presses += 1) {
-    await page.keyboard.press('Tab')
-    if (await locator.evaluate((element) => element === document.activeElement)) {
-      return
-    }
-  }
-  throw new Error('control is not reachable by keyboard')
-}
-
-async function assertFocused(locator) {
-  if (!(await locator.evaluate((element) => element === document.activeElement))) {
-    throw new Error(`focus is not on ${await locator.evaluate((element) => element.outerHTML)}`)
-  }
-}
-
 function scenarios(base) {
   const path = (prefix, item) => `${prefix}/rutas/${item.id}/`
-  const summary = (page) => page.locator('section[aria-labelledby="route-evaluation-title"]')
-  const forecastContext = (page) => page.locator('section[aria-labelledby="route-forecast-context-title"]')
   const contextTerm = (page, term) => forecastContext(page).locator('dt', { hasText: term }).locator('xpath=following-sibling::dd[1]')
-  async function expectExact(locator, expected) {
-    const actual = (await locator.innerText()).trim()
-    if (actual !== expected) throw new Error(`expected ${JSON.stringify(expected)}, found ${JSON.stringify(actual)}`)
-  }
   const summaryStatus = (page) => summary(page).getByRole('status')
   // Keyboard day choice filters the live answer in place, without consulting again.
   const daySelection = (prefix, days, announcement) => async (page) => {
