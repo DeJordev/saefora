@@ -59,6 +59,20 @@ function status(summary: VueWrapper) {
   return summary.get('[role="status"]').text()
 }
 
+function dayStatus(summary: VueWrapper) {
+  return summary.get('[data-day-status]').text()
+}
+
+function daySelect(summary: VueWrapper) {
+  return summary.get('select')
+}
+
+async function chooseDay(summary: VueWrapper, date: string) {
+  const select = daySelect(summary)
+  ;(select.element as HTMLSelectElement).focus()
+  await select.setValue(date)
+}
+
 function items(summary: VueWrapper) {
   return summary.findAll('li').map((item) => item.text())
 }
@@ -241,5 +255,124 @@ describe('RouteEvaluationSummary', () => {
       'Duración prevista', 'Duración valorada (redondeada a la hora superior)',
     ])
     expect(status(summary)).toBe('Ninguna ventana candidata tiene una valoración favorable; se muestran todas con su categoría.')
+  })
+
+  describe('day selection', () => {
+    const MONDAY_MORNING = candidate('2026-10-05T07:00:00Z', '2026-10-05T11:00:00Z')
+    const MONDAY_NOON = candidate('2026-10-05T10:00:00Z', '2026-10-05T14:00:00Z', { category: 'incomplete' })
+    const SUNDAY = candidate('2026-10-04T08:00:00Z', '2026-10-04T12:00:00Z', {
+      category: 'unfavorable', limitingCondition: limit('wind', 'unfavorable'),
+    })
+    // Thursday after a gap of two days without candidates.
+    const THURSDAY = candidate('2026-10-08T08:00:00Z', '2026-10-08T12:00:00Z')
+
+    it('labels a native selector with only the available days and shows the first day initially', () => {
+      const summary = mountSummary(evaluated(ready([THURSDAY, MONDAY_NOON, SUNDAY, MONDAY_MORNING])))
+
+      expect(summary.get('label').text()).toBe('Día')
+      expect(summary.get('label').attributes('for')).toBe(daySelect(summary).attributes('id'))
+      expect(daySelect(summary).findAll('option').map((option) => [option.attributes('value'), option.text()])).toEqual([
+        ['2026-10-04', 'domingo, 4/10/2026'],
+        ['2026-10-05', 'luns, 5/10/2026'],
+        ['2026-10-08', 'xoves, 8/10/2026'],
+      ])
+      expect((daySelect(summary).element as HTMLSelectElement).value).toBe('2026-10-04')
+      expect(items(summary)).toEqual([
+        'domingo, 4/10/2026, 10:00 (UTC+02:00) – 14:00 (UTC+02:00) Desfavorable. Condición limitante principal: vento',
+      ])
+      expect(dayStatus(summary)).toBe('')
+      expect(document.activeElement).toBe(document.body)
+    })
+
+    it('shows the selector even when only one day is available', () => {
+      const summary = mountSummary(evaluated(ready([MONDAY_MORNING, MONDAY_NOON])))
+
+      expect(daySelect(summary).findAll('option').map((option) => option.text())).toEqual(['luns, 5/10/2026'])
+      expect(items(summary)).toHaveLength(2)
+    })
+
+    it.each([
+      ['gl', '2026-10-05', 'luns, 5/10/2026: 2 xanelas candidatas.', 2],
+      ['gl', '2026-10-08', 'xoves, 8/10/2026: 1 xanela candidata.', 1],
+      ['es', '2026-10-05', 'lunes, 5/10/2026: 2 ventanas candidatas.', 2],
+      ['es', '2026-10-08', 'jueves, 8/10/2026: 1 ventana candidata.', 1],
+    ] as const)('in %s, choosing %s shows its rows at once, keeps focus and announces the count', async (locale, date, announcement, count) => {
+      const summary = mountSummary(evaluated(ready([SUNDAY, MONDAY_MORNING, MONDAY_NOON, THURSDAY])), locale)
+
+      await chooseDay(summary, date)
+
+      expect(items(summary)).toHaveLength(count)
+      expect(summary.findAll('li time').map((time) => time.attributes('datetime'))[0]!.slice(0, 10)).toBe(date)
+      expect(dayStatus(summary)).toBe(announcement)
+      expect(document.activeElement).toBe(daySelect(summary).element)
+      expect(summary.emitted('retry')).toBeUndefined()
+    })
+
+    it('keeps feedback about favorable windows true for the complete evaluation', async () => {
+      const summary = mountSummary(evaluated(ready([SUNDAY, MONDAY_MORNING])))
+
+      expect(items(summary)[0]).toContain('Desfavorable')
+      expect(status(summary)).toBe('Valoración meteorolóxica cargada.')
+    })
+
+    it('retains a selected day that a replacement evaluation still offers, without a notice', async () => {
+      const summary = mountSummary(evaluated(ready([SUNDAY, MONDAY_MORNING])))
+      await chooseDay(summary, '2026-10-05')
+
+      await summary.setProps({ view: evaluated(ready([SUNDAY, MONDAY_MORNING, MONDAY_NOON])) })
+
+      expect((daySelect(summary).element as HTMLSelectElement).value).toBe('2026-10-05')
+      expect(items(summary)).toHaveLength(2)
+      expect(dayStatus(summary)).toBe('')
+    })
+
+    it.each([
+      ['gl', 'O día seleccionado antes xa non ten xanelas candidatas. domingo, 4/10/2026: 1 xanela candidata.'],
+      ['es', 'El día seleccionado antes ya no tiene ventanas candidatas. domingo, 4/10/2026: 1 ventana candidata.'],
+    ] as const)('in %s, falls back to the first day and explains a disappeared selection', async (locale, announcement) => {
+      const summary = mountSummary(evaluated(ready([SUNDAY, THURSDAY])), locale)
+      await chooseDay(summary, '2026-10-08')
+
+      await summary.setProps({ view: evaluated(ready([SUNDAY, MONDAY_MORNING])) })
+
+      expect((daySelect(summary).element as HTMLSelectElement).value).toBe('2026-10-04')
+      expect(items(summary)).toHaveLength(1)
+      expect(dayStatus(summary)).toBe(announcement)
+    })
+
+    it.each([
+      ['loading', { kind: 'loading', retrying: false } as const],
+      ['invalid', { kind: 'invalid' } as const],
+      ['temporary failure', evaluated({ status: 'temporary_failure' })],
+      ['no run', evaluated({ status: 'no_forecast', reason: 'no_promoted_run' })],
+      ['no horizon', evaluated({ status: 'no_forecast', reason: 'no_horizon', ...EVIDENCE, candidates: [] })],
+      ['insufficient horizon', evaluated({ status: 'insufficient_horizon', reason: 'horizon_shorter_than_duration', ...EVIDENCE, candidates: [] })],
+      ['unsupported duration', evaluated({ status: 'unsupported_duration', maximumDurationHours: 12 }, 13)],
+    ])('removes the selector and rows while %s, then retains the same day', async (_, view) => {
+      const summary = mountSummary(evaluated(ready([SUNDAY, MONDAY_MORNING])))
+      await chooseDay(summary, '2026-10-05')
+
+      await summary.setProps({ view })
+
+      expect(summary.find('select').exists()).toBe(false)
+      expect(summary.find('li').exists()).toBe(false)
+      expect(dayStatus(summary)).toBe('')
+
+      await summary.setProps({ view: evaluated(ready([SUNDAY, MONDAY_NOON])) })
+
+      expect((daySelect(summary).element as HTMLSelectElement).value).toBe('2026-10-05')
+      expect(items(summary)[0]).toContain('Valoración incompleta')
+      expect(dayStatus(summary)).toBe('')
+    })
+
+    it('gives the first ready evaluation after loading no disappearance notice', async () => {
+      const summary = mountSummary({ kind: 'loading', retrying: false })
+
+      await summary.setProps({ view: evaluated(ready([MONDAY_MORNING, THURSDAY])) })
+
+      expect((daySelect(summary).element as HTMLSelectElement).value).toBe('2026-10-05')
+      expect(dayStatus(summary)).toBe('')
+      expect(document.activeElement).toBe(document.body)
+    })
   })
 })

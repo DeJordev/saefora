@@ -65,6 +65,12 @@ export const messages = {
       editorialDuration: 'Duración prevista',
       evaluatedDuration: 'Duración valorada (redondeada á hora superior)',
       candidates: 'Xanelas candidatas',
+      day: 'Día',
+      /** {day} is the selected local date; the count of shown windows is one. */
+      dayShownOne: '{day}: 1 xanela candidata.',
+      /** {day} is the selected local date; {count} is the number of shown windows. */
+      dayShownOther: '{day}: {count} xanelas candidatas.',
+      previousDayUnavailable: 'O día seleccionado antes xa non ten xanelas candidatas.',
       categories: {
         favorable: 'Favorable',
         mixed: 'Mixta',
@@ -148,6 +154,10 @@ export const messages = {
       editorialDuration: 'Duración prevista',
       evaluatedDuration: 'Duración valorada (redondeada a la hora superior)',
       candidates: 'Ventanas candidatas',
+      day: 'Día',
+      dayShownOne: '{day}: 1 ventana candidata.',
+      dayShownOther: '{day}: {count} ventanas candidatas.',
+      previousDayUnavailable: 'El día seleccionado antes ya no tiene ventanas candidatas.',
       categories: {
         favorable: 'Favorable',
         mixed: 'Mixta',

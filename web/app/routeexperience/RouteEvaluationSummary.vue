@@ -4,8 +4,15 @@
  * outcome as supplied: every candidate separately in start order, in
  * Europe/Madrid time with its UTC offset, with a textual category and the
  * principal limiting condition only when the server supplies one. It never
- * evaluates, shortens a window or chooses a limit. Expanded evidence,
- * day selection and run details belong to other views.
+ * evaluates, shortens a window or chooses a limit. Expanded evidence and run
+ * details belong to other views.
+ *
+ * Candidates are shown one Europe/Madrid start day at a time through a native
+ * selector, initially the first available day. The selected day is
+ * presentation state: a later evaluation keeps it while it still has
+ * candidates and otherwise falls back to the first day with an announced
+ * explanation. Choosing a day filters the current evaluation without a
+ * consultation and announces the day and its window count.
  *
  * Its own status line announces evaluation loading and outcomes separately
  * from the route facts. The owner performs consultations: `retry` is emitted
@@ -13,11 +20,12 @@
  * control stays mounted and focusable. The owner decides focus after a retry
  * with `retryHasFocus` and `focusHeading`.
  */
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import type { CandidateWindow } from '../../generated/types.gen'
 import { messages, type Locale } from '../i18n/messages'
-import { candidateTime, chronologicalCandidates, localDateLabel, type LocalInstant } from './candidate-time'
+import { candidateDays, reconcileDay, type CandidateDay } from './candidate-day'
+import { candidateTime, localDateLabel, type LocalInstant } from './candidate-time'
 import type { EvaluationView } from './route-evaluation'
 import { routeFactFormat } from './route-facts'
 
@@ -37,9 +45,11 @@ const text = computed(() => messages[props.locale].evaluation)
 const facts = computed(() => routeFactFormat(props.locale))
 const evaluation = computed(() => (props.view.kind === 'evaluated' ? props.view.evaluation : undefined))
 const outcome = computed(() => evaluation.value?.outcome)
-const rows = computed(() => (
-  outcome.value?.status === 'ready' ? chronologicalCandidates(outcome.value.candidates).map(candidateRow) : []
-))
+const days = computed(() => (outcome.value?.status === 'ready' ? candidateDays(outcome.value.candidates) : []))
+const selectedDate = ref<string>()
+const dayMessage = ref('')
+const selectedDay = computed(() => days.value.find((day) => day.date === selectedDate.value))
+const rows = computed(() => selectedDay.value?.candidates.map(candidateRow) ?? [])
 const retrying = computed(() => props.view.kind === 'loading' && props.view.retrying)
 const retryable = computed(() => (
   retrying.value || props.view.kind === 'invalid' || outcome.value?.status === 'temporary_failure'
@@ -90,6 +100,28 @@ function candidateRow(window: CandidateWindow, index: number) {
   }
 }
 
+const dayLabel = (day: CandidateDay<CandidateWindow>) => localDateLabel(day.candidates[0]!.start, props.locale)
+
+function shownMessage(day: CandidateDay<CandidateWindow>): string {
+  const count = day.candidates.length
+  const template = count === 1 ? text.value.dayShownOne : text.value.dayShownOther
+  return template.replace('{day}', dayLabel(day)).replace('{count}', String(count))
+}
+
+// Pre-flush, so a replaced evaluation never renders rows of a stale selection.
+watch(days, (current) => {
+  const selection = reconcileDay(current, selectedDate.value)
+  selectedDate.value = selection.date
+  dayMessage.value = selection.previousDateUnavailable && selectedDay.value !== undefined
+    ? `${text.value.previousDayUnavailable} ${shownMessage(selectedDay.value)}`
+    : ''
+}, { immediate: true })
+
+function onDayChange(event: Event): void {
+  selectedDate.value = (event.target as HTMLSelectElement).value
+  dayMessage.value = selectedDay.value === undefined ? '' : shownMessage(selectedDay.value)
+}
+
 function onRetry(): void {
   if (!retrying.value) {
     emit('retry')
@@ -134,6 +166,29 @@ defineExpose({
       <dt>{{ text.evaluatedDuration }}</dt>
       <dd>{{ facts.duration(evaluation.durationHours * 60) }}</dd>
     </dl>
+    <template v-if="days.length > 0">
+      <label for="route-evaluation-day">{{ text.day }}</label>
+      <select
+        id="route-evaluation-day"
+        :value="selectedDate"
+        @change="onDayChange"
+      >
+        <option
+          v-for="day in days"
+          :key="day.date"
+          :value="day.date"
+        >
+          {{ dayLabel(day) }}
+        </option>
+      </select>
+    </template>
+    <p
+      role="status"
+      aria-live="polite"
+      data-day-status
+    >
+      {{ dayMessage }}
+    </p>
     <ol
       v-if="rows.length > 0"
       :aria-label="text.candidates"

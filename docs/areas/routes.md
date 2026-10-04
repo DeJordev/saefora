@@ -105,8 +105,8 @@ anteriores e fai inertes as respostas e movementos de foco atrasados.
 de estado propia, unha valoración xa recoñecida pola páxina que o monta. Cando
 hai valoración, amosa por separado a duración editorial exacta e a duración
 valorada, o teito en horas (220 minutos son 3 h 40 min e 4 h). Con `ready`
-lista todas as xanelas candidatas, cada unha por separado e na orde do seu
-inicio, coa data e a hora en Europe/Madrid e a súa diferenza con UTC
+agrupa as xanelas candidatas polo día do seu inicio en Europe/Madrid e lista
+as do día escollido, cada unha por separado e na orde do seu inicio, coa data e a hora en Europe/Madrid e a súa diferenza con UTC
 (`domingo, 25/10/2026, 02:00 (UTC+01:00)`), a data do final se remata noutro
 día, a categoría en texto e a condición limitante principal só se a resposta
 a trae. Se ningunha é favorable anúnciao e segue amosándoas todas; unha
@@ -118,6 +118,15 @@ valoración ou unha valoración inválida ofrecen «Reintentar»: o compoñente 
 emite a petición, e mentres o reintento está pendente o botón segue montado
 e enfocable, anuncia a carga e non emite de novo. Quen o monta fai a consulta
 e decide o foco. As categorías enténdense sen cor.
+
+Un selector nativo co rótulo «Día» ofrece só as datas con xanelas, tamén cando
+hai unha soa, e escolle inicialmente a primeira sen mover o foco. Cambiar o
+día filtra ao momento a valoración actual, sen consulta nin estado de carga,
+deixa o foco no selector e anuncia nunha liña de estado propia o día e o
+número de xanelas amosadas. O aviso de que ningunha xanela é favorable
+refírese sempre á valoración completa. Unha nova valoración conserva o día
+escollido se aínda ten xanelas; se non, amosa o primeiro e anuncia que o
+anterior xa non as ten. Sen xanelas desaparecen o selector e a lista.
 `npm --prefix web run test:detail-static` próbao en Chromium sobre a saída
 xerada: o resumo chega despois da hidratación tanto nas páxinas estáticas
 coma nas carcasas, e a saída xerada nunca contén datos da predición.
