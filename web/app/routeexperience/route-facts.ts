@@ -6,9 +6,12 @@
 import type { LocalizedText } from '../../generated/types.gen'
 import { messages, type Locale } from '../i18n/messages'
 
-// Browsers without Galician ICU data would otherwise fall back to English
-// separators; Spanish shares Galician numeric conventions.
-const numberLocales: Record<Locale, string[]> = { gl: ['gl', 'es'], es: ['es'] }
+/**
+ * Number locales per interface locale. Browsers without Galician ICU data
+ * would otherwise fall back to English separators; Spanish shares Galician
+ * numeric conventions.
+ */
+export const numberLocales: Record<Locale, string[]> = { gl: ['gl', 'es'], es: ['es'] }
 
 /** Editorial text to render with the language it is actually written in. */
 export type DisplayText = { text: string; lang?: 'gl' }

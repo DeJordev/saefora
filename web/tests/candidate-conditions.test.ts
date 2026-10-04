@@ -214,10 +214,7 @@ describe('CandidateConditions', () => {
     expect(indicatorText(conditions, 'daylight')).not.toContain('UTC+')
   })
 
-  it.each([
-    ['mixed', 'Condición limitante principal: vento, 38,5 km/h, dirección 270°, Punto 5, domingo, 4/10/2026, 13:00 (UTC+02:00)'],
-    ['unfavorable', 'Condición limitante principal: vento, 38,5 km/h, dirección 270°, Punto 5, domingo, 4/10/2026, 13:00 (UTC+02:00)'],
-  ] as const)('presents the supplied principal limit of a %s candidate and keeps tied indicators', (category, principal) => {
+  it.each(['mixed', 'unfavorable'] as const)('presents the supplied principal limit of a %s candidate and keeps tied indicators', (category) => {
     const tied = {
       indicator: 'temperature', category, pointOrder: 1, instant: '2026-10-04T09:00:00Z', value: 31,
     } as const
@@ -232,7 +229,8 @@ describe('CandidateConditions', () => {
       ],
     }))
 
-    expect(conditions.get('[data-principal]').text()).toBe(principal)
+    expect(conditions.get('[data-principal]').text())
+      .toBe('Condición limitante principal: vento, 38,5 km/h, dirección 270°, Punto 5, domingo, 4/10/2026, 13:00 (UTC+02:00)')
     expect(conditions.findAll('[data-principal]')).toHaveLength(1)
     expect(indicatorText(conditions, 'temperature')).toContain('31 °C, Punto 1')
   })

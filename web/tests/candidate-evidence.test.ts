@@ -60,7 +60,7 @@ function withAbsence(index: number, change: Record<string, unknown>) {
   return withIndicator(index, (item) => ({ ...item, absences: [{ ...item.absences[0], ...change }] }))
 }
 
-function with_(change: Partial<Record<keyof Evidence, unknown>>) {
+function withEvidence(change: Partial<Record<keyof Evidence, unknown>>) {
   return { ...evidence(), ...change }
 }
 
@@ -70,7 +70,7 @@ describe('isPresentedEvidence', () => {
   })
 
   it('recognizes indicators without worst category or observation, and empty arrays', () => {
-    const value = with_({
+    const value = withEvidence({
       indicators: ['precipitation', 'wind', 'temperature', 'daylight']
         .map((indicator) => ({ indicator, category: 'incomplete', absences: [] })),
       limitingCondition: undefined,
@@ -98,11 +98,11 @@ describe('isPresentedEvidence', () => {
   })
 
   it.each([
-    ['a missing indicator list', with_({ indicators: undefined })],
-    ['three indicators', with_({ indicators: evidence().indicators.slice(0, 3) })],
-    ['five indicators', with_({ indicators: [...evidence().indicators, evidence().indicators[0]] })],
+    ['a missing indicator list', withEvidence({ indicators: undefined })],
+    ['three indicators', withEvidence({ indicators: evidence().indicators.slice(0, 3) })],
+    ['five indicators', withEvidence({ indicators: [...evidence().indicators, evidence().indicators[0]] })],
     ['a duplicated indicator', withIndicator(1, () => evidence().indicators[0]!)],
-    ['indicators out of contract order', with_({ indicators: [...evidence().indicators].reverse() })],
+    ['indicators out of contract order', withEvidence({ indicators: [...evidence().indicators].reverse() })],
     ['a non-object indicator', withIndicator(0, () => null as never)],
     ['an unknown indicator category', withIndicator(0, (item) => ({ ...item, category: 'stormy' }))],
     ['an incomplete worst category', withIndicator(0, (item) => ({ ...item, worstKnown: 'incomplete' }))],
@@ -130,24 +130,24 @@ describe('isPresentedEvidence', () => {
     ['a daylight absence without a solar date', withAbsence(3, { solarDate: undefined })],
     ['a daylight absence with an instant for a solar date', withAbsence(3, { solarDate: '2026-10-04T00:00:00Z' })],
     ['an impossible solar date', withAbsence(3, { solarDate: '2026-02-30' })],
-    ['a missing principal sunset', with_({ limitingCondition: { ...evidence().limitingCondition, sunset: undefined } })],
-    ['a malformed principal sunrise', with_({ limitingCondition: { ...evidence().limitingCondition, sunrise: '06:30' } })],
-    ['a principal limit of an unknown indicator', with_({ limitingCondition: { ...evidence().limitingCondition, indicator: 'snow' } })],
-    ['a principal limit without its value', with_({
+    ['a missing principal sunset', withEvidence({ limitingCondition: { ...evidence().limitingCondition, sunset: undefined } })],
+    ['a malformed principal sunrise', withEvidence({ limitingCondition: { ...evidence().limitingCondition, sunrise: '06:30' } })],
+    ['a principal limit of an unknown indicator', withEvidence({ limitingCondition: { ...evidence().limitingCondition, indicator: 'snow' } })],
+    ['a principal limit without its value', withEvidence({
       limitingCondition: { indicator: 'wind', category: 'mixed', pointOrder: 1, instant: '2026-10-04T09:00:00Z' },
     })],
-    ['a non-object principal limit', with_({ limitingCondition: 'wind' })],
-    ['a missing snow-absence list', with_({ snowAbsences: undefined })],
-    ['a snow absence of a scored indicator', with_({ snowAbsences: [{ ...evidence().snowAbsences[0], indicator: 'wind' }] })],
-    ['a snow absence with an unknown cause', with_({ snowAbsences: [{ ...evidence().snowAbsences[0], cause: 'snowed' }] })],
-    ['a missing snow-reading list', with_({ snowReadings: undefined })],
-    ['a snow reading without a level', with_({ snowReadings: [{ pointOrder: 3, instant: '2026-10-04T10:00:00Z' }] })],
-    ['a snow reading with a point above 5', with_({ snowReadings: [{ ...evidence().snowReadings[0], pointOrder: 6 }] })],
-    ['a snow reading with a malformed instant', with_({ snowReadings: [{ ...evidence().snowReadings[0], instant: 'x' }] })],
-    ['a missing warning list', with_({ warnings: undefined })],
-    ['an unknown warning code', with_({ warnings: [{ ...evidence().warnings[0], code: 'avalanche' }] })],
-    ['a warning with a non-finite level', with_({ warnings: [{ ...evidence().warnings[0], lowestLevelMeters: Number.NaN }] })],
-    ['a warning with a fractional point', with_({ warnings: [{ ...evidence().warnings[0], pointOrder: 2.5 }] })],
+    ['a non-object principal limit', withEvidence({ limitingCondition: 'wind' })],
+    ['a missing snow-absence list', withEvidence({ snowAbsences: undefined })],
+    ['a snow absence of a scored indicator', withEvidence({ snowAbsences: [{ ...evidence().snowAbsences[0], indicator: 'wind' }] })],
+    ['a snow absence with an unknown cause', withEvidence({ snowAbsences: [{ ...evidence().snowAbsences[0], cause: 'snowed' }] })],
+    ['a missing snow-reading list', withEvidence({ snowReadings: undefined })],
+    ['a snow reading without a level', withEvidence({ snowReadings: [{ pointOrder: 3, instant: '2026-10-04T10:00:00Z' }] })],
+    ['a snow reading with a point above 5', withEvidence({ snowReadings: [{ ...evidence().snowReadings[0], pointOrder: 6 }] })],
+    ['a snow reading with a malformed instant', withEvidence({ snowReadings: [{ ...evidence().snowReadings[0], instant: 'x' }] })],
+    ['a missing warning list', withEvidence({ warnings: undefined })],
+    ['an unknown warning code', withEvidence({ warnings: [{ ...evidence().warnings[0], code: 'avalanche' }] })],
+    ['a warning with a non-finite level', withEvidence({ warnings: [{ ...evidence().warnings[0], lowestLevelMeters: Number.NaN }] })],
+    ['a warning with a fractional point', withEvidence({ warnings: [{ ...evidence().warnings[0], pointOrder: 2.5 }] })],
   ])('rejects %s', (_, value) => {
     expect(isPresentedEvidence(value as Record<string, unknown>)).toBe(false)
   })

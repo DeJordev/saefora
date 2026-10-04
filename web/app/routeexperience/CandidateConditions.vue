@@ -18,7 +18,7 @@ import type {
 } from '../../generated/types.gen'
 import { messages, type Locale } from '../i18n/messages'
 import { localDateLabel, localInstant } from './candidate-time'
-import { routeFactFormat } from './route-facts'
+import { numberLocales, routeFactFormat } from './route-facts'
 
 const props = defineProps<{
   locale: Locale
@@ -30,12 +30,9 @@ const props = defineProps<{
 /** Inline text, or a date or instant rendered as a machine-readable time element. */
 type Segment = { text: string } | { datetime: string, label: string }
 
-// Spanish shares Galician numeric conventions for browsers without Galician
-// ICU data, as in route-facts.ts. Supplied values keep all their digits.
-const numberLocales: Record<Locale, string[]> = { gl: ['gl', 'es'], es: ['es'] }
-
 const text = computed(() => messages[props.locale].evaluation)
 const evidence = computed(() => text.value.evidence)
+// Supplied values keep all their digits.
 const numbers = computed(() => new Intl.NumberFormat(numberLocales[props.locale], {
   maximumFractionDigits: 20, useGrouping: 'min2',
 }))
@@ -46,6 +43,7 @@ const hasSnowInformation = computed(() => (
 
 const fill = (template: string, value: number) => template.replace('{value}', numbers.value.format(value))
 const point = (order: PointOrder) => evidence.value.point.replace('{order}', String(order))
+const causeText = (cause: AbsenceCause) => evidence.value.causes[cause]
 
 function instant(value: string): Segment {
   const local = localInstant(value)
@@ -79,21 +77,18 @@ function observationSegments(observation: ConditionObservation): Segment[] {
   return [{ text: `${measurement(observation)}, ${point(observation.pointOrder)}, ` }, instant(observation.instant)]
 }
 
-// A daylight absence names a UTC solar date as supplied, never a local day or instant.
-function absenceSegments(absence: ConditionAbsence): Segment[] {
-  const cause: Segment = { text: `: ${causeText(absence.cause)}` }
-  if (absence.indicator === 'daylight') {
-    const date = { datetime: absence.solarDate, label: routeFactFormat(props.locale).calendarDay(absence.solarDate) }
-    return [{ text: `${point(absence.pointOrder)}, ${evidence.value.solarDate} ` }, date, cause]
-  }
-  return [{ text: `${point(absence.pointOrder)}, ` }, instant(absence.instant), cause]
-}
-
 function findingSegments(finding: { pointOrder: PointOrder, instant: string }, description: string): Segment[] {
   return [{ text: `${point(finding.pointOrder)}, ` }, instant(finding.instant), { text: `: ${description}` }]
 }
 
-const causeText = (cause: AbsenceCause) => evidence.value.causes[cause]
+// A daylight absence names a UTC solar date as supplied, never a local day or instant.
+function absenceSegments(absence: ConditionAbsence): Segment[] {
+  if (absence.indicator !== 'daylight') {
+    return findingSegments(absence, causeText(absence.cause))
+  }
+  const date = { datetime: absence.solarDate, label: routeFactFormat(props.locale).calendarDay(absence.solarDate) }
+  return [{ text: `${point(absence.pointOrder)}, ${evidence.value.solarDate} ` }, date, { text: `: ${causeText(absence.cause)}` }]
+}
 
 const Segments: FunctionalComponent<{ segments: Segment[] }> = ({ segments }) => segments.map((segment) => (
   'datetime' in segment ? h('time', { datetime: segment.datetime }, segment.label) : segment.text

@@ -10,13 +10,6 @@
  * apply; no meteorological limits are invented. Unpresented policy, run and
  * effective-coordinate fields stay outside this boundary.
  */
-import type { CandidateWindow } from '../../generated/types.gen'
-
-/** Evidence fields of a candidate window, as presented in its explanation. */
-export type CandidateEvidence = Pick<
-  CandidateWindow, 'indicators' | 'limitingCondition' | 'snowAbsences' | 'snowReadings' | 'warnings'
->
-
 type Fields = Record<string, unknown>
 
 // Go serializes UTC instants this way; seconds may carry a fraction.
@@ -24,9 +17,9 @@ const UTC_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/
 const UTC_DATE = /^\d{4}-\d{2}-\d{2}$/
 /** Scored indicators, in the contract's fixed order. */
 const INDICATOR_ORDER = ['precipitation', 'wind', 'temperature', 'daylight'] as const
-const WINDOW_CATEGORIES = new Set(['favorable', 'mixed', 'unfavorable', 'incomplete'])
-const KNOWN_CATEGORIES = new Set(['favorable', 'mixed', 'unfavorable'])
-const ABSENCE_CAUSES = new Set([
+const WINDOW_CATEGORIES = new Set<unknown>(['favorable', 'mixed', 'unfavorable', 'incomplete'])
+const KNOWN_CATEGORIES = new Set<unknown>(['favorable', 'mixed', 'unfavorable'])
+const ABSENCE_CAUSES = new Set<unknown>([
   'missing', 'source_absent', 'target_error', 'normalization_rejected', 'unprocessed', 'attempt_failed', 'not_attempted',
 ])
 
@@ -56,7 +49,7 @@ function isUtcDate(value: unknown): boolean {
 }
 
 function isPointOrder(value: unknown): boolean {
-  return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 5
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 5
 }
 
 /** A point and real UTC instant, shared by observations, absences, readings and warnings. */
@@ -82,14 +75,14 @@ function hasObservationValue(value: Fields): boolean {
 function isObservation(value: unknown, indicator?: string): boolean {
   return isObject(value)
     && (indicator === undefined || value.indicator === indicator)
-    && typeof value.category === 'string' && KNOWN_CATEGORIES.has(value.category)
+    && KNOWN_CATEGORIES.has(value.category)
     && isPointInstant(value)
     && hasObservationValue(value)
 }
 
 /** An absence of the named owner; daylight absences carry a UTC solar date instead of an instant. */
 function isAbsence(value: unknown, owner: string): boolean {
-  if (!isObject(value) || value.indicator !== owner || typeof value.cause !== 'string' || !ABSENCE_CAUSES.has(value.cause)) {
+  if (!isObject(value) || value.indicator !== owner || !ABSENCE_CAUSES.has(value.cause)) {
     return false
   }
   if (owner === 'daylight') {
@@ -105,8 +98,8 @@ function isArrayOf(value: unknown, item: (entry: unknown) => boolean): boolean {
 function isIndicator(value: unknown, name: string): boolean {
   return isObject(value)
     && value.indicator === name
-    && typeof value.category === 'string' && WINDOW_CATEGORIES.has(value.category)
-    && (value.worstKnown === undefined || (typeof value.worstKnown === 'string' && KNOWN_CATEGORIES.has(value.worstKnown)))
+    && WINDOW_CATEGORIES.has(value.category)
+    && (value.worstKnown === undefined || KNOWN_CATEGORIES.has(value.worstKnown))
     && (value.worstObservation === undefined || isObservation(value.worstObservation, name))
     && isArrayOf(value.absences, (absence) => isAbsence(absence, name))
 }
@@ -133,7 +126,7 @@ function isWarning(value: unknown): boolean {
  * Whether a principal limit must be present depends on the candidate category
  * and is decided by the caller; a supplied one must be a full observation.
  */
-export function isPresentedEvidence(candidate: Fields): candidate is Fields & CandidateEvidence {
+export function isPresentedEvidence(candidate: Fields): boolean {
   return hasIndicators(candidate.indicators)
     && (candidate.limitingCondition === undefined || isObservation(candidate.limitingCondition))
     && isArrayOf(candidate.snowAbsences, (absence) => isAbsence(absence, 'snow_level'))
