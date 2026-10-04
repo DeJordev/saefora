@@ -150,6 +150,22 @@ seguen visibles coa súa categoría. Un bloque separado de neve amosa as cotas,
 as cotas non dispoñibles e os avisos informativos de cota próxima ao punto,
 explica que non cambian a categoría e que a falta de avisos non quere dicir
 que non haxa neve; se non hai datos de neve, dio sen inventar ningún achado.
+
+`RouteForecastContext.vue` indica que consulta e que execución produciron a
+valoración amosada. Sempre amosa o instante da consulta e, só cando o
+resultado avaliou unha execución, o modelo, a malla, o instante de referencia
+da execución e a súa antigüidade no momento da consulta, en horas, minutos e
+segundos (estes poden levar decimais truncados, nunca arredondados cara
+arriba). Os instantes van en Europe/Madrid con data, hora e diferenza con
+UTC. A antigüidade é a que deu o servidor e non avanza mentres a páxina está
+aberta; o aviso de execución antiga só aparece se a resposta o trae, coa súa
+propia antigüidade. Se non houbo execución, dio en lugar de tomar a doutra
+valoración. O botón «Actualizar predición» («Actualizar predicción») só emite
+a petición: mentres se actualiza segue montado e enfocable, con
+`aria-disabled`, non emite de novo e anuncia que se amosa a consulta anterior;
+despois anuncia o éxito ou o fallo, e tras un fallo o mesmo botón ofrece
+«Reintentar». Quen o monta fai a consulta e decide o foco; pode retirar o
+botón cando outro reintento xa cobre o resultado.
 `npm --prefix web run test:detail-static` próbao en Chromium sobre a saída
 xerada: o resumo chega despois da hidratación tanto nas páxinas estáticas
 coma nas carcasas, e a saída xerada nunca contén datos da predición.

@@ -126,6 +126,24 @@ export const messages = {
         },
       },
     },
+    forecastContext: {
+      title: 'Predición consultada',
+      consultedAt: 'Consulta da predición',
+      model: 'Modelo',
+      grid: 'Malla',
+      referenceTime: 'Instante de referencia da execución',
+      runAge: 'Antigüidade da execución no momento da consulta',
+      /** {hours}, {minutes} and {seconds} are the parts of a supplied age; seconds may be fractional. */
+      age: '{hours} h {minutes} min {seconds} s',
+      noRun: 'Este resultado non usou ningunha execución da predición.',
+      /** {age} is the age supplied with the stale-run warning. */
+      staleRun: 'Execución antiga: segue usándose aínda que xa debería haber unha máis recente. Antigüidade indicada no aviso: {age}.',
+      refresh: 'Actualizar predición',
+      retry: 'Reintentar',
+      updating: 'Actualizando a predición. Mentres tanto amósase a consulta anterior.',
+      updated: 'Predición actualizada.',
+      failed: 'Non foi posible actualizar a predición. Amósase a consulta anterior, coas súas datas. Téntao de novo.',
+    },
     calendar: {
       /** Sunday first, matching Date#getUTCDay. */
       weekdays: ['domingo', 'luns', 'martes', 'mércores', 'xoves', 'venres', 'sábado'],
@@ -250,6 +268,22 @@ export const messages = {
           nearPoint: 'cota de nieve próxima al punto, mínima de {value} m',
         },
       },
+    },
+    forecastContext: {
+      title: 'Predicción consultada',
+      consultedAt: 'Consulta de la predicción',
+      model: 'Modelo',
+      grid: 'Malla',
+      referenceTime: 'Instante de referencia de la ejecución',
+      runAge: 'Antigüedad de la ejecución en el momento de la consulta',
+      age: '{hours} h {minutes} min {seconds} s',
+      noRun: 'Este resultado no usó ninguna ejecución de la predicción.',
+      staleRun: 'Ejecución antigua: se sigue utilizando aunque ya debería existir una más reciente. Antigüedad indicada en el aviso: {age}.',
+      refresh: 'Actualizar predicción',
+      retry: 'Reintentar',
+      updating: 'Actualizando la predicción. Mientras tanto se muestra la consulta anterior.',
+      updated: 'Predicción actualizada.',
+      failed: 'No ha sido posible actualizar la predicción. Se muestra la consulta anterior, con sus fechas. Inténtalo de nuevo.',
     },
     calendar: {
       weekdays: ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'],
