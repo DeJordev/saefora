@@ -123,6 +123,8 @@ function expectCatalogueLink(detail: VueWrapper, locale: Locale) {
 
 beforeEach(() => {
   mockedGetRouteEvaluation.mockReset()
+  // Every valid opening consults; it stays pending unless a test settles it.
+  deferredRequests()
 })
 
 afterEach(() => {
@@ -131,10 +133,10 @@ afterEach(() => {
 })
 
 describe('RouteDetail facts', () => {
-  it('renders Galician static facts without a request, weather or rounding', () => {
+  it('renders Galician static facts before their single consultation settles, without rounding', () => {
     const detail = mountDetail({ locale: 'gl', routeId: ROUTE_ID, initial: { route: route(), publicationToken: TOKEN } })
 
-    expect(mockedGetRouteEvaluation).not.toHaveBeenCalled()
+    expect(mockedGetRouteEvaluation).toHaveBeenCalledTimes(1)
     const heading = detail.get('h1')
     expect(heading.text()).toBe('Fervenza do Toxa')
     expect(heading.attributes('lang')).toBeUndefined()
@@ -285,8 +287,8 @@ describe('RouteDetail live consultation', () => {
     await flushPromises()
 
     expect(detail.get('h1').text()).toBe('Fervenza do Toxa')
-    expect(detail.findAll('dd')).toHaveLength(5)
-    expect(detail.find('button').exists()).toBe(false)
+    expect(detail.get('dl').findAll('dd')).toHaveLength(5)
+    expect(detail.find('article > button').exists()).toBe(false)
     expect(document.activeElement).toBe(document.body)
     expect(detail.text()).not.toContain(TOKEN)
     expect(detail.emitted('shown')).toEqual([[{ route: route(), publicationToken: TOKEN }]])
@@ -447,7 +449,7 @@ describe('RouteDetail ownership', () => {
     await flushPromises()
 
     expect(detail.get('h1').text()).toBe('Outra ruta')
-    expect(detail.find('button').exists()).toBe(false)
+    expect(detail.find('article > button').exists()).toBe(false)
   })
 
   it('ignores an obsolete rejection before the replacement settles', async () => {
@@ -473,7 +475,8 @@ describe('RouteDetail ownership', () => {
     await detail.setProps({ routeId: OTHER_ID, initial: { route: other, publicationToken: OTHER_TOKEN } })
 
     expect(firstSignal.aborted).toBe(true)
-    expect(mockedGetRouteEvaluation).toHaveBeenCalledTimes(1)
+    expect(mockedGetRouteEvaluation).toHaveBeenCalledTimes(2)
+    expect(mockedGetRouteEvaluation.mock.calls[1]![0]!.path).toEqual({ routeId: OTHER_ID })
     expect(detail.get('h1').text()).toBe('Outra ruta')
     settlements[0]!(success(evaluationResponse()))
     await flushPromises()

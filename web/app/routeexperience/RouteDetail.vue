@@ -1,26 +1,33 @@
 <script setup lang="ts">
 /**
- * Editorial facts of one published route for one interface locale: name,
+ * One published route for one interface locale: its editorial facts (name,
  * description, exact duration, distance, ascent, recorded access-review date
- * and public attribution. It never presents forecast or evaluation data.
+ * and public attribution) followed by the summary of its live evaluation.
  *
- * A static publication for the same route renders before JavaScript without a
- * request. Otherwise the browser makes one owned getRouteEvaluation request
- * per consultation and shows only a route and token validated together; a
- * malformed id is unavailable without a request. A route change or unmount
- * aborts the consultation, clears earlier facts and makes every late
- * settlement and pending focus move inert. Retry is explicit, keeps focus on
- * its button while loading and moves focus afterwards only when the button
- * still owns it. Initial loading never moves focus. Later changes of the
- * shown publication, including its removal, are emitted as `shown` so the
- * page can describe the route it presents.
+ * A static publication for the same route renders before JavaScript. Every
+ * valid opening then makes one owned getRouteEvaluation consultation, and a
+ * valid response replaces the facts, token and evaluation together; a token
+ * other than the shown one is announced without naming what changed. A valid
+ * publication with a malformed evaluation keeps only its facts. Withdrawal or
+ * a whole-operation failure removes earlier facts and evaluation. A malformed
+ * id is unavailable without a request.
+ *
+ * Route and evaluation retries are explicit and reissue the joint
+ * consultation under the same ownership: a route change or unmount aborts it,
+ * clears earlier data and makes every late settlement and pending focus move
+ * inert. A retry keeps focus on its control while loading and moves focus
+ * afterwards only when that control still owns it. Initial loading never
+ * moves focus. Changes of the shown publication, including its removal, are
+ * emitted as `shown` so the page can describe the route it presents.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 
 import { getRouteEvaluation } from '../../generated'
 import { messages, type Locale } from '../i18n/messages'
+import RouteEvaluationSummary from './RouteEvaluationSummary.vue'
+import { routeEvaluation, type EvaluationView, type RouteEvaluation } from './route-evaluation'
 import { displayText, routeFactFormat } from './route-facts'
-import { isRouteId, routePublication, type RoutePublication } from './route-publication'
+import { isRouteId, type RoutePublication } from './route-publication'
 
 const props = defineProps<{
   locale: Locale
@@ -36,14 +43,21 @@ const emit = defineEmits<{
 const catalogueHref: Record<Locale, string> = { gl: '/rutas/', es: '/es/rutas/' }
 
 type State = 'loading' | 'shown' | 'unavailable' | 'error'
-type Outcome = { kind: 'shown'; publication: RoutePublication } | { kind: 'unavailable' } | { kind: 'error' }
+type Outcome =
+  | { kind: 'shown', publication: RoutePublication, evaluation: RouteEvaluation | undefined }
+  | { kind: 'unavailable' }
+  | { kind: 'error' }
 
 const state = ref<State>('loading')
 const publication = shallowRef<RoutePublication>()
+const evaluationView = shallowRef<EvaluationView>({ kind: 'loading', retrying: false })
+// The latest response replaced a different shown publication.
+const replaced = ref(false)
 const requesting = ref(false)
 const heading = ref<HTMLHeadingElement>()
 const statusLine = ref<HTMLParagraphElement>()
 const retryButton = ref<HTMLButtonElement>()
+const summary = ref<InstanceType<typeof RouteEvaluationSummary>>()
 let activeRequest: AbortController | undefined
 // Identifies the current consultation; a route change or unmount replaces it.
 let consultation = 0
@@ -56,10 +70,14 @@ const shownRoute = computed(() => shownPublication.value?.route)
 const name = computed(() => shownRoute.value && displayText(shownRoute.value.name, props.locale))
 const description = computed(() => shownRoute.value && displayText(shownRoute.value.shortDescription, props.locale))
 const statusMessage = computed(() => {
-  if (requesting.value || state.value === 'loading') {
+  // An evaluation retry keeps the route shown; only route loading is announced here.
+  if (state.value === 'loading' || (requesting.value && state.value === 'error')) {
     return text.value.loading
   }
-  return state.value === 'shown' ? text.value.loaded : text.value[state.value]
+  if (state.value === 'shown') {
+    return replaced.value ? text.value.replaced : text.value.loaded
+  }
+  return text.value[state.value]
 })
 
 async function requestRoute(routeId: string, signal: AbortSignal): Promise<Outcome> {
@@ -70,8 +88,8 @@ async function requestRoute(routeId: string, signal: AbortSignal): Promise<Outco
     if (status === 404 || status === 400) {
       return { kind: 'unavailable' }
     }
-    const current = result.error === undefined ? routePublication(result.data, routeId) : undefined
-    return current === undefined ? { kind: 'error' } : { kind: 'shown', publication: current }
+    const current = result.error === undefined ? routeEvaluation(result.data, routeId) : undefined
+    return current === undefined ? { kind: 'error' } : { kind: 'shown', ...current }
   } catch {
     return { kind: 'error' }
   }
@@ -98,8 +116,19 @@ async function consult(): Promise<Outcome | undefined> {
 }
 
 function show(outcome: Outcome): void {
-  publication.value = outcome.kind === 'shown' ? outcome.publication : undefined
-  state.value = outcome.kind
+  const shownToken = shownPublication.value?.publicationToken
+  if (outcome.kind !== 'shown') {
+    publication.value = undefined
+    replaced.value = false
+    state.value = outcome.kind
+    return
+  }
+  replaced.value = shownToken !== undefined && shownToken !== outcome.publication.publicationToken
+  publication.value = outcome.publication
+  evaluationView.value = outcome.evaluation === undefined
+    ? { kind: 'invalid' }
+    : { kind: 'evaluated', evaluation: outcome.evaluation }
+  state.value = 'shown'
 }
 
 // Starts a consultation of the current route without touching focus.
@@ -107,19 +136,22 @@ function open(): void {
   cancel()
   consultation += 1
   publication.value = undefined
+  replaced.value = false
+  evaluationView.value = { kind: 'loading', retrying: false }
   if (!isRouteId(props.routeId)) {
     state.value = 'unavailable'
     return
   }
   if (props.initial?.route.id === props.routeId) {
-    show({ kind: 'shown', publication: props.initial })
+    publication.value = props.initial
+    state.value = 'shown'
     return
   }
   state.value = 'loading'
 }
 
 async function openLive(): Promise<void> {
-  if (state.value !== 'loading') {
+  if (!isRouteId(props.routeId)) {
     return
   }
   const owner = consultation
@@ -147,6 +179,42 @@ async function retry(): Promise<void> {
   await nextTick()
   if (owner === consultation) {
     ;(outcome.kind === 'shown' ? heading.value : statusLine.value)?.focus()
+  }
+}
+
+// Focus target after an evaluation retry, or undefined when the control stays.
+function evaluationRetryFocus(outcome: Outcome): (() => void) | undefined {
+  if (outcome.kind === 'unavailable') {
+    return () => statusLine.value?.focus()
+  }
+  if (outcome.kind === 'error') {
+    return () => retryButton.value?.focus()
+  }
+  const settled = evaluationView.value
+  const stillRetryable = settled.kind === 'invalid'
+    || (settled.kind === 'evaluated' && settled.evaluation.outcome.status === 'temporary_failure')
+  return stillRetryable ? undefined : () => summary.value?.focusHeading()
+}
+
+async function retryEvaluation(): Promise<void> {
+  if (activeRequest !== undefined) {
+    return
+  }
+  const owner = consultation
+  evaluationView.value = { kind: 'loading', retrying: true }
+  const outcome = await consult()
+  if (outcome === undefined || owner !== consultation) {
+    return
+  }
+  const ownsFocus = summary.value?.retryHasFocus() === true
+  show(outcome)
+  const moveFocus = ownsFocus ? evaluationRetryFocus(outcome) : undefined
+  if (moveFocus === undefined) {
+    return
+  }
+  await nextTick()
+  if (owner === consultation) {
+    moveFocus()
   }
 }
 
@@ -216,6 +284,13 @@ onBeforeUnmount(() => {
         <dd>{{ shownRoute.rights.publicAttribution }}</dd>
       </dl>
       <p>{{ text.accessNote }}</p>
+      <RouteEvaluationSummary
+        ref="summary"
+        :locale="locale"
+        :intended-duration-minutes="shownRoute.intendedDurationMinutes"
+        :view="evaluationView"
+        @retry="retryEvaluation"
+      />
     </template>
     <a :href="catalogueHref[locale]">{{ text.catalogueLink }}</a>
   </article>

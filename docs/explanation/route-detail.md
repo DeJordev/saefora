@@ -3,8 +3,8 @@
 As páxinas `/rutas/{id}/` (galego, canónica) e `/es/rutas/{id}/` montan
 `RouteDetailPage.vue`, que le a publicación estática, describe a cabeceira e
 mostra `RouteDetail.vue`; presentan os feitos editoriais da revisión publicada
-vixente. Non amosan predicións: a valoración meteorolóxica chega noutra parte
-da páxina.
+vixente e, despois deles, o resumo da súa valoración meteorolóxica, que só
+chega en directo desde o navegador.
 
 ## Identidade desde a URL
 
@@ -75,6 +75,23 @@ Unha xanela que remata nunha data local posterior indícao, e as xanelas
 ordénanse polo seu inicio sen fusionalas. A data nómease co día da semana dos
 recursos da interface e en forma numérica, para que un navegador sen datos
 ICU galegos non a amose noutro idioma.
+
+Cada apertura válida, tamén a dunha publicación estática, fai unha soa
+consulta en directo despois de montar a páxina. Mentres tanto os feitos
+estáticos seguen visibles e o resumo anuncia a súa propia carga, sen mover o
+foco. Unha resposta válida substitúe á vez os feitos, o token e a valoración;
+se o token difire do da publicación amosada, a liña de estado da ruta indica
+que se cargou a publicación vixente sen afirmar que cambiou o texto, porque o
+token tamén cambia ao rotar a chave de sinatura. Unha retirada (400 ou 404)
+ou un fallo da operación completa (transporte, HTTP ou publicación inválida)
+retira os feitos e a valoración anteriores. O reintento da valoración repite
+a mesma consulta conxunta coas mesmas regras: conserva os feitos mentres
+carga, mantén o foco no botón e, se o visitante segue nel, pásao despois ao
+título do resumo, á mensaxe de ruta non dispoñible ou ao reintento da ruta
+se fallou a operación completa; se a valoración volve fallar, o foco queda no
+mesmo botón. Unha consulta pertence á ruta aberta: cambiar de ruta ou
+desmontar cancela tamén un reintento pendente e fai inertes as súas
+respostas e movementos de foco.
 
 ## Límites
 
