@@ -33,9 +33,6 @@ const HIKING_V1: HikingCriteria = {
 }
 // methodology-policy:end
 
-/** The policy explained when a consultation has no applied policy to show. */
-export const DOCUMENTED_POLICY_VERSION = HIKING_V1.policyVersion
-
 /**
  * The policy a methodology explanation may describe:
  * - applied: the evaluation used a version whose criteria are known here;

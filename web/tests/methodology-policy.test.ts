@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  DOCUMENTED_POLICY_VERSION,
-  methodologyPolicy,
-  type HikingCriteria,
-} from '../app/routeexperience/methodology-policy'
+import { methodologyPolicy, type HikingCriteria } from '../app/routeexperience/methodology-policy'
 
 const HIKING_V1: HikingCriteria = {
   policyVersion: 'hiking-v1',
@@ -16,7 +12,6 @@ const HIKING_V1: HikingCriteria = {
 
 describe('methodologyPolicy', () => {
   it('documents hiking-v1 when no policy was applied to the consultation', () => {
-    expect(DOCUMENTED_POLICY_VERSION).toBe('hiking-v1')
     expect(methodologyPolicy(undefined)).toEqual({ kind: 'documented', version: 'hiking-v1', criteria: HIKING_V1 })
   })
 
