@@ -67,10 +67,27 @@ duración en horas igual ao teito dos minutos editoriais da ruta, con
 `unsupported_duration` exactamente cando supera as 12 horas; xanelas `ready`
 non baleiras e listas baleiras nos estados sen xanelas; inicios en hora UTC
 exacta, instantes UTC reais e lonxitude igual á duración; categorías
-coñecidas; e condición limitante principal, cun indicador coñecido, só en
-xanelas mixtas ou desfavorables. O resto da evidencia (política, execución,
-puntos, indicadores, ausencias e avisos) consérvase sen cambios para quen a
-presente e non se valida aquí.
+coñecidas; e condición limitante principal só en xanelas mixtas ou
+desfavorables.
+
+`candidate-evidence.ts` recoñece tamén a evidencia de condicións de cada
+xanela: os catro indicadores, únicos e na orde do contrato (precipitación,
+vento, temperatura e luz do día); categorías e peor categoría coñecida con
+valores do contrato; peor observación e condición limitante principal
+completas, co discriminador do seu indicador, valores numéricos finitos,
+dirección do vento opcional e, na luz do día, saída e posta do sol; ausencias
+do propio indicador con causa coñecida e, na luz do día, data solar UTC real;
+e o bloque de neve separado, coas súas lecturas, ausencias de cota de neve e
+avisos `snow_level_near_point`. Os puntos son enteiros de 1 a 5 e os
+instantes, instantes UTC reais. Só se aplican os límites documentados: non se
+inventan límites meteorolóxicos.
+
+É recoñecemento da forma do que se presenta, non unha segunda avaliación: non
+se recalculan peores valores, empates, luz do día, limiares nin categorías, e
+política, execución e coordenadas efectivas, que non se presentan, consérvanse
+sen validar. Unha evidencia mal formada nunha soa xanela descarta toda a
+valoración polo mesmo camiño de valoración non válida con reintento, sen
+omitir en silencio a parte errónea.
 
 `candidate-time.ts` le cada instante na hora de Europe/Madrid, sexa cal sexa
 o fuso do navegador, e conserva o instante orixinal e a diferenza con UTC.

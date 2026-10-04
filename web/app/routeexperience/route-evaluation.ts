@@ -6,12 +6,13 @@
  * The publication and the evaluation are recognized separately: a valid
  * publication with a malformed evaluation keeps its facts and drops the whole
  * evaluation, so a candidate list never renders partially or with a changed
- * category. Validation covers the fields the evaluation summary presents —
- * status, reason, duration, candidate instants, categories and the principal
- * limit's indicator. Other evidence (policy, run, points, indicators,
- * absences, warnings) is preserved unchanged and is not validated here.
+ * category. Validation covers the fields the evaluation presents — status,
+ * reason, duration, candidate instants and categories, and each candidate's
+ * condition evidence (candidate-evidence.ts). Unpresented fields (policy, run,
+ * evaluation points) are preserved unchanged and are not validated here.
  */
 import type { CandidateWindow, RouteEvaluationOutcome } from '../../generated/types.gen'
+import { isPresentedEvidence, utcInstantMs } from './candidate-evidence'
 import { routePublication, type RoutePublication } from './route-publication'
 
 /** The evaluated duration and outcome of one publication, as the server supplied them. */
@@ -40,43 +41,24 @@ export type RecognizedRouteEvaluation = {
 /** Mirrors the server's longest evaluated rounded duration, which unsupported_duration reports. */
 const MAX_DURATION_HOURS = 12
 const HOUR_MS = 3_600_000
-// Go serializes UTC instants this way; seconds may carry a fraction.
-const UTC_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/
 const CATEGORIES = new Set(['favorable', 'mixed', 'unfavorable', 'incomplete'])
 const LIMITED_CATEGORIES = new Set(['mixed', 'unfavorable'])
-const INDICATORS = new Set(['precipitation', 'wind', 'temperature', 'daylight'])
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
-}
-
-/** Returns the epoch milliseconds of a real UTC calendar instant, or undefined. */
-function instantMs(value: unknown): number | undefined {
-  if (typeof value !== 'string' || !UTC_INSTANT.test(value)) {
-    return undefined
-  }
-  const ms = Date.parse(value)
-  // Date.parse rolls impossible days over; the round trip rejects them.
-  if (!Number.isFinite(ms) || new Date(ms).toISOString().slice(0, 10) !== value.slice(0, 10)) {
-    return undefined
-  }
-  return ms
 }
 
 function isPresentedCandidate(value: unknown, durationHours: number): value is CandidateWindow {
   if (!isObject(value) || typeof value.category !== 'string' || !CATEGORIES.has(value.category)) {
     return false
   }
-  const start = instantMs(value.start)
-  const end = instantMs(value.end)
+  const start = utcInstantMs(value.start)
+  const end = utcInstantMs(value.end)
   if (start === undefined || end === undefined || start % HOUR_MS !== 0 || end - start !== durationHours * HOUR_MS) {
     return false
   }
-  if (!LIMITED_CATEGORIES.has(value.category)) {
-    return value.limitingCondition === undefined
-  }
-  const limit = value.limitingCondition
-  return isObject(limit) && typeof limit.indicator === 'string' && INDICATORS.has(limit.indicator)
+  const limited = value.limitingCondition !== undefined
+  return limited === LIMITED_CATEGORIES.has(value.category) && isPresentedEvidence(value)
 }
 
 function hasPresentedCandidates(outcome: Record<string, unknown>, durationHours: number): boolean {

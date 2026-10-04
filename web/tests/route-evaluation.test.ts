@@ -43,6 +43,10 @@ const WIND_LIMIT = {
   indicator: 'wind', category: 'mixed', pointOrder: 1, instant: '2026-10-04T09:00:00Z', value: 42,
 } as const
 
+const PRECIPITATION_ABSENCE = {
+  indicator: 'precipitation', pointOrder: 1, instant: '2026-10-04T09:00:00Z', cause: 'missing',
+} as const
+
 const EVIDENCE = {
   policyVersion: 'hiking-2026-09',
   forecast: { model: 'WRF', grid: '1km', referenceTime: '2026-10-04T00:00:00Z', runAgeSeconds: 3600, warnings: [] },
@@ -119,6 +123,26 @@ describe('routeEvaluation', () => {
     expect(routeEvaluation(body(outcome), ROUTE_ID)?.evaluation?.outcome).toEqual(outcome)
   })
 
+  it('recognizes a candidate with worst observations, absences and snow evidence', () => {
+    const outcome = {
+      ...READY,
+      candidates: [candidate({
+        category: 'mixed',
+        limitingCondition: { ...WIND_LIMIT, windDirectionDegrees: 270 },
+        indicators: [
+          { ...indicator('precipitation'), category: 'incomplete', absences: [PRECIPITATION_ABSENCE] },
+          { ...indicator('wind'), category: 'mixed', worstKnown: 'mixed', worstObservation: { ...WIND_LIMIT, windDirectionDegrees: 270 } },
+          indicator('temperature'),
+          indicator('daylight'),
+        ],
+        snowReadings: [{ pointOrder: 1, instant: '2026-10-04T09:00:00Z', levelMeters: 1400 }],
+        warnings: [{ code: 'snow_level_near_point', pointOrder: 1, instant: '2026-10-04T09:00:00Z', lowestLevelMeters: 1400 }],
+      })],
+    }
+
+    expect(routeEvaluation(body(outcome), ROUTE_ID)?.evaluation?.outcome).toEqual(outcome)
+  })
+
   it('accepts the 12-hour boundary as a supported duration', () => {
     const outcome = {
       ...READY, candidates: [candidate({ start: '2026-10-04T08:00:00Z', end: '2026-10-04T20:00:00Z' })],
@@ -177,6 +201,23 @@ describe('routeEvaluation', () => {
     })],
     ['a limit with an unknown indicator', body({
       ...READY, candidates: [candidate({ category: 'mixed', limitingCondition: { ...WIND_LIMIT, indicator: 'snow' } as never })],
+    })],
+    ['a principal limit without its value', body({
+      ...READY, candidates: [candidate({ category: 'mixed', limitingCondition: { ...WIND_LIMIT, value: undefined } as never })],
+    })],
+    ['three indicators', body({ ...READY, candidates: [candidate({ indicators: candidate().indicators.slice(0, 3) })] })],
+    ['an absence with an unknown cause', body({
+      ...READY,
+      candidates: [candidate({
+        indicators: [
+          { ...indicator('precipitation'), absences: [{ ...PRECIPITATION_ABSENCE, cause: 'later' as never }] },
+          indicator('wind'), indicator('temperature'), indicator('daylight'),
+        ],
+      })],
+    })],
+    ['a missing warning list', body({ ...READY, candidates: [candidate({ warnings: undefined as never })] })],
+    ['malformed evidence in one candidate among valid ones', body({
+      ...READY, candidates: [candidate(), candidate({ snowReadings: [{ pointOrder: 6 } as never] })],
     })],
     ['a start that is not an instant', body({ ...READY, candidates: [candidate({ start: 'tomorrow' })] })],
     ['an impossible calendar instant', body({
