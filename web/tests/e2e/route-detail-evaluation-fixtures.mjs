@@ -64,11 +64,11 @@ const ok = (evaluation, overrides = {}) => ({ status: 200, evaluation, ...overri
 
 /** Evaluation answers while generating and while serving, by route id. */
 export function fixtureStates() {
+  const generated = [staticRoute, withdrawn, replacedRoute, retryRoute, noRunRoute]
   return {
     generation: {
-      listed: [staticRoute, withdrawn, replacedRoute, retryRoute, noRunRoute],
-      answers: Object.fromEntries([staticRoute, withdrawn, replacedRoute, retryRoute, noRunRoute]
-        .map((item) => [item.id, [ok(evaluations.ready)]])),
+      listed: generated,
+      answers: Object.fromEntries(generated.map((item) => [item.id, [ok(evaluations.ready)]])),
     },
     serving: {
       listed: [staticRoute, recovering, vanishing, replacedRoute, retryRoute, noRunRoute, noHorizonRoute],

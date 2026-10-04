@@ -79,26 +79,26 @@ function isPresentedCandidate(value: unknown, durationHours: number): value is C
   return isObject(limit) && typeof limit.indicator === 'string' && INDICATORS.has(limit.indicator)
 }
 
-function hasCandidates(outcome: Record<string, unknown>, durationHours: number, expected: 'some' | 'none'): boolean {
+function hasPresentedCandidates(outcome: Record<string, unknown>, durationHours: number): boolean {
   const candidates = outcome.candidates
-  if (!Array.isArray(candidates)) {
-    return false
-  }
-  if (expected === 'none') {
-    return candidates.length === 0
-  }
-  return candidates.length > 0 && candidates.every((candidate) => isPresentedCandidate(candidate, durationHours))
+  return Array.isArray(candidates)
+    && candidates.length > 0
+    && candidates.every((candidate) => isPresentedCandidate(candidate, durationHours))
+}
+
+function hasNoCandidates(outcome: Record<string, unknown>): boolean {
+  return Array.isArray(outcome.candidates) && outcome.candidates.length === 0
 }
 
 function isSupportedOutcome(outcome: Record<string, unknown>, durationHours: number): boolean {
   switch (outcome.status) {
     case 'ready':
-      return hasCandidates(outcome, durationHours, 'some')
+      return hasPresentedCandidates(outcome, durationHours)
     case 'no_forecast':
       return outcome.reason === 'no_promoted_run'
-        || (outcome.reason === 'no_horizon' && hasCandidates(outcome, durationHours, 'none'))
+        || (outcome.reason === 'no_horizon' && hasNoCandidates(outcome))
     case 'insufficient_horizon':
-      return outcome.reason === 'horizon_shorter_than_duration' && hasCandidates(outcome, durationHours, 'none')
+      return outcome.reason === 'horizon_shorter_than_duration' && hasNoCandidates(outcome)
     case 'temporary_failure':
       return true
     default:

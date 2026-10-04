@@ -17,7 +17,7 @@ import { computed, ref } from 'vue'
 
 import type { CandidateWindow } from '../../generated/types.gen'
 import { messages, type Locale } from '../i18n/messages'
-import { candidateTime, chronologicalCandidates, localDateLabel } from './candidate-time'
+import { candidateTime, chronologicalCandidates, localDateLabel, type LocalInstant } from './candidate-time'
 import type { EvaluationView } from './route-evaluation'
 import { routeFactFormat } from './route-facts'
 
@@ -69,10 +69,8 @@ const statusMessage = computed(() => {
   }
 })
 
-function localLabel(instant: string, time: string, offset: string, withDate: boolean): string {
-  const clock = `${time} (UTC${offset})`
-  return withDate ? `${localDateLabel(instant, props.locale)}, ${clock}` : clock
-}
+const clock = (local: LocalInstant) => `${local.time} (UTC${local.utcOffset})`
+const datedClock = (local: LocalInstant) => `${localDateLabel(local.instant, props.locale)}, ${clock(local)}`
 
 // The principal limit is named only when the server supplies one.
 function limitText(window: CandidateWindow): string {
@@ -87,8 +85,8 @@ function candidateRow(window: CandidateWindow, index: number) {
     key: `${index}-${window.start}`,
     category: window.category,
     limit: limitText(window),
-    start: { instant: start.instant, label: localLabel(start.instant, start.time, start.utcOffset, true) },
-    end: { instant: end.instant, label: localLabel(end.instant, end.time, end.utcOffset, endsOnLaterDate) },
+    start: { instant: start.instant, label: datedClock(start) },
+    end: { instant: end.instant, label: endsOnLaterDate ? datedClock(end) : clock(end) },
   }
 }
 
