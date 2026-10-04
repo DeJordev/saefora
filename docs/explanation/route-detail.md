@@ -75,6 +75,8 @@ Os estados que avaliaron unha execución (`ready`, `no_horizon` e
 `insufficient_horizon`) teñen ademais que traer modelo e malla non baleiros,
 `referenceTime` como instante UTC real, `runAgeSeconds` finito e non negativo
 e unha lista de avisos con só `stale_run` e a súa idade finita e non negativa.
+Os estados sen execución rexeitan un campo `forecast` inesperado; o contexto
+escolle a execución polo estado recoñecido, non pola presenza dun campo.
 As idades acéptanse tal como as dá o servidor: non se esixe que coincidan coa
 diferenza entre instantes. Se falla calquera destes campos, a valoración
 trátase como non válida. `forecast-context.ts` le ese instante e esa execución

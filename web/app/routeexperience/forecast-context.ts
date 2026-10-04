@@ -40,7 +40,9 @@ export type RunAge = { hours: number, minutes: number, seconds: number }
 /** Reads the consultation and run of a recognized evaluation. */
 export function forecastContext(evaluation: RouteEvaluation): ForecastContext {
   const { outcome } = evaluation
-  const forecast = 'forecast' in outcome ? outcome.forecast : undefined
+  const forecast = outcome.status === 'ready' || outcome.status === 'insufficient_horizon'
+    || (outcome.status === 'no_forecast' && outcome.reason === 'no_horizon')
+    ? outcome.forecast : undefined
   return {
     consultedAt: evaluation.consultedAt,
     run: forecast && {

@@ -306,6 +306,9 @@ describe('RouteDetail manual refresh', () => {
     ['a network rejection', ({ rejections }) => rejections[1]!(new TypeError('offline'))],
     ['an HTTP error', ({ settlements }) => settlements[1]!(failure(503))],
     ['an invalid publication', ({ settlements }) => settlements[1]!(success(response({ publicationToken: 'short' })))],
+    ['unexpected run in a no-run outcome', ({ settlements }) => settlements[1]!(success(response({
+      evaluation: { status: 'no_forecast', reason: 'no_promoted_run', forecast: {} },
+    })))],
     ['invalid run metadata', ({ settlements }) => settlements[1]!(success(response({
       ...REFRESHED, evaluation: { ...READY, forecast: { ...NEW_RUN, model: '' } },
     })))],
@@ -431,6 +434,16 @@ describe('RouteDetail manual refresh', () => {
     expect(consultedAt(detail)).toBe(SECOND_CONSULTATION)
     expect(control(detail).text()).toBe(REFRESH)
     expect(contextStatus(detail)).toBe('')
+  })
+
+  it('keeps route facts and a safe retry on opening with unexpected run evidence', async () => {
+    const { detail } = await opened(success(response({
+      evaluation: { status: 'no_forecast', reason: 'no_promoted_run', forecast: {} },
+    })))
+
+    expect(detail.get('h1').text()).toBe('Fervenza do Toxa')
+    expect(forecastContext(detail).exists()).toBe(false)
+    expect(summary(detail).get('button').text()).toBe('Reintentar')
   })
 
   it('offers no refresh without a recognized evaluation', async () => {

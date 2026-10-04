@@ -99,14 +99,14 @@ function isSupportedOutcome(outcome: Record<string, unknown>, durationHours: num
     case 'ready':
       return isPresentedRun(outcome.forecast) && hasPresentedCandidates(outcome, durationHours)
     case 'no_forecast':
-      return (outcome.reason === 'no_promoted_run' && outcome.candidates === undefined)
+      return (outcome.reason === 'no_promoted_run' && outcome.candidates === undefined && outcome.forecast === undefined)
         || (outcome.reason === 'no_horizon' && isPresentedRun(outcome.forecast) && hasNoCandidates(outcome))
     case 'insufficient_horizon':
       return outcome.reason === 'horizon_shorter_than_duration'
         && isPresentedRun(outcome.forecast)
         && hasNoCandidates(outcome)
     case 'temporary_failure':
-      return outcome.candidates === undefined
+      return outcome.candidates === undefined && outcome.forecast === undefined
     default:
       return false
   }
@@ -119,6 +119,7 @@ function isPresentedOutcome(value: unknown, durationHours: number): value is Rou
   if (durationHours > MAX_DURATION_HOURS) {
     return value.status === 'unsupported_duration'
       && value.maximumDurationHours === MAX_DURATION_HOURS
+      && value.forecast === undefined
       && value.candidates === undefined
   }
   return isSupportedOutcome(value, durationHours)

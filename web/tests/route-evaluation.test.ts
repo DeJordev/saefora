@@ -100,6 +100,21 @@ describe('routeEvaluation', () => {
   })
 
   it.each([
+    { status: 'no_forecast', reason: 'no_promoted_run' },
+    { status: 'temporary_failure' },
+    { status: 'unsupported_duration', maximumDurationHours: 12 },
+  ])('rejects unexpected forecast evidence in $status', (outcome) => {
+    const unsupported = outcome.status === 'unsupported_duration'
+    for (const forecast of [{}, EVIDENCE.forecast, null, 'WRF']) {
+      const response = body({ ...outcome, forecast }, {
+        route: route({ intendedDurationMinutes: unsupported ? 721 : 220 }),
+        evaluationDurationHours: unsupported ? 13 : 4,
+      })
+      expect(routeEvaluation(response, ROUTE_ID)?.evaluation).toBeUndefined()
+    }
+  })
+
+  it.each([
     ['no promoted run', { status: 'no_forecast', reason: 'no_promoted_run' }],
     ['no horizon', { status: 'no_forecast', reason: 'no_horizon', ...EVIDENCE, candidates: [] }],
     ['insufficient horizon', { status: 'insufficient_horizon', reason: 'horizon_shorter_than_duration', ...EVIDENCE, candidates: [] }],
