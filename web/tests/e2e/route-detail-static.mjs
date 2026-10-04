@@ -14,8 +14,8 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 
 import {
-  allRoutes, evaluationAnswer, FORECAST_SENTINELS, fixtureStates, noHorizonRoute, noRunRoute, recovering, replacedRoute,
-  replacement, retryRoute, staticRoute, tokens, vanishing, withdrawn,
+  allRoutes, evaluationAnswer, FORECAST_SENTINELS, fixtureStates, noHorizonRoute, noRunRoute, recovering, refreshRoutes,
+  replacedRoute, replacement, retryRoute, staticRoute, tokens, vanishing, withdrawn, withdrawnOnRefresh,
 } from './route-detail-evaluation-fixtures.mjs'
 
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -26,7 +26,7 @@ const WAIT_MS = 10_000
 // The shared loading shell preloads its own payload at the placeholder path,
 // which the guard answers 404; it carries no route data.
 const shellPayload = (prefix) => `404 ${prefix}/rutas/00000000-0000-0000-0000-000000000000/_payload.json`
-const EXPECTED_SCENARIOS = 15
+const EXPECTED_SCENARIOS = 19
 
 const states = fixtureStates()
 let state = states.generation
@@ -154,7 +154,13 @@ async function assertFocused(locator) {
 
 function scenarios(base) {
   const path = (prefix, item) => `${prefix}/rutas/${item.id}/`
-  const summary = (page) => page.locator('section')
+  const summary = (page) => page.locator('section[aria-labelledby="route-evaluation-title"]')
+  const forecastContext = (page) => page.locator('section[aria-labelledby="route-forecast-context-title"]')
+  const contextTerm = (page, term) => forecastContext(page).locator('dt', { hasText: term }).locator('xpath=following-sibling::dd[1]')
+  async function expectExact(locator, expected) {
+    const actual = (await locator.innerText()).trim()
+    if (actual !== expected) throw new Error(`expected ${JSON.stringify(expected)}, found ${JSON.stringify(actual)}`)
+  }
   const summaryStatus = (page) => summary(page).getByRole('status')
   // Keyboard day choice filters the live answer in place, without consulting again.
   const daySelection = (prefix, days, announcement) => async (page) => {
@@ -218,7 +224,77 @@ function scenarios(base) {
     await expectOpen(page, [true, false])
     if (consultations.length !== 1) throw new Error(`${consultations.length} evaluation consultations`)
   }
+  // Keyboard refresh of a stale run: a failed update keeps the whole earlier
+  // result, its day and open evidence; the retry replaces it under a new token.
+  const forecastRefresh = (prefix, text) => async (page) => {
+    const consultations = []
+    page.on('request', (request) => request.url().endsWith('/evaluation') && consultations.push(request.url()))
+    await page.goto(`${base}${path(prefix, refreshRoutes[text.locale])}`)
+    const control = forecastContext(page).getByRole('button')
+    await control.waitFor({ timeout: WAIT_MS })
+    await assertFocused(page.locator('body'))
+    await expectExact(contextTerm(page, text.consultedAt), text.opening)
+    await expectExact(contextTerm(page, text.runAge), '25 h 0 min 0 s')
+    await expectText(forecastContext(page).locator('[data-run-warning]'), text.stale)
+    const select = summary(page).getByLabel(text.day)
+    await select.focus()
+    await select.selectOption('2026-10-06')
+    await focusByTab(page, disclosures(page).nth(0).locator('summary'))
+    await page.keyboard.press('Enter')
+    await focusByTab(page, control)
+    if (await control.innerText() !== text.refresh) throw new Error('refresh control is not labelled')
+    await page.keyboard.press('Enter')
+    await expectText(forecastContext(page).getByRole('status'), text.failed)
+    await assertFocused(control)
+    await expectExact(control, text.retry)
+    await expectExact(contextTerm(page, text.consultedAt), text.opening)
+    await expectText(forecastContext(page).locator('[data-run-warning]'), text.stale)
+    if (await select.inputValue() !== '2026-10-06') throw new Error('failed update lost the selected day')
+    await expectOpen(page, [true])
+    await page.keyboard.press('Enter')
+    await expectText(forecastContext(page).getByRole('status'), text.updated)
+    await assertFocused(control)
+    await expectExact(contextTerm(page, text.consultedAt), text.refreshed)
+    await expectExact(contextTerm(page, text.runAge), '2 h 30 min 0 s')
+    if (await forecastContext(page).locator('[data-run-warning]').count() !== 0) throw new Error('stale warning outlived its run')
+    await expectText(page.locator('article > [role="status"]'), text.replaced)
+    if (await select.inputValue() !== '2026-10-06') throw new Error('update lost the selected day')
+    await expectOpen(page, [false])
+    if (consultations.length !== 3) throw new Error(`${consultations.length} evaluation consultations`)
+  }
+  // Keyboard refresh that finds the route withdrawn.
+  const refreshWithdrawal = (prefix, locale, unavailable) => async (page) => {
+    await page.goto(`${base}${path(prefix, withdrawnOnRefresh[locale])}`)
+    const control = forecastContext(page).getByRole('button')
+    await control.waitFor({ timeout: WAIT_MS })
+    await focusByTab(page, control)
+    await page.keyboard.press('Enter')
+    const status = page.locator('article > [role="status"]')
+    await expectText(status, unavailable)
+    await assertFocused(status)
+    if (await page.locator('section, dl').count() !== 0) throw new Error('withdrawn route keeps facts or evaluation')
+  }
+  const refreshFailure = (locale) => [`503 /api/v1/routes/${refreshRoutes[locale].id}/evaluation`]
+  const withdrawalAnswer = (locale) => [`404 /api/v1/routes/${withdrawnOnRefresh[locale].id}/evaluation`]
   return [
+    ['gl refresh keeps the earlier result and recovers by keyboard', refreshFailure('gl'), forecastRefresh('', {
+      locale: 'gl', day: 'Día', consultedAt: 'Consulta da predición', runAge: 'Antigüidade da execución',
+      opening: 'luns, 5/10/2026, 09:12 (UTC+02:00)', refreshed: 'luns, 5/10/2026, 10:30 (UTC+02:00)',
+      stale: 'Antigüidade indicada no aviso: 24 h 0 min 0 s.', refresh: 'Actualizar predición', retry: 'Reintentar',
+      failed: 'Non foi posible actualizar a predición.', updated: 'Predición actualizada.',
+      replaced: 'Ruta cargada coa publicación vixente',
+    })],
+    ['es refresh keeps the earlier result and recovers by keyboard', refreshFailure('es'), forecastRefresh('/es', {
+      locale: 'es', day: 'Día', consultedAt: 'Consulta de la predicción', runAge: 'Antigüedad de la ejecución',
+      opening: 'lunes, 5/10/2026, 09:12 (UTC+02:00)', refreshed: 'lunes, 5/10/2026, 10:30 (UTC+02:00)',
+      stale: 'Antigüedad indicada en el aviso: 24 h 0 min 0 s.', refresh: 'Actualizar predicción', retry: 'Reintentar',
+      failed: 'No ha sido posible actualizar la predicción.', updated: 'Predicción actualizada.',
+      replaced: 'Ruta cargada con la publicación vigente',
+    })],
+    ['gl refresh of a withdrawn route focuses the unavailable message', withdrawalAnswer('gl'),
+      refreshWithdrawal('', 'gl', 'Esta ruta non está dispoñible.')],
+    ['es refresh of a withdrawn route focuses the unavailable message', withdrawalAnswer('es'),
+      refreshWithdrawal('/es', 'es', 'Esta ruta no está disponible.')],
     ['static gl HTML precedes the live summary', [], async (page) => {
       const html = await (await fetch(`${base}${path('', staticRoute)}`)).text()
       if (!html.includes(staticRoute.name.gl) || html.includes('Favorable')) throw new Error('static HTML is not facts-only')

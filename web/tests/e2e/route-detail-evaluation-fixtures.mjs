@@ -21,6 +21,16 @@ export const withdrawn = route(2, { gl: 'Ruta retirada' }, { gl: 'Xa non se publ
 export const recovering = route(3, { gl: 'Ruta nova', es: 'Ruta nueva' }, { gl: 'Publicada despois.', es: 'Publicada después.' })
 export const vanishing = route(4, { gl: 'Ruta en revisión' }, { gl: 'Retirada durante a consulta.' })
 export const noHorizonRoute = route(8, { gl: 'Ruta sen horizonte', es: 'Ruta sin horizonte' }, { gl: 'Predición esgotada.', es: 'Predicción agotada.' })
+// Refreshed by hand: a failed update, then a recovery under a new token.
+export const refreshRoutes = {
+  gl: route(9, { gl: 'Ruta actualizada' }, { gl: 'Consúltase de novo.' }),
+  es: route('a', { gl: 'Ruta actualizada', es: 'Ruta actualizada' }, { gl: 'Consúltase de novo.', es: 'Se consulta de nuevo.' }),
+}
+// Withdrawn between opening and a manual refresh.
+export const withdrawnOnRefresh = {
+  gl: route('b', { gl: 'Ruta retirada ao actualizar' }, { gl: 'Retírase despois de abrir.' }),
+  es: route('c', { gl: 'Ruta retirada ao actualizar', es: 'Ruta retirada al actualizar' }, { gl: 'Retírase despois de abrir.', es: 'Se retira después de abrir.' }),
+}
 
 /** The serving revision of replacedRoute, under a new publication token. */
 export const replacement = { ...replacedRoute, name: { gl: 'Ruta revisada', es: 'Ruta revisada' } }
@@ -29,10 +39,15 @@ const token = (letter) => letter.repeat(43)
 export const tokens = {
   [staticRoute.id]: token('S'), [withdrawn.id]: token('W'), [recovering.id]: token('R'), [vanishing.id]: token('V'),
   [replacedRoute.id]: token('P'), [retryRoute.id]: token('T'), [noRunRoute.id]: token('N'), [noHorizonRoute.id]: token('H'),
+  [refreshRoutes.gl.id]: token('G'), [refreshRoutes.es.id]: token('E'),
+  [withdrawnOnRefresh.gl.id]: token('B'), [withdrawnOnRefresh.es.id]: token('C'),
 }
 
+/** The consultation instants of an opening and of a later manual refresh. */
+export const CONSULTED = { opening: '2026-10-05T07:12:00Z', refresh: '2026-10-05T08:30:00Z' }
+
 /** Must never appear in generated output: forecast data stay live-only. */
-export const FORECAST_SENTINELS = ['fixture-forecast-policy', '2026-10-05T08:00:00Z']
+export const FORECAST_SENTINELS = ['fixture-forecast-policy', '2026-10-05T08:00:00Z', CONSULTED.opening]
 
 const evidence = {
   policyVersion: FORECAST_SENTINELS[0],
@@ -89,20 +104,30 @@ const evaluations = {
   temporary: { status: 'temporary_failure' },
   noRun: { status: 'no_forecast', reason: 'no_promoted_run' },
   noHorizon: { status: 'no_forecast', reason: 'no_horizon', ...evidence, candidates: [] },
+  // An old run the server warned about, later replaced by a newer one.
+  staleTwoDays: {
+    status: 'ready', ...evidence, candidates: [incompleteDay, ...firstDay],
+    forecast: { ...evidence.forecast, runAgeSeconds: 90_000, warnings: [{ code: 'stale_run', ageSeconds: 86_400 }] },
+  },
+  newerTwoDays: {
+    status: 'ready', ...evidence, candidates: [incompleteDay, ...firstDay],
+    forecast: { ...evidence.forecast, referenceTime: '2026-10-05T06:00:00Z', runAgeSeconds: 9_000 },
+  },
 }
 
 const ok = (evaluation, overrides = {}) => ({ status: 200, evaluation, ...overrides })
 
 /** Evaluation answers while generating and while serving, by route id. */
 export function fixtureStates() {
-  const generated = [staticRoute, withdrawn, replacedRoute, retryRoute, noRunRoute]
+  const refreshed = [...Object.values(refreshRoutes), ...Object.values(withdrawnOnRefresh)]
+  const generated = [staticRoute, withdrawn, replacedRoute, retryRoute, noRunRoute, ...refreshed]
   return {
     generation: {
       listed: generated,
       answers: Object.fromEntries(generated.map((item) => [item.id, [ok(evaluations.ready)]])),
     },
     serving: {
-      listed: [staticRoute, recovering, vanishing, replacedRoute, retryRoute, noRunRoute, noHorizonRoute],
+      listed: [staticRoute, recovering, vanishing, replacedRoute, retryRoute, noRunRoute, noHorizonRoute, ...refreshed],
       answers: {
         [staticRoute.id]: [ok(evaluations.twoDays)],
         [withdrawn.id]: [{ status: 404 }],
@@ -112,6 +137,11 @@ export function fixtureStates() {
         [retryRoute.id]: [ok(evaluations.temporary), ok(evaluations.ready)],
         [noRunRoute.id]: [ok(evaluations.noRun)],
         [noHorizonRoute.id]: [ok(evaluations.noHorizon)],
+        ...Object.fromEntries(Object.values(refreshRoutes).map((item) => [item.id, [
+          ok(evaluations.staleTwoDays), { status: 503 },
+          ok(evaluations.newerTwoDays, { consultedAt: CONSULTED.refresh, publicationToken: token('U') }),
+        ]])),
+        ...Object.fromEntries(Object.values(withdrawnOnRefresh).map((item) => [item.id, [ok(evaluations.ready), { status: 404 }]])),
       },
     },
   }
@@ -129,10 +159,13 @@ export function evaluationAnswer(item, answer) {
     status: 200,
     body: {
       route: answer.route ?? item, publicationToken: answer.publicationToken ?? tokens[item.id],
-      consultedAt: '2026-10-05T07:12:00Z', evaluationDurationHours: 4, evaluation: answer.evaluation,
+      consultedAt: answer.consultedAt ?? CONSULTED.opening, evaluationDurationHours: 4, evaluation: answer.evaluation,
     },
   }
 }
 
 /** Every fixture route, whatever the catalogue lists. */
-export const allRoutes = [staticRoute, withdrawn, recovering, vanishing, replacedRoute, retryRoute, noRunRoute, noHorizonRoute]
+export const allRoutes = [
+  staticRoute, withdrawn, recovering, vanishing, replacedRoute, retryRoute, noRunRoute, noHorizonRoute,
+  ...Object.values(refreshRoutes), ...Object.values(withdrawnOnRefresh),
+]
