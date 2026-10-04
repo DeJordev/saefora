@@ -200,8 +200,19 @@ interna, xera unha versión real con `build:routes`, comproba que ningún
 ficheiro xerado contén datos da predición nin o instante de consulta, cambia despois as publicacións e
 serve a versión co Caddy fixado, os dous fragmentos e un proxy de `/api/`. Os
 fixtures de publicacións e respostas da valoración están en
-`web/tests/e2e/route-detail-evaluation-fixtures.mjs`. En Chromium percorre
-dezanove escenarios: en galego e en castelán, a actualización manual dunha
+`web/tests/e2e/route-detail-evaluation-fixtures.mjs`; as localizacións e
+asercións de páxina compartidas, en `route-detail-page.mjs`, e os escenarios
+da metodoloxía, en `route-detail-methodology-scenarios.mjs`, que executa o
+mesmo ciclo de vida. En Chromium percorre vinte e un escenarios: en galego e
+en castelán, o despregable «Como valoramos as condicións» («Cómo valoramos las
+condiciones»), cuxa páxina xerada só describe a política documentada e que,
+na valoración en directo con `hiking-v1`, comeza pechado, chégase por teclado
+con foco visible, ábrese e péchase con Intro e Espazo mantendo o foco, amosa
+os límites exactos, a fonte, a execución amosada e a incerteza, segue aberto
+ao cambiar de día e tras unha actualización fallida coa execución anterior, e
+péchase coa actualización correcta, que explica a nova execución, con tres
+consultas en total e Axe co despregable aberto; en galego e en castelán, a
+actualización manual dunha
 execución antiga, que amosa a consulta, a antigüidade e o aviso subministrado;
 «Actualizar predición» («Actualizar predicción») por teclado falla unha vez e
 conserva a consulta, o aviso, o día escollido e o despregable aberto, co foco
@@ -210,7 +221,8 @@ cunha nova consulta, unha execución máis recente sen aviso e o anuncio da
 publicación vixente, pecha o despregable e mantén o día e o foco, con tres
 consultas en total; en galego e en castelán, a actualización dunha ruta
 retirada despois de abrila, que retira feitos e valoración e move o foco á
-mensaxe de ruta non dispoñible; o HTML estático galego só con feitos antes de JavaScript e despois
+mensaxe de ruta non dispoñible; o HTML estático galego con feitos e a metodoloxía documentada, sen xanelas,
+antes de JavaScript e despois
 o resumo en directo coas xanelas do primeiro día; en galego e en castelán, o
 selector «Día» alcanzado por teclado, que ofrece só os dous días con xanelas,
 filtra ao momento as do día escollido sen outra consulta, mantén o foco e
@@ -232,7 +244,7 @@ catálogo castelán a unha ruta nova; e a URL dunha ruta retirada.
 Cada escenario pasa Axe e falla con calquera erro de consola ou resposta non
 satisfactoria que non estea prevista: as respostas 503 e 404 provocadas e a
 carga útil da propia carcasa no camiño marcador, que a garda responde con 404.
-Imprime os escenarios executados e falla se non se executaron os dezanove. Non
+Imprime os escenarios executados e falla se non se executaron os vinte e un. Non
 substitúe a revisión manual de teclado nin a aceptación WCAG completa:
 
 ```sh

@@ -17,6 +17,7 @@ import {
   allRoutes, evaluationAnswer, FORECAST_SENTINELS, fixtureStates, noHorizonRoute, noRunRoute, recovering, refreshRoutes,
   replacedRoute, replacement, retryRoute, staticRoute, tokens, vanishing, withdrawn, withdrawnOnRefresh,
 } from './route-detail-evaluation-fixtures.mjs'
+import { methodologyScenarios } from './route-detail-methodology-scenarios.mjs'
 import { assertFocused, expectExact, expectText, focusByTab, forecastContext, summary, WAIT_MS } from './route-detail-page.mjs'
 
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -26,7 +27,7 @@ const RUN_TIMEOUT_MS = 240_000
 // The shared loading shell preloads its own payload at the placeholder path,
 // which the guard answers 404; it carries no route data.
 const shellPayload = (prefix) => `404 ${prefix}/rutas/00000000-0000-0000-0000-000000000000/_payload.json`
-const EXPECTED_SCENARIOS = 19
+const EXPECTED_SCENARIOS = 21
 
 const states = fixtureStates()
 let state = states.generation
@@ -251,6 +252,7 @@ function scenarios(base) {
   const refreshFailure = (locale) => [`503 /api/v1/routes/${refreshRoutes[locale].id}/evaluation`]
   const withdrawalAnswer = (locale) => [`404 /api/v1/routes/${withdrawnOnRefresh[locale].id}/evaluation`]
   return [
+    ...methodologyScenarios(base, path),
     ['gl refresh keeps the earlier result and recovers by keyboard', refreshFailure('gl'), forecastRefresh('', {
       locale: 'gl', day: 'Día', consultedAt: 'Consulta da predición', runAge: 'Antigüidade da execución',
       opening: 'luns, 5/10/2026, 09:12 (UTC+02:00)', refreshed: 'luns, 5/10/2026, 10:30 (UTC+02:00)',
