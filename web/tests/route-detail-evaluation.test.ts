@@ -404,3 +404,94 @@ describe('RouteDetail evaluation retry', () => {
     expect(retrySignal.aborted).toBe(true)
   })
 })
+
+describe('RouteDetail candidate day selection', () => {
+  const SUNDAY = candidate('2026-10-04T08:00:00Z', '2026-10-04T12:00:00Z')
+  const MONDAY = candidate('2026-10-05T08:00:00Z', '2026-10-05T12:00:00Z')
+  const TUESDAY = candidate('2026-10-06T08:00:00Z', '2026-10-06T12:00:00Z')
+  const OTHER_STATIC = { route: route({ id: OTHER_ID }), publicationToken: TOKEN }
+
+  function readyWith(candidates: CandidateWindow[]) {
+    return { ...READY, candidates }
+  }
+
+  function selectedDate(detail: VueWrapper) {
+    return (summary(detail).get('select').element as HTMLSelectElement).value
+  }
+
+  function dayStatus(detail: VueWrapper) {
+    return summary(detail).get('[data-day-status]').text()
+  }
+
+  async function openWithMondaySelected() {
+    const { settlements } = deferredRequests()
+    const detail = mountDetail({ routeId: ROUTE_ID, initial: STATIC })
+    settlements[0]!(success(response({ evaluation: readyWith([SUNDAY, MONDAY]) })))
+    await flushPromises()
+    const select = summary(detail).get('select')
+    ;(select.element as HTMLSelectElement).focus()
+    await select.setValue('2026-10-05')
+    return { detail, settlements }
+  }
+
+  it('filters the shown evaluation without another consultation', async () => {
+    const { detail } = await openWithMondaySelected()
+
+    expect(mockedGetRouteEvaluation).toHaveBeenCalledTimes(1)
+    expect(summaryStatus(detail)).toBe(EVALUATION_LOADED)
+    expect(summary(detail).findAll('li time')[0]!.attributes('datetime')).toBe('2026-10-05T08:00:00Z')
+    expect(document.activeElement).toBe(summary(detail).get('select').element)
+  })
+
+  it('keeps the selected day across a same-route replacement with a changed token and transient loading', async () => {
+    const { detail, settlements } = await openWithMondaySelected()
+
+    await detail.setProps({ initial: { route: route(), publicationToken: NEW_TOKEN } })
+    expect(summary(detail).find('select').exists()).toBe(false)
+    expect(summary(detail).find('li').exists()).toBe(false)
+
+    settlements[1]!(success(response({ publicationToken: NEW_TOKEN, evaluation: readyWith([SUNDAY, MONDAY, TUESDAY]) })))
+    await flushPromises()
+
+    expect(selectedDate(detail)).toBe('2026-10-05')
+    expect(dayStatus(detail)).toBe('')
+  })
+
+  it('falls back to the first day when a same-route replacement no longer offers the selection', async () => {
+    const { detail, settlements } = await openWithMondaySelected()
+
+    await detail.setProps({ initial: { route: route(), publicationToken: NEW_TOKEN } })
+    settlements[1]!(success(response({ publicationToken: NEW_TOKEN, evaluation: readyWith([SUNDAY, TUESDAY]) })))
+    await flushPromises()
+
+    expect(selectedDate(detail)).toBe('2026-10-04')
+    expect(dayStatus(detail)).toBe(
+      'O día seleccionado antes xa non ten xanelas candidatas. domingo, 4/10/2026: 1 xanela candidata.',
+    )
+  })
+
+  it('starts a new route on its first day without carrying the previous selection', async () => {
+    const { detail, settlements } = await openWithMondaySelected()
+
+    await detail.setProps({ routeId: OTHER_ID, initial: OTHER_STATIC })
+    settlements[1]!(success(response({ route: route({ id: OTHER_ID }), evaluation: readyWith([SUNDAY, MONDAY]) })))
+    await flushPromises()
+
+    expect(detail.get('h1').text()).toBe('Fervenza do Toxa')
+    expect(selectedDate(detail)).toBe('2026-10-04')
+    expect(dayStatus(detail)).toBe('')
+  })
+
+  it('ignores a late response for the previous route after a route change', async () => {
+    const { settlements } = deferredRequests()
+    const detail = mountDetail({ routeId: ROUTE_ID, initial: STATIC })
+
+    await detail.setProps({ routeId: OTHER_ID, initial: OTHER_STATIC })
+    settlements[0]!(success(response({ evaluation: readyWith([MONDAY]) })))
+    settlements[1]!(success(response({ route: route({ id: OTHER_ID }), evaluation: readyWith([SUNDAY, MONDAY]) })))
+    await flushPromises()
+
+    expect(selectedDate(detail)).toBe('2026-10-04')
+    expect(dayStatus(detail)).toBe('')
+  })
+})

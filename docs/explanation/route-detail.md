@@ -90,6 +90,10 @@ seleccionado se aínda ten xanelas; se non, selecciónase o primeiro dispoñible
 e indícase que o anterior desapareceu. A selección inicial do primeiro día non
 é unha substitución e non leva ese aviso. Mentres non hai xanelas, o día
 seleccionado gárdase para aplicar a mesma regra á seguinte valoración.
+A selección pertence á ruta aberta: unha nova publicación da mesma ruta,
+aínda co token cambiado, consérvaa, pero outra ruta ou unha nova montaxe
+empeza sempre polo primeiro día. Escoller un día non fai ningunha consulta nin
+cambia a publicación; tampouco se garda na URL nin no navegador.
 
 Cada apertura válida, tamén a dunha publicación estática, fai unha soa
 consulta en directo despois de montar a páxina. Mentres tanto os feitos

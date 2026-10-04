@@ -18,7 +18,9 @@
  * inert. A retry keeps focus on its control while loading and moves focus
  * afterwards only when that control still owns it. Initial loading never
  * moves focus. Changes of the shown publication, including its removal, are
- * emitted as `shown` so the page can describe the route it presents.
+ * emitted as `shown` so the page can describe the route it presents. The
+ * summary is keyed by route id, so its selected day survives a same-route
+ * replacement, even with a changed token, but never reaches another route.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 
@@ -285,6 +287,7 @@ onBeforeUnmount(() => {
       </dl>
       <p>{{ text.accessNote }}</p>
       <RouteEvaluationSummary
+        :key="routeId"
         ref="summary"
         :locale="locale"
         :intended-duration-minutes="shownRoute.intendedDurationMinutes"
