@@ -21,6 +21,16 @@ export type RouteEvaluation = {
   outcome: RouteEvaluationOutcome
 }
 
+/**
+ * What the evaluation summary presents: a consultation in progress (an
+ * explicit retry keeps its control mounted), a recognized evaluation of any
+ * outcome, or a valid publication whose evaluation was malformed.
+ */
+export type EvaluationView =
+  | { kind: 'loading', retrying: boolean }
+  | { kind: 'evaluated', evaluation: RouteEvaluation }
+  | { kind: 'invalid' }
+
 /** A recognized publication and, when it is presentable, its evaluation. */
 export type RecognizedRouteEvaluation = {
   publication: RoutePublication

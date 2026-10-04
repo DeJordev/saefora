@@ -98,6 +98,24 @@ de non dispoñible só se o visitante segue no botón; a carga inicial nunca
 move o foco. Cambiar de ruta ou desmontar cancela a petición, retira os feitos
 anteriores e fai inertes as respostas e movementos de foco atrasados.
 
+`RouteEvaluationSummary.vue` presenta, baixo o seu propio título e cunha liña
+de estado propia, unha valoración xa recoñecida pola páxina que o monta. Cando
+hai valoración, amosa por separado a duración editorial exacta e a duración
+valorada, o teito en horas (220 minutos son 3 h 40 min e 4 h). Con `ready`
+lista todas as xanelas candidatas, cada unha por separado e na orde do seu
+inicio, coa data e a hora en Europe/Madrid e a súa diferenza con UTC
+(`domingo, 25/10/2026, 02:00 (UTC+01:00)`), a data do final se remata noutro
+día, a categoría en texto e a condición limitante principal só se a resposta
+a trae. Se ningunha é favorable anúnciao e segue amosándoas todas; unha
+valoración incompleta indica que faltan datos necesarios, non mal tempo. Sen
+execución, sen horizonte, con horizonte insuficiente ou cunha duración de
+máis de 12 horas redondeadas explica a causa sen xanelas nin reintento, e
+nunca substitúe a ruta por unha xanela máis curta. Un fallo temporal da
+valoración ou unha valoración inválida ofrecen «Reintentar»: o compoñente só
+emite a petición, e mentres o reintento está pendente o botón segue montado
+e enfocable, anuncia a carga e non emite de novo. Quen o monta fai a consulta
+e decide o foco. As categorías enténdense sen cor.
+
 As ligazóns de detalle apuntan a `/rutas/{id}/` e `/es/rutas/{id}/`, cuxas
 páxinas montan `RouteDetailPage.vue`, que toma o identificador da URL e presenta `RouteDetail.vue`; véxase
 [detalle dunha ruta](../explanation/route-detail.md). A construción xeral do
