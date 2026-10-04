@@ -200,9 +200,12 @@ interna, xera unha versión real con `build:routes`, comproba que ningún
 ficheiro xerado contén datos da predición, cambia despois as publicacións e
 serve a versión co Caddy fixado, os dous fragmentos e un proxy de `/api/`. Os
 fixtures de publicacións e respostas da valoración están en
-`web/tests/e2e/route-detail-evaluation-fixtures.mjs`. En Chromium percorre once
+`web/tests/e2e/route-detail-evaluation-fixtures.mjs`. En Chromium percorre trece
 escenarios: o HTML estático galego só con feitos antes de JavaScript e despois
-o resumo en directo coas súas xanelas; a páxina estática castelá dunha
+o resumo en directo coas xanelas do primeiro día; en galego e en castelán, o
+selector «Día» alcanzado por teclado, que ofrece só os dous días con xanelas,
+filtra ao momento as do día escollido sen outra consulta, mantén o foco e
+anuncia o día e o número de xanelas; a páxina estática castelá dunha
 publicación substituída, que anuncia a vixente e actualiza o título; o
 «Reintentar» por teclado dunha valoración con fallo temporal, que move o foco
 ao título do resumo; a falta de execución promovida nunha páxina estática; a
@@ -214,7 +217,7 @@ catálogo castelán a unha ruta nova; e a URL dunha ruta retirada.
 Cada escenario pasa Axe e falla con calquera erro de consola ou resposta non
 satisfactoria que non estea prevista: as respostas 503 e 404 provocadas e a
 carga útil da propia carcasa no camiño marcador, que a garda responde con 404.
-Imprime os escenarios executados e falla se non se executaron os once. Non
+Imprime os escenarios executados e falla se non se executaron os trece. Non
 substitúe a revisión manual de teclado nin a aceptación WCAG completa:
 
 ```sh

@@ -45,16 +45,18 @@ const window = (start, end, extra = {}) => ({
   start, end, category: 'favorable', indicators, snowAbsences: [], snowReadings: [], warnings: [], ...extra,
 })
 
+const firstDay = [
+  window('2026-10-05T08:00:00Z', '2026-10-05T12:00:00Z'),
+  window('2026-10-05T09:00:00Z', '2026-10-05T13:00:00Z', {
+    category: 'mixed',
+    limitingCondition: { indicator: 'wind', category: 'mixed', pointOrder: 1, instant: '2026-10-05T12:00:00Z', value: 38 },
+  }),
+]
+
 const evaluations = {
-  ready: {
-    status: 'ready', ...evidence, candidates: [
-      window('2026-10-05T08:00:00Z', '2026-10-05T12:00:00Z'),
-      window('2026-10-05T09:00:00Z', '2026-10-05T13:00:00Z', {
-        category: 'mixed',
-        limitingCondition: { indicator: 'wind', category: 'mixed', pointOrder: 1, instant: '2026-10-05T12:00:00Z', value: 38 },
-      }),
-    ],
-  },
+  ready: { status: 'ready', ...evidence, candidates: firstDay },
+  // A second Europe/Madrid start day, supplied out of order.
+  twoDays: { status: 'ready', ...evidence, candidates: [window('2026-10-06T08:00:00Z', '2026-10-06T12:00:00Z'), ...firstDay] },
   temporary: { status: 'temporary_failure' },
   noRun: { status: 'no_forecast', reason: 'no_promoted_run' },
   noHorizon: { status: 'no_forecast', reason: 'no_horizon', ...evidence, candidates: [] },
@@ -73,7 +75,7 @@ export function fixtureStates() {
     serving: {
       listed: [staticRoute, recovering, vanishing, replacedRoute, retryRoute, noRunRoute, noHorizonRoute],
       answers: {
-        [staticRoute.id]: [ok(evaluations.ready)],
+        [staticRoute.id]: [ok(evaluations.twoDays)],
         [withdrawn.id]: [{ status: 404 }],
         [recovering.id]: [{ status: 503 }, ok(evaluations.ready)],
         [vanishing.id]: [{ status: 503 }, { status: 404 }],

@@ -26,7 +26,7 @@ const WAIT_MS = 10_000
 // The shared loading shell preloads its own payload at the placeholder path,
 // which the guard answers 404; it carries no route data.
 const shellPayload = (prefix) => `404 ${prefix}/rutas/00000000-0000-0000-0000-000000000000/_payload.json`
-const EXPECTED_SCENARIOS = 11
+const EXPECTED_SCENARIOS = 13
 
 const states = fixtureStates()
 let state = states.generation
@@ -156,6 +156,25 @@ function scenarios(base) {
   const path = (prefix, item) => `${prefix}/rutas/${item.id}/`
   const summary = (page) => page.locator('section')
   const summaryStatus = (page) => summary(page).getByRole('status')
+  // Keyboard day choice filters the live answer in place, without consulting again.
+  const daySelection = (prefix, days, announcement) => async (page) => {
+    const consultations = []
+    page.on('request', (request) => request.url().endsWith('/evaluation') && consultations.push(request.url()))
+    await page.goto(`${base}${path(prefix, staticRoute)}`)
+    const select = summary(page).getByLabel('Día')
+    await select.waitFor({ timeout: WAIT_MS })
+    const options = await select.locator('option').allInnerTexts()
+    if (options.join('|') !== days.join('|')) throw new Error(`day options ${options}`)
+    await assertFocused(page.locator('body'))
+    if (await summary(page).locator('li').count() !== 2) throw new Error('first day does not show its two candidates')
+    await focusByTab(page, select)
+    await select.selectOption('2026-10-06')
+    await assertFocused(select)
+    await expectText(summary(page).locator('[data-day-status]'), announcement)
+    const starts = await summary(page).locator('li time:first-child').evaluateAll((times) => times.map((time) => time.getAttribute('datetime')))
+    if (starts.join() !== '2026-10-06T08:00:00Z') throw new Error(`selected day starts ${starts}`)
+    if (consultations.length !== 1) throw new Error(`${consultations.length} evaluation consultations`)
+  }
   return [
     ['static gl HTML precedes the live summary', [], async (page) => {
       const html = await (await fetch(`${base}${path('', staticRoute)}`)).text()
@@ -167,6 +186,8 @@ function scenarios(base) {
       if (starts.join() !== '2026-10-05T08:00:00Z,2026-10-05T09:00:00Z') throw new Error(`candidate starts ${starts}`)
       await expectText(summary(page).locator('li'), 'luns, 5/10/2026, 10:00 (UTC+02:00)')
     }],
+    ['gl day selector filters candidates by keyboard', [], daySelection('', ['luns, 5/10/2026', 'martes, 6/10/2026'], 'martes, 6/10/2026: 1 xanela candidata.')],
+    ['es day selector filters candidates by keyboard', [], daySelection('/es', ['lunes, 5/10/2026', 'martes, 6/10/2026'], 'martes, 6/10/2026: 1 ventana candidata.')],
     ['static es page announces the replaced publication', [], async (page) => {
       await page.goto(`${base}${path('/es', replacedRoute)}`)
       await expectText(page.locator('h1'), replacement.name.es)
