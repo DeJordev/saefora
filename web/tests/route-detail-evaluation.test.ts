@@ -178,7 +178,7 @@ describe('RouteDetail evaluation opening', () => {
     expect(detail.get('h1').text()).toBe('Fervenza do Toxa')
     expect(routeStatus(detail)).toBe(LOADED)
     expect(summaryStatus(detail)).toBe(EVALUATION_LOADED)
-    expect(summary(detail).findAll('li')).toHaveLength(1)
+    expect(summary(detail).findAll('ol > li')).toHaveLength(1)
     expect(mockedGetRouteEvaluation).toHaveBeenCalledTimes(1)
   })
 
@@ -299,6 +299,7 @@ describe('RouteDetail evaluation retry', () => {
 
     expect(summaryStatus(detail)).toBe(EVALUATION_LOADED)
     expect(document.activeElement).toBe(summary(detail).get('h2').element)
+    expect((summary(detail).get('details').element as HTMLDetailsElement).open).toBe(false)
   })
 
   it('announces a publication replaced by the retry response', async () => {
@@ -493,5 +494,61 @@ describe('RouteDetail candidate day selection', () => {
 
     expect(selectedDate(detail)).toBe('2026-10-04')
     expect(dayStatus(detail)).toBe('')
+  })
+})
+
+describe('RouteDetail candidate conditions', () => {
+  const SUNDAY = candidate('2026-10-04T08:00:00Z', '2026-10-04T12:00:00Z')
+  const MONDAY = candidate('2026-10-05T08:00:00Z', '2026-10-05T12:00:00Z')
+
+  function disclosure(detail: VueWrapper) {
+    return summary(detail).get('details').element as HTMLDetailsElement
+  }
+
+  async function openConditions() {
+    const { settlements } = deferredRequests()
+    const detail = mountDetail({ routeId: ROUTE_ID, initial: STATIC })
+    settlements[0]!(success(response({ evaluation: { ...READY, candidates: [SUNDAY, MONDAY] } })))
+    await flushPromises()
+    const control = summary(detail).get('summary').element as HTMLElement
+    control.focus()
+    control.click()
+    await flushPromises()
+    return { detail, settlements, control }
+  }
+
+  it('expands and collapses evidence without consulting again or moving focus', async () => {
+    const { detail, control } = await openConditions()
+
+    expect(disclosure(detail).open).toBe(true)
+    control.click()
+    await flushPromises()
+
+    expect(disclosure(detail).open).toBe(false)
+    expect(document.activeElement).toBe(control)
+    expect(mockedGetRouteEvaluation).toHaveBeenCalledTimes(1)
+    expect(summaryStatus(detail)).toBe(EVALUATION_LOADED)
+  })
+
+  it('closes the evidence of a same-route replacement with the same windows', async () => {
+    const { detail, settlements } = await openConditions()
+
+    await detail.setProps({ initial: { route: route(), publicationToken: NEW_TOKEN } })
+    expect(summary(detail).find('details').exists()).toBe(false)
+    settlements[1]!(success(response({ publicationToken: NEW_TOKEN, evaluation: { ...READY, candidates: [SUNDAY, MONDAY] } })))
+    await flushPromises()
+
+    expect(disclosure(detail).open).toBe(false)
+  })
+
+  it('starts a new route with closed evidence', async () => {
+    const { detail, settlements } = await openConditions()
+
+    await detail.setProps({ routeId: OTHER_ID, initial: { route: route({ id: OTHER_ID }), publicationToken: TOKEN } })
+    settlements[1]!(success(response({ route: route({ id: OTHER_ID }), evaluation: { ...READY, candidates: [SUNDAY, MONDAY] } })))
+    await flushPromises()
+
+    expect(disclosure(detail).open).toBe(false)
+    expect(mockedGetRouteEvaluation).toHaveBeenCalledTimes(2)
   })
 })

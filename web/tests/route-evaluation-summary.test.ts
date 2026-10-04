@@ -1,5 +1,5 @@
 import { mount, type VueWrapper } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import RouteEvaluationSummary from '../app/routeexperience/RouteEvaluationSummary.vue'
 import type { EvaluationView } from '../app/routeexperience/route-evaluation'
@@ -73,8 +73,17 @@ async function chooseDay(summary: VueWrapper, date: string) {
   await select.setValue(date)
 }
 
+// The visible line of each candidate row, without its condition evidence.
 function items(summary: VueWrapper) {
-  return summary.findAll('li').map((item) => item.text())
+  return summary.findAll('ol > li > p').map((item) => item.text())
+}
+
+function disclosures(summary: VueWrapper) {
+  return summary.findAll('ol > li > details').map((details) => details.element as HTMLDetailsElement)
+}
+
+function openDisclosure(summary: VueWrapper, index: number) {
+  summary.findAll('ol > li > details > summary')[index]!.element.click()
 }
 
 afterEach(() => {
@@ -106,7 +115,7 @@ describe('RouteEvaluationSummary', () => {
       'domingo, 4/10/2026, 10:00 (UTC+02:00) – 14:00 (UTC+02:00) Favorable',
       'domingo, 4/10/2026, 12:00 (UTC+02:00) – 16:00 (UTC+02:00) Mixta. Condición limitante principal: vento',
     ])
-    const times = summary.findAll('li')[0]!.findAll('time')
+    const times = summary.findAll('ol > li > p')[0]!.findAll('time')
     expect(times.map((time) => time.attributes('datetime'))).toEqual(['2026-10-04T08:00:00Z', '2026-10-04T12:00:00Z'])
   })
 
@@ -373,6 +382,81 @@ describe('RouteEvaluationSummary', () => {
       expect((daySelect(summary).element as HTMLSelectElement).value).toBe('2026-10-05')
       expect(dayStatus(summary)).toBe('')
       expect(document.activeElement).toBe(document.body)
+    })
+  })
+  describe('candidate conditions', () => {
+    const SUNDAY_MIXED = candidate('2026-10-04T08:00:00Z', '2026-10-04T12:00:00Z', {
+      category: 'mixed', limitingCondition: limit('wind', 'mixed'),
+    })
+    const SUNDAY_LATER = candidate('2026-10-04T09:00:00Z', '2026-10-04T13:00:00Z')
+    const MONDAY = candidate('2026-10-05T08:00:00Z', '2026-10-05T12:00:00Z')
+
+    it.each([
+      ['gl', 'Ver condicións da xanela domingo, 4/10/2026, 10:00 (UTC+02:00) – 14:00 (UTC+02:00)'],
+      ['es', 'Ver condiciones de la ventana domingo, 4/10/2026, 10:00 (UTC+02:00) – 14:00 (UTC+02:00)'],
+    ] as const)('gives each %s row a closed disclosure named after its window, keeping the category outside', (locale, name) => {
+      const summary = mountSummary(evaluated(ready([SUNDAY_MIXED, SUNDAY_LATER])), locale)
+
+      expect(disclosures(summary).map((details) => details.open)).toEqual([false, false])
+      expect(summary.findAll('ol > li > details > summary')[0]!.attributes('aria-label')).toBe(name)
+      expect(items(summary)[0]).toContain('Mixta. Condición limitante principal:')
+    })
+
+    it('keeps several disclosures open at once without a request or retry', () => {
+      const fetchSpy = vi.fn()
+      vi.stubGlobal('fetch', fetchSpy)
+      const summary = mountSummary(evaluated(ready([SUNDAY_MIXED, SUNDAY_LATER])))
+
+      openDisclosure(summary, 0)
+      openDisclosure(summary, 1)
+
+      expect(disclosures(summary).map((details) => details.open)).toEqual([true, true])
+      expect(fetchSpy).not.toHaveBeenCalled()
+      expect(summary.emitted('retry')).toBeUndefined()
+      vi.unstubAllGlobals()
+    })
+
+    it('closes every disclosure when the day changes, also when returning to the earlier day', async () => {
+      const summary = mountSummary(evaluated(ready([SUNDAY_MIXED, MONDAY])))
+      openDisclosure(summary, 0)
+
+      await chooseDay(summary, '2026-10-05')
+      expect(disclosures(summary).map((details) => details.open)).toEqual([false])
+      openDisclosure(summary, 0)
+      await chooseDay(summary, '2026-10-04')
+
+      expect(disclosures(summary).map((details) => details.open)).toEqual([false])
+      expect(document.activeElement).toBe(daySelect(summary).element)
+    })
+
+    it('closes every disclosure for a replacement evaluation with the same starts and day', async () => {
+      const summary = mountSummary(evaluated(ready([SUNDAY_MIXED, SUNDAY_LATER])))
+      openDisclosure(summary, 1)
+
+      await summary.setProps({ view: evaluated(ready([SUNDAY_MIXED, SUNDAY_LATER])) })
+
+      expect(disclosures(summary).map((details) => details.open)).toEqual([false, false])
+    })
+
+    it('keeps open disclosures when the unchanged evaluation renders again', async () => {
+      const view = evaluated(ready([SUNDAY_MIXED, SUNDAY_LATER]))
+      const summary = mountSummary(view)
+      openDisclosure(summary, 1)
+
+      await summary.setProps({ view, locale: 'es' })
+
+      expect(disclosures(summary).map((details) => details.open)).toEqual([false, true])
+    })
+
+    it('shows no stale evidence while loading and starts the next evaluation closed', async () => {
+      const summary = mountSummary(evaluated(ready([SUNDAY_MIXED])))
+      openDisclosure(summary, 0)
+
+      await summary.setProps({ view: { kind: 'loading', retrying: false } })
+      expect(summary.find('details').exists()).toBe(false)
+      await summary.setProps({ view: evaluated(ready([SUNDAY_MIXED])) })
+
+      expect(disclosures(summary).map((details) => details.open)).toEqual([false])
     })
   })
 })

@@ -4,8 +4,8 @@
  * outcome as supplied: every candidate separately in start order, in
  * Europe/Madrid time with its UTC offset, with a textual category and the
  * principal limiting condition only when the server supplies one. It never
- * evaluates, shortens a window or chooses a limit. Expanded evidence and run
- * details belong to other views.
+ * evaluates, shortens a window or chooses a limit. Each row expands into its
+ * condition evidence (CandidateConditions.vue); run details belong elsewhere.
  *
  * Candidates are shown one Europe/Madrid start day at a time through a native
  * selector, initially the first available day. The selected day is
@@ -13,6 +13,11 @@
  * candidates and otherwise falls back to the first day with an announced
  * explanation. Choosing a day filters the current evaluation without a
  * consultation and announces the day and its window count.
+ *
+ * Disclosures open independently and start closed for every shown day and
+ * every new evaluation object, even one with the same starts; rendering the
+ * same evaluation again keeps them. Starting over remounts them, so it never
+ * moves focus.
  *
  * Its own status line announces evaluation loading and outcomes separately
  * from the route facts. The owner performs consultations: `retry` is emitted
@@ -24,6 +29,7 @@ import { computed, ref, watch } from 'vue'
 
 import type { CandidateWindow } from '../../generated/types.gen'
 import { messages, type Locale } from '../i18n/messages'
+import CandidateConditions from './CandidateConditions.vue'
 import { candidateDays, reconcileDay, type CandidateDay } from './candidate-day'
 import { candidateTime, localDateLabel, type LocalInstant } from './candidate-time'
 import type { EvaluationView } from './route-evaluation'
@@ -50,6 +56,11 @@ const selectedDate = ref<string>()
 const dayMessage = ref('')
 const selectedDay = computed(() => days.value.find((day) => day.date === selectedDate.value))
 const rows = computed(() => selectedDay.value?.candidates.map(candidateRow) ?? [])
+// Counts evaluation objects so that a replacement remounts closed disclosures.
+const evaluationGeneration = ref(0)
+watch(evaluation, () => {
+  evaluationGeneration.value += 1
+})
 const retrying = computed(() => props.view.kind === 'loading' && props.view.retrying)
 const retryable = computed(() => (
   retrying.value || props.view.kind === 'invalid' || outcome.value?.status === 'temporary_failure'
@@ -90,13 +101,17 @@ function limitText(window: CandidateWindow): string {
 
 function candidateRow(window: CandidateWindow, index: number) {
   const { start, end, endsOnLaterDate } = candidateTime(window)
+  const startLabel = datedClock(start)
+  const endLabel = endsOnLaterDate ? datedClock(end) : clock(end)
   return {
     // Starts are distinct in a valid evaluation; the index keeps any duplicate separate.
-    key: `${index}-${window.start}`,
+    key: `${evaluationGeneration.value}-${index}-${window.start}`,
+    window,
     category: window.category,
     limit: limitText(window),
-    start: { instant: start.instant, label: datedClock(start) },
-    end: { instant: end.instant, label: endsOnLaterDate ? datedClock(end) : clock(end) },
+    start: { instant: start.instant, label: startLabel },
+    end: { instant: end.instant, label: endLabel },
+    label: `${startLabel} – ${endLabel}`,
   }
 }
 
@@ -198,9 +213,16 @@ defineExpose({
         :key="row.key"
         :data-category="row.category"
       >
-        <time :datetime="row.start.instant">{{ row.start.label }}</time>
-        –
-        <time :datetime="row.end.instant">{{ row.end.label }}</time>{{ ' ' }}<strong>{{ text.categories[row.category] }}</strong>{{ row.limit }}
+        <p>
+          <time :datetime="row.start.instant">{{ row.start.label }}</time>
+          –
+          <time :datetime="row.end.instant">{{ row.end.label }}</time>{{ ' ' }}<strong>{{ text.categories[row.category] }}</strong>{{ row.limit }}
+        </p>
+        <CandidateConditions
+          :locale="locale"
+          :candidate="row.window"
+          :window-label="row.label"
+        />
       </li>
     </ol>
   </section>

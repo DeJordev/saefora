@@ -112,6 +112,17 @@ aínda co token cambiado, consérvaa, pero outra ruta ou unha nova montaxe
 empeza sempre polo primeiro día. Escoller un día non fai ningunha consulta nin
 cambia a publicación; tampouco se garda na URL nin no navegador.
 
+Cada xanela da lista leva fóra do despregable as horas, a categoría e a
+condición limitante principal subministrada, e dentro a súa evidencia de
+condicións (`CandidateConditions.vue`). Os despregables ábrense de forma
+independente, polo que poden quedar varios abertos á vez, e o seu estado
+aberto é só presentación. Todos volven pecharse ao cambiar de día, tamén ao
+volver a un día anterior, e con cada nova valoración, aínda que traia os mesmos
+inicios e o mesmo día; volver debuxar a mesma valoración non os pecha. Unha
+ruta nova ou unha nova montaxe empeza con todos pechados, e mentres carga ou
+falla a valoración non queda evidencia anterior visible. Pechalos é volver
+montalos: non se move o foco nin se compite co foco do reintento.
+
 Cada apertura válida, tamén a dunha publicación estática, fai unha soa
 consulta en directo despois de montar a páxina. Mentres tanto os feitos
 estáticos seguen visibles e o resumo anuncia a súa propia carga, sen mover o

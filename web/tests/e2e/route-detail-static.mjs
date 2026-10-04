@@ -166,12 +166,12 @@ function scenarios(base) {
     const options = await select.locator('option').allInnerTexts()
     if (options.join('|') !== days.join('|')) throw new Error(`day options ${options}`)
     await assertFocused(page.locator('body'))
-    if (await summary(page).locator('li').count() !== 2) throw new Error('first day does not show its two candidates')
+    if (await summary(page).locator('ol > li').count() !== 2) throw new Error('first day does not show its two candidates')
     await focusByTab(page, select)
     await select.selectOption('2026-10-06')
     await assertFocused(select)
     await expectText(summary(page).locator('[data-day-status]'), announcement)
-    const starts = await summary(page).locator('li time:first-child').evaluateAll((times) => times.map((time) => time.getAttribute('datetime')))
+    const starts = await summary(page).locator('ol > li > p > time:first-child').evaluateAll((times) => times.map((time) => time.getAttribute('datetime')))
     if (starts.join() !== '2026-10-06T08:00:00Z') throw new Error(`selected day starts ${starts}`)
     if (consultations.length !== 1) throw new Error(`${consultations.length} evaluation consultations`)
   }
@@ -181,10 +181,10 @@ function scenarios(base) {
       if (!html.includes(staticRoute.name.gl) || html.includes('Favorable')) throw new Error('static HTML is not facts-only')
       await page.goto(`${base}${path('', staticRoute)}`)
       await expectText(summaryStatus(page), 'Valoración meteorolóxica cargada.')
-      await expectText(summary(page).locator('li'), 'Mixta. Condición limitante principal: vento')
-      const starts = await summary(page).locator('li time:first-child').evaluateAll((times) => times.map((time) => time.getAttribute('datetime')))
+      await expectText(summary(page).locator('ol > li > p'), 'Mixta. Condición limitante principal: vento')
+      const starts = await summary(page).locator('ol > li > p > time:first-child').evaluateAll((times) => times.map((time) => time.getAttribute('datetime')))
       if (starts.join() !== '2026-10-05T08:00:00Z,2026-10-05T09:00:00Z') throw new Error(`candidate starts ${starts}`)
-      await expectText(summary(page).locator('li'), 'luns, 5/10/2026, 10:00 (UTC+02:00)')
+      await expectText(summary(page).locator('ol > li > p'), 'luns, 5/10/2026, 10:00 (UTC+02:00)')
     }],
     ['gl day selector filters candidates by keyboard', [], daySelection('', ['luns, 5/10/2026', 'martes, 6/10/2026'], 'martes, 6/10/2026: 1 xanela candidata.')],
     ['es day selector filters candidates by keyboard', [], daySelection('/es', ['lunes, 5/10/2026', 'martes, 6/10/2026'], 'martes, 6/10/2026: 1 ventana candidata.')],
