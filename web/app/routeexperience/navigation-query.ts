@@ -57,8 +57,6 @@ const DECIMAL = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/
 const DIGITS = /^\d+$/
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/
 
-type Parsed<T> = { present: false } | { present: true, value: T | undefined }
-
 /** The catalogue path for a locale: Galician unprefixed, Spanish under /es/. */
 export function cataloguePath(locale: Locale): string {
   return catalogueBase[locale]
@@ -71,23 +69,21 @@ export function detailPath(locale: Locale, id: string): string {
 
 /** Recognizes each documented catalogue filter independently. */
 export function recognizeCatalogueQuery(query: QueryInput): CatalogueRecognition {
+  const bbox = parsed(query.bbox, parseBbox)
+  const duration = parsed(query.maxDurationMinutes, parseDuration)
   const filters: CatalogueFilters = {}
   const rejected: CatalogueParameter[] = []
-  const bbox = parsed(query.bbox, parseBbox)
-  if (bbox.present) {
-    if (bbox.value === undefined) {
-      rejected.push('bbox')
-    } else {
-      filters.bbox = bbox.value
-    }
+  if (bbox.value !== undefined) {
+    filters.bbox = bbox.value
   }
-  const duration = parsed(query.maxDurationMinutes, parseDuration)
-  if (duration.present) {
-    if (duration.value === undefined) {
-      rejected.push('maxDurationMinutes')
-    } else {
-      filters.maxDurationMinutes = duration.value
-    }
+  if (bbox.rejected) {
+    rejected.push('bbox')
+  }
+  if (duration.value !== undefined) {
+    filters.maxDurationMinutes = duration.value
+  }
+  if (duration.rejected) {
+    rejected.push('maxDurationMinutes')
   }
   return { filters, rejected }
 }
@@ -106,11 +102,8 @@ export function catalogueLocationQuery(current: QueryInput, filters: CatalogueFi
 
 /** Recognizes the linked day of a route detail. */
 export function recognizeDetailDate(query: QueryInput): DateRecognition {
-  const date = parsed(query[DATE_PARAMETER], parseDate)
-  if (!date.present) {
-    return { date: undefined, rejected: false }
-  }
-  return { date: date.value, rejected: date.value === undefined }
+  const { value, rejected } = parsed(query[DATE_PARAMETER], parseDate)
+  return { date: value, rejected }
 }
 
 /** The query that shares the selected day, keeping unrelated parameters. */
@@ -122,11 +115,10 @@ export function detailLocationQuery(current: QueryInput, date: string | undefine
   return query
 }
 
-function parsed<T>(raw: QueryInput[string], parse: (value: string) => T | undefined): Parsed<T> {
-  if (raw === undefined) {
-    return { present: false }
-  }
-  return { present: true, value: typeof raw === 'string' ? parse(raw) : undefined }
+// A present parameter without a single parseable value is rejected; an absent one is not.
+function parsed<T>(raw: QueryInput[string], parse: (value: string) => T | undefined): { value: T | undefined, rejected: boolean } {
+  const value = typeof raw === 'string' ? parse(raw) : undefined
+  return { value, rejected: raw !== undefined && value === undefined }
 }
 
 // Mirrors the API's area rule: finite, within coordinate ranges, positive extent.
