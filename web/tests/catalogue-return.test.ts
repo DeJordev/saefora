@@ -87,24 +87,17 @@ describe('createCatalogueReturn', () => {
     store.invalidate()
 
     expect(store.restore(CATALOGUE)).toBeUndefined()
-    expect(store.ownsDetail({ position: 4, path: DETAIL_PATH })).toBe(false)
+    expect(store.returnPath({ position: 4, path: DETAIL_PATH })).toBeUndefined()
   })
 
-  it('owns only the detail visit opened right after the origin entry', () => {
-    const store = createCatalogueReturn()
-    store.depart(departure())
-
-    expect(store.ownsDetail({ position: 4, path: DETAIL_PATH })).toBe(true)
-    expect(store.ownsDetail({ position: 5, path: DETAIL_PATH })).toBe(false)
-    expect(store.ownsDetail({ position: 4, path: '/rutas/route-c/' })).toBe(false)
-  })
-
-  it('names the catalogue entry a owned detail visit returns to', () => {
+  it('returns only the detail visit opened right after the origin entry to it', () => {
     const store = createCatalogueReturn()
     store.depart(departure())
 
     expect(store.returnPath({ position: 4, path: DETAIL_PATH })).toBe(CATALOGUE.fullPath)
+    expect(store.returnPath({ position: 5, path: DETAIL_PATH })).toBeUndefined()
     expect(store.returnPath({ position: 7, path: DETAIL_PATH })).toBeUndefined()
+    expect(store.returnPath({ position: 4, path: '/rutas/route-c/' })).toBeUndefined()
   })
 
   it('normalizes an interrupted continuation to an idle, retryable one with the same cursor', () => {

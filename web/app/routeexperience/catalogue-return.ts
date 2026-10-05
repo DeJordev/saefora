@@ -54,10 +54,6 @@ type Origin = { catalogue: CatalogueEntry, detailPath: string, snapshot: Catalog
 export function createCatalogueReturn() {
   let origin: Origin | undefined
 
-  function ownsDetail(entry: DetailEntry): boolean {
-    return origin !== undefined && entry.position === origin.catalogue.position + 1 && entry.path === origin.detailPath
-  }
-
   return {
     /** Records the exploration being left, replacing any earlier origin; a list without routes records none. */
     depart(departure: CatalogueDeparture): void {
@@ -85,12 +81,10 @@ export function createCatalogueReturn() {
       return matches ? origin?.snapshot : undefined
     },
 
-    /** Whether the detail entry is the visit opened from the recorded origin. */
-    ownsDetail,
-
-    /** The origin's full path when the detail entry is its visit. */
+    /** The origin's full path when the detail entry is the visit opened right after it. */
     returnPath(entry: DetailEntry): string | undefined {
-      return ownsDetail(entry) ? origin?.catalogue.fullPath : undefined
+      const owned = origin?.catalogue.position === entry.position - 1 && origin.detailPath === entry.path
+      return owned ? origin?.catalogue.fullPath : undefined
     },
 
     /** Forgets the origin, as when the catalogue applies new filters. */
