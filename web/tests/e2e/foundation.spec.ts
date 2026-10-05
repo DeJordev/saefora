@@ -4,7 +4,7 @@ import { expect, type Locator, type Page, type TestInfo, test } from '@playwrigh
 import { evaluateAxeViolations } from '../support/accessibility'
 import { type BrowserConsoleError, unexpectedConsoleErrors } from '../support/console'
 import { type BrowserHTTPResponse, unexpectedHTTPResponses } from '../support/network'
-import { resolveScenario } from '../support/scenario'
+import { scenarioTag } from '../support/scenario'
 
 const entries = [
   {
@@ -60,7 +60,6 @@ const entries = [
 ]
 
 const listPath = '/api/v1/routes'
-const scenario = resolveScenario(process.env.E2E_SCENARIO)
 
 // Deterministic first page so ready-state cards do not depend on seeded routes.
 const firstPage = {
@@ -167,8 +166,7 @@ function continuation(page: Page, entry: { loadMore: string; retry: string }): L
 }
 
 for (const entry of entries) {
-  test(`ready: ${entry.path} opens its accessible localized catalogue`, async ({ page }, testInfo) => {
-    test.skip(scenario !== 'ready', 'This assertion belongs to the ready scenario; the runner asserts it in that pass.')
+  test(`ready: ${entry.path} opens its accessible localized catalogue`, { tag: scenarioTag('ready') }, async ({ page }, testInfo) => {
     const log = observe(page)
     await interceptList(page, [{ status: 200, body: firstPage }])
 
@@ -214,8 +212,7 @@ for (const entry of entries) {
     expect(unexpectedHTTPResponses(log.unsuccessfulResponses)).toEqual([])
   })
 
-  test(`ready: ${entry.catalogue} recovers from a failed first page by keyboard retry`, async ({ page }, testInfo) => {
-    test.skip(scenario !== 'ready', 'This assertion belongs to the ready scenario; the runner asserts it in that pass.')
+  test(`ready: ${entry.catalogue} recovers from a failed first page by keyboard retry`, { tag: scenarioTag('ready') }, async ({ page }, testInfo) => {
     const log = observe(page)
     await interceptList(page, [
       { status: 500, body: { status: 'error' } },
@@ -243,8 +240,7 @@ for (const entry of entries) {
     expect(log.failedRequests).toEqual([])
   })
 
-  test(`ready: ${entry.catalogue} applies keyboard duration choices on the server`, async ({ page }, testInfo) => {
-    test.skip(scenario !== 'ready', 'This assertion belongs to the ready scenario; the runner asserts it in that pass.')
+  test(`ready: ${entry.catalogue} applies keyboard duration choices on the server`, { tag: scenarioTag('ready') }, async ({ page }, testInfo) => {
     const log = observe(page)
     await interceptList(page, [
       { status: 200, body: firstPage },
@@ -280,8 +276,7 @@ for (const entry of entries) {
     expect(unexpectedHTTPResponses(log.unsuccessfulResponses)).toEqual([])
   })
 
-  test(`ready: ${entry.catalogue} appends pages by keyboard and retries a failed page`, async ({ page }, testInfo) => {
-    test.skip(scenario !== 'ready', 'This assertion belongs to the ready scenario; the runner asserts it in that pass.')
+  test(`ready: ${entry.catalogue} appends pages by keyboard and retries a failed page`, { tag: scenarioTag('ready') }, async ({ page }, testInfo) => {
     const log = observe(page)
     let releaseFailure!: () => void
     const failureHold = new Promise<void>((resolve) => {
@@ -343,8 +338,7 @@ for (const entry of entries) {
   test.describe('without JavaScript', () => {
     test.use({ javaScriptEnabled: false })
 
-    test(`ready: ${entry.path} offers an ordinary link to the catalogue shell`, async ({ page }) => {
-      test.skip(scenario !== 'ready', 'This assertion belongs to the ready scenario; the runner asserts it in that pass.')
+    test(`ready: ${entry.path} offers an ordinary link to the catalogue shell`, { tag: scenarioTag('ready') }, async ({ page }) => {
       const log = observe(page)
 
       await page.goto(entry.path)
@@ -366,8 +360,7 @@ for (const entry of entries) {
     })
   })
 
-  test(`unavailable: ${entry.path} shows safe catalogue feedback without diagnostics`, async ({ page }, testInfo) => {
-    test.skip(scenario !== 'unavailable', 'This assertion belongs to the unavailable scenario; the runner asserts it in that pass.')
+  test(`unavailable: ${entry.path} shows safe catalogue feedback without diagnostics`, { tag: scenarioTag('unavailable') }, async ({ page }, testInfo) => {
     const log = observe(page)
 
     await page.goto(entry.path)
