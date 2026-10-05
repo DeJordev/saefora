@@ -99,14 +99,18 @@ function fakeLocation(initial: QueryInput, position?: number) {
 
 let wrapper: VueWrapper | undefined
 const scrolled: Element[] = []
+// The text each scrolled element had when it was scrolled into view.
+const scrolledText: string[] = []
 
 beforeEach(() => {
   mockedListRoutes.mockReset()
   catalogueReturn.invalidate()
   sessions.length = 0
   scrolled.length = 0
+  scrolledText.length = 0
   Element.prototype.scrollIntoView = function (this: Element) {
     scrolled.push(this)
+    scrolledText.push(this.textContent ?? '')
   }
 })
 
@@ -265,6 +269,8 @@ describe('catalogue with its map', () => {
     expect(card.text()).toContain(messages.es.catalogueMap.selected)
     expect(cards(catalogue)[0]!.attributes('data-selected')).toBeUndefined()
     expect(scrolled).toEqual([card.element])
+    // The card is scrolled with its selected indication, so it fits as shown.
+    expect(scrolledText[0]).toContain(messages.es.catalogueMap.selected)
     expect(document.activeElement).toBe(focused)
     expect(session.selections.at(-1)).toBe('b')
     expect(mockedListRoutes).toHaveBeenCalledTimes(1)

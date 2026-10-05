@@ -134,10 +134,15 @@ function cardId(routeId: string): string {
 }
 
 // Only the visitor's activation selects, so only it scrolls; immediate
-// scrolling also respects reduced motion.
-function selectRoute(routeId: string): void {
+// scrolling also respects reduced motion. The card scrolls once it shows its
+// selected indication, so it fits as rendered, and not if a later change
+// replaced the selection meanwhile.
+async function selectRoute(routeId: string): Promise<void> {
   selectedRouteId.value = routeId
-  document.getElementById(cardId(routeId))?.scrollIntoView({ block: 'nearest' })
+  await nextTick()
+  if (selectedRouteId.value === routeId) {
+    document.getElementById(cardId(routeId))?.scrollIntoView({ block: 'nearest' })
+  }
 }
 
 function openRoute(event: MouseEvent, route: RouteSummary): void {
