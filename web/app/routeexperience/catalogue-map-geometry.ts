@@ -11,15 +11,15 @@ import type { Bbox } from './navigation-query'
  * Undefined for a nonfinite, out-of-range or inverted box.
  */
 export function approximatePosition(bbox: readonly number[]): [number, number] | undefined {
-  const [west, south, east, north] = bbox
   if (bbox.length !== 4 || !bbox.every(Number.isFinite)) {
     return undefined
   }
-  const inRange = west! >= -180 && east! <= 180 && south! >= -90 && north! <= 90
-  if (!inRange || west! > east! || south! > north!) {
+  const [west, south, east, north] = bbox as [number, number, number, number]
+  const inRange = west >= -180 && east <= 180 && south >= -90 && north <= 90
+  if (!inRange || west > east || south > north) {
     return undefined
   }
-  return [(west! + east!) / 2, (south! + north!) / 2]
+  return [(west + east) / 2, (south + north) / 2]
 }
 
 /**

@@ -292,7 +292,6 @@ function markerButton(marker: CatalogueMarker, select: () => void): HTMLButtonEl
   label.className = 'catalogue-map-marker-label'
   label.append(name, approximation)
   button.append(label)
-  button.setAttribute('aria-pressed', 'false')
   button.addEventListener('click', select)
   return button
 }
