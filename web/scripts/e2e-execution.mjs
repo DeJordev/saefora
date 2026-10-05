@@ -72,6 +72,10 @@ export const requiredInventory = {
     'chromium › foundation.spec.ts › unavailable: / shows safe catalogue feedback without diagnostics',
     'chromium › foundation.spec.ts › unavailable: /es/ shows safe catalogue feedback without diagnostics',
   ],
+  smoke: [
+    'chromium › route-catalogue-smoke.spec.ts › smoke: /rutas/ lists the owned routes of a linked area and filters four hours by keyboard',
+    'chromium › route-catalogue-smoke.spec.ts › smoke: /es/rutas/ lists the owned routes of a linked area and filters four hours by keyboard',
+  ],
 }
 
 /** Reads one scenario's Playwright JSON report, naming the scenario on failure. */

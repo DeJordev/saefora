@@ -214,7 +214,7 @@ test('reads a written report and names the scenario when it is missing or malfor
 })
 
 test('the required inventory is explicit, duplicate-free and covers both locales', () => {
-  assert.deepEqual(Object.keys(requiredInventory), ['ready', 'unavailable'])
+  assert.deepEqual(Object.keys(requiredInventory), ['ready', 'unavailable', 'smoke'])
   for (const identities of Object.values(requiredInventory)) {
     assert.equal(new Set(identities).size, identities.length)
     assert.ok(identities.some((identity) => /: \/(rutas\/)? /.test(identity)))

@@ -215,6 +215,18 @@ mapa, e que un mapa fallido mantén a duración, a zona, as ligazóns e a
 paxinación usables ata que se reintenta. Axe analiza o mapa activo e o
 fallido. Só se toleran as peticións de cartografía que o propio mapa cancela.
 
+`web/tests/e2e/route-catalogue-smoke.spec.ts` é a proba real do catálogo no
+escenario `smoke`: sen interceptar a lista nin activar o mapa, abre nos dous
+idiomas o catálogo ligado á zona das rutas que publicou
+`TestRouteExperienceCatalogueBrowserSmoke`, comproba que mostra exactamente
+esas dúas rutas coa súa duración e o nome galego como reserva no castelán,
+aplica catro horas co teclado, que deixa só a de 220 minutos, e volve a
+calquera duración; todas as respostas da API deben ser 200 e non pode haber
+erros de páxina, consola ou rede. Le o manifesto desa proba de Go desde
+`E2E_SMOKE_MANIFEST`, unha variable só para probas que a configuración acepta
+unicamente no escenario `smoke`, cunha ruta absoluta e contra unha orixe
+loopback; o manifesto valídase e nunca chega ao sitio xerado.
+
 Volver a «calquera duración» faise con `selectOption`: Chromium une nunha
 única busca as teclas escritas en menos dun segundo e en macOS as frechas e
 Inicio abren o selector, polo que ningunha tecla volve de forma determinista
