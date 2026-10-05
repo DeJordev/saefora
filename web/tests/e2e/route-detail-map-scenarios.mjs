@@ -1,0 +1,264 @@
+// Generated route detail scenarios for the optional route map, run by the
+// static proof's lifecycle (route-detail-static.mjs). They drive the real
+// MapLibre bundle in Chromium against the generated pages' default IGN style
+// URL, whose hosts are intercepted with a small deterministic style and empty
+// tiles, so no scenario depends on the official service. Any other external
+// request fails the scenario. The official smoke is separate and opt-in.
+import { staticRoute, tokens } from './route-detail-evaluation-fixtures.mjs'
+import { assertFocused, expectText, focusByTab, summary, WAIT_MS } from './route-detail-page.mjs'
+
+const STYLE_PATH = '/files/styles/mapaBase_scn_color1_CNIG.json'
+const CARTOGRAPHY_HOSTS = ['vt-mapabase.idee.es', 'xyz-mdt.idee.es']
+const BACKGROUND = '#e8efe0'
+
+// A minimal style-spec 8 document: a background, an IGN-hosted vector source
+// and one fill layer, so tiles are really requested and parsed.
+const fixtureStyle = {
+  version: 8,
+  name: 'fixture',
+  sources: {
+    base: { type: 'vector', tiles: ['https://vt-mapabase.idee.es/1.0.0/mapabase/{z}/{x}/{y}.pbf'], maxzoom: 14 },
+  },
+  layers: [
+    { id: 'background', type: 'background', paint: { 'background-color': BACKGROUND } },
+    { id: 'water', type: 'fill', source: 'base', 'source-layer': 'water', paint: { 'fill-color': '#9ec9e8' } },
+  ],
+}
+
+const mapBlock = (page) => page.locator('section[data-route-map]')
+const mapControl = (page) => mapBlock(page).locator('button[data-map-control]')
+const mapStatus = (page) => mapBlock(page).getByRole('status')
+
+// Serves the intercepted cartography and records every request that leaves
+// the site. `cartography.failStyle` makes the style answer 500.
+async function interceptCartography(page, base) {
+  const cartography = { failStyle: false, requests: [], foreign: [] }
+  const site = new URL(base).host
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (url.protocol === 'data:' || url.protocol === 'blob:' || url.host === site) return
+    ;(CARTOGRAPHY_HOSTS.includes(url.host) ? cartography.requests : cartography.foreign).push(request.url())
+  })
+  await page.route((url) => CARTOGRAPHY_HOSTS.includes(url.host), (route) => {
+    const url = new URL(route.request().url())
+    if (url.pathname === STYLE_PATH) {
+      return cartography.failStyle
+        ? route.fulfill({ status: 500, body: '' })
+        : route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fixtureStyle) })
+    }
+    return route.fulfill({ status: 200, contentType: 'application/x-protobuf', body: '' })
+  })
+  return cartography
+}
+
+// Counts geolocation calls; the map must never make one.
+async function guardGeolocation(page) {
+  await page.addInitScript(() => {
+    window.__geolocationCalls = 0
+    for (const method of ['getCurrentPosition', 'watchPosition']) {
+      navigator.geolocation[method] = () => {
+        window.__geolocationCalls += 1
+      }
+    }
+  })
+}
+
+// Decodes a screenshot of the map in the page and bounds the pixels drawn in
+// the route colour (#b0004f), which no fixture layer uses.
+async function routePixels(page) {
+  const png = await mapBlock(page).locator('canvas').screenshot()
+  return page.evaluate(async (data) => {
+    const image = new Image()
+    image.src = `data:image/png;base64,${data}`
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = image.width
+    canvas.height = image.height
+    const context = canvas.getContext('2d')
+    context.drawImage(image, 0, 0)
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data
+    const found = { count: 0, minX: Infinity, minY: Infinity, maxX: -1, maxY: -1, width: canvas.width, height: canvas.height }
+    for (let index = 0; index < pixels.length; index += 4) {
+      const [red, green, blue] = [pixels[index], pixels[index + 1], pixels[index + 2]]
+      if (red > 140 && green < 60 && blue > 40 && blue < 130) {
+        const x = (index / 4) % canvas.width
+        const y = Math.floor(index / 4 / canvas.width)
+        found.count += 1
+        found.minX = Math.min(found.minX, x)
+        found.maxX = Math.max(found.maxX, x)
+        found.minY = Math.min(found.minY, y)
+        found.maxY = Math.max(found.maxY, y)
+      }
+    }
+    return found
+  }, png.toString('base64'))
+}
+
+// The whole diagonal fixture track is drawn, fitted inside the padding and
+// spans most of the fitted extent.
+async function assertWholeTrack(page) {
+  const drawn = await routePixels(page)
+  const inside = drawn.minX > 8 && drawn.minY > 8 && drawn.maxX < drawn.width - 8 && drawn.maxY < drawn.height - 8
+  const spans = drawn.maxX - drawn.minX > drawn.width / 3 || drawn.maxY - drawn.minY > drawn.height / 3
+  if (drawn.count < 50 || !inside || !spans) throw new Error(`route pixels ${JSON.stringify(drawn)}`)
+}
+
+function assertPrivateRequests(cartography) {
+  if (cartography.foreign.length > 0) throw new Error(`unexpected external requests ${cartography.foreign}`)
+  const leaked = cartography.requests.find((url) => url.includes(staticRoute.id) || url.includes(tokens[staticRoute.id]))
+  if (leaked) throw new Error(`cartography request names the route: ${leaked}`)
+}
+
+async function waitForSummary(page, text) {
+  await summary(page).getByLabel(text.day).waitFor({ timeout: WAIT_MS })
+}
+
+// Explicit keyboard activation at `width` that draws and fits the whole
+// track, keeps focus, localizes the zoom controls, lets the keyboard leave the
+// map, keeps wheel scrolling on the page, never geolocates and does not
+// overflow horizontally.
+const mapActivation = (base, path, prefix, text, width) => async (page) => {
+  const url = `${base}${path(prefix, staticRoute)}`
+  const html = await (await fetch(url)).text()
+  if (!html.includes(text.notice) || !html.includes(text.show) || html.includes('maplibre')) {
+    throw new Error('generated page does not offer the map without loading it')
+  }
+  const cartography = await interceptCartography(page, base)
+  const styles = []
+  page.on('request', (request) => request.url().includes('maplibre-gl') && styles.push(request.url()))
+  await guardGeolocation(page)
+  await page.setViewportSize({ width, height: 800 })
+  await page.goto(url)
+  await waitForSummary(page, text)
+  if (cartography.requests.length + styles.length > 0 || await page.locator('.maplibregl-map').count() > 0) {
+    throw new Error('the map loaded before activation')
+  }
+  await focusByTab(page, mapControl(page))
+  await page.keyboard.press('Enter')
+  await expectText(mapStatus(page), text.ready)
+  await assertFocused(mapControl(page))
+  if (await mapControl(page).getAttribute('aria-disabled') !== 'true') throw new Error('ready control accepts a new attempt')
+  await assertWholeTrack(page)
+  const zoomIn = mapBlock(page).getByRole('button', { name: text.zoomIn })
+  await focusByTab(page, zoomIn)
+  await page.keyboard.press('Enter')
+  await expectText(mapStatus(page), text.ready)
+  await focusByTab(page, summary(page).getByLabel(text.day))
+  const before = await page.evaluate(() => window.scrollY)
+  await mapBlock(page).locator('canvas').hover()
+  await page.mouse.wheel(0, 400)
+  await page.waitForFunction((start) => window.scrollY > start, before, { timeout: WAIT_MS })
+  if (await page.evaluate(() => window.__geolocationCalls) !== 0) throw new Error('the map requested geolocation')
+  assertPrivateRequests(cartography)
+  if (!cartography.requests.some((request) => request.endsWith(STYLE_PATH))) throw new Error('the configured style was not used')
+  if (await page.evaluate(() => document.documentElement.scrollWidth) > width) throw new Error(`page overflows at ${width} px`)
+}
+
+// A failed map keeps every route control usable, offers an explicit retry
+// that keeps focus, and recovers without consulting the route again.
+const mapFailure = (base, path, prefix, text) => async (page) => {
+  const cartography = await interceptCartography(page, base)
+  cartography.failStyle = true
+  const consultations = []
+  page.on('request', (request) => request.url().endsWith('/evaluation') && consultations.push(request.url()))
+  await page.goto(`${base}${path(prefix, staticRoute)}`)
+  await waitForSummary(page, text)
+  await focusByTab(page, mapControl(page))
+  await page.keyboard.press('Enter')
+  await expectText(mapStatus(page), text.failed)
+  await assertFocused(mapControl(page))
+  if ((await mapControl(page).innerText()).trim() !== text.retry) throw new Error('failed map offers no retry')
+  if (await page.locator('.maplibregl-map').count() !== 0) throw new Error('failed map stays mounted')
+  const select = summary(page).getByLabel(text.day)
+  await select.focus()
+  await select.selectOption('2026-10-06')
+  await expectText(summary(page).locator('[data-day-status]'), text.dayStatus)
+  cartography.failStyle = false
+  await mapControl(page).focus()
+  await page.keyboard.press('Enter')
+  await expectText(mapStatus(page), text.ready)
+  await assertFocused(mapControl(page))
+  await assertWholeTrack(page)
+  if (consultations.length !== 1) throw new Error(`${consultations.length} evaluation consultations`)
+  assertPrivateRequests(cartography)
+}
+
+// Leaving the route removes the map and starts no further cartography
+// request. MapLibre keeps its one pooled worker for the page once loaded
+// (its global dispatcher holds the pool), so the proof bounds workers instead:
+// returning and opening the map again must not add any.
+const MAPLIBRE_POOL_WORKERS = 1
+
+async function openThenLeave(page, cartography, text) {
+  await waitForSummary(page, text)
+  await mapControl(page).click()
+  await expectText(mapStatus(page), text.ready)
+  await page.getByRole('link', { name: text.catalogueLink }).click()
+  await page.getByRole('heading', { level: 1, name: text.catalogueTitle }).waitFor({ timeout: WAIT_MS })
+  await page.waitForFunction(() => document.querySelectorAll('.maplibregl-map').length === 0, null, { timeout: WAIT_MS })
+  const requestsAfterLeaving = cartography.requests.length
+  await page.waitForTimeout(500)
+  if (cartography.requests.length !== requestsAfterLeaving) throw new Error('cartography requests continued after leaving')
+  if (page.workers().length > MAPLIBRE_POOL_WORKERS) throw new Error(`${page.workers().length} map workers after leaving`)
+}
+
+const mapCleanup = (base, path, prefix, text) => async (page) => {
+  const cartography = await interceptCartography(page, base)
+  const detail = `${base}${path(prefix, staticRoute)}`
+  await page.goto(detail)
+  await openThenLeave(page, cartography, text)
+  await page.goBack()
+  if (!page.url().startsWith(detail)) throw new Error(`back returned to ${page.url()}`)
+  await openThenLeave(page, cartography, text)
+  assertPrivateRequests(cartography)
+}
+
+const text = {
+  gl: {
+    day: 'Día', notice: 'O mapa descarga a cartografía do Instituto Geográfico Nacional', show: 'Mostrar mapa',
+    retry: 'Reintentar mapa', ready: 'Mapa cargado co trazado completo da ruta.', failed: 'Non foi posible mostrar o mapa.',
+    zoomIn: 'Achegar', dayStatus: 'martes, 6/10/2026', catalogueLink: 'Volver ao catálogo de rutas',
+    catalogueTitle: 'Rutas de sendeirismo',
+  },
+  es: {
+    day: 'Día', notice: 'El mapa descarga la cartografía del Instituto Geográfico Nacional', show: 'Mostrar mapa',
+    retry: 'Reintentar mapa', ready: 'Mapa cargado con el trazado completo de la ruta.', failed: 'No ha sido posible mostrar el mapa.',
+    zoomIn: 'Acercar', dayStatus: 'martes, 6/10/2026', catalogueLink: 'Volver al catálogo de rutas',
+    catalogueTitle: 'Rutas de senderismo',
+  },
+}
+
+const styleFailure = [`500 ${STYLE_PATH}`]
+
+/** Deterministic map scenarios as [name, expected problems, body]. */
+export function mapScenarios(base, path) {
+  return [
+    ['gl map loads only on activation and draws the whole track by keyboard', [], mapActivation(base, path, '', text.gl, 1280)],
+    ['es map at 320 px loads only on activation and fits the whole track by keyboard', [], mapActivation(base, path, '/es', text.es, 320)],
+    ['gl map failure keeps the route usable and retries by keyboard', styleFailure, mapFailure(base, path, '', text.gl)],
+    ['es map is removed on leaving and adds no worker when opened again', [], mapCleanup(base, path, '/es', text.es)],
+  ]
+}
+
+// The official IGN style, tiles, sprites, glyphs and terrain, without
+// interception. It proves feasibility against the live service; an outage is
+// reported as a provider failure, never as deterministic acceptance.
+const officialSmoke = (base, path) => async (page) => {
+  const failures = []
+  page.on('response', (answer) => {
+    if (CARTOGRAPHY_HOSTS.includes(new URL(answer.url()).host) && answer.status() >= 400) failures.push(`${answer.status()} ${answer.url()}`)
+  })
+  await page.goto(`${base}${path('', staticRoute)}`)
+  await waitForSummary(page, text.gl)
+  await mapControl(page).click()
+  await mapStatus(page).filter({ hasText: /Mapa cargado|Non foi posible/ }).waitFor({ timeout: 20_000 })
+  const outcome = (await mapStatus(page).innerText()).trim()
+  if (outcome !== text.gl.ready) throw new Error(`official cartography: ${outcome}; failures ${failures.join(', ') || 'none'}`)
+  await assertWholeTrack(page)
+  await expectText(mapBlock(page).locator('[data-map-credit]'), '© Instituto Geográfico Nacional')
+}
+
+/** The opt-in official-service smoke as [name, expected problems, body]. */
+export function officialMapSmoke(base, path) {
+  return [['gl map draws the track over the official IGN cartography', [], officialSmoke(base, path)]]
+}

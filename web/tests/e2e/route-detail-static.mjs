@@ -17,6 +17,7 @@ import {
   allRoutes, evaluationAnswer, FORECAST_SENTINELS, fixtureStates, noHorizonRoute, noRunRoute, recovering, refreshRoutes,
   replacedRoute, replacement, retryRoute, staticRoute, tokens, vanishing, withdrawn, withdrawnOnRefresh,
 } from './route-detail-evaluation-fixtures.mjs'
+import { mapScenarios, officialMapSmoke } from './route-detail-map-scenarios.mjs'
 import { methodologyScenarios } from './route-detail-methodology-scenarios.mjs'
 import { navigationListing, navigationScenarios } from './route-navigation-scenarios.mjs'
 import { assertFocused, expectExact, expectText, focusByTab, forecastContext, summary, WAIT_MS } from './route-detail-page.mjs'
@@ -28,7 +29,9 @@ const RUN_TIMEOUT_MS = 240_000
 // The shared loading shell preloads its own payload at the placeholder path,
 // which the guard answers 404; it carries no route data.
 const shellPayload = (prefix) => `404 ${prefix}/rutas/00000000-0000-0000-0000-000000000000/_payload.json`
-const EXPECTED_SCENARIOS = 30
+// SAEFORA_MAP_OFFICIAL_SMOKE=1 adds the live IGN cartography smoke.
+const officialSmoke = process.env.SAEFORA_MAP_OFFICIAL_SMOKE === '1'
+const EXPECTED_SCENARIOS = officialSmoke ? 35 : 34
 
 const states = fixtureStates()
 let state = states.generation
@@ -258,6 +261,8 @@ function scenarios(base) {
   const withdrawalAnswer = (locale) => [`404 /api/v1/routes/${withdrawnOnRefresh[locale].id}/evaluation`]
   return [
     ...methodologyScenarios(base, path),
+    ...mapScenarios(base, path),
+    ...(officialSmoke ? officialMapSmoke(base, path) : []),
     ...navigationScenarios(base, shellPayload),
     ['gl refresh keeps the earlier result and recovers by keyboard', refreshFailure('gl'), forecastRefresh('', {
       locale: 'gl', day: 'Día', consultedAt: 'Consulta da predición', runAge: 'Antigüidade da execución',

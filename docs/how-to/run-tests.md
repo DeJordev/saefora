@@ -262,14 +262,39 @@ estática; a URL directa castelá co texto galego marcado; a carcasa dunha ruta
 nova cuxo «Reintentar» recupera a ruta e move o foco ao título; outra cuxo
 reintento remata en ruta non dispoñible co foco na mensaxe; a ligazón do
 catálogo castelán a unha ruta nova; e a URL dunha ruta retirada.
+
+Catro escenarios máis usan o MapLibre real en Chromium coa URL do estilo do
+IGN que levan as páxinas xeradas, pero interceptan os seus servidores cun
+estilo mínimo determinista e teselas baleiras; calquera outro pedido externo
+fai fallar o escenario. Proban que nada do mapa se descarga antes de
+activalo, que «Mostrar mapa» por teclado conserva o foco e debuxa o trazado
+enteiro dentro do mapa, a 1280 px en galego e a 320 px en castelán sen
+desbordamento horizontal, que o botón de achegar está localizado, que o
+teclado sae do mapa, que a roda despraza a páxina, que non se pide
+xeolocalización e que ningún pedido de cartografía leva o identificador nin o
+token da ruta. Un estilo que responde 500 deixa a ruta utilizable e
+«Reintentar mapa» recupérao sen consultar de novo a ruta. Ao saír ao catálogo
+desaparece o mapa e non hai máis pedidos de cartografía; volver e abrilo outra
+vez non engade traballadores.
 Cada escenario pasa Axe e falla con calquera erro de consola ou resposta non
 satisfactoria que non estea prevista: as respostas 503 e 404 provocadas e a
 carga útil da propia carcasa no camiño marcador, que a garda responde con 404.
-Imprime os escenarios executados e falla se non se executaron os trinta. Non
-substitúe a revisión manual de teclado nin a aceptación WCAG completa:
+Imprime os escenarios executados e falla se non se executaron os trinta e
+catro. Non substitúe a revisión manual de teclado nin a aceptación WCAG
+completa:
 
 ```sh
 npm --prefix web run test:detail-static
+```
+
+`SAEFORA_MAP_OFFICIAL_SMOKE=1` engade un escenario sen interceptar contra a
+cartografía oficial do IGN: estilo, teselas, iconas, tipos de letra e
+terreo reais, trazado enteiro e recoñecemento visible. Depende da rede e do
+servizo externo, así que queda fóra do gate e un fallo do provedor non é unha
+regresión determinista:
+
+```sh
+SAEFORA_MAP_OFFICIAL_SMOKE=1 npm --prefix web run test:detail-static
 ```
 
 A proba real de MeteoSIX é manual e queda fóra do gate. Execútaa só cunha

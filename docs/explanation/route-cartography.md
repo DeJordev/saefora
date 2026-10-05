@@ -76,8 +76,13 @@ mensaxe nin a URL do servidor. Un erro posterior a estar listo tamén elimina o
 mapa. Non hai reintentos automáticos.
 
 Pechar a sesión elimina o mapa unha soa vez xunto coas súas subscricións e o
-temporizador. MapLibre libera os seus propios observadores de tamaño e
-traballadores ao eliminalo; unha petición xa enviada pode completarse igual. A
+temporizador, e MapLibre libera o seu observador de tamaño. O seu único
+traballador compartido segue vivo mentres dura a páxina unha vez cargada a
+biblioteca, porque o xestor de texto de dereita a esquerda de MapLibre retén o
+grupo de traballadores; queda inactivo, sen pedidos, e abrir outro mapa
+reutilízao. Unha petición xa enviada pode completarse igual. O traballador
+impórtase con `?worker&url`, como indica MapLibre para Vite: depende dun
+módulo irmán que unha copia simple do ficheiro deixaría fóra. A
 importación dinámica non se pode cancelar, pero se remata despois de pechar a
 sesión non crea ningún mapa.
 
