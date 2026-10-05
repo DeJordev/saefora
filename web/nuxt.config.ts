@@ -21,6 +21,14 @@ export default defineNuxtConfig({
   typescript: {
     strict: true,
   },
+  runtimeConfig: {
+    public: {
+      // The route detail map style. Static pages embed the value at build
+      // time, so NUXT_PUBLIC_ROUTE_MAP_STYLE_URL must be set when generating
+      // them; changing it later requires a rebuild.
+      routeMapStyleUrl: 'https://vt-mapabase.idee.es/files/styles/mapaBase_scn_color1_CNIG.json',
+    },
+  },
   experimental: {
     // The public build manifest lists every prerendered path, which would
     // disclose route ids outside the guarded artifacts. Pages link with

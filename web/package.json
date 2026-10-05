@@ -16,6 +16,7 @@
     "verify-static": "node scripts/verify-static.mjs"
   },
   "dependencies": {
+    "maplibre-gl": "6.12.0",
     "nuxt": "4.5.2"
   },
   "devDependencies": {

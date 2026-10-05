@@ -9,6 +9,7 @@ A aplicación le o ambiente do proceso; non carga ficheiros `.env`.
 | `ROUTE_PUBLICATION_TOKEN_KEY` | Obrigatoria en cada arranque da API: codificación base64 estándar, con recheo, de exactamente 32 bytes. Asina os tokens públicos das revisións publicadas. Consulta [a clave de sinatura de publicacións](#clave-de-sinatura-de-publicacións). |
 | `HTTP_ADDR` | Enderezo da API; por defecto `127.0.0.1:8080`. Para servir a comprobación interna de dispoñibilidade de rutas debe ser unha IP literal de loopback cun porto numérico; un comodín como `0.0.0.0` ou `:8080`, unha IP non loopback ou un nome como `localhost` rexéitanse ao montar o servidor. |
 | `METEOSIX_API_KEY` | Obrigatoria para `worker forecast sync` e `admin forecast point`; a proba en vivo úsaa só cando se invoca expresamente. |
+| `NUXT_PUBLIC_ROUTE_MAP_STYLE_URL` | Opcional ao construír o cliente web e as páxinas das rutas. Substitúe o estilo de cartografía do detalle, por defecto o Mapa Ciudadano do IGN. Queda incluído nas páxinas estáticas: cambialo require reconstruílas. Consulta [a cartografía do detalle](../explanation/route-cartography.md). |
 
 ## Clave de sinatura de publicacións
 
