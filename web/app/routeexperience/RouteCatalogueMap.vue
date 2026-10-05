@@ -32,6 +32,7 @@ import { openCatalogueMap, type CatalogueMapSession, type CatalogueMarker, type 
 import { approximatePosition } from './catalogue-map-geometry'
 import type { Bbox } from './navigation-query'
 import { displayText } from './route-facts'
+import { useMapFocus } from './useMapFocus'
 
 const IGN_LICENSOR_URL = 'https://www.scne.es/'
 const IGN_DATA_POLICY_URL = 'https://www.ign.es/web/ign/portal/politica-datos'
@@ -89,9 +90,7 @@ const unplaced = computed(() => markers.value.length < props.routes.length)
 const control = ref<HTMLButtonElement>()
 const canvas = ref<HTMLDivElement>()
 let session: CatalogueMapSession | undefined
-// Browsers fire no focusout when a focused element is removed, so a map
-// descendant that held focus is remembered until focus moves elsewhere.
-let mapHeldFocus = false
+const mapFocus = useMapFocus(canvas, control)
 
 function routeMarker(route: RouteSummary): CatalogueMarker[] {
   const position = approximatePosition(route.bbox)
@@ -102,38 +101,14 @@ function routeMarker(route: RouteSummary): CatalogueMarker[] {
   return [{ id: route.id, position, name: name.text, lang: name.lang ?? props.locale, approximation: text.value.markerApproximation }]
 }
 
-function focusEnteredMap(): void {
-  mapHeldFocus = true
-}
-
-function focusLeftMap(event: FocusEvent): void {
-  mapHeldFocus = event.relatedTarget instanceof Node && canvas.value?.contains(event.relatedTarget) === true
-}
-
-// Whether focus is on a map descendant, or was until the map removed it.
-function mapOwnsFocus(): boolean {
-  const active = document.activeElement
-  if (active !== null && active !== document.body) {
-    return canvas.value?.contains(active) === true
-  }
-  return mapHeldFocus
-}
-
-async function close(next: MapState): Promise<void> {
-  const reclaimFocus = mapOwnsFocus()
-  session?.dispose()
-  session = undefined
-  mapHeldFocus = false
-  moved.value = false
-  invalidArea.value = false
-  state.value = next
-  if (!reclaimFocus) {
-    return
-  }
-  await nextTick()
-  if (document.activeElement === null || document.activeElement === document.body) {
-    control.value?.focus()
-  }
+function close(next: MapState): Promise<void> {
+  return mapFocus.removing(() => {
+    session?.dispose()
+    session = undefined
+    moved.value = false
+    invalidArea.value = false
+    state.value = next
+  })
 }
 
 async function activate(): Promise<void> {
@@ -257,8 +232,8 @@ onBeforeUnmount(() => session?.dispose())
         ref="canvas"
         data-map-canvas
         class="catalogue-map-canvas"
-        @focusin="focusEnteredMap"
-        @focusout="focusLeftMap"
+        @focusin="mapFocus.entered"
+        @focusout="mapFocus.left"
       />
     </template>
     <p data-map-credit>

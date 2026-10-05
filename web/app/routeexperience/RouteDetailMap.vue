@@ -24,6 +24,7 @@ import { messages, type Locale } from '../i18n/messages'
 import { loadMapLibrary } from './map-library'
 import { openRouteMap, type MapLibraryPort, type RouteMapSession } from './route-map'
 import { recognizeRouteMapTrack } from './route-map-track'
+import { useMapFocus } from './useMapFocus'
 
 const IGN_LICENSOR_URL = 'https://www.scne.es/'
 const IGN_DATA_POLICY_URL = 'https://www.ign.es/web/ign/portal/politica-datos'
@@ -52,40 +53,14 @@ const block = ref<HTMLElement>()
 const control = ref<HTMLButtonElement>()
 const canvas = ref<HTMLDivElement>()
 let session: RouteMapSession | undefined
-// Browsers fire no focusout when a focused element is removed, so a map
-// descendant that held focus is remembered until focus moves elsewhere.
-let mapHeldFocus = false
+const mapFocus = useMapFocus(canvas, control)
 
-function focusEnteredMap(): void {
-  mapHeldFocus = true
-}
-
-function focusLeftMap(event: FocusEvent): void {
-  mapHeldFocus = event.relatedTarget instanceof Node && canvas.value?.contains(event.relatedTarget) === true
-}
-
-// Whether focus is on a map descendant, or was until the map removed it.
-function mapOwnsFocus(): boolean {
-  const active = document.activeElement
-  if (active !== null && active !== document.body) {
-    return canvas.value?.contains(active) === true
-  }
-  return mapHeldFocus
-}
-
-async function close(next: MapState): Promise<void> {
-  const reclaimFocus = mapOwnsFocus()
-  session?.dispose()
-  session = undefined
-  mapHeldFocus = false
-  state.value = next
-  if (!reclaimFocus) {
-    return
-  }
-  await nextTick()
-  if (document.activeElement === null || document.activeElement === document.body) {
-    control.value?.focus()
-  }
+function close(next: MapState): Promise<void> {
+  return mapFocus.removing(() => {
+    session?.dispose()
+    session = undefined
+    state.value = next
+  })
 }
 
 async function activate(): Promise<void> {
@@ -107,7 +82,7 @@ async function activate(): Promise<void> {
 /** Whether focus is inside this block, including a map descendant it removed. */
 function containsFocus(): boolean {
   const active = document.activeElement
-  return (active !== null && block.value?.contains(active) === true) || mapOwnsFocus()
+  return (active !== null && block.value?.contains(active) === true) || mapFocus.owns()
 }
 
 defineExpose({ containsFocus })
@@ -148,8 +123,8 @@ onBeforeUnmount(() => session?.dispose())
         ref="canvas"
         data-map-canvas
         class="route-map-canvas"
-        @focusin="focusEnteredMap"
-        @focusout="focusLeftMap"
+        @focusin="mapFocus.entered"
+        @focusout="mapFocus.left"
       />
     </template>
     <p v-else>
