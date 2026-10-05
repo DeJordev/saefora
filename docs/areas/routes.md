@@ -72,7 +72,10 @@ elixibilidade, polo que o catálogo non é unha instantánea inmutable.
 As páxinas `/rutas/` (galego, canónica) e `/es/rutas/` montan o compoñente.
 A xeración estática produce para elas só unha carcasa de carga xenérica, co
 selector na opción predeterminada e sen datos de rutas nin peticións á API; as rutas chegan no navegador, polo que as
-tarxetas requiren JavaScript.
+tarxetas requiren JavaScript. Pasan ao catálogo o estilo de cartografía
+configurado, así que antes da lista aparece o mapa opcional
+`RouteCatalogueMap.vue`, cos marcadores aproximados das rutas cargadas e a
+busca explícita por zona ([cartografía](../explanation/route-cartography.md)).
 
 Os filtros aplicados compártense na URL do catálogo con `bbox` e
 `maxDurationMinutes` ([parámetros](../explanation/route-navigation.md)). Despois

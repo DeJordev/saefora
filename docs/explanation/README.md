@@ -23,7 +23,8 @@ deseñou así: contexto, alternativas descartadas e consecuencias.
   estática, carcasa de carga e metadatos.
 - [Navegación compartible](route-navigation.md): parámetros das ligazóns do
   catálogo e do detalle e corrección dos non válidos.
-- [Cartografía do detalle](route-cartography.md): biblioteca e estilo do
-  mapa, configuración, recoñecemento do IGN e privacidade.
+- [Cartografía das rutas](route-cartography.md): biblioteca e estilo dos
+  mapas do detalle e do catálogo, marcadores aproximados, busca por zona,
+  configuración, recoñecemento do IGN e privacidade.
 
 Volver á [documentación](../README.md).

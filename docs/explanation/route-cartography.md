@@ -1,9 +1,10 @@
-# Cartografía do detalle dunha ruta
+# Cartografía das rutas
 
 O detalle dunha ruta pode mostrar o trazado completo sobre a cartografía
-oficial do Instituto Geográfico Nacional (IGN). O mapa é unha axuda para
-entender o percorrido: toda a información necesaria para escoller unha ruta e
-unha xanela segue dispoñible en HTML aínda que o mapa non cargue.
+oficial do Instituto Geográfico Nacional (IGN), e o catálogo, marcadores
+aproximados das rutas cargadas e unha busca explícita por zona. Os mapas son
+unha axuda: toda a información necesaria para escoller unha ruta e unha
+xanela segue dispoñible en HTML aínda que non carguen.
 
 ## Biblioteca e estilo
 
