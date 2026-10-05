@@ -91,10 +91,9 @@ async function activate(): Promise<void> {
   if (busy.value || track.value === undefined) {
     return
   }
-  session?.dispose()
   state.value = 'loading'
   await nextTick()
-  if (state.value !== 'loading' || canvas.value === undefined || session !== undefined) {
+  if (state.value !== 'loading' || canvas.value === undefined) {
     return
   }
   session = openRouteMap(
