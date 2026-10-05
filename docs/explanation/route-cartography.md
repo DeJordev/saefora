@@ -36,6 +36,25 @@ eixe. Se o trazado non é válido, o mapa non está dispoñible e non se fai nin
 pedido de cartografía, pero os datos da ruta e as ventanas seguen igual: este
 recoñecemento non forma parte do da publicación.
 
+## Activación
+
+`web/app/routeexperience/RouteDetailMap.vue` mostra o bloque «Mapa da ruta».
+Antes de activalo, tamén no HTML xerado, explica que o mapa contacta cos
+servidores do IGN e ofrece o botón «Mostrar mapa»; non carga nada ata que a
+persoa o preme. O botón segue no mesmo sitio e co foco mentres o mapa carga e
+despois de cargar, marcado con `aria-disabled`, así que só hai un intento á
+vez. Unha liña de estado educada anuncia a carga, o mapa listo ou o fallo. Se
+falla, o mesmo botón pasa a «Reintentar mapa» e abre unha sesión nova; non hai
+reintentos automáticos. O foco nunca entra no mapa ao activalo.
+
+O mapa pertence á publicación que se mostra. Unha publicación co mesmo token
+consérvao coa súa vista; outro token ou outra ruta elimínao e volve pedir a
+activación, para que un trazado anterior nunca quede xunto a datos novos. Se o
+fallo ou a substitución eliminan un control do mapa que tiña o foco, o foco
+volve ao botón, pero nunca se lle quita a outro control. O recoñecemento do
+IGN vai en HTML fóra do mapa: «© Instituto Geográfico Nacional, CC BY 4.0
+scne.es», con ligazóns a scne.es e á política de datos.
+
 ## Carga, erro e liberación
 
 `web/app/routeexperience/route-map.ts` abre unha sesión de mapa. Importa
