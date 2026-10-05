@@ -183,4 +183,11 @@ teselas revelan a zona que se mira. Non se envían nomes nin identificadores de
 rutas, tokens de publicación nin identificadores de pronóstico. Non hai
 xeolocalización, proxy, caché fóra de liña nin consentimento gardado.
 
+O mapa do catálogo segue as mesmas regras: os marcadores constrúense coas
+rutas xa recibidas da API pública e os servidores de cartografía só ven as
+teselas da zona mirada. A vista e a ruta seleccionada non entran na URL nin en
+ningún almacenamento; só a memoria da lapela as conserva para a volta descrita
+na [navegación](route-navigation.md), e esa volta crea de novo un mapa que a
+persoa xa activara, sen novo aviso.
+
 Volver ás [explicacións](README.md).

@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import RouteCatalogue from '../app/routeexperience/RouteCatalogue.vue'
-import type { CatalogueMapCallbacks, CatalogueMapRequest, CatalogueMarker } from '../app/routeexperience/catalogue-map'
+import type { CatalogueMapCallbacks, CatalogueMapRequest, CatalogueMarker, MapView } from '../app/routeexperience/catalogue-map'
+import { catalogueReturn } from '../app/routeexperience/catalogue-return'
 import { messages, type Locale } from '../app/i18n/messages'
 import type { Bbox, QueryInput, QueryOutput } from '../app/routeexperience/navigation-query'
 import { listRoutes } from '../generated'
@@ -15,7 +16,9 @@ type FakeSession = {
   markers: CatalogueMarker[][]
   selections: Array<string | undefined>
   area: Bbox | undefined
+  view: MapView | undefined
   galicia: number
+  disposals: number
 }
 
 const sessions = vi.hoisted(() => [] as FakeSession[])
@@ -26,14 +29,15 @@ vi.mock('../generated', () => ({
 
 vi.mock('../app/routeexperience/catalogue-map', () => ({
   openCatalogueMap(request: CatalogueMapRequest, callbacks: CatalogueMapCallbacks) {
-    const session: FakeSession = { request, callbacks, markers: [], selections: [], area: undefined, galicia: 0 }
+    const session: FakeSession = { request, callbacks, markers: [], selections: [], area: undefined, view: undefined, galicia: 0, disposals: 0 }
     sessions.push(session)
     return {
       setMarkers: (markers: CatalogueMarker[]) => session.markers.push([...markers]),
       select: (routeId: string | undefined) => session.selections.push(routeId),
       visibleArea: () => session.area,
+      currentView: () => session.view,
       showGalicia: () => (session.galicia += 1),
-      dispose: () => {},
+      dispose: () => (session.disposals += 1),
     }
   },
 }))
@@ -71,19 +75,24 @@ function page(ids: string[], nextCursor?: string): ListResult {
   return { data, error: undefined } as ListResult
 }
 
-function fakeLocation(initial: QueryInput) {
+// A catalogue history entry; with a position, followed routes record a return origin.
+function fakeLocation(initial: QueryInput, position?: number) {
   const replacements: QueryOutput[] = []
+  const opened: string[] = []
   let current: QueryInput = initial
   return {
     replacements,
+    opened,
     location: {
       query: () => current,
       replace: (query: QueryOutput) => {
         replacements.push(query)
         current = query
       },
-      entry: () => undefined,
-      open: () => {},
+      entry: () => (position === undefined ? undefined : { position, fullPath: `/rutas/?${new URLSearchParams(current as Record<string, string>)}` }),
+      open: (path: string) => {
+        opened.push(path)
+      },
     },
   }
 }
@@ -93,6 +102,7 @@ const scrolled: Element[] = []
 
 beforeEach(() => {
   mockedListRoutes.mockReset()
+  catalogueReturn.invalidate()
   sessions.length = 0
   scrolled.length = 0
   Element.prototype.scrollIntoView = function (this: Element) {
@@ -106,8 +116,10 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-async function mountCatalogue(options: { locale?: Locale, query?: QueryInput, styleUrl?: string } = {}) {
-  const fake = fakeLocation(options.query ?? {})
+type MountOptions = { locale?: Locale, query?: QueryInput, styleUrl?: string, position?: number }
+
+async function mountCatalogue(options: MountOptions = {}) {
+  const fake = fakeLocation(options.query ?? {}, options.position)
   wrapper = mount(RouteCatalogue, {
     props: { locale: options.locale ?? 'gl', location: fake.location, styleUrl: options.styleUrl ?? STYLE_URL },
     attachTo: document.body,
@@ -307,5 +319,104 @@ describe('catalogue with its map', () => {
     expect(cards(catalogue)).toHaveLength(1)
     expect(session.markers.at(-1)!.map((marker) => marker.id)).toEqual(['a'])
     expect(cards(catalogue)[0]!.attributes('data-selected')).toBe('true')
+  })
+})
+
+describe('catalogue map on a same-tab return', () => {
+  const VIEW: MapView = { center: [-8.4, 42.7], zoom: 11 }
+
+  // Explores a list with a ready map, selects b and follows a, leaving the page.
+  async function departWithMap(locale: Locale, view: MapView | undefined = VIEW) {
+    const settlements = deferredRequests()
+    const { catalogue, opened } = await mountCatalogue({ locale, query: { bbox: AREA.join(',') }, position: 4 })
+    settlements[0]!(page(['a', 'b'], 'cursor-2'))
+    await flushPromises()
+    const session = await activateMap(catalogue)
+    session.view = view
+    session.callbacks.selected('b')
+    await nextTick()
+    await catalogue.get('ul a').trigger('click')
+    expect(opened).toHaveLength(1)
+    catalogue.unmount()
+    wrapper = undefined
+    expect(session.disposals).toBe(1)
+    return settlements
+  }
+
+  async function returnTo(locale: Locale, query: QueryInput = { bbox: AREA.join(',') }) {
+    const fake = fakeLocation(query, 4)
+    wrapper = mount(RouteCatalogue, { props: { locale, location: fake.location, styleUrl: STYLE_URL }, attachTo: document.body })
+    return wrapper
+  }
+
+  it.each<Locale>(['gl', 'es'])('recreates the activated map at its view with the selection and list, focusing the followed link (%s)', async (locale) => {
+    await departWithMap(locale)
+    const calls = mockedListRoutes.mock.calls.length
+    const catalogue = await returnTo(locale)
+    expect(catalogue.find('[data-map-canvas]').exists()).toBe(true)
+    expect(cards(catalogue)).toHaveLength(2)
+    await nextTick()
+    const session = sessions.at(-1)!
+    expect(sessions).toHaveLength(2)
+    expect(session.request).toMatchObject({ view: VIEW, area: AREA })
+    expect(session.markers.at(-1)!.map((marker) => marker.id)).toEqual(['a', 'b'])
+    expect(session.selections.at(-1)).toBe('b')
+    expect(cards(catalogue)[1]!.attributes('data-selected')).toBe('true')
+    expect(document.activeElement).toBe(catalogue.get('ul a').element)
+    expect(scrolled).toHaveLength(1)
+    expect(mockedListRoutes.mock.calls.length).toBe(calls)
+  })
+
+  it('keeps focus on the followed link and the HTML usable when the recreated map fails', async () => {
+    await departWithMap('gl')
+    const catalogue = await returnTo('gl')
+    await nextTick()
+    sessions.at(-1)!.callbacks.failed('import')
+    await flushPromises()
+    expect(document.activeElement).toBe(catalogue.get('ul a').element)
+    expect(catalogue.find('[data-map-canvas]').exists()).toBe(false)
+    expect(catalogue.get('button[data-map-control]').text()).toBe(messages.gl.catalogueMap.retry)
+    expect(cards(catalogue)).toHaveLength(2)
+  })
+
+  it('needs explicit activation again when the map was still loading on departure', async () => {
+    const settlements = deferredRequests()
+    const { catalogue } = await mountCatalogue({ position: 4 })
+    settlements[0]!(page(['a']))
+    await flushPromises()
+    await catalogue.get('button[data-map-control]').trigger('click')
+    await nextTick()
+    sessions[0]!.view = VIEW
+    await catalogue.get('ul a').trigger('click')
+    catalogue.unmount()
+    expect(sessions[0]!.disposals).toBe(1)
+    const returned = await returnTo('gl', {})
+    await nextTick()
+    expect(sessions).toHaveLength(1)
+    expect(returned.find('[data-map-canvas]').exists()).toBe(false)
+    expect(cards(returned)).toHaveLength(1)
+  })
+
+  it('does not reactivate the map for a new entry such as a reload or shared link', async () => {
+    await departWithMap('gl')
+    deferredRequests()
+    const { catalogue } = await mountCatalogue({ query: { bbox: AREA.join(',') }, position: 5 })
+    await nextTick()
+    expect(sessions).toHaveLength(1)
+    expect(catalogue.find('[data-map-canvas]').exists()).toBe(false)
+    expect(mockedListRoutes).toHaveBeenCalled()
+  })
+
+  it('keeps the pending view and selection out of the URL', async () => {
+    const settlements = deferredRequests()
+    const { catalogue, replacements } = await mountCatalogue({ position: 4 })
+    settlements[0]!(page(['a']))
+    await flushPromises()
+    const session = await activateMap(catalogue)
+    session.area = AREA
+    session.callbacks.moved()
+    session.callbacks.selected('a')
+    await nextTick()
+    expect(replacements).toEqual([])
   })
 })
