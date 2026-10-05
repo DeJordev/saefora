@@ -156,17 +156,34 @@ ningunha proba en total. Remata con `Focused browser run:` e a advertencia de
 que non é a aceptación completa. Non pases `--reporter`: o runner precisa o
 seu informe JSON e falla se non o atopa.
 
-No escenario dispoñible intercepta as páxinas da lista con respostas fixas,
-polo que non precisa rutas sementadas, e comproba nos dous idiomas a entrada
-cara ao catálogo, as tarxetas, o teclado, Axe, o reintento tras un erro
-inducido, a ligazón sen JavaScript, o cambio de duración máxima co teclado,
-que pide de novo a primeira páxina e conserva o foco, e «Cargar máis» co
-teclado: tarxetas conservadas durante a carga, unha soa petición por páxina,
-reintento da mesma páxina tras un erro, foco na primeira ruta nova e na
-mensaxe final. No escenario sen base de
-datos comproba o erro xenérico da lista. Calquera outro erro de consola ou de
-rede fai fallar a proba. Non substitúe a aceptación completa do catálogo e do
-detalle no navegador.
+No escenario dispoñible, `route-catalogue.spec.ts` responde as páxinas da
+lista desde `web/tests/support/catalogue-fixtures.ts`, polo que non precisa
+rutas sementadas. Cada proba recibe o seu propio fixture, instalado antes de
+navegar: cada petición da lista debe coincidir exactamente coa seguinte
+consulta prevista (filtros, tamaño de páxina 20 e cursor) e calquera outra se
+aborta e fai fallar a proba. As respostas retidas só se liberan
+explicitamente, sen esperas temporizadas, e o fixture libéraas e retira as
+súas rutas ao rematar cada proba. Nos dous idiomas comproba a carga e o
+catálogo baleiro; as tarxetas, os metadatos de idioma, a consulta inicial de
+toda Galicia e que a duración é o único filtro, coas opcións calquera, 2, 4, 6
+e 8 horas; a orde do teclado a través do mapa inactivo; o reintento dunha
+primeira páxina fallida, tamén cunha duración aplicada que se conserva; o
+cambio de duración co teclado, que conserva o foco e volve á primeira páxina
+sen cursor tamén despois de engadir páxinas; «Cargar máis» co teclado, unha
+soa petición por páxina, o reintento do mesmo cursor, o foco na primeira ruta
+nova só se o control aínda o tiña e na mensaxe final; que unha primeira
+páxina ou unha continuación obsoleta, abortada ao cambiar a duración, non
+cambia tarxetas, estado nin foco; e que abandonar a páxina cara ao outro
+idioma cunha petición pendente non afecta á nova. Axe analiza os estados de
+éxito, baleiro e erro. No escenario sen base de datos comproba o erro xenérico
+da lista. Calquera erro de páxina, de consola, petición fallida ou resposta
+HTTP non inducida explicitamente polo caso fai fallar a proba.
+
+Volver a «calquera duración» faise con `selectOption`: Chromium une nunha
+única busca as teclas escritas en menos dun segundo e en macOS as frechas e
+Inicio abren o selector, polo que ningunha tecla volve de forma determinista
+á primeira opción. Non substitúe a aceptación completa do mapa, da proba real
+contra a API e do detalle no navegador.
 
 Cando cambies código concorrente, executa os tests unitarios de Go co detector
 de carreiras. O gate de CI usa esa opción:
