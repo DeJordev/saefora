@@ -124,6 +124,17 @@ make migrate
 DATABASE_URL='postgres://saefora:development-only@127.0.0.1:55432/saefora?sslmode=disable' npm --prefix web run test:e2e
 ```
 
+Playwright só descobre os ficheiros nomeados en `testMatch` de
+`web/playwright.config.ts`: `web/tests/e2e/foundation.spec.ts` (entradas,
+metadatos, carcasa sen JavaScript e API non dispoñible) e
+`web/tests/e2e/route-catalogue.spec.ts` (o catálogo interactivo). Os demais
+módulos dese directorio pertencen a outros harnesses. Cada proba leva a
+etiqueta do seu escenario (`@ready` ou `@unavailable`) e a configuración
+selecciona as do escenario en curso antes de executalas, polo que ningunha
+aparece como omitida. Un `--grep` pasado tras `--` restrinxe aínda máis esa
+selección; se non coincide con ningunha proba dun escenario, Playwright falla
+ese paso por non atopar probas.
+
 No escenario dispoñible intercepta as páxinas da lista con respostas fixas,
 polo que non precisa rutas sementadas, e comproba nos dous idiomas a entrada
 cara ao catálogo, as tarxetas, o teclado, Axe, o reintento tras un erro
