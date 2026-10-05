@@ -62,7 +62,9 @@ MapLibre e a súa folla de estilos só nese momento, crea o mapa centrado en
 Galicia e, cando o estilo carga, engade o trazado como unha fonte GeoJSON
 propia cunha liña de cor intensa sobre un bordo claro. Despois encádrao todo
 de vez, sen animación. A sesión só se dá por lista cando a ruta xa está
-debuxada e o mapa renderizou por primeira vez.
+debuxada, os seus datos cargaron e o mapa renderizou. Non agarda a que carguen
+todas as fontes do estilo: as teselas de relevo con tamaños distintos poden
+impedir que MapLibre as dea por cargadas.
 
 O mapa non xira nin se inclina e a roda do rato despraza a páxina, non o
 mapa. Nos dispositivos táctiles o xesto é cooperativo: un dedo despraza a
@@ -74,6 +76,13 @@ recurso da cartografía dá erro, se se perde o contexto WebGL ou se se esgota
 o tempo, a sesión elimina o mapa e comunica só unha categoría de fallo, nunca a
 mensaxe nin a URL do servidor. Un erro posterior a estar listo tamén elimina o
 mapa. Non hai reintentos automáticos.
+
+A excepción son os erros das fontes de relevo (`raster-dem`) do estilo,
+recoñecidas polo tipo e non polo nome. O relevo oficial do IGN emite erros
+como «dem dimension mismatch» entre teselas veciñas que non impiden ver o
+mapa nin o trazado, así que non fan fallar a sesión. O documento do estilo, as
+teselas vectoriais, as iconas, os tipos de letra e a propia ruta seguen sendo
+obrigatorios.
 
 Pechar a sesión elimina o mapa unha soa vez xunto coas súas subscricións e o
 temporizador, e MapLibre libera o seu observador de tamaño. O seu único

@@ -72,7 +72,7 @@ describe('openRouteMap', () => {
     await harness.resolve()
     const map = harness.maps[0]!
     expect(map.sources).toHaveLength(0)
-    map.emit('load')
+    map.emit('style.load')
     expect(map.sources).toHaveLength(1)
     expect(map.sources[0]!.source).toEqual({
       type: 'geojson',
@@ -94,15 +94,43 @@ describe('openRouteMap', () => {
     openRouteMap(request(), events, harness.load)
     await harness.resolve()
     const map = harness.maps[0]!
-    map.emit('idle')
+    map.emit('render')
     expect(events.ready).not.toHaveBeenCalled()
-    map.emit('load')
+    map.emit('style.load')
     expect(events.ready).not.toHaveBeenCalled()
-    map.emit('idle')
+    map.emit('render')
     expect(events.ready).toHaveBeenCalledTimes(1)
-    map.emit('idle')
+    map.emit('render')
     expect(events.ready).toHaveBeenCalledTimes(1)
     expect(events.failed).not.toHaveBeenCalled()
+  })
+
+  it('waits for the route data before reporting ready', async () => {
+    const harness = deferredLibrary()
+    const events = callbacks()
+    openRouteMap(request(), events, harness.load)
+    await harness.resolve()
+    const map = harness.maps[0]!
+    map.emit('style.load')
+    map.pendingSources.add(map.sources[0]!.id)
+    map.emit('render')
+    expect(events.ready).not.toHaveBeenCalled()
+    map.pendingSources.clear()
+    map.emit('render')
+    expect(events.ready).toHaveBeenCalledTimes(1)
+  })
+
+  it('reports ready while a relief source keeps erroring and other sources still load', async () => {
+    const harness = deferredLibrary()
+    const events = callbacks()
+    openRouteMap(request(), events, harness.load)
+    await harness.resolve()
+    const map = harness.maps[0]!
+    map.styleSources = { relief: 'raster-dem' }
+    map.emit('style.load')
+    map.emit('error', { sourceId: 'relief', error: new Error('dem dimension mismatch') })
+    map.emit('render')
+    expect(events.ready).toHaveBeenCalledTimes(1)
   })
 
   it.each([
@@ -114,9 +142,9 @@ describe('openRouteMap', () => {
     openRouteMap(request(), events, harness.load)
     await harness.resolve()
     const map = harness.maps[0]!
-    map.emit('load')
+    map.emit('style.load')
     map.emit(type, { error: new Error('https://tiles.example/1/2/3.pbf failed') })
-    map.emit('idle')
+    map.emit('render')
     expect(events.failed).toHaveBeenCalledExactlyOnceWith(reason)
     expect(events.ready).not.toHaveBeenCalled()
     expect(map.removals).toBe(1)
@@ -137,6 +165,39 @@ describe('openRouteMap', () => {
     map.emit(type, {})
     expect(events.failed).toHaveBeenCalledExactlyOnceWith(reason)
     expect(map.removals).toBe(1)
+  })
+
+  it('ignores relief source errors before and after ready', async () => {
+    const harness = deferredLibrary()
+    const events = callbacks()
+    openRouteMap(request(), events, harness.load)
+    await harness.resolve()
+    const map = harness.maps[0]!
+    map.styleSources = { relief: 'raster-dem', base: 'vector' }
+    map.emit('style.load')
+    map.emit('error', { sourceId: 'relief', error: new Error('dem dimension mismatch') })
+    map.emit('render')
+    expect(events.ready).toHaveBeenCalledTimes(1)
+    map.emit('error', { sourceId: 'relief', error: new Error('dem dimension mismatch') })
+    expect(events.failed).not.toHaveBeenCalled()
+    expect(map.removals).toBe(0)
+  })
+
+  it.each([
+    ['a base vector source', { sourceId: 'base' }],
+    ['the route source', { sourceId: 'saefora-route' }],
+    ['an unknown source', { sourceId: 'missing' }],
+    ['no source, such as the style document', {}],
+  ])('fails on an error from %s', async (_, event) => {
+    const harness = deferredLibrary()
+    const events = callbacks()
+    openRouteMap(request(), events, harness.load)
+    await harness.resolve()
+    const map = harness.maps[0]!
+    map.styleSources = { relief: 'raster-dem', base: 'vector' }
+    map.emit('style.load')
+    map.emit('error', { ...event, error: new Error('failed') })
+    expect(events.failed).toHaveBeenCalledExactlyOnceWith('resource')
   })
 
   it('fails without creating a map when the library cannot be imported', async () => {
@@ -163,12 +224,12 @@ describe('openRouteMap', () => {
     vi.advanceTimersByTime(ROUTE_MAP_READY_TIMEOUT_MS - 1)
     await harness.resolve()
     const map = harness.maps[0]!
-    map.emit('load')
+    map.emit('style.load')
     expect(events.failed).not.toHaveBeenCalled()
     vi.advanceTimersByTime(1)
     expect(events.failed).toHaveBeenCalledExactlyOnceWith('timeout')
     expect(map.removals).toBe(1)
-    map.emit('idle')
+    map.emit('render')
     expect(events.ready).not.toHaveBeenCalled()
   })
 
@@ -204,8 +265,8 @@ describe('openRouteMap', () => {
     expect(map.removals).toBe(1)
     expect(map.subscriptionCount()).toBe(0)
     expect(vi.getTimerCount()).toBe(0)
-    map.emit('load')
-    map.emit('idle')
+    map.emit('style.load')
+    map.emit('render')
     map.emit('error', {})
     expect(events.ready).not.toHaveBeenCalled()
     expect(events.failed).not.toHaveBeenCalled()
@@ -240,7 +301,7 @@ describe('openRouteMap', () => {
     map.addLayer = () => {
       throw new Error('layer rejected')
     }
-    map.emit('load')
+    map.emit('style.load')
     expect(events.failed).toHaveBeenCalledExactlyOnceWith('resource')
     expect(map.removals).toBe(1)
   })

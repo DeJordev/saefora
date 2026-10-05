@@ -4,6 +4,8 @@
 // URL, whose hosts are intercepted with a small deterministic style and empty
 // tiles, so no scenario depends on the official service. Any other external
 // request fails the scenario. The official smoke is separate and opt-in.
+import { crc32, deflateSync } from 'node:zlib'
+
 import { staticRoute, tokens } from './route-detail-evaluation-fixtures.mjs'
 import { assertFocused, expectText, focusByTab, summary, WAIT_MS } from './route-detail-page.mjs'
 
@@ -12,18 +14,47 @@ const CARTOGRAPHY_HOSTS = ['vt-mapabase.idee.es', 'xyz-mdt.idee.es']
 const BACKGROUND = '#e8efe0'
 
 // A minimal style-spec 8 document: a background, an IGN-hosted vector source
-// and one fill layer, so tiles are really requested and parsed.
+// and one fill layer, so tiles are really requested and parsed, plus a relief
+// source whose neighbouring tiles differ in size, so it keeps emitting the
+// official relief's `dem dimension mismatch` errors at every zoom.
 const fixtureStyle = {
   version: 8,
   name: 'fixture',
   sources: {
     base: { type: 'vector', tiles: ['https://vt-mapabase.idee.es/1.0.0/mapabase/{z}/{x}/{y}.pbf'], maxzoom: 14 },
+    relief: { type: 'raster-dem', tiles: ['https://xyz-mdt.idee.es/1.0.0/raster-dem/{z}/{x}/{y}.png'], minzoom: 5, maxzoom: 15 },
   },
   layers: [
     { id: 'background', type: 'background', paint: { 'background-color': BACKGROUND } },
     { id: 'water', type: 'fill', source: 'base', 'source-layer': 'water', paint: { 'fill-color': '#9ec9e8' } },
+    { id: 'relief', type: 'hillshade', source: 'relief', paint: { 'hillshade-exaggeration': 0.1 } },
   ],
 }
+
+// A flat terrain-RGB tile (0 m) of `size` pixels, encoded as a PNG.
+function terrainTile(size) {
+  const row = Buffer.concat([Buffer.from([0]), Buffer.from(Array.from({ length: size }, () => [1, 134, 160, 255]).flat())])
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type), data])
+    const length = Buffer.alloc(4)
+    length.writeUInt32BE(data.length)
+    const checksum = Buffer.alloc(4)
+    checksum.writeUInt32BE(crc32(body))
+    return Buffer.concat([length, body, checksum])
+  }
+  const header = Buffer.alloc(13)
+  header.writeUInt32BE(size, 0)
+  header.writeUInt32BE(size, 4)
+  header.set([8, 6, 0, 0, 0], 8)
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(Buffer.concat(Array.from({ length: size }, () => row)))),
+    chunk('IEND', Buffer.alloc(0)),
+  ])
+}
+
+const reliefTiles = [terrainTile(256), terrainTile(512)]
 
 const mapBlock = (page) => page.locator('section[data-route-map]')
 const mapControl = (page) => mapBlock(page).locator('button[data-map-control]')
@@ -32,7 +63,7 @@ const mapStatus = (page) => mapBlock(page).getByRole('status')
 // Serves the intercepted cartography and records every request that leaves
 // the site. `cartography.failStyle` makes the style answer 500.
 async function interceptCartography(page, base) {
-  const cartography = { failStyle: false, requests: [], foreign: [] }
+  const cartography = { failStyle: false, reliefMismatches: 0, requests: [], foreign: [] }
   const site = new URL(base).host
   page.on('request', (request) => {
     const url = new URL(request.url())
@@ -45,6 +76,11 @@ async function interceptCartography(page, base) {
       return cartography.failStyle
         ? route.fulfill({ status: 500, body: '' })
         : route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fixtureStyle) })
+    }
+    if (url.host === 'xyz-mdt.idee.es') {
+      const column = Number(url.pathname.split('/').at(-2))
+      cartography.reliefMismatches += column % 2
+      return route.fulfill({ status: 200, contentType: 'image/png', body: reliefTiles[column % 2] })
     }
     return route.fulfill({ status: 200, contentType: 'application/x-protobuf', body: '' })
   })
@@ -151,6 +187,7 @@ const mapActivation = (base, path, prefix, text, width) => async (page) => {
   if (await page.evaluate(() => window.__geolocationCalls) !== 0) throw new Error('the map requested geolocation')
   assertPrivateRequests(cartography)
   if (!cartography.requests.some((request) => request.endsWith(STYLE_PATH))) throw new Error('the configured style was not used')
+  if (cartography.reliefMismatches === 0) throw new Error('the mismatched relief was never requested')
   if (await page.evaluate(() => document.documentElement.scrollWidth) > width) throw new Error(`page overflows at ${width} px`)
 }
 

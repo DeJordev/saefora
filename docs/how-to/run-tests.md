@@ -265,8 +265,9 @@ catálogo castelán a unha ruta nova; e a URL dunha ruta retirada.
 
 Catro escenarios máis usan o MapLibre real en Chromium coa URL do estilo do
 IGN que levan as páxinas xeradas, pero interceptan os seus servidores cun
-estilo mínimo determinista e teselas baleiras; calquera outro pedido externo
-fai fallar o escenario. Proban que nada do mapa se descarga antes de
+estilo mínimo determinista, teselas vectoriais baleiras e teselas de relevo
+de tamaños distintos que reproducen os erros do relevo oficial; calquera outro
+pedido externo fai fallar o escenario. Proban que nada do mapa se descarga antes de
 activalo, que «Mostrar mapa» por teclado conserva o foco e debuxa o trazado
 enteiro dentro do mapa, a 1280 px en galego e a 320 px en castelán sen
 desbordamento horizontal, que o botón de achegar está localizado, que o

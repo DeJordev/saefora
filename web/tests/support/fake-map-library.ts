@@ -13,6 +13,10 @@ export class FakeMap implements MapPort {
   readonly sources: Array<{ id: string; source: unknown }> = []
   readonly layers: Array<Record<string, unknown>> = []
   readonly fits: Array<{ bounds: unknown; options: unknown }> = []
+  /** Source types of the loaded style, by source id. */
+  styleSources: Record<string, string> = {}
+  /** Added sources whose data has not loaded yet. */
+  readonly pendingSources = new Set<string>()
   removals = 0
 
   constructor(readonly options: RouteMapOptions) {}
@@ -47,6 +51,15 @@ export class FakeMap implements MapPort {
 
   fitBounds(bounds: unknown, options: unknown) {
     this.fits.push({ bounds, options })
+  }
+
+  getSource(id: string) {
+    const type = this.styleSources[id] ?? (this.sources.some((source) => source.id === id) ? 'geojson' : undefined)
+    return type ? { type } : undefined
+  }
+
+  isSourceLoaded(id: string) {
+    return this.sources.some((source) => source.id === id) && !this.pendingSources.has(id)
   }
 
   remove() {
@@ -107,6 +120,6 @@ export async function flush() {
 
 /** Drives a created map through style load and first render. */
 export function render(map: FakeMap) {
-  map.emit('load')
-  map.emit('idle')
+  map.emit('style.load')
+  map.emit('render')
 }

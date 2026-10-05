@@ -5,6 +5,7 @@
  * A session owns its map, event subscriptions and readiness timeout. It reports
  * ready at most once, after the route is drawn and the map has rendered, and
  * reports at most one failure, after which it has already removed the map.
+ * Errors of decorative relief (raster-dem) sources are tolerated.
  * Disposal is idempotent and silent; a library import that settles afterwards
  * creates nothing, because a dynamic import itself cannot be cancelled.
  */
@@ -33,7 +34,7 @@ export type RouteMapOptions = {
   locale: Record<string, string>
 }
 
-const ROUTE_MAP_EVENTS = ['load', 'idle', 'error', 'webglcontextlost'] as const
+const ROUTE_MAP_EVENTS = ['style.load', 'render', 'error', 'webglcontextlost'] as const
 
 /** Map events a session subscribes to. */
 export type RouteMapEvent = (typeof ROUTE_MAP_EVENTS)[number]
@@ -45,6 +46,8 @@ export type MapPort = {
   addSource(id: string, source: SourceSpecification): void
   addLayer(layer: AddLayerObject): void
   fitBounds(bounds: LngLatBoundsLike, options: FitBoundsOptions): void
+  getSource(id: string): { type: string } | undefined
+  isSourceLoaded(id: string): boolean
   remove(): void
 }
 
@@ -115,9 +118,15 @@ export function openRouteMap(
   const timeout = setTimeout(() => fail('timeout'), ROUTE_MAP_READY_TIMEOUT_MS)
 
   const listeners: Record<RouteMapEvent, (event?: unknown) => void> = {
-    load: () => drawRoute(),
-    idle: () => reportReady(),
-    error: () => fail('resource'),
+    // Not `load`, which waits for every source: a mismatched relief tile in
+    // the initial view could then keep the route from ever being drawn.
+    'style.load': () => drawRoute(),
+    render: () => reportReady(),
+    error: (event) => {
+      if (!isReliefError(map, event)) {
+        fail('resource')
+      }
+    },
     webglcontextlost: () => fail('context-lost'),
   }
 
@@ -171,8 +180,10 @@ export function openRouteMap(
     state = 'drawn'
   }
 
+  // A render with the route data loaded, not MapLibre's `idle`: mismatched
+  // relief tiles can keep other sources from ever settling.
   function reportReady() {
-    if (state !== 'drawn') {
+    if (state !== 'drawn' || map?.isSourceLoaded(ROUTE_SOURCE) !== true) {
       return
     }
     state = 'ready'
@@ -182,6 +193,19 @@ export function openRouteMap(
 
   load().then(start, () => fail('import'))
   return { dispose: () => close() }
+}
+
+/**
+ * Whether an error comes from a raster-dem (relief) source of the style. The
+ * official IGN relief emits per-tile errors that leave the map usable, so they
+ * never fail a session; every other source, and an error without one such as
+ * the style document, does.
+ */
+function isReliefError(map: MapPort | undefined, event: unknown): boolean {
+  if (map === undefined || typeof event !== 'object' || event === null || !('sourceId' in event)) {
+    return false
+  }
+  return typeof event.sourceId === 'string' && map.getSource(event.sourceId)?.type === 'raster-dem'
 }
 
 function mapOptions(request: RouteMapRequest): RouteMapOptions {
