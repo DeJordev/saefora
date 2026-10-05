@@ -7,8 +7,10 @@
  * A single origin is kept, identified by its history position and full URL,
  * and only the detail entry opened right after it is its visit. The snapshot
  * holds catalogue summaries, the applied filters, the opaque continuation
- * cursor, the settled continuation state and the scroll offset; never
- * requests, abort controllers, DOM nodes, evaluations or detail data. A
+ * cursor and the settled continuation state; never requests, abort
+ * controllers, DOM nodes, evaluations or detail data. The scroll offset is
+ * not kept: the router saves it in the history entry and restores it, so it
+ * stays the only scroll owner. A
  * restored list is an exploration convenience, not a statement that those
  * routes remain public.
  */
@@ -35,7 +37,6 @@ export type CatalogueDeparture = {
   routes: readonly RouteSummary[]
   nextCursor: string | undefined
   append: DepartingAppend
-  scrollY: number
 }
 
 /** What a return restores; the continuation is never left loading. */
@@ -44,7 +45,6 @@ export type CatalogueSnapshot = {
   routes: readonly RouteSummary[]
   nextCursor: string | undefined
   append: 'idle' | 'error' | 'end'
-  scrollY: number
   originRouteId: string
 }
 
@@ -74,7 +74,6 @@ export function createCatalogueReturn() {
           nextCursor: departure.nextCursor,
           // An abandoned page is retried from the same cursor on request.
           append: departure.append === 'loading' ? 'idle' : departure.append,
-          scrollY: departure.scrollY,
           originRouteId: departure.originRouteId,
         },
       }

@@ -27,7 +27,6 @@ function departure(overrides: Partial<CatalogueDeparture> = {}): CatalogueDepart
     routes: [summary('route-a'), summary('route-b')],
     nextCursor: 'cursor-3',
     append: 'idle',
-    scrollY: 640,
     ...overrides,
   }
 }
@@ -42,7 +41,6 @@ describe('createCatalogueReturn', () => {
       routes: [summary('route-a'), summary('route-b')],
       nextCursor: 'cursor-3',
       append: 'idle',
-      scrollY: 640,
       originRouteId: 'route-b',
     })
   })
