@@ -13,12 +13,19 @@
  * useRouteCataloguePages; this component composes them with the filters,
  * focus and feedback. Renders only returned summaries in response order;
  * failures show generic localized feedback.
+ *
+ * With a configured style, the optional map sits before the list. Its
+ * markers are the loaded cards; searching its area or resetting it applies
+ * the filters like a duration choice. Selecting a marker highlights and
+ * scrolls to that card without moving focus; replacing the results clears
+ * the selection, which only a visitor's activation sets.
  */
-import { computed, nextTick, onMounted, ref, useId } from 'vue'
+import { computed, nextTick, onMounted, ref, useId, watch } from 'vue'
 
 import type { RouteSummary } from '../../generated/types.gen'
 import { messages, type Locale } from '../i18n/messages'
-import { DURATION_LIMITS, detailPath, type CatalogueFilters } from './navigation-query'
+import { DURATION_LIMITS, detailPath, type Bbox, type CatalogueFilters } from './navigation-query'
+import RouteCatalogueMap from './RouteCatalogueMap.vue'
 import { displayText, routeFactFormat } from './route-facts'
 import { useCatalogueNavigation, type CatalogueLocation } from './useCatalogueNavigation'
 import { useRouteCataloguePages } from './useRouteCataloguePages'
@@ -27,6 +34,8 @@ const props = defineProps<{
   locale: Locale
   /** URL the filters are shared through; without it they stay out of any URL. */
   location?: CatalogueLocation
+  /** Deployment-configured cartographic style; without it there is no map. */
+  styleUrl?: string
 }>()
 
 const heading = ref<HTMLHeadingElement>()
@@ -35,6 +44,8 @@ const statusLine = ref<HTMLParagraphElement>()
 const list = ref<HTMLUListElement>()
 const continueButton = ref<HTMLButtonElement>()
 const durationSelectId = useId()
+const cardIdPrefix = useId()
+const selectedRouteId = ref<string>()
 // An absent filter is unrestricted; the generated client then omits it.
 const { filters, rejected, restore, apply, returned, follow } = useCatalogueNavigation(props.location)
 const snapshot = returned()
@@ -100,8 +111,31 @@ async function retry(): Promise<void> {
 
 function selectDuration(event: Event): void {
   const value = Number((event.target as HTMLSelectElement).value)
-  apply({ ...filters.value, maxDurationMinutes: DURATION_LIMITS.find((limit) => limit === value) })
+  replaceFilters({ ...filters.value, maxDurationMinutes: DURATION_LIMITS.find((limit) => limit === value) })
+}
+
+function replaceFilters(next: CatalogueFilters): void {
+  apply(next)
   void load()
+}
+
+function applyArea(area: Bbox): void {
+  replaceFilters({ ...filters.value, bbox: area })
+}
+
+function resetArea(): void {
+  replaceFilters({ ...filters.value, bbox: undefined })
+}
+
+function cardId(routeId: string): string {
+  return `${cardIdPrefix}-${routeId}`
+}
+
+// Only the visitor's activation selects, so only it scrolls; immediate
+// scrolling also respects reduced motion.
+function selectRoute(routeId: string): void {
+  selectedRouteId.value = routeId
+  document.getElementById(cardId(routeId))?.scrollIntoView({ block: 'nearest' })
 }
 
 function openRoute(event: MouseEvent, route: RouteSummary): void {
@@ -119,6 +153,12 @@ function focusOrigin(routeId: string): void {
   const index = routes.value.findIndex((route) => route.id === routeId)
   list.value?.children[index]?.querySelector('a')?.focus({ preventScroll: true })
 }
+
+watch(routes, (current) => {
+  if (!current.some((route) => route.id === selectedRouteId.value)) {
+    selectedRouteId.value = undefined
+  }
+})
 
 // Linked filters are read only in the browser, so the generated shell and
 // its hydration never depend on a query string.
@@ -184,13 +224,28 @@ onMounted(() => {
     >
       {{ text.retry }}
     </button>
+    <RouteCatalogueMap
+      v-if="styleUrl"
+      :locale="locale"
+      :style-url="styleUrl"
+      :routes="routes"
+      :more-remaining="nextCursor !== undefined"
+      :applied-area="filters.bbox"
+      :selected-route-id="selectedRouteId"
+      @apply="applyArea"
+      @reset="resetArea"
+      @select="selectRoute"
+    />
     <ul
       v-if="state === 'success'"
       ref="list"
     >
       <li
         v-for="route in routes"
+        :id="cardId(route.id)"
         :key="route.id"
+        :data-selected="route.id === selectedRouteId ? 'true' : undefined"
+        class="route-card"
       >
         <h2>
           <a
@@ -199,6 +254,9 @@ onMounted(() => {
             @click="openRoute($event, route)"
           >{{ displayText(route.name, locale).text }}</a>
         </h2>
+        <p v-if="route.id === selectedRouteId">
+          {{ messages[locale].catalogueMap.selected }}
+        </p>
         <dl>
           <dt>{{ factLabels.duration }}</dt>
           <dd>{{ facts.duration(route.intendedDurationMinutes) }}</dd>
@@ -219,3 +277,11 @@ onMounted(() => {
     </button>
   </section>
 </template>
+
+<style scoped>
+/* Selection is shown by a thick border and text, not by colour alone. */
+.route-card[data-selected='true'] {
+  border-inline-start: 0.375rem solid currentColor;
+  padding-inline-start: 0.75rem;
+}
+</style>

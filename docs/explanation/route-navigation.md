@@ -38,6 +38,19 @@ a corrección consérvaas tal como chegaron. As ligazóns xeradas só escriben o
 parámetros documentados; ningunha leva cursores, identificadores internos de
 obxectivos de pronóstico nin un destino de retorno arbitrario.
 
+## Zona do catálogo desde o mapa
+
+Co mapa do catálogo activo, mover ou achegar o mapa non escribe a URL nin pide
+rutas. «Buscar nesta zona» aplica a zona visible como `bbox` coa duración
+escollida, substitúe a entrada actual do historial conservando as claves
+alleas, esquece a orixe de retorno e pide unha primeira páxina nova sen
+cursor. «Ver toda Galicia» só retira `bbox`, conserva a duración e tamén
+volve empezar. Cambiar a duración usa a zona aplicada, nunca unha vista do
+mapa aínda sen buscar. A vista pendente e a ruta seleccionada no mapa non
+entran na URL. Mentres a nova páxina carga desaparecen as tarxetas, os
+marcadores e a selección anteriores, e unha resposta obsoleta non cambia nada;
+as páxinas seguintes engaden tarxetas e marcadores sen mover o mapa.
+
 ## Día do detalle
 
 O detalle le `date` cando se abre e agarda á primeira valoración que responde

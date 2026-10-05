@@ -15,6 +15,7 @@ useHead({
 })
 
 const location = useRouterCatalogueLocation()
+const mapStyleUrl = useRuntimeConfig().public.routeMapStyleUrl
 </script>
 
 <template>
@@ -23,6 +24,7 @@ const location = useRouterCatalogueLocation()
     <RouteCatalogue
       locale="gl"
       :location="location"
+      :style-url="mapStyleUrl"
     />
   </main>
   <footer />
