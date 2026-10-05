@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, type Page, type TestInfo, test } from '@playwright/test'
+import { expect, type Locator, type Page, type TestInfo, test } from '@playwright/test'
 
 import { evaluateAxeViolations } from '../support/accessibility'
 import { type BrowserConsoleError, unexpectedConsoleErrors } from '../support/console'
@@ -22,6 +22,9 @@ const entries = [
     filteredEmpty: 'Non hai rutas que se axusten á duración máxima escollida.',
     loadMore: 'Cargar máis',
     retry: 'Reintentar',
+    showMap: 'Mostrar mapa',
+    resetArea: 'Ver toda Galicia',
+    mapLinks: ['scne.es', 'Política de datos do IGN'],
     loadingMore: 'Cargando máis rutas.',
     moreError: 'Non foi posible cargar máis rutas. Téntao de novo.',
     noMore: 'Non hai máis rutas.',
@@ -44,6 +47,9 @@ const entries = [
     filteredEmpty: 'No hay rutas que se ajusten a la duración máxima elegida.',
     loadMore: 'Cargar más',
     retry: 'Reintentar',
+    showMap: 'Mostrar mapa',
+    resetArea: 'Ver toda Galicia',
+    mapLinks: ['scne.es', 'Política de datos del IGN'],
     loadingMore: 'Cargando más rutas.',
     moreError: 'No ha sido posible cargar más rutas. Inténtalo de nuevo.',
     noMore: 'No hay más rutas.',
@@ -149,6 +155,17 @@ function firstPageURL(page: Page): string {
   return new URL(`${listPath}?limit=20`, page.url()).toString()
 }
 
+// The list status precedes the link notices and the map's own status, which
+// are separate live regions inside the same main landmark.
+function listStatus(page: Page): Locator {
+  return page.getByRole('main').getByRole('status').first()
+}
+
+// The continuation control is renamed to the retry label after a failed page.
+function continuation(page: Page, entry: { loadMore: string; retry: string }): Locator {
+  return page.getByRole('button', { name: new RegExp(`^(${entry.loadMore}|${entry.retry})$`) })
+}
+
 for (const entry of entries) {
   test(`ready: ${entry.path} opens its accessible localized catalogue`, async ({ page }, testInfo) => {
     test.skip(scenario !== 'ready', 'This assertion belongs to the ready scenario; the runner asserts it in that pass.')
@@ -173,10 +190,20 @@ for (const entry of entries) {
     }
     await expect(page.getByRole('main').getByRole('listitem').first().locator('dd')).toHaveText(entry.facts)
     await expect(page.getByText(entry.more)).toBeVisible()
-    await expect(page.getByRole('button')).toHaveText([entry.loadMore])
+    await expect(continuation(page, entry)).toHaveText(entry.loadMore)
+    await expect(page.getByRole('button', { name: entry.retry, exact: true })).toHaveCount(0)
 
+    // The inactive map block sits between the duration control and the cards.
     await page.keyboard.press('Tab')
     await expect(page.getByLabel(entry.durationLabel)).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(page.getByRole('button', { name: entry.showMap })).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(page.getByRole('button', { name: entry.resetArea })).toBeFocused()
+    for (const name of entry.mapLinks) {
+      await page.keyboard.press('Tab')
+      await expect(page.getByRole('link', { name })).toBeFocused()
+    }
     await page.keyboard.press('Tab')
     await expect(links.first()).toBeFocused()
 
@@ -197,12 +224,12 @@ for (const entry of entries) {
 
     await page.goto(entry.catalogue)
 
-    await expect(page.getByRole('status')).toHaveText(entry.error)
+    await expect(listStatus(page)).toHaveText(entry.error)
     await expect(page.getByRole('main')).not.toContainText('error')
     await expect(page.getByRole('list')).toHaveCount(0)
     expect(await blockingAxeViolations(page, testInfo)).toEqual([])
 
-    await page.getByRole('button').focus()
+    await page.getByRole('button', { name: entry.retry, exact: true }).focus()
     await page.keyboard.press('Enter')
 
     await expect(page.getByRole('main').getByRole('listitem').getByRole('link')).toHaveText(entry.names)
@@ -235,7 +262,7 @@ for (const entry of entries) {
     // unlike arrow keys, which open the picker on macOS.
     await page.keyboard.press(entry.durationKey)
 
-    await expect(page.getByRole('status')).toHaveText(entry.filteredEmpty)
+    await expect(listStatus(page)).toHaveText(entry.filteredEmpty)
     await expect(page.getByRole('list')).toHaveCount(0)
     await expect(page.getByText(entry.more)).toHaveCount(0)
     await expect(select).toBeFocused()
@@ -270,17 +297,17 @@ for (const entry of entries) {
     await page.goto(entry.catalogue)
     const links = page.getByRole('main').getByRole('listitem').getByRole('link')
     await expect(links).toHaveText(entry.names)
-    const button = page.getByRole('button')
+    const button = continuation(page, entry)
     await button.focus()
 
     await page.keyboard.press('Enter')
-    await expect(page.getByRole('status')).toHaveText(entry.loadingMore)
+    await expect(listStatus(page)).toHaveText(entry.loadingMore)
     await page.keyboard.press('Enter')
     await expect(links).toHaveText(entry.names)
     await expect(button).toBeFocused()
     releaseFailure()
 
-    await expect(page.getByRole('status')).toHaveText(entry.moreError)
+    await expect(listStatus(page)).toHaveText(entry.moreError)
     await expect(button).toHaveText(entry.retry)
     await expect(button).toBeFocused()
     await expect(links).toHaveText(entry.names)
@@ -295,9 +322,9 @@ for (const entry of entries) {
     await button.focus()
     await page.keyboard.press('Enter')
 
-    await expect(page.getByRole('status')).toHaveText(entry.noMore)
-    await expect(page.getByRole('status')).toBeFocused()
-    await expect(page.getByRole('button')).toHaveCount(0)
+    await expect(listStatus(page)).toHaveText(entry.noMore)
+    await expect(listStatus(page)).toBeFocused()
+    await expect(button).toHaveCount(0)
     await expect(links).toHaveCount(3)
     expect(await blockingAxeViolations(page, testInfo)).toEqual([])
     expect(log.listRequests.map((url) => url.search)).toEqual([
@@ -333,7 +360,7 @@ for (const entry of entries) {
       await link.click()
 
       await expect(page).toHaveURL(new URL(entry.catalogue, page.url()).toString())
-      await expect(page.getByRole('status')).toHaveText(entry.loading)
+      await expect(listStatus(page)).toHaveText(entry.loading)
       expect(log.listRequests).toEqual([])
       expect(unexpectedHTTPResponses(log.unsuccessfulResponses)).toEqual([])
     })
@@ -347,8 +374,8 @@ for (const entry of entries) {
 
     await expect(page).toHaveURL(new URL(entry.catalogue, page.url()).toString())
     await expect(page.locator('html')).toHaveAttribute('lang', entry.language)
-    await expect(page.getByRole('status')).toHaveText(entry.error)
-    await expect(page.getByRole('button')).toBeVisible()
+    await expect(listStatus(page)).toHaveText(entry.error)
+    await expect(page.getByRole('button', { name: entry.retry, exact: true })).toBeVisible()
     await expect(page.getByRole('list')).toHaveCount(0)
     expect(await blockingAxeViolations(page, testInfo)).toEqual([])
     // The managed API's generic list 500 is contractual in this scenario.
