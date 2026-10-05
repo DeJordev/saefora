@@ -97,6 +97,36 @@ módulo irmán que unha copia simple do ficheiro deixaría fóra. A
 importación dinámica non se pode cancelar, pero se remata despois de pechar a
 sesión non crea ningún mapa.
 
+## Sesión do mapa do catálogo
+
+`web/app/routeexperience/catalogue-map.ts` abre a sesión do mapa do catálogo
+coa mesma biblioteca, o mesmo estilo e a mesma interacción, sen copias do
+mundo. Comeza sobre Galicia ou, se hai unha área aplicada, encádraa unha vez
+sen animación. Está lista cando o estilo cargou e o mapa renderizou, aínda que
+non haxa rutas; os fallos, o límite de 15 segundos, a tolerancia ao relevo e a
+liberación seguen as regras do detalle, e liberar a sesión elimina tamén os
+marcadores.
+
+Cada ruta das páxinas xa cargadas ten un marcador aproximado no punto medio da
+caixa do seu trazado completo, `[(oeste + leste) / 2, (sur + norte) / 2]`
+segundo `catalogue-map-geometry.ts`. Ese punto pode non estar sobre a ruta nin
+dentro da zona buscada, aínda que o trazado a cruce. Unha caixa degradada nun
+eixe ou nos dous segue tendo marcador; unha caixa non finita, fóra de rango ou
+invertida non o ten, e a súa tarxeta HTML consérvase. Non se piden detalles nin
+trazados das rutas.
+
+Os marcadores son botóns HTML co nome da ruta como texto no seu idioma e unha
+nota de posición aproximada; nunca se insire o nome como marcado. Os marcadores
+coincidentes seguen sendo botóns separados na orde das rutas. Activar un só
+avisa ao catálogo; a selección amósase con `aria-pressed`, e nin seleccionar
+nin cargar máis páxinas move o mapa.
+
+A sesión só comunica os movementos que fai a persoa, non os propios. A zona
+visible convértese nunha área de petición oeste, sur, leste e norte sen
+redondear, limitada aos rangos ±180° e ±90°; se non é finita, non ten extensión
+positiva ou cruza o antimeridiano, non hai área válida. A sesión nunca pide
+rutas por si mesma.
+
 ## Configuración
 
 A URL do estilo é configuración de despregamento:

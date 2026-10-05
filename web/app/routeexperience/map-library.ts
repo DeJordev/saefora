@@ -4,12 +4,14 @@
  * of tolerated relief errors. Each map keeps its own session owner and its
  * own narrow port, which the loaded library satisfies.
  */
-import type { Map, MapOptions } from 'maplibre-gl'
+import type { Map, MapOptions, Marker } from 'maplibre-gl'
 
-/** The loaded map library, reduced to map construction. */
+/** The loaded map library, reduced to map and marker construction. */
 export type MapLibrary = {
   /** Creates a configured map; throws when it cannot, for example without WebGL. */
   createMap(options: MapOptions): Map
+  /** Creates a marker whose element is the given, centred on its position. */
+  createMarker(options: { element: HTMLElement }): Marker
 }
 
 /** The initial view over Galicia. */
@@ -36,7 +38,7 @@ export const MAP_INTERACTION = {
  * zoom controls and no keyboard or touch rotation.
  */
 export async function loadMapLibrary(): Promise<MapLibrary> {
-  const [{ Map, NavigationControl, setWorkerUrl }, { default: workerUrl }] = await Promise.all([
+  const [{ Map, Marker, NavigationControl, setWorkerUrl }, { default: workerUrl }] = await Promise.all([
     import('maplibre-gl'),
     import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'),
     import('maplibre-gl/dist/maplibre-gl.css'),
@@ -49,6 +51,9 @@ export async function loadMapLibrary(): Promise<MapLibrary> {
       map.keyboard.disableRotation()
       map.addControl(new NavigationControl({ showCompass: false }))
       return map
+    },
+    createMarker({ element }) {
+      return new Marker({ element, anchor: 'center' })
     },
   }
 }
