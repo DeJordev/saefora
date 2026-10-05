@@ -32,8 +32,9 @@ A experiencia web e a valoración meteorolóxica non forman parte destas lectura
 
 [`web/app/routeexperience`](../../web/app/routeexperience) consome a API
 pública desde o navegador. `RouteCatalogue.vue` pide a primeira páxina de
-20 rutas, sen área, e amosa na orde recibida o nome, a duración editorial
-exacta (220 minutos son 3 h 40 min), a distancia e o desnivel. Na interface en
+20 rutas, sen área, a través de `useRouteCataloguePages.ts`, dono das páxinas
+cargadas e da única petición en curso, e amosa na orde recibida o nome, a
+duración editorial exacta (220 minutos son 3 h 40 min), a distancia e o desnivel. Na interface en
 castelán usa o nome revisado en castelán ou, se non existe, o galego marcado
 con `lang="gl"`. Anuncia a carga, o catálogo baleiro, o aviso de máis
 resultados e un erro xenérico con reintento; ao desmontarse cancela a petición

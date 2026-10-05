@@ -9,22 +9,19 @@
  * router can restore its scroll position, and gives keyboard focus back to the
  * followed link unless the visitor already placed it elsewhere.
  *
- * Owns exactly one in-flight generated listRoutes request at a time: a new
- * duration choice or unmount aborts it, and a settlement that no longer
- * belongs to the active request never changes state, cursor or focus.
- * Continuations repeat the applied filters with the exact opaque cursor of the
- * last successful page; a failed page keeps its cursor for retry and an empty
- * additional page ends the catalogue. Renders only returned summaries in
- * response order; failures show generic localized feedback.
+ * Route pages and their single in-flight request belong to
+ * useRouteCataloguePages; this component composes them with the filters,
+ * focus and feedback. Renders only returned summaries in response order;
+ * failures show generic localized feedback.
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId } from 'vue'
+import { computed, nextTick, onMounted, ref, useId } from 'vue'
 
-import { listRoutes } from '../../generated'
-import type { RouteList, RouteSummary } from '../../generated/types.gen'
+import type { RouteSummary } from '../../generated/types.gen'
 import { messages, type Locale } from '../i18n/messages'
 import { DURATION_LIMITS, detailPath, type CatalogueFilters } from './navigation-query'
 import { displayText, routeFactFormat } from './route-facts'
 import { useCatalogueNavigation, type CatalogueLocation } from './useCatalogueNavigation'
+import { useRouteCataloguePages } from './useRouteCataloguePages'
 
 const props = defineProps<{
   locale: Locale
@@ -32,16 +29,6 @@ const props = defineProps<{
   location?: CatalogueLocation
 }>()
 
-const PAGE_SIZE = 20
-
-type State = 'loading' | 'empty' | 'success' | 'error'
-// Continuation feedback once a first page succeeded; 'end' admits no further page.
-type AppendState = 'idle' | 'loading' | 'error' | 'end'
-
-const state = ref<State>('loading')
-const appendState = ref<AppendState>('idle')
-const routes = shallowRef<readonly RouteSummary[]>([])
-const nextCursor = ref<string>()
 const heading = ref<HTMLHeadingElement>()
 const retryButton = ref<HTMLButtonElement>()
 const statusLine = ref<HTMLParagraphElement>()
@@ -50,15 +37,8 @@ const continueButton = ref<HTMLButtonElement>()
 const durationSelectId = useId()
 // An absent filter is unrestricted; the generated client then omits it.
 const { filters, rejected, restore, apply, returned, follow } = useCatalogueNavigation(props.location)
-let activeRequest: AbortController | undefined
-
 const snapshot = returned()
-if (snapshot !== undefined) {
-  routes.value = snapshot.routes
-  nextCursor.value = snapshot.nextCursor
-  appendState.value = snapshot.append
-  state.value = 'success'
-}
+const { state, appendState, routes, nextCursor, busy, load, loadMore: appendPage } = useRouteCataloguePages(filters, snapshot)
 
 const text = computed(() => messages[props.locale].catalogue)
 const statusMessage = computed(() => {
@@ -89,87 +69,15 @@ function emptyMessage({ bbox, maxDurationMinutes }: CatalogueFilters): string {
   return maxDurationMinutes === undefined ? text.value.empty : text.value.filteredEmpty
 }
 
-async function requestPage(
-  { bbox, maxDurationMinutes }: CatalogueFilters,
-  cursor: string | undefined,
-  signal: AbortSignal,
-): Promise<RouteList | undefined> {
-  try {
-    const area = bbox === undefined ? undefined : [...bbox] as [number, number, number, number]
-    const result = await listRoutes({ query: { limit: PAGE_SIZE, bbox: area, maxDurationMinutes, cursor }, signal })
-    return Array.isArray(result.data?.items) ? result.data : undefined
-  } catch {
-    return undefined
-  }
-}
-
-function startRequest(): AbortController {
-  activeRequest?.abort()
-  activeRequest = new AbortController()
-  return activeRequest
-}
-
-// True when the request still owns the catalogue; ownership is then released.
-function settle(request: AbortController): boolean {
-  if (activeRequest !== request) {
-    return false
-  }
-  activeRequest = undefined
-  return true
-}
-
-// Resolves true only when this load settled as the active request.
-async function load(): Promise<boolean> {
-  const request = startRequest()
-  routes.value = []
-  nextCursor.value = undefined
-  appendState.value = 'idle'
-  state.value = 'loading'
-
-  const page = await requestPage(filters.value, undefined, request.signal)
-  if (!settle(request)) {
-    return false
-  }
-  if (page === undefined) {
-    state.value = 'error'
-    return true
-  }
-  routes.value = page.items
-  nextCursor.value = page.nextCursor
-  state.value = page.items.length === 0 ? 'empty' : 'success'
-  return true
-}
-
 // Appends the page after the current cursor. Only a visitor still on the
 // continuation control is moved, to the first new link or else to the
 // terminal message.
 async function loadMore(): Promise<void> {
-  const cursor = nextCursor.value
-  if (activeRequest !== undefined || cursor === undefined) {
+  const accepted = await appendPage((append) => ({ append, ownsFocus: document.activeElement === continueButton.value }))
+  if (accepted === undefined || !accepted.ownsFocus) {
     return
   }
-  const request = startRequest()
-  appendState.value = 'loading'
-
-  const page = await requestPage(filters.value, cursor, request.signal)
-  if (!settle(request)) {
-    return
-  }
-  if (page === undefined) {
-    appendState.value = 'error'
-    return
-  }
-  const ownsFocus = document.activeElement === continueButton.value
-  const firstNew = routes.value.length
-  // An empty page is terminal even if it unexpectedly carries a cursor.
-  const ended = page.items.length === 0 || page.nextCursor === undefined
-  const appended = [...routes.value, ...page.items]
-  routes.value = appended
-  nextCursor.value = ended ? undefined : page.nextCursor
-  appendState.value = ended ? 'end' : 'idle'
-  if (!ownsFocus) {
-    return
-  }
+  const { firstNew, routes: appended } = accepted.append
   await nextTick()
   // A first-page load during the render replaces the routes this append showed.
   if (routes.value === appended) {
@@ -179,7 +87,7 @@ async function loadMore(): Promise<void> {
 }
 
 async function retry(): Promise<void> {
-  if (activeRequest !== undefined) {
+  if (busy()) {
     return
   }
   heading.value?.focus()
@@ -221,11 +129,6 @@ onMounted(() => {
   }
   restore()
   void load()
-})
-
-onBeforeUnmount(() => {
-  activeRequest?.abort()
-  activeRequest = undefined
 })
 </script>
 
