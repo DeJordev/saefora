@@ -58,7 +58,7 @@ export const messages = {
     },
     routeMap: {
       title: 'Mapa da ruta',
-      notice: 'O mapa descarga a cartografía do Instituto Geográfico Nacional desde os seus servidores. Ao mostralo, eses servidores reciben o teu enderezo IP e a zona que miras. Toda a información da ruta e das ventanas está nesta páxina tamén sen o mapa.',
+      notice: 'O mapa descarga a cartografía do Instituto Geográfico Nacional desde os seus servidores. Ao mostralo, eses servidores reciben o teu enderezo IP e a zona que miras. Toda a información da ruta e das xanelas está nesta páxina tamén sen o mapa.',
       show: 'Mostrar mapa',
       retry: 'Reintentar mapa',
       loading: 'Cargando o mapa.',

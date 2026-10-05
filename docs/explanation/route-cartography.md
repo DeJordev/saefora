@@ -3,7 +3,7 @@
 O detalle dunha ruta pode mostrar o trazado completo sobre a cartografía
 oficial do Instituto Geográfico Nacional (IGN). O mapa é unha axuda para
 entender o percorrido: toda a información necesaria para escoller unha ruta e
-unha ventana segue dispoñible en HTML aínda que o mapa non cargue.
+unha xanela segue dispoñible en HTML aínda que o mapa non cargue.
 
 ## Biblioteca e estilo
 
@@ -34,7 +34,7 @@ entre −90 e 90. Consérvanse todos os vértices na súa orde, coa tolerancia d
 simplificación da fonte GeoJSON de MapLibre fixada a cero, e
 a extensión calcúlase con todos eles, tamén cando o trazado non ten largura nun
 eixe. Se o trazado non é válido, o mapa non está dispoñible e non se fai ningún
-pedido de cartografía, pero os datos da ruta e as ventanas seguen igual: este
+pedido de cartografía, pero os datos da ruta e as xanelas seguen igual: este
 recoñecemento non forma parte do da publicación.
 
 ## Activación
