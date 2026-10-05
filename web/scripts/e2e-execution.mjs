@@ -14,7 +14,7 @@ const separator = ' › '
 /**
  * Required test identities per managed scenario, as
  * "project › file › describe titles › test title". Locale is part of each
- * title and the viewport is the project. Adding, renaming or removing a
+ * title; the map cases name their viewport in a describe title. Adding, renaming or removing a
  * browser test requires changing this list in the same commit.
  */
 export const requiredInventory = {
@@ -43,6 +43,30 @@ export const requiredInventory = {
     'chromium › route-catalogue.spec.ts › ready: /es/rutas/ ignores an obsolete first page after a duration change',
     'chromium › route-catalogue.spec.ts › ready: /es/rutas/ ignores an obsolete append after a duration change',
     'chromium › route-catalogue.spec.ts › ready: /es/rutas/ disposes pending work when leaving for the other locale',
+    'chromium › route-catalogue-map.spec.ts › desktop › ready: /rutas/ activates the map by keyboard and selects a marker without leaving the list',
+    'chromium › route-catalogue-map.spec.ts › desktop › ready: /rutas/ adds markers for appended pages and keeps further pages explicit',
+    'chromium › route-catalogue-map.spec.ts › desktop › ready: /rutas/ searches the visible area only on request, keeps it for duration and resets it',
+    'chromium › route-catalogue-map.spec.ts › desktop › ready: /rutas/ retries a failed area search with the applied filters',
+    'chromium › route-catalogue-map.spec.ts › desktop › ready: /rutas/ removes a linked area without activating the map',
+    'chromium › route-catalogue-map.spec.ts › desktop › ready: /rutas/ keeps the HTML catalogue usable when the map fails and retries it',
+    'chromium › route-catalogue-map.spec.ts › desktop › ready: /es/rutas/ activates the map by keyboard and selects a marker without leaving the list',
+    'chromium › route-catalogue-map.spec.ts › desktop › ready: /es/rutas/ adds markers for appended pages and keeps further pages explicit',
+    'chromium › route-catalogue-map.spec.ts › desktop › ready: /es/rutas/ searches the visible area only on request, keeps it for duration and resets it',
+    'chromium › route-catalogue-map.spec.ts › desktop › ready: /es/rutas/ retries a failed area search with the applied filters',
+    'chromium › route-catalogue-map.spec.ts › desktop › ready: /es/rutas/ removes a linked area without activating the map',
+    'chromium › route-catalogue-map.spec.ts › desktop › ready: /es/rutas/ keeps the HTML catalogue usable when the map fails and retries it',
+    'chromium › route-catalogue-map.spec.ts › 320 px › ready: /rutas/ activates the map by keyboard and selects a marker without leaving the list',
+    'chromium › route-catalogue-map.spec.ts › 320 px › ready: /rutas/ adds markers for appended pages and keeps further pages explicit',
+    'chromium › route-catalogue-map.spec.ts › 320 px › ready: /rutas/ searches the visible area only on request, keeps it for duration and resets it',
+    'chromium › route-catalogue-map.spec.ts › 320 px › ready: /rutas/ retries a failed area search with the applied filters',
+    'chromium › route-catalogue-map.spec.ts › 320 px › ready: /rutas/ removes a linked area without activating the map',
+    'chromium › route-catalogue-map.spec.ts › 320 px › ready: /rutas/ keeps the HTML catalogue usable when the map fails and retries it',
+    'chromium › route-catalogue-map.spec.ts › 320 px › ready: /es/rutas/ activates the map by keyboard and selects a marker without leaving the list',
+    'chromium › route-catalogue-map.spec.ts › 320 px › ready: /es/rutas/ adds markers for appended pages and keeps further pages explicit',
+    'chromium › route-catalogue-map.spec.ts › 320 px › ready: /es/rutas/ searches the visible area only on request, keeps it for duration and resets it',
+    'chromium › route-catalogue-map.spec.ts › 320 px › ready: /es/rutas/ retries a failed area search with the applied filters',
+    'chromium › route-catalogue-map.spec.ts › 320 px › ready: /es/rutas/ removes a linked area without activating the map',
+    'chromium › route-catalogue-map.spec.ts › 320 px › ready: /es/rutas/ keeps the HTML catalogue usable when the map fails and retries it',
   ],
   unavailable: [
     'chromium › foundation.spec.ts › unavailable: / shows safe catalogue feedback without diagnostics',

@@ -16,7 +16,7 @@ export default defineConfig({
   testDir: './tests/e2e',
   // Explicit names keep executable harness modules in this directory out of
   // discovery; each new browser spec is added here deliberately.
-  testMatch: ['**/foundation.spec.ts', '**/route-catalogue.spec.ts'],
+  testMatch: ['**/foundation.spec.ts', '**/route-catalogue.spec.ts', '**/route-catalogue-map.spec.ts'],
   grep: scenarioGrep(scenario),
   use: {
     baseURL,

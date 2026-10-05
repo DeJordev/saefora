@@ -127,7 +127,8 @@ DATABASE_URL='postgres://saefora:development-only@127.0.0.1:55432/saefora?sslmod
 Playwright só descobre os ficheiros nomeados en `testMatch` de
 `web/playwright.config.ts`: `web/tests/e2e/foundation.spec.ts` (entradas,
 metadatos, carcasa sen JavaScript e API non dispoñible) e
-`web/tests/e2e/route-catalogue.spec.ts` (o catálogo interactivo). Os demais
+`web/tests/e2e/route-catalogue.spec.ts` (o catálogo interactivo) e
+`web/tests/e2e/route-catalogue-map.spec.ts` (o mapa do catálogo). Os demais
 módulos dese directorio pertencen a outros harnesses. Cada proba leva a
 etiqueta do seu escenario (`@ready` ou `@unavailable`) e a configuración
 selecciona as do escenario en curso antes de executalas, polo que ningunha
@@ -179,11 +180,29 @@ idioma cunha petición pendente non afecta á nova. Axe analiza os estados de
 da lista. Calquera erro de páxina, de consola, petición fallida ou resposta
 HTTP non inducida explicitamente polo caso fai fallar a proba.
 
+`route-catalogue-map.spec.ts` usa o MapLibre real coa mesma cartografía
+determinista das probas estáticas do mapa: estilo e teselas interceptados nos
+servidores do IGN, sen rede, e `web/tests/support/catalogue-map-fixtures.ts`
+responde as peticións da lista cunha zona, cuxa caixa depende da vista e se
+valida (válida e nova nunha busca, idéntica á aplicada despois). Nos dous
+idiomas, en escritorio e a 320 px sen desbordamento horizontal, comproba que
+nada externo se pide antes de activar o mapa nin se pide xeolocalización, a
+activación co teclado con atribución visible, un marcador por tarxeta cargada
+que se engade ao cargar máis e o aviso das páxinas restantes, a selección dun
+marcador co teclado, que destaca a súa tarxeta sen abrir o detalle nin mover o
+foco, que achegar o mapa só deixa a vista pendente, «Buscar nesta zona» coa
+caixa visible e sen cursor, a duración sobre a zona aplicada e non sobre a
+pendente, «Ver toda Galicia» conservando a duración, o reintento dunha busca
+fallida cos filtros aplicados, a retirada dunha zona ligada sen activar o
+mapa, e que un mapa fallido mantén a duración, a zona, as ligazóns e a
+paxinación usables ata que se reintenta. Axe analiza o mapa activo e o
+fallido. Só se toleran as peticións de cartografía que o propio mapa cancela.
+
 Volver a «calquera duración» faise con `selectOption`: Chromium une nunha
 única busca as teclas escritas en menos dun segundo e en macOS as frechas e
 Inicio abren o selector, polo que ningunha tecla volve de forma determinista
-á primeira opción. Non substitúe a aceptación completa do mapa, da proba real
-contra a API e do detalle no navegador.
+á primeira opción. Non substitúe a proba real contra a API nin a aceptación
+do detalle no navegador.
 
 Cando cambies código concorrente, executa os tests unitarios de Go co detector
 de carreiras. O gate de CI usa esa opción:
