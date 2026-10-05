@@ -51,6 +51,8 @@ function fakeLocation(initial: QueryInput) {
         replacements.push(query)
         current = query
       },
+      entry: () => undefined,
+      open: () => {},
     },
   }
 }

@@ -1,13 +1,20 @@
 /**
- * Ownership of the catalogue filters shared through the URL. The applied
- * filters are read once from the location before the first request, malformed
- * link parameters are reported and removed, and every later filter change
- * replaces the current history entry, so Back never walks through filter
- * choices. Request settlements never write the URL: only the restoring read
- * and an explicit application do.
+ * Ownership of the catalogue filters shared through the URL and of the return
+ * to an explored list. The applied filters are read once from the location
+ * before the first request, malformed link parameters are reported and
+ * removed, and every later filter change replaces the current history entry,
+ * so Back never walks through filter choices. Request settlements never write
+ * the URL: only the restoring read and an explicit application do.
+ *
+ * Following a route records the exploration as this tab's single return
+ * origin before opening the detail in a new history entry; a return to that
+ * same entry hands the snapshot back instead of requesting again. New filters
+ * forget the origin.
  */
 import { shallowRef } from 'vue'
 
+import type { RouteSummary } from '../../generated/types.gen'
+import { catalogueReturn, type CatalogueEntry, type CatalogueSnapshot, type DepartingAppend } from './catalogue-return'
 import {
   catalogueLocationQuery,
   recognizeCatalogueQuery,
@@ -23,6 +30,17 @@ export type CatalogueLocation = {
   query(): QueryInput
   /** Replaces the current history entry's query, keeping its path and hash. */
   replace(query: QueryOutput): void
+  /** Identity of the current history entry, or undefined when none is known. */
+  entry(): CatalogueEntry | undefined
+  /** Opens an internal path in a new history entry without reloading the page. */
+  open(path: string): void
+}
+
+/** The explored list being left for a route. */
+export type ExploredList = {
+  routes: readonly RouteSummary[]
+  nextCursor: string | undefined
+  append: DepartingAppend
 }
 
 /**
@@ -52,10 +70,51 @@ export function useCatalogueNavigation(location: CatalogueLocation | undefined) 
   function apply(next: CatalogueFilters): void {
     filters.value = next
     rejected.value = []
+    catalogueReturn.invalidate()
     location?.replace(catalogueLocationQuery(location.query(), next))
   }
 
-  return { filters, rejected, restore, apply }
+  /**
+   * The snapshot of this history entry when it is the recorded origin, whose
+   * filters then apply. Only a client navigation can find one: a loaded page
+   * starts without any.
+   */
+  function returned(): CatalogueSnapshot | undefined {
+    const entry = location?.entry()
+    const snapshot = entry === undefined ? undefined : catalogueReturn.restore(entry)
+    if (snapshot !== undefined) {
+      filters.value = snapshot.filters
+    }
+    return snapshot
+  }
+
+  /**
+   * Handles a route link activation: a plain click records the explored list
+   * as the return origin and opens the route's detail in this tab; anything
+   * else is left to the link's real href.
+   */
+  function follow(event: MouseEvent, routeId: string, detailPath: string, list: ExploredList): void {
+    if (location === undefined || !followsInPlace(event)) {
+      return
+    }
+    event.preventDefault()
+    const entry = location.entry()
+    if (entry !== undefined) {
+      catalogueReturn.depart({ catalogue: entry, detailPath, originRouteId: routeId, filters: filters.value, ...list })
+    }
+    location.open(detailPath)
+  }
+
+  return { filters, rejected, restore, apply, returned, follow }
+}
+
+/**
+ * Whether a link activation should navigate within this tab: a plain primary
+ * click. Modified and middle clicks keep the browser's own behaviour, such
+ * as opening a new tab, and never touch this tab's return origin.
+ */
+export function followsInPlace(event: MouseEvent): boolean {
+  return !event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
 }
 
 /**
@@ -72,6 +131,14 @@ export function useRouterCatalogueLocation(): CatalogueLocation {
     replace: (query) => {
       const { path, hash } = router.currentRoute.value
       void router.replace({ path, query, hash })
+    },
+    entry: () => {
+      // The router numbers its history entries in history.state; the server has none.
+      const position: unknown = typeof window === 'undefined' ? undefined : window.history.state?.position
+      return typeof position === 'number' ? { position, fullPath: router.currentRoute.value.fullPath } : undefined
+    },
+    open: (path) => {
+      void router.push(path)
     },
   }
 }

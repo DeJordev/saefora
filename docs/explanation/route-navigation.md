@@ -56,6 +56,27 @@ de percorrer os días consultados, e non fai ningunha consulta nova. Mentres
 unha actualización está pendente a URL non cambia; cando se acepta, recolle o
 día reconciliado. Os cambios da consulta tampouco volven valorar a ruta.
 
+## Volver ao catálogo
+
+Un clic ordinario nunha ruta do catálogo abre o detalle na mesma lapela sen
+recargar a páxina e lembra esa exploración: os filtros aplicados, todas as
+tarxetas cargadas, o cursor opaco seguinte e o estado da continuación. Se ao
+saír había unha páxina pendente, a petición cancélase e a continuación queda
+dispoñible para pedila de novo co mesmo cursor. Ao volver a esa mesma entrada
+do historial, o catálogo móstrase de inmediato sen pedir nada, o enrutador
+recupera a posición do desprazamento que gardou nela e o foco do teclado volve
+á ligazón seguida, salvo que o visitante xa o puxese noutro sitio. A lista
+restaurada é unha comodidade para seguir explorando, non unha garantía de que
+esas rutas sigan publicadas: o detalle comproba sempre a dispoñibilidade en
+directo.
+
+A memoria é só desta lapela e garda unha única orixe: non usa
+`localStorage`, `sessionStorage`, cookies nin o servidor, e non garda
+peticións, valoracións nin datos do detalle. Unha recarga, outra lapela ou
+unha entrada directa empezan sen ela, e aplicar filtros novos esquécea. Os
+clics con modificadores ou co botón central seguen sendo ligazóns ordinarias
+que o navegador abre ao seu xeito, sen tocar a orixe da lapela actual.
+
 As ligazóns canónicas e `hreflang` non levan consulta: un filtro ou un día
 non crean páxinas nin artefactos estáticos novos.
 

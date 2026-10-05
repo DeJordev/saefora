@@ -4,6 +4,10 @@
  * an area and a maximum intended duration that the server applies, appending
  * further pages of 20 on explicit request. With a location, the filters come
  * from the URL before the first request and every choice is shared in it.
+ * Following a route in this tab remembers the explored list; returning to the
+ * same history entry renders it again at once, without a request, so the
+ * router can restore its scroll position, and gives keyboard focus back to the
+ * followed link unless the visitor already placed it elsewhere.
  *
  * Owns exactly one in-flight generated listRoutes request at a time: a new
  * duration choice or unmount aborts it, and a settlement that no longer
@@ -45,8 +49,16 @@ const list = ref<HTMLUListElement>()
 const continueButton = ref<HTMLButtonElement>()
 const durationSelectId = useId()
 // An absent filter is unrestricted; the generated client then omits it.
-const { filters, rejected, restore, apply } = useCatalogueNavigation(props.location)
+const { filters, rejected, restore, apply, returned, follow } = useCatalogueNavigation(props.location)
 let activeRequest: AbortController | undefined
+
+const snapshot = returned()
+if (snapshot !== undefined) {
+  routes.value = snapshot.routes
+  nextCursor.value = snapshot.nextCursor
+  appendState.value = snapshot.append
+  state.value = 'success'
+}
 
 const text = computed(() => messages[props.locale].catalogue)
 const statusMessage = computed(() => {
@@ -184,9 +196,29 @@ function selectDuration(event: Event): void {
   void load()
 }
 
+function openRoute(event: MouseEvent, route: RouteSummary): void {
+  const list = { routes: routes.value, nextCursor: nextCursor.value, append: appendState.value }
+  follow(event, route.id, detailPath(props.locale, route.id), list)
+}
+
+// Mounting renders a returned list, so focus moves without any delay that a
+// visitor's own movement could overtake.
+function focusOrigin(routeId: string): void {
+  const focused = document.activeElement
+  if (focused !== null && focused !== document.body) {
+    return
+  }
+  const index = routes.value.findIndex((route) => route.id === routeId)
+  list.value?.children[index]?.querySelector('a')?.focus({ preventScroll: true })
+}
+
 // Linked filters are read only in the browser, so the generated shell and
 // its hydration never depend on a query string.
 onMounted(() => {
+  if (snapshot !== undefined) {
+    focusOrigin(snapshot.originRouteId)
+    return
+  }
   restore()
   void load()
 })
@@ -261,6 +293,7 @@ onBeforeUnmount(() => {
           <a
             :href="detailPath(locale, route.id)"
             :lang="displayText(route.name, locale).lang"
+            @click="openRoute($event, route)"
           >{{ displayText(route.name, locale).text }}</a>
         </h2>
         <dl>
