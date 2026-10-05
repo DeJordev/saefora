@@ -63,12 +63,13 @@ const mapStatus = (page) => mapBlock(page).getByRole('status')
 // Serves the intercepted cartography and records every request that leaves
 // the site. `cartography.failStyle` makes the style answer 500.
 async function interceptCartography(page, base) {
-  const cartography = { failStyle: false, reliefMismatches: 0, requests: [], foreign: [] }
+  const cartography = { failStyle: false, reliefMismatches: 0, requests: [], referrers: [], foreign: [] }
   const site = new URL(base).host
   page.on('request', (request) => {
     const url = new URL(request.url())
     if (url.protocol === 'data:' || url.protocol === 'blob:' || url.host === site) return
     ;(CARTOGRAPHY_HOSTS.includes(url.host) ? cartography.requests : cartography.foreign).push(request.url())
+    cartography.referrers.push(request.headers().referer ?? '')
   })
   await page.route((url) => CARTOGRAPHY_HOSTS.includes(url.host), (route) => {
     const url = new URL(route.request().url())
@@ -141,7 +142,9 @@ async function assertWholeTrack(page) {
 
 function assertPrivateRequests(cartography) {
   if (cartography.foreign.length > 0) throw new Error(`unexpected external requests ${cartography.foreign}`)
-  const leaked = cartography.requests.find((url) => url.includes(staticRoute.id) || url.includes(tokens[staticRoute.id]))
+  // The referrer is checked too: the detail URL itself names the route.
+  const leaked = [...cartography.requests, ...cartography.referrers]
+    .find((value) => value.includes(staticRoute.id) || value.includes(tokens[staticRoute.id]))
   if (leaked) throw new Error(`cartography request names the route: ${leaked}`)
 }
 
@@ -265,15 +268,18 @@ const text = {
   },
 }
 
-const styleFailure = [`500 ${STYLE_PATH}`]
+// MapLibre aborts cartography requests it no longer needs after a fit or a
+// zoom; how many depends on timing, so only those cancellations are allowed.
+const cancelledCartography = (problem) => /^failed https:\/\/(vt-mapabase|xyz-mdt)\.idee\.es\/\S+ net::ERR_ABORTED$/.test(problem)
+const styleFailure = [`500 ${STYLE_PATH}`, cancelledCartography]
 
 /** Deterministic map scenarios as [name, expected problems, body]. */
 export function mapScenarios(base, path) {
   return [
-    ['gl map loads only on activation and draws the whole track by keyboard', [], mapActivation(base, path, '', text.gl, 1280)],
-    ['es map at 320 px loads only on activation and fits the whole track by keyboard', [], mapActivation(base, path, '/es', text.es, 320)],
+    ['gl map loads only on activation and draws the whole track by keyboard', [cancelledCartography], mapActivation(base, path, '', text.gl, 1280)],
+    ['es map at 320 px loads only on activation and fits the whole track by keyboard', [cancelledCartography], mapActivation(base, path, '/es', text.es, 320)],
     ['gl map failure keeps the route usable and retries by keyboard', styleFailure, mapFailure(base, path, '', text.gl)],
-    ['es map is removed on leaving and adds no worker when opened again', [], mapCleanup(base, path, '/es', text.es)],
+    ['es map is removed on leaving and adds no worker when opened again', [cancelledCartography], mapCleanup(base, path, '/es', text.es)],
   ]
 }
 
@@ -297,5 +303,5 @@ const officialSmoke = (base, path) => async (page) => {
 
 /** The opt-in official-service smoke as [name, expected problems, body]. */
 export function officialMapSmoke(base, path) {
-  return [['gl map draws the track over the official IGN cartography', [], officialSmoke(base, path)]]
+  return [['gl map draws the track over the official IGN cartography', [cancelledCartography], officialSmoke(base, path)]]
 }

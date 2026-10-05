@@ -123,7 +123,7 @@ async function scenario(browser, base, name, expected, body, executed) {
   const problems = []
   // Chromium reports each unsuccessful load as a console error of that resource.
   page.on('console', (message) => message.type() === 'error' && problems.push(`console ${new URL(message.location().url || base).pathname}`))
-  page.on('requestfailed', (request) => problems.push(`failed ${request.url()}`))
+  page.on('requestfailed', (request) => problems.push(`failed ${request.url()} ${request.failure()?.errorText}`))
   page.on('response', (answer) => answer.status() >= 400 && problems.push(`${answer.status()} ${new URL(answer.url()).pathname}`))
   try {
     await body(page).catch(async (error) => {
@@ -131,7 +131,12 @@ async function scenario(browser, base, name, expected, body, executed) {
       throw new Error(`${name}: ${error.message.split('\n')[0]}; page ${JSON.stringify(text)}; problems ${problems.join(', ')}`)
     })
     const axe = await new AxeBuilder({ page }).analyze()
-    const unexpected = problems.filter((problem) => !expected.some((allowed) => problem === allowed || problem === `console ${allowed.split(' ')[1]}`))
+    // An expected entry is an exact problem (whose resource may also log a
+    // console error) or a predicate for problems a scenario cannot enumerate.
+    const allows = (allowed, problem) => (typeof allowed === 'function'
+      ? allowed(problem)
+      : problem === allowed || problem === `console ${allowed.split(' ')[1]}`)
+    const unexpected = problems.filter((problem) => !expected.some((allowed) => allows(allowed, problem)))
     if (axe.violations.length > 0 || unexpected.length > 0) {
       throw new Error(`${name}: axe ${axe.violations.map((violation) => violation.id).join(', ') || 'clean'}; unexpected ${unexpected.join(', ') || 'none'}`)
     }
