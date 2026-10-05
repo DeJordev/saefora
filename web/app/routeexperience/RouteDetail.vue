@@ -32,6 +32,10 @@
  * unavailable answer removes the focused control does focus move to the
  * route status line, and only if the consultation is still current.
  *
+ * With a configured style, the shown publication's map follows the access
+ * note. A withdrawal that removes it while focused moves focus to the
+ * unavailable status line, unless focus has since moved elsewhere.
+ *
  * The methodology disclosure comes last for as long as route facts are shown,
  * explaining the applied policy or, without one, the documented policy. It is
  * closed by each newly accepted evaluation, including an identical refresh,
@@ -43,6 +47,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
 import { messages, type Locale } from '../i18n/messages'
 import RouteEvaluationSummary from './RouteEvaluationSummary.vue'
+import RouteDetailMap from './RouteDetailMap.vue'
 import RouteForecastContext, { type RefreshState } from './RouteForecastContext.vue'
 import RouteMethodology from './RouteMethodology.vue'
 import { forecastContext } from './forecast-context'
@@ -63,6 +68,8 @@ const props = defineProps<{
   linkedDate?: DateRecognition
   /** Same-tab navigation back to the catalogue; without it the link is ordinary. */
   navigation?: CatalogueReturnNavigation
+  /** Deployment-configured map style; without it no map is offered. */
+  mapStyleUrl?: string
 }>()
 
 const emit = defineEmits<{
@@ -81,6 +88,7 @@ const statusLine = ref<HTMLParagraphElement>()
 const retryButton = ref<HTMLButtonElement>()
 const summary = ref<InstanceType<typeof RouteEvaluationSummary>>()
 const contextPanel = ref<InstanceType<typeof RouteForecastContext>>()
+const routeMap = ref<InstanceType<typeof RouteDetailMap>>()
 
 const text = computed(() => messages[props.locale].detail)
 const factLabels = computed(() => messages[props.locale].routeFacts)
@@ -184,6 +192,17 @@ onMounted(() => {
 })
 
 watch(shownPublication, (current) => emit('shown', current))
+// Runs before the render that removes the map, while its focus is still known.
+watch(shownPublication, async (current) => {
+  if (current !== undefined || routeMap.value?.containsFocus() !== true) {
+    return
+  }
+  await nextTick()
+  const active = document.activeElement
+  if (state.value === 'unavailable' && (active === null || active === document.body)) {
+    statusLine.value?.focus()
+  }
+})
 watch([shownEvaluation, () => shownRoute.value?.id], ([evaluation, id], [, previousId]) => {
   if (evaluation !== undefined || id !== previousId) {
     methodologyOpen.value = false
@@ -238,6 +257,15 @@ watch([shownEvaluation, () => shownRoute.value?.id], ([evaluation, id], [, previ
         <dd>{{ shownRoute.rights.publicAttribution }}</dd>
       </dl>
       <p>{{ text.accessNote }}</p>
+      <RouteDetailMap
+        v-if="mapStyleUrl && shownPublication"
+        ref="routeMap"
+        :locale="locale"
+        :route-id="shownRoute.id"
+        :publication-token="shownPublication.publicationToken"
+        :track="shownRoute.track"
+        :style-url="mapStyleUrl"
+      />
       <RouteEvaluationSummary
         :key="routeId"
         ref="summary"

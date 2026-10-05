@@ -119,6 +119,7 @@ onBeforeUnmount(() => session?.dispose())
 <template>
   <section
     ref="block"
+    data-route-map
     class="route-map"
     :aria-labelledby="headingId"
   >

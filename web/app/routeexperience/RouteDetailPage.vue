@@ -45,6 +45,7 @@ useHead(() => detailHead(props.locale, shown.value))
 const router = useRouter()
 const linkedDate = shallowRef<DateRecognition>()
 const navigation = useRouterReturnNavigation()
+const mapStyleUrl = useRuntimeConfig().public.routeMapStyleUrl
 
 onMounted(() => {
   linkedDate.value = recognizeDetailDate(router.currentRoute.value.query)
@@ -65,6 +66,7 @@ function shareDay(date: string | undefined): void {
     :initial="initial ?? undefined"
     :linked-date="linkedDate"
     :navigation="navigation"
+    :map-style-url="mapStyleUrl"
     @shown="shown = $event"
     @day="shareDay"
   />

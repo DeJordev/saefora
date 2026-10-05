@@ -186,6 +186,19 @@ a consulta segue sendo a vixente, o foco pasa á mensaxe. Noutro caso o foco
 queda no botón ou onde o levase o visitante. Cambiar de ruta ou desmontar
 cancela a actualización pendente e fai inertes as súas respostas.
 
+## Mapa
+
+Despois da nota sobre a revisión do acceso e antes das xanelas, a páxina
+ofrece o mapa do trazado da publicación mostrada. `RouteDetailPage.vue` pasa
+o estilo configurado en `runtimeConfig.public.routeMapStyleUrl`; sen estilo
+non hai bloque de mapa. O mapa nunca consulta a ruta de novo, nin sequera ao
+fallar. Unha actualización pendente ou fallida e unha aceptada co mesmo
+`publicationToken` conservan o mapa e a súa vista; outro token, outra ruta ou
+a retirada da ruta elimínano. Se a retirada elimina o mapa mentres ten o foco,
+o foco pasa á liña de estado de ruta non dispoñible, salvo que xa estea
+noutro control. A activación, a privacidade e o recoñecemento explícanse en
+[cartografía do detalle](route-cartography.md).
+
 ## Metodoloxía
 
 Mentres se amosan feitos válidos dunha ruta, o detalle remata co despregable
