@@ -127,6 +127,25 @@ redondear, limitada aos rangos ±180° e ±90°; se non é finita, non ten exten
 positiva ou cruza o antimeridiano, non hai área válida. A sesión nunca pide
 rutas por si mesma.
 
+## Bloque do mapa do catálogo
+
+`RouteCatalogueMap.vue` presenta o mapa do catálogo coas mesmas regras de
+activación, aviso previo, foco, reintento e recoñecemento do IGN ca o mapa do
+detalle. Cando está activo explica en HTML que os marcadores son aproximados e
+que só representan as rutas cargadas, avisa se quedan páxinas por cargar e se
+algunha ruta cargada non ten posición aproximada.
+
+Mover ou achegar o mapa non cambia os resultados: só indica que o mapa mostra
+unha zona distinta da usada para eles. «Buscar nesta zona» («Buscar en esta
+zona») aplica a zona visible; se esa vista non forma unha área válida, explícao
+e conserva os resultados. Mentres non se aplica ningunha zona, o bloque indica
+que os resultados inclúen todas as rutas, non só as visibles. «Ver toda
+Galicia» devolve o mapa á vista inicial e, se había unha zona aplicada,
+quítaa; segue dispoñible sen o mapa sempre que haxa unha zona aplicada. Os dous
+controis seguen montados mentres a súa petición se resolve, así que conservan o
+foco. Un marcador seleccionado é máis grande e ten un anel escuro, non só outra
+cor.
+
 ## Configuración
 
 A URL do estilo é configuración de despregamento:
