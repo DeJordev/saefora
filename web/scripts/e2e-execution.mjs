@@ -1,0 +1,128 @@
+/**
+ * Proves that a managed browser run executed the tests it was meant to run.
+ *
+ * Playwright's own exit status cannot distinguish a run that asserted every
+ * required behaviour from one that discovered nothing, skipped tests or
+ * passed after a retry. This module compares the machine-readable report of
+ * each scenario pass with an explicit, versioned inventory of test identities.
+ * The inventory is written by hand and is never derived from a report.
+ */
+import { readFile } from 'node:fs/promises'
+
+const separator = ' › '
+
+/**
+ * Required test identities per managed scenario, as
+ * "project › file › describe titles › test title". Locale is part of each
+ * title and the viewport is the project. Adding, renaming or removing a
+ * browser test requires changing this list in the same commit.
+ */
+export const requiredInventory = {
+  ready: [
+    'chromium › foundation.spec.ts › without JavaScript › ready: / offers an ordinary link to the catalogue shell',
+    'chromium › foundation.spec.ts › without JavaScript › ready: /es/ offers an ordinary link to the catalogue shell',
+    'chromium › route-catalogue.spec.ts › ready: / opens its accessible localized catalogue',
+    'chromium › route-catalogue.spec.ts › ready: /rutas/ recovers from a failed first page by keyboard retry',
+    'chromium › route-catalogue.spec.ts › ready: /rutas/ applies keyboard duration choices on the server',
+    'chromium › route-catalogue.spec.ts › ready: /rutas/ appends pages by keyboard and retries a failed page',
+    'chromium › route-catalogue.spec.ts › ready: /es/ opens its accessible localized catalogue',
+    'chromium › route-catalogue.spec.ts › ready: /es/rutas/ recovers from a failed first page by keyboard retry',
+    'chromium › route-catalogue.spec.ts › ready: /es/rutas/ applies keyboard duration choices on the server',
+    'chromium › route-catalogue.spec.ts › ready: /es/rutas/ appends pages by keyboard and retries a failed page',
+  ],
+  unavailable: [
+    'chromium › foundation.spec.ts › unavailable: / shows safe catalogue feedback without diagnostics',
+    'chromium › foundation.spec.ts › unavailable: /es/ shows safe catalogue feedback without diagnostics',
+  ],
+}
+
+/** Reads one scenario's Playwright JSON report, naming the scenario on failure. */
+export async function readExecutionReport({ scenario, path }) {
+  let text
+  try {
+    text = await readFile(path, 'utf8')
+  } catch {
+    throw new Error(`Scenario ${scenario} produced no Playwright JSON report; the browser run cannot be verified.`)
+  }
+  try {
+    return JSON.parse(text)
+  } catch {
+    throw new Error(`Scenario ${scenario} produced a malformed Playwright JSON report; the browser run cannot be verified.`)
+  }
+}
+
+function collectTests(suite, titles, tests) {
+  const path = suite.title === suite.file && titles.length === 0 ? [suite.file] : [...titles, suite.title]
+  for (const spec of suite.specs ?? []) {
+    for (const entry of spec.tests ?? []) {
+      tests.push({ identity: [entry.projectName, ...path, spec.title].join(separator), entry })
+    }
+  }
+  for (const child of suite.suites ?? []) {
+    collectTests(child, path, tests)
+  }
+}
+
+// A test passes acceptance only with one passing attempt that was expected to
+// pass: a skip, failure, interruption, timeout or retry is never acceptance.
+function passedOnce(entry) {
+  const results = entry.results ?? []
+  return entry.expectedStatus === 'passed'
+    && entry.status === 'expected'
+    && results.length === 1
+    && results[0].status === 'passed'
+}
+
+function problems(tests, required, mode) {
+  const identities = tests.map((test) => test.identity)
+  const allowed = new Set(required)
+  const seen = new Set()
+  const duplicate = identities.filter((identity) => seen.size === seen.add(identity).size)
+  return {
+    'duplicate identities': [...new Set(duplicate)],
+    'unexpected identities': identities.filter((identity) => !allowed.has(identity)),
+    'missing identities': mode === 'full' ? required.filter((identity) => !seen.has(identity)) : [],
+    'tests that did not pass exactly once': tests.filter((test) => !passedOnce(test.entry)).map((test) => test.identity),
+  }
+}
+
+/**
+ * Verifies one scenario report and returns the number of executed tests.
+ *
+ * A full run must execute exactly the scenario's required identities, each
+ * passing once. A focused run may execute any subset, including none, but
+ * every executed test must be known and must pass once.
+ */
+export function verifyScenarioReport({ scenario, report, mode, inventory = requiredInventory }) {
+  const required = Object.hasOwn(inventory, scenario) ? inventory[scenario] : undefined
+  if (!required) {
+    throw new Error(`Unsupported E2E scenario "${scenario}"; expected one of: ${Object.keys(inventory).join(', ')}.`)
+  }
+  const globalErrors = (report.errors ?? []).map((error) => error.message ?? String(error))
+  if (globalErrors.length > 0) {
+    throw new Error(`Scenario ${scenario} reported Playwright errors:\n${globalErrors.join('\n')}`)
+  }
+
+  const tests = []
+  for (const suite of report.suites ?? []) {
+    collectTests(suite, [], tests)
+  }
+  if (mode === 'full' && tests.length === 0) {
+    throw new Error(`Scenario ${scenario} executed no browser tests.`)
+  }
+  const found = Object.entries(problems(tests, required, mode)).filter(([, identities]) => identities.length > 0)
+  if (found.length > 0) {
+    const details = found.map(([kind, identities]) => `${kind}:\n  ${identities.join('\n  ')}`)
+    throw new Error(`Scenario ${scenario} did not satisfy the browser test inventory.\n${details.join('\n')}`)
+  }
+  return { executed: tests.length }
+}
+
+/** Rejects a focused run whose filters executed no browser test at all. */
+export function verifyFocusedRun(executedByScenario) {
+  const total = Object.values(executedByScenario).reduce((sum, executed) => sum + executed, 0)
+  if (total === 0) {
+    throw new Error('Focused browser run executed no tests; check the Playwright filters passed after --.')
+  }
+  return total
+}
