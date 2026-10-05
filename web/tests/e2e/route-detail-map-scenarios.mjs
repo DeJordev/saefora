@@ -9,7 +9,7 @@ import { crc32, deflateSync } from 'node:zlib'
 import { staticRoute, tokens } from './route-detail-evaluation-fixtures.mjs'
 import { assertFocused, expectText, focusByTab, summary, WAIT_MS } from './route-detail-page.mjs'
 
-const STYLE_PATH = '/files/styles/mapaBase_scn_color1_CNIG.json'
+export const STYLE_PATH = '/files/styles/mapaBase_scn_color1_CNIG.json'
 const CARTOGRAPHY_HOSTS = ['vt-mapabase.idee.es', 'xyz-mdt.idee.es']
 const BACKGROUND = '#e8efe0'
 
@@ -62,7 +62,7 @@ const mapStatus = (page) => mapBlock(page).getByRole('status')
 
 // Serves the intercepted cartography and records every request that leaves
 // the site. `cartography.failStyle` makes the style answer 500.
-async function interceptCartography(page, base) {
+export async function interceptCartography(page, base) {
   const cartography = { failStyle: false, reliefMismatches: 0, requests: [], referrers: [], foreign: [] }
   const site = new URL(base).host
   page.on('request', (request) => {
@@ -89,7 +89,7 @@ async function interceptCartography(page, base) {
 }
 
 // Counts geolocation calls; the map must never make one.
-async function guardGeolocation(page) {
+export async function guardGeolocation(page) {
   await page.addInitScript(() => {
     window.__geolocationCalls = 0
     for (const method of ['getCurrentPosition', 'watchPosition']) {
@@ -270,7 +270,7 @@ const text = {
 
 // MapLibre aborts cartography requests it no longer needs after a fit or a
 // zoom; how many depends on timing, so only those cancellations are allowed.
-const cancelledCartography = (problem) => /^failed https:\/\/(vt-mapabase|xyz-mdt)\.idee\.es\/\S+ net::ERR_ABORTED$/.test(problem)
+export const cancelledCartography = (problem) => /^failed https:\/\/(vt-mapabase|xyz-mdt)\.idee\.es\/\S+ net::ERR_ABORTED$/.test(problem)
 const styleFailure = [`500 ${STYLE_PATH}`, cancelledCartography]
 
 /** Deterministic map scenarios as [name, expected problems, body]. */

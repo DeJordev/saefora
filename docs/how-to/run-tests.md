@@ -279,11 +279,30 @@ desaparece o mapa e non hai máis pedidos de cartografía; volver e abrilo outra
 vez non engade traballadores. Neses escenarios admítense só as cancelacións
 (`net::ERR_ABORTED`) de pedidos de cartografía que MapLibre deixa de
 necesitar ao encadrar ou facer zoom, porque o seu número depende do tempo.
+
+Outros catro escenarios, en `route-catalogue-map-scenarios.mjs`, usan a mesma
+cartografía interceptada no mapa do catálogo e responden eles mesmos as
+peticións da lista con `bbox` coa primeira ruta do catálogo, para que calquera
+zona visible sexa determinista. En galego a 1280 px e en castelán a 320 px,
+sen desbordamento horizontal, a páxina xerada ofrece o mapa sen descargalo;
+«Mostrar mapa» por teclado conserva o foco, hai un marcador por tarxeta
+cargada, a roda despraza a páxina, un marcador activado por teclado resalta a
+súa tarxeta e lévaa á vista sen quitarlle o foco, e achegar só marca a zona
+como pendente, sen pedir rutas. «Buscar nesta zona» pide unha soa primeira
+páxina cunha área válida, escríbea na URL e conserva o foco; «Ver toda
+Galicia» retira a área e tamén o conserva. Non se pide xeolocalización e o
+`Referer` da cartografía non pasa da orixe do sitio. En castelán, un estilo
+que responde 500 deixa retirar por teclado a zona dunha ligazón filtrada e
+«Reintentar mapa» recupera o mapa cos seus marcadores. En galego, Atrás desde
+unha ruta seguida co mapa listo recrea o mapa na mesma vista, coa selección,
+a lista, o desprazamento e o foco na ligazón seguida, sen pedir a lista de
+novo.
+
 Cada escenario pasa Axe e falla con calquera erro de consola ou resposta non
 satisfactoria que non estea prevista: as respostas 503 e 404 provocadas e a
 carga útil da propia carcasa no camiño marcador, que a garda responde con 404.
 Imprime os escenarios executados e falla se non se executaron os trinta e
-catro. Non substitúe a revisión manual de teclado nin a aceptación WCAG
+oito. Non substitúe a revisión manual de teclado nin a aceptación WCAG
 completa:
 
 ```sh

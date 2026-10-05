@@ -17,6 +17,7 @@ import {
   allRoutes, evaluationAnswer, FORECAST_SENTINELS, fixtureStates, noHorizonRoute, noRunRoute, recovering, refreshRoutes,
   replacedRoute, replacement, retryRoute, staticRoute, tokens, vanishing, withdrawn, withdrawnOnRefresh,
 } from './route-detail-evaluation-fixtures.mjs'
+import { catalogueMapScenarios } from './route-catalogue-map-scenarios.mjs'
 import { mapScenarios, officialMapSmoke } from './route-detail-map-scenarios.mjs'
 import { methodologyScenarios } from './route-detail-methodology-scenarios.mjs'
 import { navigationListing, navigationScenarios } from './route-navigation-scenarios.mjs'
@@ -31,7 +32,7 @@ const RUN_TIMEOUT_MS = 240_000
 const shellPayload = (prefix) => `404 ${prefix}/rutas/00000000-0000-0000-0000-000000000000/_payload.json`
 // SAEFORA_MAP_OFFICIAL_SMOKE=1 adds the live IGN cartography smoke.
 const officialSmoke = process.env.SAEFORA_MAP_OFFICIAL_SMOKE === '1'
-const EXPECTED_SCENARIOS = officialSmoke ? 35 : 34
+const EXPECTED_SCENARIOS = officialSmoke ? 39 : 38
 
 const states = fixtureStates()
 let state = states.generation
@@ -267,6 +268,7 @@ function scenarios(base) {
   return [
     ...methodologyScenarios(base, path),
     ...mapScenarios(base, path),
+    ...catalogueMapScenarios(base),
     ...(officialSmoke ? officialMapSmoke(base, path) : []),
     ...navigationScenarios(base, shellPayload),
     ['gl refresh keeps the earlier result and recovers by keyboard', refreshFailure('gl'), forecastRefresh('', {

@@ -1,0 +1,226 @@
+// Generated catalogue scenarios for the optional catalogue map, run by the
+// static proof's lifecycle (route-detail-static.mjs). They drive the real
+// MapLibre bundle in Chromium over the intercepted deterministic cartography
+// of the detail map scenarios. List requests carrying an area are answered
+// here with the first route of the plain catalogue, so any visible area is
+// deterministic; the plain catalogue stays the runner's single page.
+import { cancelledCartography, guardGeolocation, interceptCartography, STYLE_PATH } from './route-detail-map-scenarios.mjs'
+import { assertFocused, expectText, focusByTab, WAIT_MS } from './route-detail-page.mjs'
+
+const LINKED_AREA = '-9.3,41.8,-6.7,43.8'
+
+const mapBlock = (page) => page.locator('section[data-catalogue-map]')
+const mapControl = (page) => mapBlock(page).locator('button[data-map-control]')
+const mapStatus = (page) => mapBlock(page).getByRole('status')
+const areaState = (page) => mapBlock(page).locator('[data-area-state]')
+const searchControl = (page) => mapBlock(page).locator('button[data-area-search]')
+const resetControl = (page) => mapBlock(page).locator('button[data-area-reset]')
+const markers = (page) => mapBlock(page).locator('.catalogue-map-marker')
+const cards = (page) => page.locator('ul > li')
+const cardLinks = (page) => page.locator('ul > li a')
+
+// Records list requests and answers those with an area deterministically.
+async function listRequests(page, base) {
+  const seen = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (url.pathname === '/api/v1/routes') seen.push(url)
+  })
+  await page.route((url) => url.pathname === '/api/v1/routes' && url.searchParams.has('bbox'), async (route) => {
+    const plain = await route.fetch({ url: `${base}/api/v1/routes?limit=20` })
+    const { items } = await plain.json()
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: items.slice(0, 1) }) })
+  })
+  return seen
+}
+
+function assertArea(url, text) {
+  const area = url.searchParams.get('bbox')?.split(',').map(Number) ?? []
+  const [west, south, east, north] = area
+  const valid = area.length === 4 && area.every(Number.isFinite) && west < east && south < north
+    && west >= -180 && east <= 180 && south >= -90 && north <= 90
+  if (!valid) throw new Error(`${text}: area ${url.searchParams.get('bbox')}`)
+}
+
+function assertPrivate(cartography) {
+  if (cartography.foreign.length > 0) throw new Error(`unexpected external requests ${cartography.foreign}`)
+  if (!cartography.requests.some((request) => request.endsWith(STYLE_PATH))) throw new Error('the configured style was not used')
+  // Catalogue URLs carry no route, but a query could carry an area: the
+  // referrer must never expose more than the site origin.
+  const leaked = cartography.referrers.find((referrer) => referrer !== '' && new URL(referrer).pathname !== '/')
+  if (leaked) throw new Error(`cartography referrer ${leaked}`)
+}
+
+// A marker's offset within the map, which only the same view reproduces.
+const markerOffset = (page) => markers(page).first().evaluate((marker) => {
+  const own = marker.getBoundingClientRect()
+  const map = marker.closest('.maplibregl-map').getBoundingClientRect()
+  return [own.left - map.left, own.top - map.top]
+})
+
+async function assertInViewport(locator) {
+  const box = await locator.evaluate((element) => {
+    const { top, bottom } = element.getBoundingClientRect()
+    return { top, bottom, height: window.innerHeight, scroll: window.scrollY }
+  })
+  // Scroll offsets are whole pixels while layout is fractional.
+  if (box.top < -1 || box.bottom > box.height + 1) throw new Error(`selected card is not scrolled into view ${JSON.stringify(box)}`)
+}
+
+// Explicit keyboard activation at `width`, wheel scrolling on the page,
+// keyboard marker selection, a pending zoom without requests, area search
+// and reset with focus kept, never geolocating or overflowing.
+const catalogueMapUse = (base, prefix, text, width) => async (page) => {
+  const url = `${base}${prefix}/rutas/`
+  const html = await (await fetch(url)).text()
+  if (!html.includes(text.notice) || !html.includes(text.show) || html.includes('maplibre')) {
+    throw new Error('generated catalogue does not offer the map without loading it')
+  }
+  const cartography = await interceptCartography(page, base)
+  const lists = await listRequests(page, base)
+  await guardGeolocation(page)
+  await page.setViewportSize({ width, height: 800 })
+  await page.goto(url)
+  await cardLinks(page).first().waitFor({ timeout: WAIT_MS })
+  if (cartography.requests.length > 0 || await page.locator('.maplibregl-map').count() > 0) throw new Error('the map loaded before activation')
+  await focusByTab(page, mapControl(page))
+  await page.keyboard.press('Enter')
+  await expectText(mapStatus(page), text.ready)
+  await assertFocused(mapControl(page))
+  await expectText(areaState(page), text.allRoutes)
+  const loaded = await cards(page).count()
+  if (await markers(page).count() !== loaded) throw new Error(`${await markers(page).count()} markers for ${loaded} cards`)
+  const before = await page.evaluate(() => window.scrollY)
+  await mapBlock(page).locator('canvas').hover()
+  await page.mouse.wheel(0, 300)
+  await page.waitForFunction((start) => window.scrollY > start, before, { timeout: WAIT_MS })
+
+  const requested = lists.length
+  await focusByTab(page, markers(page).nth(1))
+  await page.keyboard.press('Enter')
+  await expectText(cards(page).nth(1), text.selected)
+  await assertFocused(markers(page).nth(1))
+  if (await markers(page).nth(1).getAttribute('aria-pressed') !== 'true') throw new Error('selected marker is not pressed')
+  if (await cards(page).nth(1).getAttribute('data-selected') !== 'true') throw new Error('selected card is not highlighted')
+  await assertInViewport(cards(page).nth(1))
+
+  // Every loaded route is a marker stop before the zoom controls.
+  await mapBlock(page).getByRole('button', { name: text.zoomIn }).focus()
+  await page.keyboard.press('Enter')
+  await expectText(areaState(page), text.pendingArea)
+  if (lists.length !== requested) throw new Error('selecting or zooming requested routes')
+  const query = page.url()
+
+  await searchControl(page).focus()
+  const [search] = await Promise.all([page.waitForRequest((request) => new URL(request.url()).searchParams.has('bbox')), page.keyboard.press('Enter')])
+  assertArea(new URL(search.url()), 'search')
+  await expectText(areaState(page), text.appliedArea)
+  await page.waitForFunction(() => document.querySelectorAll('ul > li').length === 1, null, { timeout: WAIT_MS })
+  if (await markers(page).count() !== 1) throw new Error('markers do not follow the searched results')
+  await assertFocused(searchControl(page))
+  if (!new URL(page.url()).searchParams.has('bbox') || page.url() === query) throw new Error('search did not share its area')
+
+  await focusByTab(page, resetControl(page))
+  const [reset] = await Promise.all([page.waitForRequest((request) => new URL(request.url()).pathname === '/api/v1/routes'), page.keyboard.press('Enter')])
+  if (new URL(reset.url()).searchParams.has('bbox')) throw new Error('reset kept the area')
+  await page.waitForFunction((count) => document.querySelectorAll('ul > li').length === count, loaded, { timeout: WAIT_MS })
+  await assertFocused(resetControl(page))
+  if (new URL(page.url()).searchParams.has('bbox')) throw new Error('reset kept the area in the URL')
+  if (await page.evaluate(() => window.__geolocationCalls) !== 0) throw new Error('the map requested geolocation')
+  if (await page.evaluate(() => document.documentElement.scrollWidth) > width) throw new Error(`page overflows at ${width} px`)
+  assertPrivate(cartography)
+}
+
+// A failed map keeps the linked catalogue usable, removes the linked area by
+// keyboard without any map, and recovers on an explicit retry.
+const catalogueMapFailure = (base, prefix, text) => async (page) => {
+  const cartography = await interceptCartography(page, base)
+  cartography.failStyle = true
+  const lists = await listRequests(page, base)
+  await page.goto(`${base}${prefix}/rutas/?bbox=${LINKED_AREA}`)
+  await cards(page).first().waitFor({ timeout: WAIT_MS })
+  assertArea(lists[0], 'linked')
+  await expectText(areaState(page), text.appliedArea)
+  await focusByTab(page, mapControl(page))
+  await page.keyboard.press('Enter')
+  await expectText(mapStatus(page), text.failed)
+  await assertFocused(mapControl(page))
+  if ((await mapControl(page).innerText()).trim() !== text.retry) throw new Error('failed map offers no retry')
+  if (await page.locator('.maplibregl-map').count() !== 0) throw new Error('failed map stays mounted')
+  await focusByTab(page, resetControl(page))
+  const [reset] = await Promise.all([page.waitForRequest((request) => new URL(request.url()).pathname === '/api/v1/routes'), page.keyboard.press('Enter')])
+  if (new URL(reset.url()).searchParams.has('bbox')) throw new Error('reset kept the area')
+  await assertFocused(resetControl(page))
+  await page.waitForFunction(() => document.querySelectorAll('ul > li').length > 1, null, { timeout: WAIT_MS })
+  cartography.failStyle = false
+  await mapControl(page).focus()
+  await page.keyboard.press('Enter')
+  await expectText(mapStatus(page), text.ready)
+  await assertFocused(mapControl(page))
+  if (await markers(page).count() !== await cards(page).count()) throw new Error('recovered map lost markers')
+}
+
+// Back from a route followed with a ready map recreates it at its view with
+// the selection, keeps the list, its scroll and the followed link's focus, and
+// requests no list again.
+const catalogueMapReturn = (base, prefix, text) => async (page) => {
+  const cartography = await interceptCartography(page, base)
+  const lists = await listRequests(page, base)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto(`${base}${prefix}/rutas/`)
+  await cardLinks(page).first().waitFor({ timeout: WAIT_MS })
+  await mapControl(page).click()
+  await expectText(mapStatus(page), text.ready)
+  await mapBlock(page).getByRole('button', { name: text.zoomIn }).click()
+  await expectText(areaState(page), text.pendingArea)
+  await markers(page).nth(1).focus()
+  await page.keyboard.press('Enter')
+  await expectText(cards(page).nth(1), text.selected)
+  // The first card is the fully evaluated static route.
+  const followed = cardLinks(page).nth(0)
+  await followed.scrollIntoViewIfNeeded()
+  const scroll = await page.evaluate(() => window.scrollY)
+  const offset = await markerOffset(page)
+  const requested = lists.length
+  const name = await followed.innerText()
+  await followed.click()
+  await expectText(page.locator('h1'), name)
+  await Promise.all([page.waitForURL(`${base}${prefix}/rutas/`), page.goBack()])
+  await expectText(mapStatus(page), text.ready)
+  const restoredOffset = await markerOffset(page)
+  if (restoredOffset.some((value, index) => Math.abs(value - offset[index]) > 1)) {
+    throw new Error(`recreated marker at ${restoredOffset}, left at ${offset}`)
+  }
+  if (await cards(page).nth(1).getAttribute('data-selected') !== 'true') throw new Error('selection was not restored')
+  await assertFocused(cardLinks(page).nth(0))
+  const restored = await page.evaluate(() => window.scrollY)
+  if (Math.abs(restored - scroll) > 1) throw new Error(`scroll ${restored}, left at ${scroll}`)
+  if (lists.length !== requested) throw new Error('return requested the list again')
+  if (await markers(page).count() !== await cards(page).count()) throw new Error('recreated map lost markers')
+  assertPrivate(cartography)
+}
+
+const text = {
+  gl: {
+    notice: 'O catálogo funciona igual sen o mapa', show: 'Mostrar mapa', retry: 'Reintentar mapa',
+    ready: 'Mapa cargado coas rutas da lista.', failed: 'Non foi posible mostrar o mapa.', zoomIn: 'Achegar',
+    selected: 'Seleccionada no mapa', allRoutes: 'Os resultados inclúen todas as rutas',
+    pendingArea: 'O mapa mostra unha zona distinta', appliedArea: 'Os resultados limítanse a unha zona',
+  },
+  es: {
+    notice: 'El catálogo funciona igual sin el mapa', show: 'Mostrar mapa', retry: 'Reintentar mapa',
+    ready: 'Mapa cargado con las rutas de la lista.', failed: 'No ha sido posible mostrar el mapa.', zoomIn: 'Acercar',
+    selected: 'Seleccionada en el mapa', allRoutes: 'Los resultados incluyen todas las rutas',
+    pendingArea: 'El mapa muestra una zona distinta', appliedArea: 'Los resultados se limitan a una zona',
+  },
+}
+
+/** Deterministic catalogue map scenarios as [name, expected problems, body]. */
+export function catalogueMapScenarios(base) {
+  return [
+    ['gl catalogue map selects, searches and resets its area by keyboard', [cancelledCartography], catalogueMapUse(base, '', text.gl, 1280)],
+    ['es catalogue map at 320 px selects, searches and resets its area by keyboard', [cancelledCartography], catalogueMapUse(base, '/es', text.es, 320)],
+    ['es catalogue map failure keeps a linked area removable', [`500 ${STYLE_PATH}`, cancelledCartography], catalogueMapFailure(base, '/es', text.es)],
+    ['gl catalogue map returns with its view and selection after Back', [cancelledCartography], catalogueMapReturn(base, '', text.gl)],
+  ]
+}
