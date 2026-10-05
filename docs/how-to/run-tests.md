@@ -110,8 +110,15 @@ enrutador de produción que a banda serve as dúas e que un máximo de 240
 minutos só serve a de 220, e escribe nun ficheiro temporal un manifesto sen
 segredos cos identificadores, a zona, as duracións e os nomes. Ao rematar,
 tamén tras un fallo, elimina só esas rutas e as súas referencias de
-predición e falla se queda algunha fila ou ruta na banda. Non se debe
-executar en paralelo consigo mesma:
+predición e falla se queda algunha fila ou ruta na banda. Mentres as rutas
+seguen publicadas, executa a proba de navegador `smoke` mediante
+`node web/scripts/run-e2e.mjs --smoke-manifest <ruta>`, un camiño interno que
+só arrinca ese escenario e nunca volve chamar a Go. Por iso precisa a saída
+xerada (`make build`) e Chromium, e falla sen eles en vez de omitirse. Ten un
+límite de cinco minutos: ao esgotalo interrompe o runner, que detén a API, o
+proxy e o navegador; se non remata en 30 segundos mátao e informa de que a
+limpeza deses procesos queda sen confirmar. Non se debe executar en paralelo
+consigo mesma; executala soa é un diagnóstico focalizado:
 
 ```sh
 make test-integration RUN=TestRouteExperienceCatalogueBrowserSmoke
@@ -157,9 +164,17 @@ inventario explícito de identidades de `web/scripts/e2e-execution.mjs`
 (proxecto, ficheiro, bloques e título). Unha proba que falte, sobre, se repita,
 se omita, falle, se interrompa, esgote o tempo ou precise un reintento fai
 fallar a execución, igual que un escenario sen probas; a mensaxe nomea o
-escenario e as probas. Ao rematar imprime `Full browser run verified:` co
-número de probas de cada escenario. Engadir, renomear ou retirar unha proba de
-navegador obriga a actualizar ese inventario no mesmo cambio.
+escenario e as probas. Despois dos escenarios `ready` e `unavailable`, a
+execución completa lanza unha soa vez
+`go test -v -run '^TestRouteExperienceCatalogueBrowserSmoke$' ./tests/integration/`,
+que publica as rutas propias e executa a proba real `smoke`; esixe un único
+`--- PASS` dese test e a liña `Smoke browser run verified: smoke 2 tests.`,
+polo que un test omitido ou inexistente non pasa. Ao rematar imprime
+`Full browser run verified:` co número de probas de cada escenario, incluído
+`smoke`. Engadir, renomear ou retirar unha proba de navegador obriga a
+actualizar ese inventario no mesmo cambio. Interromper o comando (Ctrl+C ou
+SIGTERM) detén o proceso en curso e os procesos xestionados antes de saír con
+erro.
 
 Os argumentos tras `--` pásanse a Playwright e converten a execución nunha
 execución focalizada, que nunca conta como aceptación completa:
@@ -170,7 +185,7 @@ npm --prefix web run test:e2e -- --grep duration
 
 Cada escenario acepta entón calquera subconxunto de probas coñecidas que
 pasen, incluído ningún, pero a execución falla se os filtros non executan
-ningunha proba en total. Remata con `Focused browser run:` e a advertencia de
+ningunha proba en total. Unha execución focalizada non lanza a proba `smoke`. Remata con `Focused browser run:` e a advertencia de
 que non é a aceptación completa. Non pases `--reporter`: o runner precisa o
 seu informe JSON e falla se non o atopa.
 

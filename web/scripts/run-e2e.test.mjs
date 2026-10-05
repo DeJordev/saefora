@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 
 import { startManagedScenario } from './e2e-harness.mjs'
-import { runE2E, runPlaywrightScenario, verifyProxiedScenario } from './run-e2e.mjs'
+import { runE2E, runGoSmokeOwner, runPlaywrightScenario, verifyGoSmokeOutput, verifyProxiedScenario } from './run-e2e.mjs'
 
 const executeFile = promisify(execFile)
 const fakeAPIProgram = new URL('./fixtures/fake-api.mjs', import.meta.url)
@@ -51,7 +51,10 @@ async function startScenarioServer() {
 const inventory = {
   ready: ['chromium › a.spec.ts › ready: one'],
   unavailable: ['chromium › a.spec.ts › unavailable: two'],
+  smoke: ['chromium › a.spec.ts › smoke: three'],
 }
+
+const smokeOwnerPassed = async () => 1
 
 // Writes a minimal Playwright JSON report in which every identity passed once.
 async function writeReport(path, identities, result = { status: 'passed' }) {
@@ -192,6 +195,7 @@ test('runs Playwright separately against the ready and unavailable origins', asy
       playwrightScenarios.push(options.scenario)
       await passingPlaywright(options)
     },
+    dispatchSmoke: smokeOwnerPassed,
     inventory,
   })
 
@@ -216,6 +220,7 @@ test('uses the documented development database when no DATABASE_URL is exported'
     },
     verifyScenario: async () => {},
     runPlaywright: passingPlaywright,
+    dispatchSmoke: smokeOwnerPassed,
     inventory,
   })
 
@@ -311,6 +316,7 @@ async function runWithFakeScenarios(t, overrides) {
     startScenario: async ({ name }) => ({ origin: 'http://127.0.0.1:41234', stop: async () => stopped.push(name) }),
     verifyScenario: async () => {},
     playwrightArguments: [],
+    dispatchSmoke: smokeOwnerPassed,
     inventory,
     ...overrides,
   })
@@ -320,7 +326,7 @@ async function runWithFakeScenarios(t, overrides) {
 test('reports a verified full run with its executed counts per scenario', async (t) => {
   const { run } = await runWithFakeScenarios(t, { runPlaywright: passingPlaywright })
 
-  assert.equal(await run, 'Full browser run verified: ready 1 tests, unavailable 1 tests.')
+  assert.equal(await run, 'Full browser run verified: ready 1 tests, unavailable 1 tests, smoke 1 tests.')
 })
 
 test('fails a full run that did not execute a required test, naming scenario and test', async (t) => {
@@ -383,4 +389,133 @@ test('fails a focused run whose filters executed no test in any scenario', async
   })
 
   await assert.rejects(run, /Focused browser run executed no tests/)
+})
+
+test('dispatches the Go smoke owner exactly once after both scenarios of a full run', async (t) => {
+  const events = []
+  const { run } = await runWithFakeScenarios(t, {
+    runPlaywright: async (options) => {
+      events.push(options.scenario)
+      await passingPlaywright(options)
+    },
+    dispatchSmoke: async ({ databaseURL }) => {
+      events.push(`smoke owner ${databaseURL}`)
+      return 2
+    },
+  })
+
+  assert.equal(await run, 'Full browser run verified: ready 1 tests, unavailable 1 tests, smoke 2 tests.')
+  assert.deepEqual(events, [
+    'ready',
+    'unavailable',
+    'smoke owner postgres://saefora:development-only@127.0.0.1:5432/saefora?sslmode=disable',
+  ])
+})
+
+test('fails a full run whose Go smoke owner fails', async (t) => {
+  const { run } = await runWithFakeScenarios(t, {
+    runPlaywright: passingPlaywright,
+    dispatchSmoke: async () => {
+      throw new Error('TestRouteExperienceCatalogueBrowserSmoke failed')
+    },
+  })
+
+  await assert.rejects(run, /TestRouteExperienceCatalogueBrowserSmoke failed/)
+})
+
+test('does not dispatch the Go smoke owner in a focused run', async (t) => {
+  const { run } = await runWithFakeScenarios(t, {
+    playwrightArguments: ['--grep', 'one'],
+    runPlaywright: async ({ scenario, reportPath }) => writeReport(reportPath, scenario === 'ready' ? inventory.ready : []),
+    dispatchSmoke: async () => assert.fail('a focused run must not dispatch the smoke owner'),
+  })
+
+  assert.match(await run, /^Focused browser run/)
+})
+
+test('runs only the smoke scenario with its manifest and never dispatches Go', async (t) => {
+  const started = []
+  const environments = []
+  const { run } = await runWithFakeScenarios(t, {
+    smokeManifest: '/tmp/owned-manifest.json',
+    startScenario: async ({ name }) => {
+      started.push(name)
+      return { origin: 'http://127.0.0.1:41234', stop: async () => {} }
+    },
+    runPlaywright: async (options) => {
+      environments.push(options.environment)
+      assert.equal(options.mode, 'full')
+      await passingPlaywright(options)
+    },
+    dispatchSmoke: async () => assert.fail('the smoke path must not dispatch Go again'),
+  })
+
+  assert.equal(await run, 'Smoke browser run verified: smoke 1 tests.')
+  assert.deepEqual(started, ['smoke'])
+  assert.deepEqual(environments, [{ E2E_SMOKE_MANIFEST: '/tmp/owned-manifest.json' }])
+})
+
+test('rejects a smoke run with a relative manifest or Playwright filters', async (t) => {
+  const relative = await runWithFakeScenarios(t, { smokeManifest: 'manifest.json' })
+  await assert.rejects(relative.run, /absolute/)
+  const filtered = await runWithFakeScenarios(t, { smokeManifest: '/tmp/m.json', playwrightArguments: ['--grep', 'x'] })
+  await assert.rejects(filtered.run, /accepts no Playwright arguments/)
+})
+
+test('stops the managed scenario and reports an interruption', async (t) => {
+  const stopped = []
+  const controller = new AbortController()
+  const { run } = await runWithFakeScenarios(t, {
+    signal: controller.signal,
+    startScenario: async ({ name }) => ({ origin: 'http://127.0.0.1:41234', stop: async () => stopped.push(name) }),
+    runPlaywright: async ({ signal }) => {
+      controller.abort()
+      signal.throwIfAborted()
+    },
+  })
+
+  await assert.rejects(run, /interrupted/i)
+  assert.deepEqual(stopped, ['ready'])
+})
+
+test('reads the verified smoke count from the Go owner output', () => {
+  const passed = [
+    '=== RUN   TestRouteExperienceCatalogueBrowserSmoke',
+    '    route_experience_catalogue_browser_fixture_test.go:1: Smoke browser run verified: smoke 2 tests.',
+    '--- PASS: TestRouteExperienceCatalogueBrowserSmoke (30.1s)',
+    'ok  \tgithub.com/DeJordev/saefora/tests/integration\t31.0s',
+  ].join('\n')
+
+  assert.equal(verifyGoSmokeOutput(passed), 2)
+  assert.throws(() => verifyGoSmokeOutput('ok  \tgithub.com/DeJordev/saefora/tests/integration\t0.1s [no tests to run]'), /did not run/)
+  assert.throws(
+    () => verifyGoSmokeOutput('--- PASS: TestRouteExperienceCatalogueBrowserSmoke (1s)'),
+    /did not report a verified browser smoke/,
+  )
+  assert.throws(() => verifyGoSmokeOutput(`${passed}\n${passed}`), /exactly once/)
+})
+
+test('runs the single named Go smoke test against the development database', async () => {
+  const written = []
+  const output = [
+    '    x_test.go:1: Smoke browser run verified: smoke 2 tests.',
+    '--- PASS: TestRouteExperienceCatalogueBrowserSmoke (1s)',
+  ].join('\n')
+
+  const executed = await runGoSmokeOwner({
+    databaseURL: 'postgres://saefora:development-only@127.0.0.1:55432/saefora?sslmode=disable',
+    output: { write: (text) => written.push(text) },
+    execute: async (command, commandArguments, options) => {
+      assert.equal(command, 'go')
+      assert.deepEqual(commandArguments, [
+        'test', '-v', '-count=1', '-tags=integration', '-timeout', '10m',
+        '-run', '^TestRouteExperienceCatalogueBrowserSmoke$', './tests/integration/',
+      ])
+      assert.equal(options.env.DATABASE_URL, 'postgres://saefora:development-only@127.0.0.1:55432/saefora?sslmode=disable')
+      return { stdout: output }
+    },
+  })
+
+  assert.equal(executed, 2)
+  assert.deepEqual(written, [output])
 })

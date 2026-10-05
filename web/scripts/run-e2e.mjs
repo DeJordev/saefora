@@ -18,6 +18,8 @@ const defaultStaticDirectory = resolve(repositoryDirectory, 'web/.output/public'
 const playwrightCLI = resolve(repositoryDirectory, 'web/node_modules/@playwright/test/cli.js')
 const defaultDevelopmentDatabaseURL = 'postgres://saefora:development-only@127.0.0.1:55432/saefora?sslmode=disable'
 const readinessTimeoutMs = 10_000
+const smokeTestName = 'TestRouteExperienceCatalogueBrowserSmoke'
+const smokeVerifiedPattern = /Smoke browser run verified: smoke (\d+) tests\./g
 const loopbackDatabaseHosts = new Set(['127.0.0.1', '::1', '[::1]', 'localhost'])
 
 function validateDevelopmentDatabaseURL(databaseURL) {
@@ -98,6 +100,8 @@ export async function runPlaywrightScenario({
   mode,
   reportPath,
   playwrightArguments = [],
+  environment = {},
+  signal,
   execute = executeFile,
   output = process.stdout,
 }) {
@@ -105,7 +109,8 @@ export async function runPlaywrightScenario({
   try {
     const { stdout } = await execute(process.execPath, [playwrightCLI, 'test', ...runArguments, ...playwrightArguments], {
       cwd: resolve(repositoryDirectory, 'web'),
-      env: { ...process.env, E2E_BASE_URL: origin, E2E_SCENARIO: scenario, PLAYWRIGHT_JSON_OUTPUT_FILE: reportPath },
+      env: { ...process.env, ...environment, E2E_BASE_URL: origin, E2E_SCENARIO: scenario, PLAYWRIGHT_JSON_OUTPUT_FILE: reportPath },
+      signal,
     })
     output.write(stdout)
   } catch (error) {
@@ -137,8 +142,51 @@ async function runVerifiedPlaywright({ runPlaywright, scenario, mode, reportPath
   return executed
 }
 
+/**
+ * Reads how many smoke tests the Go owner's browser run verified. A missing,
+ * skipped or repeated owner test is never accepted as a smoke.
+ */
+export function verifyGoSmokeOutput(stdout) {
+  const passes = stdout.split('\n').filter((line) => line.startsWith(`--- PASS: ${smokeTestName} `))
+  if (passes.length === 0) {
+    throw new Error(`${smokeTestName} did not run and pass; the real browser smoke is unproven.`)
+  }
+  const verified = [...stdout.matchAll(smokeVerifiedPattern)]
+  if (verified.length === 0) {
+    throw new Error(`${smokeTestName} did not report a verified browser smoke.`)
+  }
+  if (passes.length !== 1 || verified.length !== 1) {
+    throw new Error(`${smokeTestName} must run its browser smoke exactly once.`)
+  }
+  return Number(verified[0][1])
+}
+
+/**
+ * Runs the Go test that owns the smoke routes; it publishes them, runs this
+ * script's smoke-only path while they stay published, and cleans them up.
+ */
+export async function runGoSmokeOwner({ databaseURL, signal, execute = executeFile, output = process.stdout }) {
+  const goArguments = ['test', '-v', '-count=1', '-tags=integration', '-timeout', '10m', '-run', `^${smokeTestName}$`, './tests/integration/']
+  try {
+    const { stdout } = await execute('go', goArguments, {
+      cwd: repositoryDirectory,
+      env: { ...process.env, DATABASE_URL: databaseURL },
+      maxBuffer: 16 * 1024 * 1024,
+      signal,
+    })
+    output.write(stdout)
+    return verifyGoSmokeOutput(stdout)
+  } catch (error) {
+    output.write(error.stdout ?? '')
+    throw error
+  }
+}
+
 function summarizeRun(mode, executedByScenario) {
   const counts = Object.entries(executedByScenario)
+  if (mode === 'smoke') {
+    return `Smoke browser run verified: smoke ${executedByScenario.smoke} tests.`
+  }
   if (mode === 'full') {
     return `Full browser run verified: ${counts.map(([name, executed]) => `${name} ${executed} tests`).join(', ')}.`
   }
@@ -163,6 +211,15 @@ async function runScenario({ name, databaseURL, expectedStatus, staticDirectory,
   }
 }
 
+function validateSmokeRun(smokeManifest, playwrightArguments) {
+  if (!smokeManifest.startsWith('/')) {
+    throw new Error('The smoke manifest path must be absolute.')
+  }
+  if (playwrightArguments.length > 0) {
+    throw new Error('The smoke run accepts no Playwright arguments.')
+  }
+}
+
 async function preflightE2E({ staticDirectory, databaseURL, verifyBrowser }) {
   const resolvedStaticDirectory = resolve(staticDirectory)
   const staticIndexPath = resolve(resolvedStaticDirectory, 'index.html')
@@ -183,8 +240,13 @@ async function preflightE2E({ staticDirectory, databaseURL, verifyBrowser }) {
  * Runs the managed ready and unavailable API scenarios against the static
  * artifact, including browser assertions for each managed scenario, and
  * returns a summary of the verified execution. Without Playwright arguments
- * the run is full acceptance against the required inventory; any argument
- * makes it a focused run that is never reported as acceptance.
+ * the run is full acceptance against the required inventory and then
+ * dispatches the Go smoke owner once; any argument makes it a focused run
+ * that is never reported as acceptance and dispatches no smoke.
+ *
+ * With `smokeManifest`, the Go owner is calling: only the smoke scenario runs
+ * against its published routes, and Go is never dispatched again. An aborted
+ * `signal` stops the running child and every managed process.
  */
 export async function runE2E({
   staticDirectory = defaultStaticDirectory,
@@ -195,9 +257,15 @@ export async function runE2E({
   runPlaywright = runPlaywrightScenario,
   verifyBrowser = verifyChromium,
   playwrightArguments = process.argv.slice(2),
+  smokeManifest,
+  dispatchSmoke = runGoSmokeOwner,
+  signal,
   inventory = requiredInventory,
 } = {}) {
-  const mode = playwrightArguments.length > 0 ? 'focused' : 'full'
+  if (smokeManifest !== undefined) {
+    validateSmokeRun(smokeManifest, playwrightArguments)
+  }
+  const mode = smokeManifest !== undefined ? 'smoke' : playwrightArguments.length > 0 ? 'focused' : 'full'
   const executedByScenario = {}
   const resolvedStaticDirectory = await preflightE2E({ staticDirectory, databaseURL, verifyBrowser })
   const temporaryDirectory = await mkdtemp(resolve(tmpdir(), 'saefora-e2e-api-'))
@@ -208,10 +276,12 @@ export async function runE2E({
   }
   try {
     await build(api.command)
-    const scenarios = [
-      { name: 'ready', databaseURL, expectedStatus: 200 },
-      { name: 'unavailable', databaseURL: await reserveUnavailableDatabaseURL(), expectedStatus: 503 },
-    ]
+    const scenarios = mode === 'smoke'
+      ? [{ name: 'smoke', databaseURL, expectedStatus: 200, environment: { E2E_SMOKE_MANIFEST: smokeManifest } }]
+      : [
+          { name: 'ready', databaseURL, expectedStatus: 200 },
+          { name: 'unavailable', databaseURL: await reserveUnavailableDatabaseURL(), expectedStatus: 503 },
+        ]
     for (const scenario of scenarios) {
       await runScenario({
         ...scenario,
@@ -225,22 +295,47 @@ export async function runE2E({
             origin,
             scenario: scenario.name,
             playwrightArguments,
-            mode,
+            environment: scenario.environment,
+            signal,
+            mode: mode === 'smoke' ? 'full' : mode,
             reportPath: resolve(temporaryDirectory, `${scenario.name}-report.json`),
             inventory,
           })
         },
       })
     }
+    if (mode === 'full') {
+      executedByScenario.smoke = await dispatchSmoke({ databaseURL, signal })
+    }
     return summarizeRun(mode, executedByScenario)
+  } catch (error) {
+    if (signal?.aborted) {
+      throw new Error('The browser run was interrupted; its managed processes were stopped.', { cause: error })
+    }
+    throw error
   } finally {
     await rm(temporaryDirectory, { recursive: true, force: true })
   }
 }
 
+// `--smoke-manifest <path>` is the internal smoke-only path that the Go
+// smoke owner invokes; developers run the default command instead.
+function commandLineOptions(argv) {
+  if (argv[0] !== '--smoke-manifest') {
+    return { playwrightArguments: argv }
+  }
+  return { smokeManifest: argv[1] ?? '', playwrightArguments: argv.slice(2) }
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  runE2E().then((summary) => console.log(summary)).catch((error) => {
-    console.error(error instanceof Error ? error.message : error)
-    process.exitCode = 1
-  })
+  const interruption = new AbortController()
+  for (const name of ['SIGINT', 'SIGTERM']) {
+    process.once(name, () => interruption.abort())
+  }
+  runE2E({ ...commandLineOptions(process.argv.slice(2)), signal: interruption.signal })
+    .then((summary) => console.log(summary))
+    .catch((error) => {
+      console.error(error instanceof Error ? error.message : error)
+      process.exitCode = 1
+    })
 }

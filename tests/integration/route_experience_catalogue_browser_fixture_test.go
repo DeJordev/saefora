@@ -5,10 +5,13 @@ package integration_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -167,4 +170,42 @@ func writeCatalogueSmokeManifest(t *testing.T, manifest catalogueSmokeManifest) 
 		t.Fatalf("write smoke manifest: %v", err)
 	}
 	return path
+}
+
+// The browser smoke builds the API, starts it with the static proxy and runs
+// Chromium; these bound it and its shutdown after an interruption.
+const (
+	catalogueSmokeTimeout   = 5 * time.Minute
+	catalogueSmokeStopDelay = 30 * time.Second
+	catalogueSmokeVerified  = "Smoke browser run verified: smoke 2 tests."
+)
+
+// runCatalogueBrowserSmoke runs the web E2E runner's internal smoke-only path
+// against manifestPath while the owned routes stay published. The runner
+// never dispatches Go, so the smoke cannot recurse. On timeout it is
+// interrupted so it stops its own processes; if it does not exit in time it
+// is killed and their cleanup is reported as unconfirmed.
+func runCatalogueBrowserSmoke(t *testing.T, manifestPath string) {
+	t.Helper()
+	runner, err := filepath.Abs(filepath.Join("..", "..", "web", "scripts", "run-e2e.mjs"))
+	if err != nil {
+		t.Fatalf("locate the E2E runner: %v", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), catalogueSmokeTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "node", runner, "--smoke-manifest", manifestPath)
+	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
+	cmd.WaitDelay = catalogueSmokeStopDelay
+	output, err := cmd.CombinedOutput()
+	t.Logf("browser smoke output:\n%s", output)
+	switch {
+	case errors.Is(err, exec.ErrWaitDelay) || (ctx.Err() != nil && cmd.ProcessState != nil && !cmd.ProcessState.Exited()):
+		t.Fatalf("browser smoke exceeded %s and was killed; cleanup of its API, proxy and browser processes is unconfirmed", catalogueSmokeTimeout)
+	case ctx.Err() != nil:
+		t.Fatalf("browser smoke exceeded %s and was interrupted: %v", catalogueSmokeTimeout, err)
+	case err != nil:
+		t.Fatalf("browser smoke failed: %v", err)
+	case !strings.Contains(string(output), catalogueSmokeVerified):
+		t.Fatalf("browser smoke did not report %q", catalogueSmokeVerified)
+	}
 }

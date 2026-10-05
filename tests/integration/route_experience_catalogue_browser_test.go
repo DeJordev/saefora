@@ -19,7 +19,8 @@ import (
 // band for the real browser smoke of the catalogue. It first proves, through
 // the production router and real provider, the list the browser must see:
 // both routes with their reviewed names, and only the 220-minute one within
-// four hours.
+// four hours. It then runs the browser smoke while the routes stay published;
+// it needs the generated web output and Chromium, and fails without them.
 func TestRouteExperienceCatalogueBrowserSmoke(t *testing.T) {
 	f := newStagingFixture(t)
 	now := time.Now()
@@ -40,6 +41,8 @@ func TestRouteExperienceCatalogueBrowserSmoke(t *testing.T) {
 	if err := json.Unmarshal(body, &written); err != nil || !reflect.DeepEqual(written, manifest) {
 		t.Fatalf("smoke manifest %s does not round-trip (%v)", body, err)
 	}
+
+	runCatalogueBrowserSmoke(t, path)
 }
 
 // assertCatalogueSmokeList requires the band's single page under maximum to
