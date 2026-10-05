@@ -142,7 +142,7 @@ zona») aplica a zona visible; se esa vista non forma unha área válida, explí
 e conserva os resultados. Mentres non se aplica ningunha zona, o bloque indica
 que os resultados inclúen todas as rutas, non só as visibles. «Ver toda
 Galicia» devolve o mapa á vista inicial e, se había unha zona aplicada,
-quítaa; segue dispoñible sen o mapa sempre que haxa unha zona aplicada. Os dous
+quítaa, tamén se a biblioteca aínda está cargando; segue dispoñible sen o mapa sempre que haxa unha zona aplicada. Os dous
 controis seguen montados mentres a súa petición se resolve, así que conservan o
 foco. Un marcador seleccionado é máis grande e ten un anel escuro, non só outra
 cor.

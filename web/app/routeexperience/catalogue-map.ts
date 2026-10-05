@@ -117,6 +117,7 @@ export function openCatalogueMap(
   callbacks: CatalogueMapCallbacks,
   load: () => Promise<CatalogueMapLibraryPort> = loadMapLibrary,
 ): CatalogueMapSession {
+  let initialRequest = request
   let state: 'loading' | 'styled' | 'ready' | 'closed' = 'loading'
   let library: CatalogueMapLibraryPort | undefined
   let map: CatalogueMapPort | undefined
@@ -175,7 +176,7 @@ export function openCatalogueMap(
       return
     }
     try {
-      map = loaded.createMap(mapOptions(request))
+      map = loaded.createMap(mapOptions(initialRequest))
     } catch {
       fail('create')
       return
@@ -184,8 +185,8 @@ export function openCatalogueMap(
     for (const type of CATALOGUE_MAP_EVENTS) {
       map.on(type, listeners[type])
     }
-    if (request.view === undefined && request.area !== undefined) {
-      const [west, south, east, north] = request.area
+    if (initialRequest.view === undefined && initialRequest.area !== undefined) {
+      const [west, south, east, north] = initialRequest.area
       map.fitBounds([[west, south], [east, north]], { animate: false })
     }
     showMarkers()
@@ -260,6 +261,7 @@ export function openCatalogueMap(
       return [lng, lat, zoom].every(Number.isFinite) ? { center: [lng, lat], zoom } : undefined
     },
     showGalicia() {
+      initialRequest = { ...request, area: undefined, view: undefined }
       map?.jumpTo({ ...GALICIA_VIEW })
     },
     dispose: () => close(),

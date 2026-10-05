@@ -469,6 +469,20 @@ describe('openCatalogueMap', () => {
       expect(map.fits).toHaveLength(0)
     })
 
+    it.each([
+      ['a linked area', { area: [-8.9, 42.6, -8.2, 43.1] }],
+      ['a restored view', { view: { center: [-8.4, 42.7], zoom: 11 } }],
+    ] as const)('keeps a Galicia reset made before the import settles with %s', async (_, initial) => {
+      const harness = deferredLibrary()
+      const session = openCatalogueMap(request(initial), callbacks(), harness.load)
+      session.showGalicia()
+      await harness.resolve()
+      const map = harness.maps[0]!
+      expect(map.options).toMatchObject({ center: [-8.0, 42.8], zoom: 6.5 })
+      expect(map.fits).toHaveLength(0)
+      session.dispose()
+    })
+
     it('reads the current view only while the map exists', async () => {
       const { map, session } = await readyMap()
       expect(session.currentView()).toEqual({ center: [-8.25, 42.65], zoom: 9.5 })
