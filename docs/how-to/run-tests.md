@@ -245,8 +245,9 @@ loopback; o manifesto valídase e nunca chega ao sitio xerado.
 Volver a «calquera duración» faise con `selectOption`: Chromium une nunha
 única busca as teclas escritas en menos dun segundo e en macOS as frechas e
 Inicio abren o selector, polo que ningunha tecla volve de forma determinista
-á primeira opción. Non substitúe a proba real contra a API nin a aceptación
-do detalle no navegador.
+á primeira opción. Estas probas cobren o catálogo; non substitúen a
+aceptación do detalle no navegador, a revisión manual de teclado nin unha
+avaliación completa WCAG, que Axe só cobre en parte.
 
 Cando cambies código concorrente, executa os tests unitarios de Go co detector
 de carreiras. O gate de CI usa esa opción:
