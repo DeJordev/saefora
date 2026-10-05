@@ -100,6 +100,23 @@ Para executalas soas:
 make test-integration RUN=TestRouteExperienceDurationHTTP
 ```
 
+`TestRouteExperienceCatalogueBrowserSmoke` prepara a proba real de navegador
+do catálogo na banda 15, que ningunha outra proba usa. Antes de escribir
+comproba co provedor real e coas revisións gardadas que a banda está baleira
+e, se non o está, falla nomeando as rutas atopadas sen borrar nada. Despois
+publica dúas rutas propias coas ferramentas editoriais e de publicación: unha
+bilingüe de 220 minutos e outra só en galego de 250. Comproba a través do
+enrutador de produción que a banda serve as dúas e que un máximo de 240
+minutos só serve a de 220, e escribe nun ficheiro temporal un manifesto sen
+segredos cos identificadores, a zona, as duracións e os nomes. Ao rematar,
+tamén tras un fallo, elimina só esas rutas e as súas referencias de
+predición e falla se queda algunha fila ou ruta na banda. Non se debe
+executar en paralelo consigo mesma:
+
+```sh
+make test-integration RUN=TestRouteExperienceCatalogueBrowserSmoke
+```
+
 A serialización desa consulta no cliente TypeScript xerado próbase en
 `web/tests/route-list-client.test.ts` cun `fetch` simulado, sen rede, dentro
 de `npm --prefix web test`.
