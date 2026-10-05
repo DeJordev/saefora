@@ -18,7 +18,8 @@
  * markers are the loaded cards; searching its area or resetting it applies
  * the filters like a duration choice. Selecting a marker highlights and
  * scrolls to that card without moving focus; replacing the results clears
- * the selection, which only a visitor's activation sets.
+ * the selection, which only a visitor's activation sets. A same-tab return
+ * also restores a ready map's view and the selection.
  */
 import { computed, nextTick, onMounted, ref, useId, watch } from 'vue'
 
@@ -45,11 +46,12 @@ const list = ref<HTMLUListElement>()
 const continueButton = ref<HTMLButtonElement>()
 const durationSelectId = useId()
 const cardIdPrefix = useId()
-const selectedRouteId = ref<string>()
+const catalogueMap = ref<InstanceType<typeof RouteCatalogueMap>>()
 // An absent filter is unrestricted; the generated client then omits it.
 const { filters, rejected, restore, apply, returned, follow } = useCatalogueNavigation(props.location)
 const snapshot = returned()
 const { state, appendState, routes, nextCursor, busy, load, loadMore: appendPage } = useRouteCataloguePages(filters, snapshot)
+const selectedRouteId = ref(snapshot?.selectedRouteId)
 
 const text = computed(() => messages[props.locale].catalogue)
 const statusMessage = computed(() => {
@@ -139,7 +141,13 @@ function selectRoute(routeId: string): void {
 }
 
 function openRoute(event: MouseEvent, route: RouteSummary): void {
-  const list = { routes: routes.value, nextCursor: nextCursor.value, append: appendState.value }
+  const list = {
+    routes: routes.value,
+    nextCursor: nextCursor.value,
+    append: appendState.value,
+    mapView: catalogueMap.value?.activatedView(),
+    selectedRouteId: selectedRouteId.value,
+  }
   follow(event, route.id, detailPath(props.locale, route.id), list)
 }
 
@@ -226,12 +234,14 @@ onMounted(() => {
     </button>
     <RouteCatalogueMap
       v-if="styleUrl"
+      ref="catalogueMap"
       :locale="locale"
       :style-url="styleUrl"
       :routes="routes"
       :more-remaining="nextCursor !== undefined"
       :applied-area="filters.bbox"
       :selected-route-id="selectedRouteId"
+      :restored-view="snapshot?.mapView"
       @apply="applyArea"
       @reset="resetArea"
       @select="selectRoute"

@@ -85,6 +85,13 @@ restaurada é unha comodidade para seguir explorando, non unha garantía de que
 esas rutas sigan publicadas: o detalle comproba sempre a dispoñibilidade en
 directo.
 
+Se o mapa do catálogo estaba listo ao saír, lémbranse tamén o seu centro, o
+seu zoom e a ruta seleccionada, e a volta crea de novo o mapa nesa vista sen
+mover o foco nin a posición restaurada. Un mapa cargando ou fallado non conta
+como activado. Esta reactivación só ocorre nesa volta da mesma lapela: unha
+páxina nova, unha recarga, unha ligazón compartida ou outra lapela piden de
+novo activar o mapa explicitamente.
+
 A ligazón visible «Volver ao catálogo de rutas» do detalle fai o mesmo que
 Atrás cando a visita se abriu desde esa orixe: o seu `href` mostra a URL
 filtrada da orixe e un clic ordinario volve a ela. Desde un detalle aberto

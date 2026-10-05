@@ -14,6 +14,7 @@
 import { shallowRef } from 'vue'
 
 import type { RouteSummary } from '../../generated/types.gen'
+import type { MapView } from './catalogue-map'
 import { catalogueReturn, type CatalogueEntry, type CatalogueSnapshot, type DepartingAppend } from './catalogue-return'
 import {
   catalogueLocationQuery,
@@ -41,6 +42,9 @@ export type ExploredList = {
   routes: readonly RouteSummary[]
   nextCursor: string | undefined
   append: DepartingAppend
+  /** View of the catalogue map when it was ready. */
+  mapView?: MapView
+  selectedRouteId?: string
 }
 
 /**

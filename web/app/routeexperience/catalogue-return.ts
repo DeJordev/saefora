@@ -7,14 +7,18 @@
  * A single origin is kept, identified by its history position and full URL,
  * and only the detail entry opened right after it is its visit. The snapshot
  * holds catalogue summaries, the applied filters, the opaque continuation
- * cursor and the settled continuation state; never requests, abort
- * controllers, DOM nodes, evaluations or detail data. The scroll offset is
+ * cursor, the settled continuation state and, for a map that was ready, its
+ * plain finite centre and zoom and the selected route; never requests, abort
+ * controllers, DOM nodes, map instances, evaluations or detail data. A
+ * restored map view only recreates the map in this tab: a reload, a shared
+ * link or another tab still needs explicit activation. The scroll offset is
  * not kept: the router saves it in the history entry and restores it, so it
  * stays the only scroll owner. A
  * restored list is an exploration convenience, not a statement that those
  * routes remain public.
  */
 import type { RouteSummary } from '../../generated/types.gen'
+import type { MapView } from './catalogue-map'
 import type { CatalogueFilters } from './navigation-query'
 
 /** Identity of the catalogue history entry: its router position and full path with query. */
@@ -37,6 +41,10 @@ export type CatalogueDeparture = {
   routes: readonly RouteSummary[]
   nextCursor: string | undefined
   append: DepartingAppend
+  /** View of the catalogue map when it was ready; absent otherwise. */
+  mapView?: MapView
+  /** Route selected on the map, if any. */
+  selectedRouteId?: string
 }
 
 /** What a return restores; the continuation is never left loading. */
@@ -46,6 +54,8 @@ export type CatalogueSnapshot = {
   nextCursor: string | undefined
   append: 'idle' | 'error' | 'end'
   originRouteId: string
+  mapView?: MapView
+  selectedRouteId?: string
 }
 
 type Origin = { catalogue: CatalogueEntry, detailPath: string, snapshot: CatalogueSnapshot }
@@ -71,6 +81,10 @@ export function createCatalogueReturn() {
           // An abandoned page is retried from the same cursor on request.
           append: departure.append === 'loading' ? 'idle' : departure.append,
           originRouteId: departure.originRouteId,
+          mapView: plainView(departure.mapView),
+          selectedRouteId: departure.routes.some((route) => route.id === departure.selectedRouteId)
+            ? departure.selectedRouteId
+            : undefined,
         },
       }
     },
@@ -92,6 +106,13 @@ export function createCatalogueReturn() {
       origin = undefined
     },
   }
+}
+
+function plainView(view: MapView | undefined): MapView | undefined {
+  if (view === undefined || ![...view.center, view.zoom].every(Number.isFinite)) {
+    return undefined
+  }
+  return { center: [view.center[0], view.center[1]], zoom: view.zoom }
 }
 
 /** The return memory of this browser tab. */

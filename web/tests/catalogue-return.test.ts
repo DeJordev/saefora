@@ -131,4 +131,40 @@ describe('createCatalogueReturn', () => {
 
     expect(store.restore(CATALOGUE)).toBeUndefined()
   })
+
+  it('keeps an activated map view and the selected route as plain values', () => {
+    const store = createCatalogueReturn()
+    const center: [number, number] = [-8.4, 42.7]
+    store.depart(departure({ mapView: { center, zoom: 11 }, selectedRouteId: 'route-a' }))
+
+    center[0] = 0
+
+    expect(store.restore(CATALOGUE)).toMatchObject({ mapView: { center: [-8.4, 42.7], zoom: 11 }, selectedRouteId: 'route-a' })
+  })
+
+  it('keeps no map view or selection when the map was not activated or nothing was selected', () => {
+    const store = createCatalogueReturn()
+    store.depart(departure())
+
+    const snapshot = store.restore(CATALOGUE)
+    expect(snapshot?.mapView).toBeUndefined()
+    expect(snapshot?.selectedRouteId).toBeUndefined()
+  })
+
+  it.each([
+    ['a nonfinite centre', { center: [Number.NaN, 42.7] as [number, number], zoom: 11 }],
+    ['an infinite zoom', { center: [-8.4, 42.7] as [number, number], zoom: Infinity }],
+  ])('drops a map view with %s', (_, mapView) => {
+    const store = createCatalogueReturn()
+    store.depart(departure({ mapView }))
+
+    expect(store.restore(CATALOGUE)?.mapView).toBeUndefined()
+  })
+
+  it('drops a selection that is not a loaded route', () => {
+    const store = createCatalogueReturn()
+    store.depart(departure({ selectedRouteId: 'route-z' }))
+
+    expect(store.restore(CATALOGUE)?.selectedRouteId).toBeUndefined()
+  })
 })
