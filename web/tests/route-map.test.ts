@@ -76,6 +76,7 @@ describe('openRouteMap', () => {
     expect(map.sources).toHaveLength(1)
     expect(map.sources[0]!.source).toEqual({
       type: 'geojson',
+      tolerance: 0,
       data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: track.coordinates } },
     })
     expect(map.layers.map((layer) => layer.type)).toEqual(['line', 'line'])

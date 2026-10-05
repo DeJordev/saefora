@@ -228,6 +228,8 @@ function mapOptions(request: RouteMapRequest): RouteMapOptions {
 function addRoute(map: MapPort, track: RouteMapTrack) {
   map.addSource(ROUTE_SOURCE, {
     type: 'geojson',
+    // MapLibre otherwise simplifies the tiled line, dropping route vertices.
+    tolerance: 0,
     data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: track.coordinates } },
   })
   const layout = { 'line-join': 'round', 'line-cap': 'round' } as const
