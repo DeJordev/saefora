@@ -243,6 +243,36 @@ describe('RouteDetail day changes', () => {
     expect(mockedGetRouteEvaluation).toHaveBeenCalledTimes(1)
   })
 
+  it.each(['gl', 'es'] as const)('explains a retained %s day when refresh removes every candidate and recovers it later', async (locale) => {
+    const { detail, settlements } = mountDetail({ date: '2026-10-05', rejected: false }, locale)
+    settlements[0]!(evaluated())
+    await flushPromises()
+
+    await refresh(detail)
+    await flushPromises()
+    expect(selectedDay(detail)).toBe('2026-10-05')
+    expect(dayStatus(detail)).toBe('')
+
+    settlements[1]!(evaluated(NO_HORIZON, '2026-10-04T08:30:00Z'))
+    await flushPromises()
+    expect(summary(detail).find('select').exists()).toBe(false)
+    expect(dayStatus(detail)).toBe(text[locale].unavailableNoDays)
+    expect(days(detail)).toEqual(['2026-10-05'])
+
+    await refresh(detail)
+    settlements[2]!(evaluated({ status: 'temporary_failure' }))
+    await flushPromises()
+    expect(dayStatus(detail)).toBe(text[locale].unavailableNoDays)
+    expect(days(detail)).toEqual(['2026-10-05'])
+
+    await refresh(detail)
+    settlements[3]!(evaluated(READY, '2026-10-04T09:30:00Z'))
+    await flushPromises()
+    expect(selectedDay(detail)).toBe('2026-10-05')
+    expect(dayStatus(detail)).toBe('')
+    expect(days(detail)).toEqual(['2026-10-05'])
+  })
+
   it('keeps the shown day while a refresh is pending and reports the reconciled day on success', async () => {
     const { detail, settlements } = mountDetail({ date: '2026-10-05', rejected: false })
     settlements[0]!(evaluated())

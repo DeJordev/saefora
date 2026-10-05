@@ -165,6 +165,10 @@ function report(date: string | undefined): void {
 
 function fallbackMessage(selection: DaySelection): string {
   const shown = selectedDay.value
+  if (shown === undefined && selection.date !== undefined && props.linkedDate?.date !== undefined
+    && outcome.value !== undefined && outcome.value.status !== 'temporary_failure') {
+    return text.value.linkedDay.unavailableNoDays
+  }
   return selection.previousDateUnavailable && shown !== undefined ? `${text.value.previousDayUnavailable} ${shownMessage(shown)}` : ''
 }
 

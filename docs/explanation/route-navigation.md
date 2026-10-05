@@ -54,7 +54,9 @@ tamén o primeiro dispoñible dunha visita sen `date`. Escoller outro día
 substitúe a entrada actual do historial, polo que Atrás sae da ruta en lugar
 de percorrer os días consultados, e non fai ningunha consulta nova. Mentres
 unha actualización está pendente a URL non cambia; cando se acepta, recolle o
-día reconciliado. Os cambios da consulta tampouco volven valorar a ruta.
+día reconciliado. Se a actualización deixa a valoración sen xanelas, conserva
+a data e explica que non pode amosar ese día; unha actualización posterior
+pode recuperalo. Os cambios da consulta tampouco volven valorar a ruta.
 
 ## Volver ao catálogo
 
