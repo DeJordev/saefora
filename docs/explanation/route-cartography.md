@@ -24,6 +24,18 @@ O estilo descarga teselas vectoriais, iconas e tipos de letra de
 ruta debúxase como unha capa propia por riba do estilo, que se usa sen
 modificar.
 
+## Trazado
+
+O mapa usa a xeometría `track` que xa trae o detalle publicado, sen pedir
+outra. `web/app/routeexperience/route-map-track.ts` recoñéceo antes de
+debuxalo: ten que ser un `LineString` con polo menos dúas posicións
+`[lonxitude, latitude]` finitas, con lonxitudes entre −180 e 180 e latitudes
+entre −90 e 90. Consérvanse todos os vértices na súa orde, sen simplificar, e
+a extensión calcúlase con todos eles, tamén cando o trazado non ten largura nun
+eixe. Se o trazado non é válido, o mapa non está dispoñible e non se fai ningún
+pedido de cartografía, pero os datos da ruta e as ventanas seguen igual: este
+recoñecemento non forma parte do da publicación.
+
 ## Configuración
 
 A URL do estilo é configuración de despregamento:
