@@ -18,6 +18,7 @@ import {
   replacedRoute, replacement, retryRoute, staticRoute, tokens, vanishing, withdrawn, withdrawnOnRefresh,
 } from './route-detail-evaluation-fixtures.mjs'
 import { methodologyScenarios } from './route-detail-methodology-scenarios.mjs'
+import { navigationListing, navigationScenarios } from './route-navigation-scenarios.mjs'
 import { assertFocused, expectExact, expectText, focusByTab, forecastContext, summary, WAIT_MS } from './route-detail-page.mjs'
 
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -27,7 +28,7 @@ const RUN_TIMEOUT_MS = 240_000
 // The shared loading shell preloads its own payload at the placeholder path,
 // which the guard answers 404; it carries no route data.
 const shellPayload = (prefix) => `404 ${prefix}/rutas/00000000-0000-0000-0000-000000000000/_payload.json`
-const EXPECTED_SCENARIOS = 21
+const EXPECTED_SCENARIOS = 30
 
 const states = fixtureStates()
 let state = states.generation
@@ -42,6 +43,10 @@ function fixtureAPI(request, response) {
   if (url.pathname === '/internal/route-availability') {
     const listed = state.listed.find((item) => item.id === url.searchParams.get('route'))
     return listed ? respond(response, 204, undefined, { 'x-saefora-publication-token': tokens[listed.id] }) : respond(response, 404, {})
+  }
+  const navigation = url.pathname === '/api/v1/routes' && navigationListing(url)
+  if (navigation) {
+    return respond(response, navigation.status, navigation.body)
   }
   if (url.pathname === '/api/v1/routes') {
     return respond(response, 200, { items: state.listed.map((item) => ({ ...item, bbox: [-8.2, 42.6, -8.1, 42.7] })) })
@@ -253,6 +258,7 @@ function scenarios(base) {
   const withdrawalAnswer = (locale) => [`404 /api/v1/routes/${withdrawnOnRefresh[locale].id}/evaluation`]
   return [
     ...methodologyScenarios(base, path),
+    ...navigationScenarios(base, shellPayload),
     ['gl refresh keeps the earlier result and recovers by keyboard', refreshFailure('gl'), forecastRefresh('', {
       locale: 'gl', day: 'Día', consultedAt: 'Consulta da predición', runAge: 'Antigüidade da execución',
       opening: 'luns, 5/10/2026, 09:12 (UTC+02:00)', refreshed: 'luns, 5/10/2026, 10:30 (UTC+02:00)',

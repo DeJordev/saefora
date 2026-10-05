@@ -202,8 +202,27 @@ serve a versión co Caddy fixado, os dous fragmentos e un proxy de `/api/`. Os
 fixtures de publicacións e respostas da valoración están en
 `web/tests/e2e/route-detail-evaluation-fixtures.mjs`; as localizacións e
 asercións de páxina compartidas, en `route-detail-page.mjs`, e os escenarios
-da metodoloxía, en `route-detail-methodology-scenarios.mjs`, que executa o
-mesmo ciclo de vida. En Chromium percorre vinte e un escenarios: en galego e
+da metodoloxía, en `route-detail-methodology-scenarios.mjs`, e os da
+navegación, en `route-navigation-scenarios.mjs`, que executa o mesmo ciclo de
+vida. Para as peticións da lista con `bbox`, `maxDurationMinutes` ou `cursor`
+a API de proba serve un catálogo filtrado de 45 rutas en tres páxinas, coa
+ruta estática na segunda, e rexeita unha continuación que non repita a zona e
+a duración. En Chromium percorre trinta escenarios: na navegación, en galego
+Atrás e en castelán a ligazón visible do detalle restauran un catálogo
+filtrado de dúas páxinas aberto por teclado, sen ningunha petición, coa
+posición do desprazamento, o foco na ligazón seguida, a duración no selector e
+unha continuación co mesmo cursor e filtros, e a ligazón visible non engade
+entradas ao historial; unha ligazón filtrada compartida e a súa recarga piden
+só a primeira páxina cos filtros, con canónica e alternativa sen consulta;
+unha zona mal formada anúnciase en castelán e retírase da URL conservando a
+duración e as claves alleas, sen mover o foco nin engadir entradas; unha zona
+sen rutas explícase; cambiar o día do detalle substitúe a URL sen engadir
+entradas nin outra consulta e Atrás volve ao catálogo co foco na ligazón; un
+día caducado nunha ligazón castelá cae no primeiro día cunha explicación e
+canónica sen consulta; sen xanelas, un día válido consérvase explicado e un
+mal formado retírase; e unha lapela aberta con modificador e unha entrada
+directa non herdan a orixe e levan ao catálogo inicial cunha soa petición.
+Ademais, en galego e
 en castelán, o despregable «Como valoramos as condicións» («Cómo valoramos las
 condiciones»), cuxa páxina xerada só describe a política documentada e que,
 na valoración en directo con `hiking-v1`, comeza pechado, chégase por teclado
@@ -246,7 +265,7 @@ catálogo castelán a unha ruta nova; e a URL dunha ruta retirada.
 Cada escenario pasa Axe e falla con calquera erro de consola ou resposta non
 satisfactoria que non estea prevista: as respostas 503 e 404 provocadas e a
 carga útil da propia carcasa no camiño marcador, que a garda responde con 404.
-Imprime os escenarios executados e falla se non se executaron os vinte e un. Non
+Imprime os escenarios executados e falla se non se executaron os trinta. Non
 substitúe a revisión manual de teclado nin a aceptación WCAG completa:
 
 ```sh
