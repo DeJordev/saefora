@@ -44,6 +44,8 @@ class FakeMap implements CatalogueMapPort {
   readonly fits: Array<{ bounds: unknown, options: unknown }> = []
   readonly container: HTMLElement
   bounds: Bounds = { west: -9.3, south: 41.8, east: -6.7, north: 43.8 }
+  center = { lng: -8.25, lat: 42.65 }
+  zoom = 9.5
   styleSources: Record<string, string> = {}
   removals = 0
 
@@ -74,6 +76,14 @@ class FakeMap implements CatalogueMapPort {
   getBounds() {
     const { west, south, east, north } = this.bounds
     return { getWest: () => west, getSouth: () => south, getEast: () => east, getNorth: () => north }
+  }
+
+  getCenter() {
+    return this.center
+  }
+
+  getZoom() {
+    return this.zoom
   }
 
   jumpTo(options: unknown) {
@@ -451,6 +461,21 @@ describe('openCatalogueMap', () => {
       await harness.resolve()
       session.dispose()
       expect(session.visibleArea()).toBeUndefined()
+    })
+
+    it('starts from a restored view instead of fitting the applied area', async () => {
+      const { map } = await readyMap({ request: { area: [-8.9, 42.6, -8.2, 43.1], view: { center: [-8.4, 42.7], zoom: 11 } } })
+      expect(map.options).toMatchObject({ center: [-8.4, 42.7], zoom: 11 })
+      expect(map.fits).toHaveLength(0)
+    })
+
+    it('reads the current view only while the map exists', async () => {
+      const { map, session } = await readyMap()
+      expect(session.currentView()).toEqual({ center: [-8.25, 42.65], zoom: 9.5 })
+      map.zoom = Number.NaN
+      expect(session.currentView()).toBeUndefined()
+      session.dispose()
+      expect(session.currentView()).toBeUndefined()
     })
 
     it('returns to the initial Galicia view without animation', async () => {

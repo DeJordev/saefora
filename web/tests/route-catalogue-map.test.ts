@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import RouteCatalogueMap from '../app/routeexperience/RouteCatalogueMap.vue'
-import type { CatalogueMapCallbacks, CatalogueMapRequest, CatalogueMarker } from '../app/routeexperience/catalogue-map'
+import type { CatalogueMapCallbacks, CatalogueMapRequest, CatalogueMarker, MapView } from '../app/routeexperience/catalogue-map'
 import { messages, type Locale } from '../app/i18n/messages'
 import type { Bbox } from '../app/routeexperience/navigation-query'
 import type { RouteSummary } from '../generated/types.gen'
@@ -14,6 +14,7 @@ type FakeSession = {
   markers: CatalogueMarker[][]
   selections: Array<string | undefined>
   area: Bbox | undefined
+  view: MapView | undefined
   galicia: number
   disposals: number
 }
@@ -22,12 +23,13 @@ const sessions = vi.hoisted(() => [] as FakeSession[])
 
 vi.mock('../app/routeexperience/catalogue-map', () => ({
   openCatalogueMap(request: CatalogueMapRequest, callbacks: CatalogueMapCallbacks) {
-    const session: FakeSession = { request, callbacks, markers: [], selections: [], area: undefined, galicia: 0, disposals: 0 }
+    const session: FakeSession = { request, callbacks, markers: [], selections: [], area: undefined, view: undefined, galicia: 0, disposals: 0 }
     sessions.push(session)
     return {
       setMarkers: (markers: CatalogueMarker[]) => session.markers.push([...markers]),
       select: (routeId: string | undefined) => session.selections.push(routeId),
       visibleArea: () => session.area,
+      currentView: () => session.view,
       showGalicia: () => (session.galicia += 1),
       dispose: () => (session.disposals += 1),
     }
@@ -57,6 +59,7 @@ type Props = {
   moreRemaining: boolean
   appliedArea?: Bbox
   selectedRouteId?: string
+  restoredView?: MapView
 }
 
 let wrapper: VueWrapper | undefined
@@ -312,5 +315,53 @@ describe('RouteCatalogueMap area', () => {
     expect(session.galicia).toBe(1)
     expect(map.emitted('reset')).toBeUndefined()
     expect(areaState(map)).toBe(messages.gl.catalogueMap.allRoutes)
+  })
+})
+
+describe('RouteCatalogueMap view restoration', () => {
+  const VIEW: MapView = { center: [-8.4, 42.7], zoom: 11 }
+
+  it('reports the view of a ready map only', async () => {
+    const map = mountMap()
+    const exposed = map.vm as unknown as { activatedView(): MapView | undefined }
+    expect(exposed.activatedView()).toBeUndefined()
+    const session = await activate(map)
+    session.view = VIEW
+    expect(exposed.activatedView()).toBeUndefined()
+    session.callbacks.ready()
+    await nextTick()
+    expect(exposed.activatedView()).toEqual(VIEW)
+    session.callbacks.failed('resource')
+    await nextTick()
+    expect(exposed.activatedView()).toBeUndefined()
+  })
+
+  it('recreates a previously activated map at its view with its canvas in the first render, keeping focus', async () => {
+    const outside = document.createElement('a')
+    outside.href = '#'
+    document.body.append(outside)
+    outside.focus()
+    const map = mountMap({ restoredView: VIEW, appliedArea: AREA, selectedRouteId: 'a' })
+    expect(map.find('[data-map-canvas]').exists()).toBe(true)
+    await nextTick()
+    expect(sessions).toHaveLength(1)
+    expect(sessions[0]!.request).toMatchObject({ view: VIEW, area: AREA })
+    expect(sessions[0]!.markers.at(-1)!.map((marker) => marker.id)).toEqual(['a'])
+    expect(sessions[0]!.selections.at(-1)).toBe('a')
+    expect(document.activeElement).toBe(outside)
+    sessions[0]!.callbacks.failed('import')
+    await nextTick()
+    await nextTick()
+    expect(document.activeElement).toBe(outside)
+    expect(control(map).text()).toBe(messages.gl.catalogueMap.retry)
+  })
+
+  it('does not reuse the restored view after a failure', async () => {
+    const map = mountMap({ restoredView: VIEW })
+    await nextTick()
+    sessions[0]!.callbacks.failed('resource')
+    await nextTick()
+    await activate(map)
+    expect(sessions[1]!.request.view).toBeUndefined()
   })
 })

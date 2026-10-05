@@ -146,6 +146,12 @@ controis seguen montados mentres a súa petición se resolve, así que conservan
 foco. Un marcador seleccionado é máis grande e ten un anel escuro, non só outra
 cor.
 
+Só un mapa listo comunica o seu centro e o seu zoom para unha volta na mesma
+lapela. Con esa vista o bloque crea de novo o mapa nela, en vez de encadrar a
+zona aplicada, e sen mover o foco: o espazo do mapa xa está no primeiro
+renderizado, así que o enrutador recupera o desprazamento sobre a disposición
+final. Se esa recreación falla, o reintento xa non usa a vista gardada.
+
 ## Configuración
 
 A URL do estilo é configuración de despregamento:

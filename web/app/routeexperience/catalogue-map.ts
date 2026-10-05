@@ -35,6 +35,8 @@ export type CatalogueMapPort = {
   on(type: CatalogueMapEvent, listener: (event?: unknown) => void): void
   off(type: CatalogueMapEvent, listener: (event?: unknown) => void): void
   getBounds(): { getWest(): number, getSouth(): number, getEast(): number, getNorth(): number }
+  getCenter(): { lng: number, lat: number }
+  getZoom(): number
   jumpTo(options: JumpToOptions): void
   fitBounds(bounds: LngLatBoundsLike, options: FitBoundsOptions): void
   getSource(id: string): { type: string } | undefined
@@ -54,6 +56,9 @@ export type CatalogueMapLibraryPort = {
   createMarker(options: { element: HTMLElement }): MarkerPort
 }
 
+/** A map view as plain finite numbers. */
+export type MapView = { center: [number, number], zoom: number }
+
 /** Where a session draws and what it starts from. */
 export type CatalogueMapRequest = {
   container: HTMLElement
@@ -63,6 +68,8 @@ export type CatalogueMapRequest = {
   uiStrings: Record<string, string>
   /** Applied area to fit once on creation; Galicia otherwise. */
   area?: Bbox
+  /** A previous view to start from exactly, instead of fitting the area. */
+  view?: MapView
 }
 
 /** One loaded route's approximate marker. */
@@ -95,6 +102,8 @@ export type CatalogueMapSession = {
   select(routeId: string | undefined): void
   /** The visible area as a valid request area, or undefined when there is none. */
   visibleArea(): Bbox | undefined
+  /** The current view, or undefined without a map or a finite view. */
+  currentView(): MapView | undefined
   /** Returns the view to Galicia without animation. */
   showGalicia(): void
   dispose(): void
@@ -175,7 +184,7 @@ export function openCatalogueMap(
     for (const type of CATALOGUE_MAP_EVENTS) {
       map.on(type, listeners[type])
     }
-    if (request.area !== undefined) {
+    if (request.view === undefined && request.area !== undefined) {
       const [west, south, east, north] = request.area
       map.fitBounds([[west, south], [east, north]], { animate: false })
     }
@@ -242,6 +251,14 @@ export function openCatalogueMap(
         ? undefined
         : requestArea({ west: bounds.getWest(), south: bounds.getSouth(), east: bounds.getEast(), north: bounds.getNorth() })
     },
+    currentView() {
+      if (map === undefined) {
+        return undefined
+      }
+      const { lng, lat } = map.getCenter()
+      const zoom = map.getZoom()
+      return [lng, lat, zoom].every(Number.isFinite) ? { center: [lng, lat], zoom } : undefined
+    },
     showGalicia() {
       map?.jumpTo({ ...GALICIA_VIEW })
     },
@@ -253,7 +270,7 @@ function mapOptions(request: CatalogueMapRequest): MapOptions {
   return {
     container: request.container,
     style: request.styleUrl,
-    ...GALICIA_VIEW,
+    ...(request.view ?? GALICIA_VIEW),
     ...MAP_INTERACTION,
     renderWorldCopies: false,
     locale: request.uiStrings,

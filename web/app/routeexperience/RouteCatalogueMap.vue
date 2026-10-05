@@ -18,12 +18,17 @@
  * applied area can always be removed, and both controls stay mounted so a
  * request they start never takes their focus. Markers and selection follow
  * the props; the component never requests routes.
+ *
+ * A restored view recreates a map that was activated in this tab at that
+ * view, with its canvas in the first render so the page layout is complete
+ * when the router restores scrolling, and without moving focus. Only a ready
+ * map reports its view for such a restoration.
  */
-import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 
 import type { RouteSummary } from '../../generated/types.gen'
 import { messages, type Locale } from '../i18n/messages'
-import { openCatalogueMap, type CatalogueMapSession, type CatalogueMarker } from './catalogue-map'
+import { openCatalogueMap, type CatalogueMapSession, type CatalogueMarker, type MapView } from './catalogue-map'
 import { approximatePosition } from './catalogue-map-geometry'
 import type { Bbox } from './navigation-query'
 import { displayText } from './route-facts'
@@ -42,6 +47,8 @@ const props = defineProps<{
   /** The area the results are limited to, when one is applied. */
   appliedArea?: Bbox
   selectedRouteId?: string
+  /** View of a map activated earlier in this tab, recreated without a new request. */
+  restoredView?: MapView
 }>()
 
 const emit = defineEmits<{
@@ -57,7 +64,7 @@ type MapState = 'idle' | 'loading' | 'ready' | 'failed'
 
 const headingId = useId()
 const text = computed(() => messages[props.locale].catalogueMap)
-const state = ref<MapState>('idle')
+const state = ref<MapState>(props.restoredView === undefined ? 'idle' : 'loading')
 const busy = computed(() => state.value === 'loading' || state.value === 'ready')
 const moved = ref(false)
 const invalidArea = ref(false)
@@ -135,11 +142,15 @@ async function activate(): Promise<void> {
   }
   state.value = 'loading'
   await nextTick()
+  open(undefined)
+}
+
+function open(view: MapView | undefined): void {
   if (state.value !== 'loading' || canvas.value === undefined) {
     return
   }
   session = openCatalogueMap(
-    { container: canvas.value, styleUrl: props.styleUrl, uiStrings: { ...text.value.controls }, area: props.appliedArea },
+    { container: canvas.value, styleUrl: props.styleUrl, uiStrings: { ...text.value.controls }, area: props.appliedArea, view },
     {
       ready: () => (state.value = 'ready'),
       failed: () => void close('failed'),
@@ -177,7 +188,15 @@ function reset(): void {
   }
 }
 
+/** The view of a ready map, for restoring it on a same-tab return. */
+function activatedView(): MapView | undefined {
+  return state.value === 'ready' ? session?.currentView() : undefined
+}
+
+defineExpose({ activatedView })
+
 watch(markers, (current) => session?.setMarkers(current))
+onMounted(() => open(props.restoredView))
 watch(() => props.selectedRouteId, (routeId) => session?.select(routeId))
 onBeforeUnmount(() => session?.dispose())
 </script>
