@@ -83,8 +83,11 @@ actual do historial, sen perder o outro filtro nin as claves alleas e sen
 mover o foco. Cada cambio de duración tamén substitúe a entrada actual, polo
 que Atrás non percorre as escollas. Cunha zona aplicada, un resultado baleiro
 indica que non hai rutas nesa zona, coa duración escollida se a hai. A
-recarga ou unha ligazón compartida piden só a primeira páxina; as páxinas
-cargadas aínda non se conservan ao volver atrás.
+recarga ou unha ligazón compartida piden só a primeira páxina. Ao volver
+dunha ruta aberta desde o catálogo na mesma lapela, tanto co botón Atrás
+como coa ligazón visible do detalle, reaparecen as tarxetas cargadas, a
+continuación e a posición sen pedir nada
+([volver ao catálogo](../explanation/route-navigation.md#volver-ao-catálogo)).
 `npm --prefix web run verify-static` comproba os metadatos de idioma e que a
 carcasa non contén feitos nin ligazóns de rutas.
 

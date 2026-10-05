@@ -70,6 +70,11 @@ restaurada é unha comodidade para seguir explorando, non unha garantía de que
 esas rutas sigan publicadas: o detalle comproba sempre a dispoñibilidade en
 directo.
 
+A ligazón visible «Volver ao catálogo de rutas» do detalle fai o mesmo que
+Atrás cando a visita se abriu desde esa orixe: o seu `href` mostra a URL
+filtrada da orixe e un clic ordinario volve a ela. Desde un detalle aberto
+directamente leva ao catálogo inicial do seu idioma.
+
 A memoria é só desta lapela e garda unha única orixe: non usa
 `localStorage`, `sessionStorage`, cookies nin o servidor, e non garda
 peticións, valoracións nin datos do detalle. Unha recarga, outra lapela ou

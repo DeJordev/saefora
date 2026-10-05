@@ -20,6 +20,12 @@
  * shared link is handed to the summary, and the summary's accepted day is
  * re-emitted as `day` for the page to share.
  *
+ * The catalogue link keeps a real href. With navigation, a plain click on it
+ * goes back to the catalogue this visit was opened from in this tab, whose
+ * filtered URL the href then shows, so it restores like browser Back; any
+ * other visit opens the initial catalogue of its locale. The return is
+ * resolved after mounting, so the generated page never depends on it.
+ *
  * The forecast context follows the summary for any recognized evaluation.
  * Its refresh control is withheld for a temporary failure, whose summary
  * retry already covers it. Refresh keeps focus on its control; only when an
@@ -33,7 +39,7 @@
  * or failed refresh keeps it as it is. Closing reuses the same element, so a
  * focused summary keeps focus.
  */
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
 import { messages, type Locale } from '../i18n/messages'
 import RouteEvaluationSummary from './RouteEvaluationSummary.vue'
@@ -41,10 +47,11 @@ import RouteForecastContext, { type RefreshState } from './RouteForecastContext.
 import RouteMethodology from './RouteMethodology.vue'
 import { forecastContext } from './forecast-context'
 import { methodologyPolicy } from './methodology-policy'
-import type { DateRecognition } from './navigation-query'
+import { cataloguePath, type DateRecognition } from './navigation-query'
 import { appliedPolicyVersion } from './route-evaluation'
 import { displayText, routeFactFormat } from './route-facts'
 import type { RoutePublication } from './route-publication'
+import { followsInPlace, type CatalogueReturnNavigation } from './useCatalogueNavigation'
 import { useRouteDetailConsultation, type ConsultationOutcome } from './useRouteDetailConsultation'
 
 const props = defineProps<{
@@ -54,6 +61,8 @@ const props = defineProps<{
   initial?: RoutePublication
   /** Day requested by a shared link of this route. */
   linkedDate?: DateRecognition
+  /** Same-tab navigation back to the catalogue; without it the link is ordinary. */
+  navigation?: CatalogueReturnNavigation
 }>()
 
 const emit = defineEmits<{
@@ -62,7 +71,6 @@ const emit = defineEmits<{
   day: [date: string | undefined]
 }>()
 
-const catalogueHref: Record<Locale, string> = { gl: '/rutas/', es: '/es/rutas/' }
 
 const {
   state, evaluationView, replaced, requesting, refreshState, shownPublication, shownEvaluation, show,
@@ -83,6 +91,8 @@ const description = computed(() => shownRoute.value && displayText(shownRoute.va
 const context = computed(() => shownEvaluation.value && forecastContext(shownEvaluation.value))
 const policy = computed(() => methodologyPolicy(shownEvaluation.value && appliedPolicyVersion(shownEvaluation.value)))
 const methodologyOpen = ref(false)
+const returnPath = ref<string>()
+const catalogueHref = computed(() => returnPath.value ?? cataloguePath(props.locale))
 const refresh = computed<RefreshState>(() => (
   shownEvaluation.value?.outcome.status === 'temporary_failure' ? 'withheld' : refreshState.value
 ))
@@ -155,6 +165,23 @@ async function refreshEvaluation(): Promise<void> {
     statusLine.value?.focus()
   }
 }
+
+function toCatalogue(event: MouseEvent): void {
+  const navigation = props.navigation
+  if (navigation === undefined || !followsInPlace(event)) {
+    return
+  }
+  event.preventDefault()
+  if (navigation.returnPath() === undefined) {
+    navigation.open(cataloguePath(props.locale))
+  } else {
+    navigation.back()
+  }
+}
+
+onMounted(() => {
+  returnPath.value = props.navigation?.returnPath()
+})
 
 watch(shownPublication, (current) => emit('shown', current))
 watch([shownEvaluation, () => shownRoute.value?.id], ([evaluation, id], [, previousId]) => {
@@ -237,6 +264,9 @@ watch([shownEvaluation, () => shownRoute.value?.id], ([evaluation, id], [, previ
         :run="context?.run"
       />
     </template>
-    <a :href="catalogueHref[locale]">{{ text.catalogueLink }}</a>
+    <a
+      :href="catalogueHref"
+      @click="toCatalogue"
+    >{{ text.catalogueLink }}</a>
   </article>
 </template>

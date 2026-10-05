@@ -2,6 +2,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import RouteCatalogue from '../app/routeexperience/RouteCatalogue.vue'
+import RouteDetail from '../app/routeexperience/RouteDetail.vue'
 import { catalogueReturn } from '../app/routeexperience/catalogue-return'
 import type { QueryInput, QueryOutput } from '../app/routeexperience/navigation-query'
 import { listRoutes } from '../generated'
@@ -9,6 +10,8 @@ import type { RouteList, RouteSummary } from '../generated/types.gen'
 
 vi.mock('../generated', () => ({
   listRoutes: vi.fn(),
+  // The detail's live consultation stays pending: only its catalogue link is under test.
+  getRouteEvaluation: vi.fn(() => new Promise(() => {})),
 }))
 
 const mockedListRoutes = vi.mocked(listRoutes)
@@ -267,5 +270,81 @@ describe('RouteCatalogue return', () => {
     await returned.get('select').setValue('120')
 
     expect(catalogueReturn.restore({ position: 2, fullPath: '/rutas/' })).toBeUndefined()
+  })
+})
+
+// The detail side of a tab's history: an optional return path, Back and pushes.
+function fakeReturn(returnPath: string | undefined) {
+  const calls: string[] = []
+  return {
+    calls,
+    navigation: {
+      returnPath: () => returnPath,
+      back: () => {
+        calls.push('back')
+      },
+      open: (path: string) => {
+        calls.push(`open ${path}`)
+      },
+    },
+  }
+}
+
+const ROUTE_ID = '0b5c3f2e-6a1d-4c8e-9f7a-2d4b6e8a0c11'
+
+function mountDetail(locale: 'gl' | 'es', navigation?: ReturnType<typeof fakeReturn>['navigation']) {
+  wrapper = mount(RouteDetail, { props: { locale, routeId: ROUTE_ID, navigation }, attachTo: document.body })
+  return wrapper
+}
+
+function catalogueLink(detail: VueWrapper) {
+  return detail.get('article > a')
+}
+
+function clickLink(detail: VueWrapper, init: MouseEventInit = {}) {
+  const event = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ...init })
+  catalogueLink(detail).element.dispatchEvent(event)
+  return event
+}
+
+describe('RouteDetail catalogue link', () => {
+  it('shares the origin catalogue and goes back to it for a visit opened from it', async () => {
+    const fake = fakeReturn('/rutas/?maxDurationMinutes=240')
+    const detail = mountDetail('gl', fake.navigation)
+    await flushPromises()
+
+    expect(catalogueLink(detail).attributes('href')).toBe('/rutas/?maxDurationMinutes=240')
+    expect(clickLink(detail).defaultPrevented).toBe(true)
+    expect(fake.calls).toEqual(['back'])
+  })
+
+  it.each([
+    ['gl', '/rutas/'],
+    ['es', '/es/rutas/'],
+  ] as const)('opens the initial %s catalogue from a detail entered directly', async (locale, path) => {
+    const fake = fakeReturn(undefined)
+    const detail = mountDetail(locale, fake.navigation)
+    await flushPromises()
+
+    expect(catalogueLink(detail).attributes('href')).toBe(path)
+    expect(clickLink(detail).defaultPrevented).toBe(true)
+    expect(fake.calls).toEqual([`open ${path}`])
+  })
+
+  it('leaves a modified click on the link to the browser', async () => {
+    const fake = fakeReturn('/rutas/?maxDurationMinutes=240')
+    const detail = mountDetail('gl', fake.navigation)
+    await flushPromises()
+
+    expect(clickLink(detail, { metaKey: true }).defaultPrevented).toBe(false)
+    expect(fake.calls).toEqual([])
+  })
+
+  it('keeps an ordinary link without navigation', async () => {
+    const detail = mountDetail('es')
+    await flushPromises()
+
+    expect(catalogueLink(detail).attributes('href')).toBe('/es/rutas/')
+    expect(clickLink(detail).defaultPrevented).toBe(false)
   })
 })

@@ -4,7 +4,8 @@
  * publication during generation, describes the shown route in the document
  * head and presents it with RouteDetail. The URL's `date` is handed over as
  * the linked day, and each accepted day replaces it in the current history
- * entry, so Back leaves the route instead of walking through days.
+ * entry, so Back leaves the route instead of walking through days. The
+ * router's history also gives the catalogue link its same-tab return.
  */
 import { shallowRef } from 'vue'
 
@@ -12,6 +13,7 @@ import type { Locale } from '../i18n/messages'
 import RouteDetail from './RouteDetail.vue'
 import { detailHead, readStaticPublication, routeIdParam } from './detail-page'
 import { detailLocationQuery, recognizeDetailDate } from './navigation-query'
+import { useRouterReturnNavigation } from './useCatalogueNavigation'
 import type { RoutePublication } from './route-publication'
 
 const props = defineProps<{
@@ -40,6 +42,7 @@ useHead(() => detailHead(props.locale, shown.value))
 // hydrates; replacing with the exact path keeps its trailing slash.
 const router = useRouter()
 const linkedDate = recognizeDetailDate(router.currentRoute.value.query)
+const navigation = useRouterReturnNavigation()
 
 function shareDay(date: string | undefined): void {
   const { path, query, hash } = router.currentRoute.value
@@ -55,6 +58,7 @@ function shareDay(date: string | undefined): void {
     :route-id="routeId"
     :initial="initial ?? undefined"
     :linked-date="linkedDate"
+    :navigation="navigation"
     @shown="shown = $event"
     @day="shareDay"
   />

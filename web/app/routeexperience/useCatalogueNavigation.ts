@@ -108,6 +108,16 @@ export function useCatalogueNavigation(location: CatalogueLocation | undefined) 
   return { filters, rejected, restore, apply, returned, follow }
 }
 
+/** How a detail page reaches the catalogue again. */
+export type CatalogueReturnNavigation = {
+  /** Full path of the catalogue this visit was opened from in this tab, if any. */
+  returnPath(): string | undefined
+  /** Returns to the previous history entry. */
+  back(): void
+  /** Opens an internal path in a new history entry without reloading the page. */
+  open(path: string): void
+}
+
 /**
  * Whether a link activation should navigate within this tab: a plain primary
  * click. Modified and middle clicks keep the browser's own behaviour, such
@@ -137,6 +147,26 @@ export function useRouterCatalogueLocation(): CatalogueLocation {
       const position: unknown = typeof window === 'undefined' ? undefined : window.history.state?.position
       return typeof position === 'number' ? { position, fullPath: router.currentRoute.value.fullPath } : undefined
     },
+    open: (path) => {
+      void router.push(path)
+    },
+  }
+}
+
+/**
+ * The router's history as the catalogue return of a detail page. Call only
+ * during page setup. Only the detail entry opened right after the recorded
+ * origin returns to it.
+ */
+export function useRouterReturnNavigation(): CatalogueReturnNavigation {
+  const router = useRouter()
+  return {
+    returnPath: () => {
+      const position: unknown = typeof window === 'undefined' ? undefined : window.history.state?.position
+      const path = router.currentRoute.value.path
+      return typeof position === 'number' ? catalogueReturn.returnPath({ position, path }) : undefined
+    },
+    back: () => router.back(),
     open: (path) => {
       void router.push(path)
     },
