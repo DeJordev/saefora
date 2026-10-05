@@ -48,6 +48,27 @@ async function startScenarioServer() {
   }
 }
 
+const inventory = {
+  ready: ['chromium › a.spec.ts › ready: one'],
+  unavailable: ['chromium › a.spec.ts › unavailable: two'],
+}
+
+// Writes a minimal Playwright JSON report in which every identity passed once.
+async function writeReport(path, identities, result = { status: 'passed' }) {
+  const specs = identities.map((identity) => {
+    const [projectName, , title] = identity.split(' › ')
+    const failed = result.status !== 'passed'
+    return {
+      title,
+      file: 'a.spec.ts',
+      tests: [{ projectName, expectedStatus: 'passed', status: failed ? 'unexpected' : 'expected', results: [result] }],
+    }
+  })
+  await writeFile(path, JSON.stringify({ suites: [{ title: 'a.spec.ts', file: 'a.spec.ts', specs, suites: [] }], errors: [] }))
+}
+
+const passingPlaywright = async ({ scenario, reportPath }) => writeReport(reportPath, inventory[scenario])
+
 async function createStaticArtifact() {
   const directory = await mkdtemp(join(tmpdir(), 'saefora-static-artifact-'))
   await writeFile(join(directory, 'index.html'), '<h1>Static route</h1>')
@@ -86,22 +107,65 @@ test('reports a readiness status that does not match the managed scenario', asyn
   )
 })
 
-test('runs the browser suite against the managed ready origin', async () => {
+test('runs a full browser pass without retries and with a JSON report', async () => {
   const origin = 'http://127.0.0.1:41234'
-  const arguments_ = ['--grep', 'ready']
 
   await runPlaywrightScenario({
     origin,
     scenario: 'ready',
-    playwrightArguments: arguments_,
+    mode: 'full',
+    reportPath: '/tmp/ready-report.json',
+    output: { write: () => {} },
     execute: async (command, commandArguments, options) => {
       assert.equal(command, process.execPath)
-      assert.deepEqual(commandArguments.slice(1), ['test', ...arguments_])
+      assert.deepEqual(commandArguments.slice(1), ['test', '--reporter=list,json', '--retries=0'])
       assert.equal(options.cwd, webDirectory)
       assert.equal(options.env.E2E_BASE_URL, origin)
       assert.equal(options.env.E2E_SCENARIO, 'ready')
+      assert.equal(options.env.PLAYWRIGHT_JSON_OUTPUT_FILE, '/tmp/ready-report.json')
+      return { stdout: '' }
     },
   })
+})
+
+test('lets a focused pass match no test so the other scenario can narrow it', async () => {
+  const arguments_ = ['--grep', 'duration']
+
+  await runPlaywrightScenario({
+    origin: 'http://127.0.0.1:41234',
+    scenario: 'unavailable',
+    mode: 'focused',
+    reportPath: '/tmp/unavailable-report.json',
+    playwrightArguments: arguments_,
+    output: { write: () => {} },
+    execute: async (command, commandArguments) => {
+      assert.deepEqual(
+        commandArguments.slice(1),
+        ['test', '--reporter=list,json', '--retries=0', '--pass-with-no-tests', ...arguments_],
+      )
+      return { stdout: '' }
+    },
+  })
+})
+
+test('shows the Playwright output of a failed pass before rethrowing', async () => {
+  const written = []
+  const failure = Object.assign(new Error('Command failed'), { stdout: '1 failed' })
+
+  await assert.rejects(
+    runPlaywrightScenario({
+      origin: 'http://127.0.0.1:41234',
+      scenario: 'ready',
+      mode: 'full',
+      reportPath: '/tmp/ready-report.json',
+      output: { write: (text) => written.push(text) },
+      execute: async () => {
+        throw failure
+      },
+    }),
+    failure,
+  )
+  assert.deepEqual(written, ['1 failed'])
 })
 
 test('runs Playwright separately against the ready and unavailable origins', async (t) => {
@@ -124,7 +188,11 @@ test('runs Playwright separately against the ready and unavailable origins', asy
       }
     },
     verifyScenario: async () => {},
-    runPlaywright: async ({ scenario }) => playwrightScenarios.push(scenario),
+    runPlaywright: async (options) => {
+      playwrightScenarios.push(options.scenario)
+      await passingPlaywright(options)
+    },
+    inventory,
   })
 
   assert.deepEqual(started, ['ready', 'unavailable'])
@@ -147,7 +215,8 @@ test('uses the documented development database when no DATABASE_URL is exported'
       return { origin: 'http://127.0.0.1:41234', stop: async () => {} }
     },
     verifyScenario: async () => {},
-    runPlaywright: async () => {},
+    runPlaywright: passingPlaywright,
+    inventory,
   })
 
   assert.equal(started[0].databaseURL, 'postgres://saefora:development-only@127.0.0.1:55432/saefora?sslmode=disable')
@@ -228,4 +297,90 @@ test('cleans up the real static proxy and API process after a Playwright failure
   await assert.rejects(fetch(origin))
   const pid = Number(await readFile(pidFile, 'utf8'))
   assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' })
+})
+
+async function runWithFakeScenarios(t, overrides) {
+  const stopped = []
+  const staticDirectory = await createStaticArtifact()
+  t.after(() => rm(staticDirectory, { recursive: true, force: true }))
+  const run = runE2E({
+    staticDirectory,
+    databaseURL: 'postgres://saefora:development-only@127.0.0.1:5432/saefora?sslmode=disable',
+    verifyBrowser: async () => {},
+    buildAPI: async () => {},
+    startScenario: async ({ name }) => ({ origin: 'http://127.0.0.1:41234', stop: async () => stopped.push(name) }),
+    verifyScenario: async () => {},
+    playwrightArguments: [],
+    inventory,
+    ...overrides,
+  })
+  return { run, stopped }
+}
+
+test('reports a verified full run with its executed counts per scenario', async (t) => {
+  const { run } = await runWithFakeScenarios(t, { runPlaywright: passingPlaywright })
+
+  assert.equal(await run, 'Full browser run verified: ready 1 tests, unavailable 1 tests.')
+})
+
+test('fails a full run that did not execute a required test, naming scenario and test', async (t) => {
+  const { run, stopped } = await runWithFakeScenarios(t, {
+    runPlaywright: async ({ scenario, reportPath }) => writeReport(reportPath, scenario === 'ready' ? [] : inventory.unavailable),
+  })
+
+  await assert.rejects(run, /Scenario ready executed no browser tests/)
+  assert.deepEqual(stopped, ['ready'])
+})
+
+test('names the failed test when Playwright fails and its report explains why', async (t) => {
+  const { run } = await runWithFakeScenarios(t, {
+    runPlaywright: async ({ reportPath }) => {
+      await writeReport(reportPath, inventory.ready, { status: 'failed' })
+      throw new Error('Command failed')
+    },
+  })
+
+  await assert.rejects(run, /Scenario ready did not satisfy.*did not pass exactly once:\n  chromium › a.spec.ts › ready: one/s)
+})
+
+test('names the scenario when Playwright fails without writing a report', async (t) => {
+  const { run } = await runWithFakeScenarios(t, {
+    runPlaywright: async () => {
+      throw new Error('Command failed: config error')
+    },
+  })
+
+  await assert.rejects(run, /Scenario ready produced no Playwright JSON report.*Command failed: config error/s)
+})
+
+test('fails when Playwright exits unsuccessfully although every test passed', async (t) => {
+  const { run } = await runWithFakeScenarios(t, {
+    runPlaywright: async (options) => {
+      await passingPlaywright(options)
+      throw new Error('Command failed: teardown error')
+    },
+  })
+
+  await assert.rejects(run, /Scenario ready: Playwright exited unsuccessfully.*teardown error/s)
+})
+
+test('labels a filtered run as focused rather than full acceptance', async (t) => {
+  const { run } = await runWithFakeScenarios(t, {
+    playwrightArguments: ['--grep', 'one'],
+    runPlaywright: async ({ scenario, reportPath, mode }) => {
+      assert.equal(mode, 'focused')
+      await writeReport(reportPath, scenario === 'ready' ? inventory.ready : [])
+    },
+  })
+
+  assert.equal(await run, 'Focused browser run: 1 tests executed (ready 1, unavailable 0). This is not full browser acceptance.')
+})
+
+test('fails a focused run whose filters executed no test in any scenario', async (t) => {
+  const { run } = await runWithFakeScenarios(t, {
+    playwrightArguments: ['--grep', 'nothing'],
+    runPlaywright: async ({ reportPath }) => writeReport(reportPath, []),
+  })
+
+  await assert.rejects(run, /Focused browser run executed no tests/)
 })

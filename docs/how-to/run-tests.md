@@ -131,9 +131,30 @@ metadatos, carcasa sen JavaScript e API non dispoñible) e
 módulos dese directorio pertencen a outros harnesses. Cada proba leva a
 etiqueta do seu escenario (`@ready` ou `@unavailable`) e a configuración
 selecciona as do escenario en curso antes de executalas, polo que ningunha
-aparece como omitida. Un `--grep` pasado tras `--` restrinxe aínda máis esa
-selección; se non coincide con ningunha proba dun escenario, Playwright falla
-ese paso por non atopar probas.
+aparece como omitida.
+
+Sen argumentos, `test:e2e` é unha execución completa: cada escenario escribe
+un informe JSON de Playwright, sen reintentos, e o runner compárao co
+inventario explícito de identidades de `web/scripts/e2e-execution.mjs`
+(proxecto, ficheiro, bloques e título). Unha proba que falte, sobre, se repita,
+se omita, falle, se interrompa, esgote o tempo ou precise un reintento fai
+fallar a execución, igual que un escenario sen probas; a mensaxe nomea o
+escenario e as probas. Ao rematar imprime `Full browser run verified:` co
+número de probas de cada escenario. Engadir, renomear ou retirar unha proba de
+navegador obriga a actualizar ese inventario no mesmo cambio.
+
+Os argumentos tras `--` pásanse a Playwright e converten a execución nunha
+execución focalizada, que nunca conta como aceptación completa:
+
+```sh
+npm --prefix web run test:e2e -- --grep duration
+```
+
+Cada escenario acepta entón calquera subconxunto de probas coñecidas que
+pasen, incluído ningún, pero a execución falla se os filtros non executan
+ningunha proba en total. Remata con `Focused browser run:` e a advertencia de
+que non é a aceptación completa. Non pases `--reporter`: o runner precisa o
+seu informe JSON e falla se non o atopa.
 
 No escenario dispoñible intercepta as páxinas da lista con respostas fixas,
 polo que non precisa rutas sementadas, e comproba nos dous idiomas a entrada

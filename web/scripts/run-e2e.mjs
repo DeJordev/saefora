@@ -8,6 +8,7 @@ import { promisify } from 'node:util'
 
 import { chromium } from '@playwright/test'
 
+import { readExecutionReport, requiredInventory, verifyFocusedRun, verifyScenarioReport } from './e2e-execution.mjs'
 import { startManagedScenario } from './e2e-harness.mjs'
 
 const executeFile = promisify(execFile)
@@ -85,12 +86,65 @@ export async function verifyProxiedScenario({ origin, expectedStatus }) {
   }
 }
 
-/** Runs the browser assertions against one already-managed same-origin scenario. */
-export async function runPlaywrightScenario({ origin, scenario, playwrightArguments = [], execute = executeFile }) {
-  await execute(process.execPath, [playwrightCLI, 'test', ...playwrightArguments], {
-    cwd: resolve(repositoryDirectory, 'web'),
-    env: { ...process.env, E2E_BASE_URL: origin, E2E_SCENARIO: scenario },
-  })
+/**
+ * Runs the browser assertions against one already-managed same-origin
+ * scenario, writing the JSON report that proves what executed. Retries are
+ * disabled so a flaky first failure cannot pass. A focused pass may match no
+ * test because its filters can belong to the other scenario.
+ */
+export async function runPlaywrightScenario({
+  origin,
+  scenario,
+  mode,
+  reportPath,
+  playwrightArguments = [],
+  execute = executeFile,
+  output = process.stdout,
+}) {
+  const runArguments = ['--reporter=list,json', '--retries=0', ...(mode === 'focused' ? ['--pass-with-no-tests'] : [])]
+  try {
+    const { stdout } = await execute(process.execPath, [playwrightCLI, 'test', ...runArguments, ...playwrightArguments], {
+      cwd: resolve(repositoryDirectory, 'web'),
+      env: { ...process.env, E2E_BASE_URL: origin, E2E_SCENARIO: scenario, PLAYWRIGHT_JSON_OUTPUT_FILE: reportPath },
+    })
+    output.write(stdout)
+  } catch (error) {
+    output.write(error.stdout ?? '')
+    throw error
+  }
+}
+
+// Runs one scenario's browser pass and returns how many tests its report
+// proves executed. The report is authoritative for test outcomes; a
+// Playwright failure the report does not explain still fails the scenario.
+async function runVerifiedPlaywright({ runPlaywright, scenario, mode, reportPath, inventory, ...options }) {
+  let browserFailure
+  try {
+    await runPlaywright({ ...options, scenario, mode, reportPath })
+  } catch (error) {
+    browserFailure = error
+  }
+  let report
+  try {
+    report = await readExecutionReport({ scenario, path: reportPath })
+  } catch (error) {
+    throw browserFailure ? new Error(`${error.message}\n${browserFailure.message}`, { cause: browserFailure }) : error
+  }
+  const { executed } = verifyScenarioReport({ scenario, report, mode, inventory })
+  if (browserFailure) {
+    throw new Error(`Scenario ${scenario}: Playwright exited unsuccessfully although its report shows no failed test.\n${browserFailure.message}`, { cause: browserFailure })
+  }
+  return executed
+}
+
+function summarizeRun(mode, executedByScenario) {
+  const counts = Object.entries(executedByScenario)
+  if (mode === 'full') {
+    return `Full browser run verified: ${counts.map(([name, executed]) => `${name} ${executed} tests`).join(', ')}.`
+  }
+  const total = verifyFocusedRun(executedByScenario)
+  const details = counts.map(([name, executed]) => `${name} ${executed}`).join(', ')
+  return `Focused browser run: ${total} tests executed (${details}). This is not full browser acceptance.`
 }
 
 async function runScenario({ name, databaseURL, expectedStatus, staticDirectory, api, startScenario, verifyScenario }) {
@@ -127,7 +181,10 @@ async function preflightE2E({ staticDirectory, databaseURL, verifyBrowser }) {
 
 /**
  * Runs the managed ready and unavailable API scenarios against the static
- * artifact, including browser assertions for each managed scenario.
+ * artifact, including browser assertions for each managed scenario, and
+ * returns a summary of the verified execution. Without Playwright arguments
+ * the run is full acceptance against the required inventory; any argument
+ * makes it a focused run that is never reported as acceptance.
  */
 export async function runE2E({
   staticDirectory = defaultStaticDirectory,
@@ -138,7 +195,10 @@ export async function runE2E({
   runPlaywright = runPlaywrightScenario,
   verifyBrowser = verifyChromium,
   playwrightArguments = process.argv.slice(2),
+  inventory = requiredInventory,
 } = {}) {
+  const mode = playwrightArguments.length > 0 ? 'focused' : 'full'
+  const executedByScenario = {}
   const resolvedStaticDirectory = await preflightE2E({ staticDirectory, databaseURL, verifyBrowser })
   const temporaryDirectory = await mkdtemp(resolve(tmpdir(), 'saefora-e2e-api-'))
   const api = {
@@ -160,17 +220,26 @@ export async function runE2E({
         startScenario,
         verifyScenario: async ({ origin, expectedStatus }) => {
           await verifyScenario({ origin, expectedStatus })
-          await runPlaywright({ origin, scenario: scenario.name, playwrightArguments })
+          executedByScenario[scenario.name] = await runVerifiedPlaywright({
+            runPlaywright,
+            origin,
+            scenario: scenario.name,
+            playwrightArguments,
+            mode,
+            reportPath: resolve(temporaryDirectory, `${scenario.name}-report.json`),
+            inventory,
+          })
         },
       })
     }
+    return summarizeRun(mode, executedByScenario)
   } finally {
     await rm(temporaryDirectory, { recursive: true, force: true })
   }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  runE2E().catch((error) => {
+  runE2E().then((summary) => console.log(summary)).catch((error) => {
     console.error(error instanceof Error ? error.message : error)
     process.exitCode = 1
   })
