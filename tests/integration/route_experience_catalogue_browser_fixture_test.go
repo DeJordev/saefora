@@ -70,16 +70,21 @@ func ownCatalogueSmokeRoutes(t *testing.T, f stagingFixture, api http.Handler) c
 
 	for i, route := range catalogueSmokeRoutes {
 		routeID := f.importListDraft(t, bandTrack(i), catalogueBrowserSmokeBand)
-		edit := drafts.EditInput{NameGL: drafts.Set(route.nameGL), IntendedDurationMinutes: drafts.Set(route.minutes)}
 		name := map[string]string{"gl": route.nameGL}
+		publish := drafts.EditInput{IntendedDurationMinutes: drafts.Set(route.minutes)}
+		names := drafts.EditInput{RouteID: routeID, RevisionNumber: 1, NameGL: drafts.Set(route.nameGL)}
 		if route.nameES != "" {
+			names.NameES = drafts.Set(route.nameES)
+			names.ShortDescriptionES = drafts.Set("Ruta publicada só para a proba de navegador.")
+			// Changed Spanish text is pending until a later edit reviews it.
 			reviewed := true
-			edit.NameES = drafts.Set(route.nameES)
-			edit.ShortDescriptionES = drafts.Set("Ruta publicada só para a proba de navegador.")
-			edit.SpanishReviewed = &reviewed
+			publish.SpanishReviewed = &reviewed
 			name["es"] = route.nameES
 		}
-		f.publishEdited(t, routeID, edit)
+		if _, err := f.drafts.Edit(context.Background(), names); err != nil {
+			t.Fatalf("name smoke route: %v", err)
+		}
+		f.publishEdited(t, routeID, publish)
 		manifest.Routes = append(manifest.Routes, catalogueSmokeRoute{ID: routeID, IntendedDurationMinutes: route.minutes, Name: name})
 	}
 	return manifest
