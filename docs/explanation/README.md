@@ -21,5 +21,7 @@ deseñou así: contexto, alternativas descartadas e consecuencias.
   coherente, estados da valoración e límite de tempo.
 - [Detalle dunha ruta](route-detail.md): identidade desde a URL, publicación
   estática, carcasa de carga e metadatos.
+- [Navegación compartible](route-navigation.md): parámetros das ligazóns do
+  catálogo e do detalle e corrección dos non válidos.
 
 Volver á [documentación](../README.md).

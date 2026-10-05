@@ -35,6 +35,11 @@ export const messages = {
         any: 'Calquera duración',
         limits: { 120: 'Ata 2 h', 240: 'Ata 4 h', 360: 'Ata 6 h', 480: 'Ata 8 h' },
       },
+      /** Shown when a shared link carried a malformed filter, which was not applied. */
+      linkNotices: {
+        bbox: 'A zona indicada na ligazón non é válida e non se aplicou.',
+        maxDurationMinutes: 'A duración máxima indicada na ligazón non é válida e non se aplicou.',
+      },
     },
     detail: {
       title: 'Ruta de sendeirismo',
@@ -71,6 +76,13 @@ export const messages = {
       /** {day} is the selected local date; {count} is the number of shown windows. */
       dayShownOther: '{day}: {count} xanelas candidatas.',
       previousDayUnavailable: 'O día seleccionado antes xa non ten xanelas candidatas.',
+      /** Explains why the day requested by a shared link is not the one shown. */
+      linkedDay: {
+        invalidFirstDay: 'O día indicado na ligazón non é válido; amósase o primeiro día dispoñible.',
+        invalidNoDays: 'O día indicado na ligazón non é válido.',
+        unavailableFirstDay: 'O día indicado na ligazón non ten xanelas candidatas; amósase o primeiro día dispoñible.',
+        unavailableNoDays: 'Non se pode amosar o día indicado na ligazón porque non hai xanelas candidatas.',
+      },
       categories: {
         favorable: 'Favorable',
         mixed: 'Mixta',
@@ -239,6 +251,11 @@ export const messages = {
         any: 'Cualquier duración',
         limits: { 120: 'Hasta 2 h', 240: 'Hasta 4 h', 360: 'Hasta 6 h', 480: 'Hasta 8 h' },
       },
+      /** Shown when a shared link carried a malformed filter, which was not applied. */
+      linkNotices: {
+        bbox: 'La zona indicada en el enlace no es válida y no se ha aplicado.',
+        maxDurationMinutes: 'La duración máxima indicada en el enlace no es válida y no se ha aplicado.',
+      },
     },
     detail: {
       title: 'Ruta de senderismo',
@@ -272,6 +289,13 @@ export const messages = {
       dayShownOne: '{day}: 1 ventana candidata.',
       dayShownOther: '{day}: {count} ventanas candidatas.',
       previousDayUnavailable: 'El día seleccionado antes ya no tiene ventanas candidatas.',
+      /** Explains why the day requested by a shared link is not the one shown. */
+      linkedDay: {
+        invalidFirstDay: 'El día indicado en el enlace no es válido; se muestra el primer día disponible.',
+        invalidNoDays: 'El día indicado en el enlace no es válido.',
+        unavailableFirstDay: 'El día indicado en el enlace no tiene ventanas candidatas; se muestra el primer día disponible.',
+        unavailableNoDays: 'No se puede mostrar el día indicado en el enlace porque no hay ventanas candidatas.',
+      },
       categories: {
         favorable: 'Favorable',
         mixed: 'Mixta',
