@@ -16,7 +16,9 @@
  * of the shown publication, including its removal, are emitted as `shown` so
  * the page can describe the route it presents. The summary is keyed by route
  * id, so its selected day survives a same-route replacement, even with a
- * changed token, but never reaches another route.
+ * changed token, but never reaches another route. A day requested by a
+ * shared link is handed to the summary, and the summary's accepted day is
+ * re-emitted as `day` for the page to share.
  *
  * The forecast context follows the summary for any recognized evaluation.
  * Its refresh control is withheld for a temporary failure, whose summary
@@ -39,6 +41,7 @@ import RouteForecastContext, { type RefreshState } from './RouteForecastContext.
 import RouteMethodology from './RouteMethodology.vue'
 import { forecastContext } from './forecast-context'
 import { methodologyPolicy } from './methodology-policy'
+import type { DateRecognition } from './navigation-query'
 import { appliedPolicyVersion } from './route-evaluation'
 import { displayText, routeFactFormat } from './route-facts'
 import type { RoutePublication } from './route-publication'
@@ -49,10 +52,14 @@ const props = defineProps<{
   routeId: string
   /** Guarded static publication; used only when it belongs to routeId. */
   initial?: RoutePublication
+  /** Day requested by a shared link of this route. */
+  linkedDate?: DateRecognition
 }>()
 
 const emit = defineEmits<{
   shown: [publication: RoutePublication | undefined]
+  /** The accepted day the summary shows, or undefined when there is none to share. */
+  day: [date: string | undefined]
 }>()
 
 const catalogueHref: Record<Locale, string> = { gl: '/rutas/', es: '/es/rutas/' }
@@ -210,7 +217,9 @@ watch([shownEvaluation, () => shownRoute.value?.id], ([evaluation, id], [, previ
         :locale="locale"
         :intended-duration-minutes="shownRoute.intendedDurationMinutes"
         :view="evaluationView"
+        :linked-date="linkedDate"
         @retry="retryEvaluation"
+        @day="emit('day', $event)"
       />
       <RouteForecastContext
         v-if="context"

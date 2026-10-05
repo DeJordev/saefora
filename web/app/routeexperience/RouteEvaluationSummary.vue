@@ -8,11 +8,19 @@
  * condition evidence (CandidateConditions.vue); run details belong elsewhere.
  *
  * Candidates are shown one Europe/Madrid start day at a time through a native
- * selector, initially the first available day. The selected day is
- * presentation state: a later evaluation keeps it while it still has
- * candidates and otherwise falls back to the first day with an announced
- * explanation. Choosing a day filters the current evaluation without a
- * consultation and announces the day and its window count.
+ * selector, initially the day requested by a shared link or else the first
+ * available day. The selected day is presentation state: a later evaluation
+ * keeps it while it still has candidates and otherwise falls back to the
+ * first day with an announced explanation. Choosing a day filters the current
+ * evaluation without a consultation and announces the day and its window
+ * count.
+ *
+ * A linked day waits for the first evaluation that answers for the forecast
+ * horizon; a temporary failure does not. That evaluation explains a malformed
+ * or unavailable link, and without candidates keeps a valid linked day for a
+ * later evaluation of the same route. From then on every change of the
+ * accepted day, including that first one, is emitted as `day` so the owner can
+ * share it; nothing is emitted before.
  *
  * Disclosures open independently and start closed for every shown day and
  * every new evaluation object, even one with the same starts; rendering the
@@ -30,8 +38,9 @@ import { computed, ref, watch } from 'vue'
 import type { CandidateWindow } from '../../generated/types.gen'
 import { messages, type Locale } from '../i18n/messages'
 import CandidateConditions from './CandidateConditions.vue'
-import { candidateDays, reconcileDay, type CandidateDay } from './candidate-day'
+import { candidateDays, reconcileDay, type CandidateDay, type DaySelection } from './candidate-day'
 import { candidateTime, localDateLabel, type LocalInstant } from './candidate-time'
+import type { DateRecognition } from './navigation-query'
 import type { EvaluationView } from './route-evaluation'
 import { routeFactFormat } from './route-facts'
 
@@ -40,9 +49,15 @@ const props = defineProps<{
   /** Exact editorial duration of the route the evaluation belongs to. */
   intendedDurationMinutes: number
   view: EvaluationView
+  /** Day requested by a shared link, read once when mounted. */
+  linkedDate?: DateRecognition
 }>()
 
-const emit = defineEmits<{ retry: [] }>()
+const emit = defineEmits<{
+  retry: []
+  /** The accepted day now shown, or undefined when there is none to share. */
+  day: [date: string | undefined]
+}>()
 
 const heading = ref<HTMLHeadingElement>()
 const retryButton = ref<HTMLButtonElement>()
@@ -52,8 +67,11 @@ const facts = computed(() => routeFactFormat(props.locale))
 const evaluation = computed(() => (props.view.kind === 'evaluated' ? props.view.evaluation : undefined))
 const outcome = computed(() => evaluation.value?.outcome)
 const days = computed(() => (outcome.value?.status === 'ready' ? candidateDays(outcome.value.candidates) : []))
-const selectedDate = ref<string>()
+const selectedDate = ref<string | undefined>(props.linkedDate?.date)
 const dayMessage = ref('')
+// True until an evaluation answers for the horizon and so settles the link.
+let linkPending = true
+let reported: { date: string | undefined } | undefined
 const selectedDay = computed(() => days.value.find((day) => day.date === selectedDate.value))
 const rows = computed(() => selectedDay.value?.candidates.map(candidateRow) ?? [])
 // Counts evaluation objects so that a replacement remounts closed disclosures.
@@ -123,18 +141,52 @@ function shownMessage(day: CandidateDay<CandidateWindow>): string {
   return template.replace('{day}', dayLabel(day)).replace('{count}', String(count))
 }
 
+function linkedDayMessage(selection: DaySelection): string {
+  const linked = props.linkedDate
+  const shown = selectedDay.value
+  if (linked?.rejected === true) {
+    return shown === undefined ? text.value.linkedDay.invalidNoDays : `${text.value.linkedDay.invalidFirstDay} ${shownMessage(shown)}`
+  }
+  if (linked?.date === undefined) {
+    return ''
+  }
+  if (shown === undefined) {
+    return text.value.linkedDay.unavailableNoDays
+  }
+  return selection.previousDateUnavailable ? `${text.value.linkedDay.unavailableFirstDay} ${shownMessage(shown)}` : ''
+}
+
+function report(date: string | undefined): void {
+  if (reported === undefined || reported.date !== date) {
+    reported = { date }
+    emit('day', date)
+  }
+}
+
 // Pre-flush, so a replaced evaluation never renders rows of a stale selection.
 watch(days, (current) => {
   const selection = reconcileDay(current, selectedDate.value)
   selectedDate.value = selection.date
-  dayMessage.value = selection.previousDateUnavailable && selectedDay.value !== undefined
-    ? `${text.value.previousDayUnavailable} ${shownMessage(selectedDay.value)}`
-    : ''
+  if (linkPending) {
+    const status = outcome.value?.status
+    if (status === undefined || status === 'temporary_failure') {
+      dayMessage.value = ''
+      return
+    }
+    linkPending = false
+    dayMessage.value = linkedDayMessage(selection)
+  } else {
+    dayMessage.value = selection.previousDateUnavailable && selectedDay.value !== undefined
+      ? `${text.value.previousDayUnavailable} ${shownMessage(selectedDay.value)}`
+      : ''
+  }
+  report(selection.date)
 }, { immediate: true })
 
 function onDayChange(event: Event): void {
   selectedDate.value = (event.target as HTMLSelectElement).value
   dayMessage.value = selectedDay.value === undefined ? '' : shownMessage(selectedDay.value)
+  report(selectedDate.value)
 }
 
 function onRetry(): void {

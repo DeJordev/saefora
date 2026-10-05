@@ -38,4 +38,25 @@ a corrección consérvaas tal como chegaron. As ligazóns xeradas só escriben o
 parámetros documentados; ningunha leva cursores, identificadores internos de
 obxectivos de pronóstico nin un destino de retorno arbitrario.
 
+## Día do detalle
+
+O detalle le `date` cando se abre e agarda á primeira valoración que responde
+polo horizonte da predición; un fallo temporal non conta, e o reintento
+aplica a ligazón. Se ese día ten xanelas candidatas, móstrase sen máis. Se a
+data non é válida, ou xa non ten xanelas (por exemplo, porque pasou), móstrase
+o primeiro día dispoñible cunha explicación. Sen ningunha xanela móstrase o
+estado correspondente da valoración e explícase que non se pode amosar o día
+pedido: unha data válida consérvase para unha valoración posterior da mesma
+ruta e unha mal formada retírase. Non se inventan días.
+
+Desde esa valoración, a URL reflicte sempre o día aceptado que se mostra,
+tamén o primeiro dispoñible dunha visita sen `date`. Escoller outro día
+substitúe a entrada actual do historial, polo que Atrás sae da ruta en lugar
+de percorrer os días consultados, e non fai ningunha consulta nova. Mentres
+unha actualización está pendente a URL non cambia; cando se acepta, recolle o
+día reconciliado. Os cambios da consulta tampouco volven valorar a ruta.
+
+As ligazóns canónicas e `hreflang` non levan consulta: un filtro ou un día
+non crean páxinas nin artefactos estáticos novos.
+
 Volver ás [explicacións](README.md).
