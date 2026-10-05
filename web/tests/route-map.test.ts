@@ -1,14 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import {
-  ROUTE_MAP_READY_TIMEOUT_MS,
-  openRouteMap,
-  type MapLibraryPort,
-  type MapPort,
-  type RouteMapOptions,
-  type RouteMapRequest,
-} from '../app/routeexperience/route-map'
+import { ROUTE_MAP_READY_TIMEOUT_MS, openRouteMap, type RouteMapRequest } from '../app/routeexperience/route-map'
 import type { RouteMapTrack } from '../app/routeexperience/route-map-track'
+import { deferredLibrary, render } from './support/fake-map-library'
 
 const track: RouteMapTrack = {
   coordinates: [
@@ -17,100 +11,6 @@ const track: RouteMapTrack = {
     [-8.9, 43.1],
   ],
   bounds: [-8.9, 42.6, -8.2, 43.1],
-}
-
-/** A map that records what the adapter asks of it and lets tests emit events. */
-class FakeMap implements MapPort {
-  readonly listeners = new Map<string, Set<(event?: unknown) => void>>()
-  readonly sources: Array<{ id: string; source: unknown }> = []
-  readonly layers: Array<Record<string, unknown>> = []
-  readonly fits: Array<{ bounds: unknown; options: unknown }> = []
-  removals = 0
-
-  constructor(readonly options: RouteMapOptions) {}
-
-  on(type: string, listener: (event?: unknown) => void) {
-    const set = this.listeners.get(type) ?? new Set()
-    set.add(listener)
-    this.listeners.set(type, set)
-  }
-
-  off(type: string, listener: (event?: unknown) => void) {
-    this.listeners.get(type)?.delete(listener)
-  }
-
-  emit(type: string, event?: unknown) {
-    for (const listener of [...(this.listeners.get(type) ?? [])]) {
-      listener(event)
-    }
-  }
-
-  subscriptionCount() {
-    return [...this.listeners.values()].reduce((total, set) => total + set.size, 0)
-  }
-
-  addSource(id: string, source: unknown) {
-    this.sources.push({ id, source })
-  }
-
-  addLayer(layer: Record<string, unknown>) {
-    this.layers.push(layer)
-  }
-
-  fitBounds(bounds: unknown, options: unknown) {
-    this.fits.push({ bounds, options })
-  }
-
-  remove() {
-    this.removals += 1
-  }
-}
-
-type Harness = {
-  library: MapLibraryPort
-  maps: FakeMap[]
-  resolve(): Promise<void>
-  reject(): Promise<void>
-}
-
-function deferredLibrary(options: { createThrows?: boolean } = {}): Harness & { load: () => Promise<MapLibraryPort> } {
-  const maps: FakeMap[] = []
-  const library: MapLibraryPort = {
-    createMap(mapOptions) {
-      if (options.createThrows) {
-        throw new Error('WebGL unavailable')
-      }
-      const map = new FakeMap(mapOptions)
-      maps.push(map)
-      return map
-    },
-  }
-  let settle: { resolve: (value: MapLibraryPort) => void; reject: (reason: unknown) => void } | undefined
-  const load = vi.fn(
-    () =>
-      new Promise<MapLibraryPort>((resolve, reject) => {
-        settle = { resolve, reject }
-      }),
-  )
-  return {
-    library,
-    maps,
-    load,
-    async resolve() {
-      settle?.resolve(library)
-      await flush()
-    },
-    async reject() {
-      settle?.reject(new Error('chunk failed'))
-      await flush()
-    },
-  }
-}
-
-async function flush() {
-  await Promise.resolve()
-  await Promise.resolve()
-  await Promise.resolve()
 }
 
 function request(container = {} as HTMLElement): RouteMapRequest {
@@ -124,12 +24,6 @@ function request(container = {} as HTMLElement): RouteMapRequest {
 
 function callbacks() {
   return { ready: vi.fn(), failed: vi.fn() }
-}
-
-/** Drives a created map through style load and first render. */
-function render(map: FakeMap) {
-  map.emit('load')
-  map.emit('idle')
 }
 
 beforeEach(() => {
