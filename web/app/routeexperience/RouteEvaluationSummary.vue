@@ -163,25 +163,24 @@ function report(date: string | undefined): void {
   }
 }
 
+function fallbackMessage(selection: DaySelection): string {
+  const shown = selectedDay.value
+  return selection.previousDateUnavailable && shown !== undefined ? `${text.value.previousDayUnavailable} ${shownMessage(shown)}` : ''
+}
+
 // Pre-flush, so a replaced evaluation never renders rows of a stale selection.
+// The evaluation that settles the link reconciles the linked day; later ones
+// reconcile the selected day.
 watch(days, (current) => {
-  if (linkPending) {
-    const status = outcome.value?.status
-    if (status === undefined || status === 'temporary_failure') {
-      return
-    }
-    linkPending = false
-    const selection = reconcileDay(current, props.linkedDate?.date)
-    selectedDate.value = selection.date
-    dayMessage.value = linkedDayMessage(selection)
-    report(selection.date)
+  const settling = linkPending
+  const status = outcome.value?.status
+  if (settling && (status === undefined || status === 'temporary_failure')) {
     return
   }
-  const selection = reconcileDay(current, selectedDate.value)
+  linkPending = false
+  const selection = reconcileDay(current, settling ? props.linkedDate?.date : selectedDate.value)
   selectedDate.value = selection.date
-  dayMessage.value = selection.previousDateUnavailable && selectedDay.value !== undefined
-    ? `${text.value.previousDayUnavailable} ${shownMessage(selectedDay.value)}`
-    : ''
+  dayMessage.value = settling ? linkedDayMessage(selection) : fallbackMessage(selection)
   report(selection.date)
 }, { immediate: true })
 
