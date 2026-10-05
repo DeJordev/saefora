@@ -339,6 +339,7 @@ describe('catalogue map on a same-tab return', () => {
     await flushPromises()
     const session = await activateMap(catalogue)
     session.view = view
+    session.callbacks.moved()
     session.callbacks.selected('b')
     await nextTick()
     await catalogue.get('ul a').trigger('click')
@@ -365,6 +366,7 @@ describe('catalogue map on a same-tab return', () => {
     const session = sessions.at(-1)!
     expect(sessions).toHaveLength(2)
     expect(session.request).toMatchObject({ view: VIEW, area: AREA })
+    expect(catalogue.get('[data-area-state]').text()).toBe(messages[locale].catalogueMap.pendingArea)
     expect(session.markers.at(-1)!.map((marker) => marker.id)).toEqual(['a', 'b'])
     expect(session.selections.at(-1)).toBe('b')
     expect(cards(catalogue)[1]!.attributes('data-selected')).toBe('true')

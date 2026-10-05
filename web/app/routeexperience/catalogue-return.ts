@@ -112,7 +112,7 @@ function plainView(view: MapView | undefined): MapView | undefined {
   if (view === undefined || ![...view.center, view.zoom].every(Number.isFinite)) {
     return undefined
   }
-  return { center: [view.center[0], view.center[1]], zoom: view.zoom }
+  return { center: [view.center[0], view.center[1]], zoom: view.zoom, pendingArea: view.pendingArea === true }
 }
 
 /** The return memory of this browser tab. */

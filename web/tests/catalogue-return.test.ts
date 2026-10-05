@@ -135,11 +135,11 @@ describe('createCatalogueReturn', () => {
   it('keeps an activated map view and the selected route as plain values', () => {
     const store = createCatalogueReturn()
     const center: [number, number] = [-8.4, 42.7]
-    store.depart(departure({ mapView: { center, zoom: 11 }, selectedRouteId: 'route-a' }))
+    store.depart(departure({ mapView: { center, zoom: 11, pendingArea: true }, selectedRouteId: 'route-a' }))
 
     center[0] = 0
 
-    expect(store.restore(CATALOGUE)).toMatchObject({ mapView: { center: [-8.4, 42.7], zoom: 11 }, selectedRouteId: 'route-a' })
+    expect(store.restore(CATALOGUE)).toMatchObject({ mapView: { center: [-8.4, 42.7], zoom: 11, pendingArea: true }, selectedRouteId: 'route-a' })
   })
 
   it('keeps no map view or selection when the map was not activated or nothing was selected', () => {

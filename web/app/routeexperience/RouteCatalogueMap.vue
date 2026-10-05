@@ -67,7 +67,7 @@ const headingId = useId()
 const text = computed(() => messages[props.locale].catalogueMap)
 const state = ref<MapState>(props.restoredView === undefined ? 'idle' : 'loading')
 const busy = computed(() => state.value === 'loading' || state.value === 'ready')
-const moved = ref(false)
+const moved = ref(props.restoredView?.pendingArea === true)
 const invalidArea = ref(false)
 const statusMessage = computed(() => {
   if (invalidArea.value) {
@@ -165,7 +165,8 @@ function reset(): void {
 
 /** The view of a ready map, for restoring it on a same-tab return. */
 function activatedView(): MapView | undefined {
-  return state.value === 'ready' ? session?.currentView() : undefined
+  const view = state.value === 'ready' ? session?.currentView() : undefined
+  return view === undefined ? undefined : { ...view, pendingArea: moved.value }
 }
 
 defineExpose({ activatedView })

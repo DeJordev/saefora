@@ -330,7 +330,7 @@ describe('RouteCatalogueMap view restoration', () => {
     expect(exposed.activatedView()).toBeUndefined()
     session.callbacks.ready()
     await nextTick()
-    expect(exposed.activatedView()).toEqual(VIEW)
+    expect(exposed.activatedView()).toEqual({ ...VIEW, pendingArea: false })
     session.callbacks.failed('resource')
     await nextTick()
     expect(exposed.activatedView()).toBeUndefined()
@@ -349,11 +349,28 @@ describe('RouteCatalogueMap view restoration', () => {
     expect(sessions[0]!.markers.at(-1)!.map((marker) => marker.id)).toEqual(['a'])
     expect(sessions[0]!.selections.at(-1)).toBe('a')
     expect(document.activeElement).toBe(outside)
+    expect(areaState(map)).toBe(messages.gl.catalogueMap.appliedArea)
     sessions[0]!.callbacks.failed('import')
     await nextTick()
     await nextTick()
     expect(document.activeElement).toBe(outside)
     expect(control(map).text()).toBe(messages.gl.catalogueMap.retry)
+  })
+
+  it.each<Locale>(['gl', 'es'])('restores a pending area notice and clears it only on apply or reset (%s)', async (locale) => {
+    const map = mountMap({ locale, appliedArea: AREA, restoredView: { ...VIEW, pendingArea: true } })
+    await nextTick()
+    sessions[0]!.callbacks.ready()
+    sessions[0]!.area = AREA
+    await nextTick()
+    expect(areaState(map)).toBe(messages[locale].catalogueMap.pendingArea)
+    await searchButton(map).trigger('click')
+    expect(areaState(map)).toBe(messages[locale].catalogueMap.appliedArea)
+    sessions[0]!.callbacks.moved()
+    await nextTick()
+    await resetButton(map).trigger('click')
+    await map.setProps({ appliedArea: undefined })
+    expect(areaState(map)).toBe(messages[locale].catalogueMap.allRoutes)
   })
 
   it('does not reuse the restored view after a failure', async () => {

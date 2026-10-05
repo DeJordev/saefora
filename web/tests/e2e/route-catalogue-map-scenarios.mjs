@@ -187,6 +187,7 @@ const catalogueMapReturn = (base, prefix, text) => async (page) => {
   await expectText(page.locator('h1'), name)
   await Promise.all([page.waitForURL(`${base}${prefix}/rutas/`), page.goBack()])
   await expectText(mapStatus(page), text.ready)
+  await expectText(areaState(page), text.pendingArea)
   const restoredOffset = await markerOffset(page)
   if (restoredOffset.some((value, index) => Math.abs(value - offset[index]) > 1)) {
     throw new Error(`recreated marker at ${restoredOffset}, left at ${offset}`)

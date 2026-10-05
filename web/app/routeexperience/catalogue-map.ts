@@ -56,8 +56,8 @@ export type CatalogueMapLibraryPort = {
   createMarker(options: { element: HTMLElement }): MarkerPort
 }
 
-/** A map view as plain finite numbers. */
-export type MapView = { center: [number, number], zoom: number }
+/** A finite map view with its ephemeral pending-area notice when remembered. */
+export type MapView = { center: [number, number], zoom: number, pendingArea?: boolean }
 
 /** Where a session draws and what it starts from. */
 export type CatalogueMapRequest = {
@@ -272,7 +272,7 @@ function mapOptions(request: CatalogueMapRequest): MapOptions {
   return {
     container: request.container,
     style: request.styleUrl,
-    ...(request.view ?? GALICIA_VIEW),
+    ...(request.view === undefined ? GALICIA_VIEW : { center: request.view.center, zoom: request.view.zoom }),
     ...MAP_INTERACTION,
     renderWorldCopies: false,
     locale: request.uiStrings,

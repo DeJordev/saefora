@@ -86,8 +86,8 @@ esas rutas sigan publicadas: o detalle comproba sempre a dispoñibilidade en
 directo.
 
 Se o mapa do catálogo estaba listo ao saír, lémbranse tamén o seu centro, o
-seu zoom e a ruta seleccionada, e a volta crea de novo o mapa nesa vista sen
-mover o foco nin a posición restaurada. Un mapa cargando ou fallado non conta
+seu zoom, o aviso de zona aínda sen aplicar e a ruta seleccionada. A volta crea
+de novo o mapa nesa vista sen mover o foco nin a posición restaurada. Un mapa cargando ou fallado non conta
 como activado. Esta reactivación só ocorre nesa volta da mesma lapela: unha
 páxina nova, unha recarga, unha ligazón compartida ou outra lapela piden de
 novo activar o mapa explicitamente.
