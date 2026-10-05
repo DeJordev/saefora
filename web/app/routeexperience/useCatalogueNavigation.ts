@@ -143,9 +143,8 @@ export function useRouterCatalogueLocation(): CatalogueLocation {
       void router.replace({ path, query, hash })
     },
     entry: () => {
-      // The router numbers its history entries in history.state; the server has none.
-      const position: unknown = typeof window === 'undefined' ? undefined : window.history.state?.position
-      return typeof position === 'number' ? { position, fullPath: router.currentRoute.value.fullPath } : undefined
+      const position = historyPosition()
+      return position === undefined ? undefined : { position, fullPath: router.currentRoute.value.fullPath }
     },
     open: (path) => {
       void router.push(path)
@@ -162,13 +161,18 @@ export function useRouterReturnNavigation(): CatalogueReturnNavigation {
   const router = useRouter()
   return {
     returnPath: () => {
-      const position: unknown = typeof window === 'undefined' ? undefined : window.history.state?.position
-      const path = router.currentRoute.value.path
-      return typeof position === 'number' ? catalogueReturn.returnPath({ position, path }) : undefined
+      const position = historyPosition()
+      return position === undefined ? undefined : catalogueReturn.returnPath({ position, path: router.currentRoute.value.path })
     },
     back: () => router.back(),
     open: (path) => {
       void router.push(path)
     },
   }
+}
+
+// The router numbers its history entries in history.state; the server has none.
+function historyPosition(): number | undefined {
+  const position: unknown = typeof window === 'undefined' ? undefined : window.history.state?.position
+  return typeof position === 'number' ? position : undefined
 }
