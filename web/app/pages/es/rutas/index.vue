@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { messages } from '../../../i18n/messages'
 import RouteCatalogue from '../../../routeexperience/RouteCatalogue.vue'
+import { useRouterCatalogueLocation } from '../../../routeexperience/useCatalogueNavigation'
 
 defineOptions({ name: 'SpanishRouteCataloguePage' })
 
@@ -12,12 +13,17 @@ useHead({
     { rel: 'alternate', hreflang: 'gl', href: 'https://saefora.com/rutas/' },
   ],
 })
+
+const location = useRouterCatalogueLocation()
 </script>
 
 <template>
   <header>{{ messages.es.brand }}</header>
   <main>
-    <RouteCatalogue locale="es" />
+    <RouteCatalogue
+      locale="es"
+      :location="location"
+    />
   </main>
   <footer />
 </template>

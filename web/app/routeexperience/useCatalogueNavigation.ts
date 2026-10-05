@@ -58,14 +58,20 @@ export function useCatalogueNavigation(location: CatalogueLocation | undefined) 
   return { filters, rejected, restore, apply }
 }
 
-/** The current Nuxt route as a catalogue location. Call only during page setup. */
+/**
+ * The router's current location as a catalogue location. Call only during
+ * page setup. It reads the router rather than the page route, which still
+ * describes the query-free prerendered path while a generated page hydrates,
+ * and replaces with the exact current path, since a query-only location
+ * would be rebuilt from the route record without its trailing slash.
+ */
 export function useRouterCatalogueLocation(): CatalogueLocation {
-  const route = useRoute()
   const router = useRouter()
   return {
-    query: () => route.query,
+    query: () => router.currentRoute.value.query,
     replace: (query) => {
-      void router.replace({ query, hash: route.hash })
+      const { path, hash } = router.currentRoute.value
+      void router.replace({ path, query, hash })
     },
   }
 }

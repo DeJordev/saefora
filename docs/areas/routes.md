@@ -10,7 +10,7 @@ aparecer na API. O catálogo non valora o tempo nin certifica acceso ou segurida
 |---|---|
 | Titorial | [Primeira ruta publicada nun contorno local](../tutorials/first-route-publication.md) |
 | Guía | [Xestionar o ciclo editorial dunha ruta](../how-to/manage-routes.md) |
-| Explicación | [Revisións, publicación e recuperación](../explanation/route-lifecycle.md), [detalle dunha ruta](../explanation/route-detail.md) |
+| Explicación | [Revisións, publicación e recuperación](../explanation/route-lifecycle.md), [detalle dunha ruta](../explanation/route-detail.md), [navegación compartible](../explanation/route-navigation.md) |
 | Referencia | [CLI](../reference/cli.md#revisión-editorial-de-rutas), [API HTTP](../reference/http-api.md), [esquema](../reference/schema.md#catálogo-de-rutas) |
 | Referencia | [Glosario](../reference/glossary.md), [mapa de paquetes](../reference/packages.md) |
 
@@ -71,8 +71,20 @@ elixibilidade, polo que o catálogo non é unha instantánea inmutable.
 As páxinas `/rutas/` (galego, canónica) e `/es/rutas/` montan o compoñente.
 A xeración estática produce para elas só unha carcasa de carga xenérica, co
 selector na opción predeterminada e sen datos de rutas nin peticións á API; as rutas chegan no navegador, polo que as
-tarxetas requiren JavaScript. Os filtros e as páxinas cargadas non se
-conservan na URL nin ao volver atrás.
+tarxetas requiren JavaScript.
+
+Os filtros aplicados compártense na URL do catálogo con `bbox` e
+`maxDurationMinutes` ([parámetros](../explanation/route-navigation.md)). Despois
+da hidratación, e antes da primeira petición, o compoñente le eses parámetros,
+envíaos en cada páxina xunto co cursor e mostra a duración no selector; a
+carcasa xerada nunca depende da consulta. Un parámetro mal formado non se
+aplica, anúnciase cun aviso propio e retírase da URL substituíndo a entrada
+actual do historial, sen perder o outro filtro nin as claves alleas e sen
+mover o foco. Cada cambio de duración tamén substitúe a entrada actual, polo
+que Atrás non percorre as escollas. Cunha zona aplicada, un resultado baleiro
+indica que non hai rutas nesa zona, coa duración escollida se a hai. A
+recarga ou unha ligazón compartida piden só a primeira páxina; as páxinas
+cargadas aínda non se conservan ao volver atrás.
 `npm --prefix web run verify-static` comproba os metadatos de idioma e que a
 carcasa non contén feitos nin ligazóns de rutas.
 
