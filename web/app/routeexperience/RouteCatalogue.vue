@@ -1,13 +1,14 @@
 <script setup lang="ts">
 /**
  * Live public route catalogue for one interface locale, optionally limited to
- * a maximum intended duration that the server applies, appending further
- * pages of 20 on explicit request.
+ * an area and a maximum intended duration that the server applies, appending
+ * further pages of 20 on explicit request. With a location, the filters come
+ * from the URL before the first request and every choice is shared in it.
  *
  * Owns exactly one in-flight generated listRoutes request at a time: a new
  * duration choice or unmount aborts it, and a settlement that no longer
  * belongs to the active request never changes state, cursor or focus.
- * Continuations repeat the applied limit with the exact opaque cursor of the
+ * Continuations repeat the applied filters with the exact opaque cursor of the
  * last successful page; a failed page keeps its cursor for retry and an empty
  * additional page ends the catalogue. Renders only returned summaries in
  * response order; failures show generic localized feedback.
@@ -17,16 +18,17 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId 
 import { listRoutes } from '../../generated'
 import type { RouteList, RouteSummary } from '../../generated/types.gen'
 import { messages, type Locale } from '../i18n/messages'
+import { DURATION_LIMITS, detailPath, type CatalogueFilters } from './navigation-query'
 import { displayText, routeFactFormat } from './route-facts'
+import { useCatalogueNavigation, type CatalogueLocation } from './useCatalogueNavigation'
 
 const props = defineProps<{
   locale: Locale
+  /** URL the filters are shared through; without it they stay out of any URL. */
+  location?: CatalogueLocation
 }>()
 
 const PAGE_SIZE = 20
-const DURATION_LIMITS = [120, 240, 360, 480] as const
-type DurationLimit = typeof DURATION_LIMITS[number]
-const detailBase: Record<Locale, string> = { gl: '/rutas/', es: '/es/rutas/' }
 
 type State = 'loading' | 'empty' | 'success' | 'error'
 // Continuation feedback once a first page succeeded; 'end' admits no further page.
@@ -42,14 +44,14 @@ const statusLine = ref<HTMLParagraphElement>()
 const list = ref<HTMLUListElement>()
 const continueButton = ref<HTMLButtonElement>()
 const durationSelectId = useId()
-// Undefined means any duration; the generated client then omits the limit.
-const maxDuration = ref<DurationLimit>()
+// An absent filter is unrestricted; the generated client then omits it.
+const { filters, rejected, restore, apply } = useCatalogueNavigation(props.location)
 let activeRequest: AbortController | undefined
 
 const text = computed(() => messages[props.locale].catalogue)
 const statusMessage = computed(() => {
-  if (state.value === 'empty' && maxDuration.value !== undefined) {
-    return text.value.filteredEmpty
+  if (state.value === 'empty') {
+    return emptyMessage(filters.value)
   }
   if (state.value !== 'success') {
     return text.value[state.value]
@@ -68,13 +70,21 @@ const statusMessage = computed(() => {
 const factLabels = computed(() => messages[props.locale].routeFacts)
 const facts = computed(() => routeFactFormat(props.locale))
 
+function emptyMessage({ bbox, maxDurationMinutes }: CatalogueFilters): string {
+  if (bbox !== undefined) {
+    return maxDurationMinutes === undefined ? text.value.areaEmpty : text.value.areaDurationEmpty
+  }
+  return maxDurationMinutes === undefined ? text.value.empty : text.value.filteredEmpty
+}
+
 async function requestPage(
-  maxDurationMinutes: DurationLimit | undefined,
+  { bbox, maxDurationMinutes }: CatalogueFilters,
   cursor: string | undefined,
   signal: AbortSignal,
 ): Promise<RouteList | undefined> {
   try {
-    const result = await listRoutes({ query: { limit: PAGE_SIZE, maxDurationMinutes, cursor }, signal })
+    const area = bbox === undefined ? undefined : [...bbox] as [number, number, number, number]
+    const result = await listRoutes({ query: { limit: PAGE_SIZE, bbox: area, maxDurationMinutes, cursor }, signal })
     return Array.isArray(result.data?.items) ? result.data : undefined
   } catch {
     return undefined
@@ -104,7 +114,7 @@ async function load(): Promise<boolean> {
   appendState.value = 'idle'
   state.value = 'loading'
 
-  const page = await requestPage(maxDuration.value, undefined, request.signal)
+  const page = await requestPage(filters.value, undefined, request.signal)
   if (!settle(request)) {
     return false
   }
@@ -129,7 +139,7 @@ async function loadMore(): Promise<void> {
   const request = startRequest()
   appendState.value = 'loading'
 
-  const page = await requestPage(maxDuration.value, cursor, request.signal)
+  const page = await requestPage(filters.value, cursor, request.signal)
   if (!settle(request)) {
     return
   }
@@ -170,15 +180,14 @@ async function retry(): Promise<void> {
 
 function selectDuration(event: Event): void {
   const value = Number((event.target as HTMLSelectElement).value)
-  maxDuration.value = DURATION_LIMITS.find((limit) => limit === value)
+  apply({ ...filters.value, maxDurationMinutes: DURATION_LIMITS.find((limit) => limit === value) })
   void load()
 }
 
-function detailHref(route: RouteSummary): string {
-  return `${detailBase[props.locale]}${encodeURIComponent(route.id)}/`
-}
-
+// Linked filters are read only in the browser, so the generated shell and
+// its hydration never depend on a query string.
 onMounted(() => {
+  restore()
   void load()
 })
 
@@ -199,7 +208,7 @@ onBeforeUnmount(() => {
     <label :for="durationSelectId">{{ text.duration.label }}</label>
     <select
       :id="durationSelectId"
-      :value="maxDuration ?? ''"
+      :value="filters.maxDurationMinutes ?? ''"
       @change="selectDuration"
     >
       <option value="">
@@ -221,6 +230,17 @@ onBeforeUnmount(() => {
     >
       {{ statusMessage }}
     </p>
+    <div
+      data-link-notices
+      role="status"
+    >
+      <p
+        v-for="parameter in rejected"
+        :key="parameter"
+      >
+        {{ text.linkNotices[parameter] }}
+      </p>
+    </div>
     <button
       v-if="state === 'error'"
       ref="retryButton"
@@ -239,7 +259,7 @@ onBeforeUnmount(() => {
       >
         <h2>
           <a
-            :href="detailHref(route)"
+            :href="detailPath(locale, route.id)"
             :lang="displayText(route.name, locale).lang"
           >{{ displayText(route.name, locale).text }}</a>
         </h2>

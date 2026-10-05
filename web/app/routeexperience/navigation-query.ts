@@ -33,7 +33,7 @@ export type CatalogueParameter = keyof CatalogueFilters
 export type QueryInput = Readonly<Record<string, string | null | readonly (string | null)[] | undefined>>
 
 /** A query written back to the router. */
-export type QueryOutput = Record<string, string | null | readonly (string | null)[]>
+export type QueryOutput = Record<string, string | null | (string | null)[]>
 
 /** Recognized filters and the documented parameters that were present but malformed, in a stable order. */
 export type CatalogueRecognition = {
@@ -164,7 +164,7 @@ function unrelated(current: QueryInput, owned: readonly string[]): QueryOutput {
   const query: QueryOutput = {}
   for (const [key, value] of Object.entries(current)) {
     if (value !== undefined && !owned.includes(key)) {
-      query[key] = value
+      query[key] = typeof value === 'string' || value === null ? value : [...value]
     }
   }
   return query
