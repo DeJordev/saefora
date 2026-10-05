@@ -7,12 +7,12 @@
  * entry, so Back leaves the route instead of walking through days. The
  * router's history also gives the catalogue link its same-tab return.
  */
-import { shallowRef } from 'vue'
+import { onMounted, shallowRef } from 'vue'
 
 import type { Locale } from '../i18n/messages'
 import RouteDetail from './RouteDetail.vue'
 import { detailHead, readStaticPublication, routeIdParam } from './detail-page'
-import { detailLocationQuery, recognizeDetailDate } from './navigation-query'
+import { detailLocationQuery, recognizeDetailDate, type DateRecognition } from './navigation-query'
 import { useRouterReturnNavigation } from './useCatalogueNavigation'
 import type { RoutePublication } from './route-publication'
 
@@ -38,11 +38,17 @@ if (import.meta.server && !initial.value) {
 
 useHead(() => detailHead(props.locale, shown.value))
 
-// The router, not the page route, holds the query while a generated page
-// hydrates; replacing with the exact path keeps its trailing slash.
+// The query is read once mounted: while a generated page hydrates neither the
+// page route nor the router reflects it yet. The first evaluation, which the
+// summary waits for, always settles later. Replacing with the exact path
+// keeps the trailing slash.
 const router = useRouter()
-const linkedDate = recognizeDetailDate(router.currentRoute.value.query)
+const linkedDate = shallowRef<DateRecognition>()
 const navigation = useRouterReturnNavigation()
+
+onMounted(() => {
+  linkedDate.value = recognizeDetailDate(router.currentRoute.value.query)
+})
 
 function shareDay(date: string | undefined): void {
   const { path, query, hash } = router.currentRoute.value

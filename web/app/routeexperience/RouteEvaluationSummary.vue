@@ -49,7 +49,7 @@ const props = defineProps<{
   /** Exact editorial duration of the route the evaluation belongs to. */
   intendedDurationMinutes: number
   view: EvaluationView
-  /** Day requested by a shared link, read once when mounted. */
+  /** Day requested by a shared link, read when the first evaluation settles it. */
   linkedDate?: DateRecognition
 }>()
 
@@ -67,7 +67,7 @@ const facts = computed(() => routeFactFormat(props.locale))
 const evaluation = computed(() => (props.view.kind === 'evaluated' ? props.view.evaluation : undefined))
 const outcome = computed(() => evaluation.value?.outcome)
 const days = computed(() => (outcome.value?.status === 'ready' ? candidateDays(outcome.value.candidates) : []))
-const selectedDate = ref<string | undefined>(props.linkedDate?.date)
+const selectedDate = ref<string>()
 const dayMessage = ref('')
 // True until an evaluation answers for the horizon and so settles the link.
 let linkPending = true
@@ -165,21 +165,23 @@ function report(date: string | undefined): void {
 
 // Pre-flush, so a replaced evaluation never renders rows of a stale selection.
 watch(days, (current) => {
-  const selection = reconcileDay(current, selectedDate.value)
-  selectedDate.value = selection.date
   if (linkPending) {
     const status = outcome.value?.status
     if (status === undefined || status === 'temporary_failure') {
-      dayMessage.value = ''
       return
     }
     linkPending = false
+    const selection = reconcileDay(current, props.linkedDate?.date)
+    selectedDate.value = selection.date
     dayMessage.value = linkedDayMessage(selection)
-  } else {
-    dayMessage.value = selection.previousDateUnavailable && selectedDay.value !== undefined
-      ? `${text.value.previousDayUnavailable} ${shownMessage(selectedDay.value)}`
-      : ''
+    report(selection.date)
+    return
   }
+  const selection = reconcileDay(current, selectedDate.value)
+  selectedDate.value = selection.date
+  dayMessage.value = selection.previousDateUnavailable && selectedDay.value !== undefined
+    ? `${text.value.previousDayUnavailable} ${shownMessage(selectedDay.value)}`
+    : ''
   report(selection.date)
 }, { immediate: true })
 
