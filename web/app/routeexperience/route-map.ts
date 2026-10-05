@@ -11,6 +11,7 @@
  */
 import type { AddLayerObject, FitBoundsOptions, LngLatBoundsLike, SourceSpecification } from 'maplibre-gl'
 
+import { GALICIA_VIEW, MAP_INTERACTION, isReliefError, loadMapLibrary } from './map-library'
 import type { RouteMapTrack } from './route-map-track'
 
 /** Time from activation, import included, to a drawn and rendered route. */
@@ -76,36 +77,10 @@ export type RouteMapCallbacks = {
 /** A running map session. */
 export type RouteMapSession = { dispose(): void }
 
-const GALICIA_CENTER: [number, number] = [-8.0, 42.8]
-const GALICIA_ZOOM = 6.5
 const ROUTE_SOURCE = 'saefora-route'
 const FIT_PADDING = 32
 // Keeps a very short or degenerate track from zooming past useful detail.
 const FIT_MAX_ZOOM = 16
-
-/**
- * Loads MapLibre, its worker and its stylesheet on first use. Kept dynamic so
- * none reaches a page until a person asks for the map. The worker is bundled
- * with `?worker&url` because it imports a sibling shared module that a plain
- * asset copy would omit, leaving the map unable to start.
- */
-export async function loadMapLibrary(): Promise<MapLibraryPort> {
-  const [{ Map, NavigationControl, setWorkerUrl }, { default: workerUrl }] = await Promise.all([
-    import('maplibre-gl'),
-    import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'),
-    import('maplibre-gl/dist/maplibre-gl.css'),
-  ])
-  setWorkerUrl(workerUrl)
-  return {
-    createMap(options) {
-      const map = new Map(options)
-      map.touchZoomRotate.disableRotation()
-      map.keyboard.disableRotation()
-      map.addControl(new NavigationControl({ showCompass: false }))
-      return map
-    },
-  }
-}
 
 /** Starts one map session; see the module documentation for its contract. */
 export function openRouteMap(
@@ -195,31 +170,12 @@ export function openRouteMap(
   return { dispose: () => close() }
 }
 
-/**
- * Whether an error comes from a raster-dem (relief) source of the style. The
- * official IGN relief emits per-tile errors that leave the map usable, so they
- * never fail a session; every other source, and an error without one such as
- * the style document, does.
- */
-function isReliefError(map: MapPort | undefined, event: unknown): boolean {
-  if (map === undefined || typeof event !== 'object' || event === null || !('sourceId' in event)) {
-    return false
-  }
-  return typeof event.sourceId === 'string' && map.getSource(event.sourceId)?.type === 'raster-dem'
-}
-
 function mapOptions(request: RouteMapRequest): RouteMapOptions {
   return {
     container: request.container,
     style: request.styleUrl,
-    center: GALICIA_CENTER,
-    zoom: GALICIA_ZOOM,
-    scrollZoom: false,
-    cooperativeGestures: true,
-    dragRotate: false,
-    pitchWithRotate: false,
-    touchPitch: false,
-    maxPitch: 0,
+    ...GALICIA_VIEW,
+    ...MAP_INTERACTION,
     locale: request.uiStrings,
   }
 }

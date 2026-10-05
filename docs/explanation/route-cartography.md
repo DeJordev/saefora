@@ -58,8 +58,9 @@ scne.es», con ligazóns a scne.es e á política de datos.
 
 ## Carga, erro e liberación
 
-`web/app/routeexperience/route-map.ts` abre unha sesión de mapa. Importa
-MapLibre e a súa folla de estilos só nese momento, crea o mapa centrado en
+`web/app/routeexperience/route-map.ts` abre unha sesión de mapa. Por medio de
+`map-library.ts`, a fronteira de MapLibre que comparten os mapas de rutas,
+importa MapLibre e a súa folla de estilos só nese momento, crea o mapa centrado en
 Galicia e, cando o estilo carga, engade o trazado como unha fonte GeoJSON
 propia cunha liña de cor intensa sobre un bordo claro. Despois encádrao todo
 de vez, sen animación. A sesión só se dá por lista cando a ruta xa está

@@ -14,8 +14,8 @@ vi.mock('../generated', () => ({
   getRouteEvaluation: vi.fn(),
 }))
 
-vi.mock('../app/routeexperience/route-map', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../app/routeexperience/route-map')>()),
+vi.mock('../app/routeexperience/map-library', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../app/routeexperience/map-library')>()),
   loadMapLibrary: () => library.current!.load(),
 }))
 

@@ -21,7 +21,8 @@
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 
 import { messages, type Locale } from '../i18n/messages'
-import { loadMapLibrary, openRouteMap, type MapLibraryPort, type RouteMapSession } from './route-map'
+import { loadMapLibrary } from './map-library'
+import { openRouteMap, type MapLibraryPort, type RouteMapSession } from './route-map'
 import { recognizeRouteMapTrack } from './route-map-track'
 
 const IGN_LICENSOR_URL = 'https://www.scne.es/'
