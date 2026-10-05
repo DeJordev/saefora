@@ -81,14 +81,18 @@ const FIT_PADDING = 32
 const FIT_MAX_ZOOM = 16
 
 /**
- * Loads MapLibre and its stylesheet on first use. Kept dynamic so neither
- * reaches a page until a person asks for the map.
+ * Loads MapLibre, its worker and its stylesheet on first use. Kept dynamic so
+ * none reaches a page until a person asks for the map. The worker is bundled
+ * with `?worker&url` because it imports a sibling shared module that a plain
+ * asset copy would omit, leaving the map unable to start.
  */
 export async function loadMapLibrary(): Promise<MapLibraryPort> {
-  const [{ Map, NavigationControl }] = await Promise.all([
+  const [{ Map, NavigationControl, setWorkerUrl }, { default: workerUrl }] = await Promise.all([
     import('maplibre-gl'),
+    import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'),
     import('maplibre-gl/dist/maplibre-gl.css'),
   ])
+  setWorkerUrl(workerUrl)
   return {
     createMap(options) {
       const map = new Map(options)
