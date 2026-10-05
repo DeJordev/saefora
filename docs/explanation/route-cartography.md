@@ -36,6 +36,32 @@ eixe. Se o trazado non é válido, o mapa non está dispoñible e non se fai nin
 pedido de cartografía, pero os datos da ruta e as ventanas seguen igual: este
 recoñecemento non forma parte do da publicación.
 
+## Carga, erro e liberación
+
+`web/app/routeexperience/route-map.ts` abre unha sesión de mapa. Importa
+MapLibre e a súa folla de estilos só nese momento, crea o mapa centrado en
+Galicia e, cando o estilo carga, engade o trazado como unha fonte GeoJSON
+propia cunha liña de cor intensa sobre un bordo claro. Despois encádrao todo
+de vez, sen animación. A sesión só se dá por lista cando a ruta xa está
+debuxada e o mapa renderizou por primeira vez.
+
+O mapa non xira nin se inclina e a roda do rato despraza a páxina, non o
+mapa. Nos dispositivos táctiles o xesto é cooperativo: un dedo despraza a
+páxina e fan falta dous para mover o mapa.
+
+Hai un límite de 15 segundos desde a activación, importación incluída. Se a
+importación ou a creación do mapa fallan (por exemplo, sen WebGL), se un
+recurso da cartografía dá erro, se se perde o contexto WebGL ou se se esgota
+o tempo, a sesión elimina o mapa e comunica só unha categoría de fallo, nunca a
+mensaxe nin a URL do servidor. Un erro posterior a estar listo tamén elimina o
+mapa. Non hai reintentos automáticos.
+
+Pechar a sesión elimina o mapa unha soa vez xunto coas súas subscricións e o
+temporizador. MapLibre libera os seus propios observadores de tamaño e
+traballadores ao eliminalo; unha petición xa enviada pode completarse igual. A
+importación dinámica non se pode cancelar, pero se remata despois de pechar a
+sesión non crea ningún mapa.
+
 ## Configuración
 
 A URL do estilo é configuración de despregamento:
