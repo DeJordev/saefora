@@ -154,8 +154,9 @@ metadatos, carcasa sen JavaScript e API non dispoñible) e
 `web/tests/e2e/route-catalogue.spec.ts` (o catálogo interactivo),
 `web/tests/e2e/route-catalogue-map.spec.ts` (o mapa do catálogo),
 `web/tests/e2e/route-catalogue-smoke.spec.ts` (a proba real do catálogo),
-`web/tests/e2e/route-detail.spec.ts` (a ficha de ruta) e
-`web/tests/e2e/route-detail-states.spec.ts` (os estados da ficha). Os demais módulos dese
+`web/tests/e2e/route-detail.spec.ts` (a ficha de ruta),
+`web/tests/e2e/route-detail-states.spec.ts` (os estados da ficha) e
+`web/tests/e2e/route-detail-navigation.spec.ts` (datas e navegación). Os demais módulos dese
 directorio pertencen a outros harnesses. Cada proba leva a etiqueta do seu
 escenario (`@ready`, `@unavailable`, `@smoke` ou `@detail-ready`) e a configuración
 selecciona as do escenario en curso antes de executalas, polo que ningunha
@@ -215,12 +216,12 @@ aceptación sen probas. Hoxe só `detail-ready` ten probas rexistradas, e
 node web/scripts/run-detail-e2e.mjs
 ```
 
-Remata con `Detail browser run verified: detail-ready 64 tests.`. Os
+Remata con `Detail browser run verified: detail-ready 100 tests.`. Os
 argumentos pásanse directamente a Playwright (por exemplo
 `node web/scripts/run-detail-e2e.mjs --grep catalogue`) e converten a
 execución nunha execución focalizada, que nunca conta como aceptación.
 
-Cada caso das dúas specs da ficha execútase en galego e castelán, a 1280 e
+Cada caso das tres specs da ficha execútase en galego e castelán, a 1280 e
 a 320 px de ancho. Cada proba recibe o fixture de
 `web/tests/support/detail-fixtures.ts`, instalado antes de navegar: responde
 cada petición da API do navegador desde guións ordenados (a lista por
@@ -247,7 +248,17 @@ o foco resultante; que sen ningunha xanela favorable se amosan todas; unha
 execución antiga e parcial co seu aviso, a súa consulta e as ausencias; unha
 ruta retirada despois da xeración, xenérica e sen estado editorial; a
 páxina xenérica dunha ruta non publicada; e que saír ao catálogo cancela a
-consulta pendente sen que a súa resposta tardía chegue á páxina. A maioría
+consulta pendente sen que a súa resposta tardía chegue á páxina. `route-detail-navigation.spec.ts` comproba que os días se agrupan
+en Europe/Madrid, que unha xanela que cruza a medianoite nomea a data final,
+que as dúas 02:00 do cambio de hora de outono quedan separadas polo seu
+desprazamento UTC e que o cambio de día por teclado mantén o foco, substitúe
+a entrada do historial e non consulta de novo; o día válido dunha ligazón, o
+día caducado ou mal formado substituído polo primeiro día cunha explicación,
+e o día dunha ligazón sen xanelas; que Atrás e a ligazón visible restauran o
+catálogo filtrado coas súas dúas páxinas, o desprazamento, o foco e a
+continuación sen pedir a lista de novo; que unha ligazón compartida e unha
+recarga só cargan a primeira páxina; e que unha ficha aberta directamente
+volve ao catálogo inicial do seu idioma. A maioría
 dos casos pasa Axe no estado que proba, e todos fallan con calquera erro de
 consola, de páxina ou de rede non previsto.
 

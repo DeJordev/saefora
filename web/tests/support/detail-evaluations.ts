@@ -102,8 +102,38 @@ export function errorAnswer(route: { id: string }, status: number) {
 }
 
 /** The current publication of a generated route with the given evaluation. */
-export function readyAnswer(route: { id: string }, evaluation: object = interpretedEvaluation) {
-  return evaluationAnswer(route, { status: 200, evaluation })
+export function readyAnswer(route: { id: string }, evaluation: object = interpretedEvaluation, overrides: { consultedAt?: string } = {}) {
+  return evaluationAnswer(route, { status: 200, evaluation, ...overrides })
+}
+
+// Night windows around the autumn change in Europe/Madrid (25 October 2026,
+// 03:00 CEST becomes 02:00 CET), limited by daylight.
+const night = (start: string, end: string) => {
+  const limit = observation('daylight', 'mixed', 1, start, { sunrise: '2026-10-24T06:30:00Z', sunset: '2026-10-24T17:20:00Z' })
+  return window(start, end, 'mixed', {
+    limitingCondition: limit,
+    indicators: [calm[0], calm[1], calm[2], known('daylight', 'mixed', limit)],
+  })
+}
+
+/** Consultation shortly before the windows around the daylight-saving change. */
+export const autumnConsultedAt = '2026-10-24T18:00:00Z'
+
+/**
+ * Windows that cross local midnight, repeat the 02:00 wall time on both
+ * sides of the change and start on a later local than UTC date. Supplied out
+ * of order.
+ */
+export const autumnEvaluation = {
+  ...interpretedEvaluation,
+  forecast: { ...forecast, referenceTime: '2026-10-24T12:00:00Z', runAgeSeconds: 21_600 },
+  candidates: [
+    night('2026-10-25T23:00:00Z', '2026-10-26T03:00:00Z'),
+    night('2026-10-25T01:00:00Z', '2026-10-25T05:00:00Z'),
+    night('2026-10-24T20:00:00Z', '2026-10-25T00:00:00Z'),
+    night('2026-10-25T22:00:00Z', '2026-10-26T02:00:00Z'),
+    night('2026-10-25T00:00:00Z', '2026-10-25T04:00:00Z'),
+  ],
 }
 
 /** The catalogue card summary of a generated route. */
