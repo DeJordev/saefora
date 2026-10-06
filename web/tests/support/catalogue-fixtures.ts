@@ -274,8 +274,11 @@ export class CatalogueFixture {
     expect(observation.handlerErrors, 'list route handler errors').toEqual([])
     expect(observation.pageErrors, 'page errors').toEqual([])
     expect(observation.unsuccessfulResponses, 'unsuccessful responses').toEqual(responses)
-    const tolerated = new Set(responses.map((response) => response.url))
-    expect(observation.consoleErrors.filter((error) => !tolerated.has(error.url)), 'console errors').toEqual([])
+    const unexpected = observation.consoleErrors.filter((error) => !responses.some((response) =>
+      error.url === response.url
+      && error.text === `Failed to load resource: the server responded with a status of ${response.status} (Internal Server Error)`,
+    ))
+    expect(unexpected, 'console errors').toEqual([])
     expect(observation.failedRequests, 'failed requests')
       .toEqual(aborted.map((url) => ({ url, errorText: 'net::ERR_ABORTED' })))
   }

@@ -210,7 +210,9 @@ cambia tarxetas, estado nin foco; e que abandonar a páxina cara ao outro
 idioma cunha petición pendente non afecta á nova. Axe analiza os estados de
 éxito, baleiro e erro. No escenario sen base de datos comproba o erro xenérico
 da lista. Calquera erro de páxina, de consola, petición fallida ou resposta
-HTTP non inducida explicitamente polo caso fai fallar a proba.
+HTTP non inducida explicitamente polo caso fai fallar a proba. Para un HTTP
+500 inducido só se tolera o diagnóstico de carga de Chromium co mesmo
+recurso e estado; outro erro de consola nesa URL tamén fai fallar a proba.
 
 `route-catalogue-map.spec.ts` usa o MapLibre real coa mesma cartografía
 determinista das probas estáticas do mapa: estilo e teselas interceptados nos

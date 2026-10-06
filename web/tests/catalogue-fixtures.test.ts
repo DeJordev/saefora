@@ -1,0 +1,56 @@
+// @vitest-environment node
+import { EventEmitter } from 'node:events'
+
+import type { Page } from '@playwright/test'
+import { describe, expect, it } from 'vitest'
+
+import { CatalogueFixture } from './support/catalogue-fixtures'
+
+const url = 'http://127.0.0.1/api/v1/routes?limit=20'
+const resourceError = 'Failed to load resource: the server responded with a status of 500 (Internal Server Error)'
+
+// Emits the same observations as Page without launching a browser. These tests
+// exercise acceptance decisions; real Chromium scenarios verify the event data.
+function observedPage() {
+  const events = new EventEmitter()
+  return { events, page: events as unknown as Page }
+}
+
+function consoleError(events: EventEmitter, text: string, location = url) {
+  events.emit('console', { type: () => 'error', text: () => text, location: () => ({ url: location }) })
+}
+
+function failedResponse(events: EventEmitter) {
+  events.emit('response', { status: () => 500, url: () => url })
+}
+
+const induced = { responses: [{ status: 500, url }] }
+
+describe('catalogue console acceptance', () => {
+  it('accepts the resource diagnostic of an explicitly induced HTTP failure', () => {
+    const { events, page } = observedPage()
+    const fixture = new CatalogueFixture(page)
+    failedResponse(events)
+    consoleError(events, resourceError)
+    expect(() => fixture.expectClean(induced)).not.toThrow()
+  })
+
+  it('rejects an unrelated console error even at the induced resource URL', () => {
+    const { events, page } = observedPage()
+    const fixture = new CatalogueFixture(page)
+    failedResponse(events)
+    consoleError(events, resourceError)
+    consoleError(events, 'Unexpected application failure')
+    expect(() => fixture.expectClean(induced)).toThrow(/console errors/)
+  })
+
+  it('rejects a resource diagnostic with a different status or URL', () => {
+    for (const [text, location] of [[resourceError.replace('500', '404'), url], [resourceError, `${url}&cursor=other`]]) {
+      const { events, page } = observedPage()
+      const fixture = new CatalogueFixture(page)
+      failedResponse(events)
+      consoleError(events, text!, location)
+      expect(() => fixture.expectClean(induced)).toThrow(/console errors/)
+    }
+  })
+})
