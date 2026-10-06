@@ -76,6 +76,28 @@ export const requiredInventory = {
     'chromium › route-catalogue-smoke.spec.ts › smoke: /rutas/ lists the owned routes of a linked area and filters four hours by keyboard',
     'chromium › route-catalogue-smoke.spec.ts › smoke: /es/rutas/ lists the owned routes of a linked area and filters four hours by keyboard',
   ],
+  'detail-ready': [
+    'chromium › route-detail.spec.ts › desktop › detail-ready: /rutas/ opens one route from its catalogue link and its direct URL',
+    'chromium › route-detail.spec.ts › desktop › detail-ready: /rutas/ serves facts and methodology without JavaScript, marked with their language',
+    'chromium › route-detail.spec.ts › desktop › detail-ready: /rutas/ shows route facts while the evaluation loads',
+    'chromium › route-detail.spec.ts › desktop › detail-ready: /rutas/ presents every candidate category chronologically with only supplied limits',
+    'chromium › route-detail.spec.ts › desktop › detail-ready: /rutas/ expands candidate conditions by keyboard without consulting again',
+    'chromium › route-detail.spec.ts › desktop › detail-ready: /es/rutas/ opens one route from its catalogue link and its direct URL',
+    'chromium › route-detail.spec.ts › desktop › detail-ready: /es/rutas/ serves facts and methodology without JavaScript, marked with their language',
+    'chromium › route-detail.spec.ts › desktop › detail-ready: /es/rutas/ shows route facts while the evaluation loads',
+    'chromium › route-detail.spec.ts › desktop › detail-ready: /es/rutas/ presents every candidate category chronologically with only supplied limits',
+    'chromium › route-detail.spec.ts › desktop › detail-ready: /es/rutas/ expands candidate conditions by keyboard without consulting again',
+    'chromium › route-detail.spec.ts › 320 px › detail-ready: /rutas/ opens one route from its catalogue link and its direct URL',
+    'chromium › route-detail.spec.ts › 320 px › detail-ready: /rutas/ serves facts and methodology without JavaScript, marked with their language',
+    'chromium › route-detail.spec.ts › 320 px › detail-ready: /rutas/ shows route facts while the evaluation loads',
+    'chromium › route-detail.spec.ts › 320 px › detail-ready: /rutas/ presents every candidate category chronologically with only supplied limits',
+    'chromium › route-detail.spec.ts › 320 px › detail-ready: /rutas/ expands candidate conditions by keyboard without consulting again',
+    'chromium › route-detail.spec.ts › 320 px › detail-ready: /es/rutas/ opens one route from its catalogue link and its direct URL',
+    'chromium › route-detail.spec.ts › 320 px › detail-ready: /es/rutas/ serves facts and methodology without JavaScript, marked with their language',
+    'chromium › route-detail.spec.ts › 320 px › detail-ready: /es/rutas/ shows route facts while the evaluation loads',
+    'chromium › route-detail.spec.ts › 320 px › detail-ready: /es/rutas/ presents every candidate category chronologically with only supplied limits',
+    'chromium › route-detail.spec.ts › 320 px › detail-ready: /es/rutas/ expands candidate conditions by keyboard without consulting again',
+  ],
 }
 
 /** Reads one scenario's Playwright JSON report, naming the scenario on failure. */

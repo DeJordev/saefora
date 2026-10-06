@@ -214,10 +214,23 @@ test('reads a written report and names the scenario when it is missing or malfor
 })
 
 test('the required inventory is explicit, duplicate-free and covers both locales', () => {
-  assert.deepEqual(Object.keys(requiredInventory), ['ready', 'unavailable', 'smoke'])
+  assert.deepEqual(Object.keys(requiredInventory), ['ready', 'unavailable', 'smoke', 'detail-ready'])
   for (const identities of Object.values(requiredInventory)) {
     assert.equal(new Set(identities).size, identities.length)
     assert.ok(identities.some((identity) => /: \/(rutas\/)? /.test(identity)))
     assert.ok(identities.some((identity) => /: \/es\/(rutas\/)? /.test(identity)))
+  }
+})
+
+test('every detail case runs in both locales at desktop and 320 px', () => {
+  const cases = new Map()
+  for (const identity of requiredInventory['detail-ready']) {
+    const [, , viewport, title] = identity.split(' › ')
+    const [, locale, behaviour] = /^detail-ready: (\/rutas\/|\/es\/rutas\/) (.+)$/.exec(title)
+    cases.set(behaviour, [...(cases.get(behaviour) ?? []), `${viewport} ${locale}`])
+  }
+  assert.ok(cases.size > 0)
+  for (const [behaviour, cells] of cases) {
+    assert.deepEqual(cells.toSorted(), ['320 px /es/rutas/', '320 px /rutas/', 'desktop /es/rutas/', 'desktop /rutas/'], behaviour)
   }
 })

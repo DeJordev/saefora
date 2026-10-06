@@ -151,10 +151,12 @@ DATABASE_URL='postgres://saefora:development-only@127.0.0.1:55432/saefora?sslmod
 Playwright só descobre os ficheiros nomeados en `testMatch` de
 `web/playwright.config.ts`: `web/tests/e2e/foundation.spec.ts` (entradas,
 metadatos, carcasa sen JavaScript e API non dispoñible) e
-`web/tests/e2e/route-catalogue.spec.ts` (o catálogo interactivo) e
-`web/tests/e2e/route-catalogue-map.spec.ts` (o mapa do catálogo). Os demais
-módulos dese directorio pertencen a outros harnesses. Cada proba leva a
-etiqueta do seu escenario (`@ready` ou `@unavailable`) e a configuración
+`web/tests/e2e/route-catalogue.spec.ts` (o catálogo interactivo),
+`web/tests/e2e/route-catalogue-map.spec.ts` (o mapa do catálogo),
+`web/tests/e2e/route-catalogue-smoke.spec.ts` (a proba real do catálogo) e
+`web/tests/e2e/route-detail.spec.ts` (a ficha de ruta). Os demais módulos dese
+directorio pertencen a outros harnesses. Cada proba leva a etiqueta do seu
+escenario (`@ready`, `@unavailable`, `@smoke` ou `@detail-ready`) e a configuración
 selecciona as do escenario en curso antes de executalas, polo que ningunha
 aparece como omitida.
 
@@ -189,7 +191,7 @@ ningunha proba en total. Unha execución focalizada non lanza a proba `smoke`. R
 que non é a aceptación completa. Non pases `--reporter`: o runner precisa o
 seu informe JSON e falla se non o atopa.
 
-A ficha de ruta terá o seu propio runner, `web/scripts/run-detail-e2e.mjs`,
+A ficha de ruta ten o seu propio runner, `web/scripts/run-detail-e2e.mjs`,
 con dous escenarios. `detail-ready` usa o arnés da ficha: unha API de proba
 que só responde á xeración e á comprobación de dispoñibilidade da garda,
 unha xeración real e Caddy. Unha vez xeradas as páxinas, as probas de
@@ -203,8 +205,36 @@ a consulta e as xanelas cronolóxicas en dous días de Europe/Madrid. Non
 acepta argumentos de Playwright nin arrinca outra API, arnés ou proba de Go.
 Os dous escenarios comparan o seu informe co inventario de
 `web/scripts/e2e-execution.mjs`. Mentres ese inventario non rexistre probas
-da ficha, o runner falla antes de arrincar nada en vez de declarar unha
-aceptación sen probas, e `test:e2e` aínda non o executa.
+dun escenario, o runner falla antes de arrincar nada en vez de declarar unha
+aceptación sen probas. Hoxe só `detail-ready` ten probas rexistradas, e
+`test:e2e` aínda non executa este runner. Para executalo, despois de
+`make build` e sen ningunha outra xeración en curso:
+
+```sh
+node web/scripts/run-detail-e2e.mjs
+```
+
+Remata con `Detail browser run verified: detail-ready 20 tests.`. Os
+argumentos pásanse directamente a Playwright (por exemplo
+`node web/scripts/run-detail-e2e.mjs --grep catalogue`) e converten a
+execución nunha execución focalizada, que nunca conta como aceptación.
+
+`web/tests/e2e/route-detail.spec.ts` executa cinco casos en galego e
+castelán, a 1280 e a 320 px de ancho. Cada proba recibe o fixture de
+`web/tests/support/detail-fixtures.ts`, instalado antes de navegar: responde
+cada petición da API do navegador desde guións ordenados (a lista por
+consulta exacta e a valoración por ruta), aborta e fai fallar calquera outra
+e só libera as respostas retidas explicitamente. Os casos comproban que a
+ligazón do catálogo e o URL directo abren a mesma ruta cos mesmos feitos;
+que sen JavaScript a páxina xerada ten feitos, metodoloxía, idioma,
+`canonical` e `hreflang` sen consulta nin datos de predición, e que o texto
+só en galego vai marcado como galego na interface castelá; que os feitos
+seguen visibles mentres a valoración carga; que as catro categorías se
+amosan separadas e en orde cronolóxica, coa condición limitante só cando a
+resposta a trae e os catro indicadores en orde fixa; e que as condicións se
+abren con Intro e Espazo sen mover o foco nin consultar de novo, coa neve á
+parte, e se pechan ao cambiar de día. Cada caso pasa Axe e falla con
+calquera erro de consola, de páxina ou de rede non previsto.
 
 No escenario dispoñible, `route-catalogue.spec.ts` responde as páxinas da
 lista desde `web/tests/support/catalogue-fixtures.ts`, polo que non precisa
