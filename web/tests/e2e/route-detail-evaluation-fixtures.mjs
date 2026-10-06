@@ -37,6 +37,12 @@ export const methodologyRoutes = {
   es: route('e', { gl: 'Ruta explicada', es: 'Ruta explicada' }, { gl: 'Valórase con hiking-v1.', es: 'Se valora con hiking-v1.' }),
 }
 
+// Its 760 minutes round above the 12-hour evaluation limit.
+export const longRoute = {
+  ...route('f', { gl: 'Travesía longa', es: 'Travesía larga' }, { gl: 'Atravesa a serra.', es: 'Atraviesa la sierra.' }),
+  intendedDurationMinutes: 760,
+}
+
 /** The serving revision of replacedRoute, under a new publication token. */
 export const replacement = { ...replacedRoute, name: { gl: 'Ruta revisada', es: 'Ruta revisada' } }
 
@@ -47,6 +53,7 @@ export const tokens = {
   [refreshRoutes.gl.id]: token('G'), [refreshRoutes.es.id]: token('E'),
   [withdrawnOnRefresh.gl.id]: token('B'), [withdrawnOnRefresh.es.id]: token('C'),
   [methodologyRoutes.gl.id]: token('D'), [methodologyRoutes.es.id]: token('F'),
+  [longRoute.id]: token('L'),
 }
 
 /** The consultation instants of an opening and of a later manual refresh. */
@@ -110,6 +117,7 @@ const evaluations = {
   temporary: { status: 'temporary_failure' },
   noRun: { status: 'no_forecast', reason: 'no_promoted_run' },
   noHorizon: { status: 'no_forecast', reason: 'no_horizon', ...evidence, candidates: [] },
+  unsupported: { status: 'unsupported_duration', maximumDurationHours: 12 },
   // An old run the server warned about, later replaced by a newer one.
   staleTwoDays: {
     status: 'ready', ...evidence, candidates: [incompleteDay, ...firstDay],
@@ -128,11 +136,14 @@ const ok = (evaluation, overrides = {}) => ({ status: 200, evaluation, ...overri
 /** Evaluation answers while generating and while serving, by route id. */
 export function fixtureStates() {
   const refreshed = [...Object.values(refreshRoutes), ...Object.values(withdrawnOnRefresh), ...Object.values(methodologyRoutes)]
-  const generated = [staticRoute, withdrawn, replacedRoute, retryRoute, noRunRoute, ...refreshed]
+  const generated = [staticRoute, withdrawn, replacedRoute, retryRoute, noRunRoute, ...refreshed, longRoute]
   return {
     generation: {
       listed: generated,
-      answers: Object.fromEntries(generated.map((item) => [item.id, [ok(evaluations.ready)]])),
+      answers: {
+        ...Object.fromEntries(generated.map((item) => [item.id, [ok(evaluations.ready)]])),
+        [longRoute.id]: [ok(evaluations.unsupported)],
+      },
     },
     serving: {
       listed: [staticRoute, recovering, vanishing, replacedRoute, retryRoute, noRunRoute, noHorizonRoute, ...refreshed],
@@ -161,7 +172,8 @@ export function fixtureStates() {
 
 /**
  * Builds the evaluation response for one answer of a fixture route, or the
- * error status to send. Durations match the fixtures' 220 minutes.
+ * error status to send. The evaluation duration is the route's intended
+ * duration rounded up to whole hours.
  */
 export function evaluationAnswer(item, answer) {
   if (answer.status !== 200) {
@@ -171,7 +183,8 @@ export function evaluationAnswer(item, answer) {
     status: 200,
     body: {
       route: answer.route ?? item, publicationToken: answer.publicationToken ?? tokens[item.id],
-      consultedAt: answer.consultedAt ?? CONSULTED.opening, evaluationDurationHours: 4, evaluation: answer.evaluation,
+      consultedAt: answer.consultedAt ?? CONSULTED.opening,
+      evaluationDurationHours: Math.ceil((answer.route ?? item).intendedDurationMinutes / 60), evaluation: answer.evaluation,
     },
   }
 }
@@ -179,5 +192,5 @@ export function evaluationAnswer(item, answer) {
 /** Every fixture route, whatever the catalogue lists. */
 export const allRoutes = [
   staticRoute, withdrawn, recovering, vanishing, replacedRoute, retryRoute, noRunRoute, noHorizonRoute,
-  ...Object.values(refreshRoutes), ...Object.values(withdrawnOnRefresh), ...Object.values(methodologyRoutes),
+  ...Object.values(refreshRoutes), ...Object.values(withdrawnOnRefresh), ...Object.values(methodologyRoutes), longRoute,
 ]

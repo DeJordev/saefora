@@ -153,8 +153,9 @@ Playwright só descobre os ficheiros nomeados en `testMatch` de
 metadatos, carcasa sen JavaScript e API non dispoñible) e
 `web/tests/e2e/route-catalogue.spec.ts` (o catálogo interactivo),
 `web/tests/e2e/route-catalogue-map.spec.ts` (o mapa do catálogo),
-`web/tests/e2e/route-catalogue-smoke.spec.ts` (a proba real do catálogo) e
-`web/tests/e2e/route-detail.spec.ts` (a ficha de ruta). Os demais módulos dese
+`web/tests/e2e/route-catalogue-smoke.spec.ts` (a proba real do catálogo),
+`web/tests/e2e/route-detail.spec.ts` (a ficha de ruta) e
+`web/tests/e2e/route-detail-states.spec.ts` (os estados da ficha). Os demais módulos dese
 directorio pertencen a outros harnesses. Cada proba leva a etiqueta do seu
 escenario (`@ready`, `@unavailable`, `@smoke` ou `@detail-ready`) e a configuración
 selecciona as do escenario en curso antes de executalas, polo que ningunha
@@ -214,17 +215,21 @@ aceptación sen probas. Hoxe só `detail-ready` ten probas rexistradas, e
 node web/scripts/run-detail-e2e.mjs
 ```
 
-Remata con `Detail browser run verified: detail-ready 20 tests.`. Os
+Remata con `Detail browser run verified: detail-ready 64 tests.`. Os
 argumentos pásanse directamente a Playwright (por exemplo
 `node web/scripts/run-detail-e2e.mjs --grep catalogue`) e converten a
 execución nunha execución focalizada, que nunca conta como aceptación.
 
-`web/tests/e2e/route-detail.spec.ts` executa cinco casos en galego e
-castelán, a 1280 e a 320 px de ancho. Cada proba recibe o fixture de
+Cada caso das dúas specs da ficha execútase en galego e castelán, a 1280 e
+a 320 px de ancho. Cada proba recibe o fixture de
 `web/tests/support/detail-fixtures.ts`, instalado antes de navegar: responde
 cada petición da API do navegador desde guións ordenados (a lista por
 consulta exacta e a valoración por ruta), aborta e fai fallar calquera outra
-e só libera as respostas retidas explicitamente. Os casos comproban que a
+e só libera as respostas retidas explicitamente. Só tolera as respostas e
+cancelacións que unha proba provoca, pola súa URL exacta. As respostas, coa
+forma do contrato público, están en `web/tests/support/detail-evaluations.ts`,
+e `web/tests/detail-fixtures.test.ts` proba o fixture sen navegador dentro de
+`npm --prefix web test`. En `route-detail.spec.ts`, os casos comproban que a
 ligazón do catálogo e o URL directo abren a mesma ruta cos mesmos feitos;
 que sen JavaScript a páxina xerada ten feitos, metodoloxía, idioma,
 `canonical` e `hreflang` sen consulta nin datos de predición, e que o texto
@@ -233,8 +238,18 @@ seguen visibles mentres a valoración carga; que as catro categorías se
 amosan separadas e en orde cronolóxica, coa condición limitante só cando a
 resposta a trae e os catro indicadores en orde fixa; e que as condicións se
 abren con Intro e Espazo sen mover o foco nin consultar de novo, coa neve á
-parte, e se pechan ao cambiar de día. Cada caso pasa Axe e falla con
-calquera erro de consola, de páxina ou de rede non previsto.
+parte, e se pechan ao cambiar de día. `route-detail-states.spec.ts` comproba
+as valoracións sen execución promovida, sen horizonte e cun horizonte máis curto ca ruta;
+unha ruta de máis de 12 horas redondeadas, que conserva os seus feitos e as
+dúas duracións sen valorar unha xanela máis curta; o fallo temporal da
+valoración e o fallo da consulta inicial, cos seus reintentos por teclado e
+o foco resultante; que sen ningunha xanela favorable se amosan todas; unha
+execución antiga e parcial co seu aviso, a súa consulta e as ausencias; unha
+ruta retirada despois da xeración, xenérica e sen estado editorial; a
+páxina xenérica dunha ruta non publicada; e que saír ao catálogo cancela a
+consulta pendente sen que a súa resposta tardía chegue á páxina. A maioría
+dos casos pasa Axe no estado que proba, e todos fallan con calquera erro de
+consola, de páxina ou de rede non previsto.
 
 No escenario dispoñible, `route-catalogue.spec.ts` responde as páxinas da
 lista desde `web/tests/support/catalogue-fixtures.ts`, polo que non precisa

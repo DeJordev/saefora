@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 
 import { tabTo } from '../support/catalogue-map-fixtures'
 import {
-  catalogueSummary, errorAnswer, readyAnswer, reviewedRoute, stateEvaluations,
+  catalogueSummary, errorAnswer, overLimitRoute, readyAnswer, reviewedRoute, stateEvaluations,
 } from '../support/detail-evaluations'
 import { candidates, disclosures, expect, summary, test } from '../support/detail-fixtures'
 import { scenarioTag } from '../support/scenario'
@@ -22,6 +22,10 @@ const locales = [
     catalogue: '/rutas/',
     title: 'Ruta de sendeirismo',
     reviewedName: 'Ruta orixinal',
+    overLimitName: 'Travesía longa',
+    unsupportedDuration: 'A valoración só cobre rutas de ata 12 h redondeadas; esta ruta non se valora nin se substitúe por unha xanela máis curta.',
+    overLimitFacts: ['Duración prevista', '12 h 40 min', 'Distancia', '8,4 km', 'Desnivel positivo', '312 m', 'Última revisión do acceso', '5/9/2026', 'Autoría e fonte', 'Trazado de proba, CC BY 4.0'],
+    overLimitDurations: ['Duración prevista', '12 h 40 min', 'Duración valorada (redondeada á hora superior)', '13 h'],
     loading: 'Consultando a valoración meteorolóxica.',
     loaded: 'Valoración meteorolóxica cargada.',
     noPromotedRun: 'Non hai ningunha execución da predición dispoñible, polo que non se ofrecen xanelas candidatas.',
@@ -46,6 +50,10 @@ const locales = [
     catalogue: '/es/rutas/',
     title: 'Ruta de senderismo',
     reviewedName: 'Ruta original',
+    overLimitName: 'Travesía larga',
+    unsupportedDuration: 'La valoración solo cubre rutas de hasta 12 h redondeadas; esta ruta no se valora ni se sustituye por una ventana más corta.',
+    overLimitFacts: ['Duración prevista', '12 h 40 min', 'Distancia', '8,4 km', 'Desnivel positivo', '312 m', 'Última revisión del acceso', '5/9/2026', 'Autoría y fuente', 'Trazado de proba, CC BY 4.0'],
+    overLimitDurations: ['Duración prevista', '12 h 40 min', 'Duración valorada (redondeada a la hora superior)', '13 h'],
     loading: 'Consultando la valoración meteorológica.',
     loaded: 'Valoración meteorológica cargada.',
     noPromotedRun: 'No hay ninguna ejecución de la predicción disponible, por lo que no se ofrecen ventanas candidatas.',
@@ -113,6 +121,18 @@ for (const viewport of viewports) {
         detail.answerEvaluation(reviewedRoute.id, readyAnswer(reviewedRoute, stateEvaluations.insufficientHorizon))
         await open(page)
         await expectNoWindows(page, locale.insufficientHorizon)
+      })
+
+      test(`detail-ready: ${locale.catalogue} keeps the facts of a route above the evaluation limit without a shorter substitute`, ready, async ({ page, detail }, testInfo) => {
+        detail.answerEvaluation(overLimitRoute.id, readyAnswer(overLimitRoute, stateEvaluations.unsupportedDuration))
+        await page.goto(detailPath(locale.catalogue, overLimitRoute.id))
+        await expect(summaryStatus(page)).toHaveText(locale.unsupportedDuration)
+        await expect(page.locator('h1')).toHaveText(locale.overLimitName)
+        await expect(page.locator('article > dl > :is(dt, dd)')).toHaveText([...locale.overLimitFacts])
+        await expect(summary(page).locator('dl > :is(dt, dd)')).toHaveText([...locale.overLimitDurations])
+        await expect(summary(page).locator('ol, select, button')).toHaveCount(0)
+        expect(detail.evaluationRequests).toBe(1)
+        expect(await detail.blockingAxeViolations(testInfo)).toEqual([])
       })
 
       test(`detail-ready: ${locale.catalogue} recovers from a temporary evaluation failure by keyboard retry`, ready, async ({ page, detail }, testInfo) => {

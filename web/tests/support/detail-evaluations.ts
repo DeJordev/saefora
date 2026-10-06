@@ -4,11 +4,13 @@
  * of order, and the outcomes of the availability cases. Routes and tokens are
  * the generated release's, so an answer never announces a replacement.
  */
-import { evaluationAnswer, replacedRoute, staticRoute } from '../e2e/route-detail-evaluation-fixtures.mjs'
+import { evaluationAnswer, longRoute, replacedRoute, staticRoute } from '../e2e/route-detail-evaluation-fixtures.mjs'
 
 /** A route reviewed in Spanish, and one published only in Galician. */
 export const reviewedRoute = replacedRoute
 export const galicianOnlyRoute = staticRoute
+/** A generated route whose duration rounds above the 12-hour evaluation limit. */
+export const overLimitRoute = longRoute
 
 const points = [1, 2, 3].map((order) => ({
   order,
@@ -84,6 +86,7 @@ export const stateEvaluations = {
     status: 'insufficient_horizon', reason: 'horizon_shorter_than_duration', policyVersion, forecast, points, candidates: [],
   },
   temporaryFailure: { status: 'temporary_failure' },
+  unsupportedDuration: { status: 'unsupported_duration', maximumDurationHours: 12 },
   noFavourable: { ...interpretedEvaluation, candidates: [incomplete, unfavourable, mixed] },
   // An old run the server warned about, whose later window lacks a value.
   oldPartial: {
