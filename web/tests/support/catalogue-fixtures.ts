@@ -184,6 +184,7 @@ export class CatalogueFixture {
   readonly #handling: Promise<void>[] = []
   readonly #failedRequests = new Set<Request>()
   #answered = 0
+  #induced: InducedFailures = {}
 
   constructor(page: Page) {
     this.#page = page
@@ -266,6 +267,7 @@ export class CatalogueFixture {
    * occurred beyond the induced ones, which match by status and exact URL.
    */
   expectClean(induced: InducedFailures = {}): void {
+    this.#induced = induced
     const observation = this.#observation
     const responses = induced.responses ?? []
     const aborted = induced.abortedRequests ?? []
@@ -283,12 +285,14 @@ export class CatalogueFixture {
       .toEqual(aborted.map((url) => ({ url, errorText: 'net::ERR_ABORTED' })))
   }
 
-  /** Releases every hold and removes the list route. */
+  /** Releases holds, settles handlers and verifies observations through cleanup. */
   async dispose(): Promise<void> {
     for (const hold of this.#holds) {
       hold.release()
     }
-    await this.#page.unrouteAll({ behavior: 'ignoreErrors' })
+    await this.drain()
+    await this.#page.unrouteAll({ behavior: 'wait' })
+    this.expectClean(this.#induced)
   }
 }
 
@@ -300,12 +304,15 @@ function sameQuery(request: Request, expected: ListQuery): boolean {
 
 /** Playwright test with a per-test catalogue fixture installed before navigation. */
 export const test = base.extend<{ catalogue: CatalogueFixture }>({
-  catalogue: async ({ page }, use) => {
+  catalogue: [async ({ page }, use) => {
     const fixture = new CatalogueFixture(page)
     await fixture.install()
-    await use(fixture)
-    await fixture.dispose()
-  },
+    try {
+      await use(fixture)
+    } finally {
+      await fixture.dispose()
+    }
+  }, { timeout: 10_000 }],
 })
 
 export { expect }

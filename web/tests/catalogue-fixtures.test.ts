@@ -54,3 +54,42 @@ describe('catalogue console acceptance', () => {
     }
   })
 })
+
+describe('catalogue teardown acceptance', () => {
+  it('rejects errors emitted after the last explicit observation check', async () => {
+    const { events, page } = observedPage()
+    page.unrouteAll = async () => {}
+    const fixture = new CatalogueFixture(page)
+    fixture.expectClean()
+    events.emit('pageerror', new Error('Late application failure'))
+    await expect(fixture.dispose()).rejects.toThrow(/page errors/)
+  })
+
+  it('waits for a held handler and rejects its failure during cleanup', async () => {
+    const { page } = observedPage()
+    let answer!: (route: unknown) => Promise<void>
+    page.route = async (_url, handler) => { answer = handler as typeof answer }
+    page.unrouteAll = async () => {}
+    const fixture = new CatalogueFixture(page)
+    await fixture.install()
+    const hold = fixture.hold()
+    fixture.answerList({ query: { limit: '20' }, body: { items: [] }, hold })
+    const pending = answer({
+      request: () => ({ url: () => url }),
+      fulfill: async () => { throw new Error('Late handler failure') },
+    })
+    fixture.expectClean()
+    await expect(fixture.dispose()).rejects.toThrow(/list route handler errors/)
+    await pending
+  })
+
+  it('preserves the precise induced failure tolerance at cleanup', async () => {
+    const { events, page } = observedPage()
+    page.unrouteAll = async () => {}
+    const fixture = new CatalogueFixture(page)
+    failedResponse(events)
+    consoleError(events, resourceError)
+    fixture.expectClean(induced)
+    await expect(fixture.dispose()).resolves.toBeUndefined()
+  })
+})
