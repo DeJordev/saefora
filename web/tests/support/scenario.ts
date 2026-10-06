@@ -1,8 +1,10 @@
 /**
- * The API scenarios the E2E runner starts, in the order it asserts them.
- * `smoke` runs against routes a Go integration test published and owns.
+ * The API scenarios the E2E runners start, in the order they assert them.
+ * `smoke` and `detail-smoke` run against routes a Go integration test
+ * published and owns; `detail-ready` runs against a generated release served
+ * from deterministic fixtures.
  */
-export const scenarioNames = ['ready', 'unavailable', 'smoke'] as const
+export const scenarioNames = ['ready', 'unavailable', 'smoke', 'detail-ready', 'detail-smoke'] as const
 
 export type ScenarioName = (typeof scenarioNames)[number]
 
@@ -38,6 +40,7 @@ export function scenarioGrep(name: ScenarioName): RegExp {
 }
 
 const loopbackHosts = new Set(['127.0.0.1', '[::1]', 'localhost'])
+const madridDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' })
 
 /**
  * Resolves the owned smoke manifest path. Only the smoke scenario, against a
@@ -118,4 +121,176 @@ export function parseSmokeManifest(text: string): SmokeManifest {
     throw invalid('the routes must last 220 and 250 minutes')
   }
   return { area: value.area, routes: routes.toSorted((a, b) => (a.id < b.id ? -1 : 1)), short, long }
+}
+
+/** The facts the detail smoke expects of its owned published route. */
+export type DetailSmokeRoute = {
+  id: string
+  name: { gl: string; es?: string }
+  intendedDurationMinutes: number
+  distanceMeters: number
+  ascentMeters: number
+}
+
+/** A candidate window the real evaluation of the owned route returns. */
+export type DetailSmokeCandidate = { start: string; end: string; category: 'favorable' | 'mixed' | 'unfavorable' | 'incomplete' }
+
+/**
+ * The validated detail smoke manifest, version 1. The Go owner writes it from
+ * verified fixture expectations; it names the loopback origin it serves and
+ * nothing private such as signing keys or internal targets.
+ */
+export type DetailSmokeManifest = {
+  version: 1
+  origin: string
+  area: string
+  route: DetailSmokeRoute
+  evaluation: {
+    evaluationDurationHours: number
+    policyVersion: string
+    forecast: { model: string; referenceTime: string }
+    consultedAt: string
+    candidates: DetailSmokeCandidate[]
+  }
+}
+
+const categories = new Set(['favorable', 'mixed', 'unfavorable', 'incomplete'])
+const utcInstantPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/
+
+function invalidDetail(reason: string): Error {
+  return new Error(`Invalid detail smoke manifest: ${reason}.`)
+}
+
+// Rejects missing and unknown fields, so a private value cannot ride along.
+function fields(value: unknown, where: string, required: string[], optional: string[] = []): Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw invalidDetail(`${where} is not an object`)
+  }
+  const record = value as Record<string, unknown>
+  const unknown = Object.keys(record).filter((key) => !required.includes(key) && !optional.includes(key))
+  const missing = required.filter((key) => record[key] === undefined)
+  if (unknown.length > 0 || missing.length > 0) {
+    throw invalidDetail(`${where} has unknown [${unknown.join(', ')}] or missing [${missing.join(', ')}] fields`)
+  }
+  return record
+}
+
+function text(value: unknown, where: string): string {
+  if (typeof value !== 'string' || value === '') {
+    throw invalidDetail(`${where} is not a non-empty string`)
+  }
+  return value
+}
+
+function measure(value: unknown, where: string, { integer = false } = {}): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || (integer && (!Number.isInteger(value) || value < 1))) {
+    throw invalidDetail(`${where} is not a valid ${integer ? 'positive integer' : 'non-negative number'}`)
+  }
+  return value
+}
+
+function instant(value: unknown, where: string): number {
+  const parsed = typeof value === 'string' && utcInstantPattern.test(value) ? Date.parse(value) : Number.NaN
+  if (!Number.isFinite(parsed) || new Date(parsed).toISOString().slice(0, 19) !== (value as string).slice(0, 19)) {
+    throw invalidDetail(`${where} is not a UTC instant`)
+  }
+  return parsed
+}
+
+function loopbackOrigin(value: unknown): string {
+  let url: URL
+  try {
+    url = new URL(text(value, 'origin'))
+  } catch {
+    throw invalidDetail('origin is not a URL')
+  }
+  if (url.protocol !== 'http:' || !loopbackHosts.has(url.hostname) || url.origin !== value) {
+    throw invalidDetail('origin must be a plain http loopback origin')
+  }
+  return url.origin
+}
+
+function detailRoute(value: unknown): DetailSmokeRoute {
+  const route = fields(value, 'route', ['id', 'name', 'intendedDurationMinutes', 'distanceMeters', 'ascentMeters'])
+  if (typeof route.id !== 'string' || !uuidPattern.test(route.id)) {
+    throw invalidDetail('route id is not a UUID')
+  }
+  const name = fields(route.name, 'route name', ['gl'], ['es'])
+  return {
+    id: route.id,
+    name: { gl: text(name.gl, 'Galician name'), ...(name.es === undefined ? {} : { es: text(name.es, 'Spanish name') }) },
+    intendedDurationMinutes: measure(route.intendedDurationMinutes, 'intended duration', { integer: true }),
+    distanceMeters: measure(route.distanceMeters, 'distance'),
+    ascentMeters: measure(route.ascentMeters, 'ascent'),
+  }
+}
+
+// Candidates must be chronological and span two Europe/Madrid days, because
+// the smoke changes the selected day.
+function detailCandidates(value: unknown): DetailSmokeCandidate[] {
+  if (!Array.isArray(value) || value.length === 0) {
+    throw invalidDetail('evaluation has no candidates')
+  }
+  let previous = Number.NEGATIVE_INFINITY
+  const days = new Set<string>()
+  const candidates = value.map((item, index) => {
+    const candidate = fields(item, `candidate ${index}`, ['start', 'end', 'category'])
+    const start = instant(candidate.start, `candidate ${index} start`)
+    if (instant(candidate.end, `candidate ${index} end`) <= start || start <= previous) {
+      throw invalidDetail(`candidate ${index} is not a chronological window`)
+    }
+    if (typeof candidate.category !== 'string' || !categories.has(candidate.category)) {
+      throw invalidDetail(`candidate ${index} has an unknown category`)
+    }
+    previous = start
+    days.add(madridDay.format(start))
+    return { start: candidate.start, end: candidate.end, category: candidate.category } as DetailSmokeCandidate
+  })
+  if (days.size < 2) {
+    throw invalidDetail('candidates must span at least two local days')
+  }
+  return candidates
+}
+
+/**
+ * Parses and validates the detail smoke manifest the Go owner wrote. Every
+ * field is required unless named optional, unknown fields are rejected, and
+ * the rounded evaluation duration must agree with the route's facts.
+ */
+export function parseDetailSmokeManifest(source: string): DetailSmokeManifest {
+  let value: unknown
+  try {
+    value = JSON.parse(source)
+  } catch {
+    throw invalidDetail('it is not JSON')
+  }
+  const manifest = fields(value, 'manifest', ['version', 'origin', 'area', 'route', 'evaluation'])
+  if (manifest.version !== 1) {
+    throw invalidDetail('only version 1 is supported')
+  }
+  if (!validArea(manifest.area)) {
+    throw invalidDetail('the area is not west,south,east,north')
+  }
+  const route = detailRoute(manifest.route)
+  const evaluation = fields(manifest.evaluation, 'evaluation', ['evaluationDurationHours', 'policyVersion', 'forecast', 'consultedAt', 'candidates'])
+  if (evaluation.evaluationDurationHours !== Math.ceil(route.intendedDurationMinutes / 60)) {
+    throw invalidDetail('the evaluation duration is not the route duration rounded up to hours')
+  }
+  const forecast = fields(evaluation.forecast, 'forecast', ['model', 'referenceTime'])
+  if (instant(evaluation.consultedAt, 'consultation') < instant(forecast.referenceTime, 'run reference time')) {
+    throw invalidDetail('the consultation precedes the run')
+  }
+  return {
+    version: 1,
+    origin: loopbackOrigin(manifest.origin),
+    area: manifest.area,
+    route,
+    evaluation: {
+      evaluationDurationHours: evaluation.evaluationDurationHours,
+      policyVersion: text(evaluation.policyVersion, 'policy version'),
+      forecast: { model: text(forecast.model, 'model'), referenceTime: forecast.referenceTime as string },
+      consultedAt: evaluation.consultedAt as string,
+      candidates: detailCandidates(evaluation.candidates),
+    },
+  }
 }
