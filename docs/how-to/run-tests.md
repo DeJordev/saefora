@@ -214,8 +214,10 @@ HTTP non inducida explicitamente polo caso fai fallar a proba. Para un HTTP
 500 inducido só se tolera o diagnóstico de carga de Chromium co mesmo
 recurso e estado; outro erro de consola nesa URL tamén fai fallar a proba.
 A comprobación repítese tras liberar as respostas retidas e agardar polos
-handlers, tamén se falla unha aserción. O ciclo do fixture ten un límite de
-dez segundos; os erros tardíos tamén impiden a aceptación.
+handlers, tamén se falla unha aserción. Calquera petición de detalle ou
+valoración dunha ruta desde estes escenarios do catálogo fai fallar a
+proba, mesmo se responde 200: os marcadores só usan os resumos cargados.
+O ciclo do fixture ten un límite de dez segundos; os erros tardíos tamén impiden a aceptación.
 
 `route-catalogue-map.spec.ts` usa o MapLibre real coa mesma cartografía
 determinista das probas estáticas do mapa: estilo e teselas interceptados nos

@@ -93,3 +93,23 @@ describe('catalogue teardown acceptance', () => {
     await expect(fixture.dispose()).resolves.toBeUndefined()
   })
 })
+
+describe('catalogue per-route request boundary', () => {
+  it.each(['/api/v1/routes/owned-route', '/api/v1/routes/owned-route/evaluation'])('rejects a successful request to %s', (path) => {
+    const { events, page } = observedPage()
+    const fixture = new CatalogueFixture(page)
+    const target = new URL(path, url).toString()
+    events.emit('request', { url: () => target })
+    events.emit('response', { status: () => 200, url: () => target })
+    expect(() => fixture.expectClean()).toThrow(/per-route requests/)
+  })
+
+  it('allows the list and ordinary catalogue assets', () => {
+    const { events, page } = observedPage()
+    const fixture = new CatalogueFixture(page)
+    for (const path of ['/api/v1/routes?limit=20', '/rutas/', '/_nuxt/catalogue.js']) {
+      events.emit('request', { url: () => new URL(path, url).toString() })
+    }
+    expect(() => fixture.expectClean()).not.toThrow()
+  })
+})

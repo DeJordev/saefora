@@ -159,6 +159,7 @@ type Observation = {
   failedRequests: FailedRequest[]
   unsuccessfulResponses: BrowserHTTPResponse[]
   unmatchedListRequests: string[]
+  perRouteRequests: string[]
   handlerErrors: string[]
 }
 
@@ -177,6 +178,7 @@ export class CatalogueFixture {
     failedRequests: [],
     unsuccessfulResponses: [],
     unmatchedListRequests: [],
+    perRouteRequests: [],
     handlerErrors: [],
   }
 
@@ -191,6 +193,11 @@ export class CatalogueFixture {
     page.on('console', (message) => {
       if (message.type() === 'error') {
         this.#observation.consoleErrors.push({ text: message.text(), url: message.location().url })
+      }
+    })
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname.startsWith(`${listPath}/`)) {
+        this.#observation.perRouteRequests.push(request.url())
       }
     })
     page.on('pageerror', (error) => this.#observation.pageErrors.push(error.message))
@@ -271,6 +278,7 @@ export class CatalogueFixture {
     const observation = this.#observation
     const responses = induced.responses ?? []
     const aborted = induced.abortedRequests ?? []
+    expect(observation.perRouteRequests, 'per-route requests from the catalogue').toEqual([])
     expect(observation.unmatchedListRequests, 'list requests outside the script').toEqual([])
     expect(this.#answered, 'scripted list answers requested').toBe(this.#answers.length)
     expect(observation.handlerErrors, 'list route handler errors').toEqual([])
