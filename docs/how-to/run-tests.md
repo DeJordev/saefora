@@ -429,6 +429,14 @@ completa:
 npm --prefix web run test:detail-static
 ```
 
+O arnés `web/tests/support/detail-harness.mjs` crea para cada execución a súa
+propia API de proba, xeración e Caddy; importalo non arranca nada. Ao
+rematar, fallar, esgotar os 240 segundos ou recibir SIGINT ou SIGTERM, a
+proba pecha o navegador, a API e Caddy (con SIGKILL se Caddy non para en
+cinco segundos) e borra o directorio temporal antes de saír con erro. Un
+fallo de limpeza tamén fai fallar a execución. `npm --prefix web test`
+comproba ese ciclo de vida con procesos simulados.
+
 `SAEFORA_MAP_OFFICIAL_SMOKE=1` engade un escenario sen interceptar contra a
 cartografía oficial do IGN: estilo, teselas, iconas, tipos de letra e
 terreo reais, trazado enteiro e recoñecemento visible. Depende da rede e do

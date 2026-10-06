@@ -1,18 +1,13 @@
 // Bounded real-browser proof of generated route detail pages served by the
 // pinned Caddy with the route guard and error fragments. The script owns its
-// fixture API (which also answers the internal availability check), a real
-// route page generation, Caddy and Chromium, and stops them all at the end.
+// fixture API (which also answers the internal availability check) and
+// Chromium; the detail harness owns the generation and Caddy. Everything is
+// released at the end, including after a failure, timeout or interruption.
 // It is not the full browser acceptance suite and proves no deployment.
 import AxeBuilder from '@axe-core/playwright'
 import { chromium } from '@playwright/test'
-import { execFile, spawn } from 'node:child_process'
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { createServer } from 'node:http'
-import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { promisify } from 'node:util'
 
+import { runCleanups, startDetailHarness } from '../support/detail-harness.mjs'
 import {
   allRoutes, evaluationAnswer, FORECAST_SENTINELS, fixtureStates, noHorizonRoute, noRunRoute, recovering, refreshRoutes,
   replacedRoute, replacement, retryRoute, staticRoute, tokens, vanishing, withdrawn, withdrawnOnRefresh,
@@ -23,9 +18,9 @@ import { methodologyScenarios } from './route-detail-methodology-scenarios.mjs'
 import { navigationListing, navigationScenarios } from './route-navigation-scenarios.mjs'
 import { assertFocused, expectExact, expectText, focusByTab, forecastContext, summary, WAIT_MS } from './route-detail-page.mjs'
 
-const repository = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
-const run = promisify(execFile)
 const RUN_TIMEOUT_MS = 240_000
+// After an abort, cleanup gets this long before the process gives up on it.
+const CLEANUP_GRACE_MS = 30_000
 
 // The shared loading shell preloads its own payload at the placeholder path,
 // which the guard answers 404; it carries no route data.
@@ -34,86 +29,38 @@ const shellPayload = (prefix) => `404 ${prefix}/rutas/00000000-0000-0000-0000-00
 const officialSmoke = process.env.SAEFORA_MAP_OFFICIAL_SMOKE === '1'
 const EXPECTED_SCENARIOS = officialSmoke ? 39 : 38
 
-const states = fixtureStates()
-let state = states.generation
-
 function respond(response, status, body, headers = {}) {
   response.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers })
   response.end(body === undefined ? undefined : JSON.stringify(body))
 }
 
-function fixtureAPI(request, response) {
-  const url = new URL(request.url, 'http://127.0.0.1')
-  if (url.pathname === '/internal/route-availability') {
-    const listed = state.listed.find((item) => item.id === url.searchParams.get('route'))
-    return listed ? respond(response, 204, undefined, { 'x-saefora-publication-token': tokens[listed.id] }) : respond(response, 404, {})
+// Answers as the generation fixture until the release is generated, then as
+// the serving fixture. Each run owns its states and their answer queues.
+function fixtureAPI() {
+  const states = fixtureStates()
+  let state = states.generation
+  return {
+    serve: () => { state = states.serving },
+    handle(request, response) {
+      const url = new URL(request.url, 'http://127.0.0.1')
+      if (url.pathname === '/internal/route-availability') {
+        const listed = state.listed.find((item) => item.id === url.searchParams.get('route'))
+        return listed ? respond(response, 204, undefined, { 'x-saefora-publication-token': tokens[listed.id] }) : respond(response, 404, {})
+      }
+      const navigation = url.pathname === '/api/v1/routes' && navigationListing(url)
+      if (navigation) {
+        return respond(response, navigation.status, navigation.body)
+      }
+      if (url.pathname === '/api/v1/routes') {
+        return respond(response, 200, { items: state.listed.map((item) => ({ ...item, bbox: [-8.2, 42.6, -8.1, 42.7] })) })
+      }
+      const found = allRoutes.find((item) => url.pathname === `/api/v1/routes/${item.id}/evaluation`)
+      const answers = found && state.answers[found.id]
+      const answer = answers ? (answers.length > 1 ? answers.shift() : answers[0]) : { status: 404 }
+      const { status, body } = evaluationAnswer(found, answer)
+      respond(response, status, body)
+    },
   }
-  const navigation = url.pathname === '/api/v1/routes' && navigationListing(url)
-  if (navigation) {
-    return respond(response, navigation.status, navigation.body)
-  }
-  if (url.pathname === '/api/v1/routes') {
-    return respond(response, 200, { items: state.listed.map((item) => ({ ...item, bbox: [-8.2, 42.6, -8.1, 42.7] })) })
-  }
-  const found = allRoutes.find((item) => url.pathname === `/api/v1/routes/${item.id}/evaluation`)
-  const answers = found && state.answers[found.id]
-  const answer = answers ? (answers.length > 1 ? answers.shift() : answers[0]) : { status: 404 }
-  const { status, body } = evaluationAnswer(found, answer)
-  respond(response, status, body)
-}
-
-// Forecast data are live-only: no generated file may contain them.
-async function assertNoForecastData(directory) {
-  for (const entry of await readdir(directory, { recursive: true, withFileTypes: true })) {
-    if (!entry.isFile()) continue
-    const content = await readFile(join(entry.parentPath, entry.name), 'utf8')
-    const leaked = FORECAST_SENTINELS.find((sentinel) => content.includes(sentinel))
-    if (leaked) throw new Error(`generated ${entry.name} contains forecast data ${leaked}`)
-  }
-}
-
-async function listen(server) {
-  await new Promise((resolveListen, rejectListen) => {
-    server.once('error', rejectListen)
-    server.listen(0, '127.0.0.1', resolveListen)
-  })
-  return `127.0.0.1:${server.address().port}`
-}
-
-async function freeAddress() {
-  const server = createServer()
-  const address = await listen(server)
-  await new Promise((resolveClose) => server.close(resolveClose))
-  return address
-}
-
-async function startCaddy(work, apiAddress, release, cleanups) {
-  const { stdout } = await run('go', ['tool', '-modfile=tools/caddy/go.mod', '-n', 'caddy'], { cwd: repository })
-  const site = await freeAddress()
-  const fragment = (name) => join(repository, 'deploy/caddy', name)
-  const config = `{\n\tadmin off\n\tauto_https off\n\tpersist_config off\n}\nimport ${fragment('route-guard.caddy')}\nimport ${fragment('route-errors.caddy')}\n
-http://${site} {
-	root * ${release}/public
-	import saefora_route_guard ${apiAddress} ${release}/artifacts
-	handle /api/* {
-		reverse_proxy ${apiAddress}
-	}
-	handle {
-		file_server
-	}
-	import saefora_route_errors ${release}/errors ${release}/public
-}\n`
-  await writeFile(join(work, 'Caddyfile'), config)
-  const caddy = spawn(stdout.trim(), ['run', '--config', join(work, 'Caddyfile'), '--adapter', 'caddyfile'],
-    { env: { HOME: work, XDG_CONFIG_HOME: work, XDG_DATA_HOME: work }, stdio: 'ignore' })
-  cleanups.push(() => caddy.kill('SIGTERM'))
-  for (let attempt = 0; attempt < 100; attempt += 1) {
-    if (await fetch(`http://${site}/`).then((answer) => answer.ok, () => false)) {
-      return `http://${site}`
-    }
-    await new Promise((resolveWait) => setTimeout(resolveWait, 100))
-  }
-  throw new Error('caddy did not serve')
 }
 
 // Opens a page that records console errors and unsuccessful responses, then
@@ -395,38 +342,60 @@ function scenarios(base) {
   ]
 }
 
-async function main() {
-  const cleanups = []
-  const work = await mkdtemp(join(tmpdir(), 'saefora-detail-static-'))
-  const timer = setTimeout(() => {
-    console.error('route detail static proof timed out')
-    process.exit(1)
-  }, RUN_TIMEOUT_MS)
+async function prove(signal) {
+  const fixture = fixtureAPI()
+  const harness = await startDetailHarness({
+    handleAPI: fixture.handle, onGenerated: fixture.serve, forecastSentinels: FORECAST_SENTINELS, signal,
+  })
+  let browser
+  let failure
   try {
-    const api = createServer(fixtureAPI)
-    const apiAddress = await listen(api)
-    cleanups.push(() => api.close())
-    await run(process.execPath, [join(repository, 'web/scripts/build-routes.mjs'), '--api-base', `http://${apiAddress}`, '--output', join(work, 'pages')], { cwd: repository, maxBuffer: 64 * 1024 * 1024 })
-    await assertNoForecastData(join(work, 'pages'))
-    state = states.serving
-    const base = await startCaddy(work, apiAddress, join(work, 'pages/current'), cleanups)
-    const browser = await chromium.launch()
-    cleanups.push(() => browser.close())
-    const planned = scenarios(base)
+    // The run, not Playwright, owns interruption so cleanup completes first.
+    browser = await chromium.launch({ handleSIGINT: false, handleSIGTERM: false })
+    // Closing the browser ends any scenario still in flight.
+    signal.addEventListener('abort', () => browser.close().catch(() => {}), { once: true })
+    const planned = scenarios(harness.origin)
     const executed = []
     for (const [name, expected, body] of planned) {
-      await scenario(browser, base, name, expected, body, executed)
+      signal.throwIfAborted()
+      await scenario(browser, harness.origin, name, expected, body, executed)
     }
     if (planned.length !== EXPECTED_SCENARIOS || executed.length !== planned.length) {
       throw new Error(`executed ${executed.length} of ${planned.length} scenarios; expected ${EXPECTED_SCENARIOS}`)
     }
     console.log(JSON.stringify({ executed }, null, 2))
+  } catch (error) {
+    failure = signal.aborted ? signal.reason : error
+  }
+  try {
+    await runCleanups([() => browser?.close(), () => harness.stop()])
+  } catch (cleanupFailure) {
+    failure = failure ? new AggregateError([failure, cleanupFailure], `${failure.message}; cleanup failed: ${cleanupFailure.message}`) : cleanupFailure
+  }
+  if (failure) throw failure
+}
+
+// A timeout, SIGINT or SIGTERM aborts the run; owned resources are still
+// released before the process exits, within CLEANUP_GRACE_MS.
+async function main() {
+  const controller = new AbortController()
+  const abort = (reason) => {
+    controller.abort(new Error(`route detail static proof ${reason}`))
+    setTimeout(() => {
+      console.error('route detail static proof cleanup did not finish')
+      process.exit(1)
+    }, CLEANUP_GRACE_MS).unref()
+  }
+  const timer = setTimeout(() => abort('timed out'), RUN_TIMEOUT_MS)
+  const interrupt = (name) => abort(`interrupted by ${name}`)
+  process.once('SIGINT', interrupt)
+  process.once('SIGTERM', interrupt)
+  try {
+    await prove(controller.signal)
   } finally {
     clearTimeout(timer)
-    for (const cleanup of cleanups.reverse()) {
-      await cleanup()
-    }
-    await rm(work, { recursive: true, force: true })
+    process.off('SIGINT', interrupt)
+    process.off('SIGTERM', interrupt)
   }
 }
 
