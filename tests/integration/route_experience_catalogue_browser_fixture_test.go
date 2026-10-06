@@ -198,8 +198,10 @@ func runCatalogueBrowserSmoke(t *testing.T, manifestPath string) {
 	cmd.WaitDelay = catalogueSmokeStopDelay
 	output, err := cmd.CombinedOutput()
 	t.Logf("browser smoke output:\n%s", output)
+	// Killed after the delay, rather than exiting through its own cleanup.
+	forced := errors.Is(err, exec.ErrWaitDelay) || (ctx.Err() != nil && cmd.ProcessState != nil && !cmd.ProcessState.Exited())
 	switch {
-	case errors.Is(err, exec.ErrWaitDelay) || (ctx.Err() != nil && cmd.ProcessState != nil && !cmd.ProcessState.Exited()):
+	case forced:
 		t.Fatalf("browser smoke exceeded %s and was killed; cleanup of its API, proxy and browser processes is unconfirmed", catalogueSmokeTimeout)
 	case ctx.Err() != nil:
 		t.Fatalf("browser smoke exceeded %s and was interrupted: %v", catalogueSmokeTimeout, err)

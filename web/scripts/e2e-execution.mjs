@@ -94,7 +94,7 @@ export async function readExecutionReport({ scenario, path }) {
 }
 
 function collectTests(suite, titles, tests) {
-  const path = suite.title === suite.file && titles.length === 0 ? [suite.file] : [...titles, suite.title]
+  const path = [...titles, suite.title]
   for (const spec of suite.specs ?? []) {
     for (const entry of spec.tests ?? []) {
       tests.push({ identity: [entry.projectName, ...path, spec.title].join(separator), entry })
@@ -119,9 +119,15 @@ function problems(tests, required, mode) {
   const identities = tests.map((test) => test.identity)
   const allowed = new Set(required)
   const seen = new Set()
-  const duplicate = identities.filter((identity) => seen.size === seen.add(identity).size)
+  const duplicate = new Set()
+  for (const identity of identities) {
+    if (seen.has(identity)) {
+      duplicate.add(identity)
+    }
+    seen.add(identity)
+  }
   return {
-    'duplicate identities': [...new Set(duplicate)],
+    'duplicate identities': [...duplicate],
     'unexpected identities': identities.filter((identity) => !allowed.has(identity)),
     'missing identities': mode === 'full' ? required.filter((identity) => !seen.has(identity)) : [],
     'tests that did not pass exactly once': tests.filter((test) => !passedOnce(test.entry)).map((test) => test.identity),

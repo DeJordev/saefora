@@ -151,7 +151,7 @@ export type Hold = { readonly settled: Promise<void>; release(): void }
 export type ListAnswer = { query: ListQuery; status?: number; body: unknown; hold?: Hold }
 
 /** A request the browser reported as failed, such as one the page aborted. */
-export type FailedRequest = { url: string; errorText: string }
+type FailedRequest = { url: string; errorText: string }
 
 type Observation = {
   consoleErrors: BrowserConsoleError[]

@@ -11,6 +11,7 @@ import { parseSmokeManifest, scenarioTag, type SmokeRoute } from '../support/sce
 // request is intercepted and the map is never activated.
 
 const listPath = '/api/v1/routes'
+const durationFacts = { 220: '3 h 40 min', 250: '4 h 10 min' }
 
 const locales = [
   {
@@ -20,7 +21,6 @@ const locales = [
     durationKey: 'a',
     loaded: 'Rutas cargadas.',
     areaDurationEmpty: 'Non hai rutas na zona indicada que se axusten á duración máxima escollida.',
-    facts: { 220: '3 h 40 min', 250: '4 h 10 min' },
   },
   {
     catalogue: '/es/rutas/',
@@ -29,7 +29,6 @@ const locales = [
     durationKey: 'h',
     loaded: 'Rutas cargadas.',
     areaDurationEmpty: 'No hay rutas en la zona indicada que se ajusten a la duración máxima elegida.',
-    facts: { 220: '3 h 40 min', 250: '4 h 10 min' },
   },
 ]
 
@@ -85,7 +84,7 @@ for (const locale of locales) {
     await expect(links).toHaveText(manifest.routes.map(shownName))
     for (const [index, route] of manifest.routes.entries()) {
       await expect(links.nth(index)).toHaveAttribute('href', `${locale.catalogue}${route.id}/`)
-      await expect(items.nth(index).locator('dd').first()).toHaveText(locale.facts[route.intendedDurationMinutes as 220 | 250])
+      await expect(items.nth(index).locator('dd').first()).toHaveText(durationFacts[route.intendedDurationMinutes as 220 | 250])
       // A name without a reviewed translation keeps its Galician language.
       if (route.name[locale.language] === undefined) {
         await expect(links.nth(index)).toHaveAttribute('lang', 'gl')

@@ -22,7 +22,7 @@ import {
 import { type CatalogueLocale, expect, listPath, type ListQuery, test as catalogueTest } from './catalogue-fixtures'
 
 /** Localized catalogue map text, mirroring the reviewed locale resources. */
-export const catalogueMapText = {
+const catalogueMapText = {
   gl: {
     title: 'Mapa das rutas',
     notice: 'O catálogo funciona igual sen o mapa.',
