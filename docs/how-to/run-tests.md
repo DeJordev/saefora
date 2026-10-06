@@ -189,6 +189,23 @@ ningunha proba en total. Unha execución focalizada non lanza a proba `smoke`. R
 que non é a aceptación completa. Non pases `--reporter`: o runner precisa o
 seu informe JSON e falla se non o atopa.
 
+A ficha de ruta terá o seu propio runner, `web/scripts/run-detail-e2e.mjs`,
+con dous escenarios. `detail-ready` usa o arnés da ficha: unha API de proba
+que só responde á xeración e á comprobación de dispoñibilidade da garda,
+unha xeración real e Caddy. Unha vez xeradas as páxinas, as probas de
+navegador responden elas mesmas á API pública, e calquera outra petición que
+chegue á API de proba fai fallar a execución. `detail-smoke` só se executa
+mediante `--smoke-manifest <ruta absoluta>`, o camiño interno do seu
+propietario en Go. Valida antes de abrir o navegador a versión 1 do
+manifesto, que non leve campos descoñecidos, a orixe http de loopback que
+serve a publicación, os feitos da ruta, a duración arredondada, a execución,
+a consulta e as xanelas cronolóxicas en dous días de Europe/Madrid. Non
+acepta argumentos de Playwright nin arrinca outra API, arnés ou proba de Go.
+Os dous escenarios comparan o seu informe co inventario de
+`web/scripts/e2e-execution.mjs`. Mentres ese inventario non rexistre probas
+da ficha, o runner falla antes de arrincar nada en vez de declarar unha
+aceptación sen probas, e `test:e2e` aínda non o executa.
+
 No escenario dispoñible, `route-catalogue.spec.ts` responde as páxinas da
 lista desde `web/tests/support/catalogue-fixtures.ts`, polo que non precisa
 rutas sementadas. Cada proba recibe o seu propio fixture, instalado antes de
