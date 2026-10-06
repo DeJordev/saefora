@@ -298,8 +298,11 @@ export class CatalogueFixture {
     for (const hold of this.#holds) {
       hold.release()
     }
-    await this.drain()
-    await this.#page.unrouteAll({ behavior: 'wait' })
+    try {
+      await this.drain()
+    } finally {
+      await this.#page.unrouteAll({ behavior: 'wait' })
+    }
     this.expectClean(this.#induced)
   }
 }

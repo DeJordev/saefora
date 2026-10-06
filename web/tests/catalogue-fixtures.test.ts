@@ -83,6 +83,23 @@ describe('catalogue teardown acceptance', () => {
     await pending
   })
 
+  it('removes routes even when a pending handler rejects', async () => {
+    const { page } = observedPage()
+    let answer!: (route: unknown) => Promise<void>
+    let removed = false
+    page.route = async (_url, handler) => { answer = handler as typeof answer }
+    page.unrouteAll = async () => { removed = true }
+    const fixture = new CatalogueFixture(page)
+    await fixture.install()
+    const pending = answer({
+      request: () => ({ url: () => url }),
+      abort: async () => { throw new Error('Route abort failed') },
+    })
+    void pending.catch(() => {}) // dispose owns and reports this rejection.
+    await expect(fixture.dispose()).rejects.toThrow('Route abort failed')
+    expect(removed, 'routes removed after failed handler').toBe(true)
+  })
+
   it('preserves the precise induced failure tolerance at cleanup', async () => {
     const { events, page } = observedPage()
     page.unrouteAll = async () => {}
