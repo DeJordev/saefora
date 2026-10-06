@@ -2,9 +2,8 @@ import type { Page } from '@playwright/test'
 
 import { FORECAST_SENTINELS } from './route-detail-evaluation-fixtures.mjs'
 import { tabTo } from '../support/catalogue-map-fixtures'
-import {
-  candidates, disclosures, expect, galicianOnlyRoute, readyAnswer, reviewedRoute, summary, test,
-} from '../support/detail-fixtures'
+import { catalogueSummary, galicianOnlyRoute, readyAnswer, reviewedRoute } from '../support/detail-evaluations'
+import { candidates, disclosures, expect, summary, test } from '../support/detail-fixtures'
 import { scenarioTag } from '../support/scenario'
 
 const ready = { tag: scenarioTag('detail-ready') }
@@ -96,11 +95,6 @@ const openStates = (page: Page) => disclosures(page).evaluateAll((items) => item
 async function expectNoHorizontalOverflow(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   expect(overflow, 'horizontal page overflow').toBeLessThanOrEqual(0)
-}
-
-function catalogueSummary(route: typeof reviewedRoute) {
-  const { id, name, shortDescription, distanceMeters, ascentMeters, intendedDurationMinutes } = route
-  return { id, name, shortDescription, distanceMeters, ascentMeters, intendedDurationMinutes, bbox: [-8.2, 42.6, -8.1, 42.7] }
 }
 
 for (const viewport of viewports) {
