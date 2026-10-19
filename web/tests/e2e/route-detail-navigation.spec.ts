@@ -28,11 +28,9 @@ const filler = (index: number) => ({
   bbox: [-8.2, 42.6, -8.1, 42.7],
 })
 const listing = Array.from({ length: 45 }, (_, index) => (index === 25 ? catalogueSummary(reviewedRoute) : filler(index)))
-const pages = [
-  { query: { limit: '20', ...filters }, body: { items: listing.slice(0, 20), nextCursor: 'nav-2' } },
-  { query: { limit: '20', ...filters, cursor: 'nav-2' }, body: { items: listing.slice(20, 40), nextCursor: 'nav-3' } },
-  { query: { limit: '20', ...filters, cursor: 'nav-3' }, body: { items: listing.slice(40) } },
-]
+const firstPage = { query: { limit: '20', ...filters }, body: { items: listing.slice(0, 20), nextCursor: 'nav-2' } }
+const secondPage = { query: { limit: '20', ...filters, cursor: 'nav-2' }, body: { items: listing.slice(20, 40), nextCursor: 'nav-3' } }
+const lastPage = { query: { limit: '20', ...filters, cursor: 'nav-3' }, body: { items: listing.slice(40) } }
 
 // Reviewed locale text and the Europe/Madrid labels of the fixtures.
 const locales = [
@@ -97,8 +95,8 @@ const searchDate = (page: Page) => new URL(page.url()).searchParams.get('date')
 // Opens the filtered catalogue, appends its second page by keyboard and
 // follows the reviewed route by keyboard; returns the scroll offset left.
 async function exploreAndOpen(page: Page, detail: DetailFixture, locale: Locale): Promise<number> {
-  detail.answerList(pages[0]!.query, pages[0]!.body)
-  detail.answerList(pages[1]!.query, pages[1]!.body)
+  detail.answerList(firstPage.query, firstPage.body)
+  detail.answerList(secondPage.query, secondPage.body)
   detail.answerEvaluation(reviewedRoute.id, readyAnswer(reviewedRoute))
 
   await page.goto(filteredPath(locale))
@@ -127,7 +125,7 @@ async function expectRestored(page: Page, detail: DetailFixture, locale: Locale,
   await expect(page.getByLabel('Duración máxima')).toHaveValue(DURATION)
 
   // Only the third page is scripted next, so any request on return fails.
-  detail.answerList(pages[2]!.query, pages[2]!.body)
+  detail.answerList(lastPage.query, lastPage.body)
   await tabTo(page, page.getByRole('button', { name: locale.loadMore }))
   await page.keyboard.press('Enter')
   await expect(cards(page)).toHaveCount(45)
@@ -219,8 +217,8 @@ for (const viewport of viewports) {
       })
 
       test(`detail-ready: ${locale.catalogue} shared and reloaded filtered links load only the first page`, ready, async ({ page, detail }) => {
-        detail.answerList(pages[0]!.query, pages[0]!.body)
-        detail.answerList(pages[0]!.query, pages[0]!.body)
+        detail.answerList(firstPage.query, firstPage.body)
+        detail.answerList(firstPage.query, firstPage.body)
         await page.goto(filteredPath(locale))
         await expect(cards(page)).toHaveCount(20)
         await page.reload()

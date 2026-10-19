@@ -79,13 +79,15 @@ export class DetailFixture {
 
   #next(request: Request): { status: number; body: unknown; hold?: Hold } | undefined {
     const url = new URL(request.url())
+    if (request.method() !== 'GET') return undefined
+
     const list = this.#lists[this.#listsAnswered]
-    if (request.method() === 'GET' && url.pathname === listPath && list && sameQuery(url, list.query)) {
+    if (url.pathname === listPath && list && sameQuery(url, list.query)) {
       this.#listsAnswered++
       return { status: 200, body: list.body }
     }
     const evaluation = this.#evaluations[this.#evaluationsAnswered]
-    if (request.method() === 'GET' && evaluation && evaluationPattern.exec(url.pathname)?.[1] === evaluation.routeId && url.search === '') {
+    if (evaluation && evaluationPattern.exec(url.pathname)?.[1] === evaluation.routeId && url.search === '') {
       this.#evaluationsAnswered++
       return evaluation
     }

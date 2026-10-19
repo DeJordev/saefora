@@ -23,15 +23,17 @@ const points = [1, 2, 3].map((order) => ({
 
 const observation = (indicator: string, category: string, pointOrder: number, instant: string, extra: object) =>
   ({ indicator, category, pointOrder, instant, ...extra })
-const known = (indicator: string, category: string, worstObservation: object, absences: object[] = []) =>
-  ({ indicator, category, worstKnown: category, worstObservation, absences })
-const daylight = known('daylight', 'favorable', observation('daylight', 'favorable', 1, '2026-10-05T12:00:00Z', {
+const known = (worstObservation: { indicator: string; category: string }, absences: object[] = []) => {
+  const { indicator, category } = worstObservation
+  return { indicator, category, worstKnown: category, worstObservation, absences }
+}
+const daylight = known(observation('daylight', 'favorable', 1, '2026-10-05T12:00:00Z', {
   sunrise: '2026-10-05T06:15:00Z', sunset: '2026-10-05T17:45:00Z',
 }))
 const calm = [
-  known('precipitation', 'favorable', observation('precipitation', 'favorable', 1, '2026-10-05T09:00:00Z', { value: 0 })),
-  known('wind', 'favorable', observation('wind', 'favorable', 2, '2026-10-05T11:00:00Z', { value: 12, windDirectionDegrees: 225 })),
-  known('temperature', 'favorable', observation('temperature', 'favorable', 1, '2026-10-05T08:00:00Z', { value: 14.5 })),
+  known(observation('precipitation', 'favorable', 1, '2026-10-05T09:00:00Z', { value: 0 })),
+  known(observation('wind', 'favorable', 2, '2026-10-05T11:00:00Z', { value: 12, windDirectionDegrees: 225 })),
+  known(observation('temperature', 'favorable', 1, '2026-10-05T08:00:00Z', { value: 14.5 })),
   daylight,
 ]
 const windLimit = observation('wind', 'mixed', 1, '2026-10-05T12:00:00Z', { value: 38 })
@@ -45,17 +47,17 @@ const favourable = window('2026-10-05T08:00:00Z', '2026-10-05T12:00:00Z', 'favor
 })
 const mixed = window('2026-10-05T09:00:00Z', '2026-10-05T13:00:00Z', 'mixed', {
   limitingCondition: windLimit,
-  indicators: [calm[0], known('wind', 'mixed', windLimit), calm[2], calm[3]],
+  indicators: [calm[0], known(windLimit), calm[2], calm[3]],
 })
 const unfavourable = window('2026-10-05T10:00:00Z', '2026-10-05T14:00:00Z', 'unfavorable', {
   limitingCondition: rainLimit,
-  indicators: [known('precipitation', 'unfavorable', rainLimit), calm[1], calm[2], calm[3]],
+  indicators: [known(rainLimit), calm[1], calm[2], calm[3]],
 })
 // One precipitation value is missing, so the window has no category or limit.
 const incomplete = window('2026-10-05T11:00:00Z', '2026-10-05T15:00:00Z', 'incomplete', {
   indicators: [
     {
-      ...known('precipitation', 'favorable', observation('precipitation', 'favorable', 1, '2026-10-05T11:00:00Z', { value: 0.2 }), [
+      ...known(observation('precipitation', 'favorable', 1, '2026-10-05T11:00:00Z', { value: 0.2 }), [
         { indicator: 'precipitation', pointOrder: 2, instant: '2026-10-05T12:00:00Z', cause: 'source_absent' },
       ]),
       category: 'incomplete',
@@ -137,7 +139,7 @@ const night = (start: string, end: string) => {
   const limit = observation('daylight', 'mixed', 1, start, { sunrise: '2026-10-24T06:30:00Z', sunset: '2026-10-24T17:20:00Z' })
   return window(start, end, 'mixed', {
     limitingCondition: limit,
-    indicators: [calm[0], calm[1], calm[2], known('daylight', 'mixed', limit)],
+    indicators: [calm[0], calm[1], calm[2], known(limit)],
   })
 }
 
