@@ -2,7 +2,8 @@ import type { Page } from '@playwright/test'
 
 import { tabTo } from '../support/catalogue-map-fixtures'
 import {
-  catalogueSummary, errorAnswer, readyAnswer, refreshConsultedAt, refreshedEvaluation, reviewedRoute, revisedPublication,
+  catalogueSummary, errorAnswer, interpretedEvaluation, readyAnswer, refreshConsultedAt, refreshedEvaluation, reviewedRoute,
+  revisedPublication,
 } from '../support/detail-evaluations'
 import { candidates, disclosures, expect, summary, test } from '../support/detail-fixtures'
 import { scenarioTag } from '../support/scenario'
@@ -13,8 +14,8 @@ const viewports = [
   { name: '320 px', size: { width: 320, height: 800 } },
 ]
 
-const OPENING_RUN = '2026-10-05T00:00:00Z'
-const REFRESHED_RUN = '2026-10-05T06:00:00Z'
+const OPENING_RUN = interpretedEvaluation.forecast.referenceTime
+const REFRESHED_RUN = refreshedEvaluation.forecast.referenceTime
 
 // Reviewed locale text for refresh, replacement, withdrawal and methodology.
 const locales = [
@@ -87,19 +88,17 @@ const routeStatus = (page: Page) => page.locator('article > p[role="status"]')
 const routeFacts = (page: Page) => page.locator('article > dl')
 const context = (page: Page) => page.locator('section[aria-labelledby="route-forecast-context-title"]')
 const contextStatus = (page: Page) => context(page).getByRole('status')
+const control = (page: Page) => context(page).getByRole('button')
 const contextValue = (page: Page, label: string) =>
   context(page).locator('dt', { hasText: label }).locator('xpath=following-sibling::dd[1]')
 const methodology = (page: Page) => page.locator('article > details')
-const explainedRun = (page: Page) => methodology(page).locator('time').getAttribute('datetime')
-const isOpen = (details: ReturnType<typeof methodology>) => details.evaluate((element) => (element as HTMLDetailsElement).open)
+const explainedRun = (page: Page) => methodology(page).locator('time')
 
 for (const viewport of viewports) {
   test.describe(viewport.name, () => {
     test.use({ viewport: viewport.size })
 
     for (const locale of locales) {
-      const control = (page: Page) => context(page).getByRole('button')
-
       async function openLoaded(page: Page) {
         await page.goto(`${locale.catalogue}${reviewedRoute.id}/`)
         await expect(routeStatus(page)).toHaveText(locale.loaded)
@@ -129,7 +128,7 @@ for (const viewport of viewports) {
         await expect(control(page)).toBeFocused()
         await expect(contextValue(page, locale.consultedLabel)).toHaveText(locale.opening)
         await expect(candidates(page)).toHaveCount(4)
-        expect(await isOpen(disclosures(page).first())).toBe(true)
+        await expect(disclosures(page).first()).toHaveJSProperty('open', true)
         expect(detail.evaluationRequests).toBe(2)
 
         hold.release()
@@ -139,7 +138,7 @@ for (const viewport of viewports) {
         await expect(contextValue(page, locale.consultedLabel)).toHaveText(locale.refreshed)
         await expect(contextValue(page, locale.runAgeLabel)).toHaveText(locale.refreshedAge)
         await expect(candidates(page)).toHaveCount(2)
-        expect(await isOpen(disclosures(page).first())).toBe(false)
+        await expect(disclosures(page).first()).toHaveJSProperty('open', false)
         await expect(routeStatus(page)).toHaveText(locale.loaded)
         expect(await detail.blockingAxeViolations(testInfo)).toEqual([])
 
@@ -168,9 +167,9 @@ for (const viewport of viewports) {
         await expect(control(page)).toBeFocused()
         await expect(contextValue(page, locale.consultedLabel)).toHaveText(locale.opening)
         await expect(day).toHaveValue('2026-10-06')
-        expect(await isOpen(disclosures(page).first())).toBe(true)
-        expect(await isOpen(methodology(page))).toBe(true)
-        expect(await explainedRun(page)).toBe(OPENING_RUN)
+        await expect(disclosures(page).first()).toHaveJSProperty('open', true)
+        await expect(methodology(page)).toHaveJSProperty('open', true)
+        await expect(explainedRun(page)).toHaveAttribute('datetime', OPENING_RUN)
         expect(await detail.blockingAxeViolations(testInfo)).toEqual([])
 
         await page.keyboard.press('Enter')
@@ -179,9 +178,9 @@ for (const viewport of viewports) {
         await expect(control(page)).toBeFocused()
         await expect(contextValue(page, locale.consultedLabel)).toHaveText(locale.refreshed)
         await expect(day).toHaveValue('2026-10-06')
-        expect(await isOpen(disclosures(page).first())).toBe(false)
-        expect(await isOpen(methodology(page))).toBe(false)
-        expect(await explainedRun(page)).toBe(REFRESHED_RUN)
+        await expect(disclosures(page).first()).toHaveJSProperty('open', false)
+        await expect(methodology(page)).toHaveJSProperty('open', false)
+        await expect(explainedRun(page)).toHaveAttribute('datetime', REFRESHED_RUN)
         expect(detail.evaluationRequests).toBe(3)
         detail.expectClean({ responses: [{ status: 503, url: evaluationURL(page) }] })
       })
@@ -251,7 +250,7 @@ for (const viewport of viewports) {
         detail.answerEvaluation(reviewedRoute.id, readyAnswer(reviewedRoute))
         await openLoaded(page)
         const toggle = methodology(page).locator(':scope > summary')
-        expect(await isOpen(methodology(page))).toBe(false)
+        await expect(methodology(page)).toHaveJSProperty('open', false)
 
         await tabTo(page, toggle)
         expect(await toggle.evaluate((element) => getComputedStyle(element).outlineStyle)).not.toBe('none')
@@ -262,7 +261,7 @@ for (const viewport of viewports) {
         expect(await rows.evaluateAll((items) => items.map((row) => (row as HTMLElement).innerText.replace(/\s+/g, ' ').trim())))
           .toEqual([...locale.limits])
         await expect(methodology(page).locator('dd').first()).toHaveText('MeteoGalicia (MeteoSIX)')
-        expect(await explainedRun(page)).toBe(OPENING_RUN)
+        await expect(explainedRun(page)).toHaveAttribute('datetime', OPENING_RUN)
         await expect(methodology(page)).toContainText(locale.allPoints)
         await expect(methodology(page)).toContainText(locale.uncertainty)
         await expect(methodology(page)).toContainText(locale.access)
@@ -273,9 +272,9 @@ for (const viewport of viewports) {
         expect(await detail.blockingAxeViolations(testInfo)).toEqual([])
 
         await page.keyboard.press('Space')
-        expect(await isOpen(methodology(page))).toBe(false)
+        await expect(methodology(page)).toHaveJSProperty('open', false)
         await page.keyboard.press('Space')
-        expect(await isOpen(methodology(page))).toBe(true)
+        await expect(methodology(page)).toHaveJSProperty('open', true)
         expect(detail.evaluationRequests).toBe(1)
       })
 
