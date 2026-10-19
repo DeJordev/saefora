@@ -19,7 +19,7 @@ export default defineConfig({
   // discovery; each new browser spec is added here deliberately.
   testMatch: ['**/foundation.spec.ts', '**/route-catalogue.spec.ts', '**/route-catalogue-map.spec.ts', '**/route-catalogue-smoke.spec.ts',
     '**/route-detail.spec.ts', '**/route-detail-states.spec.ts',
-    '**/route-detail-navigation.spec.ts'],
+    '**/route-detail-navigation.spec.ts', '**/route-detail-refresh.spec.ts'],
   grep: scenarioGrep(scenario),
   use: {
     baseURL,

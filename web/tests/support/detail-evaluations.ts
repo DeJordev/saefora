@@ -101,9 +101,34 @@ export function errorAnswer(route: { id: string }, status: number) {
   return evaluationAnswer(route, { status })
 }
 
-/** The current publication of a generated route with the given evaluation. */
-export function readyAnswer(route: { id: string }, evaluation: object = interpretedEvaluation, overrides: { consultedAt?: string } = {}) {
+/** Overrides of the publication and consultation an answer reports. */
+type AnswerOverrides = { consultedAt?: string; publicationToken?: string; route?: object }
+
+/** A publication of a generated route with the given evaluation, by default its current one. */
+export function readyAnswer(route: { id: string }, evaluation: object = interpretedEvaluation, overrides: AnswerOverrides = {}) {
   return evaluationAnswer(route, { status: 200, evaluation, ...overrides })
+}
+
+/** The consultation instant of a manual refresh, after the default opening. */
+export const refreshConsultedAt = '2026-10-05T08:30:00Z'
+
+/** A later run that keeps both days but only the first two windows of the first. */
+export const refreshedEvaluation = {
+  ...interpretedEvaluation,
+  forecast: { ...forecast, referenceTime: '2026-10-05T06:00:00Z', runAgeSeconds: 9_000 },
+  candidates: [nextDay, mixed, favourable],
+}
+
+/** A later revision of reviewedRoute with other facts, under another token. */
+export const revisedPublication = {
+  route: {
+    ...reviewedRoute,
+    name: { gl: 'Ruta revisada', es: 'Ruta revisada' },
+    shortDescription: { gl: 'Segunda revisión.', es: 'Segunda revisión.' },
+    distanceMeters: 9100,
+    ascentMeters: 405,
+  },
+  publicationToken: 'Q'.repeat(43),
 }
 
 // Night windows around the autumn change in Europe/Madrid (25 October 2026,
