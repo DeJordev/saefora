@@ -156,8 +156,9 @@ metadatos, carcasa sen JavaScript e API non dispoñible) e
 `web/tests/e2e/route-catalogue-smoke.spec.ts` (a proba real do catálogo),
 `web/tests/e2e/route-detail.spec.ts` (a ficha de ruta),
 `web/tests/e2e/route-detail-states.spec.ts` (os estados da ficha),
-`web/tests/e2e/route-detail-navigation.spec.ts` (datas e navegación) e
-`web/tests/e2e/route-detail-refresh.spec.ts` (actualización e metodoloxía). Os demais módulos dese
+`web/tests/e2e/route-detail-navigation.spec.ts` (datas e navegación),
+`web/tests/e2e/route-detail-refresh.spec.ts` (actualización e metodoloxía) e
+`web/tests/e2e/route-detail-map.spec.ts` (o mapa da ficha). Os demais módulos dese
 directorio pertencen a outros harnesses. Cada proba leva a etiqueta do seu
 escenario (`@ready`, `@unavailable`, `@smoke` ou `@detail-ready`) e a configuración
 selecciona as do escenario en curso antes de executalas, polo que ningunha
@@ -217,12 +218,12 @@ aceptación sen probas. Hoxe só `detail-ready` ten probas rexistradas, e
 node web/scripts/run-detail-e2e.mjs
 ```
 
-Remata con `Detail browser run verified: detail-ready 128 tests.`. Os
+Remata con `Detail browser run verified: detail-ready 144 tests.`. Os
 argumentos pásanse directamente a Playwright (por exemplo
 `node web/scripts/run-detail-e2e.mjs --grep catalogue`) e converten a
 execución nunha execución focalizada, que nunca conta como aceptación.
 
-Cada caso das catro specs da ficha execútase en galego e castelán, a 1280 e
+Cada caso das cinco specs da ficha execútase en galego e castelán, a 1280 e
 a 320 px de ancho. Cada proba recibe o fixture de
 `web/tests/support/detail-fixtures.ts`, instalado antes de navegar: responde
 cada petición da API do navegador desde guións ordenados (a lista por
@@ -271,7 +272,23 @@ o foco ao estado da ruta, salvo que a persoa o movese antes; que a
 metodoloxía se abre por teclado coa política aplicada, os seus límites, a
 fonte, a execución, a regra de todos os puntos e toda a xanela e as
 limitacións, sen desbordar a páxina a 320 px; e que a resposta tardía dunha
-actualización abandonada ao saír ao catálogo non chega á páxina. A maioría
+actualización abandonada ao saír ao catálogo non chega á páxina.
+`route-detail-map.spec.ts` usa o MapLibre real coa URL de estilo do IGN que
+levan as páxinas xeradas; `web/tests/support/detail-map-fixtures.ts`
+responde ese estilo cun fondo sen fontes de teselas, polo que non hai
+teselas canceladas nin erros de relevo que tolerar, e calquera outra
+petición externa fai fallar a proba. Comproba que non se pide cartografía
+antes de activar o mapa, que a activación por teclado debuxa o trazado
+completo co crédito do IGN, que o zoom e a saída funcionan co teclado, que a
+roda despraza a páxina, sen xeolocalización, sen desbordamento a 320 px e
+sen que o identificador nin o token da ruta aparezan nos URL nin no
+`Referer`; que un estilo fallido deixa usables os feitos, o día, as
+condicións, a metodoloxía e a actualización e que o reintento por teclado
+debuxa o trazado; que saír ao catálogo retira o mapa sen engadir workers; e
+que unha actualización da mesma publicación conserva o mapa, mentres que
+unha publicación nova o retira ata activalo de novo co seu propio trazado.
+A eliminación interna do mapa ao desmontalo próbase en
+`web/tests/route-detail-map.test.ts`. A maioría
 dos casos pasa Axe no estado que proba, e todos fallan con calquera erro de
 consola, de páxina ou de rede non previsto.
 

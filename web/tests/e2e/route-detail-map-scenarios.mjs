@@ -10,7 +10,7 @@ import { staticRoute, tokens } from './route-detail-evaluation-fixtures.mjs'
 import { assertFocused, expectText, focusByTab, summary, WAIT_MS } from './route-detail-page.mjs'
 
 export const STYLE_PATH = '/files/styles/mapaBase_scn_color1_CNIG.json'
-const CARTOGRAPHY_HOSTS = ['vt-mapabase.idee.es', 'xyz-mdt.idee.es']
+export const CARTOGRAPHY_HOSTS = ['vt-mapabase.idee.es', 'xyz-mdt.idee.es']
 const BACKGROUND = '#e8efe0'
 
 // A minimal style-spec 8 document: a background, an IGN-hosted vector source
@@ -102,7 +102,7 @@ export async function guardGeolocation(page) {
 
 // Decodes a screenshot of the map in the page and bounds the pixels drawn in
 // the route colour (#b0004f), which no fixture layer uses.
-async function routePixels(page) {
+export async function routePixels(page) {
   const png = await mapBlock(page).locator('canvas').screenshot()
   return page.evaluate(async (data) => {
     const image = new Image()
@@ -133,7 +133,7 @@ async function routePixels(page) {
 
 // The whole diagonal fixture track is drawn, fitted inside the padding and
 // spans most of the fitted extent.
-async function assertWholeTrack(page) {
+export async function assertWholeTrack(page) {
   const drawn = await routePixels(page)
   const inside = drawn.minX > 8 && drawn.minY > 8 && drawn.maxX < drawn.width - 8 && drawn.maxY < drawn.height - 8
   const spans = drawn.maxX - drawn.minX > drawn.width / 3 || drawn.maxY - drawn.minY > drawn.height / 3
