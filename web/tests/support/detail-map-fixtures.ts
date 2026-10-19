@@ -15,8 +15,6 @@ import { expect, type Locator, type Page } from '@playwright/test'
 import { CARTOGRAPHY_HOSTS, STYLE_PATH } from '../e2e/route-detail-map-scenarios.mjs'
 import { revisedPublication } from './detail-evaluations'
 
-export { assertWholeTrack, guardGeolocation, routePixels } from '../e2e/route-detail-map-scenarios.mjs'
-
 const fixtureStyle = {
   version: 8,
   name: 'detail-fixture',

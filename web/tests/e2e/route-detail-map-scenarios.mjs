@@ -227,7 +227,7 @@ const mapFailure = (base, path, prefix, text) => async (page) => {
 // request. MapLibre keeps its one pooled worker for the page once loaded
 // (its global dispatcher holds the pool), so the proof bounds workers instead:
 // returning and opening the map again must not add any.
-const MAPLIBRE_POOL_WORKERS = 1
+export const MAPLIBRE_POOL_WORKERS = 1
 
 async function openThenLeave(page, cartography, text) {
   await waitForSummary(page, text)

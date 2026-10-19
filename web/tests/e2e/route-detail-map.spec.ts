@@ -6,11 +6,11 @@ import {
 } from '../support/detail-evaluations'
 import { candidates, disclosures, expect, summary, test } from '../support/detail-fixtures'
 import {
-  assertWholeTrack, expectPrivateCartography, geolocationCalls, guardGeolocation, retrackedPublication, routeMap, routePixels,
-  serveDetailCartography, styleURL,
+  expectPrivateCartography, geolocationCalls, retrackedPublication, routeMap, serveDetailCartography, styleURL,
 } from '../support/detail-map-fixtures'
 import { scenarioTag } from '../support/scenario'
 import { tokens } from './route-detail-evaluation-fixtures.mjs'
+import { assertWholeTrack, guardGeolocation, MAPLIBRE_POOL_WORKERS, routePixels } from './route-detail-map-scenarios.mjs'
 
 const ready = { tag: scenarioTag('detail-ready') }
 const viewports = [
@@ -18,8 +18,6 @@ const viewports = [
   { name: '320 px', size: { width: 320, height: 800 } },
 ]
 
-// MapLibre keeps one pooled worker per page once loaded; leaving must not add any.
-const MAPLIBRE_POOL_WORKERS = 1
 const routeSecrets = [reviewedRoute.id, tokens[reviewedRoute.id], retrackedPublication.publicationToken]
 
 // Reviewed locale text for the map and the route controls it must not disturb.
