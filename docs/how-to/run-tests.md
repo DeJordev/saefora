@@ -153,7 +153,9 @@ SIGTERM cancelan o contexto do propietario e este agarda polo peche do navegador
 e pola limpeza antes de saír. O binario ten un límite duro de doce minutos,
 separado dos dez minutos de traballo, para permitir o peche do navegador e das
 filas propias. Ante unha interrupción externa o runner agarda ata 30 segundos; se precisa
-forzar a parada do grupo de procesos, informa da limpeza non confirmada. Non
+forzar a parada do grupo de procesos, informa da limpeza non confirmada.
+Unha saída abrupta do propietario tamén deixa a limpeza sen confirmar polo
+runner e require consultar os seus diagnósticos. Non
 se debe executar en paralelo con outras probas que modifiquen o arquivo de
 predicións. Precisa a saída xerada (`make build`) e Chromium, e falla sen
 eles en vez de omitirse. O límite de dez minutos cobre tamén o navegador: ao

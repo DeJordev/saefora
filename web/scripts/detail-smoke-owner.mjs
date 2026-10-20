@@ -15,6 +15,7 @@ export async function runDetailOwnerProcess({ command, args, cwd, env, signal, o
   let timer
   let forced = false
   const interrupt = () => {
+    if (timer !== undefined) return
     child.kill('SIGTERM')
     timer = setTimeout(() => {
       forced = true
@@ -42,7 +43,7 @@ export async function runDetailOwnerProcess({ command, args, cwd, env, signal, o
     if (forced) throw new Error('Detail owner forced to stop; cleanup of its fixtures and processes is unconfirmed.')
     if (signal?.aborted) throw new Error('Detail owner interrupted after it exited; inspect its cleanup diagnostics.')
     if (overflow) throw new Error('Detail owner exceeded its 16 MiB output bound; inspect its cleanup diagnostics.')
-    if (code !== 0) throw new Error(`Detail owner exited unsuccessfully (${code}); inspect its cleanup diagnostics.`)
+    if (code !== 0) throw new Error(`Detail owner exited unsuccessfully (${code}); fixture cleanup is unconfirmed by the runner; inspect owner diagnostics.`)
     return { stdout }
   } finally {
     clearTimeout(timer)

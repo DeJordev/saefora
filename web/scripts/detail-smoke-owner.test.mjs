@@ -12,6 +12,12 @@ async function cancellationFixture(t, cooperative) {
   const marker = join(directory, 'cleaned')
   const controller = new AbortController()
   let pid
+  t.after(() => {
+    if (pid === undefined) return
+    try { process.kill(pid, 'SIGKILL') } catch (error) {
+      if (error.code !== 'ESRCH') throw error
+    }
+  })
   const program = `
     const fs = require('node:fs');
     process.on('SIGTERM', () => {
@@ -32,14 +38,14 @@ async function cancellationFixture(t, cooperative) {
   return { run, marker, get pid() { return pid } }
 }
 
-test('interruption waits for the detail owner to finish cooperative cleanup', async (t) => {
+test('interruption waits for the detail owner to finish cooperative cleanup', { timeout: 5000 }, async (t) => {
   const fixture = await cancellationFixture(t, true)
   await assert.rejects(fixture.run, /interrupted after it exited/i)
   assert.equal(await readFile(fixture.marker, 'utf8'), 'restored')
   assert.throws(() => process.kill(fixture.pid, 0), { code: 'ESRCH' })
 })
 
-test('an unresponsive detail owner is reaped and reports cleanup as unconfirmed', async (t) => {
+test('an unresponsive detail owner is reaped and reports cleanup as unconfirmed', { timeout: 5000 }, async (t) => {
   const fixture = await cancellationFixture(t, false)
   await assert.rejects(fixture.run, /forced.*cleanup.*unconfirmed/i)
   assert.throws(() => process.kill(fixture.pid, 0), { code: 'ESRCH' })
@@ -68,4 +74,10 @@ test('the compiled detail owner gets a hard timeout beyond work and cleanup budg
   assert.ok(args.includes('-test.timeout=12m'), 'ten minutes of work need separate time for browser and fixture cleanup')
   assert.ok(args.includes('-test.run=^TestRouteExperienceDetailBrowserSmoke$'))
   await assert.rejects(readFile(binary), { code: 'ENOENT' })
+})
+
+test('an abrupt owner exit reports fixture cleanup as unconfirmed', async () => {
+  await assert.rejects(runDetailOwnerProcess({
+    command: process.execPath, args: ['-e', 'process.exit(2)'], output: { write() {} },
+  }), /cleanup.*unconfirmed/i)
 })
