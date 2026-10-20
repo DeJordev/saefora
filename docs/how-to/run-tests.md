@@ -202,7 +202,8 @@ unha xeración real e Caddy. Unha vez xeradas as páxinas, as probas de
 navegador responden elas mesmas á API pública, e calquera outra petición que
 chegue á API de proba fai fallar a execución. `detail-smoke` só se executa
 mediante `--smoke-manifest <ruta absoluta>`, o camiño interno do seu
-propietario en Go. Valida antes de abrir o navegador a versión 1 do
+propietario en Go, e só ese escenario acepta `E2E_DETAIL_SMOKE_MANIFEST`.
+Valida antes de abrir o navegador a versión 1 do
 manifesto, que non leve campos descoñecidos, a orixe http de loopback que
 serve a publicación, os feitos da ruta, a duración arredondada, a execución,
 a consulta e as xanelas cronolóxicas en dous días de Europe/Madrid. Non
@@ -236,7 +237,8 @@ e `web/tests/detail-fixtures.test.ts` proba o fixture sen navegador dentro de
 ligazón do catálogo e o URL directo abren a mesma ruta cos mesmos feitos;
 que sen JavaScript a páxina xerada ten feitos, metodoloxía, idioma,
 `canonical` e `hreflang` sen consulta nin datos de predición, e que o texto
-só en galego vai marcado como galego na interface castelá; que os feitos
+só en galego vai marcado como galego na interface castelá tanto sen
+JavaScript como tras hidratar; que os feitos
 seguen visibles mentres a valoración carga; que as catro categorías se
 amosan separadas e en orde cronolóxica, coa condición limitante só cando a
 resposta a trae e os catro indicadores en orde fixa; e que as condicións se
