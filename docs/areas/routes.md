@@ -25,6 +25,10 @@ Para usar o catálogo e o detalle no navegador, consulta a guía para
   publicación e recuperación das retiradas.
 - `publicroute` e `publicapi`: lectura pública e HTTP; `postgres` resolve a
   persistencia e `adminapp` compón as ordes.
+- [`internal/routeexperience`](../../internal/routeexperience): `evaluate`
+  valora unha revisión publicada coherente, `publicapi` preséntaa no contrato
+  público, `publicationtoken` deriva o token de publicación e `availability`
+  responde á garda estática.
 
 O rexistro de obxectivos de predición conserva as coordenadas e as referencias;
 o catálogo conserva o significado dos puntos e a súa elixibilidade en Galicia.
@@ -34,7 +38,7 @@ A experiencia web e a valoración meteorolóxica non forman parte destas lectura
 
 [`web/app/routeexperience`](../../web/app/routeexperience) consome a API
 pública desde o navegador. `RouteCatalogue.vue` pide a primeira páxina de
-20 rutas, sen área, a través de `useRouteCataloguePages.ts`, dono das páxinas
+20 rutas, coa zona e a duración aplicadas se as hai, a través de `useRouteCataloguePages.ts`, dono das páxinas
 cargadas e da única petición en curso, e amosa na orde recibida o nome, a
 duración editorial exacta (220 minutos son 3 h 40 min), a distancia e o desnivel. Na interface en
 castelán usa o nome revisado en castelán ou, se non existe, o galego marcado
@@ -141,9 +145,12 @@ e enfocable, anuncia a carga e non emite de novo. Quen o monta fai a consulta
 e decide o foco. As categorías enténdense sen cor.
 
 Un selector nativo co rótulo «Día» ofrece só as datas con xanelas, tamén cando
-hai unha soa, e escolle inicialmente a primeira sen mover o foco. Cambiar o
-día filtra ao momento a valoración actual, sen consulta nin estado de carga,
-deixa o foco no selector e anuncia nunha liña de estado propia o día e o
+hai unha soa, e escolle inicialmente o día válido da ligazón ou, se non o hai ou non
+ten xanelas, o primeiro, sen mover o foco. Cambiar o día filtra ao momento a
+valoración actual, sen consulta nin estado de carga, escribe o día en `date`
+substituíndo a entrada actual do historial
+([día do detalle](../explanation/route-navigation.md#día-do-detalle)), deixa o
+foco no selector e anuncia nunha liña de estado propia o día e o
 número de xanelas amosadas. O aviso de que ningunha xanela é favorable
 refírese sempre á valoración completa. Unha nova valoración conserva o día
 escollido se aínda ten xanelas; se non, amosa o primeiro e anuncia que o
@@ -232,7 +239,8 @@ artefacto dunha revisión substituída, retirada ou caducada aínda que siga no
 disco. Unha substitución, retirada ou caducidade aplícase na seguinte petición,
 sen rexenerar nin reconciliar. O punto non pertence ao contrato público: a API
 só o monta se `HTTP_ADDR` é unha IP literal de loopback, só responde a pares de
-loopback e a garda nega `/internal` desde fóra. A xeración dos artefactos e o
-despregamento pertencen a tarefas posteriores.
+loopback e a garda nega `/internal` desde fóra. A xeración dos artefactos
+explícase en [xerar as páxinas estáticas das rutas](../how-to/generate-route-pages.md);
+o repositorio non inclúe un procedemento de despregamento da garda nin do sitio.
 
 Volver á [documentación](../README.md).

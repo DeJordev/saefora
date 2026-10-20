@@ -127,8 +127,11 @@ e indícase que o anterior desapareceu. A selección inicial do primeiro día no
 seleccionado gárdase para aplicar a mesma regra á seguinte valoración.
 A selección pertence á ruta aberta: unha nova publicación da mesma ruta,
 aínda co token cambiado, consérvaa, pero outra ruta ou unha nova montaxe
-empeza sempre polo primeiro día. Escoller un día non fai ningunha consulta nin
-cambia a publicación; tampouco se garda na URL nin no navegador.
+empeza polo día da ligazón ou, sen el, polo primeiro día. Escoller un día non
+fai ningunha consulta nin cambia a publicación: o día aceptado escríbese en
+`date` substituíndo a entrada actual do historial, como explica a
+[navegación compartible](route-navigation.md#día-do-detalle), e non se garda
+no navegador.
 
 Cada xanela da lista leva fóra do despregable as horas, a categoría e a
 condición limitante principal subministrada, e dentro a súa evidencia de
