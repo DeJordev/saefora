@@ -408,15 +408,16 @@ test('fails a focused run whose filters executed no test in any scenario', async
 test('runs the detail pass and then each Go smoke owner exactly once after both scenarios of a full run', async (t) => {
   const events = []
   const databaseURL = 'postgres://saefora:development-only@127.0.0.1:5432/saefora?sslmode=disable'
+  const runPlaywright = async (options) => {
+    events.push(options.scenario)
+    await passingPlaywright(options)
+  }
   const { run } = await runWithFakeScenarios(t, {
-    runPlaywright: async (options) => {
-      events.push(options.scenario)
-      await passingPlaywright(options)
-    },
-    runDetailReady: async ({ playwrightArguments, reports, runPlaywright }) => {
-      events.push(`detail-ready ${JSON.stringify(playwrightArguments)}`)
-      assert.ok(reports.startsWith(tmpdir()))
-      assert.equal(typeof runPlaywright, 'function')
+    runPlaywright,
+    runDetailReady: async (options) => {
+      events.push(`detail-ready ${JSON.stringify(options.playwrightArguments)}`)
+      assert.ok(options.reports.startsWith(tmpdir()))
+      assert.equal(options.runPlaywright, runPlaywright)
       return 144
     },
     dispatchSmoke: async (options) => {

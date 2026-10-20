@@ -22,10 +22,13 @@ const readinessTimeoutMs = 10_000
 // The Go integration test owning each real browser smoke pass, and the line
 // its smoke-only runner prints once the pass is verified.
 const smokeOwners = {
-  smoke: { testName: 'TestRouteExperienceCatalogueBrowserSmoke', verified: /Smoke browser run verified: smoke (\d+) tests\./g },
+  smoke: {
+    testName: 'TestRouteExperienceCatalogueBrowserSmoke',
+    verifiedPattern: /Smoke browser run verified: smoke (\d+) tests\./g,
+  },
   'detail-smoke': {
     testName: 'TestRouteExperienceDetailBrowserSmoke',
-    verified: /Detail smoke browser run verified: detail-smoke (\d+) tests\./g,
+    verifiedPattern: /Detail smoke browser run verified: detail-smoke (\d+) tests\./g,
   },
 }
 const loopbackDatabaseHosts = new Set(['127.0.0.1', '::1', '[::1]', 'localhost'])
@@ -158,7 +161,7 @@ export async function runVerifiedPlaywright({ runPlaywright, scenario, mode, rep
  * a smoke.
  */
 export function verifyGoSmokeOutput(stdout, pass = 'smoke') {
-  const { testName, verified: verifiedPattern } = smokeOwners[pass]
+  const { testName, verifiedPattern } = smokeOwners[pass]
   const passes = stdout.split('\n').filter((line) => line.startsWith(`--- PASS: ${testName} `))
   if (passes.length === 0) {
     throw new Error(`${testName} did not run and pass; the real browser smoke is unproven.`)
