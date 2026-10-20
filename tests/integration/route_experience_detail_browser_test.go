@@ -1,0 +1,298 @@
+//go:build integration
+
+package integration_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/DeJordev/saefora/deploy/caddy/caddytest"
+	"github.com/DeJordev/saefora/internal/hiking/windows"
+	"github.com/DeJordev/saefora/internal/routeexperience/publicationtoken"
+)
+
+// detailSmokeOwnerTimeout bounds the owner's own HTTP proofs and generation.
+const detailSmokeOwnerTimeout = 10 * time.Minute
+
+// TestRouteExperienceDetailBrowserSmoke owns one published bilingual route in
+// band 16 and a promoted WRF 1 km run over its points, then serves them as
+// production does: the real API with a fixed consultation clock and a
+// disposable signing key, a generated route release and Caddy with the real
+// guard. It proves over real HTTP that list, detail and evaluation agree on
+// the published revision, rounded duration, run, candidates and policy, and
+// that Caddy serves the route's pages in both locales without forecast data,
+// then writes the manifest for the browser smoke. Cleanup restores the
+// promoted run and removes only owned rows, failing when any remain.
+func TestRouteExperienceDetailBrowserSmoke(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), detailSmokeOwnerTimeout)
+	defer cancel()
+	f := newStagingFixture(t)
+	requireDetailSmokeReservations(t, f.pool)
+	var routeID uuid.UUID
+	// Registered before any write, so it runs after every owned cleanup.
+	t.Cleanup(func() { verifyDetailSmokeCleanup(t, f.pool, &routeID) })
+
+	routeID, targets := publishDetailSmokeRoute(t, f)
+	promoteDetailSmokeRun(t, f.pool, targets)
+	key := signingKey(t)
+	consultedAt := detailSmokeConsultedAt
+	now := time.Now()
+	var clock atomic.Pointer[time.Time]
+	clock.Store(&now)
+	apiAddr := serveWithAvailability(t, evaluationOperations(f, func() time.Time { return consultedAt }, key, silentLogger()), f.store, key, &clock)
+	apiBase := "http://" + apiAddr
+
+	route := assertDetailSmokeRoute(t, ctx, apiBase, routeID)
+	evaluation := assertDetailSmokeEvaluation(t, ctx, apiBase, routeID, expectedToken(t, key, routeID, publicRevisionID(t, f.pool, routeID)))
+
+	output := filepath.Join(t.TempDir(), "route-pages")
+	files := releaseFiles(t, mustBuildRoutePages(t, apiBase, output))
+	assertNoRouteData(t, files, detailSmokeRun.Format("2006-01-02T15"), consultedAt.Format("2006-01-02T15"))
+	if ctx.Err() != nil {
+		t.Fatalf("detail smoke owner exceeded %s", detailSmokeOwnerTimeout)
+	}
+	origin := caddytest.StartRelease(t, apiAddr, filepath.Join(output, "current"))
+	assertPages(t, origin, map[string]pageCase{
+		"gl detail": {path: "/rutas/" + routeID.String() + "/", status: 200, present: []string{detailSmokeNameGL, `lang="gl"`},
+			absent: []string{"2097-06-01"}},
+		"es detail": {path: "/es/rutas/" + routeID.String() + "/", status: 200, present: []string{detailSmokeNameES, `lang="es"`},
+			absent: []string{"2097-06-01"}},
+	})
+
+	manifest := detailSmokeManifest{Version: 1, Origin: origin, Area: detailSmokeArea(), Route: route, Evaluation: evaluation}
+	assertDetailSmokeManifest(t, writeDetailSmokeManifest(t, manifest), manifest, key)
+}
+
+// detailSmokeManifest is version 1 of the manifest parsed by
+// parseDetailSmokeManifest in web/tests/support/scenario.ts. It carries only
+// public values: no signing key, revision id or forecast target.
+type detailSmokeManifest struct {
+	Version    int                   `json:"version"`
+	Origin     string                `json:"origin"`
+	Area       string                `json:"area"`
+	Route      detailSmokeRoute      `json:"route"`
+	Evaluation detailSmokeEvaluation `json:"evaluation"`
+}
+
+type detailSmokeRoute struct {
+	ID                      uuid.UUID         `json:"id"`
+	Name                    map[string]string `json:"name"`
+	IntendedDurationMinutes int               `json:"intendedDurationMinutes"`
+	DistanceMeters          float64           `json:"distanceMeters"`
+	AscentMeters            float64           `json:"ascentMeters"`
+}
+
+type detailSmokeEvaluation struct {
+	EvaluationDurationHours int                    `json:"evaluationDurationHours"`
+	PolicyVersion           string                 `json:"policyVersion"`
+	Forecast                detailSmokeForecast    `json:"forecast"`
+	ConsultedAt             time.Time              `json:"consultedAt"`
+	Candidates              []detailSmokeCandidate `json:"candidates"`
+}
+
+type detailSmokeForecast struct {
+	Model         string    `json:"model"`
+	ReferenceTime time.Time `json:"referenceTime"`
+}
+
+type detailSmokeCandidate struct {
+	Start    time.Time `json:"start"`
+	End      time.Time `json:"end"`
+	Category string    `json:"category"`
+}
+
+// detailSmokeFacts are the public route facts the list, detail and
+// evaluation must agree on.
+type detailSmokeFacts struct {
+	ID                      uuid.UUID         `json:"id"`
+	Name                    map[string]string `json:"name"`
+	IntendedDurationMinutes int               `json:"intendedDurationMinutes"`
+	DistanceMeters          float64           `json:"distanceMeters"`
+	AscentMeters            float64           `json:"ascentMeters"`
+}
+
+// assertDetailSmokeRoute requires the band list to serve exactly the owned
+// route with the same facts as its detail, and those facts to match the
+// fixture: reviewed names, 220 minutes and the track's 40 m ascent.
+func assertDetailSmokeRoute(t *testing.T, ctx context.Context, apiBase string, routeID uuid.UUID) detailSmokeRoute {
+	t.Helper()
+	var list struct {
+		Items      []detailSmokeFacts `json:"items"`
+		NextCursor *string            `json:"nextCursor"`
+	}
+	getDetailSmokeJSON(t, ctx, apiBase+"/api/v1/routes?"+listQuery(20, detailBrowserSmokeBand), &list)
+	var detail detailSmokeFacts
+	getDetailSmokeJSON(t, ctx, apiBase+"/api/v1/routes/"+routeID.String(), &detail)
+	if len(list.Items) != 1 || list.NextCursor != nil || !reflect.DeepEqual(list.Items[0], detail) {
+		t.Fatalf("band list %+v (cursor %v) does not serve exactly the detail %+v", list.Items, list.NextCursor, detail)
+	}
+	want := map[string]string{"gl": detailSmokeNameGL, "es": detailSmokeNameES}
+	if detail.ID != routeID || !reflect.DeepEqual(detail.Name, want) || detail.IntendedDurationMinutes != detailSmokeMinutes ||
+		detail.AscentMeters != detailSmokeAscent || detail.DistanceMeters <= 0 {
+		t.Fatalf("route detail %+v, want %s named %v lasting %d minutes with %d m ascent and a distance", detail, routeID, want, detailSmokeMinutes, detailSmokeAscent)
+	}
+	return detailSmokeRoute(detail)
+}
+
+// detailSmokeServedEvaluation is the part of a ready evaluation the owner
+// checks and records.
+type detailSmokeServedEvaluation struct {
+	Route                   json.RawMessage `json:"route"`
+	PublicationToken        string          `json:"publicationToken"`
+	ConsultedAt             time.Time       `json:"consultedAt"`
+	EvaluationDurationHours int             `json:"evaluationDurationHours"`
+	Evaluation              struct {
+		Status        string `json:"status"`
+		PolicyVersion string `json:"policyVersion"`
+		Forecast      struct {
+			Model         string    `json:"model"`
+			Grid          string    `json:"grid"`
+			ReferenceTime time.Time `json:"referenceTime"`
+		} `json:"forecast"`
+		Candidates []detailSmokeCandidate `json:"candidates"`
+	} `json:"evaluation"`
+}
+
+// detailSmokeSummary is the comparable publication, consultation, duration,
+// policy and run of an evaluation.
+type detailSmokeSummary struct {
+	token       string
+	consultedAt time.Time
+	hours       int
+	status      string
+	policy      string
+	model       string
+	grid        string
+	run         time.Time
+}
+
+// assertDetailSmokeEvaluation requires the contract-valid evaluation to pair
+// the published detail and token with the owned run, the hiking policy, four
+// rounded hours and exactly the expected hourly candidates.
+func assertDetailSmokeEvaluation(t *testing.T, ctx context.Context, apiBase string, routeID uuid.UUID, token string) detailSmokeEvaluation {
+	t.Helper()
+	body := getDetailSmokeBody(t, ctx, apiBase+"/api/v1/routes/"+routeID.String()+"/evaluation", true)
+	var served detailSmokeServedEvaluation
+	if err := json.Unmarshal(body, &served); err != nil {
+		t.Fatalf("decode evaluation: %v", err)
+	}
+	detail := getDetailSmokeBody(t, ctx, apiBase+"/api/v1/routes/"+routeID.String(), false)
+	var pairedRoute, publishedRoute any
+	if json.Unmarshal(served.Route, &pairedRoute) != nil || json.Unmarshal(detail, &publishedRoute) != nil || !reflect.DeepEqual(pairedRoute, publishedRoute) {
+		t.Fatalf("evaluation pairs route %s, not the published detail %s", served.Route, detail)
+	}
+	e := served.Evaluation
+	got := detailSmokeSummary{served.PublicationToken, served.ConsultedAt.UTC(), served.EvaluationDurationHours,
+		e.Status, e.PolicyVersion, e.Forecast.Model, e.Forecast.Grid, e.Forecast.ReferenceTime.UTC()}
+	want := detailSmokeSummary{token, detailSmokeConsultedAt, detailSmokeHours, "ready", windows.PolicyVersion, "WRF", "1km", detailSmokeRun}
+	if got != want {
+		t.Fatalf("evaluation %+v, want the published token over the owned run: %+v", got, want)
+	}
+	return detailSmokeEvaluation{EvaluationDurationHours: detailSmokeHours, PolicyVersion: windows.PolicyVersion,
+		Forecast:    detailSmokeForecast{Model: "WRF", ReferenceTime: detailSmokeRun},
+		ConsultedAt: detailSmokeConsultedAt, Candidates: expectedDetailSmokeCandidates(t, e.Candidates)}
+}
+
+// expectedDetailSmokeCandidates requires served to be exactly the expected
+// hourly four-hour candidates with public categories and returns them as
+// fixture expectations.
+func expectedDetailSmokeCandidates(t *testing.T, served []detailSmokeCandidate) []detailSmokeCandidate {
+	t.Helper()
+	starts := detailSmokeCandidateStarts()
+	if len(served) != len(starts) {
+		t.Fatalf("evaluation serves %d candidates, want %d hourly from %s", len(served), len(starts), starts[0])
+	}
+	candidates := make([]detailSmokeCandidate, len(starts))
+	for i, start := range starts {
+		got := served[i]
+		end := start.Add(detailSmokeHours * time.Hour)
+		if !got.Start.Equal(start) || !got.End.Equal(end) || !validDetailSmokeCategory(got.Category) {
+			t.Fatalf("candidate %d is %+v, want %s to %s with a public category", i, got, start, end)
+		}
+		candidates[i] = detailSmokeCandidate{Start: start, End: end, Category: got.Category}
+	}
+	return candidates
+}
+
+func validDetailSmokeCategory(category string) bool {
+	switch category {
+	case "favorable", "mixed", "unfavorable", "incomplete":
+		return true
+	}
+	return false
+}
+
+// getDetailSmokeBody requests url from the owned API listener and requires a
+// no-store 200; evaluation answers are also checked against the contract.
+func getDetailSmokeBody(t *testing.T, ctx context.Context, url string, evaluation bool) []byte {
+	t.Helper()
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		t.Fatalf("build request %s: %v", url, err)
+	}
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatalf("request %s: %v", url, err)
+	}
+	defer func() { _ = response.Body.Close() }()
+	body, err := io.ReadAll(response.Body)
+	if err != nil || response.StatusCode != http.StatusOK || response.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("%s answered %d (Cache-Control %q, %v): %s", url, response.StatusCode, response.Header.Get("Cache-Control"), err, body)
+	}
+	if evaluation {
+		validateEvaluationResponse(t, httptest.NewRequest(http.MethodGet, request.URL.RequestURI(), nil), response.StatusCode, response.Header, body)
+	}
+	return body
+}
+
+func getDetailSmokeJSON(t *testing.T, ctx context.Context, url string, into any) {
+	t.Helper()
+	if err := json.Unmarshal(getDetailSmokeBody(t, ctx, url, false), into); err != nil {
+		t.Fatalf("decode %s: %v", url, err)
+	}
+}
+
+// detailSmokeArea returns the band's area as the bbox query value the
+// catalogue links with.
+func detailSmokeArea() string {
+	area := bandArea(detailBrowserSmokeBand)
+	return fmt.Sprintf("%g,%g,%g,%g", area.West, area.South, area.East, area.North)
+}
+
+// assertDetailSmokeManifest requires the written manifest to decode, with no
+// field beyond version 1's, into exactly manifest, and to carry no encoding
+// of the signing key.
+func assertDetailSmokeManifest(t *testing.T, path string, manifest detailSmokeManifest, key [publicationtoken.KeySize]byte) {
+	t.Helper()
+	body, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read detail smoke manifest: %v", err)
+	}
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.DisallowUnknownFields()
+	var written detailSmokeManifest
+	if err := decoder.Decode(&written); err != nil || !reflect.DeepEqual(written, manifest) {
+		t.Fatalf("detail smoke manifest %s does not round-trip (%v)", body, err)
+	}
+	for _, secret := range []string{hex.EncodeToString(key[:]), base64.StdEncoding.EncodeToString(key[:]), base64.RawURLEncoding.EncodeToString(key[:])} {
+		if strings.Contains(string(body), secret) {
+			t.Fatalf("detail smoke manifest carries the signing key")
+		}
+	}
+}

@@ -124,6 +124,33 @@ consigo mesma; executala soa é un diagnóstico focalizado:
 make test-integration RUN=TestRouteExperienceCatalogueBrowserSmoke
 ```
 
+`TestRouteExperienceDetailBrowserSmoke` prepara a proba real de navegador da
+ficha de ruta na banda 16 e coa execución WRF 1 km de 2097-06-01T00:00Z, que
+ningunha outra proba usa. Antes de escribir comproba que a banda non ten
+revisións de ruta nin obxectivos de predición e que esa execución non ten
+filas; se algo xa existe, falla nomeándoo sen borrar nada. Publica unha ruta
+propia bilingüe e revisada de 220 minutos e garda nos seus puntos reais
+valores horarios de temperatura, vento e precipitación de 49 horas, coa
+información solar de cada día como a garda a inxestión, e promove esa
+execución despois de anotar a execución promovida anterior. Serve a API real
+cun instante de consulta fixo (2097-06-01T05:30Z) e unha clave de sinatura
+desbotable, xera as páxinas de rutas a través desa API e sérveas con Caddy e
+a garda real. Comproba por HTTP real que a listaxe da banda, a ficha e a
+valoración coinciden na publicación, a duración arredondada a catro horas, a
+execución, a política e as 40 xanelas horarias esperadas, e que Caddy serve
+a ficha en galego e en castelán sen datos de predición. Despois escribe o
+manifesto da versión 1 cos valores públicos esperados, sen clave nin
+identificadores internos. Ao rematar, tamén tras un fallo, borra só as súas
+filas, restaura a execución promovida anterior só se aínda apunta á súa e,
+se outra execución a cambiou mentres tanto, falla informando do conflito sen
+sobrescribila; finalmente falla se queda algunha fila súa ou da banda. Non
+se debe executar en paralelo con outras probas que modifiquen o arquivo de
+predicións. Aínda non abre o navegador:
+
+```sh
+make test-integration RUN=TestRouteExperienceDetailBrowserSmoke
+```
+
 A serialización desa consulta no cliente TypeScript xerado próbase en
 `web/tests/route-list-client.test.ts` cun `fetch` simulado, sen rede, dentro
 de `npm --prefix web test`.
