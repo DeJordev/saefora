@@ -6,14 +6,14 @@ import test from 'node:test'
 
 import { executeDetailSmokeOwner, runDetailOwnerProcess } from './detail-smoke-owner.mjs'
 
-async function cancellationFixture(t, cooperative) {
+async function cancellationFixture(t, cooperative, { noise = '' } = {}) {
   const directory = await mkdtemp(join(tmpdir(), 'saefora-detail-cancel-'))
   t.after(() => rm(directory, { recursive: true, force: true }))
   const marker = join(directory, 'cleaned')
   const controller = new AbortController()
   let pid
   t.after(() => {
-    if (pid === undefined) return
+    if (!Number.isSafeInteger(pid)) return
     try { process.kill(pid, 'SIGKILL') } catch (error) {
       if (error.code !== 'ESRCH') throw error
     }
@@ -26,16 +26,30 @@ async function cancellationFixture(t, cooperative) {
       }, 40);
     });
     setInterval(() => {}, 1000);
-    console.log(process.pid);
+    if (${JSON.stringify(noise)}) process.stderr.write(${JSON.stringify(noise)});
+    setTimeout(() => console.log(process.pid), 20);
   `
+  // Owner output merges stdout and stderr, so the pid is only a whole digit line.
+  // Without one, the backstop still interrupts so the runner stops the owner.
+  let received = ''
+  const backstop = setTimeout(() => controller.abort(), 2000)
+  t.after(() => clearTimeout(backstop))
   const run = runDetailOwnerProcess({
     command: process.execPath, args: ['-e', program, marker], signal: controller.signal,
     stopDelayMs: 150,
     output: { write(text) {
-      if (pid === undefined) { pid = Number(text.trim()); controller.abort() }
+      received += text
+      const line = pid === undefined && received.split('\n').slice(0, -1).find((l) => /^\d+$/.test(l))
+      if (line) { pid = Number(line); controller.abort() }
     } },
   })
-  return { run, marker, get pid() { return pid } }
+  return {
+    run, marker,
+    get pid() {
+      assert.ok(Number.isSafeInteger(pid), `owner printed no pid line; received ${JSON.stringify(received)}`)
+      return pid
+    },
+  }
 }
 
 test('interruption waits for the detail owner to finish cooperative cleanup', { timeout: 5000 }, async (t) => {
@@ -48,6 +62,13 @@ test('interruption waits for the detail owner to finish cooperative cleanup', { 
 test('an unresponsive detail owner is reaped and reports cleanup as unconfirmed', { timeout: 5000 }, async (t) => {
   const fixture = await cancellationFixture(t, false)
   await assert.rejects(fixture.run, /forced.*cleanup.*unconfirmed/i)
+  assert.throws(() => process.kill(fixture.pid, 0), { code: 'ESRCH' })
+})
+
+test('owner diagnostics before the pid do not hide which process to verify', { timeout: 5000 }, async (t) => {
+  const fixture = await cancellationFixture(t, true, { noise: '(node) Warning: diagnostic\n' })
+  await assert.rejects(fixture.run, /interrupted after it exited/i)
+  assert.equal(await readFile(fixture.marker, 'utf8'), 'restored')
   assert.throws(() => process.kill(fixture.pid, 0), { code: 'ESRCH' })
 })
 
