@@ -90,7 +90,8 @@ Se ningunha xanela é favorable, a páxina dío e segue mostrándoas todas.
 outra consulta. Mostra sempre catro indicadores, na orde precipitación, vento,
 temperatura e luz diurna, coa súa categoría e o peor valor coñecido. Cando a
 resposta a trae, indica a condición limitante principal. Os datos ausentes
-aparecen co seu punto, instante e causa, como dato non dispoñible. As cotas de
+aparecen co seu punto, o instante (na luz diurna, a data solar UTC) e a causa,
+como dato non dispoñible. As cotas de
 neve e os seus avisos van á parte e non cambian a categoría.
 
 «Como valoramos as condicións» («Cómo valoramos las condiciones») indica a
