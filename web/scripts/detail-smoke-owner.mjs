@@ -56,8 +56,9 @@ export async function executeDetailSmokeOwner({ execute, cwd, env, signal, outpu
   try {
     const binary = join(directory, 'detail-smoke.test')
     await execute('go', ['test', '-c', '-tags=integration', '-o', binary, './tests/integration/'], { cwd: join(cwd, '../..'), env, signal })
+    // Ten minutes of owner work, then margin for browser interruption and fixture cleanup.
     return await runDetailOwnerProcess({
-      command: binary, args: ['-test.v', '-test.count=1', '-test.timeout=10m', '-test.run=^TestRouteExperienceDetailBrowserSmoke$'],
+      command: binary, args: ['-test.v', '-test.count=1', '-test.timeout=12m', '-test.run=^TestRouteExperienceDetailBrowserSmoke$'],
       cwd, env, signal, output,
     })
   } finally {

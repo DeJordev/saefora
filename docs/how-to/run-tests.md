@@ -148,7 +148,9 @@ filas, restaura a execución promovida anterior só se aínda apunta á súa e,
 se outra execución a cambiou mentres tanto, falla informando do conflito sen
 sobrescribila; finalmente falla se queda algunha fila súa ou da banda. A aceptación completa executa o binario de probas directamente: SIGINT ou
 SIGTERM cancelan o contexto do propietario e este agarda polo peche do navegador
-e pola limpeza antes de saír. O runner agarda ata 30 segundos; se precisa
+e pola limpeza antes de saír. O binario ten un límite duro de doce minutos,
+separado dos dez minutos de traballo, para permitir o peche do navegador e das
+filas propias. Ante unha interrupción externa o runner agarda ata 30 segundos; se precisa
 forzar a parada do grupo de procesos, informa da limpeza non confirmada. Non
 se debe executar en paralelo con outras probas que modifiquen o arquivo de
 predicións. Precisa a saída xerada (`make build`) e Chromium, e falla sen

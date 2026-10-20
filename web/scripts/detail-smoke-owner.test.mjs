@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 
-import { runDetailOwnerProcess } from './detail-smoke-owner.mjs'
+import { executeDetailSmokeOwner, runDetailOwnerProcess } from './detail-smoke-owner.mjs'
 
 async function cancellationFixture(t, cooperative) {
   const directory = await mkdtemp(join(tmpdir(), 'saefora-detail-cancel-'))
@@ -49,4 +49,23 @@ test('an already interrupted run never starts the owner', async () => {
   const controller = new AbortController()
   controller.abort()
   await assert.rejects(runDetailOwnerProcess({ command: '/does-not-exist', args: [], signal: controller.signal }), /abort/i)
+})
+
+
+test('the compiled detail owner gets a hard timeout beyond work and cleanup budgets', async (t) => {
+  const cwd = await mkdtemp(join(tmpdir(), 'saefora-owner-timeout-'))
+  t.after(() => rm(cwd, { recursive: true, force: true }))
+  let binary
+  const result = await executeDetailSmokeOwner({
+    cwd, env: process.env, output: { write() {} },
+    execute: async (command, args) => {
+      assert.equal(command, 'go')
+      binary = args[args.indexOf('-o') + 1]
+      await writeFile(binary, '#!/usr/bin/env node\nconsole.log(JSON.stringify(process.argv.slice(2)))\n', { mode: 0o700 })
+    },
+  })
+  const args = JSON.parse(result.stdout)
+  assert.ok(args.includes('-test.timeout=12m'), 'ten minutes of work need separate time for browser and fixture cleanup')
+  assert.ok(args.includes('-test.run=^TestRouteExperienceDetailBrowserSmoke$'))
+  await assert.rejects(readFile(binary), { code: 'ENOENT' })
 })
