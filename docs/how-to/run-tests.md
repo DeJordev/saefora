@@ -279,10 +279,11 @@ responde ese estilo cun fondo sen fontes de teselas, polo que non hai
 teselas canceladas nin erros de relevo que tolerar, e calquera outra
 petición externa fai fallar a proba. Comproba que non se pide cartografía
 antes de activar o mapa, que a activación por teclado debuxa o trazado
-completo co crédito do IGN, que o zoom e a saída funcionan co teclado, que a
-roda despraza a páxina, sen xeolocalización, sen desbordamento a 320 px e
-sen que o identificador nin o token da ruta aparezan nos URL nin no
-`Referer`; que un estilo fallido deixa usables os feitos, o día, as
+completo co crédito do IGN; compara a extensión dos píxeles do trazado antes
+e despois de achegar co teclado para comprobar que cambia a escala. Comproba
+tamén que se pode saír co teclado e que a roda despraza a páxina, sen
+xeolocalización, sen desbordamento a 320 px e sen que o identificador nin o
+token da ruta aparezan nos URL nin no `Referer`; que un estilo fallido deixa usables os feitos, o día, as
 condicións, a metodoloxía e a actualización e que o reintento por teclado
 debuxa o trazado; que saír ao catálogo retira o mapa sen engadir workers; e
 que unha actualización da mesma publicación conserva o mapa, mentres que

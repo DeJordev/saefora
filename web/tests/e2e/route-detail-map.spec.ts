@@ -96,9 +96,16 @@ for (const viewport of viewports) {
         await expect(control).toHaveAttribute('aria-disabled', 'true')
         await assertWholeTrack(page)
         await expect(block.locator('[data-map-credit]')).toContainText(locale.credit)
+        const beforeZoom = await routePixels(page)
+        const initialExtent = Math.hypot(beforeZoom.maxX - beforeZoom.minX, beforeZoom.maxY - beforeZoom.minY)
         await tabTo(page, block.getByRole('button', { name: locale.zoomIn }))
         await page.keyboard.press('Enter')
         await expect(routeMap(page).status).toHaveText(locale.mapReady)
+        await expect.poll(async () => {
+          const afterZoom = await routePixels(page)
+          if (afterZoom.count === 0) return 0
+          return Math.hypot(afterZoom.maxX - afterZoom.minX, afterZoom.maxY - afterZoom.minY)
+        }, { message: 'keyboard zoom expands the rendered route' }).toBeGreaterThan(initialExtent + 8)
         // The keyboard leaves the map for the route controls after it.
         await tabTo(page, summary(page).getByLabel(locale.day))
 
