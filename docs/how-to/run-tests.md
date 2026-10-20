@@ -340,6 +340,14 @@ A eliminación interna do mapa ao desmontalo próbase en
 dos casos pasa Axe no estado que proba, e todos fallan con calquera erro de
 consola, de páxina ou de rede non previsto.
 
+Límites da aceptación da ficha: só se executa en Chromium, a 1280 e a 320 px,
+sen outros motores, lectores de pantalla nin ampliación do navegador. O mapa
+usa sempre recursos deterministas e a proba real da ficha non o activa; a
+cartografía oficial do IGN só se proba coa proba opcional fóra do gate
+descrita máis abaixo. Axe cobre unha parte de WCAG, polo que estas probas
+non substitúen a revisión manual de teclado en galego e castelán nin unha
+avaliación completa WCAG.
+
 No escenario dispoñible, `route-catalogue.spec.ts` responde as páxinas da
 lista desde `web/tests/support/catalogue-fixtures.ts`, polo que non precisa
 rutas sementadas. Cada proba recibe o seu propio fixture, instalado antes de
