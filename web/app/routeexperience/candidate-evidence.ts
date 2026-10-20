@@ -60,6 +60,10 @@ function isPointInstant(value: Fields): boolean {
 function hasObservationValue(value: Fields): boolean {
   switch (value.indicator) {
     case 'daylight':
+      // Only the next-UTC-date case, always unfavourable, omits both solar times.
+      if (value.sunrise === undefined && value.sunset === undefined) {
+        return value.category === 'unfavorable'
+      }
       return utcInstantMs(value.sunrise) !== undefined && utcInstantMs(value.sunset) !== undefined
     case 'wind':
       return isFiniteNumber(value.value)

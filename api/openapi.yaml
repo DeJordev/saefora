@@ -863,9 +863,14 @@ components:
           type: number
           format: double
     DaylightObservation:
+      description: >-
+        Daylight evidence of one point for one window. Sunrise and sunset are
+        the point's solar day for the UTC date of the window start. Both are
+        absent only when that solar day is unknown and the window reaches the
+        next UTC date: the observation is then unfavourable at the window end.
       type: object
       additionalProperties: false
-      required: [indicator, category, pointOrder, instant, sunrise, sunset]
+      required: [indicator, category, pointOrder, instant]
       properties:
         indicator:
           type: string

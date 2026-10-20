@@ -303,6 +303,12 @@ func TestRouteEvaluationResponseAcceptsEveryOutcome(t *testing.T) {
 		"temporary failure": {
 			setJSON("evaluation", `{"status": "temporary_failure"}`),
 		},
+		// The server pairs the solar times; the schema cannot express it.
+		"daylight reaching the next UTC date without solar times": {
+			set("evaluation.candidates.0.indicators.3.worstObservation.category", "unfavorable"),
+			remove("evaluation.candidates.0.indicators.3.worstObservation.sunrise"),
+			remove("evaluation.candidates.0.indicators.3.worstObservation.sunset"),
+		},
 	}
 	for name, mutations := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -363,7 +369,7 @@ func TestRouteEvaluationResponseRejectsInvalidDocuments(t *testing.T) {
 		"missing indicator absences":    {remove(wind + ".absences")},
 		"missing observation value":     {remove(wind + ".worstObservation.value")},
 		"missing observation instant":   {remove(wind + ".worstObservation.instant")},
-		"missing daylight sunset":       {remove(daylight + ".worstObservation.sunset")},
+		"malformed daylight sunset":     {set(daylight+".worstObservation.sunset", "20:00")},
 		"missing absence instant":       {remove(precip + ".absences.0.instant")},
 		"missing absence cause":         {remove(precip + ".absences.0.cause")},
 		"missing daylight solar date":   {remove(daylight + ".absences.0.solarDate")},

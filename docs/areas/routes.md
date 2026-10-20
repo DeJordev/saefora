@@ -160,7 +160,9 @@ idioma e ata 17 cifras significativas para conservar os valores de dobre precisi
 sen redondeo nin conversión adicionais; cero e temperaturas negativas
 son valores reais. Cada punto nómease pola súa orde editorial («Punto 1») e
 cada instante en Europe/Madrid coa súa data e diferenza con UTC; na luz diurna
-amósanse o instante valorado, a saída e a posta do sol. Cada ausencia aparece
+amósanse o instante valorado, a saída e a posta do sol, ou, se a xanela
+remata na data UTC seguinte sen información solar do día de inicio, ese
+motivo en lugar das horas do sol. Cada ausencia aparece
 xunto ao seu indicador co punto, o instante (ou a data solar UTC na luz
 diurna, sen convertela nun día local) e a causa subministrada, descrita como
 dato non dispoñible e nunca como mal tempo. A condición limitante principal

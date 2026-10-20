@@ -152,6 +152,27 @@ describe('CandidateConditions', () => {
     expect(conditions.get('[data-indicator="daylight"] time[datetime="2026-10-04T06:30:00Z"]').exists()).toBe(true)
   })
 
+  it.each([
+    ['gl', 'luns, 5/10/2026, 04:00 (UTC+02:00); a xanela remata na data UTC seguinte e non hai información solar do día de inicio'],
+    ['es', 'lunes, 5/10/2026, 04:00 (UTC+02:00); la ventana termina en la fecha UTC siguiente y no hay información solar del día de inicio'],
+  ] as const)('explains daylight reaching the next UTC date without solar times in %s', (locale, expected) => {
+    const nextDate = { indicator: 'daylight', category: 'unfavorable', pointOrder: 1, instant: '2026-10-05T02:00:00Z' } as const
+    const conditions = mountConditions(candidate({
+      start: '2026-10-04T22:00:00Z',
+      end: '2026-10-05T02:00:00Z',
+      category: 'unfavorable',
+      limitingCondition: nextDate,
+      indicators: [indicator('precipitation'), indicator('wind'), indicator('temperature'), indicator('daylight', {
+        category: 'unfavorable', worstKnown: 'unfavorable', worstObservation: nextDate,
+        absences: [{ indicator: 'daylight', pointOrder: 1, solarDate: '2026-10-04', cause: 'missing' }],
+      })],
+    }), locale)
+
+    expect(indicatorText(conditions, 'daylight')).toContain(expected)
+    expect(conditions.get('[data-principal]').text()).toContain(expected)
+    expect(conditions.text()).not.toMatch(/saída do sol|salida del sol|undefined|Invalid/)
+  })
+
   it('keeps a wind observation without direction and both instants of the autumn repeated hour', () => {
     const withoutDirection = {
       indicator: 'wind', category: 'mixed', pointOrder: 5, instant: '2026-10-25T01:30:00Z', value: 38.5,

@@ -645,7 +645,7 @@ type DaylightAbsence struct {
 // DaylightAbsenceIndicator defines model for DaylightAbsence.Indicator.
 type DaylightAbsenceIndicator string
 
-// DaylightObservation defines model for DaylightObservation.
+// DaylightObservation Daylight evidence of one point for one window. Sunrise and sunset are the point's solar day for the UTC date of the window start. Both are absent only when that solar day is unknown and the window reaches the next UTC date: the observation is then unfavourable at the window end.
 type DaylightObservation struct {
 	// Category Category derived only from known evidence.
 	Category  KnownCategory                `json:"category"`
@@ -654,8 +654,8 @@ type DaylightObservation struct {
 
 	// PointOrder 1-based editorial order of a route evaluation point.
 	PointOrder PointOrder `json:"pointOrder"`
-	Sunrise    time.Time  `json:"sunrise"`
-	Sunset     time.Time  `json:"sunset"`
+	Sunrise    *time.Time `json:"sunrise,omitempty"`
+	Sunset     *time.Time `json:"sunset,omitempty"`
 }
 
 // DaylightObservationIndicator defines model for DaylightObservation.Indicator.

@@ -68,8 +68,12 @@ function measurement(observation: Exclude<ConditionObservation, { indicator: 'da
 
 function observationSegments(observation: ConditionObservation): Segment[] {
   if (observation.indicator === 'daylight') {
+    const evaluated = [{ text: `${point(observation.pointOrder)}, ${evidence.value.evaluatedInstant} ` }, instant(observation.instant)]
+    if (observation.sunrise === undefined || observation.sunset === undefined) {
+      return [...evaluated, { text: `; ${evidence.value.nextUtcDateWithoutSolar}` }]
+    }
     return [
-      { text: `${point(observation.pointOrder)}, ${evidence.value.evaluatedInstant} ` }, instant(observation.instant),
+      ...evaluated,
       { text: `; ${evidence.value.sunrise} ` }, instant(observation.sunrise),
       { text: `; ${evidence.value.sunset} ` }, instant(observation.sunset),
     ]

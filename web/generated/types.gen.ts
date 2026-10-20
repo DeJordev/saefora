@@ -373,13 +373,16 @@ export type TemperatureObservation = {
     value: number;
 };
 
+/**
+ * Daylight evidence of one point for one window. Sunrise and sunset are the point's solar day for the UTC date of the window start. Both are absent only when that solar day is unknown and the window reaches the next UTC date: the observation is then unfavourable at the window end.
+ */
 export type DaylightObservation = {
     indicator: 'daylight';
     category: KnownCategory;
     pointOrder: PointOrder;
     instant: string;
-    sunrise: string;
-    sunset: string;
+    sunrise?: string;
+    sunset?: string;
 };
 
 export type ConditionAbsence = ({

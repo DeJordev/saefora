@@ -47,7 +47,7 @@ tokens; véxase [a clave de sinatura de publicacións](environment.md#clave-de-s
 | `evaluation.status` | `ready`, `no_forecast`, `insufficient_horizon`, `unsupported_duration` ou `temporary_failure`; o seu significado está na [valoración dunha ruta publicada](../explanation/route-evaluation.md#estados-da-valoración). |
 | `evaluation.forecast` | Execución promovida valorada: modelo, malla, `referenceTime` UTC, `runAgeSeconds` e avisos `stale_run` coa súa idade en segundos. |
 | `evaluation.points` | Os mesmos puntos ca `route.evaluationPoints`, na mesma orde editorial, coa altitude usada se se coñece, a coordenada rexistrada `forecastCoordinate` e, por variable, a coordenada que a fonte usou realmente en `effectivePoints`. |
-| `evaluation.candidates` | Xanelas candidatas que comezan en horas UTC enteiras, cos indicadores de precipitación, vento, temperatura e luz diúrna nesa orde, a condición limitante só nas xanelas `mixed` e `unfavorable`, as lecturas e ausencias da cota de neve e os avisos informativos. |
+| `evaluation.candidates` | Xanelas candidatas que comezan en horas UTC enteiras, cos indicadores de precipitación, vento, temperatura e luz diúrna nesa orde, a condición limitante só nas xanelas `mixed` e `unfavorable`, as lecturas e ausencias da cota de neve e os avisos informativos. A evidencia de luz diúrna leva `sunrise` e `sunset` do día solar UTC do inicio; só os omite, e é `unfavorable` no fin da xanela, cando ese día solar non se coñece e a xanela chega á data UTC seguinte. |
 
 Cada evidencia sinala o seu punto con `pointOrder`, a orde editorial desde 1.
 Todos os instantes son UTC. A precipitación é horaria en milímetros, o vento

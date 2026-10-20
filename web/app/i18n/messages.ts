@@ -176,6 +176,8 @@ export const messages = {
         evaluatedInstant: 'instante valorado',
         sunrise: 'saída do sol',
         sunset: 'posta do sol',
+        /** Daylight evidence of a window reaching the next UTC date, without a solar day. */
+        nextUtcDateWithoutSolar: 'a xanela remata na data UTC seguinte e non hai información solar do día de inicio',
         solarDate: 'data solar UTC',
         causes: {
           missing: 'falta o dato',
@@ -445,6 +447,7 @@ export const messages = {
         evaluatedInstant: 'instante valorado',
         sunrise: 'salida del sol',
         sunset: 'puesta del sol',
+        nextUtcDateWithoutSolar: 'la ventana termina en la fecha UTC siguiente y no hay información solar del día de inicio',
         solarDate: 'fecha solar UTC',
         causes: {
           missing: 'falta el dato',

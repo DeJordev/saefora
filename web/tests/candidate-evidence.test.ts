@@ -97,6 +97,14 @@ describe('isPresentedEvidence', () => {
     expect(isPresentedEvidence(value)).toBe(true)
   })
 
+  it('recognizes unfavourable daylight evidence without solar times, which the contract allows for the next UTC date', () => {
+    const value = withEvidence({
+      limitingCondition: { indicator: 'daylight', category: 'unfavorable', pointOrder: 1, instant: '2026-10-05T02:00:00Z' },
+    })
+
+    expect(isPresentedEvidence(value)).toBe(true)
+  })
+
   it.each([
     ['a missing indicator list', withEvidence({ indicators: undefined })],
     ['three indicators', withEvidence({ indicators: evidence().indicators.slice(0, 3) })],
@@ -131,6 +139,13 @@ describe('isPresentedEvidence', () => {
     ['a daylight absence with an instant for a solar date', withAbsence(3, { solarDate: '2026-10-04T00:00:00Z' })],
     ['an impossible solar date', withAbsence(3, { solarDate: '2026-02-30' })],
     ['a missing principal sunset', withEvidence({ limitingCondition: { ...evidence().limitingCondition, sunset: undefined } })],
+    ['a favourable principal daylight without solar times', withEvidence({
+      limitingCondition: { indicator: 'daylight', category: 'favorable', pointOrder: 1, instant: '2026-10-04T18:00:00Z' },
+    })],
+    ['an unfavourable principal daylight with only a sunrise', withEvidence({
+      limitingCondition: { indicator: 'daylight', category: 'unfavorable', pointOrder: 1, instant: '2026-10-05T02:00:00Z',
+        sunrise: '2026-10-04T06:30:00Z' },
+    })],
     ['a malformed principal sunrise', withEvidence({ limitingCondition: { ...evidence().limitingCondition, sunrise: '06:30' } })],
     ['a principal limit of an unknown indicator', withEvidence({ limitingCondition: { ...evidence().limitingCondition, indicator: 'snow' } })],
     ['a principal limit without its value', withEvidence({

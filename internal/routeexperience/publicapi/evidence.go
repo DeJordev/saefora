@@ -36,12 +36,46 @@ func (m pointMap) window(w hiking.Window) (api.CandidateWindow, error) {
 			return api.CandidateWindow{}, defect("indicator %d is %q", i, indicator.Indicator)
 		}
 	}
+	if err := nextDateDaylight(w); err != nil {
+		return api.CandidateWindow{}, err
+	}
 	limiting, err := m.optionalObservation(w.LimitingCondition)
 	if err != nil {
 		return api.CandidateWindow{}, err
 	}
 	window := api.CandidateWindow{Start: w.Start.UTC(), End: w.End.UTC(), Category: category, Indicators: indicators, LimitingCondition: limiting}
 	return m.snowEvidence(window, w)
+}
+
+// nextDateDaylight requires every daylight observation of w to carry both
+// solar times, except the evaluator's one known case without a solar day: an
+// unfavourable observation at the window end, which falls on a later UTC
+// date than the start.
+func nextDateDaylight(w hiking.Window) error {
+	observations := []*hiking.ConditionObservation{w.LimitingCondition}
+	for _, indicator := range w.Indicators {
+		observations = append(observations, indicator.WorstObservation)
+	}
+	for _, o := range observations {
+		if o != nil && o.Indicator == hiking.IndicatorDaylight && !solarTimesCoherent(w, *o) {
+			return defect("daylight observation without solar times outside a window reaching the next UTC date")
+		}
+	}
+	return nil
+}
+
+// solarTimesCoherent reports whether daylight observation o carries both
+// solar times or is the next-UTC-date case of w without them.
+func solarTimesCoherent(w hiking.Window, o hiking.ConditionObservation) bool {
+	if o.Sunrise != nil || o.Sunset != nil {
+		return o.Sunrise != nil && o.Sunset != nil
+	}
+	return o.Category == hiking.CategoryUnfavorable && o.Instant.Equal(w.End) && utcDate(w.End).After(utcDate(w.Start))
+}
+
+// utcDate returns the start of instant's UTC date.
+func utcDate(instant time.Time) time.Time {
+	return instant.UTC().Truncate(24 * time.Hour)
 }
 
 // snowEvidence adds a window's informational snow evidence to projected.
@@ -126,11 +160,12 @@ func (m pointMap) observation(o hiking.ConditionObservation) (api.ConditionObser
 	}
 	instant := o.Instant.UTC()
 	if o.Indicator == hiking.IndicatorDaylight {
-		if o.Sunrise == nil || o.Sunset == nil {
-			return projected, defect("daylight observation without solar times")
+		daylight := api.DaylightObservation{Indicator: api.DaylightObservationIndicatorDaylight, Category: category, PointOrder: order, Instant: instant}
+		if o.Sunrise != nil && o.Sunset != nil {
+			sunrise, sunset := o.Sunrise.UTC(), o.Sunset.UTC()
+			daylight.Sunrise, daylight.Sunset = &sunrise, &sunset
 		}
-		return projected, encoded(projected.FromDaylightObservation(api.DaylightObservation{Indicator: api.DaylightObservationIndicatorDaylight,
-			Category: category, PointOrder: order, Instant: instant, Sunrise: o.Sunrise.UTC(), Sunset: o.Sunset.UTC()}))
+		return projected, encoded(projected.FromDaylightObservation(daylight))
 	}
 	if o.Value == nil {
 		return projected, defect("%s observation without a value", o.Indicator)
