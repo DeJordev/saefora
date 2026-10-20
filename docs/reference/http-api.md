@@ -15,6 +15,13 @@ Todas as respostas definen `Cache-Control: no-store` e JSON. A predición só se
 expón dentro da valoración dunha ruta publicada. Para o significado da dispoñibilidade, véxase
 [vida e esquema](../explanation/readiness.md).
 
+As páxinas web teñen os seus propios parámetros de URL, descritos na
+[navegación compartible](../explanation/route-navigation.md#parámetros), que
+non amplían a API. O catálogo web só ofrece 120, 240, 360 ou 480 minutos,
+aínda que `maxDurationMinutes` admite calquera enteiro do seu rango, e o día
+`date` do detalle nunca se envía á API: a valoración rexeita calquera query
+string.
+
 ## Valoración dunha ruta
 
 `GET /api/v1/routes/{routeId}/evaluation` valora todos os puntos da revisión
