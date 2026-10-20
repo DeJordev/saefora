@@ -38,8 +38,9 @@ http://%[2]s {
 `
 
 // releaseConfig is the site a generated route page release needs: the guard
-// over the release's public and artifact roots, and the shared error
-// fragment serving the release's localized error documents.
+// over the release's public and artifact roots, the public API proxied to the
+// same API that answers the guard, as a browser on the site requests it, and
+// the shared error fragment serving the release's localized error documents.
 const releaseConfig = `{
 	admin off
 	auto_https off
@@ -52,6 +53,9 @@ import %[6]s
 http://%[2]s {
 	root * %[3]s/public
 	import saefora_route_guard %[4]s %[5]s/artifacts
+	handle /api/* {
+		reverse_proxy %[4]s
+	}
 	handle {
 		file_server
 	}
@@ -83,7 +87,7 @@ func Start(t *testing.T, checkAddr, siteRoot, artifactRoot string) string {
 
 // StartRelease runs the pinned Caddy serving a route page release directory
 // (public, artifacts and errors) with the shared guard and error fragments,
-// and returns the site's base URL.
+// proxies /api/* to checkAddr, and returns the site's base URL.
 func StartRelease(t *testing.T, checkAddr, release string) string {
 	t.Helper()
 

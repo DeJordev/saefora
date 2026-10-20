@@ -26,7 +26,8 @@ import (
 	"github.com/DeJordev/saefora/internal/routeexperience/publicationtoken"
 )
 
-// detailSmokeOwnerTimeout bounds the owner's own HTTP proofs and generation.
+// detailSmokeOwnerTimeout bounds the owner's HTTP proofs, generation and
+// browser smoke.
 const detailSmokeOwnerTimeout = 10 * time.Minute
 
 // TestRouteExperienceDetailBrowserSmoke owns one published bilingual route in
@@ -36,8 +37,10 @@ const detailSmokeOwnerTimeout = 10 * time.Minute
 // guard. It proves over real HTTP that list, detail and evaluation agree on
 // the published revision, rounded duration, run, candidates and policy, and
 // that Caddy serves the route's pages in both locales without forecast data,
-// then writes the manifest for the browser smoke. Cleanup restores the
-// promoted run and removes only owned rows, failing when any remain.
+// then writes the manifest and runs both locale walkthroughs of the browser
+// smoke while all of it stays live; it needs the generated web output and
+// Chromium, and fails without them. Cleanup restores the promoted run and
+// removes only owned rows, failing when any remain.
 func TestRouteExperienceDetailBrowserSmoke(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), detailSmokeOwnerTimeout)
 	defer cancel()
@@ -71,11 +74,18 @@ func TestRouteExperienceDetailBrowserSmoke(t *testing.T) {
 			absent: []string{"2097-06-01"}},
 		"es detail": {path: "/es/rutas/" + routeID.String() + "/", status: 200, present: []string{detailSmokeNameES, `lang="es"`},
 			absent: []string{"2097-06-01"}},
+		"api list": {path: "/api/v1/routes?" + listQuery(20, detailBrowserSmokeBand), status: 200, present: []string{routeID.String()}},
 	})
 
 	manifest := detailSmokeManifest{Version: 1, Origin: origin, Area: bandBBox(detailBrowserSmokeBand), Route: route, Evaluation: evaluation}
-	assertDetailSmokeManifest(t, writeDetailSmokeManifest(t, manifest), manifest, key)
+	path := writeDetailSmokeManifest(t, manifest)
+	assertDetailSmokeManifest(t, path, manifest, key)
+	runBrowserSmoke(t, ctx, "run-detail-e2e.mjs", path, detailSmokeVerified)
 }
+
+// detailSmokeVerified is the summary of a detail smoke whose report proves
+// both locale walkthroughs executed.
+const detailSmokeVerified = "Detail smoke browser run verified: detail-smoke 2 tests."
 
 // detailSmokeManifest is version 1 of the manifest parsed by
 // parseDetailSmokeManifest in web/tests/support/scenario.ts. It carries only

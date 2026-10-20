@@ -214,7 +214,7 @@ test('reads a written report and names the scenario when it is missing or malfor
 })
 
 test('the required inventory is explicit, duplicate-free and covers both locales', () => {
-  assert.deepEqual(Object.keys(requiredInventory), ['ready', 'unavailable', 'smoke', 'detail-ready'])
+  assert.deepEqual(Object.keys(requiredInventory), ['ready', 'unavailable', 'smoke', 'detail-ready', 'detail-smoke'])
   for (const identities of Object.values(requiredInventory)) {
     assert.equal(new Set(identities).size, identities.length)
     assert.ok(identities.some((identity) => /: \/(rutas\/)? /.test(identity)))
@@ -233,4 +233,12 @@ test('every detail case runs in both locales at desktop and 320 px', () => {
   for (const [behaviour, cells] of cases) {
     assert.deepEqual(cells.toSorted(), ['320 px /es/rutas/', '320 px /rutas/', 'desktop /es/rutas/', 'desktop /rutas/'], behaviour)
   }
+})
+
+test('the real detail smoke is one desktop walkthrough per locale', () => {
+  assert.deepEqual(requiredInventory['detail-smoke'].map((identity) => identity.split(' › ').slice(0, 3).join(' › ')), [
+    'chromium › route-detail-smoke.spec.ts › desktop',
+    'chromium › route-detail-smoke.spec.ts › desktop',
+  ])
+  assert.deepEqual(requiredInventory['detail-smoke'].map((identity) => /^detail-smoke: (\/rutas\/|\/es\/rutas\/) /.exec(identity.split(' › ')[3])?.[1]), ['/rutas/', '/es/rutas/'])
 })

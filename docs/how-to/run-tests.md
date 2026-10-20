@@ -134,18 +134,24 @@ valores horarios de temperatura, vento e precipitación de 49 horas, coa
 información solar de cada día como a garda a inxestión, e promove esa
 execución despois de anotar a execución promovida anterior. Serve a API real
 cun instante de consulta fixo (2097-06-01T05:30Z) e unha clave de sinatura
-desbotable, xera as páxinas de rutas a través desa API e sérveas con Caddy e
-a garda real. Comproba por HTTP real que a listaxe da banda, a ficha e a
+desbotable, xera as páxinas de rutas a través desa API e sérveas con Caddy, a
+garda real e a API pública redirixida a esa mesma API. Comproba por HTTP real que a listaxe da banda, a ficha e a
 valoración coinciden na publicación, a duración arredondada a catro horas, a
 execución, a política e as 40 xanelas horarias esperadas, e que Caddy serve
-a ficha en galego e en castelán sen datos de predición. Despois escribe o
-manifesto da versión 1 cos valores públicos esperados, sen clave nin
-identificadores internos. Ao rematar, tamén tras un fallo, borra só as súas
+a ficha en galego e en castelán sen datos de predición e a API pública.
+Despois escribe o manifesto da versión 1 cos valores públicos esperados, sen
+clave nin identificadores internos, e mentres todo segue servido executa a
+proba de navegador `detail-smoke` mediante
+`node web/scripts/run-detail-e2e.mjs --smoke-manifest <ruta>`; esixe a liña
+`Detail smoke browser run verified: detail-smoke 2 tests.`. Ao rematar, tamén tras un fallo, borra só as súas
 filas, restaura a execución promovida anterior só se aínda apunta á súa e,
 se outra execución a cambiou mentres tanto, falla informando do conflito sen
 sobrescribila; finalmente falla se queda algunha fila súa ou da banda. Non
 se debe executar en paralelo con outras probas que modifiquen o arquivo de
-predicións. Aínda non abre o navegador:
+predicións. Precisa a saída xerada (`make build`) e Chromium, e falla sen
+eles en vez de omitirse. O límite de dez minutos cobre tamén o navegador: ao
+esgotalo interrompe o runner e, se non remata en 30 segundos, mátao e informa
+de que a limpeza dos seus procesos queda sen confirmar:
 
 ```sh
 make test-integration RUN=TestRouteExperienceDetailBrowserSmoke
@@ -184,10 +190,11 @@ metadatos, carcasa sen JavaScript e API non dispoñible) e
 `web/tests/e2e/route-detail.spec.ts` (a ficha de ruta),
 `web/tests/e2e/route-detail-states.spec.ts` (os estados da ficha),
 `web/tests/e2e/route-detail-navigation.spec.ts` (datas e navegación),
-`web/tests/e2e/route-detail-refresh.spec.ts` (actualización e metodoloxía) e
-`web/tests/e2e/route-detail-map.spec.ts` (o mapa da ficha). Os demais módulos dese
+`web/tests/e2e/route-detail-refresh.spec.ts` (actualización e metodoloxía),
+`web/tests/e2e/route-detail-map.spec.ts` (o mapa da ficha) e
+`web/tests/e2e/route-detail-smoke.spec.ts` (a proba real da ficha). Os demais módulos dese
 directorio pertencen a outros harnesses. Cada proba leva a etiqueta do seu
-escenario (`@ready`, `@unavailable`, `@smoke` ou `@detail-ready`) e a configuración
+escenario (`@ready`, `@unavailable`, `@smoke`, `@detail-ready` ou `@detail-smoke`) e a configuración
 selecciona as do escenario en curso antes de executalas, polo que ningunha
 aparece como omitida.
 
@@ -238,8 +245,8 @@ acepta argumentos de Playwright nin arrinca outra API, arnés ou proba de Go.
 Os dous escenarios comparan o seu informe co inventario de
 `web/scripts/e2e-execution.mjs`. Mentres ese inventario non rexistre probas
 dun escenario, o runner falla antes de arrincar nada en vez de declarar unha
-aceptación sen probas. Hoxe só `detail-ready` ten probas rexistradas, e
-`test:e2e` aínda non executa este runner. Para executalo, despois de
+aceptación sen probas. `detail-smoke` rexistra exactamente dúas probas, unha
+por idioma en escritorio. `test:e2e` aínda non executa este runner. Para executalo, despois de
 `make build` e sen ningunha outra xeración en curso:
 
 ```sh
@@ -381,6 +388,20 @@ erros de páxina, consola ou rede. Le o manifesto desa proba de Go desde
 `E2E_SMOKE_MANIFEST`, unha variable só para probas que a configuración acepta
 unicamente no escenario `smoke`, cunha ruta absoluta e contra unha orixe
 loopback; o manifesto valídase e nunca chega ao sitio xerado.
+
+`web/tests/e2e/route-detail-smoke.spec.ts` é a proba real da ficha no
+escenario `detail-smoke`, en escritorio e nos dous idiomas: sen interceptar
+ningunha petición nin activar o mapa, abre o catálogo ligado á zona da ruta
+que publicou `TestRouteExperienceDetailBrowserSmoke`, selecciona a ruta co
+teclado e comproba o nome, o desnivel, a duración prevista e a valorada, a
+consulta e a execución, e as xanelas do primeiro día local fronte ao
+manifesto. Despois cambia ao segundo día, abre co teclado as condicións da
+primeira xanela e a metodoloxía coa súa política e execución, analiza Axe e
+actualiza a predición co teclado: esixe unha segunda valoración real con
+resposta 200, a mesma consulta e execución baixo o reloxo fixo, o día e as
+xanelas escollidos e os mesmos feitos da ruta. A única petición á listaxe é
+a do catálogo e non pode haber erros de páxina, consola ou rede. As carreiras
+entre revisións e o mapa quedan nas probas deterministas da ficha.
 
 Volver a «calquera duración» faise con `selectOption`: Chromium une nunha
 única busca as teclas escritas en menos dun segundo e en macOS as frechas e

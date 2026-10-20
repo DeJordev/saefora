@@ -222,6 +222,10 @@ export const requiredInventory = {
     'chromium › route-detail-map.spec.ts › 320 px › detail-ready: /es/rutas/ removes the map and its cartography work when leaving for the catalogue',
     'chromium › route-detail-map.spec.ts › 320 px › detail-ready: /es/rutas/ keeps the map for the same publication and draws the track of a replacement only after activation',
   ],
+  'detail-smoke': [
+    'chromium › route-detail-smoke.spec.ts › desktop › detail-smoke: /rutas/ selects the owned route by keyboard and reads, expands and refreshes its real evaluation',
+    'chromium › route-detail-smoke.spec.ts › desktop › detail-smoke: /es/rutas/ selects the owned route by keyboard and reads, expands and refreshes its real evaluation',
+  ],
 }
 
 /** Reads one scenario's Playwright JSON report, naming the scenario on failure. */
