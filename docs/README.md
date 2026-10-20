@@ -1,8 +1,8 @@
 # Documentación de Sae Fora
 
 Esta documentación explica o que fai hoxe Sae Fora e como traballar no seu
-código. Describe só o que xa está implementado e está escrita en galego; a
-versión en castelán publicarase máis adiante.
+código. Describe só o que xa está implementado e está escrita en galego,
+aínda que a interface web tamén se ofrece en castelán.
 
 ## Tipos de documento
 
