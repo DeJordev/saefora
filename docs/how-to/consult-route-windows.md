@@ -71,12 +71,16 @@ chegan ata onde alcanza a predición dispoñible, non a un número fixo de días
 O selector «Día» ofrece só os días con xanelas, segundo a data local de inicio
 en Europe/Madrid, e comeza no primeiro. Cada xanela mostra a súa hora de inicio
 coa diferenza con UTC (por exemplo, `02:00 (UTC+01:00)`), a data do final se
-remata ao día seguinte e unha categoría en texto:
+remata ao día seguinte e unha categoría en texto. A categoría é a da evidencia
+menos favorable, nesta orde: desfavorable, incompleta, mixta e favorable.
 
-- **Favorable**: ningún criterio se sae das marxes favorables.
-- **Mixta**: polo menos unha condición está nas marxes intermedias.
-- **Desfavorable**: polo menos unha condición coñecida é desfavorable.
-- **Valoración incompleta**: faltan datos necesarios; non indica mal tempo.
+- **Desfavorable**: polo menos unha condición coñecida é desfavorable, aínda
+  que falten outros datos.
+- **Valoración incompleta**: falta un dato necesario que podería cambiar a
+  categoría e ningún valor coñecido é desfavorable; non indica mal tempo.
+- **Mixta**: hai todos os datos, ningún é desfavorable e polo menos unha
+  condición está nas marxes intermedias.
+- **Favorable**: hai todos os datos e ningún sae das marxes favorables.
 
 Se ningunha xanela é favorable, a páxina dío e segue mostrándoas todas.
 
