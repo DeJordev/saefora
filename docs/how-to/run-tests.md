@@ -536,7 +536,10 @@ O arnés `web/tests/support/detail-harness.mjs` crea para cada execución a súa
 propia API de proba, xeración e Caddy; importalo non arranca nada. Ao
 rematar, fallar, esgotar os 240 segundos ou recibir SIGINT ou SIGTERM, a
 proba pecha o navegador, a API e Caddy (con SIGKILL se Caddy non para en
-cinco segundos) e borra o directorio temporal antes de saír con erro. Un
+cinco segundos) e borra o directorio temporal antes de saír con erro. A
+cancelación da xeración agarda a saída do xerador antes de pechar a API e
+borrar os seus ficheiros; se non remata en cinco segundos, forza
+SIGKILL sen repetir SIGTERM durante a limpeza cooperativa. Un
 fallo de limpeza tamén fai fallar a execución. `npm --prefix web test`
 comproba ese ciclo de vida con procesos simulados.
 

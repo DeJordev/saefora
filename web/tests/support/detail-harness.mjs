@@ -68,7 +68,7 @@ async function stopProcess(child, timeoutMs) {
     return
   }
   const exited = once(child, 'exit')
-  child.kill('SIGTERM')
+  if (!child.killed) child.kill('SIGTERM')
   let timer
   const graceful = await Promise.race([
     exited.then(() => true),
@@ -91,11 +91,19 @@ async function assertNoForecastData(directory, sentinels) {
   }
 }
 
-async function generate({ generator, apiOrigin, output, signal }) {
+async function generate({ generator, apiOrigin, output, signal, shutdownTimeoutMs }) {
+  const execution = run(generator.command, [...generator.arguments, '--api-base', apiOrigin, '--output', output],
+    { cwd: repository, maxBuffer: 64 * 1024 * 1024, signal })
   try {
-    await run(generator.command, [...generator.arguments, '--api-base', apiOrigin, '--output', output],
-      { cwd: repository, maxBuffer: 64 * 1024 * 1024, signal })
+    await execution
   } catch (error) {
+    // execFile rejects on abort before the child exits. Keep its API and files
+    // alive until graceful shutdown finishes, or force termination at the bound.
+    try {
+      await stopProcess(execution.child, shutdownTimeoutMs)
+    } catch (cleanupFailure) {
+      throw new AggregateError([error, cleanupFailure], `${error.message}; generator cleanup failed: ${cleanupFailure.message}`)
+    }
     signal?.throwIfAborted()
     throw new Error(`route page generation failed: ${error.stderr?.trim() || error.message}`, { cause: error })
   }
@@ -179,7 +187,7 @@ export async function startDetailHarness({
     const apiAddress = await listen(api)
     cleanups.unshift(() => closeServer(api))
     const pages = join(work, 'pages')
-    await generate({ generator, apiOrigin: `http://${apiAddress}`, output: pages, signal })
+    await generate({ generator, apiOrigin: `http://${apiAddress}`, output: pages, signal, shutdownTimeoutMs })
     await assertNoForecastData(pages, forecastSentinels)
     onGenerated()
     const release = join(pages, 'current')

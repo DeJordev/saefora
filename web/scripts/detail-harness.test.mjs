@@ -10,13 +10,27 @@ const SENTINEL = 'forecast-sentinel-7.25'
 
 // The fake generator proves the fixture API answers during generation and
 // writes a release whose page may carry the forecast sentinel.
-function generatorSource(mode) {
+function generatorSource(mode, cleanupFile) {
   return `
-import { mkdir, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { access, mkdir, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import { parseArgs } from 'node:util'
 const { values } = parseArgs({ options: { 'api-base': { type: 'string' }, output: { type: 'string' } } })
 const mode = ${JSON.stringify(mode)}
+if (mode === 'delayed-abort' || mode === 'stubborn-abort') {
+  process.once('SIGTERM', () => {
+    if (mode === 'stubborn-abort') return
+    setTimeout(async () => {
+      try {
+        await access(dirname(values.output))
+        await writeFile(${JSON.stringify(cleanupFile)}, 'cleaned before directory removal')
+      } finally { process.exit(0) }
+    }, 100)
+  })
+  setInterval(() => {}, 1000)
+  await fetch(values['api-base'] + '/generator-ready?pid=' + process.pid)
+  await new Promise(() => {})
+}
 if (mode === 'hang') await new Promise(() => setInterval(() => {}, 1000))
 if (mode === 'fail') process.exit(3)
 const answer = await fetch(values['api-base'] + '/api/v1/routes').then((response) => response.text())
@@ -43,10 +57,12 @@ async function fakes(t, { generator = '', caddy } = {}) {
   const directory = await mkdtemp(join(tmpdir(), 'saefora-detail-harness-test-'))
   t.after(() => rm(directory, { recursive: true, force: true }))
   const pidFile = join(directory, 'caddy.pid')
-  await writeFile(join(directory, 'generator.mjs'), generatorSource(generator))
+  const cleanupFile = join(directory, 'generator-cleanup')
+  await writeFile(join(directory, 'generator.mjs'), generatorSource(generator, cleanupFile))
   await writeFile(join(directory, 'caddy.mjs'), caddySource(pidFile, caddy))
   return {
     pidFile,
+    cleanupFile,
     options: {
       generator: { command: process.execPath, arguments: [join(directory, 'generator.mjs')] },
       caddy: { command: process.execPath, arguments: [join(directory, 'caddy.mjs')] },
@@ -160,6 +176,36 @@ test('aborts a hanging generation and releases what it owned', async (t) => {
   const work = await rejection(started, /interrupted by SIGINT/)
   assert.equal(await gone(work), true)
 })
+
+for (const mode of ['delayed-abort', 'stubborn-abort']) {
+  test(`waits for ${mode} generation to exit before releasing its API and directory`, { timeout: 5_000 }, async (t) => {
+    const { options, cleanupFile } = await fakes(t, { generator: mode })
+    const controller = new AbortController()
+    let ready
+    const generatorReady = new Promise((resolveReady) => { ready = resolveReady })
+    let pid
+    let apiOrigin
+    const started = startDetailHarness({
+      ...options,
+      signal: controller.signal,
+      handleAPI: (request, response) => {
+        pid = Number(new URL(request.url, 'http://localhost').searchParams.get('pid'))
+        apiOrigin = `http://${request.headers.host}`
+        response.end('ready')
+        ready()
+      },
+    })
+    t.after(() => { if (pid && running(pid)) process.kill(pid, 'SIGKILL') })
+    await generatorReady
+    controller.abort(new Error('interrupted by SIGINT'))
+    const work = await rejection(started, /interrupted by SIGINT/)
+
+    assert.equal(running(pid), false, 'generator exited before startup rejected')
+    assert.equal(await apiAnswers(apiOrigin), false)
+    assert.equal(await gone(work), true)
+    if (mode === 'delayed-abort') assert.equal(await readFile(cleanupFile, 'utf8'), 'cleaned before directory removal')
+  })
+}
 
 // The test timeout turns a missing escalation into a failure instead of a hang,
 // and the fake that ignores SIGTERM is killed even then.
