@@ -125,7 +125,10 @@ async function runSmokePass({ smokeManifest, playwrightArguments, inventory, rep
   return `Detail smoke browser run verified: detail-smoke ${executed} tests.`
 }
 
-async function runDeterministicPass({ playwrightArguments, inventory, reports, startHarness, signal, ...options }) {
+async function runDeterministicPass({ playwrightArguments, inventory, reports, startHarness, signal, env, ...options }) {
+  if (env.E2E_DETAIL_SMOKE_MANIFEST !== undefined) {
+    throw new Error('E2E_DETAIL_SMOKE_MANIFEST is accepted only for the detail-smoke scenario.')
+  }
   requireInventory(inventory, 'detail-ready')
   const mode = playwrightArguments.length > 0 ? 'focused' : 'full'
   const fixture = detailFixtureAPI()
@@ -177,6 +180,7 @@ export async function runDetailE2E({
   playwrightArguments = process.argv.slice(2),
   smokeManifest,
   signal,
+  env = process.env,
   startHarness = startDetailHarness,
   runPlaywright = runPlaywrightScenario,
   inventory = requiredInventory,
@@ -186,7 +190,7 @@ export async function runDetailE2E({
   const options = { playwrightArguments, inventory, reports, signal, runPlaywright, output }
   try {
     return smokeManifest === undefined
-      ? await runDeterministicPass({ ...options, startHarness })
+      ? await runDeterministicPass({ ...options, startHarness, env })
       : await runSmokePass({ ...options, smokeManifest })
   } catch (error) {
     if (signal?.aborted) {

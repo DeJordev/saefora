@@ -16,14 +16,10 @@ export type ScenarioName = (typeof scenarioNames)[number]
  * value would select no assertion and still report success.
  */
 export function resolveScenario(value: string | undefined): ScenarioName {
-  const known: readonly string[] = scenarioNames
-  if (value !== undefined && known.includes(value)) {
+  if (value !== undefined && (scenarioNames as readonly string[]).includes(value)) {
     return value as ScenarioName
   }
-
-  throw new Error(
-    `E2E_SCENARIO must be one of: ${scenarioNames.join(', ')}. Run npm run test:e2e, which sets it per managed scenario.`,
-  )
+  throw new Error(`E2E_SCENARIO must be one of: ${scenarioNames.join(', ')}. Run npm run test:e2e, which sets it per managed scenario.`)
 }
 
 /** Returns the Playwright tag that assigns a browser test to one scenario. */
@@ -42,28 +38,34 @@ export function scenarioGrep(name: ScenarioName): RegExp {
 const loopbackHosts = new Set(['127.0.0.1', '[::1]', 'localhost'])
 const madridDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' })
 
+function manifestPath(
+  scenario: ScenarioName, expected: 'smoke' | 'detail-smoke', variable: string, owner: string, path: string | undefined, origin: string,
+): string | undefined {
+  if (scenario !== expected) {
+    if (path !== undefined) throw new Error(`${variable} is accepted only for the ${expected} scenario.`)
+    return undefined
+  }
+  if (!path) throw new Error(`The ${expected} scenario requires ${variable}, written by ${owner}.`)
+  if (!path.startsWith('/')) throw new Error(`${variable} must be an absolute path.`)
+  if (!loopbackHosts.has(new URL(origin).hostname)) throw new Error(`The ${expected} scenario runs only against a loopback origin.`)
+  return path
+}
+
 /**
  * Resolves the owned smoke manifest path. Only the smoke scenario, against a
  * loopback origin, may carry one, and it must carry one; the manifest is a
  * test-only input that never reaches the generated site.
  */
 export function resolveSmokeManifestPath(scenario: ScenarioName, path: string | undefined, origin: string): string | undefined {
-  if (scenario !== 'smoke') {
-    if (path !== undefined) {
-      throw new Error('E2E_SMOKE_MANIFEST is accepted only for the smoke scenario.')
-    }
-    return undefined
-  }
-  if (path === undefined || path === '') {
-    throw new Error('The smoke scenario requires E2E_SMOKE_MANIFEST, written by TestRouteExperienceCatalogueBrowserSmoke.')
-  }
-  if (!path.startsWith('/')) {
-    throw new Error('E2E_SMOKE_MANIFEST must be an absolute path.')
-  }
-  if (!loopbackHosts.has(new URL(origin).hostname)) {
-    throw new Error('The smoke scenario runs only against a loopback origin.')
-  }
-  return path
+  return manifestPath(scenario, 'smoke', 'E2E_SMOKE_MANIFEST', 'TestRouteExperienceCatalogueBrowserSmoke', path, origin)
+}
+
+/**
+ * Resolves the owned detail smoke manifest path. Only the detail-smoke
+ * scenario, against a loopback origin, may carry one, and it must carry one.
+ */
+export function resolveDetailSmokeManifestPath(scenario: ScenarioName, path: string | undefined, origin: string): string | undefined {
+  return manifestPath(scenario, 'detail-smoke', 'E2E_DETAIL_SMOKE_MANIFEST', 'TestRouteExperienceDetailBrowserSmoke', path, origin)
 }
 
 /** A route the smoke's Go owner published, with the facts the browser shows. */

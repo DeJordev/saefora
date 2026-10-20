@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  parseDetailSmokeManifest, parseSmokeManifest, resolveScenario, resolveSmokeManifestPath, scenarioGrep, scenarioNames, scenarioTag,
+  parseDetailSmokeManifest, parseSmokeManifest, resolveDetailSmokeManifestPath, resolveScenario, resolveSmokeManifestPath, scenarioGrep, scenarioNames, scenarioTag,
 } from './scenario'
 
 describe('resolveScenario', () => {
@@ -59,6 +59,25 @@ describe('resolveSmokeManifestPath', () => {
   it('rejects a manifest outside the smoke scenario or a non-loopback origin', () => {
     expect(() => resolveSmokeManifestPath('ready', '/tmp/manifest.json', origin)).toThrow(/only for the smoke scenario/)
     expect(() => resolveSmokeManifestPath('smoke', '/tmp/manifest.json', 'https://saefora.com')).toThrow(/loopback/)
+  })
+})
+
+describe('resolveDetailSmokeManifestPath', () => {
+  const origin = 'http://127.0.0.1:41234'
+
+  it('requires a manifest only for the detail-smoke scenario', () => {
+    expect(resolveDetailSmokeManifestPath('detail-ready', undefined, origin)).toBeUndefined()
+    expect(resolveDetailSmokeManifestPath('detail-smoke', '/tmp/detail-manifest.json', origin)).toBe('/tmp/detail-manifest.json')
+  })
+
+  it('rejects a detail-smoke scenario without its owned manifest', () => {
+    expect(() => resolveDetailSmokeManifestPath('detail-smoke', undefined, origin)).toThrow(/E2E_DETAIL_SMOKE_MANIFEST/)
+    expect(() => resolveDetailSmokeManifestPath('detail-smoke', 'relative.json', origin)).toThrow(/absolute/)
+  })
+
+  it('rejects a detail manifest outside the detail-smoke scenario or a non-loopback origin', () => {
+    expect(() => resolveDetailSmokeManifestPath('detail-ready', '/tmp/detail-manifest.json', origin)).toThrow(/only for the detail-smoke scenario/)
+    expect(() => resolveDetailSmokeManifestPath('detail-smoke', '/tmp/detail-manifest.json', 'https://saefora.com')).toThrow(/loopback/)
   })
 })
 

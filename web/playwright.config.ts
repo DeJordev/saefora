@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test'
 
-import { resolveScenario, resolveSmokeManifestPath, scenarioGrep } from './tests/support/scenario'
+import { resolveDetailSmokeManifestPath, resolveScenario, resolveSmokeManifestPath, scenarioGrep } from './tests/support/scenario'
 
 // Both values come from the managed scenario the runner starts. Validating them
 // here fails the run before any worker starts, so a misconfigured suite cannot
@@ -12,6 +12,7 @@ if (!baseURL) {
   throw new Error('E2E_BASE_URL must name the managed loopback origin. Run npm run test:e2e, which sets it per scenario.')
 }
 resolveSmokeManifestPath(scenario, process.env.E2E_SMOKE_MANIFEST, baseURL)
+resolveDetailSmokeManifestPath(scenario, process.env.E2E_DETAIL_SMOKE_MANIFEST, baseURL)
 
 export default defineConfig({
   testDir: './tests/e2e',

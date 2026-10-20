@@ -230,8 +230,7 @@ async function writeManifest(t, origin, change = (manifest) => manifest) {
   return path
 }
 
-// The owner's release is already served; the smoke path must neither start a
-// harness nor dispatch any owner.
+// The smoke path must neither start a harness nor dispatch any owner.
 const forbiddenHarness = async () => assert.fail('the smoke path started a harness')
 
 test('runs only the real detail smoke against the origin its owner serves', async (t) => {
@@ -260,6 +259,7 @@ test('rejects every invalid smoke invocation before dispatching the browser', as
   const unreachable = await listen(() => {})
   await unreachable.close()
   const cases = [
+    ['a detail smoke manifest in the deterministic pass', { env: { E2E_DETAIL_SMOKE_MANIFEST: '/tmp/detail-smoke-manifest.json' } }, /only for the detail-smoke scenario/],
     ['a relative manifest path', { smokeManifest: 'detail-smoke-manifest.json' }, /must be absolute/],
     ['Playwright filters', { smokeManifest: await writeManifest(t, owner.origin), playwrightArguments: ['--grep', 'x'] }, /accepts no Playwright arguments/],
     ['a missing manifest', { smokeManifest: '/nonexistent/detail-smoke-manifest.json' }, /could not be read/],
@@ -272,8 +272,7 @@ test('rejects every invalid smoke invocation before dispatching the browser', as
     const playwright = playwrightDouble()
     await assert.rejects(
       runDetailE2E({ playwrightArguments: [], startHarness: forbiddenHarness, runPlaywright: playwright.run, inventory, output: quiet, ...options }),
-      message,
-      name,
+      message, name,
     )
     assert.equal(playwright.calls.length, 0, name)
   }
