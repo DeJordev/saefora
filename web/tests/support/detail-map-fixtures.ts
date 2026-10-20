@@ -28,7 +28,10 @@ export type Cartography = { failStyle: boolean; requests: string[]; referrers: s
 /** The style URL the generated pages embed. */
 export const styleURL = `https://${CARTOGRAPHY_HOSTS[0]}${STYLE_PATH}`
 
-/** Answers the IGN style and records every request that leaves the site. */
+/**
+ * Answers the IGN style and records every request that leaves the site. Route
+ * handlers are drained on teardown by `DetailFixture.dispose()`.
+ */
 export async function serveDetailCartography(page: Page, site: string): Promise<Cartography> {
   const cartography: Cartography = { failStyle: false, requests: [], referrers: [], foreign: [] }
   page.on('request', (request) => {

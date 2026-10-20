@@ -109,8 +109,8 @@ async function generate({ generator, apiOrigin, output, signal, shutdownTimeoutM
   }
 }
 
-async function resolveCaddy() {
-  const { stdout } = await run('go', ['tool', '-modfile=tools/caddy/go.mod', '-n', 'caddy'], { cwd: repository })
+async function resolveCaddy(signal) {
+  const { stdout } = await run('go', ['tool', '-modfile=tools/caddy/go.mod', '-n', 'caddy'], { cwd: repository, signal })
   return { command: stdout.trim(), arguments: [] }
 }
 
@@ -138,14 +138,15 @@ async function waitForCaddy(caddy, origin, signal) {
     if (caddy.process.exitCode !== null || caddy.process.signalCode) {
       throw new Error(`caddy exited with status ${caddy.process.exitCode ?? caddy.process.signalCode} before serving`)
     }
-    if (await fetch(origin, { signal: AbortSignal.timeout(1_000) }).then((answer) => answer.ok, () => false)) return
+    const probeSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(1_000)]) : AbortSignal.timeout(1_000)
+    if (await fetch(origin, { signal: probeSignal }).then((answer) => answer.ok, () => false)) return
     await new Promise((resolveWait) => setTimeout(resolveWait, CADDY_POLL_MS))
   }
   throw new Error('caddy did not serve')
 }
 
 async function startCaddy({ caddy, work, apiAddress, release, signal, cleanups, shutdownTimeoutMs }) {
-  const { command, arguments: prefix } = caddy ?? await resolveCaddy()
+  const { command, arguments: prefix } = caddy ?? await resolveCaddy(signal)
   const site = await freeAddress()
   const config = join(work, 'Caddyfile')
   await writeFile(config, caddyfile(site, apiAddress, release))
