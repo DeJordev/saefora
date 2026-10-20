@@ -227,20 +227,23 @@ func expectedDetailSmokeCandidates(t *testing.T, served []detailSmokeCandidate) 
 	for i, start := range starts {
 		got := served[i]
 		end := start.Add(detailSmokeHours * time.Hour)
-		if !got.Start.Equal(start) || !got.End.Equal(end) || !validDetailSmokeCategory(got.Category) {
-			t.Fatalf("candidate %d is %+v, want %s to %s with a public category", i, got, start, end)
+		if !got.Start.Equal(start) || !got.End.Equal(end) || got.Category != detailSmokeCategory(start) {
+			t.Fatalf("candidate %d is %+v, want %s to %s with category %s", i, got, start, end, detailSmokeCategory(start))
 		}
-		candidates[i] = detailSmokeCandidate{Start: start, End: end, Category: got.Category}
+		candidates[i] = detailSmokeCandidate{Start: start, End: end, Category: detailSmokeCategory(start)}
 	}
 	return candidates
 }
 
-func validDetailSmokeCategory(category string) bool {
-	switch category {
-	case "favorable", "mixed", "unfavorable", "incomplete":
-		return true
+// detailSmokeCategory is independent fixture evidence: 14 °C, 3 m/s wind
+// and no precipitation are favorable. With solar times 04:59–20:08 UTC,
+// only four-hour starts at 05–16 fit in daylight; other whole-hour starts
+// exceed even hiking-v1's 30-minute margin. No mixed category is expected.
+func detailSmokeCategory(start time.Time) string {
+	if hour := start.UTC().Hour(); hour >= 5 && hour <= 16 {
+		return "favorable"
 	}
-	return false
+	return "unfavorable"
 }
 
 // getDetailSmokeBody requests url from the owned API listener, requires a

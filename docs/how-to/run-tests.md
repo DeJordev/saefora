@@ -137,7 +137,9 @@ cun instante de consulta fixo (2097-06-01T05:30Z) e unha clave de sinatura
 desbotable, xera as páxinas de rutas a través desa API e sérveas con Caddy, a
 garda real e a API pública redirixida a esa mesma API. Comproba por HTTP real que a listaxe da banda, a ficha e a
 valoración coinciden na publicación, a duración arredondada a catro horas, a
-execución, a política e as 40 xanelas horarias esperadas, e que Caddy serve
+execución, a política e as 40 xanelas horarias esperadas (23 favorables e 17
+desfavorables, derivadas dos valores e das horas solares fixas, sen copiar
+as categorías da resposta), e que Caddy serve
 a ficha en galego e en castelán sen datos de predición e a API pública.
 Despois escribe o manifesto da versión 1 cos valores públicos esperados, sen
 clave nin identificadores internos, e mentres todo segue servido executa a
