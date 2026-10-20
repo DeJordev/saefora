@@ -97,6 +97,16 @@ async function expectNoHorizontalOverflow(page: Page) {
   expect(overflow, 'horizontal page overflow').toBeLessThanOrEqual(0)
 }
 
+async function expectFallbackLanguage(page: Page, language: 'gl' | 'es') {
+  for (const element of [page.locator('h1'), page.locator('[data-description]')]) {
+    if (language === 'es') {
+      await expect(element).toHaveAttribute('lang', 'gl')
+    } else {
+      await expect(element).not.toHaveAttribute('lang')
+    }
+  }
+}
+
 for (const viewport of viewports) {
   test.describe(viewport.name, () => {
     test.use({ viewport: viewport.size })
@@ -106,6 +116,7 @@ for (const viewport of viewports) {
         detail.answerList({ limit: '20' }, { items: [catalogueSummary(reviewedRoute)] })
         detail.answerEvaluation(reviewedRoute.id, readyAnswer(reviewedRoute))
         detail.answerEvaluation(reviewedRoute.id, readyAnswer(reviewedRoute))
+        detail.answerEvaluation(galicianOnlyRoute.id, readyAnswer(galicianOnlyRoute))
 
         await page.goto(locale.catalogue)
         const link = page.getByRole('main').getByRole('link', { name: locale.reviewedName })
@@ -124,7 +135,12 @@ for (const viewport of viewports) {
         await expect(summaryStatus(page)).toHaveText(locale.loaded)
         expect(await routeFacts(page).allInnerTexts()).toEqual(followed)
         await expect(routeFacts(page)).toHaveText([...locale.facts])
-        expect(detail.evaluationRequests).toBe(2)
+
+        await page.goto(detailPath(locale.catalogue, galicianOnlyRoute))
+        await expect(summaryStatus(page)).toHaveText(locale.loaded)
+        await expect(page.locator('h1')).toHaveText(galicianOnlyRoute.name.gl)
+        await expectFallbackLanguage(page, locale.language)
+        expect(detail.evaluationRequests).toBe(3)
         expect(await detail.blockingAxeViolations(testInfo)).toEqual([])
       })
 
@@ -148,14 +164,7 @@ for (const viewport of viewports) {
           expect(FORECAST_SENTINELS.filter((sentinel) => html.includes(sentinel)), 'forecast data in static HTML').toEqual([])
 
           await page.goto(detailPath(locale.catalogue, galicianOnlyRoute))
-          const fallback = locale.language === 'es' ? 'gl' : null
-          for (const element of [page.locator('h1'), page.locator('[data-description]')]) {
-            if (fallback) {
-              await expect(element).toHaveAttribute('lang', fallback)
-            } else {
-              await expect(element).not.toHaveAttribute('lang')
-            }
-          }
+          await expectFallbackLanguage(page, locale.language)
           await expect(page.locator('h1')).toHaveText(galicianOnlyRoute.name.gl)
         } finally {
           await context.close()
