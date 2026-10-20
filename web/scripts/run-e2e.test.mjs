@@ -55,6 +55,7 @@ const inventory = {
 }
 
 const smokeOwnerPassed = async () => 1
+const detailPassed = async () => 1
 
 // Writes a minimal Playwright JSON report in which every identity passed once.
 async function writeReport(path, identities, result = { status: 'passed' }) {
@@ -196,6 +197,8 @@ test('runs Playwright separately against the ready and unavailable origins', asy
       await passingPlaywright(options)
     },
     dispatchSmoke: smokeOwnerPassed,
+    runDetailReady: detailPassed,
+    dispatchDetailSmoke: smokeOwnerPassed,
     inventory,
   })
 
@@ -221,6 +224,8 @@ test('uses the documented development database when no DATABASE_URL is exported'
     verifyScenario: async () => {},
     runPlaywright: passingPlaywright,
     dispatchSmoke: smokeOwnerPassed,
+    runDetailReady: detailPassed,
+    dispatchDetailSmoke: smokeOwnerPassed,
     inventory,
   })
 
@@ -317,6 +322,8 @@ async function runWithFakeScenarios(t, overrides) {
     verifyScenario: async () => {},
     playwrightArguments: [],
     dispatchSmoke: smokeOwnerPassed,
+    runDetailReady: detailPassed,
+    dispatchDetailSmoke: smokeOwnerPassed,
     inventory,
     ...overrides,
   })
@@ -326,7 +333,10 @@ async function runWithFakeScenarios(t, overrides) {
 test('reports a verified full run with its executed counts per scenario', async (t) => {
   const { run } = await runWithFakeScenarios(t, { runPlaywright: passingPlaywright })
 
-  assert.equal(await run, 'Full browser run verified: ready 1 tests, unavailable 1 tests, smoke 1 tests.')
+  assert.equal(
+    await run,
+    'Full browser run verified: ready 1 tests, unavailable 1 tests, detail-ready 1 tests, smoke 1 tests, detail-smoke 1 tests.',
+  )
 })
 
 test('fails a full run that did not execute a required test, naming scenario and test', async (t) => {
@@ -379,37 +389,116 @@ test('labels a filtered run as focused rather than full acceptance', async (t) =
     },
   })
 
-  assert.equal(await run, 'Focused browser run: 1 tests executed (ready 1, unavailable 0). This is not full browser acceptance.')
+  assert.equal(
+    await run,
+    'Focused browser run: 2 tests executed (ready 1, unavailable 0, detail-ready 1). This is not full browser acceptance.',
+  )
 })
 
 test('fails a focused run whose filters executed no test in any scenario', async (t) => {
   const { run } = await runWithFakeScenarios(t, {
     playwrightArguments: ['--grep', 'nothing'],
     runPlaywright: async ({ reportPath }) => writeReport(reportPath, []),
+    runDetailReady: async () => 0,
   })
 
   await assert.rejects(run, /Focused browser run executed no tests/)
 })
 
-test('dispatches the Go smoke owner exactly once after both scenarios of a full run', async (t) => {
+test('runs the detail pass and then each Go smoke owner exactly once after both scenarios of a full run', async (t) => {
   const events = []
+  const databaseURL = 'postgres://saefora:development-only@127.0.0.1:5432/saefora?sslmode=disable'
   const { run } = await runWithFakeScenarios(t, {
     runPlaywright: async (options) => {
       events.push(options.scenario)
       await passingPlaywright(options)
     },
-    dispatchSmoke: async ({ databaseURL }) => {
-      events.push(`smoke owner ${databaseURL}`)
+    runDetailReady: async ({ playwrightArguments, reports, runPlaywright }) => {
+      events.push(`detail-ready ${JSON.stringify(playwrightArguments)}`)
+      assert.ok(reports.startsWith(tmpdir()))
+      assert.equal(typeof runPlaywright, 'function')
+      return 144
+    },
+    dispatchSmoke: async (options) => {
+      events.push(`smoke owner ${options.databaseURL}`)
+      return 2
+    },
+    dispatchDetailSmoke: async (options) => {
+      events.push(`detail smoke owner ${options.databaseURL}`)
       return 2
     },
   })
 
-  assert.equal(await run, 'Full browser run verified: ready 1 tests, unavailable 1 tests, smoke 2 tests.')
+  assert.equal(
+    await run,
+    'Full browser run verified: ready 1 tests, unavailable 1 tests, detail-ready 144 tests, smoke 2 tests, detail-smoke 2 tests.',
+  )
   assert.deepEqual(events, [
     'ready',
     'unavailable',
-    'smoke owner postgres://saefora:development-only@127.0.0.1:5432/saefora?sslmode=disable',
+    'detail-ready []',
+    `smoke owner ${databaseURL}`,
+    `detail smoke owner ${databaseURL}`,
   ])
+})
+
+test('fails a full run whose detail pass fails before any Go smoke owner runs', async (t) => {
+  const { run } = await runWithFakeScenarios(t, {
+    runPlaywright: passingPlaywright,
+    runDetailReady: async () => {
+      throw new Error('Scenario detail-ready did not satisfy its inventory')
+    },
+    dispatchSmoke: async () => assert.fail('a failed detail pass must not dispatch a smoke owner'),
+    dispatchDetailSmoke: async () => assert.fail('a failed detail pass must not dispatch a smoke owner'),
+  })
+
+  await assert.rejects(run, /Scenario detail-ready did not satisfy/)
+})
+
+test('fails a full run whose Go detail smoke owner fails', async (t) => {
+  const { run } = await runWithFakeScenarios(t, {
+    runPlaywright: passingPlaywright,
+    dispatchDetailSmoke: async () => {
+      throw new Error('TestRouteExperienceDetailBrowserSmoke failed')
+    },
+  })
+
+  await assert.rejects(run, /TestRouteExperienceDetailBrowserSmoke failed/)
+})
+
+test('passes focused filters to the detail pass and counts its tests', async (t) => {
+  const detailArguments = []
+  const { run } = await runWithFakeScenarios(t, {
+    playwrightArguments: ['tests/e2e/route-detail.spec.ts'],
+    runPlaywright: async ({ reportPath }) => writeReport(reportPath, []),
+    runDetailReady: async ({ playwrightArguments }) => {
+      detailArguments.push(playwrightArguments)
+      return 8
+    },
+    dispatchSmoke: async () => assert.fail('a focused run must not dispatch the smoke owner'),
+    dispatchDetailSmoke: async () => assert.fail('a focused run must not dispatch the detail smoke owner'),
+  })
+
+  assert.equal(
+    await run,
+    'Focused browser run: 8 tests executed (ready 0, unavailable 0, detail-ready 8). This is not full browser acceptance.',
+  )
+  assert.deepEqual(detailArguments, [['tests/e2e/route-detail.spec.ts']])
+})
+
+test('reports an interruption during the detail pass without dispatching an owner', async (t) => {
+  const controller = new AbortController()
+  const { run } = await runWithFakeScenarios(t, {
+    signal: controller.signal,
+    runPlaywright: passingPlaywright,
+    runDetailReady: async ({ signal }) => {
+      controller.abort()
+      signal.throwIfAborted()
+    },
+    dispatchSmoke: async () => assert.fail('no smoke owner may run after the detail pass aborted'),
+  })
+
+  await assert.rejects(run, /interrupted/i)
 })
 
 test('fails a full run whose Go smoke owner fails', async (t) => {
@@ -448,6 +537,8 @@ test('runs only the smoke scenario with its manifest and never dispatches Go', a
       await passingPlaywright(options)
     },
     dispatchSmoke: async () => assert.fail('the smoke path must not dispatch Go again'),
+    runDetailReady: async () => assert.fail('the smoke path must not run the detail pass'),
+    dispatchDetailSmoke: async () => assert.fail('the smoke path must not dispatch Go again'),
   })
 
   assert.equal(await run, 'Smoke browser run verified: smoke 1 tests.')
@@ -518,4 +609,40 @@ test('runs the single named Go smoke test against the development database', asy
 
   assert.equal(executed, 2)
   assert.deepEqual(written, [output])
+})
+
+test('reads the verified detail smoke count only from the detail owner output', () => {
+  const passed = [
+    '=== RUN   TestRouteExperienceDetailBrowserSmoke',
+    '    route_experience_catalogue_browser_fixture_test.go:211: run-detail-e2e.mjs browser smoke output:',
+    '        Detail smoke browser run verified: detail-smoke 2 tests.',
+    '--- PASS: TestRouteExperienceDetailBrowserSmoke (20.1s)',
+  ].join('\n')
+
+  assert.equal(verifyGoSmokeOutput(passed, 'detail-smoke'), 2)
+  assert.throws(() => verifyGoSmokeOutput(passed), /TestRouteExperienceCatalogueBrowserSmoke did not run/)
+  assert.throws(
+    () => verifyGoSmokeOutput(passed.replace('Detail smoke browser run verified: detail-smoke', 'Smoke browser run verified: smoke'), 'detail-smoke'),
+    /TestRouteExperienceDetailBrowserSmoke did not report a verified browser smoke/,
+  )
+})
+
+test('runs the single named Go detail smoke test', async () => {
+  const output = [
+    'Detail smoke browser run verified: detail-smoke 2 tests.',
+    '--- PASS: TestRouteExperienceDetailBrowserSmoke (1s)',
+  ].join('\n')
+
+  const executed = await runGoSmokeOwner({
+    pass: 'detail-smoke',
+    databaseURL: 'postgres://saefora:development-only@127.0.0.1:55432/saefora?sslmode=disable',
+    output: { write: () => {} },
+    execute: async (command, commandArguments) => {
+      assert.equal(command, 'go')
+      assert.equal(commandArguments.at(-2), '^TestRouteExperienceDetailBrowserSmoke$')
+      return { stdout: output }
+    },
+  })
+
+  assert.equal(executed, 2)
 })

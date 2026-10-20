@@ -204,14 +204,21 @@ inventario explícito de identidades de `web/scripts/e2e-execution.mjs`
 (proxecto, ficheiro, bloques e título). Unha proba que falte, sobre, se repita,
 se omita, falle, se interrompa, esgote o tempo ou precise un reintento fai
 fallar a execución, igual que un escenario sen probas; a mensaxe nomea o
-escenario e as probas. Despois dos escenarios `ready` e `unavailable`, a
-execución completa lanza unha soa vez
+escenario e as probas. Despois dos escenarios `ready` e `unavailable`
+executa o escenario determinista da ficha, `detail-ready`, co runner da
+ficha descrito máis abaixo. Despois, por orde, a execución completa lanza
+unha soa vez
 `go test -v -run '^TestRouteExperienceCatalogueBrowserSmoke$' ./tests/integration/`,
-que publica as rutas propias e executa a proba real `smoke`; esixe un único
-`--- PASS` dese test e a liña `Smoke browser run verified: smoke 2 tests.`,
-polo que un test omitido ou inexistente non pasa. Ao rematar imprime
-`Full browser run verified:` co número de probas de cada escenario, incluído
-`smoke`. Engadir, renomear ou retirar unha proba de navegador obriga a
+que publica as rutas propias e executa a proba real `smoke`, e unha soa vez
+`go test -v -run '^TestRouteExperienceDetailBrowserSmoke$' ./tests/integration/`,
+que executa a proba real `detail-smoke`. De cada un esixe un único
+`--- PASS` dese test e a súa liña verificada,
+`Smoke browser run verified: smoke 2 tests.` ou
+`Detail smoke browser run verified: detail-smoke 2 tests.`, polo que un test
+omitido ou inexistente non pasa. Calquera fallo detén a execución antes do
+paso seguinte. Ao rematar imprime `Full browser run verified:` co número de
+probas de cada escenario, incluídos `detail-ready`, `smoke` e
+`detail-smoke`. Engadir, renomear ou retirar unha proba de navegador obriga a
 actualizar ese inventario no mesmo cambio. Interromper o comando (Ctrl+C ou
 SIGTERM) detén o proceso en curso e os procesos xestionados antes de saír con
 erro.
@@ -225,7 +232,10 @@ npm --prefix web run test:e2e -- --grep duration
 
 Cada escenario acepta entón calquera subconxunto de probas coñecidas que
 pasen, incluído ningún, pero a execución falla se os filtros non executan
-ningunha proba en total. Unha execución focalizada non lanza a proba `smoke`. Remata con `Focused browser run:` e a advertencia de
+ningunha proba en total. Os filtros tamén se aplican a `detail-ready`, polo
+que unha execución focalizada pode limitarse á ficha (por exemplo
+`npm --prefix web run test:e2e -- tests/e2e/route-detail.spec.ts`). Unha
+execución focalizada non lanza ningunha proba real de Go. Remata con `Focused browser run:` e a advertencia de
 que non é a aceptación completa. Non pases `--reporter`: o runner precisa o
 seu informe JSON e falla se non o atopa.
 
@@ -246,7 +256,8 @@ Os dous escenarios comparan o seu informe co inventario de
 `web/scripts/e2e-execution.mjs`. Mentres ese inventario non rexistre probas
 dun escenario, o runner falla antes de arrincar nada en vez de declarar unha
 aceptación sen probas. `detail-smoke` rexistra exactamente dúas probas, unha
-por idioma en escritorio. `test:e2e` aínda non executa este runner. Para executalo, despois de
+por idioma en escritorio. `test:e2e` executa `detail-ready` e o
+propietario de `detail-smoke`; para executar só a ficha, despois de
 `make build` e sen ningunha outra xeración en curso:
 
 ```sh

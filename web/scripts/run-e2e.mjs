@@ -10,6 +10,7 @@ import { chromium } from '@playwright/test'
 
 import { readExecutionReport, requiredInventory, verifyFocusedRun, verifyScenarioReport } from './e2e-execution.mjs'
 import { startManagedScenario } from './e2e-harness.mjs'
+import { runDetailReadyPass } from './run-detail-e2e.mjs'
 
 const executeFile = promisify(execFile)
 const scriptDirectory = dirname(fileURLToPath(import.meta.url))
@@ -18,8 +19,15 @@ const defaultStaticDirectory = resolve(repositoryDirectory, 'web/.output/public'
 const playwrightCLI = resolve(repositoryDirectory, 'web/node_modules/@playwright/test/cli.js')
 const defaultDevelopmentDatabaseURL = 'postgres://saefora:development-only@127.0.0.1:55432/saefora?sslmode=disable'
 const readinessTimeoutMs = 10_000
-const smokeTestName = 'TestRouteExperienceCatalogueBrowserSmoke'
-const smokeVerifiedPattern = /Smoke browser run verified: smoke (\d+) tests\./g
+// The Go integration test owning each real browser smoke pass, and the line
+// its smoke-only runner prints once the pass is verified.
+const smokeOwners = {
+  smoke: { testName: 'TestRouteExperienceCatalogueBrowserSmoke', verified: /Smoke browser run verified: smoke (\d+) tests\./g },
+  'detail-smoke': {
+    testName: 'TestRouteExperienceDetailBrowserSmoke',
+    verified: /Detail smoke browser run verified: detail-smoke (\d+) tests\./g,
+  },
+}
 const loopbackDatabaseHosts = new Set(['127.0.0.1', '::1', '[::1]', 'localhost'])
 
 function validateDevelopmentDatabaseURL(databaseURL) {
@@ -119,10 +127,12 @@ export async function runPlaywrightScenario({
   }
 }
 
-// Runs one scenario's browser pass and returns how many tests its report
-// proves executed. The report is authoritative for test outcomes; a
-// Playwright failure the report does not explain still fails the scenario.
-async function runVerifiedPlaywright({ runPlaywright, scenario, mode, reportPath, inventory, ...options }) {
+/**
+ * Runs one scenario's browser pass and returns how many tests its report
+ * proves executed. The report is authoritative for test outcomes; a
+ * Playwright failure the report does not explain still fails the scenario.
+ */
+export async function runVerifiedPlaywright({ runPlaywright, scenario, mode, reportPath, inventory, ...options }) {
   let browserFailure
   try {
     await runPlaywright({ ...options, scenario, mode, reportPath })
@@ -143,30 +153,34 @@ async function runVerifiedPlaywright({ runPlaywright, scenario, mode, reportPath
 }
 
 /**
- * Reads how many smoke tests the Go owner's browser run verified. A missing,
- * skipped or repeated owner test is never accepted as a smoke.
+ * Reads how many tests the Go owner of the `pass` smoke verified in its
+ * browser run. A missing, skipped or repeated owner test is never accepted as
+ * a smoke.
  */
-export function verifyGoSmokeOutput(stdout) {
-  const passes = stdout.split('\n').filter((line) => line.startsWith(`--- PASS: ${smokeTestName} `))
+export function verifyGoSmokeOutput(stdout, pass = 'smoke') {
+  const { testName, verified: verifiedPattern } = smokeOwners[pass]
+  const passes = stdout.split('\n').filter((line) => line.startsWith(`--- PASS: ${testName} `))
   if (passes.length === 0) {
-    throw new Error(`${smokeTestName} did not run and pass; the real browser smoke is unproven.`)
+    throw new Error(`${testName} did not run and pass; the real browser smoke is unproven.`)
   }
-  const verified = [...stdout.matchAll(smokeVerifiedPattern)]
+  const verified = [...stdout.matchAll(verifiedPattern)]
   if (verified.length === 0) {
-    throw new Error(`${smokeTestName} did not report a verified browser smoke.`)
+    throw new Error(`${testName} did not report a verified browser smoke.`)
   }
   if (passes.length !== 1 || verified.length !== 1) {
-    throw new Error(`${smokeTestName} must run its browser smoke exactly once.`)
+    throw new Error(`${testName} must run its browser smoke exactly once.`)
   }
   return Number(verified[0][1])
 }
 
 /**
- * Runs the Go test that owns the smoke routes; it publishes them, runs this
- * script's smoke-only path while they stay published, and cleans them up.
+ * Runs the Go test that owns the routes of the `pass` smoke; it publishes
+ * them, runs its runner's smoke-only path while they stay published, and
+ * cleans them up.
  */
-export async function runGoSmokeOwner({ databaseURL, signal, execute = executeFile, output = process.stdout }) {
-  const goArguments = ['test', '-v', '-count=1', '-tags=integration', '-timeout', '10m', '-run', `^${smokeTestName}$`, './tests/integration/']
+export async function runGoSmokeOwner({ pass = 'smoke', databaseURL, signal, execute = executeFile, output = process.stdout }) {
+  const { testName } = smokeOwners[pass]
+  const goArguments = ['test', '-v', '-count=1', '-tags=integration', '-timeout', '10m', '-run', `^${testName}$`, './tests/integration/']
   try {
     const { stdout } = await execute('go', goArguments, {
       cwd: repositoryDirectory,
@@ -175,7 +189,7 @@ export async function runGoSmokeOwner({ databaseURL, signal, execute = executeFi
       signal,
     })
     output.write(stdout)
-    return verifyGoSmokeOutput(stdout)
+    return verifyGoSmokeOutput(stdout, pass)
   } catch (error) {
     output.write(error.stdout ?? '')
     throw error
@@ -238,11 +252,12 @@ async function preflightE2E({ staticDirectory, databaseURL, verifyBrowser }) {
 
 /**
  * Runs the managed ready and unavailable API scenarios against the static
- * artifact, including browser assertions for each managed scenario, and
- * returns a summary of the verified execution. Without Playwright arguments
- * the run is full acceptance against the required inventory and then
- * dispatches the Go smoke owner once; any argument makes it a focused run
- * that is never reported as acceptance and dispatches no smoke.
+ * artifact, including browser assertions for each managed scenario, then the
+ * deterministic detail pass, and returns a summary of the verified execution.
+ * Without Playwright arguments the run is full acceptance against the
+ * required inventory and then dispatches the catalogue and detail Go smoke
+ * owners once each; any argument makes it a focused run, also of the detail
+ * pass, that is never reported as acceptance and dispatches no smoke.
  *
  * With `smokeManifest`, the Go owner is calling: only the smoke scenario runs
  * against its published routes, and Go is never dispatched again. An aborted
@@ -259,6 +274,8 @@ export async function runE2E({
   playwrightArguments = process.argv.slice(2),
   smokeManifest,
   dispatchSmoke = runGoSmokeOwner,
+  runDetailReady = runDetailReadyPass,
+  dispatchDetailSmoke = (options) => runGoSmokeOwner({ ...options, pass: 'detail-smoke' }),
   signal,
   inventory = requiredInventory,
 } = {}) {
@@ -304,8 +321,14 @@ export async function runE2E({
         },
       })
     }
+    if (mode !== 'smoke') {
+      executedByScenario['detail-ready'] = await runDetailReady({
+        playwrightArguments, reports: temporaryDirectory, runPlaywright, inventory, signal,
+      })
+    }
     if (mode === 'full') {
       executedByScenario.smoke = await dispatchSmoke({ databaseURL, signal })
+      executedByScenario['detail-smoke'] = await dispatchDetailSmoke({ databaseURL, signal })
     }
     return summarizeRun(mode, executedByScenario)
   } catch (error) {

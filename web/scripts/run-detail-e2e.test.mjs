@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path'
 import test from 'node:test'
 
 import { allRoutes, FORECAST_SENTINELS, staticRoute, tokens } from '../tests/e2e/route-detail-evaluation-fixtures.mjs'
-import { detailFixtureAPI, runDetailE2E } from './run-detail-e2e.mjs'
+import { detailFixtureAPI, runDetailE2E, runDetailReadyPass } from './run-detail-e2e.mjs'
 
 const inventory = {
   'detail-ready': ['chromium › a.spec.ts › detail-ready: one', 'chromium › a.spec.ts › detail-ready: two'],
@@ -92,6 +92,35 @@ test('runs the deterministic detail pass against its own generated release', asy
   assert.equal(call.environment.E2E_DETAIL_SMOKE_MANIFEST, undefined)
   assert.equal(harness.stopped, 1)
   assert.equal(await exists(dirname(call.reportPath)), false)
+})
+
+test('returns the verified count into the caller-owned report directory for the default command', async (t) => {
+  const reports = await mkdtemp(join(tmpdir(), 'saefora-detail-pass-'))
+  t.after(() => rm(reports, { recursive: true, force: true }))
+  const harness = harnessDouble()
+  const playwright = playwrightDouble()
+
+  const executed = await runDetailReadyPass({ playwrightArguments: [], reports, startHarness: harness.start, runPlaywright: playwright.run, inventory, output: quiet })
+
+  assert.equal(executed, 2)
+  assert.equal(dirname(playwright.calls[0].reportPath), reports)
+  assert.equal(await exists(reports), true)
+  assert.equal(harness.stopped, 1)
+})
+
+test('lets a focused detail pass of the default command execute nothing so the combined run decides', async (t) => {
+  const reports = await mkdtemp(join(tmpdir(), 'saefora-detail-pass-'))
+  t.after(() => rm(reports, { recursive: true, force: true }))
+  const harness = harnessDouble()
+  const playwright = playwrightDouble(async ({ reportPath }) => writeReport(reportPath, []))
+
+  const executed = await runDetailReadyPass({
+    playwrightArguments: ['--grep', 'catalogue'], reports, startHarness: harness.start, runPlaywright: playwright.run, inventory, output: quiet,
+  })
+
+  assert.equal(executed, 0)
+  assert.equal(playwright.calls[0].mode, 'focused')
+  assert.equal(harness.stopped, 1)
 })
 
 test('reports a focused detail run without claiming acceptance', async () => {

@@ -15,8 +15,10 @@ import { parseDetailSmokeManifest } from '../tests/support/scenario.ts'
 import {
   allRoutes, evaluationAnswer, FORECAST_SENTINELS, fixtureStates, tokens,
 } from '../tests/e2e/route-detail-evaluation-fixtures.mjs'
-import { readExecutionReport, requiredInventory, verifyFocusedRun, verifyScenarioReport } from './e2e-execution.mjs'
-import { runPlaywrightScenario } from './run-e2e.mjs'
+import { requiredInventory, verifyFocusedRun } from './e2e-execution.mjs'
+// run-e2e.mjs also imports this module for the default command; the cycle is
+// safe because neither module uses the other's bindings while loading.
+import { runPlaywrightScenario, runVerifiedPlaywright } from './run-e2e.mjs'
 
 const ORIGIN_CHECK_TIMEOUT_MS = 10_000
 
@@ -64,29 +66,6 @@ function requireInventory(inventory, scenario) {
   }
 }
 
-// Runs one browser pass and returns how many tests its report proves executed.
-// The report is authoritative for outcomes; a Playwright failure the report
-// does not explain still fails the pass.
-async function runVerifiedPass({ runPlaywright, scenario, mode, reportPath, inventory, ...options }) {
-  let browserFailure
-  try {
-    await runPlaywright({ ...options, scenario, mode, reportPath })
-  } catch (error) {
-    browserFailure = error
-  }
-  let report
-  try {
-    report = await readExecutionReport({ scenario, path: reportPath })
-  } catch (error) {
-    throw browserFailure ? new Error(`${error.message}\n${browserFailure.message}`, { cause: browserFailure }) : error
-  }
-  const { executed } = verifyScenarioReport({ scenario, report, mode, inventory })
-  if (browserFailure) {
-    throw new Error(`Scenario ${scenario}: Playwright exited unsuccessfully although its report shows no failed test.\n${browserFailure.message}`, { cause: browserFailure })
-  }
-  return executed
-}
-
 // Validates the owner's manifest and origin before any browser starts.
 async function readSmokeManifest(path, playwrightArguments) {
   if (!path.startsWith('/')) {
@@ -112,7 +91,7 @@ async function readSmokeManifest(path, playwrightArguments) {
 async function runSmokePass({ smokeManifest, playwrightArguments, inventory, reports, ...options }) {
   requireInventory(inventory, 'detail-smoke')
   const manifest = await readSmokeManifest(smokeManifest, playwrightArguments)
-  const executed = await runVerifiedPass({
+  const executed = await runVerifiedPlaywright({
     ...options,
     origin: manifest.origin,
     scenario: 'detail-smoke',
@@ -125,7 +104,24 @@ async function runSmokePass({ smokeManifest, playwrightArguments, inventory, rep
   return `Detail smoke browser run verified: detail-smoke ${executed} tests.`
 }
 
-async function runDeterministicPass({ playwrightArguments, inventory, reports, startHarness, signal, env, ...options }) {
+/**
+ * Runs the deterministic `detail-ready` pass against its own fixture API,
+ * generated release and Caddy, writing its report into the caller-owned
+ * `reports` directory, and returns how many registered tests the report
+ * proves executed. Any Playwright argument makes it a focused pass that may
+ * execute none, so a combined focused run decides whether anything ran. The
+ * harness is stopped on every outcome.
+ */
+export async function runDetailReadyPass({
+  playwrightArguments,
+  reports,
+  signal,
+  env = process.env,
+  startHarness = startDetailHarness,
+  runPlaywright = runPlaywrightScenario,
+  inventory = requiredInventory,
+  output = process.stdout,
+}) {
   if (env.E2E_DETAIL_SMOKE_MANIFEST !== undefined) {
     throw new Error('E2E_DETAIL_SMOKE_MANIFEST is accepted only for the detail-smoke scenario.')
   }
@@ -138,8 +134,9 @@ async function runDeterministicPass({ playwrightArguments, inventory, reports, s
   let executed
   let failure
   try {
-    executed = await runVerifiedPass({
-      ...options,
+    executed = await runVerifiedPlaywright({
+      runPlaywright,
+      output,
       signal,
       origin: harness.origin,
       scenario: 'detail-ready',
@@ -161,7 +158,12 @@ async function runDeterministicPass({ playwrightArguments, inventory, reports, s
     failure = failure ? new AggregateError([failure, stopFailure], `${failure.message}; cleanup failed: ${stopFailure.message}`) : stopFailure
   }
   if (failure) throw failure
-  if (mode === 'focused') {
+  return executed
+}
+
+async function runDeterministicPass(options) {
+  const executed = await runDetailReadyPass(options)
+  if (options.playwrightArguments.length > 0) {
     const total = verifyFocusedRun({ 'detail-ready': executed })
     return `Focused detail browser run: ${total} tests executed. This is not full browser acceptance.`
   }
