@@ -3,6 +3,10 @@
 Estas guías resolven tarefas concretas para quen xa coñece o sistema. Parte da
 [documentación](../README.md) se precisas escoller outro percorrido.
 
+## Consulta pública
+
+- [Consultar as xanelas dunha ruta](consult-route-windows.md).
+
 ## Contorno e diagnóstico
 
 - [Preparar e reiniciar o contorno local](local-environment.md).

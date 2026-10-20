@@ -3,13 +3,15 @@
 O catálogo conserva rutas de sendeirismo curadas en Galicia. A importación é
 privada; só unha revisión validada, aprobada e publicada expresamente pode
 aparecer na API. O catálogo non valora o tempo nin certifica acceso ou seguridade.
+Para usar o catálogo e o detalle no navegador, consulta a guía para
+[consultar as xanelas dunha ruta](../how-to/consult-route-windows.md).
 
 ## Documentos
 
 | Tipo | Documento |
 |---|---|
 | Titorial | [Primeira ruta publicada nun contorno local](../tutorials/first-route-publication.md) |
-| Guía | [Xestionar o ciclo editorial dunha ruta](../how-to/manage-routes.md) |
+| Guía | [Consultar as xanelas dunha ruta](../how-to/consult-route-windows.md), para visitantes; [xestionar o ciclo editorial dunha ruta](../how-to/manage-routes.md) |
 | Explicación | [Revisións, publicación e recuperación](../explanation/route-lifecycle.md), [detalle dunha ruta](../explanation/route-detail.md), [navegación compartible](../explanation/route-navigation.md) |
 | Referencia | [CLI](../reference/cli.md#revisión-editorial-de-rutas), [API HTTP](../reference/http-api.md), [esquema](../reference/schema.md#catálogo-de-rutas) |
 | Referencia | [Glosario](../reference/glossary.md), [mapa de paquetes](../reference/packages.md) |

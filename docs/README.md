@@ -37,6 +37,10 @@ contorno local seguindo o [README](../README.md) e consulta o
 [esquema da base de datos](reference/schema.md) antes de cambiar a
 persistencia.
 
+**Queres consultar unha ruta.** Segue a guía para
+[consultar as xanelas dunha ruta](how-to/consult-route-windows.md), desde o
+catálogo ata as condicións de cada xanela candidata.
+
 **Queres operar a predición.** Os comandos de predición están descritos nas
 [referencia da CLI](reference/cli.md).
 

@@ -1,0 +1,154 @@
+# Consultar as xanelas dunha ruta
+
+Esta guía percorre a web pública desde o catálogo ata as condicións de cada
+xanela candidata dunha ruta. Non precisa conta. Os enderezos son relativos ao
+sitio que esteas a usar; `{id}` e `AAAA-MM-DD` son marcadores que substitúes
+polo identificador dunha ruta e por unha data. Os nomes dos controis aparecen
+en galego e, entre parénteses, na interface en castelán cando cambian.
+
+Sae Fora valora unha predición, que é unha estimación con incerteza e non unha
+observación. Ningunha categoría certifica que a ruta, o seu acceso ou a
+actividade sexan seguros.
+
+## 1. Abrir o catálogo
+
+Abre `/rutas/` para a interface en galego ou `/es/rutas/` para a castelá; `/` e
+`/es/` levan a eles. Na interface castelá, cada ruta mostra o seu nome e a súa
+descrición revisados en castelán cando existen e, se non, os galegos marcados
+como tales. Non hai tradución automática.
+
+O catálogo mostra as 20 primeiras rutas nunha orde estable, co nome, a
+duración prevista, a distancia e o desnivel. Para limitar a duración, escolle
+unha opción en «Duración máxima»: «Calquera duración» ou de «Ata 2 h» a
+«Ata 8 h». O filtro compara a duración editorial exacta, sen redondear: «Ata
+4 h» inclúe unha ruta de 3 h 40 min e exclúe unha de 4 h 10 min.
+
+Se hai máis rutas, «Cargar máis» («Cargar más») engade a seguinte páxina de 20
+debaixo das xa cargadas. Cando non quedan, anúnciase «Non hai máis rutas». Se
+unha páxina falla, as rutas xa cargadas quedan e o mesmo botón pasa a
+«Reintentar». O catálogo non mostra totais nin carga páxinas soas.
+
+## 2. Buscar nunha zona co mapa
+
+O mapa é opcional e a lista funciona sen el. Antes de cargalo, a páxina avisa
+de que a cartografía chega dos servidores do Instituto Geográfico Nacional
+(IGN), que recibirán o teu enderezo IP e a zona que miras. Preme «Mostrar
+mapa» só se o queres.
+
+Cada ruta cargada na lista ten un marcador aproximado, situado no centro da
+caixa do seu trazado; pode non estar sobre a ruta. O mapa só mostra as rutas
+cargadas: se quedan páxinas, dío.
+
+Mover ou achegar o mapa non cambia os resultados. Para filtrar pola zona
+visible, preme «Buscar nesta zona» («Buscar en esta zona»): o catálogo volve
+empezar desde a primeira páxina con esa zona e a duración escollida. «Ver toda
+Galicia» retira a zona. As regras completas están en
+[cartografía das rutas](../explanation/route-cartography.md#bloque-do-mapa-do-catálogo).
+
+## 3. Abrir unha ruta
+
+Segue o nome dunha ruta para abrir `/rutas/{id}/` (ou `/es/rutas/{id}/`). O
+detalle comproba en directo que a ruta segue publicada; se non o está, mostra
+«Esta ruta non está dispoñible» sen explicar o motivo.
+
+Os feitos da ruta son a descrición, a «Duración prevista», a distancia, o
+desnivel, a autoría e a «Última revisión do acceso». Esa data indica a última
+revisión rexistrada, non que hoxe se poida acceder.
+
+A «Duración valorada» é a prevista redondeada á hora superior: 3 h 40 min
+valóranse como 4 h. A valoración só cobre rutas de ata 12 h redondeadas. Unha
+ruta máis longa segue no catálogo coa súa duración real, pero non recibe
+xanelas nin se substitúe por unha máis curta.
+
+## 4. Escoller o día e ler as xanelas
+
+Unha xanela candidata é un posible inicio da ruta na hora indicada, con toda
+a duración valorada. As xanelas comezan en horas en punto desde a consulta e
+chegan ata onde alcanza a predición dispoñible, non a un número fixo de días.
+
+O selector «Día» ofrece só os días con xanelas, segundo a data local de inicio
+en Europe/Madrid, e comeza no primeiro. Cada xanela mostra a súa hora de inicio
+coa diferenza con UTC (por exemplo, `02:00 (UTC+01:00)`), a data do final se
+remata ao día seguinte e unha categoría en texto:
+
+- **Favorable**: ningún criterio se sae das marxes favorables.
+- **Mixta**: polo menos unha condición está nas marxes intermedias.
+- **Desfavorable**: polo menos unha condición coñecida é desfavorable.
+- **Valoración incompleta**: faltan datos necesarios; non indica mal tempo.
+
+Se ningunha xanela é favorable, a páxina dío e segue mostrándoas todas.
+
+## 5. Ver as condicións e a metodoloxía
+
+«Ver condicións» («Ver condiciones») abre a evidencia dunha xanela sen facer
+outra consulta. Mostra sempre catro indicadores, na orde precipitación, vento,
+temperatura e luz diurna, coa súa categoría e o peor valor coñecido. Cando a
+resposta a trae, indica a condición limitante principal. Os datos ausentes
+aparecen co seu punto, instante e causa, como dato non dispoñible. As cotas de
+neve e os seus avisos van á parte e non cambian a categoría.
+
+«Como valoramos as condicións» («Cómo valoramos las condiciones») indica a
+versión da política aplicada, os seus límites e a fonte, MeteoGalicia
+(MeteoSIX). Os criterios explícanse en
+[valoración das condicións para o sendeirismo](../explanation/hiking-evaluation.md#criterios-da-política-hiking-v1).
+
+## 6. Revisar a predición e actualizala
+
+O bloque «Predición consultada» mostra cando se consultou e, se houbo
+execución, o modelo, a malla, o instante de referencia da execución e a súa
+antigüidade no momento da consulta. Se a execución é máis antiga do esperado,
+un aviso de execución antiga dío. A páxina non se actualiza soa: a hora da
+consulta e a antigüidade non avanzan mentres a tes aberta.
+
+Preme «Actualizar predición» («Actualizar predicción») para consultar de novo.
+Mentres tanto segue visible a consulta anterior. Unha resposta correcta
+substitúe á vez os feitos da ruta e a valoración, polo que nunca se mesturan
+dúas publicacións. Se falla, consérvase a consulta anterior coas súas datas e
+o botón pasa a «Reintentar». Os detalles están en
+[actualización manual](../explanation/route-detail.md#actualización-manual).
+
+## 7. Compartir e volver
+
+A URL recolle o que estás a consultar só cos parámetros documentados:
+
+- `/rutas/?maxDurationMinutes=240` mostra o catálogo con «Ata 4 h»; unha zona
+  aplicada engade `bbox`.
+- `/rutas/{id}/?date=AAAA-MM-DD` abre a ruta nese día de inicio.
+
+Unha predición cambia co tempo, así que unha data compartida pode deixar de ter
+xanelas. Nese caso a páxina dío e mostra o primeiro día dispoñible; se non hai
+ningún, explica que non pode mostrar o día pedido. Os parámetros válidos están
+en [navegación compartible](../explanation/route-navigation.md#parámetros).
+
+Se abriches a ruta desde o catálogo, Atrás ou «Volver ao catálogo de rutas»
+(«Volver al catálogo de rutas») recuperan na mesma lapela as rutas cargadas, a
+posición e, se estaba listo, o mapa. Unha recarga, outra lapela ou unha ligazón
+compartida empezan de novo desde a primeira páxina e co mapa sen activar.
+
+## 8. Usar a web sen mapa
+
+Todo o percorrido anterior funciona sen premer «Mostrar mapa». Se o mapa
+falla, a páxina dío, a lista ou a ruta seguen dispoñibles e «Reintentar mapa»
+volve intentalo cando ti queiras.
+
+A web non usa a xeolocalización do dispositivo. A lembranza para volver ao
+catálogo só dura na lapela actual. Ao activar o mapa, os servidores do IGN
+reciben os metadatos normais dunha conexión e a zona mirada; a cartografía
+mostra o recoñecemento «© Instituto Geográfico Nacional, CC BY 4.0 scne.es».
+Consulta [privacidade e rede](../explanation/route-cartography.md#privacidade-e-rede).
+
+## Cando non hai xanelas
+
+| Mensaxe ou situación | Que significa | Que podes facer |
+|---|---|---|
+| Ningunha xanela é favorable | Hai xanelas, pero todas teñen outra categoría. | Revisa as condicións de cada unha. |
+| Non hai execución dispoñible ou a predición xa non cobre ningunha hora futura | Non hai predición utilizable. | Actualiza máis tarde. |
+| O horizonte non cobre a duración completa | A predición remata antes de que caiba a ruta enteira. | Actualiza máis tarde. |
+| A valoración só cobre rutas de ata 12 h | A ruta supera o límite de valoración. | Consulta os feitos da ruta; non hai xanelas. |
+| Non foi posible valorar a predición | Fallo temporal. | Preme «Reintentar». |
+| Esta ruta non está dispoñible | A ruta non existe ou xa non está publicada. | Volve ao catálogo. |
+
+Os estados técnicos correspondentes descríbense en
+[valoración dunha ruta publicada](../explanation/route-evaluation.md#estados-da-valoración).
+
+Volver ás [guías prácticas](README.md).
