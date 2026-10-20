@@ -19,12 +19,12 @@ como tales. Non hai tradución automática.
 
 O catálogo mostra as 20 primeiras rutas nunha orde estable, co nome, a
 duración prevista, a distancia e o desnivel. Para limitar a duración, escolle
-unha opción en «Duración máxima»: «Calquera duración» ou de «Ata 2 h» a
-«Ata 8 h». O filtro compara a duración editorial exacta, sen redondear: «Ata
+unha opción en «Duración máxima»: «Calquera duración» («Cualquier duración»)
+ou de «Ata 2 h» a «Ata 8 h» («Hasta 2 h» a «Hasta 8 h»). O filtro compara a duración editorial exacta, sen redondear: «Ata
 4 h» inclúe unha ruta de 3 h 40 min e exclúe unha de 4 h 10 min.
 
 Se hai máis rutas, «Cargar máis» («Cargar más») engade a seguinte páxina de 20
-debaixo das xa cargadas. Cando non quedan, anúnciase «Non hai máis rutas». Se
+debaixo das xa cargadas. Cando non quedan, anúnciase «Non hai máis rutas» («No hay más rutas»). Se
 unha páxina falla, as rutas xa cargadas quedan e o mesmo botón pasa a
 «Reintentar». O catálogo non mostra totais nin carga páxinas soas.
 
@@ -49,10 +49,12 @@ Galicia» retira a zona. As regras completas están en
 
 Segue o nome dunha ruta para abrir `/rutas/{id}/` (ou `/es/rutas/{id}/`). O
 detalle comproba en directo que a ruta segue publicada; se non o está, mostra
-«Esta ruta non está dispoñible» sen explicar o motivo.
+«Esta ruta non está dispoñible» («Esta ruta no está disponible») sen
+explicar o motivo.
 
 Os feitos da ruta son a descrición, a «Duración prevista», a distancia, o
-desnivel, a autoría e a «Última revisión do acceso». Esa data indica a última
+desnivel, a autoría e a «Última revisión do acceso» («Última revisión del
+acceso»). Esa data indica a última
 revisión rexistrada, non que hoxe se poida acceder.
 
 A «Duración valorada» é a prevista redondeada á hora superior: 3 h 40 min
@@ -94,7 +96,7 @@ versión da política aplicada, os seus límites e a fonte, MeteoGalicia
 
 ## 6. Revisar a predición e actualizala
 
-O bloque «Predición consultada» mostra cando se consultou e, se houbo
+O bloque «Predición consultada» («Predicción consultada») mostra cando se consultou e, se houbo
 execución, o modelo, a malla, o instante de referencia da execución e a súa
 antigüidade no momento da consulta. Se a execución é máis antiga do esperado,
 un aviso de execución antiga dío. A páxina non se actualiza soa: a hora da
