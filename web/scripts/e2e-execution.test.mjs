@@ -236,9 +236,10 @@ test('every detail case runs in both locales at desktop and 320 px', () => {
 })
 
 test('the real detail smoke is one desktop walkthrough per locale', () => {
-  assert.deepEqual(requiredInventory['detail-smoke'].map((identity) => identity.split(' › ').slice(0, 3).join(' › ')), [
-    'chromium › route-detail-smoke.spec.ts › desktop',
-    'chromium › route-detail-smoke.spec.ts › desktop',
+  const cells = requiredInventory['detail-smoke'].map((identity) => identity.split(' › '))
+  assert.deepEqual(cells.map(([, file, viewport]) => `${file} › ${viewport}`), [
+    'route-detail-smoke.spec.ts › desktop',
+    'route-detail-smoke.spec.ts › desktop',
   ])
-  assert.deepEqual(requiredInventory['detail-smoke'].map((identity) => /^detail-smoke: (\/rutas\/|\/es\/rutas\/) /.exec(identity.split(' › ')[3])?.[1]), ['/rutas/', '/es/rutas/'])
+  assert.deepEqual(cells.map(([, , , title]) => /^detail-smoke: (\S+) /.exec(title)?.[1]), ['/rutas/', '/es/rutas/'])
 })

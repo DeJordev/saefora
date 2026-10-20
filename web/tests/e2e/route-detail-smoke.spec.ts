@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 
 import AxeBuilder from '@axe-core/playwright'
-import { expect, type Page, test } from '@playwright/test'
+import { expect, type Locator, type Page, test } from '@playwright/test'
 
 import { evaluateAxeViolations } from '../support/accessibility'
 import { tabTo } from '../support/catalogue-map-fixtures'
@@ -18,15 +18,14 @@ import { type DetailSmokeCandidate, type DetailSmokeManifest, parseDetailSmokeMa
 const smoke = { tag: scenarioTag('detail-smoke') }
 const listPath = '/api/v1/routes'
 const evaluationPattern = /^\/api\/v1\/routes\/[^/]+\/evaluation$/
-// The owner's 220-minute route, evaluated over four hours.
-const durations = { 220: '3 h 40 min' } as Record<number, string>
 
 const locales = [
   {
     catalogue: '/rutas/',
     language: 'gl' as const,
     loaded: 'Valoración meteorolóxica cargada.',
-    durationLabels: ['Duración prevista', 'Duración valorada (redondeada á hora superior)'],
+    // The owner's 220-minute route, evaluated over four hours.
+    durations: ['Duración prevista', '3 h 40 min', 'Duración valorada (redondeada á hora superior)', '4 h'],
     refresh: 'Actualizar predición',
     updated: 'Predición actualizada.',
     applied: (policy: string) => `Esta valoración aplicou a política ${policy}.`,
@@ -35,7 +34,7 @@ const locales = [
     catalogue: '/es/rutas/',
     language: 'es' as const,
     loaded: 'Valoración meteorológica cargada.',
-    durationLabels: ['Duración prevista', 'Duración valorada (redondeada a la hora superior)'],
+    durations: ['Duración prevista', '3 h 40 min', 'Duración valorada (redondeada a la hora superior)', '4 h'],
     refresh: 'Actualizar predicción',
     updated: 'Predicción actualizada.',
     applied: (policy: string) => `Esta valoración aplicó la política ${policy}.`,
@@ -77,31 +76,32 @@ async function ownedManifest(): Promise<DetailSmokeManifest> {
   return parseDetailSmokeManifest(await readFile(path, 'utf8'))
 }
 
-// The expected candidates grouped by Europe/Madrid day, in order.
-function candidateDays(expected: DetailSmokeCandidate[]): Map<string, DetailSmokeCandidate[]> {
-  const days = new Map<string, DetailSmokeCandidate[]>()
-  for (const candidate of expected) {
-    const day = madridDay.format(Date.parse(candidate.start))
-    days.set(day, [...(days.get(day) ?? []), candidate])
+type ShownCandidate = { start: number; end: number; category: string | null }
+type ExpectedDay = { day: string; candidates: ShownCandidate[] }
+
+// The manifest's candidates as the page shows them, grouped by Europe/Madrid
+// day in order.
+function expectedDays(expected: DetailSmokeCandidate[]): ExpectedDay[] {
+  const days = new Map<string, ShownCandidate[]>()
+  for (const { start, end, category } of expected) {
+    const day = madridDay.format(Date.parse(start))
+    days.set(day, [...(days.get(day) ?? []), { start: Date.parse(start), end: Date.parse(end), category }])
   }
-  return days
+  return [...days].map(([day, candidates]) => ({ day, candidates }))
 }
 
-// The shown candidates as instants and categories, comparable with the manifest.
-async function shownCandidates(page: Page) {
+// The shown candidates as instants and categories.
+async function shownCandidates(page: Page): Promise<ShownCandidate[]> {
   return candidates(page).evaluateAll((rows) => rows.map((row) => {
     const [start, end] = [...row.querySelectorAll(':scope > p > time')].map((time) => Date.parse(time.getAttribute('datetime') ?? ''))
     return { start, end, category: row.getAttribute('data-category') }
   }))
 }
 
-const comparable = (expected: DetailSmokeCandidate[]) =>
-  expected.map((candidate) => ({ start: Date.parse(candidate.start), end: Date.parse(candidate.end), category: candidate.category }))
-
 const routeFacts = (page: Page) => page.locator('article > dl')
 const context = (page: Page) => page.locator('section[aria-labelledby="route-forecast-context-title"]')
 const methodology = (page: Page) => page.locator('article > details')
-const instants = async (page: Page, scope: ReturnType<typeof context>) =>
+const instants = async (scope: Locator) =>
   (await scope.locator('time').evaluateAll((times) => times.map((time) => time.getAttribute('datetime') ?? ''))).map(Date.parse)
 
 test.describe('desktop', () => {
@@ -112,34 +112,33 @@ test.describe('desktop', () => {
       const manifest = await ownedManifest()
       const { route, evaluation } = manifest
       const observation = observe(page)
-      const days = candidateDays(evaluation.candidates)
-      const [firstDay, secondDay] = [...days.keys()]
+      // The manifest parser guarantees at least two local days.
+      const [first, second] = expectedDays(evaluation.candidates) as [ExpectedDay, ExpectedDay]
+      const shownName = route.name[locale.language] ?? route.name.gl
       const run = Date.parse(evaluation.forecast.referenceTime)
       const consulted = Date.parse(evaluation.consultedAt)
 
       await page.goto(`${locale.catalogue}?bbox=${manifest.area}`)
-      const link = page.getByRole('main').getByRole('link', { name: route.name[locale.language] ?? route.name.gl })
+      const link = page.getByRole('main').getByRole('link', { name: shownName })
       await expect(link).toHaveAttribute('href', `${locale.catalogue}${route.id}/`)
       await tabTo(page, link)
       await page.keyboard.press('Enter')
 
       await expect(page).toHaveURL((url) => url.pathname === `${locale.catalogue}${route.id}/`)
       await expect(summary(page).getByRole('status').first()).toHaveText(locale.loaded)
-      await expect(page.locator('h1')).toHaveText(route.name[locale.language] ?? route.name.gl)
+      await expect(page.locator('h1')).toHaveText(shownName)
       await expect(routeFacts(page)).toContainText(`${route.ascentMeters} m`)
-      await expect(summary(page).locator('dl > :is(dt, dd)')).toHaveText([
-        locale.durationLabels[0]!, durations[route.intendedDurationMinutes]!, locale.durationLabels[1]!, `${evaluation.evaluationDurationHours} h`,
-      ])
-      expect(await instants(page, context(page))).toEqual([consulted, run])
+      await expect(summary(page).locator('dl > :is(dt, dd)')).toHaveText(locale.durations)
+      expect(await instants(context(page))).toEqual([consulted, run])
       const day = summary(page).getByLabel('Día')
-      await expect(day).toHaveValue(firstDay!)
-      expect(await shownCandidates(page)).toEqual(comparable(days.get(firstDay!)!))
+      await expect(day).toHaveValue(first.day)
+      expect(await shownCandidates(page)).toEqual(first.candidates)
       const facts = await routeFacts(page).innerText()
 
       await tabTo(page, day)
-      await day.selectOption(secondDay!)
+      await day.selectOption(second.day)
       await expect(day).toBeFocused()
-      await expect.poll(() => shownCandidates(page)).toEqual(comparable(days.get(secondDay!)!))
+      await expect.poll(() => shownCandidates(page)).toEqual(second.candidates)
 
       const toggle = disclosures(page).first().locator(':scope > summary')
       await tabTo(page, toggle)
@@ -150,9 +149,8 @@ test.describe('desktop', () => {
       await page.keyboard.press('Enter')
       await expect(methodology(page)).toHaveJSProperty('open', true)
       await expect(methodology(page).locator('p').first()).toHaveText(locale.applied(evaluation.policyVersion))
-      expect(await instants(page, methodology(page))).toEqual([run])
-      const blocking = await evaluateAxeViolations(testInfo, (await new AxeBuilder({ page }).analyze()).violations)
-      expect(blocking).toEqual([])
+      expect(await instants(methodology(page))).toEqual([run])
+      expect(await evaluateAxeViolations(testInfo, (await new AxeBuilder({ page }).analyze()).violations)).toEqual([])
       expect(observation.evaluationResponses).toEqual([200])
 
       const refresh = context(page).getByRole('button', { name: locale.refresh })
@@ -162,9 +160,9 @@ test.describe('desktop', () => {
       await expect(refresh).toBeFocused()
       expect(observation.evaluationResponses).toEqual([200, 200])
       // The fixed clock and the unchanged promoted run answer the same consultation.
-      expect(await instants(page, context(page))).toEqual([consulted, run])
-      await expect(day).toHaveValue(secondDay!)
-      expect(await shownCandidates(page)).toEqual(comparable(days.get(secondDay!)!))
+      expect(await instants(context(page))).toEqual([consulted, run])
+      await expect(day).toHaveValue(second.day)
+      expect(await shownCandidates(page)).toEqual(second.candidates)
       expect(await routeFacts(page).innerText()).toBe(facts)
 
       expect(observation.listResponses).toEqual([{ search: `?limit=20&bbox=${manifest.area}`, status: 200 }])
