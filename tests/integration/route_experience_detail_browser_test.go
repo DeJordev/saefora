@@ -12,10 +12,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -42,7 +44,9 @@ const detailSmokeOwnerTimeout = 10 * time.Minute
 // Chromium, and fails without them. Cleanup restores the promoted run and
 // removes only owned rows, failing when any remain.
 func TestRouteExperienceDetailBrowserSmoke(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), detailSmokeOwnerTimeout)
+	interrupted, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	ctx, cancel := context.WithTimeout(interrupted, detailSmokeOwnerTimeout)
 	defer cancel()
 	f := newStagingFixture(t)
 	requireDetailSmokeReservations(t, f.pool)
@@ -63,7 +67,8 @@ func TestRouteExperienceDetailBrowserSmoke(t *testing.T) {
 	evaluation := assertDetailSmokeEvaluation(t, ctx, apiBase, routeID, expectedToken(t, key, routeID, publicRevisionID(t, f.pool, routeID)))
 
 	output := filepath.Join(t.TempDir(), "route-pages")
-	files := releaseFiles(t, mustBuildRoutePages(t, apiBase, output))
+	t.Log("Detail smoke generation starting")
+	files := releaseFiles(t, mustBuildRoutePagesContext(t, ctx, apiBase, output))
 	assertNoRouteData(t, files, detailSmokeRun.Format("2006-01-02T15"), detailSmokeConsultedAt.Format("2006-01-02T15"))
 	if ctx.Err() != nil {
 		t.Fatalf("detail smoke owner exceeded %s", detailSmokeOwnerTimeout)
@@ -80,6 +85,7 @@ func TestRouteExperienceDetailBrowserSmoke(t *testing.T) {
 	manifest := detailSmokeManifest{Version: 1, Origin: origin, Area: bandBBox(detailBrowserSmokeBand), Route: route, Evaluation: evaluation}
 	path := writeDetailSmokeManifest(t, manifest)
 	assertDetailSmokeManifest(t, path, manifest, key)
+	t.Log("Detail smoke browser starting")
 	runBrowserSmoke(t, ctx, "run-detail-e2e.mjs", path, detailSmokeVerified)
 }
 

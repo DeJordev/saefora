@@ -6,6 +6,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io/fs"
 	"net/http"
 	"os"
@@ -37,19 +39,35 @@ const routePagesTimeout = 5 * time.Minute
 // receives the signing key.
 func buildRoutePages(t *testing.T, apiBase, output string) (string, error) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), routePagesTimeout)
+	return buildRoutePagesContext(t, context.Background(), apiBase, output)
+}
+
+// buildRoutePagesContext lets an owning smoke cancel generation before releasing its API and files.
+func buildRoutePagesContext(t *testing.T, parent context.Context, apiBase, output string) (string, error) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(parent, routePagesTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "node", "web/scripts/build-routes.mjs", "--api-base", apiBase, "--output", output)
+	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
+	cmd.WaitDelay = browserSmokeStopDelay
 	cmd.Dir = filepath.Join("..", "..")
 	var combined bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &combined, &combined
 	err := cmd.Run()
+	if errors.Is(err, exec.ErrWaitDelay) || (ctx.Err() != nil && cmd.ProcessState != nil && !cmd.ProcessState.Exited()) {
+		err = fmt.Errorf("route generation forced to stop; process cleanup is unconfirmed: %w", err)
+	}
 	return combined.String(), err
 }
 
 func mustBuildRoutePages(t *testing.T, apiBase, output string) string {
 	t.Helper()
-	log, err := buildRoutePages(t, apiBase, output)
+	return mustBuildRoutePagesContext(t, context.Background(), apiBase, output)
+}
+
+func mustBuildRoutePagesContext(t *testing.T, ctx context.Context, apiBase, output string) string {
+	t.Helper()
+	log, err := buildRoutePagesContext(t, ctx, apiBase, output)
 	if err != nil {
 		t.Fatalf("build route pages: %v\n%s", err, log)
 	}

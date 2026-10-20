@@ -10,6 +10,7 @@ import { chromium } from '@playwright/test'
 
 import { readExecutionReport, requiredInventory, verifyFocusedRun, verifyScenarioReport } from './e2e-execution.mjs'
 import { startManagedScenario } from './e2e-harness.mjs'
+import { executeDetailSmokeOwner } from './detail-smoke-owner.mjs'
 import { runDetailReadyPass } from './run-detail-e2e.mjs'
 
 const executeFile = promisify(execFile)
@@ -181,7 +182,11 @@ export function verifyGoSmokeOutput(stdout, pass = 'smoke') {
  * them, runs its runner's smoke-only path while they stay published, and
  * cleans them up.
  */
-export async function runGoSmokeOwner({ pass = 'smoke', databaseURL, signal, execute = executeFile, output = process.stdout }) {
+export async function runGoSmokeOwner({ pass = 'smoke', databaseURL, signal, execute = executeFile, executeDetail = executeDetailSmokeOwner, output = process.stdout }) {
+  if (pass === 'detail-smoke') {
+    const { stdout } = await executeDetail({ execute, cwd: resolve(repositoryDirectory, 'tests/integration'), env: { ...process.env, DATABASE_URL: databaseURL }, signal, output })
+    return verifyGoSmokeOutput(stdout, pass)
+  }
   const { testName } = smokeOwners[pass]
   const goArguments = ['test', '-v', '-count=1', '-tags=integration', '-timeout', '10m', '-run', `^${testName}$`, './tests/integration/']
   try {
@@ -336,7 +341,7 @@ export async function runE2E({
     return summarizeRun(mode, executedByScenario)
   } catch (error) {
     if (signal?.aborted) {
-      throw new Error('The browser run was interrupted; its managed processes were stopped.', { cause: error })
+      throw new Error(`The browser run was interrupted. ${error.message}`, { cause: error })
     }
     throw error
   } finally {

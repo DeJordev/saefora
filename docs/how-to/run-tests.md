@@ -146,7 +146,10 @@ proba de navegador `detail-smoke` mediante
 `Detail smoke browser run verified: detail-smoke 2 tests.`. Ao rematar, tamén tras un fallo, borra só as súas
 filas, restaura a execución promovida anterior só se aínda apunta á súa e,
 se outra execución a cambiou mentres tanto, falla informando do conflito sen
-sobrescribila; finalmente falla se queda algunha fila súa ou da banda. Non
+sobrescribila; finalmente falla se queda algunha fila súa ou da banda. A aceptación completa executa o binario de probas directamente: SIGINT ou
+SIGTERM cancelan o contexto do propietario e este agarda polo peche do navegador
+e pola limpeza antes de saír. O runner agarda ata 30 segundos; se precisa
+forzar a parada do grupo de procesos, informa da limpeza non confirmada. Non
 se debe executar en paralelo con outras probas que modifiquen o arquivo de
 predicións. Precisa a saída xerada (`make build`) e Chromium, e falla sen
 eles en vez de omitirse. O límite de dez minutos cobre tamén o navegador: ao
@@ -210,7 +213,8 @@ ficha descrito máis abaixo. Despois, por orde, a execución completa lanza
 unha soa vez
 `go test -v -run '^TestRouteExperienceCatalogueBrowserSmoke$' ./tests/integration/`,
 que publica as rutas propias e executa a proba real `smoke`, e unha soa vez
-`go test -v -run '^TestRouteExperienceDetailBrowserSmoke$' ./tests/integration/`,
+`go test -c -tags=integration` para compilar un binario temporal e executalo
+directamente con `-test.run=^TestRouteExperienceDetailBrowserSmoke$`,
 que executa a proba real `detail-smoke`. De cada un esixe un único
 `--- PASS` dese test e a súa liña verificada,
 `Smoke browser run verified: smoke 2 tests.` ou

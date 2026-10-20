@@ -638,9 +638,9 @@ test('runs the single named Go detail smoke test', async () => {
     pass: 'detail-smoke',
     databaseURL: 'postgres://saefora:development-only@127.0.0.1:55432/saefora?sslmode=disable',
     output: { write: () => {} },
-    execute: async (command, commandArguments) => {
-      assert.equal(command, 'go')
-      assert.equal(commandArguments.at(-2), '^TestRouteExperienceDetailBrowserSmoke$')
+    executeDetail: async ({ cwd, env }) => {
+      assert.ok(cwd.endsWith('tests/integration'))
+      assert.equal(env.DATABASE_URL, 'postgres://saefora:development-only@127.0.0.1:55432/saefora?sslmode=disable')
       return { stdout: output }
     },
   })
