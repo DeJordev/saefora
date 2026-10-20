@@ -53,10 +53,10 @@ var catalogueSmokeRoutes = []struct {
 	{minutes: 250, nameGL: "Ruta longa da proba de navegador"},
 }
 
-// catalogueSmokeArea returns the band's area as the bbox query value the
-// browser links with.
-func catalogueSmokeArea() string {
-	area := bandArea(catalogueBrowserSmokeBand)
+// bandBBox returns band's area as the bbox query value the catalogue links
+// with.
+func bandBBox(band int) string {
+	area := bandArea(band)
 	return fmt.Sprintf("%g,%g,%g,%g", area.West, area.South, area.East, area.North)
 }
 
@@ -67,7 +67,7 @@ func catalogueSmokeArea() string {
 func ownCatalogueSmokeRoutes(t *testing.T, f stagingFixture, api http.Handler) catalogueSmokeManifest {
 	t.Helper()
 	requireEmptyCatalogueSmokeBand(t, f.pool, api)
-	manifest := catalogueSmokeManifest{Area: catalogueSmokeArea()}
+	manifest := catalogueSmokeManifest{Area: bandBBox(catalogueBrowserSmokeBand)}
 	// Registered before the routes, so it runs after their own cleanups.
 	t.Cleanup(func() { verifyCatalogueSmokeCleanup(t, f.pool, api, manifest.Routes) })
 
@@ -101,28 +101,28 @@ func requireEmptyCatalogueSmokeBand(t *testing.T, pool *pgxpool.Pool, api http.H
 	if served, _ := durationPages(t, api, durationQuery(20, catalogueBrowserSmokeBand, "")); len(served) > 0 {
 		t.Fatalf("catalogue smoke band %d already serves routes %v; review and remove them by id before rerunning", catalogueBrowserSmokeBand, served)
 	}
-	if routes := catalogueSmokeBandRoutes(t, pool); len(routes) > 0 {
+	if routes := bandRevisionRoutes(t, pool, catalogueBrowserSmokeBand); len(routes) > 0 {
 		t.Fatalf("catalogue smoke band %d already holds route revisions of %v; review and remove them by id before rerunning", catalogueBrowserSmokeBand, routes)
 	}
 }
 
-// catalogueSmokeBandRoutes returns the routes whose revision tracks touch the
-// band's area, published or not.
-func catalogueSmokeBandRoutes(t *testing.T, pool *pgxpool.Pool) []uuid.UUID {
+// bandRevisionRoutes returns the routes whose revision tracks touch band's
+// area, published or not.
+func bandRevisionRoutes(t *testing.T, pool *pgxpool.Pool, band int) []uuid.UUID {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	area := bandArea(catalogueBrowserSmokeBand)
+	area := bandArea(band)
 	rows, err := pool.Query(ctx, `
 		SELECT DISTINCT route_id FROM route_revisions
 		WHERE track && ST_MakeEnvelope($1, $2, $3, $4, 4326)
 		ORDER BY route_id`, area.West, area.South, area.East, area.North)
 	if err != nil {
-		t.Fatalf("read catalogue smoke band routes: %v", err)
+		t.Fatalf("read band %d routes: %v", band, err)
 	}
 	routes, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
 	if err != nil {
-		t.Fatalf("read catalogue smoke band routes: %v", err)
+		t.Fatalf("read band %d routes: %v", band, err)
 	}
 	return routes
 }
@@ -149,7 +149,7 @@ func verifyCatalogueSmokeCleanup(t *testing.T, pool *pgxpool.Pool, api http.Hand
 			t.Errorf("cleanup left smoke route %s (%d route rows, %d forecast references)", route.ID, rows, references)
 		}
 	}
-	if routes := catalogueSmokeBandRoutes(t, pool); len(routes) > 0 {
+	if routes := bandRevisionRoutes(t, pool, catalogueBrowserSmokeBand); len(routes) > 0 {
 		t.Errorf("catalogue smoke band %d still holds routes %v after cleanup", catalogueBrowserSmokeBand, routes)
 	}
 	if served, _ := durationPages(t, api, durationQuery(20, catalogueBrowserSmokeBand, "")); len(served) > 0 {

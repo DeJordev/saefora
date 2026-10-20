@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/DeJordev/saefora/internal/forecast"
@@ -69,27 +68,6 @@ func requireDetailSmokeReservations(t *testing.T, pool *pgxpool.Pool) {
 		t.Fatalf("detail smoke reservations are taken: %d forecast targets in band %d, %d runs and %d values of run %s; review them before rerunning",
 			targets, detailBrowserSmokeBand, runs, values, detailSmokeRun.Format(time.RFC3339))
 	}
-}
-
-// bandRevisionRoutes returns the routes whose revision tracks touch band's
-// area, published or not.
-func bandRevisionRoutes(t *testing.T, pool *pgxpool.Pool, band int) []uuid.UUID {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	area := bandArea(band)
-	rows, err := pool.Query(ctx, `
-		SELECT DISTINCT route_id FROM route_revisions
-		WHERE track && ST_MakeEnvelope($1, $2, $3, $4, 4326)
-		ORDER BY route_id`, area.West, area.South, area.East, area.North)
-	if err != nil {
-		t.Fatalf("read band %d routes: %v", band, err)
-	}
-	routes, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
-	if err != nil {
-		t.Fatalf("read band %d routes: %v", band, err)
-	}
-	return routes
 }
 
 // detailSmokeArchiveRows counts forecast targets inside the band and the

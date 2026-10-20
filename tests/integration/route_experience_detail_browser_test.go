@@ -8,7 +8,6 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
-	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -51,11 +50,10 @@ func TestRouteExperienceDetailBrowserSmoke(t *testing.T) {
 	routeID, targets := publishDetailSmokeRoute(t, f)
 	promoteDetailSmokeRun(t, f.pool, targets)
 	key := signingKey(t)
-	consultedAt := detailSmokeConsultedAt
 	now := time.Now()
 	var clock atomic.Pointer[time.Time]
 	clock.Store(&now)
-	apiAddr := serveWithAvailability(t, evaluationOperations(f, func() time.Time { return consultedAt }, key, silentLogger()), f.store, key, &clock)
+	apiAddr := serveWithAvailability(t, evaluationOperations(f, func() time.Time { return detailSmokeConsultedAt }, key, silentLogger()), f.store, key, &clock)
 	apiBase := "http://" + apiAddr
 
 	route := assertDetailSmokeRoute(t, ctx, apiBase, routeID)
@@ -63,7 +61,7 @@ func TestRouteExperienceDetailBrowserSmoke(t *testing.T) {
 
 	output := filepath.Join(t.TempDir(), "route-pages")
 	files := releaseFiles(t, mustBuildRoutePages(t, apiBase, output))
-	assertNoRouteData(t, files, detailSmokeRun.Format("2006-01-02T15"), consultedAt.Format("2006-01-02T15"))
+	assertNoRouteData(t, files, detailSmokeRun.Format("2006-01-02T15"), detailSmokeConsultedAt.Format("2006-01-02T15"))
 	if ctx.Err() != nil {
 		t.Fatalf("detail smoke owner exceeded %s", detailSmokeOwnerTimeout)
 	}
@@ -75,7 +73,7 @@ func TestRouteExperienceDetailBrowserSmoke(t *testing.T) {
 			absent: []string{"2097-06-01"}},
 	})
 
-	manifest := detailSmokeManifest{Version: 1, Origin: origin, Area: detailSmokeArea(), Route: route, Evaluation: evaluation}
+	manifest := detailSmokeManifest{Version: 1, Origin: origin, Area: bandBBox(detailBrowserSmokeBand), Route: route, Evaluation: evaluation}
 	assertDetailSmokeManifest(t, writeDetailSmokeManifest(t, manifest), manifest, key)
 }
 
@@ -117,27 +115,17 @@ type detailSmokeCandidate struct {
 	Category string    `json:"category"`
 }
 
-// detailSmokeFacts are the public route facts the list, detail and
-// evaluation must agree on.
-type detailSmokeFacts struct {
-	ID                      uuid.UUID         `json:"id"`
-	Name                    map[string]string `json:"name"`
-	IntendedDurationMinutes int               `json:"intendedDurationMinutes"`
-	DistanceMeters          float64           `json:"distanceMeters"`
-	AscentMeters            float64           `json:"ascentMeters"`
-}
-
 // assertDetailSmokeRoute requires the band list to serve exactly the owned
 // route with the same facts as its detail, and those facts to match the
 // fixture: reviewed names, 220 minutes and the track's 40 m ascent.
 func assertDetailSmokeRoute(t *testing.T, ctx context.Context, apiBase string, routeID uuid.UUID) detailSmokeRoute {
 	t.Helper()
 	var list struct {
-		Items      []detailSmokeFacts `json:"items"`
+		Items      []detailSmokeRoute `json:"items"`
 		NextCursor *string            `json:"nextCursor"`
 	}
 	getDetailSmokeJSON(t, ctx, apiBase+"/api/v1/routes?"+listQuery(20, detailBrowserSmokeBand), &list)
-	var detail detailSmokeFacts
+	var detail detailSmokeRoute
 	getDetailSmokeJSON(t, ctx, apiBase+"/api/v1/routes/"+routeID.String(), &detail)
 	if len(list.Items) != 1 || list.NextCursor != nil || !reflect.DeepEqual(list.Items[0], detail) {
 		t.Fatalf("band list %+v (cursor %v) does not serve exactly the detail %+v", list.Items, list.NextCursor, detail)
@@ -147,7 +135,7 @@ func assertDetailSmokeRoute(t *testing.T, ctx context.Context, apiBase string, r
 		detail.AscentMeters != detailSmokeAscent || detail.DistanceMeters <= 0 {
 		t.Fatalf("route detail %+v, want %s named %v lasting %d minutes with %d m ascent and a distance", detail, routeID, want, detailSmokeMinutes, detailSmokeAscent)
 	}
-	return detailSmokeRoute(detail)
+	return detail
 }
 
 // detailSmokeServedEvaluation is the part of a ready evaluation the owner
@@ -187,12 +175,13 @@ type detailSmokeSummary struct {
 // rounded hours and exactly the expected hourly candidates.
 func assertDetailSmokeEvaluation(t *testing.T, ctx context.Context, apiBase string, routeID uuid.UUID, token string) detailSmokeEvaluation {
 	t.Helper()
-	body := getDetailSmokeBody(t, ctx, apiBase+"/api/v1/routes/"+routeID.String()+"/evaluation", true)
+	uri, header, body := getDetailSmokeBody(t, ctx, apiBase+"/api/v1/routes/"+routeID.String()+"/evaluation")
+	validateEvaluationResponse(t, httptest.NewRequest(http.MethodGet, uri, nil), http.StatusOK, header, body)
 	var served detailSmokeServedEvaluation
 	if err := json.Unmarshal(body, &served); err != nil {
 		t.Fatalf("decode evaluation: %v", err)
 	}
-	detail := getDetailSmokeBody(t, ctx, apiBase+"/api/v1/routes/"+routeID.String(), false)
+	_, _, detail := getDetailSmokeBody(t, ctx, apiBase+"/api/v1/routes/"+routeID.String())
 	var pairedRoute, publishedRoute any
 	if json.Unmarshal(served.Route, &pairedRoute) != nil || json.Unmarshal(detail, &publishedRoute) != nil || !reflect.DeepEqual(pairedRoute, publishedRoute) {
 		t.Fatalf("evaluation pairs route %s, not the published detail %s", served.Route, detail)
@@ -238,9 +227,9 @@ func validDetailSmokeCategory(category string) bool {
 	return false
 }
 
-// getDetailSmokeBody requests url from the owned API listener and requires a
-// no-store 200; evaluation answers are also checked against the contract.
-func getDetailSmokeBody(t *testing.T, ctx context.Context, url string, evaluation bool) []byte {
+// getDetailSmokeBody requests url from the owned API listener, requires a
+// no-store 200 and returns the request URI, header and body.
+func getDetailSmokeBody(t *testing.T, ctx context.Context, url string) (string, http.Header, []byte) {
 	t.Helper()
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
@@ -255,24 +244,14 @@ func getDetailSmokeBody(t *testing.T, ctx context.Context, url string, evaluatio
 	if err != nil || response.StatusCode != http.StatusOK || response.Header.Get("Cache-Control") != "no-store" {
 		t.Fatalf("%s answered %d (Cache-Control %q, %v): %s", url, response.StatusCode, response.Header.Get("Cache-Control"), err, body)
 	}
-	if evaluation {
-		validateEvaluationResponse(t, httptest.NewRequest(http.MethodGet, request.URL.RequestURI(), nil), response.StatusCode, response.Header, body)
-	}
-	return body
+	return request.URL.RequestURI(), response.Header, body
 }
 
 func getDetailSmokeJSON(t *testing.T, ctx context.Context, url string, into any) {
 	t.Helper()
-	if err := json.Unmarshal(getDetailSmokeBody(t, ctx, url, false), into); err != nil {
-		t.Fatalf("decode %s: %v", url, err)
+	if _, _, body := getDetailSmokeBody(t, ctx, url); json.Unmarshal(body, into) != nil {
+		t.Fatalf("decode %s: %s", url, body)
 	}
-}
-
-// detailSmokeArea returns the band's area as the bbox query value the
-// catalogue links with.
-func detailSmokeArea() string {
-	area := bandArea(detailBrowserSmokeBand)
-	return fmt.Sprintf("%g,%g,%g,%g", area.West, area.South, area.East, area.North)
 }
 
 // assertDetailSmokeManifest requires the written manifest to decode, with no
