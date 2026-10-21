@@ -59,6 +59,12 @@ func encode(t *testing.T, windows []hiking.Window, pointOrders []int) any {
 	return document
 }
 
+// firstCandidate projects window alone and returns its JSON object.
+func firstCandidate(t *testing.T, window hiking.Window, pointOrders ...int) map[string]any {
+	t.Helper()
+	return encode(t, []hiking.Window{window}, pointOrders).([]any)[0].(map[string]any)
+}
+
 func assertJSON(t *testing.T, got any, want string) {
 	t.Helper()
 	var expected any
@@ -113,7 +119,7 @@ func TestWindowsMapsPositionsToNonPositionalOrders(t *testing.T) {
 		{PointOrder: 2, Instant: at(9), Level: 1002}}
 	window.Warnings = []hiking.WindowWarning{{Code: hiking.WarningSnowLevelNearPoint, PointOrder: 1, Instant: at(10), LowestLevel: 900}}
 
-	candidate := encode(t, []hiking.Window{window}, []int{7, 3, 12}).([]any)[0].(map[string]any)
+	candidate := firstCandidate(t, window, 7, 3, 12)
 
 	assertJSON(t, candidate["snowReadings"], `[
 		{"pointOrder": 7, "instant": "2026-10-02T09:00:00Z", "levelMeters": 1000},
@@ -168,7 +174,7 @@ func TestWindowsCopiesEveryAbsenceCauseAndIndicator(t *testing.T) {
 				{Indicator: hiking.IndicatorDaylight, SolarDate: hiking.CivilDate{Year: 2026, Month: time.October, Day: 2}, Cause: cause}}
 			window.SnowAbsences = []hiking.ConditionAbsence{{Indicator: hiking.IndicatorSnowLevel, Instant: at(10), Cause: cause}}
 
-			candidate := encode(t, []hiking.Window{window}, []int{1}).([]any)[0].(map[string]any)
+			candidate := firstCandidate(t, window, 1)
 			indicators := candidate["indicators"].([]any)
 			c := string(cause)
 			assertJSON(t, indicators[0].(map[string]any)["absences"],
@@ -197,7 +203,7 @@ func nextDateWindow() hiking.Window {
 }
 
 func TestWindowsAcceptsNextDateDaylightWithoutSolarTimes(t *testing.T) {
-	candidate := encode(t, []hiking.Window{nextDateWindow()}, []int{1}).([]any)[0].(map[string]any)
+	candidate := firstCandidate(t, nextDateWindow(), 1)
 
 	assertJSON(t, candidate["limitingCondition"],
 		`{"indicator": "daylight", "category": "unfavorable", "pointOrder": 1, "instant": "2026-10-03T03:00:00Z"}`)
@@ -206,7 +212,7 @@ func TestWindowsAcceptsNextDateDaylightWithoutSolarTimes(t *testing.T) {
 func TestWindowsEncodesEmptyCollectionsAsArrays(t *testing.T) {
 	assertJSON(t, encode(t, nil, []int{1}), `[]`)
 
-	candidate := encode(t, []hiking.Window{favorableWindow()}, []int{1}).([]any)[0].(map[string]any)
+	candidate := firstCandidate(t, favorableWindow(), 1)
 	for _, key := range []string{"snowAbsences", "snowReadings", "warnings"} {
 		assertJSON(t, candidate[key], `[]`)
 	}
