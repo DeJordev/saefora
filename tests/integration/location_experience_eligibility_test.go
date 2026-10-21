@@ -22,7 +22,7 @@ type lonLat struct{ longitude, latitude float64 }
 func TestLocationExperienceEligibilityClassifiesSelectedPoints(t *testing.T) {
 	pool := locationEligibilityPool(t)
 	first, second := firstBoundaryEdge(t, pool)
-	near := valencaBorderOffsets(t, pool)
+	nearInside, nearOutside := valencaBorderOffsets(t, pool)
 	tests := []struct {
 		name  string
 		point lonLat
@@ -34,8 +34,8 @@ func TestLocationExperienceEligibilityClassifiesSelectedPoints(t *testing.T) {
 		{name: "boundary edge midpoint", point: lonLat{
 			(first.longitude + second.longitude) / 2, (first.latitude + second.latitude) / 2,
 		}, want: eligibility.Inside},
-		{name: "10 m inside, within the route review band", point: near.inside, want: eligibility.Inside},
-		{name: "10 m outside, with no exterior tolerance", point: near.outside, want: eligibility.Outside},
+		{name: "10 m inside, within the route review band", point: nearInside, want: eligibility.Inside},
+		{name: "10 m outside, with no exterior tolerance", point: nearOutside, want: eligibility.Outside},
 	}
 	validator := eligibility.New(pool)
 	for _, tt := range tests {
@@ -94,13 +94,11 @@ func firstBoundaryEdge(t *testing.T, pool *pgxpool.Pool) (lonLat, lonLat) {
 	return first, second
 }
 
-type borderOffsets struct{ inside, outside lonLat }
-
 // valencaBorderOffsets places points 10 m either side of the Miño boundary point
 // nearest to exterior Valença, along the line towards it. The exterior
 // anchor keeps the nearest edge on the outer border, and the distance guard
 // rejects a concave edge that would bring another boundary part closer.
-func valencaBorderOffsets(t *testing.T, pool *pgxpool.Pool) borderOffsets {
+func valencaBorderOffsets(t *testing.T, pool *pgxpool.Pool) (inside, outside lonLat) {
 	t.Helper()
 	boundary := loadPinnedBoundary(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -144,7 +142,7 @@ func valencaBorderOffsets(t *testing.T, pool *pgxpool.Pool) borderOffsets {
 	if err := rows.Err(); err != nil || len(points) != 2 {
 		t.Fatalf("read border-offset fixture: %d points, %v", len(points), err)
 	}
-	return borderOffsets{inside: points[0], outside: points[1]}
+	return points[0], points[1]
 }
 
 func loadPinnedBoundary(t *testing.T) []byte {
