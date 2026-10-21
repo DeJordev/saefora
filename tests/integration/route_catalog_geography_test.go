@@ -162,7 +162,7 @@ func track(points ...gpx.Point) gpx.Track {
 func routeBoundaryOffsetPoints(t *testing.T, pool *pgxpool.Pool, anchor [2]float64, offsets []float64) []gpx.Point {
 	t.Helper()
 	boundary, err := os.ReadFile(filepath.Join(
-		"..", "..", "internal", "routecatalog", "geography", "data", "galicia-2026-07-28.wkb",
+		"..", "..", "internal", "galiciaboundary", "data", "galicia-2026-07-28.wkb",
 	))
 	if err != nil {
 		t.Fatalf("read pinned Galicia boundary: %v", err)
@@ -250,7 +250,7 @@ func inspectOfficialBoundary(t *testing.T) boundaryInspection {
 	defer pool.Close()
 
 	boundary, err := os.ReadFile(filepath.Join(
-		"..", "..", "internal", "routecatalog", "geography", "data", "galicia-2026-07-28.wkb",
+		"..", "..", "internal", "galiciaboundary", "data", "galicia-2026-07-28.wkb",
 	))
 	if err != nil {
 		t.Fatalf("read pinned Galicia boundary: %v", err)

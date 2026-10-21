@@ -95,16 +95,3 @@ func TestResolveManualFindingRequiresMatchingReasonedEvidence(t *testing.T) {
 		})
 	}
 }
-
-func TestVerifyBoundaryRejectsMissingOrCorruptData(t *testing.T) {
-	for name, data := range map[string][]byte{
-		"missing": nil,
-		"corrupt": []byte("not the pinned Galicia boundary"),
-	} {
-		t.Run(name, func(t *testing.T) {
-			if err := verifyBoundary(data); err == nil {
-				t.Fatal("verifyBoundary() accepted unavailable or corrupt data")
-			}
-		})
-	}
-}

@@ -18,9 +18,9 @@ source `.prj` declares ETRS89 / EPSG:4258.
 Run from `saefora/`:
 
 ```sh
-python3 tools/routecatalog/extract_galicia_boundary.py \
+python3 tools/galiciaboundary/extract_galicia_boundary.py \
   .cache/rc02/LINEAS_LIMITE.zip \
-  internal/routecatalog/geography/data/galicia-2026-07-28.wkb
+  internal/galiciaboundary/data/galicia-2026-07-28.wkb
 ```
 
 The extractor verifies the pinned archive checksum, DBF/SHP record structure,

@@ -29,7 +29,7 @@ resultado. A publicación é outra acción explícita.
 O GPX debe conter un track continuo e usable en WGS 84; non se inventan
 conexións entre segmentos separados. Os bucles son válidos. A liña completa
 compróbase contra unha edición identificada do límite oficial de Galicia,
-coa [procedencia do artefacto](../../internal/routecatalog/geography/data/README.md).
+coa [procedencia do artefacto](../../internal/galiciaboundary/data/README.md).
 Unha saída clara bloquea a publicación; unha liña na banda de incerteza precisa
 un achado humano documentado que non pode anular unha saída clara. Os duplicados
 probables tamén necesitan resolución explícita, sen fusionar identidades en

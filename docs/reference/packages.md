@@ -17,6 +17,7 @@
 | [`internal/hiking/windows`](../../internal/hiking/windows) | Núcleo puro da política `hiking-v1`: xanelas, categorías, ausencias e avisos. |
 | [`internal/hiking/targeteval`](../../internal/hiking/targeteval) | Valoración de revisións do obxectivo de predición cunha soa lectura da execución promovida. |
 | [`internal/hiking/pointeval`](../../internal/hiking/pointeval) | Valoración dunha coordenada cunha soa consulta puntual, sen conservar a entrada. |
+| [`internal/galiciaboundary`](../../internal/galiciaboundary) | Límite oficial de Galicia fixado: artefacto WKB verificado, edición e atribución, sen regras de elixibilidade. |
 | [`internal/routecatalog`](../../internal/routecatalog) | Tipos compartidos do catálogo de rutas e do seu estado editorial. |
 | [`internal/routecatalog/gpx`](../../internal/routecatalog/gpx), [`internal/routecatalog/geography`](../../internal/routecatalog/geography) | Lectura limitada dun único track GPX continuo e elixibilidade da liña completa fronte ao límite oficial de Galicia fixado. |
 | [`internal/routecatalog/drafts`](../../internal/routecatalog/drafts) | Importación, lectura e edición de borradores privados, con datos editoriais e puntos ordenados. |
