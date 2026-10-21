@@ -59,10 +59,9 @@ const reviewBandLimitMetres = 40.001
 const BoundaryEdition = galiciaboundary.Edition
 
 var (
-	errBoundaryUnavailable = errors.New("pinned Galicia boundary is unavailable or corrupt")
-	errInvalidTrack        = errors.New("invalid route track")
-	errInvalidPointIndex   = errors.New("selected point index is outside the track")
-	errPointIndexOrder     = errors.New("selected point indices must be strictly increasing")
+	errInvalidTrack      = errors.New("invalid route track")
+	errInvalidPointIndex = errors.New("selected point index is outside the track")
+	errPointIndexOrder   = errors.New("selected point indices must be strictly increasing")
 )
 
 // Result reports a geographic outcome and identifies the assessed track,
@@ -130,7 +129,7 @@ func Evaluate(ctx context.Context, db Querier, track gpx.Track, pointIndices []i
 	}
 	boundary, err := galiciaboundary.Load()
 	if err != nil {
-		return result, errBoundaryUnavailable
+		return result, err
 	}
 	selectedJSON, err := json.Marshal(selected)
 	if err != nil {
@@ -145,7 +144,7 @@ func Evaluate(ctx context.Context, db Querier, track gpx.Track, pointIndices []i
 
 func resolveSpatial(result Result, spatial spatialResult, manual *ManualFinding) (Result, error) {
 	if !spatial.boundaryValid || spatial.boundaryEmpty {
-		return result, errBoundaryUnavailable
+		return result, galiciaboundary.ErrUnavailable
 	}
 	result.Affected = spatial.affected
 	if spatial.trackOutside || spatial.pointsOutside {

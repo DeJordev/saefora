@@ -41,7 +41,7 @@ func Load() ([]byte, error) {
 }
 
 func verify(data []byte) error {
-	if len(data) == 0 || fmt.Sprintf("%x", sha256.Sum256(data)) != expectedSHA256 {
+	if fmt.Sprintf("%x", sha256.Sum256(data)) != expectedSHA256 {
 		return ErrUnavailable
 	}
 	return nil
