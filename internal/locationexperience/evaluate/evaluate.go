@@ -61,6 +61,9 @@ func (u *UseCase) Evaluate(ctx context.Context, request locationexperience.Reque
 	if err := interrupted(caller); err != nil {
 		return locationexperience.LocationEvaluation{}, err
 	}
+	if ctx.Err() != nil {
+		err = context.Cause(ctx)
+	}
 	return locationexperience.LocationEvaluation{Selected: request.Selected, Duration: request.Duration,
 		ConsultedAt: consultedAt, Evaluation: classify(result, err)}, nil
 }

@@ -261,12 +261,14 @@ func TestEvaluateMapsBudgetExpiryByPhase(t *testing.T) {
 			locationexperience.ErrEligibilityUnavailable, 0},
 		{"between phases", nil, "eligibility", nil, nil, 0},
 		{"during forecast", nil, "forecast", expiredQuery, nil, 1},
+		{"late successful forecast", nil, "forecast", nil, nil, 1},
+		{"late no usable run", nil, "forecast", &pointeval.Error{Code: pointeval.CodeNoUsableRun}, nil, 1},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			var expire context.CancelCauseFunc
 			boundary := boundaryWith(eligibility.Inside)
 			boundary.err = test.boundaryErr
-			evaluator := &fakeEvaluator{err: test.forecastErr}
+			evaluator := &fakeEvaluator{result: partialResult(), err: test.forecastErr}
 			if test.expireIn == "eligibility" {
 				boundary.onValidate = func() { expire(context.DeadlineExceeded) }
 			} else {
