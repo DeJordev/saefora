@@ -1,7 +1,22 @@
-package publicapi
+// Package hikingapi presents hiking candidate windows through the generated
+// public API contract, for every consumer that evaluates points: a route or a
+// single location.
+//
+// The projection copies evaluator evidence without reclassifying, reordering
+// or merging it: its indicators, known observations, absences and
+// informational snow evidence. Evidence refers to points by their 0-based
+// evaluation position; the public windows refer to them by the order the
+// consumer supplies. Instants are projected in UTC and empty collections
+// encode as [] rather than null. Evidence that breaks a domain invariant
+// yields ErrProjection and no windows, never a partial list.
+//
+// This is the only package under internal/hiking that imports generated API
+// types.
+package hikingapi
 
 import (
 	"errors"
+	"fmt"
 	"time"
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
@@ -10,15 +25,61 @@ import (
 	"github.com/DeJordev/saefora/internal/hiking"
 )
 
-// This file projects the evidence of one candidate window: its indicators,
-// known observations, absences and informational snow evidence.
+// ErrProjection means hiking evidence breaks an invariant the public contract
+// relies on. The wrapped detail names no private identity.
+var ErrProjection = errors.New("hiking evaluation cannot be projected")
+
+// Windows returns the public form of windows, in their order. pointOrders
+// holds the public order of the point at each evaluation position; evidence
+// referring to a position outside it is incoherent. Neither input is changed.
+func Windows(windows []hiking.Window, pointOrders []int) ([]api.CandidateWindow, error) {
+	return mapAll(windows, orders(pointOrders).window)
+}
+
+func defect(format string, args ...any) error {
+	return fmt.Errorf("%w: %s", ErrProjection, fmt.Sprintf(format, args...))
+}
+
+// encoded reports a union variant that could not be encoded, such as one
+// holding a non-finite number.
+func encoded(err error) error {
+	if err != nil {
+		return defect("encode evaluation: %v", err)
+	}
+	return nil
+}
+
+// mapAll projects every item in order and never returns a nil slice, so an
+// empty list encodes as [] rather than null.
+func mapAll[S, T any](items []S, project func(S) (T, error)) ([]T, error) {
+	projected := make([]T, 0, len(items))
+	for _, item := range items {
+		value, err := project(item)
+		if err != nil {
+			return nil, err
+		}
+		projected = append(projected, value)
+	}
+	return projected, nil
+}
+
+// orders holds the public point orders in evaluation position order.
+type orders []int
+
+// order returns the public order of the point at an evaluation position.
+func (m orders) order(position int) (int, error) {
+	if position < 0 || position >= len(m) {
+		return 0, defect("evidence refers to point position %d of %d", position, len(m))
+	}
+	return m[position], nil
+}
 
 // indicatorOrder is the evaluator's fixed indicator order within a window.
 var indicatorOrder = [...]hiking.Indicator{
 	hiking.IndicatorPrecipitation, hiking.IndicatorWind, hiking.IndicatorTemperature, hiking.IndicatorDaylight,
 }
 
-func (m pointMap) window(w hiking.Window) (api.CandidateWindow, error) {
+func (m orders) window(w hiking.Window) (api.CandidateWindow, error) {
 	category := api.WindowCategory(w.Category)
 	limited := category == api.WindowCategoryMixed || category == api.WindowCategoryUnfavorable
 	if !category.Valid() || limited != (w.LimitingCondition != nil) {
@@ -79,7 +140,7 @@ func utcDate(instant time.Time) time.Time {
 }
 
 // snowEvidence adds a window's informational snow evidence to projected.
-func (m pointMap) snowEvidence(projected api.CandidateWindow, w hiking.Window) (api.CandidateWindow, error) {
+func (m orders) snowEvidence(projected api.CandidateWindow, w hiking.Window) (api.CandidateWindow, error) {
 	var err error
 	if projected.SnowAbsences, err = mapAll(w.SnowAbsences, m.snowAbsence); err != nil {
 		return api.CandidateWindow{}, err
@@ -93,7 +154,7 @@ func (m pointMap) snowEvidence(projected api.CandidateWindow, w hiking.Window) (
 	return projected, nil
 }
 
-func (m pointMap) snowAbsence(a hiking.ConditionAbsence) (api.SnowLevelAbsence, error) {
+func (m orders) snowAbsence(a hiking.ConditionAbsence) (api.SnowLevelAbsence, error) {
 	order, cause, err := m.absenceCommon(a)
 	if err != nil || a.Indicator != hiking.IndicatorSnowLevel {
 		return api.SnowLevelAbsence{}, errors.Join(err, defect("snow absence of %q", a.Indicator))
@@ -101,12 +162,12 @@ func (m pointMap) snowAbsence(a hiking.ConditionAbsence) (api.SnowLevelAbsence, 
 	return api.SnowLevelAbsence{Indicator: api.SnowLevelAbsenceIndicatorSnowLevel, PointOrder: order, Instant: a.Instant.UTC(), Cause: cause}, nil
 }
 
-func (m pointMap) snowReading(r hiking.SnowReading) (api.SnowReading, error) {
+func (m orders) snowReading(r hiking.SnowReading) (api.SnowReading, error) {
 	order, err := m.order(r.PointOrder)
 	return api.SnowReading{PointOrder: order, Instant: r.Instant.UTC(), LevelMeters: r.Level}, err
 }
 
-func (m pointMap) windowWarning(w hiking.WindowWarning) (api.WindowWarning, error) {
+func (m orders) windowWarning(w hiking.WindowWarning) (api.WindowWarning, error) {
 	order, err := m.order(w.PointOrder)
 	if err == nil && w.Code != hiking.WarningSnowLevelNearPoint {
 		err = defect("window warning %q", w.Code)
@@ -114,7 +175,7 @@ func (m pointMap) windowWarning(w hiking.WindowWarning) (api.WindowWarning, erro
 	return api.WindowWarning{Code: api.SnowLevelNearPoint, PointOrder: order, Instant: w.Instant.UTC(), LowestLevelMeters: w.LowestLevel}, err
 }
 
-func (m pointMap) indicator(r hiking.IndicatorResult) (api.ConditionIndicator, error) {
+func (m orders) indicator(r hiking.IndicatorResult) (api.ConditionIndicator, error) {
 	category := api.WindowCategory(r.Category)
 	if !category.Valid() {
 		return api.ConditionIndicator{}, defect("indicator category %q", r.Category)
@@ -138,7 +199,7 @@ func (m pointMap) indicator(r hiking.IndicatorResult) (api.ConditionIndicator, e
 	}, err
 }
 
-func (m pointMap) optionalObservation(o *hiking.ConditionObservation) (*api.ConditionObservation, error) {
+func (m orders) optionalObservation(o *hiking.ConditionObservation) (*api.ConditionObservation, error) {
 	if o == nil {
 		return nil, nil
 	}
@@ -151,7 +212,7 @@ func (m pointMap) optionalObservation(o *hiking.ConditionObservation) (*api.Cond
 
 // observation projects known evidence. Its required numeric or solar values
 // must be present; a missing one is a defect, not an absent forecast.
-func (m pointMap) observation(o hiking.ConditionObservation) (api.ConditionObservation, error) {
+func (m orders) observation(o hiking.ConditionObservation) (api.ConditionObservation, error) {
 	var projected api.ConditionObservation
 	category := api.KnownCategory(o.Category)
 	order, err := m.order(o.PointOrder)
@@ -186,7 +247,7 @@ func (m pointMap) observation(o hiking.ConditionObservation) (api.ConditionObser
 	return projected, encoded(err)
 }
 
-func (m pointMap) absenceCommon(a hiking.ConditionAbsence) (int, api.AbsenceCause, error) {
+func (m orders) absenceCommon(a hiking.ConditionAbsence) (int, api.AbsenceCause, error) {
 	cause := api.AbsenceCause(a.Cause)
 	order, err := m.order(a.PointOrder)
 	if err == nil && !cause.Valid() {
@@ -195,7 +256,7 @@ func (m pointMap) absenceCommon(a hiking.ConditionAbsence) (int, api.AbsenceCaus
 	return order, cause, err
 }
 
-func (m pointMap) absence(a hiking.ConditionAbsence) (api.ConditionAbsence, error) {
+func (m orders) absence(a hiking.ConditionAbsence) (api.ConditionAbsence, error) {
 	var projected api.ConditionAbsence
 	order, cause, err := m.absenceCommon(a)
 	if err != nil {

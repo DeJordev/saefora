@@ -15,6 +15,7 @@ import (
 
 	api "github.com/DeJordev/saefora/internal/generated"
 	"github.com/DeJordev/saefora/internal/hiking"
+	"github.com/DeJordev/saefora/internal/hiking/hikingapi"
 	routeapi "github.com/DeJordev/saefora/internal/routecatalog/publicapi"
 	"github.com/DeJordev/saefora/internal/routecatalog/publicroute"
 	"github.com/DeJordev/saefora/internal/routeexperience"
@@ -121,8 +122,11 @@ func outcomeResult(e routeexperience.RouteEvaluation, empty hiking.EmptyReason) 
 	if err != nil {
 		return resultParts{}, err
 	}
-	candidates, err := mapAll(result.Windows, points.window)
-	return resultParts{policy: result.PolicyVersion, forecast: forecast, points: routePoints, candidates: candidates}, err
+	candidates, err := hikingapi.Windows(result.Windows, points.orders())
+	if err != nil {
+		return resultParts{}, fmt.Errorf("%w: %w", ErrProjection, err)
+	}
+	return resultParts{policy: result.PolicyVersion, forecast: forecast, points: routePoints, candidates: candidates}, nil
 }
 
 func readyOutcome(e routeexperience.RouteEvaluation) (api.RouteEvaluationOutcome, error) {
@@ -201,12 +205,14 @@ func forecastRun(result hiking.Result) (api.ForecastRun, error) {
 // pointMap holds the route's points in evaluation position order.
 type pointMap []publicroute.Point
 
-// order returns the editorial order of the point at an evaluation position.
-func (m pointMap) order(position int) (int, error) {
-	if position < 0 || position >= len(m) {
-		return 0, defect("evidence refers to point position %d of %d", position, len(m))
+// orders returns the editorial order of each point in evaluation position
+// order.
+func (m pointMap) orders() []int {
+	orders := make([]int, len(m))
+	for position, point := range m {
+		orders[position] = point.Order
 	}
-	return m[position].Order, nil
+	return orders
 }
 
 // forecastPoints requires exactly one result per route point, in position
