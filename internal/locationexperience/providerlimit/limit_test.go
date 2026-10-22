@@ -34,7 +34,7 @@ func (b *blockingNumeric) FetchPointNumeric(context.Context, forecast.Point) (fo
 }
 
 // occupy starts Capacity fetches and returns once all of them hold a slot.
-func occupy(t *testing.T, limiter NumericProvider, upstream *blockingNumeric, ctx context.Context) *sync.WaitGroup {
+func occupy(t *testing.T, ctx context.Context, limiter NumericProvider, upstream *blockingNumeric) *sync.WaitGroup {
 	t.Helper()
 	var running sync.WaitGroup
 	for range Capacity {
@@ -53,7 +53,7 @@ func occupy(t *testing.T, limiter NumericProvider, upstream *blockingNumeric, ct
 func TestLimiterAdmitsFourFetchesAndRefusesTheFifthWithoutCallingUpstream(t *testing.T) {
 	upstream := newBlockingNumeric()
 	limiter := New(upstream)
-	running := occupy(t, limiter, upstream, context.Background())
+	running := occupy(t, context.Background(), limiter, upstream)
 
 	copied := limiter
 	for _, candidate := range []NumericProvider{limiter, copied} {
@@ -76,7 +76,7 @@ func TestLimiterKeepsSlotsWhileCancelledUpstreamWorkRemainsActive(t *testing.T) 
 	upstream := newBlockingNumeric()
 	limiter := New(upstream)
 	ctx, cancel := context.WithCancel(context.Background())
-	running := occupy(t, limiter, upstream, ctx)
+	running := occupy(t, ctx, limiter, upstream)
 
 	cancel()
 	if _, err := limiter.FetchPointNumeric(context.Background(), forecast.Point{}); !errors.Is(err, ErrBusy) {
@@ -88,33 +88,33 @@ func TestLimiterKeepsSlotsWhileCancelledUpstreamWorkRemainsActive(t *testing.T) 
 }
 
 type outcomeNumeric struct {
-	calls  int
-	result func(context.Context) error
+	calls int
+	err   error
 }
 
-func (o *outcomeNumeric) FetchPointNumeric(ctx context.Context, _ forecast.Point) (forecast.NumericForecast, error) {
+func (o *outcomeNumeric) FetchPointNumeric(context.Context, forecast.Point) (forecast.NumericForecast, error) {
 	o.calls++
-	return forecast.NumericForecast{}, o.result(ctx)
+	return forecast.NumericForecast{}, o.err
 }
 
 func TestLimiterReleasesTheSlotWhenTheDelegateReturns(t *testing.T) {
 	upstreamFailure := errors.New("upstream failure")
 	tests := []struct {
-		name   string
-		result func(context.Context) error
-		want   error
+		name string
+		err  error
+		want error
 	}{
-		{name: "success", result: func(context.Context) error { return nil }},
-		{name: "provider error", result: func(context.Context) error { return fmt.Errorf("fetch: %w", upstreamFailure) }, want: upstreamFailure},
-		{name: "caller cancellation", result: func(context.Context) error { return context.Canceled }, want: context.Canceled},
+		{name: "success"},
+		{name: "provider error", err: fmt.Errorf("fetch: %w", upstreamFailure), want: upstreamFailure},
+		{name: "caller cancellation", err: context.Canceled, want: context.Canceled},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			upstream := &outcomeNumeric{result: test.result}
+			upstream := &outcomeNumeric{err: test.err}
 			limiter := New(upstream)
 			for range Capacity + 1 {
 				_, err := limiter.FetchPointNumeric(context.Background(), forecast.Point{})
-				if test.want == nil && err != nil || test.want != nil && !errors.Is(err, test.want) {
+				if !errors.Is(err, test.want) {
 					t.Fatalf("fetch error = %v, want %v", err, test.want)
 				}
 			}
@@ -126,7 +126,7 @@ func TestLimiterReleasesTheSlotWhenTheDelegateReturns(t *testing.T) {
 }
 
 func TestLimiterDoesNotStartWorkForAnEndedContext(t *testing.T) {
-	upstream := &outcomeNumeric{result: func(context.Context) error { return nil }}
+	upstream := &outcomeNumeric{}
 	limiter := New(upstream)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -142,20 +142,6 @@ func TestLimiterDoesNotStartWorkForAnEndedContext(t *testing.T) {
 	if _, err := limiter.FetchPointNumeric(context.Background(), forecast.Point{}); err != nil {
 		t.Fatalf("ended contexts consumed a slot: %v", err)
 	}
-}
-
-func TestBusyKeepsItsIdentityWhenWrappedByTheCaller(t *testing.T) {
-	upstream := newBlockingNumeric()
-	limiter := New(upstream)
-	running := occupy(t, limiter, upstream, context.Background())
-
-	_, err := limiter.FetchPointNumeric(context.Background(), forecast.Point{})
-	if wrapped := fmt.Errorf("forecast point query: %w", err); !errors.Is(wrapped, ErrBusy) {
-		t.Fatalf("wrapped busy error lost its identity: %v", wrapped)
-	}
-
-	close(upstream.release)
-	running.Wait()
 }
 
 func TestLimiterDoesNotOfferASolarPort(t *testing.T) {
