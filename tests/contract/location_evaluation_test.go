@@ -87,17 +87,23 @@ func emptyPointResult(reason hiking.EmptyReason) *hiking.Result {
 	return result
 }
 
-// serveLocation posts body through the real server composed by the public app
+// newLocationServer returns the real server composed by the public app
 // constructor around evaluator.
-func serveLocation(t *testing.T, evaluator locationapi.Evaluator, body string) *httptest.ResponseRecorder {
+func newLocationServer(t *testing.T, evaluator locationapi.Evaluator) *http.Server {
 	t.Helper()
 	server, err := httpserver.New("", app.NewHandler(readyChecker{}, nil, nil,
 		app.WithLocationEvaluation(locationapi.NewHandler(evaluator, slog.New(slog.DiscardHandler)))), slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatalf("create server: %v", err)
 	}
+	return server
+}
+
+// serveLocation posts body through newLocationServer.
+func serveLocation(t *testing.T, evaluator locationapi.Evaluator, body string) *httptest.ResponseRecorder {
+	t.Helper()
 	response := httptest.NewRecorder()
-	server.Handler.ServeHTTP(response, locationRequest(body))
+	newLocationServer(t, evaluator).Handler.ServeHTTP(response, locationRequest(body))
 	return response
 }
 
@@ -203,11 +209,7 @@ func TestServedLocationBusyRefusalSatisfiesTheContract(t *testing.T) {
 		<-release
 		return outcome(locationexperience.Evaluation{Status: locationexperience.StatusTemporaryFailure})(ctx, request)
 	}}
-	server, err := httpserver.New("", app.NewHandler(readyChecker{}, nil, nil,
-		app.WithLocationEvaluation(locationapi.NewHandler(evaluator, slog.New(slog.DiscardHandler)))), slog.New(slog.DiscardHandler))
-	if err != nil {
-		t.Fatalf("create server: %v", err)
-	}
+	server := newLocationServer(t, evaluator)
 	var wg sync.WaitGroup
 	defer wg.Wait()
 	finished := make(chan int, 16)

@@ -332,10 +332,9 @@ func TestComposedLocationConsultationHonoursTheBodyBound(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			var logs bytes.Buffer
 			evaluator := locationAnswering(locationTemporaryFailure, nil)
-			request := httptest.NewRequest(http.MethodPost, locationPath, testCase.body)
-			request.Header.Set("Content-Type", "application/json")
 			recorder := httptest.NewRecorder()
-			mustNewServer(t, "", composed(evaluator, silentLogger(), nil), slog.New(slog.NewJSONHandler(&logs, nil))).Handler.ServeHTTP(recorder, request)
+			mustNewServer(t, "", composed(evaluator, silentLogger(), nil), slog.New(slog.NewJSONHandler(&logs, nil))).Handler.ServeHTTP(
+				recorder, newJSONRequest(locationPath, testCase.body))
 
 			if testCase.consulted {
 				if evaluator.calls.Load() != 1 || recorder.Code != http.StatusOK {
