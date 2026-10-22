@@ -5,11 +5,12 @@
  * is requested on mount, while typing or for invalid fields; the confirmed
  * point stays visible apart from later edits, and retry consults it again.
  *
- * It owns at most one consultation. While one is loading, confirmation and
- * retry stay mounted and focusable but do nothing, so consultations never
- * overlap. A confirmation clears the previous weather before loading.
- * Unmounting aborts the consultation and discards its outcome. Settlement only
- * updates the status line and the summary, so it never moves focus.
+ * Request ownership belongs to useLocationConsultation. A valid confirmation,
+ * even during loading, replaces the confirmed point, clears the previous
+ * weather and supersedes the earlier consultation; an invalid one changes
+ * nothing but the field errors. Retry stays mounted and focusable while it
+ * loads but does nothing. Settlement only updates the status line and the
+ * summary, so it never moves focus.
  *
  * The summary presents the server's outcome as supplied: every candidate in
  * start order, in Europe/Madrid time with its UTC offset, a textual category
@@ -17,63 +18,36 @@
  * Category, condition and weekday words come from the shared interface
  * resources; this component evaluates nothing.
  */
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, ref } from 'vue'
 
-import type { CandidateWindow, Coordinate, LocationEvaluationOutcome } from '../../generated/types.gen'
+import type { CandidateWindow, LocationDurationHours, LocationEvaluationOutcome } from '../../generated/types.gen'
 import { messages } from '../i18n/messages'
 import { parseCoordinate, type CoordinateAxis, type CoordinateFieldError } from './coordinate-input'
-import { requestLocationEvaluation, type LocationRequestOutcome } from './location-request'
 import { locationMessages } from './messages'
-
-// What started a consultation; only a retry keeps the retry control while loading.
-type Trigger = 'confirmation' | 'retry'
-type Settled = Exclude<LocationRequestOutcome, { kind: 'aborted' }>
-type View =
-  | { kind: 'idle' }
-  | { kind: 'loading', trigger: Trigger }
-  | { kind: 'settled', outcome: Settled }
+import { useLocationConsultation, type SettledOutcome } from './useLocationConsultation'
 
 const AXES: readonly CoordinateAxis[] = ['latitude', 'longitude']
 const text = locationMessages.gl.consultation
 const evaluationText = messages.gl.evaluation
 const weekdays = messages.gl.calendar.weekdays
+// The page offers only two hours until a duration control exists.
+const DURATION_HOURS: LocationDurationHours = 2
 
 const drafts = ref<Record<CoordinateAxis, string>>({ latitude: '', longitude: '' })
 const fieldErrors = ref<Partial<Record<CoordinateAxis, CoordinateFieldError>>>({})
 const invalidSubmit = ref(false)
-const confirmed = ref<Coordinate>()
 // An activated retry stays mounted through settlement to preserve keyboard focus.
 const retryStarted = ref(false)
-const view = ref<View>({ kind: 'idle' })
 const inputs: Partial<Record<CoordinateAxis, HTMLInputElement | null>> = {}
-// The latest consultation; aborting it once settled is a no-op.
-let current: AbortController | undefined
+const { selection, view, loading, retryable, consult, retry: retryConsultation } = useLocationConsultation()
 
-const loading = computed(() => view.value.kind === 'loading')
+const confirmed = computed(() => selection.value?.coordinate)
 const response = computed(() => (
   view.value.kind === 'settled' && view.value.outcome.kind === 'evaluated' ? view.value.outcome.response : undefined
 ))
 const evaluation = computed(() => response.value?.evaluation)
 const run = computed(() => (evaluation.value !== undefined && 'forecast' in evaluation.value ? evaluation.value.forecast : undefined))
 const rows = computed(() => (evaluation.value?.status === 'ready' ? evaluation.value.candidates.map(candidateRow) : []))
-
-const retryable = computed(() => {
-  if (view.value.kind === 'loading') {
-    return view.value.trigger === 'retry'
-  }
-  if (view.value.kind === 'idle') {
-    return false
-  }
-  const outcome = view.value.outcome
-  switch (outcome.kind) {
-    case 'evaluated':
-      return outcome.response.evaluation.status === 'temporary_failure'
-    case 'refused':
-      return outcome.code === 'eligibility_unavailable' || outcome.code === 'busy'
-    default:
-      return true
-  }
-})
 
 const statusMessage = computed(() => {
   if (invalidSubmit.value) {
@@ -89,7 +63,7 @@ const statusMessage = computed(() => {
   }
 })
 
-function outcomeMessage(outcome: Settled): string {
+function outcomeMessage(outcome: SettledOutcome): string {
   switch (outcome.kind) {
     case 'evaluated':
       return evaluationMessage(outcome.response.evaluation)
@@ -182,9 +156,6 @@ function describedBy(axis: CoordinateAxis): string {
 }
 
 function submit() {
-  if (loading.value) {
-    return
-  }
   const parsed = parseCoordinate(drafts.value.latitude, drafts.value.longitude)
   if (!parsed.ok) {
     fieldErrors.value = parsed.errors
@@ -195,31 +166,17 @@ function submit() {
   fieldErrors.value = {}
   invalidSubmit.value = false
   retryStarted.value = false
-  confirmed.value = parsed.coordinate
-  void consult(parsed.coordinate, 'confirmation')
+  consult({ coordinate: parsed.coordinate, durationHours: DURATION_HOURS })
 }
 
 function retry() {
-  if (loading.value || !retryable.value || confirmed.value === undefined) {
+  if (loading.value || !retryable.value) {
     return
   }
   invalidSubmit.value = false
   retryStarted.value = true
-  void consult(confirmed.value, 'retry')
+  retryConsultation()
 }
-
-async function consult(point: Coordinate, trigger: Trigger) {
-  current = new AbortController()
-  view.value = { kind: 'loading', trigger }
-  const outcome = await requestLocationEvaluation(point, current.signal)
-  // Only unmounting aborts, and it leaves nothing to update.
-  if (outcome.kind === 'aborted') {
-    return
-  }
-  view.value = { kind: 'settled', outcome }
-}
-
-onBeforeUnmount(() => current?.abort())
 </script>
 
 <template>
@@ -258,10 +215,7 @@ onBeforeUnmount(() => current?.abort())
         </p>
       </div>
       <p>{{ text.duration }}</p>
-      <button
-        type="submit"
-        :aria-disabled="loading ? 'true' : undefined"
-      >
+      <button type="submit">
         {{ text.confirm }}
       </button>
     </form>

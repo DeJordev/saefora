@@ -52,6 +52,17 @@ segundos do servidor sen cambialo. A cancelación e o
 límite prevalecen sobre unha resposta que chegue despois. Non hai reintentos
 automáticos, rexistros, telemetría nin almacenamento no navegador.
 
+A páxina ten unha única consulta vixente. Confirmar un punto válido, mesmo
+mentres outro aínda se consulta, publica de inmediato o punto e o estado de
+carga e retira o resultado anterior. Despois retira a autoridade á consulta
+anterior e só entón cancela a súa petición: a cancelación libera recursos,
+pero non é a única garantía. Un resultado, rexeitamento ou fallo dunha
+consulta substituída, ou dunha páxina xa desmontada, non cambia o punto, o
+estado, o reintento nin o foco, mesmo se a súa resposta chega despois.
+Ningunha resposta move o foco. Uns campos non válidos nin cancelan nin
+substitúen a consulta en curso. O reintento repite o punto e a duración da
+consulta vixente.
+
 A resposta só se acepta se corresponde ao punto e á duración pedidos, cunha
 hora de consulta válida e un resultado coñecido. Cada xanela debe durar
 exactamente a duración pedida, empezar nunha hora en punto, seguir orde

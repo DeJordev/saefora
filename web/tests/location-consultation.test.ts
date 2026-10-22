@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import LocationConsultation from '../app/locationexperience/LocationConsultation.vue'
 
 const SELECTED = { latitude: 42.8806, longitude: -8.5457 }
+const OTHER = { latitude: 43.3623, longitude: -8.4115 }
 const RUN = { model: 'WRF', grid: '1km', referenceTime: '2026-10-21T00:00:00Z', runAgeSeconds: 40_320, warnings: [] }
 const POINT = { forecastCoordinate: { latitude: 42.88, longitude: -8.55 }, effectivePoints: [] }
 
@@ -330,19 +331,13 @@ describe('LocationConsultation request ownership', () => {
     expect(view.get('[data-retry]').attributes('aria-disabled')).toBeUndefined()
   })
 
-  it('announces loading and blocks overlapping confirmations and retries', async () => {
+  it('announces loading and blocks overlapping retries', async () => {
     const pending = controlledRequests()
     const view = mountConsultation()
     await confirm(view, '42,8806', '-8,5457')
 
     expect(status(view)).toBe('Consultando a valoración meteorolóxica do punto.')
-    const submit = view.get('button[type="submit"]')
-    expect(submit.attributes('aria-disabled')).toBe('true')
-    await view.get('form').trigger('submit')
-    await submit.trigger('click')
-    await flushPromises()
-    expect(pending).toHaveLength(1)
-
+    expect(view.get('button[type="submit"]').attributes('aria-disabled')).toBeUndefined()
     pending[0]!.settle(evaluated({ status: 'temporary_failure' }))
     await flushPromises()
     await view.get('[data-retry]').trigger('click')
@@ -393,5 +388,175 @@ describe('LocationConsultation request ownership', () => {
     await flushPromises()
 
     expect(signal.aborted).toBe(true)
+  })
+})
+
+describe('LocationConsultation point replacement', () => {
+  const OTHER_DAY = ready([window('2026-10-21T10:00:00Z', 'favorable')])
+  const otherPoint = 'Punto consultado: latitude 43.3623, lonxitude -8.4115'
+  const selectedPoint = 'Punto consultado: latitude 42.8806, lonxitude -8.5457'
+  const temporaryFailure = 'Non foi posible valorar a predición neste momento. Téntao de novo.'
+  const lateOutcomes: Array<[string, () => Response]> = [
+    ['success', () => evaluated(MIXED_DAY)],
+    ['refusal', () => refused(422, 'outside_galicia')],
+    ['failure', () => new Response('nope', { status: 500 })],
+  ]
+
+  it('replaces an in-flight point at once, aborting its request and loading the new one', async () => {
+    const pending = controlledRequests()
+    const view = mountConsultation()
+    await confirm(view, '42,8806', '-8,5457')
+
+    await confirm(view, '43,3623', '-8,4115')
+
+    expect(pending).toHaveLength(2)
+    expect(pending[0]!.request.signal.aborted).toBe(true)
+    expect(pending[1]!.request.signal.aborted).toBe(false)
+    expect(await pending[1]!.request.json()).toEqual({ ...OTHER, durationHours: 2 })
+    expect(view.get('[data-confirmed-point]').text()).toBe(otherPoint)
+    expect(status(view)).toBe('Consultando a valoración meteorolóxica do punto.')
+    expect(view.find('ol').exists()).toBe(false)
+  })
+
+  it.each([
+    ['the replaced point settles first', [0, 1]],
+    ['the replaced point settles last', [1, 0]],
+  ])('shows only the new point when %s', async (_, order) => {
+    const pending = controlledRequests()
+    const view = mountConsultation()
+    await confirm(view, '42,8806', '-8,5457')
+    await confirm(view, '43,3623', '-8,4115')
+    const responses = [evaluated(MIXED_DAY), evaluated(OTHER_DAY, OTHER)]
+
+    for (const index of order) {
+      pending[index]!.settle(responses[index]!)
+      await flushPromises()
+    }
+
+    expect(rows(view)).toHaveLength(1)
+    expect(status(view)).toBe('Valoración cargada: 1 xanela candidata.')
+    expect(view.get('[data-confirmed-point]').text()).toBe(otherPoint)
+  })
+
+  it.each(lateOutcomes)('ignores a late %s of the replaced point while the new one loads, fails and retries', async (_, late) => {
+    const pending = controlledRequests()
+    const view = mountConsultation()
+    await confirm(view, '42,8806', '-8,5457')
+    await confirm(view, '43,3623', '-8,4115')
+
+    pending[1]!.settle(evaluated({ status: 'temporary_failure' }, OTHER))
+    await flushPromises()
+    pending[0]!.settle(late())
+    await flushPromises()
+    expect(status(view)).toBe(temporaryFailure)
+    expect(view.get('[data-retry]').attributes('aria-disabled')).toBeUndefined()
+    expect(view.find('ol').exists()).toBe(false)
+
+    await view.get('[data-retry]').trigger('click')
+    await flushPromises()
+    expect(pending).toHaveLength(3)
+    expect(await pending[2]!.request.json()).toEqual({ ...OTHER, durationHours: 2 })
+    expect(status(view)).toBe('Consultando a valoración meteorolóxica do punto.')
+  })
+
+  it.each(lateOutcomes)('ignores a late %s of a replaced retry', async (_, late) => {
+    fetchSpy.mockResolvedValueOnce(evaluated({ status: 'temporary_failure' }))
+    const view = mountConsultation()
+    await confirm(view, '42,8806', '-8,5457')
+    const pending = controlledRequests()
+    await view.get('[data-retry]').trigger('click')
+    await flushPromises()
+
+    await confirm(view, '43,3623', '-8,4115')
+    pending[0]!.settle(late())
+    await flushPromises()
+
+    expect(pending[0]!.request.signal.aborted).toBe(true)
+    expect(view.find('[data-retry]').exists()).toBe(false)
+    expect(status(view)).toBe('Consultando a valoración meteorolóxica do punto.')
+    expect(view.find('ol').exists()).toBe(false)
+    pending[1]!.settle(evaluated({ status: 'temporary_failure' }, OTHER))
+    await flushPromises()
+    expect(view.get('[data-retry]').attributes('aria-disabled')).toBeUndefined()
+  })
+
+  it('gives a point confirmed again its own consultation', async () => {
+    const pending = controlledRequests()
+    const view = mountConsultation()
+    await confirm(view, '42,8806', '-8,5457')
+    await confirm(view, '43,3623', '-8,4115')
+    await confirm(view, '42,8806', '-8,5457')
+
+    pending[0]!.settle(evaluated(MIXED_DAY))
+    await flushPromises()
+    expect(view.find('ol').exists()).toBe(false)
+    expect(status(view)).toBe('Consultando a valoración meteorolóxica do punto.')
+
+    pending[2]!.settle(evaluated(MIXED_DAY))
+    pending[1]!.settle(evaluated(OTHER_DAY, OTHER))
+    await flushPromises()
+    expect(pending.map(({ request }) => request.signal.aborted)).toEqual([true, true, false])
+    expect(rows(view)).toHaveLength(4)
+    expect(view.get('[data-confirmed-point]').text()).toBe(selectedPoint)
+  })
+
+  it('keeps an ongoing consultation when an invalid draft is submitted', async () => {
+    const pending = controlledRequests()
+    const view = mountConsultation()
+    await confirm(view, '42,8806', '-8,5457')
+
+    await confirm(view, '', '200')
+
+    expect(pending).toHaveLength(1)
+    expect(pending[0]!.request.signal.aborted).toBe(false)
+    expect(document.activeElement).toBe(view.get('#location-latitude').element)
+    expect(view.get('[data-confirmed-point]').text()).toBe(selectedPoint)
+    pending[0]!.settle(evaluated(MIXED_DAY))
+    await flushPromises()
+    expect(rows(view)).toHaveLength(4)
+  })
+
+  it('keeps the loading point when the fields are only edited', async () => {
+    const pending = controlledRequests()
+    const view = mountConsultation()
+    await confirm(view, '42,8806', '-8,5457')
+
+    await view.get('#location-latitude').setValue('43,3623')
+    pending[0]!.settle(evaluated(MIXED_DAY))
+    await flushPromises()
+
+    expect(pending).toHaveLength(1)
+    expect(view.get('[data-confirmed-point]').text()).toBe(selectedPoint)
+    expect(rows(view)).toHaveLength(4)
+  })
+
+  it('keeps focus where it is when replaced and current consultations settle', async () => {
+    const pending = controlledRequests()
+    const view = mountConsultation()
+    await confirm(view, '42,8806', '-8,5457')
+    await confirm(view, '43,3623', '-8,4115')
+    const longitude = view.get('#location-longitude').element as HTMLInputElement
+    longitude.focus()
+
+    pending[0]!.settle(evaluated(MIXED_DAY))
+    pending[1]!.settle(evaluated({ status: 'temporary_failure' }, OTHER))
+    await flushPromises()
+
+    expect(document.activeElement).toBe(longitude)
+  })
+
+  it('aborts replaced and current requests on unmount and ignores both outcomes', async () => {
+    const pending = controlledRequests()
+    const view = mountConsultation()
+    await confirm(view, '42,8806', '-8,5457')
+    await confirm(view, '43,3623', '-8,4115')
+
+    view.unmount()
+    wrapper = undefined
+    pending[1]!.settle(evaluated(OTHER_DAY, OTHER))
+    pending[0]!.settle(evaluated(MIXED_DAY))
+    await flushPromises()
+
+    expect(pending.map(({ request }) => request.signal.aborted)).toEqual([true, true])
   })
 })

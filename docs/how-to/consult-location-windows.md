@@ -33,9 +33,14 @@ consultado ata que confirmes outro.
 ## 3. Ler o resultado
 
 A liña de estado anuncia «Consultando a valoración meteorolóxica do punto» e,
-ao rematar, o resultado. Mentres dura a consulta, «Consultar o punto» non
-inicia outra. Ao confirmar un punto novo desaparece o resultado anterior antes
-de consultar.
+ao rematar, o resultado. Ao confirmar un punto novo desaparece o resultado
+anterior antes de consultar.
+
+Podes confirmar outro punto aínda que a consulta anterior non rematase: o
+novo punto pasa a ser o consultado, a consulta anterior cancélase e o seu
+resultado xa non se mostra, chegue cando chegue. Se os campos novos non son
+válidos, a consulta en curso continúa co punto anterior. Editar os campos sen
+confirmalos tampouco a cambia.
 
 Cada xanela candidata indica o inicio e o fin na hora de Galicia, coa
 diferenza respecto a UTC, e a data do fin se cae noutro día. Na noite do
@@ -62,8 +67,9 @@ antiga.
 | O servizo está ocupado neste momento | Hai demasiadas consultas simultáneas | Si |
 | Non foi posible conectar, interpretar a resposta ou o servizo tardou demasiado | Erro de rede, resposta inesperada ou máis de 10 segundos | Si |
 
-«Reintentar» consulta de novo o punto confirmado, non o que haxa nos campos
-sen confirmar. Non hai reintentos automáticos nin se garda nada no navegador.
+«Reintentar» consulta de novo o último punto confirmado, non o que haxa nos
+campos sen confirmar nin un punto substituído. Non hai reintentos automáticos
+nin se garda nada no navegador.
 
 Unha vez activado, «Reintentar» permanece visible para conservar o foco do
 teclado. Se o resultado xa non admite reintento, o botón indícase como non
