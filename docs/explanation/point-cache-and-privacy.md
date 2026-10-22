@@ -4,7 +4,9 @@
 de 500 m e consulta MeteoSIX polo centro da cela. A coordenada introducida
 non se garda na caché nin se inclúe no resultado persistido. Os fillos dunha
 xeración gardan o centro da cela como punto solicitado, e os valores
-conservan o punto efectivo da fonte.
+conservan o punto efectivo da fonte. Toda petición a MeteoSIX, desde a API,
+o `worker` ou os comandos de administración, identifícase con
+`User-Agent: saefora` e non reenvía ningunha cabeceira de quen consulta.
 
 ```mermaid
 sequenceDiagram

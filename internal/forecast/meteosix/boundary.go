@@ -14,6 +14,9 @@ const (
 	maximumResponseBytes = 32 << 20
 	// featureCollectionType is the only envelope this boundary accepts as data.
 	featureCollectionType = "FeatureCollection"
+	// userAgent is the fixed identity of every MeteoSIX request; no caller's
+	// or visitor's headers are ever forwarded.
+	userAgent = "saefora"
 )
 
 // doProviderRequest issues one GET against requestURL and classifies the
@@ -27,6 +30,7 @@ func (c *Client) doProviderRequest(ctx context.Context, operation string, reques
 		return nil, newProviderError(operation, ErrorTransport, batchNumber, 0)
 	}
 	httpRequest.Header.Set("Accept", "application/json")
+	httpRequest.Header.Set("User-Agent", userAgent)
 
 	response, err := c.httpClient.Do(httpRequest)
 	if err != nil {

@@ -57,7 +57,7 @@ func TestLocationExperienceHTTPConsultsThroughTheComposedAPI(t *testing.T) {
 	if after != before.withOwnedRun() {
 		t.Fatalf("archive footprint changed: before=%+v after=%+v", before, after)
 	}
-	api.assertProviderSawNoVisitorHeaders(t)
+	api.assertProviderRequestHeaders(t)
 	api.assertLogsPrivate(t, santiago, vertex, ponferrada, lugo, ourense, coruna)
 }
 
@@ -133,13 +133,18 @@ func (a *locationAPI) assertHealthAndRoutes(t *testing.T) {
 	}
 }
 
-func (a *locationAPI) assertProviderSawNoVisitorHeaders(t *testing.T) {
+// assertProviderRequestHeaders requires every provider request to identify
+// itself as saefora and to carry none of the visitor's headers.
+func (a *locationAPI) assertProviderRequestHeaders(t *testing.T) {
 	t.Helper()
 	recorded := a.fixture.recordedHeaders()
 	if len(recorded) == 0 {
 		t.Fatal("the provider recorded no request")
 	}
 	for _, header := range recorded {
+		if got := header.Get("User-Agent"); got != "saefora" {
+			t.Fatalf("provider request User-Agent = %q, want saefora", got)
+		}
 		for name, value := range visitorHeaders {
 			if name != "User-Agent" && header.Get(name) != "" {
 				t.Fatalf("provider request carried %s", name)

@@ -154,6 +154,9 @@ func assertNumericRequest(t *testing.T, request *http.Request, want numericQuery
 	if got := request.Header.Get("Accept"); got != "application/json" {
 		t.Errorf("expected Accept application/json, got %q", got)
 	}
+	if got := request.Header.Get("User-Agent"); got != "saefora" {
+		t.Errorf("expected User-Agent saefora, got %q", got)
+	}
 
 	query := request.URL.Query()
 	for key, wantValue := range map[string]string{
