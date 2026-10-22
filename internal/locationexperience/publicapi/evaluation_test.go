@@ -301,8 +301,11 @@ func TestEvaluateLocationLogsATemporaryFailureOnceWithoutItsCause(t *testing.T) 
 // and none otherwise.
 func assertLogged(t *testing.T, logs *bytes.Buffer, logged bool) {
 	t.Helper()
-	records := strings.Count(logs.String(), "\n")
-	if want := map[bool]int{true: 1, false: 0}[logged]; records != want {
+	want := 0
+	if logged {
+		want = 1
+	}
+	if records := strings.Count(logs.String(), "\n"); records != want {
 		t.Fatalf("%d log records, want %d: %s", records, want, logs)
 	}
 	assertSafe(t, logs.String())

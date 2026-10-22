@@ -35,22 +35,23 @@ func blocking() (evaluator *fakeEvaluator, entered <-chan struct{}, release chan
 	return evaluator, enteredCh, release
 }
 
-// occupy starts one consultation per slot through copies of handler and
-// returns once all of them are inside the evaluator. finish waits for them
+// occupy starts one consultation per slot and returns once all of them are
+// inside the evaluator. Handler has a value receiver, so every call runs on
+// a copy and the shared limit is proved by construction. finish waits for them
 // and returns the first that did not answer 200.
 func occupy(handler publicapi.Handler, entered <-chan struct{}) (finish func() error) {
 	var wg sync.WaitGroup
 	results := make(chan error, evaluationSlots)
 	for range evaluationSlots {
 		wg.Add(1)
-		go func(copied publicapi.Handler) {
+		go func() {
 			defer wg.Done()
-			response, err := copied.EvaluateLocation(context.Background(), validRequest())
+			response, err := handler.EvaluateLocation(context.Background(), validRequest())
 			if _, ok := response.(api.EvaluateLocation200JSONResponse); err == nil && !ok {
 				err = fmt.Errorf("response = %#v, want 200", response)
 			}
 			results <- err
-		}(handler)
+		}()
 	}
 	for range evaluationSlots {
 		<-entered
@@ -73,8 +74,7 @@ func TestEvaluateLocationAdmitsSixteenConcurrentConsultations(t *testing.T) {
 	handler := publicapi.NewHandler(evaluator, logger)
 	finish := occupy(handler, entered)
 
-	copied := handler
-	response, err := copied.EvaluateLocation(context.Background(), validRequest())
+	response, err := handler.EvaluateLocation(context.Background(), validRequest())
 	if err != nil {
 		t.Fatalf("17th EvaluateLocation: %v", err)
 	}
