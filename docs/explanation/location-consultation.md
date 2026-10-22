@@ -44,16 +44,18 @@ fóra de Galicia. Cada rexeitamento devolve un identificador (`empty`,
 `malformed` ou `out_of_range`) e o texto visible pertence á interface.
 
 A consulta confirmada envía un único `POST /api/v1/location-evaluations` ao
-mesmo orixe, con corpo JSON, a duración de dúas horas e ningún parámetro na
-URL. Quen a inicia pode cancelala; ademais remata aos 10 segundos, o que deixa
-concluír o límite de 8 segundos do servidor sen cambialo. A cancelación e o
+mesmo orixe, con corpo JSON, a duración pedida e ningún parámetro na URL. A
+petición admite dúas, catro ou seis horas e, se non se indica outra, usa
+dúas; a páxina publicada aínda consulta só dúas horas. Quen a inicia pode
+cancelala; ademais remata aos 10 segundos, o que deixa concluír o límite de 8
+segundos do servidor sen cambialo. A cancelación e o
 límite prevalecen sobre unha resposta que chegue despois. Non hai reintentos
 automáticos, rexistros, telemetría nin almacenamento no navegador.
 
 A resposta só se acepta se corresponde ao punto e á duración pedidos, cunha
-hora de consulta válida e un resultado coñecido. Cada xanela debe durar dúas
-horas exactas, empezar nunha hora en punto, seguir orde cronolóxica e ter unha
-categoría coñecida; as mixtas e desfavorables levan unha condición limitante
+hora de consulta válida e un resultado coñecido. Cada xanela debe durar
+exactamente a duración pedida, empezar nunha hora en punto, seguir orde
+cronolóxica e ter unha categoría coñecida; as mixtas e desfavorables levan unha condición limitante
 da mesma categoría e as demais non levan ningunha. Calquera discrepancia
 converte toda a resposta nun fallo inesperado, sen amosar ningunha lista
 parcial. O fallo temporal da predición distínguese das xanelas e dos

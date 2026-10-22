@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { requestLocationEvaluation } from '../app/locationexperience/location-request'
+import type { LocationDurationHours } from '../generated/types.gen'
 
 const SELECTED = { latitude: 42.8806, longitude: -8.5457 }
 const CONSULTED_AT = '2026-10-21T09:12:00Z'
@@ -37,7 +38,11 @@ function limiter(indicator: string, category: string): Fields {
 }
 
 function candidate(start: string, category: string, limit?: Fields): Fields {
-  const end = new Date(Date.parse(start) + 2 * 3_600_000).toISOString().replace('.000Z', 'Z')
+  return lasting(2, start, category, limit)
+}
+
+function lasting(hours: number, start: string, category: string, limit?: Fields): Fields {
+  const end = new Date(Date.parse(start) + hours * 3_600_000).toISOString().replace('.000Z', 'Z')
   const window: Fields = {
     start, end, category, indicators: indicators(category), snowAbsences: [], snowReadings: [], warnings: [],
   }
@@ -83,6 +88,10 @@ function consult(signal = new AbortController().signal) {
   return requestLocationEvaluation(SELECTED, signal)
 }
 
+function consultFor(durationHours: LocationDurationHours, signal = new AbortController().signal) {
+  return requestLocationEvaluation(SELECTED, signal, durationHours)
+}
+
 beforeEach(() => {
   fetchSpy = vi.fn<(request: Request) => Promise<Response>>()
   vi.stubGlobal('fetch', fetchSpy)
@@ -108,6 +117,15 @@ describe('requestLocationEvaluation request', () => {
     expect(url.search).toBe('')
     expect(request.headers.get('Content-Type')).toBe('application/json')
     expect(JSON.parse(await request.text())).toEqual({ latitude: 42.8806, longitude: -8.5457, durationHours: 2 })
+  })
+
+  it.each([2, 4, 6] as const)('posts a requested %d-hour duration', async (durationHours) => {
+    respondWith(() => json(200, body(ready([lasting(durationHours, '2026-10-21T10:00:00Z', 'favorable')]), { durationHours })))
+
+    await consultFor(durationHours)
+
+    const request = fetchSpy.mock.calls[0]![0]
+    expect(JSON.parse(await request.text())).toEqual({ latitude: 42.8806, longitude: -8.5457, durationHours })
   })
 
   it('does not start a request for an already cancelled consultation', async () => {
@@ -229,6 +247,59 @@ describe('requestLocationEvaluation recognition', () => {
   })
 })
 
+describe('requestLocationEvaluation duration recognition', () => {
+  it.each([
+    ['4-hour windows', 4, ready([
+      lasting(4, '2026-10-21T10:00:00Z', 'favorable'),
+      lasting(4, '2026-10-21T11:00:00Z', 'mixed', limiter('wind', 'mixed')),
+    ])],
+    ['6-hour windows across midnight', 6, ready([
+      lasting(6, '2026-10-21T21:00:00Z', 'incomplete'),
+      lasting(6, '2026-10-21T22:00:00Z', 'unfavorable', limiter('daylight', 'unfavorable')),
+    ])],
+    ['6-hour windows across the October daylight-saving change', 6, ready([
+      lasting(6, '2026-10-24T23:00:00Z', 'favorable'),
+      lasting(6, '2026-10-25T00:00:00Z', 'favorable'),
+      lasting(6, '2026-10-25T01:00:00Z', 'favorable'),
+    ])],
+    ['a 4-hour horizon shortfall', 4, { ...ready([]), status: 'insufficient_horizon', reason: 'horizon_shorter_than_duration' }],
+    ['a 6-hour empty horizon', 6, { ...ready([]), status: 'no_forecast', reason: 'no_horizon' }],
+    ['a 6-hour run absence', 6, { status: 'no_forecast', reason: 'no_usable_run' }],
+    ['a 4-hour temporary failure', 4, { status: 'temporary_failure' }],
+  ] as const)('recognizes %s for the requested duration', async (_, durationHours, evaluation) => {
+    const payload = body(evaluation, { durationHours })
+    respondWith(() => json(200, payload))
+
+    await expect(consultFor(durationHours)).resolves.toEqual({ kind: 'evaluated', response: payload })
+  })
+
+  it.each([
+    ['a 2-hour answer to a 4-hour request', 4, body(READY)],
+    ['a 6-hour answer to a 2-hour request', 2, body(ready([lasting(6, '2026-10-21T10:00:00Z', 'favorable')]), { durationHours: 6 })],
+    ['a 4-hour answer to a 6-hour request', 6, body({ status: 'temporary_failure' }, { durationHours: 4 })],
+    ['2-hour windows in a 4-hour answer', 4, body(READY, { durationHours: 4 })],
+    ['one 4-hour window among 6-hour windows', 6, body(ready([
+      lasting(6, '2026-10-21T10:00:00Z', 'favorable'),
+      lasting(4, '2026-10-21T11:00:00Z', 'favorable'),
+      lasting(6, '2026-10-21T12:00:00Z', 'favorable'),
+    ]), { durationHours: 6 })],
+    ['a textual duration', 4, body(ready([lasting(4, '2026-10-21T10:00:00Z', 'favorable')]), { durationHours: '4' })],
+    ['another coordinate with the requested duration', 6, body(ready([lasting(6, '2026-10-21T10:00:00Z', 'favorable')]), {
+      durationHours: 6, selected: { latitude: 42.8807, longitude: -8.5457 },
+    })],
+  ] as const)('treats %s as unexpected', async (_, durationHours, payload) => {
+    respondWith(() => json(200, payload))
+
+    await expect(consultFor(durationHours)).resolves.toEqual({ kind: 'failed', cause: 'unexpected_response' })
+  })
+
+  it.each([4, 6] as const)('classifies a refusal of a %d-hour request by its code', async (durationHours) => {
+    respondWith(() => json(503, { code: 'busy' }))
+
+    await expect(consultFor(durationHours)).resolves.toEqual({ kind: 'refused', code: 'busy' })
+  })
+})
+
 describe('requestLocationEvaluation refusals and failures', () => {
   it.each([
     [400, 'invalid_request'],
@@ -314,6 +385,33 @@ describe('requestLocationEvaluation lifecycle', () => {
     succeed(json(200, body(READY)))
 
     await expect(outcome).resolves.toEqual({ kind: 'failed', cause: 'timeout' })
+  })
+
+  it.each([4, 6] as const)('times out a %d-hour consultation and releases its resources', async (durationHours) => {
+    vi.useFakeTimers()
+    fetchSpy.mockImplementation(pendingUntilAborted)
+    const controller = new AbortController()
+    const outcome = consultFor(durationHours, controller.signal)
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    await expect(outcome).resolves.toEqual({ kind: 'failed', cause: 'timeout' })
+    expect(fetchSpy.mock.calls[0]![0].signal.aborted).toBe(true)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it.each([4, 6] as const)('lets cancellation win over a later %d-hour success', async (durationHours) => {
+    vi.useFakeTimers()
+    const controller = new AbortController()
+    let succeed: (response: Response) => void = () => {}
+    fetchSpy.mockImplementation(() => new Promise<Response>((resolve) => { succeed = resolve }))
+    const outcome = consultFor(durationHours, controller.signal)
+    await vi.advanceTimersByTimeAsync(0)
+
+    controller.abort()
+    succeed(json(200, body(ready([lasting(durationHours, '2026-10-21T10:00:00Z', 'favorable')]), { durationHours })))
+
+    await expect(outcome).resolves.toEqual({ kind: 'aborted' })
+    expect(vi.getTimerCount()).toBe(0)
   })
 
   it.each([

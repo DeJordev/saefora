@@ -14,10 +14,15 @@
  * (indicators, provenance points) passes through unvalidated.
  */
 import { evaluateLocation } from '../../generated'
-import type { Coordinate, LocationApiError, LocationEvaluationResponse } from '../../generated/types.gen'
+import type {
+  Coordinate,
+  LocationApiError,
+  LocationDurationHours,
+  LocationEvaluationResponse,
+} from '../../generated/types.gen'
 
-/** The only duration this delivery stage consults. */
-export const LOCATION_DURATION_HOURS = 2
+/** The duration consulted when the caller names none, as the public contract's fallback. */
+const DEFAULT_LOCATION_DURATION_HOURS: LocationDurationHours = 2
 
 /** Browser bound for one consultation, above the server's 8-second evaluation budget. */
 const LOCATION_REQUEST_DEADLINE_MS = 10_000
@@ -104,15 +109,15 @@ function isPrincipalLimiter(value: unknown, category: unknown): boolean {
     && hasLimiterValue(value)
 }
 
-/** Returns the candidate's start, or undefined when it is not presentable. */
-function presentedStart(value: unknown): number | undefined {
+/** Returns the candidate's start, or undefined when it is not a presentable window of `hours`. */
+function presentedStart(value: unknown, hours: LocationDurationHours): number | undefined {
   if (!isObject(value) || !CATEGORIES.has(value.category)) {
     return undefined
   }
   const start = utcInstantMs(value.start)
   const end = utcInstantMs(value.end)
   if (start === undefined || end === undefined || start % HOUR_MS !== 0
-    || end - start !== LOCATION_DURATION_HOURS * HOUR_MS) {
+    || end - start !== hours * HOUR_MS) {
     return undefined
   }
   const limitPresented = LIMITED_CATEGORIES.has(value.category)
@@ -122,13 +127,13 @@ function presentedStart(value: unknown): number | undefined {
 }
 
 /** Whether there is at least one candidate, every one presentable, with strictly increasing starts. */
-function hasChronologicalCandidates(candidates: unknown): boolean {
+function hasChronologicalCandidates(candidates: unknown, hours: LocationDurationHours): boolean {
   if (!Array.isArray(candidates) || candidates.length === 0) {
     return false
   }
   let previous = -Infinity
   for (const candidate of candidates) {
-    const start = presentedStart(candidate)
+    const start = presentedStart(candidate, hours)
     if (start === undefined || start <= previous) {
       return false
     }
@@ -149,13 +154,13 @@ function isRunless(outcome: Fields): boolean {
   return outcome.forecast === undefined && outcome.candidates === undefined
 }
 
-function isPresentedOutcome(value: unknown): boolean {
+function isPresentedOutcome(value: unknown, hours: LocationDurationHours): boolean {
   if (!isObject(value)) {
     return false
   }
   switch (value.status) {
     case 'ready':
-      return isRunBearing(value) && hasChronologicalCandidates(value.candidates)
+      return isRunBearing(value) && hasChronologicalCandidates(value.candidates, hours)
     case 'no_forecast':
       return (value.reason === 'no_usable_run' && isRunless(value))
         || (value.reason === 'no_horizon' && isRunBearing(value) && hasNoCandidates(value))
@@ -168,26 +173,26 @@ function isPresentedOutcome(value: unknown): boolean {
   }
 }
 
-function isResponseFor(body: unknown, selected: Coordinate): body is LocationEvaluationResponse {
+function isResponseFor(body: unknown, selected: Coordinate, hours: LocationDurationHours): body is LocationEvaluationResponse {
   return isObject(body)
     && isObject(body.selected)
     && body.selected.latitude === selected.latitude
     && body.selected.longitude === selected.longitude
-    && body.durationHours === LOCATION_DURATION_HOURS
+    && body.durationHours === hours
     && utcInstantMs(body.consultedAt) !== undefined
-    && isPresentedOutcome(body.evaluation)
+    && isPresentedOutcome(body.evaluation, hours)
 }
 
 type GeneratedResult = Awaited<ReturnType<typeof evaluateLocation>>
 
-function classify(result: GeneratedResult, selected: Coordinate): LocationRequestOutcome {
+function classify(result: GeneratedResult, selected: Coordinate, hours: LocationDurationHours): LocationRequestOutcome {
   const status = result.response?.status
   if (status === undefined) {
     return { kind: 'failed', cause: 'network' }
   }
   // The generated client sets error only on refusals and unreadable bodies.
   if (!('error' in result)) {
-    return isResponseFor(result.data, selected)
+    return isResponseFor(result.data, selected, hours)
       ? { kind: 'evaluated', response: result.data }
       : { kind: 'failed', cause: 'unexpected_response' }
   }
@@ -199,11 +204,16 @@ function classify(result: GeneratedResult, selected: Coordinate): LocationReques
 }
 
 /**
- * Consults the 2-hour evaluation of a confirmed coordinate once. Resolves
+ * Consults the evaluation of a confirmed coordinate for `durationHours` once,
+ * recognizing only an answer for that coordinate and duration. Resolves
  * aborted when `signal` aborts before settlement, without a request when it
  * already has; never rejects.
  */
-export async function requestLocationEvaluation(selected: Coordinate, signal: AbortSignal): Promise<LocationRequestOutcome> {
+export async function requestLocationEvaluation(
+  selected: Coordinate,
+  signal: AbortSignal,
+  durationHours: LocationDurationHours = DEFAULT_LOCATION_DURATION_HOURS,
+): Promise<LocationRequestOutcome> {
   if (signal.aborted) {
     return { kind: 'aborted' }
   }
@@ -217,13 +227,13 @@ export async function requestLocationEvaluation(selected: Coordinate, signal: Ab
   signal.addEventListener('abort', cancel)
   try {
     const result = await evaluateLocation({
-      body: { latitude: selected.latitude, longitude: selected.longitude, durationHours: LOCATION_DURATION_HOURS },
+      body: { latitude: selected.latitude, longitude: selected.longitude, durationHours },
       signal: transport.signal,
     })
     if (signal.aborted) {
       return { kind: 'aborted' }
     }
-    return timedOut ? { kind: 'failed', cause: 'timeout' } : classify(result, selected)
+    return timedOut ? { kind: 'failed', cause: 'timeout' } : classify(result, selected, durationHours)
   } finally {
     clearTimeout(deadline)
     signal.removeEventListener('abort', cancel)
