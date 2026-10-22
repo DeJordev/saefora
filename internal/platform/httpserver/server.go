@@ -109,11 +109,11 @@ type callerGoneError struct {
 func (e *callerGoneError) Error() string { return "caller disconnected" }
 
 // callerCancellation rechecks the caller at response handoff for the route
-// evaluation operation: once the caller has cancelled, even a completed
-// response or a deadline failure is replaced by a callerGoneError. Other
-// operations are returned unchanged.
+// and location evaluation operations: once the caller has cancelled, even a
+// completed response or a deadline failure is replaced by a callerGoneError.
+// Other operations are returned unchanged.
 func callerCancellation(f api.StrictHandlerFunc, operationID string) api.StrictHandlerFunc {
-	if operationID != routeEvaluationOperationID {
+	if operationID != routeEvaluationOperationID && operationID != locationEvaluationOperationID {
 		return f
 	}
 	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {

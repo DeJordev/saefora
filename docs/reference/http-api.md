@@ -10,7 +10,7 @@ actual expón estes extremos públicos, sen autenticación:
 | `GET /api/v1/routes` | `200` cunha páxina de resumos de rutas; `400 {"code":"invalid_request"}` se `limit`, `bbox`, `maxDurationMinutes` ou `cursor` non son válidos; `500 {"status":"error"}` ante fallo interno. |
 | `GET /api/v1/routes/{routeId}` | `200` co detalle público da ruta; `400 {"code":"invalid_request"}` se `routeId` non é un UUID; `404 {"code":"not_found"}` se a ruta non está publicada; `500 {"status":"error"}` ante fallo interno. |
 | `GET /api/v1/routes/{routeId}/evaluation` | `200` co detalle público da ruta e a valoración dos seus puntos; `400 {"code":"invalid_request"}` se `routeId` non é un UUID ou hai calquera query string; `404 {"code":"not_found"}` se a ruta non está publicada; `503 {"status":"unavailable"}` se a publicación cambia de novo mentres se valora; `500 {"status":"error"}` ante fallo interno ou prazo esgotado. |
-| `POST /api/v1/location-evaluations` | Contrato publicado pero sen consulta conectada: unha petición válida responde `500 {"status":"error"}`; `400 {"code":"invalid_request"}` se o corpo non cumpre o contrato ou hai calquera query string. Véxase [valoración dunha localización](#valoración-dunha-localización). |
+| `POST /api/v1/location-evaluations` | Operación completa cando se compón cunha consulta; o servidor da aplicación aínda non a compón e responde `500 {"status":"error"}` a unha petición válida. `400 {"code":"invalid_request"}` se o corpo non cumpre o contrato ou hai calquera query string. Véxase [valoración dunha localización](#valoración-dunha-localización). |
 
 A validación do contrato le como máximo 1024 bytes do corpo dunha petición
 documentada, aínda que `Content-Length` falte ou indique outro tamaño. Un corpo
@@ -97,27 +97,33 @@ non conta como query. O rexistro da negativa non inclúe o corpo nin a
 coordenada. Outros métodos sobre a mesma ruta seguen respondendo o `405` do
 enrutador xerado.
 
-**Estado intermedio.** A operación está rexistrada e validada, pero a
-aplicación aínda non compón ningunha consulta: unha petición válida chega á
-operación e responde o `500 {"status":"error"}` xenérico, sen datos nin
-coordenadas no rexistro. Ningún resultado de localización se serve aínda.
+**Composición.** `app.NewHandler` e `app.NewHandlerWithEvaluation` aceptan
+`app.WithLocationEvaluation`, que entrega a operación ao adaptador de
+`internal/locationexperience/publicapi`; constrúese unha soa vez para que as
+súas copias compartan o límite de admisión. Sen esa opción, unha petición
+válida chega á operación e responde o `500 {"status":"error"}` xenérico, sen
+datos nin coordenadas no rexistro. **Limitación:** o servidor da aplicación
+aínda non a compón, porque a consulta real a MeteoSIX, a súa chave e a caché
+chegan nunha tarefa posterior; ningún resultado de localización se serve
+aínda en produción. As probas compoñen a operación cunha consulta
+determinista e percorren o enrutador xerado real.
 
-O adaptador da operación xa existe en
-`internal/locationexperience/publicapi` e só falta compoñelo. Volve validar o
-corpo antes de calquera efecto e admite como máximo dezaseis consultas
-simultáneas por instancia. Non hai cola nin espera: a decimoséptima responde
+O adaptador volve validar o corpo antes de calquera efecto e admite como
+máximo dezaseis consultas simultáneas por instancia. Non hai cola nin espera: a decimoséptima responde
 `503 busy` sen consultar. A praza mantense durante a consulta e a proxección e
 libérase en calquera saída. O orzamento de oito segundos é o da consulta,
 desde a validación ata a predición, e o adaptador non o reinicia nin o amplía.
 Se o orzamento se esgota antes de coñecer a elixibilidade, a resposta é `503
 eligibility_unavailable`; despois, `200` con `temporary_failure`. A
 cancelación ou o prazo de quen chama prevalecen sobre calquera resultado
-tardío e non producen resposta de localización. Un defecto da consulta ou
-unha avaliación que non se pode proxectar responden o `500` xenérico. Só se
+tardío e non producen resposta de localización: se quen chama cancelou, o
+transporte non escribe nada, aínda que a operación xa rematase, e só rexistra
+un fallo que non sexa a propia cancelación; un prazo esgotado responde o `500`
+xenérico cun único rexistro. Un defecto da consulta ou unha avaliación que non se pode proxectar responden o `500` xenérico. Só se
 rexistran, unha vez e cunha mensaxe fixa sen causa nin coordenada, a
 elixibilidade non dispoñible e o fallo temporal da predición.
 
-O contrato xa fixa as respostas que a consulta conectada dará. A `200`
+A `200`
 `LocationEvaluationResponse` leva a coordenada seleccionada `selected`,
 `durationHours`, o instante UTC `consultedAt` e `evaluation`, cun destes
 estados:

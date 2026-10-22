@@ -6,6 +6,7 @@ import (
 
 	api "github.com/DeJordev/saefora/internal/generated"
 	"github.com/DeJordev/saefora/internal/health"
+	locationapi "github.com/DeJordev/saefora/internal/locationexperience/publicapi"
 	"github.com/DeJordev/saefora/internal/routecatalog/publicapi"
 	"github.com/DeJordev/saefora/internal/routecatalog/publicroute"
 	evaluationapi "github.com/DeJordev/saefora/internal/routeexperience/publicapi"
@@ -19,21 +20,42 @@ type apiHandler struct {
 	// evaluations is nil when composed without route evaluation, which must
 	// then fail closed.
 	evaluations *evaluationapi.Handler
+	// locations is nil when composed without location evaluation, which
+	// must then fail closed.
+	locations *locationapi.Handler
+}
+
+// Option composes an optional operation into the strict API.
+type Option func(*apiHandler)
+
+// WithLocationEvaluation answers location evaluations through locations.
+// Its copies share one admission limit, so a composition constructs it once.
+func WithLocationEvaluation(locations locationapi.Handler) Option {
+	return func(h *apiHandler) { h.locations = &locations }
+}
+
+func compose(handler apiHandler, options []Option) api.StrictServerInterface {
+	for _, option := range options {
+		option(&handler)
+	}
+	return handler
 }
 
 // NewHandler composes the strict API from its capability handlers: health
 // checks through checker, route detail through routes and route summaries
 // through list. It wires no route evaluation; production composes with
-// NewHandlerWithEvaluation.
-func NewHandler(checker health.DependencyChecker, routes *publicroute.UseCase, list *publicroute.ListUseCase) api.StrictServerInterface {
-	return apiHandler{Handler: health.NewHandler(checker), routes: publicapi.NewHandler(routes, list)}
+// NewHandlerWithEvaluation. Without WithLocationEvaluation among options,
+// location evaluation fails closed.
+func NewHandler(checker health.DependencyChecker, routes *publicroute.UseCase, list *publicroute.ListUseCase,
+	options ...Option) api.StrictServerInterface {
+	return compose(apiHandler{Handler: health.NewHandler(checker), routes: publicapi.NewHandler(routes, list)}, options)
 }
 
 // NewHandlerWithEvaluation composes the strict API like NewHandler and also
 // presents route evaluations through evaluations.
 func NewHandlerWithEvaluation(checker health.DependencyChecker, routes *publicroute.UseCase, list *publicroute.ListUseCase,
-	evaluations evaluationapi.Handler) api.StrictServerInterface {
-	return apiHandler{Handler: health.NewHandler(checker), routes: publicapi.NewHandler(routes, list), evaluations: &evaluations}
+	evaluations evaluationapi.Handler, options ...Option) api.StrictServerInterface {
+	return compose(apiHandler{Handler: health.NewHandler(checker), routes: publicapi.NewHandler(routes, list), evaluations: &evaluations}, options)
 }
 
 // ListRoutes delegates to route-catalog's public handler.
@@ -59,12 +81,15 @@ func (h apiHandler) GetRouteEvaluation(ctx context.Context, request api.GetRoute
 	return h.evaluations.GetRouteEvaluation(ctx, request)
 }
 
-// errLocationEvaluationUnwired fails closed the location operation until a
-// location consultation is composed; no composition provides one yet.
+// errLocationEvaluationUnwired fails closed a composition without location
+// evaluation, which must never answer the operation.
 var errLocationEvaluationUnwired = errors.New("location evaluation is not composed")
 
-// EvaluateLocation fails closed with the transport's generic 500, because no
-// composition wires a location consultation yet.
-func (apiHandler) EvaluateLocation(context.Context, api.EvaluateLocationRequestObject) (api.EvaluateLocationResponseObject, error) {
-	return nil, errLocationEvaluationUnwired
+// EvaluateLocation delegates to location-experience's public adapter, or fails
+// closed with the transport's generic 500 when none was composed.
+func (h apiHandler) EvaluateLocation(ctx context.Context, request api.EvaluateLocationRequestObject) (api.EvaluateLocationResponseObject, error) {
+	if h.locations == nil {
+		return nil, errLocationEvaluationUnwired
+	}
+	return h.locations.EvaluateLocation(ctx, request)
 }

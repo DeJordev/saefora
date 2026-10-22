@@ -9,11 +9,16 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3filter"
 
 	api "github.com/DeJordev/saefora/internal/generated"
+	"github.com/DeJordev/saefora/internal/hiking"
+	"github.com/DeJordev/saefora/internal/locationexperience"
+	locationapi "github.com/DeJordev/saefora/internal/locationexperience/publicapi"
 )
 
 // The existing transport test handlers answer the location evaluation
@@ -236,6 +241,211 @@ func TestLocationEvaluationExamplesSatisfyTheContract(t *testing.T) {
 			}
 			if !testCase.valid && err == nil {
 				t.Fatal("expected the contract to reject the example")
+			}
+		})
+	}
+}
+
+// locationConsultation answers every consultation through answer and counts
+// them, so no test passes on a request the composed operation never saw.
+type locationConsultation struct {
+	answer func(context.Context, locationexperience.Request) (locationexperience.LocationEvaluation, error)
+	calls  atomic.Int32
+}
+
+func (c *locationConsultation) Evaluate(ctx context.Context, request locationexperience.Request) (locationexperience.LocationEvaluation, error) {
+	c.calls.Add(1)
+	return c.answer(ctx, request)
+}
+
+// composedLocation serves the operation through location-experience's real
+// adapter; after, when set, runs once the adapter has answered, the moment a
+// caller may still leave before the response is handed off.
+type composedLocation struct {
+	healthyHandler
+	location locationapi.Handler
+	after    func()
+}
+
+func (h composedLocation) EvaluateLocation(ctx context.Context, request api.EvaluateLocationRequestObject) (api.EvaluateLocationResponseObject, error) {
+	response, err := h.location.EvaluateLocation(ctx, request)
+	if h.after != nil {
+		h.after()
+	}
+	return response, err
+}
+
+func composed(evaluator *locationConsultation, logger *slog.Logger, after func()) composedLocation {
+	return composedLocation{location: locationapi.NewHandler(evaluator, logger), after: after}
+}
+
+func locationAnswering(evaluation locationexperience.Evaluation, err error) *locationConsultation {
+	return &locationConsultation{answer: func(_ context.Context, request locationexperience.Request) (locationexperience.LocationEvaluation, error) {
+		return locationexperience.LocationEvaluation{Selected: request.Selected, Duration: request.Duration,
+			ConsultedAt: time.Date(2026, 10, 21, 9, 12, 0, 0, time.UTC), Evaluation: evaluation}, err
+	}}
+}
+
+var locationTemporaryFailure = locationexperience.Evaluation{Status: locationexperience.StatusTemporaryFailure, Cause: errors.New("private cause")}
+
+// sentinelBody is a valid request whose latitude is the logged-coordinate
+// sentinel, padded with trailing whitespace to size bytes when size is larger.
+func sentinelBody(size int) string {
+	body := `{"latitude":` + sentinelLatitude + `,"longitude":-8.5457,"durationHours":4}`
+	return body + strings.Repeat(" ", max(0, size-len(body)))
+}
+
+// streamed hides the body's length, so the transport cannot rely on it.
+func streamed(body string) io.Reader { return io.MultiReader(strings.NewReader(body)) }
+
+func TestComposedLocationConsultationIsReachedThroughTheGeneratedRouter(t *testing.T) {
+	var logs bytes.Buffer
+	evaluator := locationAnswering(locationTemporaryFailure, nil)
+	recorder := httptest.NewRecorder()
+	mustNewServer(t, "", composed(evaluator, slog.New(slog.NewJSONHandler(&logs, nil)), nil), silentLogger()).Handler.ServeHTTP(
+		recorder, postLocation(locationPath, "application/json", sentinelBody(0)))
+
+	if evaluator.calls.Load() != 1 || recorder.Code != http.StatusOK || recorder.Header().Get("Cache-Control") != cacheControlNoStore ||
+		!strings.Contains(recorder.Body.String(), `"evaluation":{"status":"temporary_failure"}`) {
+		t.Fatalf("expected one consultation answered 200, got %d after %d: %v %s",
+			recorder.Code, evaluator.calls.Load(), recorder.Header(), recorder.Body)
+	}
+	if strings.Count(logs.String(), "\n") != 1 || strings.Contains(logs.String(), sentinelLatitude) || strings.Contains(logs.String(), "private") {
+		t.Fatalf("expected one safe temporary-failure log, got %s", logs.String())
+	}
+}
+
+func TestComposedLocationConsultationHonoursTheBodyBound(t *testing.T) {
+	cases := []struct {
+		name      string
+		body      io.Reader
+		consulted bool
+	}{
+		{name: "1024 bytes", body: strings.NewReader(sentinelBody(1024)), consulted: true},
+		{name: "1024 streamed bytes", body: streamed(sentinelBody(1024)), consulted: true},
+		{name: "1025 bytes", body: strings.NewReader(sentinelBody(1025))},
+		{name: "1025 streamed bytes", body: streamed(sentinelBody(1025))},
+		{name: "null body", body: strings.NewReader("null")},
+		{name: "empty object", body: strings.NewReader("{}")},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			var logs bytes.Buffer
+			evaluator := locationAnswering(locationTemporaryFailure, nil)
+			request := httptest.NewRequest(http.MethodPost, locationPath, testCase.body)
+			request.Header.Set("Content-Type", "application/json")
+			recorder := httptest.NewRecorder()
+			mustNewServer(t, "", composed(evaluator, silentLogger(), nil), slog.New(slog.NewJSONHandler(&logs, nil))).Handler.ServeHTTP(recorder, request)
+
+			if testCase.consulted {
+				if evaluator.calls.Load() != 1 || recorder.Code != http.StatusOK {
+					t.Fatalf("expected one consultation answered 200, got %d after %d", recorder.Code, evaluator.calls.Load())
+				}
+				return
+			}
+			if evaluator.calls.Load() != 0 {
+				t.Fatalf("consulted a refused request %d times", evaluator.calls.Load())
+			}
+			assertInvalidRequest(t, recorder)
+			if strings.Contains(logs.String(), sentinelLatitude) {
+				t.Fatalf("refusal log discloses the coordinate: %s", logs.String())
+			}
+		})
+	}
+}
+
+func TestComposedLocationWritesNothingForACallerWhoCancelled(t *testing.T) {
+	cases := map[string]struct {
+		evaluation locationexperience.Evaluation
+		err        error
+		during     bool
+	}{
+		"after a completed outcome":      {evaluation: locationTemporaryFailure},
+		"after a completed refusal":      {err: locationexperience.ErrOutsideGalicia},
+		"after a completed defect":       {err: errors.New("private defect")},
+		"during the consultation":        {evaluation: locationTemporaryFailure, during: true},
+		"during a consultation refusing": {err: locationexperience.ErrEligibilityUnavailable, during: true},
+	}
+	for name, testCase := range cases {
+		t.Run(name, func(t *testing.T) {
+			var logs bytes.Buffer
+			logger := slog.New(slog.NewJSONHandler(&logs, nil))
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			evaluator := locationAnswering(testCase.evaluation, testCase.err)
+			after := cancel
+			if testCase.during {
+				answer := evaluator.answer
+				evaluator.answer = func(ctx context.Context, request locationexperience.Request) (locationexperience.LocationEvaluation, error) {
+					cancel()
+					return answer(ctx, request)
+				}
+				after = nil
+			}
+			mustNewServer(t, "", composed(evaluator, logger, after), logger).Handler.ServeHTTP(untouchedWriter{t},
+				postLocation(locationPath, "application/json", sentinelBody(0)).WithContext(ctx))
+
+			if evaluator.calls.Load() != 1 {
+				t.Fatalf("expected one consultation, got %d", evaluator.calls.Load())
+			}
+			if testCase.during && logs.Len() != 0 {
+				t.Fatalf("expected no log for a caller who left during consultation, got %s", logs.String())
+			}
+			if strings.Count(logs.String(), "\n") > 1 || strings.Contains(logs.String(), sentinelLatitude) || strings.Contains(logs.String(), "private") {
+				t.Fatalf("expected at most one safe log, got %s", logs.String())
+			}
+		})
+	}
+}
+
+func TestComposedLocationAnswersTheCallerDeadlineWithTheGenericError(t *testing.T) {
+	var logs bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&logs, nil))
+	ctx, cancel := context.WithDeadline(context.Background(), time.Unix(0, 0))
+	defer cancel()
+	evaluator := locationAnswering(locationTemporaryFailure, nil)
+	recorder := httptest.NewRecorder()
+	mustNewServer(t, "", composed(evaluator, logger, nil), logger).Handler.ServeHTTP(recorder,
+		postLocation(locationPath, "application/json", sentinelBody(0)).WithContext(ctx))
+
+	assertGenericError(t, recorder)
+	if strings.Count(logs.String(), "\n") != 1 || strings.Count(logs.String(), "strict handler failure") != 1 ||
+		strings.Contains(logs.String(), sentinelLatitude) {
+		t.Fatalf("expected one safe transport failure log, got %s", logs.String())
+	}
+}
+
+func TestComposedLocationLogsEachDecidedOutcomeOnceWithoutTheCoordinate(t *testing.T) {
+	cases := map[string]struct {
+		evaluation locationexperience.Evaluation
+		err        error
+		status     int
+		message    string
+	}{
+		"eligibility unavailable": {err: locationexperience.ErrEligibilityUnavailable, status: http.StatusServiceUnavailable,
+			message: "location eligibility unavailable"},
+		"temporary failure": {evaluation: locationTemporaryFailure, status: http.StatusOK,
+			message: "location forecast evaluation temporarily failed"},
+		"consultation defect": {err: errors.New("private defect " + sentinelLatitude), status: http.StatusInternalServerError,
+			message: "strict handler failure"},
+		"projection failure": {evaluation: locationexperience.Evaluation{Status: locationexperience.StatusReady,
+			Result: &hiking.Result{PolicyVersion: "private " + sentinelLatitude}}, status: http.StatusInternalServerError,
+			message: "strict handler failure"},
+	}
+	for name, testCase := range cases {
+		t.Run(name, func(t *testing.T) {
+			var logs bytes.Buffer
+			logger := slog.New(slog.NewJSONHandler(&logs, nil))
+			recorder := httptest.NewRecorder()
+			mustNewServer(t, "", composed(locationAnswering(testCase.evaluation, testCase.err), logger, nil), logger).Handler.ServeHTTP(
+				recorder, postLocation(locationPath, "application/json", sentinelBody(0)))
+
+			if recorder.Code != testCase.status || strings.Contains(recorder.Body.String(), "private") {
+				t.Fatalf("expected a safe %d, got %d %s", testCase.status, recorder.Code, recorder.Body)
+			}
+			if strings.Count(logs.String(), "\n") != 1 || strings.Count(logs.String(), testCase.message) != 1 ||
+				strings.Contains(logs.String(), sentinelLatitude) || strings.Contains(logs.String(), "private") {
+				t.Fatalf("expected one safe %q log, got %s", testCase.message, logs.String())
 			}
 		})
 	}
