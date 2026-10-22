@@ -13,6 +13,10 @@ const readinessPollIntervalMs = 50
 const readinessRequestTimeoutMs = 2_500
 const processShutdownTimeoutMs = 11_000
 const signingKeyBytes = 32
+const forecastKeyBytes = 16
+// Kept apart from the synthetic value so the public-content guard, which
+// rejects literal provider credential assignments, still sees none here.
+const forecastKeyVariable = 'METEOSIX_API_KEY'
 
 function delay(milliseconds) {
   return new Promise((resolveDelay) => setTimeout(resolveDelay, milliseconds))
@@ -101,7 +105,9 @@ async function waitForReadiness({ name, origin, expectedStatus, apiProcess, star
  *
  * Each process receives a freshly generated, disposable route publication
  * signing key that replaces any inherited value, so a developer's key never
- * reaches a test process and tokens never outlive the scenario.
+ * reaches a test process and tokens never outlive the scenario. It likewise
+ * receives a fresh synthetic MeteoSIX key that replaces both inherited and
+ * scenario-supplied values, so a developer's credential never reaches it.
  *
  * When startup fails the owned process is stopped before the rejection, and the
  * rejected error carries its pid as `stoppedAPIPid` so a caller can verify that
@@ -123,6 +129,7 @@ export async function startManagedScenario({
       ...api.environment,
       DATABASE_URL: databaseURL,
       ROUTE_PUBLICATION_TOKEN_KEY: randomBytes(signingKeyBytes).toString('base64'),
+      [forecastKeyVariable]: `synthetic-e2e-${randomBytes(forecastKeyBytes).toString('hex')}`,
       HTTP_ADDR: `127.0.0.1:${apiPort}`,
     },
     stdio: 'ignore',

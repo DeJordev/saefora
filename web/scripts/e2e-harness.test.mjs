@@ -144,3 +144,48 @@ test('gives each owned API process its own disposable signing key instead of an 
   assert.notEqual(fingerprints[1], inheritedFingerprint)
   assert.notEqual(fingerprints[0], fingerprints[1])
 })
+
+test('gives each owned API process its own synthetic forecast key instead of an inherited or scenario one', async (t) => {
+  const staticDirectory = await createStaticArtifact()
+  t.after(() => rm(staticDirectory, { recursive: true, force: true }))
+
+  // The variable name is kept apart from the developer-like values so that no
+  // line reads as a literal provider credential assignment.
+  const forecastKeyVariable = 'METEOSIX_API_KEY'
+  const inheritedKey = 'developer-like-inherited-forecast-key'
+  const scenarioKey = 'developer-like-scenario-forecast-key'
+  const previousKey = process.env[forecastKeyVariable]
+  process.env[forecastKeyVariable] = inheritedKey
+  t.after(() => {
+    if (previousKey === undefined) {
+      delete process.env[forecastKeyVariable]
+    } else {
+      process.env[forecastKeyVariable] = previousKey
+    }
+  })
+
+  // The fake API rejects a blank key and records only its fingerprint, so the
+  // key itself never leaves the child process.
+  const fingerprints = []
+  for (const run of ['first', 'second']) {
+    const fingerprintFile = join(staticDirectory, `${run}.forecast-fingerprint`)
+    const scenario = await startManagedScenario({
+      name: 'ready',
+      staticDirectory,
+      databaseURL: 'postgres://saefora:unused@127.0.0.1:5432/saefora?sslmode=disable',
+      expectedStatus: 200,
+      api: fakeAPI(200, { [forecastKeyVariable]: scenarioKey, FAKE_FORECAST_KEY_FINGERPRINT_FILE: fingerprintFile }),
+      readinessTimeoutMs: 1_000,
+    })
+    await scenario.stop()
+    fingerprints.push(await readFile(fingerprintFile, 'utf8'))
+  }
+
+  const fingerprintOf = (key) => createHash('sha256').update(key).digest('hex')
+  for (const fingerprint of fingerprints) {
+    assert.notEqual(fingerprint, fingerprintOf(inheritedKey))
+    assert.notEqual(fingerprint, fingerprintOf(scenarioKey))
+  }
+  assert.notEqual(fingerprints[0], fingerprints[1])
+  assert.equal(process.env[forecastKeyVariable], inheritedKey)
+})

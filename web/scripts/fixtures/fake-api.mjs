@@ -15,6 +15,13 @@ if (signingKey.length !== 32 || signingKey.toString('base64') !== process.env.RO
   throw new Error('ROUTE_PUBLICATION_TOKEN_KEY must be a base64 encoding of exactly 32 bytes.')
 }
 
+// Rejects a missing or blank forecast key, which the API will require for point
+// consultations. Only presence is checked: the provider defines no format.
+const forecastKey = process.env.METEOSIX_API_KEY ?? ''
+if (forecastKey.trim() === '') {
+  throw new Error('METEOSIX_API_KEY must not be blank.')
+}
+
 // Simulates a readiness check that consults its database before answering.
 const responseDelayMs = Number(process.env.FAKE_API_DELAY_MS ?? 0)
 const [host, port] = address.split(':')
@@ -35,6 +42,10 @@ if (process.env.FAKE_PID_FILE) {
 
 if (process.env.FAKE_KEY_FINGERPRINT_FILE) {
   await writeFile(process.env.FAKE_KEY_FINGERPRINT_FILE, createHash('sha256').update(signingKey).digest('hex'))
+}
+
+if (process.env.FAKE_FORECAST_KEY_FINGERPRINT_FILE) {
+  await writeFile(process.env.FAKE_FORECAST_KEY_FINGERPRINT_FILE, createHash('sha256').update(forecastKey).digest('hex'))
 }
 
 server.listen(Number(port), host)
