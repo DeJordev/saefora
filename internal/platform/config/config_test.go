@@ -3,7 +3,10 @@ package config
 import (
 	"bytes"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
+	"io"
+	"log/slog"
 	"strings"
 	"testing"
 )
@@ -20,6 +23,9 @@ func testKeyBytes() []byte {
 }
 
 var testKey = base64.StdEncoding.EncodeToString(testKeyBytes())
+
+// testForecastKey is a synthetic sentinel; no test may find it in rendered output.
+const testForecastKey = "synthetic-forecast-key-sentinel"
 
 // environment returns a lookup over values; a name absent from values is unset.
 func environment(values map[string]string) func(string) (string, bool) {
@@ -62,6 +68,8 @@ func TestLoadUsesOnlyDeclaredEnvironmentVariables(t *testing.T) {
 			return "postgres://saefora:development-only@127.0.0.1:55432/saefora?sslmode=disable", true
 		case "ROUTE_PUBLICATION_TOKEN_KEY":
 			return testKey, true
+		case "METEOSIX_API_KEY":
+			return testForecastKey, true
 		case "HTTP_ADDR":
 			return "", false
 		default:
@@ -77,7 +85,7 @@ func TestLoadUsesOnlyDeclaredEnvironmentVariables(t *testing.T) {
 	if configuration.HTTPAddr != "127.0.0.1:8080" {
 		t.Fatalf("expected default HTTP address, got %q", configuration.HTTPAddr)
 	}
-	if got, want := strings.Join(lookedUp, ","), "DATABASE_URL,ROUTE_PUBLICATION_TOKEN_KEY,HTTP_ADDR"; got != want {
+	if got, want := strings.Join(lookedUp, ","), "DATABASE_URL,ROUTE_PUBLICATION_TOKEN_KEY,METEOSIX_API_KEY,HTTP_ADDR"; got != want {
 		t.Fatalf("expected only declared environment lookups %q, got %q", want, got)
 	}
 }
@@ -89,6 +97,8 @@ func TestLoadUsesConfiguredHTTPAddress(t *testing.T) {
 			return "postgres://saefora:development-only@127.0.0.1:55432/saefora?sslmode=disable", true
 		case "ROUTE_PUBLICATION_TOKEN_KEY":
 			return testKey, true
+		case "METEOSIX_API_KEY":
+			return testForecastKey, true
 		case "HTTP_ADDR":
 			return "127.0.0.1:9090", true
 		default:
@@ -107,6 +117,7 @@ func TestLoadDecodesRoutePublicationTokenKey(t *testing.T) {
 	configuration, err := load(environment(map[string]string{
 		"DATABASE_URL":                testDatabaseURL,
 		"ROUTE_PUBLICATION_TOKEN_KEY": testKey,
+		"METEOSIX_API_KEY":            testForecastKey,
 	}))
 	if err != nil {
 		t.Fatalf("expected valid configuration, got %v", err)
@@ -136,7 +147,7 @@ func TestLoadRejectsInvalidRoutePublicationTokenKey(t *testing.T) {
 	}
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
-			values := map[string]string{"DATABASE_URL": testDatabaseURL}
+			values := map[string]string{"DATABASE_URL": testDatabaseURL, "METEOSIX_API_KEY": testForecastKey}
 			if test.set {
 				values["ROUTE_PUBLICATION_TOKEN_KEY"] = test.value
 			}
@@ -158,6 +169,7 @@ func TestConfigurationNeverFormatsRoutePublicationTokenKey(t *testing.T) {
 	configuration, err := load(environment(map[string]string{
 		"DATABASE_URL":                testDatabaseURL,
 		"ROUTE_PUBLICATION_TOKEN_KEY": testKey,
+		"METEOSIX_API_KEY":            testForecastKey,
 	}))
 	if err != nil {
 		t.Fatalf("expected valid configuration, got %v", err)
@@ -170,6 +182,81 @@ func TestConfigurationNeverFormatsRoutePublicationTokenKey(t *testing.T) {
 				strings.Contains(got, "1c1d1e1f") || strings.Contains(got, "28 29 30 31") {
 				t.Fatalf("%s formatting exposes the key: %q", verb, got)
 			}
+		}
+	}
+}
+
+func TestLoadRequiresNonblankForecastKey(t *testing.T) {
+	tests := map[string]struct {
+		value string
+		set   bool
+	}{
+		"absent":          {set: false},
+		"empty":           {value: "", set: true},
+		"whitespace only": {value: " \t\n", set: true},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			values := map[string]string{"DATABASE_URL": testDatabaseURL, "ROUTE_PUBLICATION_TOKEN_KEY": testKey}
+			if test.set {
+				values["METEOSIX_API_KEY"] = test.value
+			}
+			configuration, err := load(environment(values))
+			if err == nil {
+				t.Fatalf("expected an error, got configuration %v", configuration)
+			}
+			if got, want := err.Error(), "METEOSIX_API_KEY is required"; got != want {
+				t.Fatalf("expected error %q, got %q", want, got)
+			}
+		})
+	}
+}
+
+func TestLoadRetainsTheTrimmedForecastKey(t *testing.T) {
+	configuration, err := load(environment(map[string]string{
+		"DATABASE_URL":                testDatabaseURL,
+		"ROUTE_PUBLICATION_TOKEN_KEY": testKey,
+		"METEOSIX_API_KEY":            " " + testForecastKey + "\t",
+	}))
+	if err != nil {
+		t.Fatalf("expected valid configuration, got %v", err)
+	}
+	if got := configuration.ForecastAPIKey.Reveal(); got != testForecastKey {
+		t.Fatalf("expected the trimmed forecast key, got %q", got)
+	}
+}
+
+func TestConfigurationNeverRendersForecastKey(t *testing.T) {
+	configuration, err := load(environment(map[string]string{
+		"DATABASE_URL":                testDatabaseURL,
+		"ROUTE_PUBLICATION_TOKEN_KEY": testKey,
+		"METEOSIX_API_KEY":            testForecastKey,
+	}))
+	if err != nil {
+		t.Fatalf("expected valid configuration, got %v", err)
+	}
+
+	var rendered []string
+	for _, verb := range []string{"%v", "%+v", "%#v", "%s", "%q"} {
+		rendered = append(rendered, fmt.Sprintf(verb, configuration), fmt.Sprintf(verb, configuration.ForecastAPIKey))
+	}
+	for _, handler := range []func(io.Writer) slog.Handler{
+		func(w io.Writer) slog.Handler { return slog.NewTextHandler(w, nil) },
+		func(w io.Writer) slog.Handler { return slog.NewJSONHandler(w, nil) },
+	} {
+		var logs bytes.Buffer
+		slog.New(handler(&logs)).Info("configuration loaded", "config", configuration, "key", configuration.ForecastAPIKey)
+		rendered = append(rendered, logs.String())
+	}
+	serialized, err := json.Marshal(configuration)
+	if err != nil {
+		t.Fatalf("serialize configuration: %v", err)
+	}
+	rendered = append(rendered, string(serialized))
+
+	for _, output := range rendered {
+		if strings.Contains(output, testForecastKey) {
+			t.Fatalf("rendered configuration reveals the forecast key: %q", output)
 		}
 	}
 }

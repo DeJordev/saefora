@@ -6,11 +6,14 @@ import (
 	"fmt"
 	"os"
 	"strings"
+
+	forecastconfig "github.com/DeJordev/saefora/internal/forecast/config"
 )
 
 const (
 	defaultHTTPAddr = "127.0.0.1:8080"
 	routeKeyName    = "ROUTE_PUBLICATION_TOKEN_KEY"
+	forecastKeyName = "METEOSIX_API_KEY"
 )
 
 // SigningKeySize is the exact decoded length of the route publication
@@ -32,7 +35,11 @@ func (k SigningKey) GoString() string { return k.String() }
 type Config struct {
 	DatabaseURL              string
 	RoutePublicationTokenKey SigningKey
-	HTTPAddr                 string
+	// ForecastAPIKey is the operator's MeteoSIX credential. It is required at
+	// startup but never probed, so provider availability stays outside
+	// readiness.
+	ForecastAPIKey forecastconfig.APIKey
+	HTTPAddr       string
 }
 
 // Load reads the API's declared environment variables without loading .env files.
@@ -52,6 +59,12 @@ func load(lookup func(string) (string, bool)) (Config, error) {
 		return Config{}, err
 	}
 
+	forecastKey, _ := lookup(forecastKeyName)
+	forecastKey = strings.TrimSpace(forecastKey)
+	if forecastKey == "" {
+		return Config{}, fmt.Errorf("%s is required", forecastKeyName)
+	}
+
 	httpAddr, _ := lookup("HTTP_ADDR")
 	httpAddr = strings.TrimSpace(httpAddr)
 	if httpAddr == "" {
@@ -61,6 +74,7 @@ func load(lookup func(string) (string, bool)) (Config, error) {
 	return Config{
 		DatabaseURL:              databaseURL,
 		RoutePublicationTokenKey: routeKey,
+		ForecastAPIKey:           forecastconfig.APIKey(forecastKey),
 		HTTPAddr:                 httpAddr,
 	}, nil
 }

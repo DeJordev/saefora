@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
 	"io"
 	"log/slog"
@@ -23,6 +24,9 @@ import (
 	"github.com/DeJordev/saefora/internal/routeexperience/publicationtoken"
 )
 
+// syntheticForecastKey is disposable test material; the API never sends it.
+const syntheticForecastKey = "synthetic-forecast-key"
+
 func TestRunReturnsConfigurationExitStatus(t *testing.T) {
 	status := run(runtime{
 		loadConfig: func() (config.Config, error) {
@@ -35,24 +39,35 @@ func TestRunReturnsConfigurationExitStatus(t *testing.T) {
 	}
 }
 
-// TestRunRejectsRoutePublicationTokenKeyBeforeStarting loads the real process
-// environment: a missing or malformed signing key must stop the API before it
-// creates the database pool or listens, and the log must not reveal the value.
-func TestRunRejectsRoutePublicationTokenKeyBeforeStarting(t *testing.T) {
+// TestRunRejectsSecretsBeforeStarting loads the real process environment: a
+// missing or malformed secret must stop the API before it reads migrations,
+// creates the database pool or listens, and the log must name only the
+// variable, never its value.
+func TestRunRejectsSecretsBeforeStarting(t *testing.T) {
+	const (
+		routeKeyName    = "ROUTE_PUBLICATION_TOKEN_KEY"
+		forecastKeyName = "METEOSIX_API_KEY"
+	)
 	tests := map[string]struct {
-		value string
-		set   bool
+		variable string
+		value    string
+		set      bool
 	}{
-		"absent":    {set: false},
-		"malformed": {value: "c2FlZm9yYS1tYWxmb3JtZWQta2V5LXZhbHVl", set: true},
+		"absent signing key":      {variable: routeKeyName, set: false},
+		"malformed signing key":   {variable: routeKeyName, value: "c2FlZm9yYS1tYWxmb3JtZWQta2V5LXZhbHVl", set: true},
+		"absent forecast key":     {variable: forecastKeyName, set: false},
+		"empty forecast key":      {variable: forecastKeyName, value: "", set: true},
+		"whitespace forecast key": {variable: forecastKeyName, value: " \t", set: true},
 	}
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
 			t.Setenv("DATABASE_URL", "postgres://saefora:development-only@127.0.0.1:1/saefora?sslmode=disable")
-			t.Setenv("ROUTE_PUBLICATION_TOKEN_KEY", test.value)
+			t.Setenv(routeKeyName, base64.StdEncoding.EncodeToString(make([]byte, config.SigningKeySize)))
+			t.Setenv(forecastKeyName, syntheticForecastKey)
+			t.Setenv(test.variable, test.value)
 			if !test.set {
-				if err := os.Unsetenv("ROUTE_PUBLICATION_TOKEN_KEY"); err != nil {
-					t.Fatalf("unset key: %v", err)
+				if err := os.Unsetenv(test.variable); err != nil {
+					t.Fatalf("unset %s: %v", test.variable, err)
 				}
 			}
 			var logs bytes.Buffer
@@ -64,11 +79,11 @@ func TestRunRejectsRoutePublicationTokenKeyBeforeStarting(t *testing.T) {
 					return 0, nil
 				},
 				newDependencies: func(context.Context, string, int64) (dependencies, error) {
-					t.Fatal("opened the database pool with an invalid signing key")
+					t.Fatal("opened the database pool with an invalid secret")
 					return nil, nil
 				},
 				newServer: func(config.Config, dependencies) (server, error) {
-					t.Fatal("assembled the server with an invalid signing key")
+					t.Fatal("assembled the server with an invalid secret")
 					return nil, nil
 				},
 				logger: slog.New(slog.NewTextHandler(&logs, nil)),
@@ -77,11 +92,13 @@ func TestRunRejectsRoutePublicationTokenKeyBeforeStarting(t *testing.T) {
 			if status != configurationExitStatus {
 				t.Fatalf("expected configuration exit status %d, got %d", configurationExitStatus, status)
 			}
-			if !strings.Contains(logs.String(), "ROUTE_PUBLICATION_TOKEN_KEY") {
-				t.Fatalf("expected the log to name the variable, got %q", logs.String())
+			if !strings.Contains(logs.String(), test.variable) {
+				t.Fatalf("expected the log to name %s, got %q", test.variable, logs.String())
 			}
-			if test.value != "" && strings.Contains(logs.String(), test.value) {
-				t.Fatalf("log reveals the configured key: %q", logs.String())
+			for _, secret := range []string{strings.TrimSpace(test.value), syntheticForecastKey} {
+				if secret != "" && strings.Contains(logs.String(), secret) {
+					t.Fatalf("log reveals a configured secret: %q", logs.String())
+				}
 			}
 		})
 	}
@@ -240,8 +257,9 @@ func TestRunServesLivenessWhenPostgreSQLIsUnavailable(t *testing.T) {
 		status <- run(runtime{
 			loadConfig: func() (config.Config, error) {
 				return config.Config{
-					DatabaseURL: "postgres://saefora:development-only@127.0.0.1:1/saefora?sslmode=disable",
-					HTTPAddr:    address,
+					DatabaseURL:    "postgres://saefora:development-only@127.0.0.1:1/saefora?sslmode=disable",
+					ForecastAPIKey: syntheticForecastKey,
+					HTTPAddr:       address,
 				}, nil
 			},
 			expectedVersion: func() (int64, error) {
@@ -316,8 +334,9 @@ func neverSignalContext() (context.Context, context.CancelFunc) {
 
 func validConfig() (config.Config, error) {
 	return config.Config{
-		DatabaseURL: "postgres://saefora:development-only@127.0.0.1:1/saefora?sslmode=disable",
-		HTTPAddr:    "127.0.0.1:8080",
+		DatabaseURL:    "postgres://saefora:development-only@127.0.0.1:1/saefora?sslmode=disable",
+		ForecastAPIKey: syntheticForecastKey,
+		HTTPAddr:       "127.0.0.1:8080",
 	}, nil
 }
 
