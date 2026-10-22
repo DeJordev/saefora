@@ -114,10 +114,18 @@ determinista e percorren o enrutador xerado real.
 O adaptador volve validar o corpo antes de calquera efecto e admite como
 máximo dezaseis consultas simultáneas por instancia. Non hai cola nin espera: a decimoséptima responde
 `503 busy` sen consultar. A praza mantense durante a consulta e a proxección e
-libérase en calquera saída. Un único orzamento de oito segundos abrangue a
+libérase en calquera saída. Aparte, o provedor numérico da consulta
+(`internal/locationexperience/providerlimit`) admite como máximo catro
+descargas numéricas simultáneas por proceso; un fallo de caché que as atopa
+ocupadas responde tamén `503 busy`, sen chamar a MeteoSIX nin á información
+solar, e non `200` con `temporary_failure`, que segue reservado aos fallos
+reais da predición. Unha consulta servida desde a caché non ocupa esas
+prazas. Igual que o resto da consulta, este límite aínda non se compón en
+produción. Un único orzamento de oito segundos abrangue a
 consulta e a proxección; o caso de uso reutiliza o prazo do adaptador sen
 reinicialo. Se vence durante a proxección, descártase o resultado tardío e
-respóndese `200` con `temporary_failure`.
+respóndese `200` con `temporary_failure`, aínda que o provedor numérico
+estivese saturado.
 Se o orzamento se esgota antes de coñecer a elixibilidade, a resposta é `503
 eligibility_unavailable`; despois, `200` con `temporary_failure`. A
 cancelación ou o prazo de quen chama prevalecen sobre calquera resultado
@@ -149,7 +157,8 @@ mesma forma ca nunha ruta e toda evidencia leva `pointOrder: 1`. As negativas
 usan `LocationApiError`: `400 invalid_request`, `422 outside_galicia` se a
 coordenada queda fóra do límite oficial de Galicia, e `503
 eligibility_unavailable` ou `503 busy` cando non se pode comprobar a
-elixibilidade ou a capacidade está saturada; ningunha repite a coordenada.
+elixibilidade ou a capacidade de consultas ou de descargas numéricas está
+saturada; ningunha repite a coordenada nin se rexistra.
 
 ## Detalle dunha ruta
 

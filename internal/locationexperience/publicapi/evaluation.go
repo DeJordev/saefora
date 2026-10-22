@@ -11,6 +11,7 @@ import (
 	"github.com/DeJordev/saefora/internal/hiking"
 	"github.com/DeJordev/saefora/internal/locationexperience"
 	"github.com/DeJordev/saefora/internal/locationexperience/consultationbudget"
+	"github.com/DeJordev/saefora/internal/locationexperience/providerlimit"
 )
 
 const cacheControlNoStore = "no-store"
@@ -45,10 +46,12 @@ func NewHandler(evaluator Evaluator, logger *slog.Logger) Handler {
 // EvaluateLocation validates the request before any effect, then admits it
 // without waiting, or refuses it as busy, and holds its slot through
 // consultation and projection. It answers 200 for every meteorological
-// outcome and the documented 400, 422 or 503 refusals. It returns an error,
-// for the transport's generic 500, for a defect or for the caller's
-// cancellation or deadline, which prevail over any later outcome. One budget
-// spans consultation and projection; the evaluator reuses that same deadline.
+// outcome and the documented 400, 422 or 503 refusals; a consultation refused
+// by the numeric provider limit is busy, not a temporary failure, unless its
+// budget expired first. It returns an error, for the transport's generic 500,
+// for a defect or for the caller's cancellation or deadline, which prevail
+// over any later outcome. One budget spans consultation and projection; the
+// evaluator reuses that same deadline.
 func (h Handler) EvaluateLocation(ctx context.Context, request api.EvaluateLocationRequestObject) (api.EvaluateLocationResponseObject, error) {
 	consultation, ok := consultationOf(request.Body)
 	if !ok {
@@ -90,6 +93,9 @@ func (h Handler) consult(ctx, bounded context.Context, request locationexperienc
 func (h Handler) present(ctx, bounded context.Context, evaluation locationexperience.LocationEvaluation) (api.EvaluateLocationResponseObject, error) {
 	if bounded.Err() != nil {
 		evaluation.Evaluation = locationexperience.Evaluation{Status: locationexperience.StatusTemporaryFailure}
+	}
+	if errors.Is(evaluation.Evaluation.Cause, providerlimit.ErrBusy) {
+		return unavailable(api.LocationApiErrorCodeBusy), nil
 	}
 	response, err := h.project(evaluation)
 	if stop := interrupted(ctx); stop != nil {
