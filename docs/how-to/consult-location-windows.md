@@ -64,3 +64,8 @@ antiga.
 
 «Reintentar» consulta de novo o punto confirmado, non o que haxa nos campos
 sen confirmar. Non hai reintentos automáticos nin se garda nada no navegador.
+
+Unha vez activado, «Reintentar» permanece visible para conservar o foco do
+teclado. Se o resultado xa non admite reintento, o botón indícase como non
+dispoñible e non inicia outra consulta. Confirmar un punto comeza unha nova
+consulta, que só ofrece reintento se o seu resultado o permite.

@@ -42,6 +42,8 @@ const drafts = ref<Record<CoordinateAxis, string>>({ latitude: '', longitude: ''
 const fieldErrors = ref<Partial<Record<CoordinateAxis, CoordinateFieldError>>>({})
 const invalidSubmit = ref(false)
 const confirmed = ref<Coordinate>()
+// An activated retry stays mounted through settlement to preserve keyboard focus.
+const retryStarted = ref(false)
 const view = ref<View>({ kind: 'idle' })
 const inputs: Partial<Record<CoordinateAxis, HTMLInputElement | null>> = {}
 // The latest consultation; aborting it once settled is a no-op.
@@ -192,15 +194,17 @@ function submit() {
   }
   fieldErrors.value = {}
   invalidSubmit.value = false
+  retryStarted.value = false
   confirmed.value = parsed.coordinate
   void consult(parsed.coordinate, 'confirmation')
 }
 
 function retry() {
-  if (loading.value || confirmed.value === undefined) {
+  if (loading.value || !retryable.value || confirmed.value === undefined) {
     return
   }
   invalidSubmit.value = false
+  retryStarted.value = true
   void consult(confirmed.value, 'retry')
 }
 
@@ -271,10 +275,10 @@ onBeforeUnmount(() => current?.abort())
       {{ statusMessage }}
     </p>
     <button
-      v-if="retryable"
+      v-if="retryable || retryStarted"
       type="button"
       data-retry
-      :aria-disabled="loading ? 'true' : undefined"
+      :aria-disabled="loading || !retryable ? 'true' : undefined"
       @click="retry"
     >
       {{ text.retry }}

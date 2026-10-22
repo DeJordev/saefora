@@ -294,6 +294,42 @@ describe('LocationConsultation request ownership', () => {
     expect(rows(view)).toHaveLength(4)
   })
 
+  it.each([
+    ['ready', () => evaluated(MIXED_DAY)],
+    ['no usable run', () => evaluated({ status: 'no_forecast', reason: 'no_usable_run' })],
+    ['no horizon', () => evaluated({ status: 'no_forecast', reason: 'no_horizon', ...RUN_BEARING })],
+    ['insufficient horizon', () => evaluated({ status: 'insufficient_horizon', reason: 'horizon_shorter_than_duration', ...RUN_BEARING })],
+    ['outside Galicia', () => refused(422, 'outside_galicia')],
+    ['invalid request', () => refused(400, 'invalid_request')],
+  ])('keeps the focused retry control mounted and unavailable after %s', async (_, response) => {
+    fetchSpy.mockResolvedValueOnce(evaluated({ status: 'temporary_failure' }))
+    const view = mountConsultation()
+    await confirm(view, '42,8806', '-8,5457')
+    const pending = controlledRequests()
+    const retry = view.get('[data-retry]').element as HTMLButtonElement
+    retry.focus()
+
+    await view.get('[data-retry]').trigger('click')
+    await flushPromises()
+    expect(document.activeElement).toBe(retry)
+    expect(view.get('[data-retry]').attributes('aria-disabled')).toBe('true')
+    pending[0]!.settle(response())
+    await flushPromises()
+
+    expect(document.activeElement).toBe(retry)
+    expect(view.get('[data-retry]').element).toBe(retry)
+    expect(view.get('[data-retry]').attributes('aria-disabled')).toBe('true')
+    await view.get('[data-retry]').trigger('click')
+    await flushPromises()
+    expect(pending).toHaveLength(1)
+
+    await confirm(view, '42,8806', '-8,5457')
+    expect(view.find('[data-retry]').exists()).toBe(false)
+    pending[1]!.settle(evaluated({ status: 'temporary_failure' }))
+    await flushPromises()
+    expect(view.get('[data-retry]').attributes('aria-disabled')).toBeUndefined()
+  })
+
   it('announces loading and blocks overlapping confirmations and retries', async () => {
     const pending = controlledRequests()
     const view = mountConsultation()
