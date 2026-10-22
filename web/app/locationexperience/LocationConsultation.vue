@@ -45,7 +45,6 @@ const inputs: Partial<Record<CoordinateAxis, HTMLInputElement | null>> = {}
 const { selection, view, loading, retryable, consult, retry: retryConsultation } = useLocationConsultation()
 
 const confirmed = computed(() => selection.value?.coordinate)
-const hours = computed(() => String(selection.value?.durationHours ?? durationHours.value))
 const response = computed(() => (
   view.value.kind === 'settled' && view.value.outcome.kind === 'evaluated' ? view.value.outcome.response : undefined
 ))
@@ -90,7 +89,7 @@ function evaluationMessage(outcome: LocationEvaluationOutcome): string {
     case 'no_forecast':
       return outcome.reason === 'no_usable_run' ? text.status.noUsableRun : text.status.noHorizon
     case 'insufficient_horizon':
-      return fill(text.status.insufficientHorizon, { hours: hours.value })
+      return fill(text.status.insufficientHorizon, { hours: String(durationHours.value) })
     case 'temporary_failure':
       return text.status.temporaryFailure
     default:
@@ -285,7 +284,7 @@ function retry() {
       aria-labelledby="candidates-heading"
     >
       <h3 id="candidates-heading">
-        {{ fill(text.candidates, { hours }) }}
+        {{ fill(text.candidates, { hours: String(durationHours) }) }}
       </h3>
       <ol>
         <li
