@@ -121,8 +121,10 @@ eligibility_unavailable`; despois, `200` con `temporary_failure`. A
 cancelación ou o prazo de quen chama prevalecen sobre calquera resultado
 tardío e non producen resposta de localización: se quen chama cancelou, o
 transporte non escribe nada, aínda que a operación xa rematase, e só rexistra
-un fallo que non sexa a propia cancelación; un prazo esgotado responde o `500`
-xenérico cun único rexistro. Un defecto da consulta ou unha avaliación que non se pode proxectar responden o `500` xenérico. Só se
+un fallo que non sexa a propia cancelación; un prazo de quen chama esgotado,
+tamén no momento da entrega, responde o
+`500` xenérico cun único rexistro do transporte. Un defecto da consulta ou
+unha avaliación que non se pode proxectar responden o `500` xenérico. Só se
 rexistran, unha vez e cunha mensaxe fixa sen causa nin coordenada, a
 elixibilidade non dispoñible e o fallo temporal da predición.
 
