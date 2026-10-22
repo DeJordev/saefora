@@ -38,9 +38,10 @@ export default defineNuxtConfig({
   nitro: {
     ...(routePagesOutput ? { output: { dir: routePagesOutput } } : {}),
     prerender: {
-      // Catalogue shells are generated explicitly rather than discovered
-      // through crawled entry links; they carry no route facts.
-      routes: ['/rutas/', '/es/rutas/', ...(routeDetailInput ? routeDetailPaths(routeDetailInput) : [])],
+      // Catalogue shells and the location entry are generated explicitly
+      // rather than discovered through crawled entry links; they carry no
+      // route facts or coordinates.
+      routes: ['/rutas/', '/es/rutas/', '/localizacions/', ...(routeDetailInput ? routeDetailPaths(routeDetailInput) : [])],
     },
   },
 })
