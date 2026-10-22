@@ -20,7 +20,7 @@ import type { Coordinate, LocationApiError, LocationEvaluationResponse } from '.
 export const LOCATION_DURATION_HOURS = 2
 
 /** Browser bound for one consultation, above the server's 8-second evaluation budget. */
-export const LOCATION_REQUEST_DEADLINE_MS = 10_000
+const LOCATION_REQUEST_DEADLINE_MS = 10_000
 
 export type LocationRefusal = LocationApiError['code']
 
@@ -46,7 +46,7 @@ const REFUSALS: Record<number, ReadonlySet<unknown>> = {
 }
 
 function isObject(value: unknown): value is Fields {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
+  return typeof value === 'object' && value !== null
 }
 
 const isFiniteNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
@@ -115,14 +115,15 @@ function presentedStart(value: unknown): number | undefined {
     || end - start !== LOCATION_DURATION_HOURS * HOUR_MS) {
     return undefined
   }
-  const limited = LIMITED_CATEGORIES.has(value.category)
-  const presentable = limited ? isPrincipalLimiter(value.limitingCondition, value.category) : value.limitingCondition === undefined
-  return presentable ? start : undefined
+  const limitPresented = LIMITED_CATEGORIES.has(value.category)
+    ? isPrincipalLimiter(value.limitingCondition, value.category)
+    : value.limitingCondition === undefined
+  return limitPresented ? start : undefined
 }
 
-/** Whether every candidate is presentable and their starts strictly increase. */
-function hasChronologicalCandidates(candidates: unknown, minimum: number): boolean {
-  if (!Array.isArray(candidates) || candidates.length < minimum) {
+/** Whether there is at least one candidate, every one presentable, with strictly increasing starts. */
+function hasChronologicalCandidates(candidates: unknown): boolean {
+  if (!Array.isArray(candidates) || candidates.length === 0) {
     return false
   }
   let previous = -Infinity
@@ -136,10 +137,12 @@ function hasChronologicalCandidates(candidates: unknown, minimum: number): boole
   return true
 }
 
-function isRunBearing(outcome: Fields, minimumCandidates: number): boolean {
-  return isNonEmptyText(outcome.policyVersion)
-    && isPresentedRun(outcome.forecast)
-    && hasChronologicalCandidates(outcome.candidates, minimumCandidates)
+function isRunBearing(outcome: Fields): boolean {
+  return isNonEmptyText(outcome.policyVersion) && isPresentedRun(outcome.forecast)
+}
+
+function hasNoCandidates(outcome: Fields): boolean {
+  return Array.isArray(outcome.candidates) && outcome.candidates.length === 0
 }
 
 function isRunless(outcome: Fields): boolean {
@@ -152,13 +155,12 @@ function isPresentedOutcome(value: unknown): boolean {
   }
   switch (value.status) {
     case 'ready':
-      return isRunBearing(value, 1)
+      return isRunBearing(value) && hasChronologicalCandidates(value.candidates)
     case 'no_forecast':
       return (value.reason === 'no_usable_run' && isRunless(value))
-        || (value.reason === 'no_horizon' && isRunBearing(value, 0) && (value.candidates as unknown[]).length === 0)
+        || (value.reason === 'no_horizon' && isRunBearing(value) && hasNoCandidates(value))
     case 'insufficient_horizon':
-      return value.reason === 'horizon_shorter_than_duration'
-        && isRunBearing(value, 0) && (value.candidates as unknown[]).length === 0
+      return value.reason === 'horizon_shorter_than_duration' && isRunBearing(value) && hasNoCandidates(value)
     case 'temporary_failure':
       return isRunless(value)
     default:
