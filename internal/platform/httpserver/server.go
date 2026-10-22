@@ -90,6 +90,7 @@ func requireLoopbackBinding(addr string) error {
 // every operation it serves.
 func newHandler(handler api.StrictServerInterface, logger *slog.Logger, validator *contractValidator) http.Handler {
 	strictHandler := api.NewStrictHandlerWithOptions(handler, []api.StrictMiddlewareFunc{callerCancellation}, api.StrictHTTPServerOptions{
+		RequestErrorHandlerFunc:  validator.rejectUnboundParameters,
 		ResponseErrorHandlerFunc: strictErrorHandler(logger),
 	})
 

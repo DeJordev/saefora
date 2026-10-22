@@ -93,8 +93,11 @@ Os tres campos son obrigatorios, sen valores por defecto; `latitude` está en
 ausente, mal formado, que non sexa JSON, cun campo descoñecido ou cun valor
 fóra do contrato responde `400 {"code":"invalid_request"}` antes de chegar á
 operación, como tamén calquera query string non baleira; un `?` sen parámetros
-non conta como query. O rexistro da negativa non inclúe o corpo nin a
-coordenada. Outros métodos sobre a mesma ruta seguen respondendo o `405` do
+non conta como query. Os fallos ao descodificar o corpo tamén responden o
+`400 invalid_request`
+xenérico, en JSON e con `Cache-Control: no-store`; non devolven detalles do
+descodificador. O rexistro da negativa non inclúe o corpo nin a coordenada.
+Outros métodos sobre a mesma ruta seguen respondendo o `405` do
 enrutador xerado.
 
 **Composición.** `app.NewHandler` e `app.NewHandlerWithEvaluation` aceptan
