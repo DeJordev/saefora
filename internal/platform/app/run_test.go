@@ -7,7 +7,6 @@ import (
 	"errors"
 	"io"
 	"log/slog"
-	"net"
 	"net/http"
 	"os"
 	"strings"
@@ -16,6 +15,8 @@ import (
 
 	"github.com/google/uuid"
 
+	forecastconfig "github.com/DeJordev/saefora/internal/forecast/config"
+	locationapi "github.com/DeJordev/saefora/internal/locationexperience/publicapi"
 	"github.com/DeJordev/saefora/internal/platform/config"
 	"github.com/DeJordev/saefora/internal/routecatalog/publicroute"
 	"github.com/DeJordev/saefora/internal/routeexperience"
@@ -242,15 +243,7 @@ func TestRunReturnsStartupExitStatusWhenShutdownFailsAndClosesDatabase(t *testin
 }
 
 func TestRunServesLivenessWhenPostgreSQLIsUnavailable(t *testing.T) {
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("reserve HTTP address: %v", err)
-	}
-	address := listener.Addr().String()
-	if err := listener.Close(); err != nil {
-		t.Fatalf("release HTTP address: %v", err)
-	}
-
+	address := reserveLoopbackAddress(t)
 	signals, stop := context.WithCancel(context.Background())
 	status := make(chan int, 1)
 	go func() {
@@ -364,6 +357,10 @@ func (c *fakeChecker) RouteAvailability() availability.Reader {
 	return nil
 }
 
+func (c *fakeChecker) LocationEvaluations(forecastconfig.APIKey) (locationapi.Evaluator, error) {
+	return nil, nil
+}
+
 func (c *fakeChecker) Close() {
 	c.closed = true
 }
@@ -437,7 +434,7 @@ func assemblyConfig() config.Config {
 func assembledEvaluations(t *testing.T, deps dependencies) *evaluationapi.Handler {
 	t.Helper()
 	signer := publicationtoken.NewSigner(assemblyConfig().RoutePublicationTokenKey)
-	handler, ok := assembleHandler(deps, signer, slog.New(slog.NewTextHandler(io.Discard, nil))).(apiHandler)
+	handler, ok := assembleHandler(deps, signer, nil, slog.New(slog.NewTextHandler(io.Discard, nil))).(apiHandler)
 	if !ok || handler.evaluations == nil {
 		t.Fatal("production assembly did not wire route evaluation")
 	}

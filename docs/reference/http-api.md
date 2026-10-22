@@ -10,7 +10,7 @@ actual expón estes extremos públicos, sen autenticación:
 | `GET /api/v1/routes` | `200` cunha páxina de resumos de rutas; `400 {"code":"invalid_request"}` se `limit`, `bbox`, `maxDurationMinutes` ou `cursor` non son válidos; `500 {"status":"error"}` ante fallo interno. |
 | `GET /api/v1/routes/{routeId}` | `200` co detalle público da ruta; `400 {"code":"invalid_request"}` se `routeId` non é un UUID; `404 {"code":"not_found"}` se a ruta non está publicada; `500 {"status":"error"}` ante fallo interno. |
 | `GET /api/v1/routes/{routeId}/evaluation` | `200` co detalle público da ruta e a valoración dos seus puntos; `400 {"code":"invalid_request"}` se `routeId` non é un UUID ou hai calquera query string; `404 {"code":"not_found"}` se a ruta non está publicada; `503 {"status":"unavailable"}` se a publicación cambia de novo mentres se valora; `500 {"status":"error"}` ante fallo interno ou prazo esgotado. |
-| `POST /api/v1/location-evaluations` | Operación completa cando se compón cunha consulta; o servidor da aplicación aínda non a compón e responde `500 {"status":"error"}` a unha petición válida. `400 {"code":"invalid_request"}` se o corpo non cumpre o contrato ou hai calquera query string. Véxase [valoración dunha localización](#valoración-dunha-localización). |
+| `POST /api/v1/location-evaluations` | Operación completa: o servidor da aplicación compóna coa consulta real, cun único manexador por proceso. `400 {"code":"invalid_request"}` se o corpo non cumpre o contrato ou hai calquera query string. Véxase [valoración dunha localización](#valoración-dunha-localización). |
 
 A validación do contrato le como máximo 1024 bytes do corpo dunha petición
 documentada, aínda que `Content-Length` falte ou indique outro tamaño. Un corpo
@@ -105,11 +105,11 @@ enrutador xerado.
 `internal/locationexperience/publicapi`; constrúese unha soa vez para que as
 súas copias compartan o límite de admisión. Sen esa opción, unha petición
 válida chega á operación e responde o `500 {"status":"error"}` xenérico, sen
-datos nin coordenadas no rexistro. **Limitación:** o servidor da aplicación
-aínda non a compón, porque a consulta real a MeteoSIX, a súa chave e a caché
-chegan nunha tarefa posterior; ningún resultado de localización se serve
-aínda en produción. As probas compoñen a operación cunha consulta
-determinista e percorren o enrutador xerado real.
+datos nin coordenadas no rexistro. O servidor da aplicación compóna coa
+consulta real: o límite oficial de Galicia, a consulta puntual de MeteoSIX coa
+clave configurada e a súa caché técnica no grupo PostgreSQL compartido. As
+probas do contrato compoñen a operación cunha consulta determinista e
+percorren o enrutador xerado real.
 
 O adaptador volve validar o corpo antes de calquera efecto e admite como
 máximo dezaseis consultas simultáneas por instancia. Non hai cola nin espera: a decimoséptima responde
@@ -120,8 +120,7 @@ descargas numéricas simultáneas por proceso; un fallo de caché que as atopa
 ocupadas responde tamén `503 busy`, sen chamar a MeteoSIX nin á información
 solar, e non `200` con `temporary_failure`, que segue reservado aos fallos
 reais da predición. Unha consulta servida desde a caché non ocupa esas
-prazas. Igual que o resto da consulta, este límite aínda non se compón en
-produción. Un único orzamento de oito segundos abrangue a
+prazas. A API de produción compón un único límite por proceso. Un único orzamento de oito segundos abrangue a
 consulta e a proxección; o caso de uso reutiliza o prazo do adaptador sen
 reinicialo. Se vence durante a proxección, descártase o resultado tardío e
 respóndese `200` con `temporary_failure`, aínda que o provedor numérico
