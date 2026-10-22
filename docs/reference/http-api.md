@@ -109,7 +109,11 @@ datos nin coordenadas no rexistro. O servidor da aplicación compóna coa
 consulta real: o límite oficial de Galicia, a consulta puntual de MeteoSIX coa
 clave configurada e a súa caché técnica no grupo PostgreSQL compartido. As
 probas do contrato compoñen a operación cunha consulta determinista e
-percorren o enrutador xerado real.
+percorren o enrutador xerado real. As probas de integración executan o ciclo
+de vida real da API sobre HTTP, con PostgreSQL/PostGIS e un dobre local de
+MeteoSIX, sen rede externa. As peticións a MeteoSIX non reenvían ningunha
+cabeceira de quen consulta, como `Referer`, `Cookie` ou `X-Forwarded-For`.
+Esta operación non ten aínda interface web.
 
 O adaptador volve validar o corpo antes de calquera efecto e admite como
 máximo dezaseis consultas simultáneas por instancia. Non hai cola nin espera: a decimoséptima responde

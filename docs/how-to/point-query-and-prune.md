@@ -17,6 +17,17 @@ Os resultados `uncached_no_run`, `uncached_stale_run` e
 A [explicación da caché](../explanation/point-cache-and-privacy.md) detalla
 cando se invalida e que coordenada se conserva.
 
+A API pública usa a mesma consulta puntual en
+[`POST /api/v1/location-evaluations`](../reference/http-api.md#valoración-dunha-localización),
+despois de comprobar que a coordenada seleccionada está dentro de Galicia.
+Comparte a mesma caché técnica: unha xeración enchida por este comando serve
+tamén a consulta pública da mesma cela, e viceversa. A resposta pública
+mostra a coordenada seleccionada, o centro normalizado da cela e as
+coordenadas efectivas de cada variable. Ningunha das dúas vías dá de alta un
+obxectivo de predición nin escribe no arquivo meteorolóxico monitorizado:
+poden rexistrar a execución observada e enchen só a caché técnica, que a poda
+retira como calquera outra xeración puntual.
+
 Para retirar respostas orixinais monitorizadas vencidas e xeracións puntuais
 obsoletas, consulta o estado, executa a poda e volve comprobalo. `prune` só
 precisa `DATABASE_URL`; non chama a MeteoSIX:
