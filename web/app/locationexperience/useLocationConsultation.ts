@@ -87,12 +87,13 @@ export function useLocationConsultation() {
     void start(next, 'confirmation')
   }
 
-  /** Consults the current selection again when its outcome admits a retry. */
-  function retry(): void {
+  /** Consults the current selection again when its outcome admits a retry; returns whether it did. */
+  function retry(): boolean {
     if (loading.value || !retryable.value || selection.value === undefined) {
-      return
+      return false
     }
     void start(selection.value, 'retry')
+    return true
   }
 
   onBeforeUnmount(revoke)

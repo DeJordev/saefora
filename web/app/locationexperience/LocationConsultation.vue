@@ -170,12 +170,11 @@ function submit() {
 }
 
 function retry() {
-  if (loading.value || !retryable.value) {
+  if (!retryConsultation()) {
     return
   }
   invalidSubmit.value = false
   retryStarted.value = true
-  retryConsultation()
 }
 </script>
 
