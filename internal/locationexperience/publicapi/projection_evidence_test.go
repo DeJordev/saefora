@@ -153,7 +153,7 @@ func TestResponseOmitsServerOnlyData(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, private := range []string{privateCause, fmt.Sprint(privateAltitude), `"source"`, `"cause":"` + privateCause,
-				"targetRevision", "altitude", "order\""} {
+				"targetRevision", "altitude", `"order":`} {
 				if strings.Contains(string(body), private) {
 					t.Fatalf("response exposes %q: %s", private, body)
 				}

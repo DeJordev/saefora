@@ -26,8 +26,8 @@ import (
 // private identities.
 var ErrProjection = errors.New("location evaluation cannot be projected")
 
-// pointOrders maps the single evaluation position to its public order.
-var pointOrders = []int{1}
+// pointOrder is the public order of a location's single evaluation point.
+const pointOrder = 1
 
 func defect(format string, args ...any) error {
 	return fmt.Errorf("%w: %s", ErrProjection, fmt.Sprintf(format, args...))
@@ -111,7 +111,7 @@ func outcomeResult(e locationexperience.Evaluation, empty hiking.EmptyReason) (r
 	if err != nil {
 		return resultParts{}, err
 	}
-	candidates, err := hikingapi.Windows(result.Windows, pointOrders)
+	candidates, err := hikingapi.Windows(result.Windows, []int{pointOrder})
 	if err != nil {
 		return resultParts{}, fmt.Errorf("%w: %w", ErrProjection, err)
 	}

@@ -240,18 +240,13 @@ func TestResponseEmitsEmptyArraysForNilSlices(t *testing.T) {
 	evaluation.Evaluation.Result.Warnings = nil
 	evaluation.Evaluation.Result.Points[0].EffectivePoints = nil
 
-	response, err := publicapi.Response(evaluation)
+	body, err := json.Marshal(encode(t, evaluation))
 	if err != nil {
-		t.Fatalf("project: %v", err)
-	}
-	body, err := json.Marshal(response)
-	if err != nil {
-		t.Fatalf("encode: %v", err)
+		t.Fatal(err)
 	}
 	if strings.Contains(string(body), "null") {
 		t.Fatalf("response contains null: %s", body)
 	}
-	encode(t, evaluation)
 }
 
 func TestResponseRejectsIncoherentOutcomes(t *testing.T) {
