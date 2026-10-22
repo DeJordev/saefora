@@ -25,10 +25,12 @@ import { parseCoordinate, type CoordinateAxis, type CoordinateFieldError } from 
 import { requestLocationEvaluation, type LocationRequestOutcome } from './location-request'
 import { locationMessages } from './messages'
 
+// What started a consultation; only a retry keeps the retry control while loading.
+type Trigger = 'confirmation' | 'retry'
 type Settled = Exclude<LocationRequestOutcome, { kind: 'aborted' }>
 type View =
   | { kind: 'idle' }
-  | { kind: 'loading', retrying: boolean }
+  | { kind: 'loading', trigger: Trigger }
   | { kind: 'settled', outcome: Settled }
 
 const AXES: readonly CoordinateAxis[] = ['latitude', 'longitude']
@@ -41,8 +43,8 @@ const fieldErrors = ref<Partial<Record<CoordinateAxis, CoordinateFieldError>>>({
 const invalidSubmit = ref(false)
 const confirmed = ref<Coordinate>()
 const view = ref<View>({ kind: 'idle' })
-const inputs: Partial<Record<CoordinateAxis, HTMLInputElement>> = {}
-// The loading consultation, aborted on unmount.
+const inputs: Partial<Record<CoordinateAxis, HTMLInputElement | null>> = {}
+// The latest consultation; aborting it once settled is a no-op.
 let current: AbortController | undefined
 
 const loading = computed(() => view.value.kind === 'loading')
@@ -55,7 +57,7 @@ const rows = computed(() => (evaluation.value?.status === 'ready' ? evaluation.v
 
 const retryable = computed(() => {
   if (view.value.kind === 'loading') {
-    return view.value.retrying
+    return view.value.trigger === 'retry'
   }
   if (view.value.kind === 'idle') {
     return false
@@ -191,7 +193,7 @@ function submit() {
   fieldErrors.value = {}
   invalidSubmit.value = false
   confirmed.value = parsed.coordinate
-  void consult(parsed.coordinate, false)
+  void consult(parsed.coordinate, 'confirmation')
 }
 
 function retry() {
@@ -199,26 +201,21 @@ function retry() {
     return
   }
   invalidSubmit.value = false
-  void consult(confirmed.value, true)
+  void consult(confirmed.value, 'retry')
 }
 
-async function consult(point: Coordinate, retrying: boolean) {
-  const owner = new AbortController()
-  current = owner
-  view.value = { kind: 'loading', retrying }
-  const outcome = await requestLocationEvaluation(point, owner.signal)
+async function consult(point: Coordinate, trigger: Trigger) {
+  current = new AbortController()
+  view.value = { kind: 'loading', trigger }
+  const outcome = await requestLocationEvaluation(point, current.signal)
   // Only unmounting aborts, and it leaves nothing to update.
   if (outcome.kind === 'aborted') {
     return
   }
-  current = undefined
   view.value = { kind: 'settled', outcome }
 }
 
-onBeforeUnmount(() => {
-  current?.abort()
-  current = undefined
-})
+onBeforeUnmount(() => current?.abort())
 </script>
 
 <template>
@@ -237,7 +234,7 @@ onBeforeUnmount(() => {
         <label :for="`location-${axis}`">{{ text[axis].label }}</label>
         <input
           :id="`location-${axis}`"
-          :ref="(element) => { inputs[axis] = (element ?? undefined) as HTMLInputElement | undefined }"
+          :ref="(element) => { inputs[axis] = element as HTMLInputElement | null }"
           v-model="drafts[axis]"
           type="text"
           inputmode="decimal"
