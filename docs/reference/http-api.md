@@ -97,10 +97,25 @@ non conta como query. O rexistro da negativa non inclúe o corpo nin a
 coordenada. Outros métodos sobre a mesma ruta seguen respondendo o `405` do
 enrutador xerado.
 
-**Estado intermedio.** A operación está rexistrada e validada, pero aínda non
-hai ningunha consulta conectada: unha petición válida chega á operación e
-responde o `500 {"status":"error"}` xenérico, sen datos nin coordenadas no
-rexistro. Ningún resultado de localización se serve aínda.
+**Estado intermedio.** A operación está rexistrada e validada, pero a
+aplicación aínda non compón ningunha consulta: unha petición válida chega á
+operación e responde o `500 {"status":"error"}` xenérico, sen datos nin
+coordenadas no rexistro. Ningún resultado de localización se serve aínda.
+
+O adaptador da operación xa existe en
+`internal/locationexperience/publicapi` e só falta compoñelo. Volve validar o
+corpo antes de calquera efecto e admite como máximo dezaseis consultas
+simultáneas por instancia. Non hai cola nin espera: a decimoséptima responde
+`503 busy` sen consultar. A praza mantense durante a consulta e a proxección e
+libérase en calquera saída. O orzamento de oito segundos é o da consulta,
+desde a validación ata a predición, e o adaptador non o reinicia nin o amplía.
+Se o orzamento se esgota antes de coñecer a elixibilidade, a resposta é `503
+eligibility_unavailable`; despois, `200` con `temporary_failure`. A
+cancelación ou o prazo de quen chama prevalecen sobre calquera resultado
+tardío e non producen resposta de localización. Un defecto da consulta ou
+unha avaliación que non se pode proxectar responden o `500` xenérico. Só se
+rexistran, unha vez e cunha mensaxe fixa sen causa nin coordenada, a
+elixibilidade non dispoñible e o fallo temporal da predición.
 
 O contrato xa fixa as respostas que a consulta conectada dará. A `200`
 `LocationEvaluationResponse` leva a coordenada seleccionada `selected`,
