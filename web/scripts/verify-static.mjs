@@ -243,7 +243,7 @@ async function verifyStaticArtifact() {
       rejectDocumentContent(payload, page.forbidden, payloadPath)
     } catch (error) {
       if (error.code === 'ENOENT') {
-        throw new Error(`Static output is missing: ${error.path ?? documentPath}. Run npm run build first.`)
+        throw new Error(`Static output is missing: ${error.path}. Run npm run build first.`)
       }
       throw error
     }
