@@ -112,7 +112,7 @@ function rejectDocumentContent(document, forbidden, documentPath) {
 
 function requireLandmarks(document, documentPath) {
   for (const landmark of ['header', 'main', 'footer']) {
-    if ((document.match(new RegExp(`<${landmark}>`, 'g')) ?? []).length !== 1) {
+    if ((document.match(new RegExp(`<${landmark}(?:\\s[^>]*)?>`, 'g')) ?? []).length !== 1) {
       throw new Error(`Static document ${documentPath} must contain exactly one ${landmark} landmark.`)
     }
   }
@@ -137,6 +137,12 @@ const entryForbidden = [
   'seguridade',
   'seguridad',
   'intendedDurationMinutes',
+]
+
+// The location entry must stay meaningful without JavaScript: consultation
+// controls exist only after hydration and never in prerendered output.
+const locationEntryForbidden = [
+  /<(?:form|input|button|select|textarea)\b/,
 ]
 
 const pages = [
@@ -198,6 +204,29 @@ const pages = [
     ],
     forbidden: catalogueShellForbidden,
   },
+  {
+    path: '/localizacions/index.html',
+    requestPath: '/localizacions/',
+    lang: 'gl',
+    canonical: 'https://saefora.com/localizacions/',
+    alternateLanguage: 'es',
+    alternate: 'https://saefora.com/es/localizaciones/',
+    content: [
+      '<meta name="referrer" content="same-origin">',
+      'Consultar o tempo nunha localización',
+      'Valóranse as condicións para o sendeirismo nun único punto de Galicia',
+      'Unha categoría favorable non garante o tempo futuro',
+      'Que non haxa aviso de neve non significa que non haxa neve.',
+      '<nav aria-label="Seccións">',
+      'href="/rutas/"',
+      'href="/localizacions/" aria-current="page"',
+      '<section aria-labelledby="methodology-heading">',
+      'Como valoramos as condicións',
+      'MeteoGalicia (MeteoSIX)',
+      '<noscript>A consulta dunha localización necesita JavaScript.',
+    ],
+    forbidden: locationEntryForbidden,
+  },
 ]
 
 async function verifyStaticArtifact() {
@@ -214,7 +243,7 @@ async function verifyStaticArtifact() {
       rejectDocumentContent(payload, page.forbidden, payloadPath)
     } catch (error) {
       if (error.code === 'ENOENT') {
-        throw new Error(`Static output is missing: ${documentPath}. Run npm run build first.`)
+        throw new Error(`Static output is missing: ${error.path ?? documentPath}. Run npm run build first.`)
       }
       throw error
     }

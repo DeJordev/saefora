@@ -198,7 +198,19 @@ repetidas, foco e respostas obsoletas tras cambiar a duración. Ambas entran en
 web, `npm --prefix web run verify-static` comproba que `/`, `/es/`, `/rutas/`
 e `/es/rutas/` levan os metadatos do seu idioma, que as entradas só ligan ao
 catálogo e que as carcasas do catálogo non conteñen feitos nin ligazóns de
-rutas. A proba de navegador usa a saída xerada real tras un proxy da mesma
+rutas. Tamén comproba que `/localizacions/` leva o seu idioma, canónica,
+alternativa, política de referente, explicación, navegación, metodoloxía e
+aviso `<noscript>`, sen controis de consulta na saída xerada. Debe executarse
+despois de `make check`, porque esa orde executa as probas antes da compilación
+final. As súas propias probas, `web/scripts/verify-static.test.mjs`, constrúen
+artefactos temporais e entran en `npm --prefix web test` co resto de
+`web/scripts/*.test.mjs`; non dependen dunha compilación previa:
+
+```sh
+node --test web/scripts/verify-static.test.mjs
+```
+
+A proba de navegador usa a saída xerada real tras un proxy da mesma
 orixe e a API compilada:
 
 ```sh
