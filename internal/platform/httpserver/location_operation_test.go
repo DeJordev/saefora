@@ -56,9 +56,7 @@ func (h locationRecorder) EvaluateLocation(ctx context.Context, request api.Eval
 
 func postLocation(target, contentType, body string) *http.Request {
 	request := httptest.NewRequest(http.MethodPost, target, strings.NewReader(body))
-	if contentType != "" {
-		request.Header.Set("Content-Type", contentType)
-	}
+	request.Header.Set("Content-Type", contentType)
 	return request
 }
 
@@ -81,30 +79,30 @@ func TestLocationEvaluationIsDispatchedThroughTheGeneratedRouter(t *testing.T) {
 func TestLocationEvaluationRefusesInvalidRequestsBeforeDispatch(t *testing.T) {
 	valid := `{"latitude":` + sentinelLatitude + `,"longitude":-8.5457,"durationHours":2}`
 	cases := []struct {
-		name, target, contentType, body string
+		name, query, contentType, body string
 	}{
-		{name: "missing body", target: locationPath, contentType: "application/json"},
-		{name: "malformed JSON", target: locationPath, contentType: "application/json", body: `{"latitude":` + sentinelLatitude},
-		{name: "array body", target: locationPath, contentType: "application/json", body: `[` + valid + `]`},
-		{name: "text body", target: locationPath, contentType: "text/plain", body: valid},
-		{name: "unknown field", target: locationPath, contentType: "application/json",
+		{name: "missing body", contentType: "application/json"},
+		{name: "malformed JSON", contentType: "application/json", body: `{"latitude":` + sentinelLatitude},
+		{name: "array body", contentType: "application/json", body: `[` + valid + `]`},
+		{name: "text body", contentType: "text/plain", body: valid},
+		{name: "unknown field", contentType: "application/json",
 			body: `{"latitude":` + sentinelLatitude + `,"longitude":-8.5457,"durationHours":2,"name":"Santiago"}`},
-		{name: "missing latitude", target: locationPath, contentType: "application/json", body: `{"longitude":-8.5457,"durationHours":2}`},
-		{name: "missing longitude", target: locationPath, contentType: "application/json", body: `{"latitude":` + sentinelLatitude + `,"durationHours":2}`},
-		{name: "missing duration", target: locationPath, contentType: "application/json", body: `{"latitude":` + sentinelLatitude + `,"longitude":-8.5457}`},
-		{name: "null latitude", target: locationPath, contentType: "application/json", body: `{"latitude":null,"longitude":-8.5457,"durationHours":2}`},
-		{name: "string latitude", target: locationPath, contentType: "application/json", body: `{"latitude":"42.88","longitude":-8.5457,"durationHours":2}`},
-		{name: "latitude above range", target: locationPath, contentType: "application/json", body: `{"latitude":90.0001,"longitude":-8.5457,"durationHours":2}`},
-		{name: "latitude below range", target: locationPath, contentType: "application/json", body: `{"latitude":-90.0001,"longitude":-8.5457,"durationHours":2}`},
-		{name: "longitude above range", target: locationPath, contentType: "application/json", body: `{"latitude":` + sentinelLatitude + `,"longitude":180.0001,"durationHours":2}`},
-		{name: "longitude below range", target: locationPath, contentType: "application/json", body: `{"latitude":` + sentinelLatitude + `,"longitude":-180.0001,"durationHours":2}`},
-		{name: "unlisted duration", target: locationPath, contentType: "application/json", body: `{"latitude":` + sentinelLatitude + `,"longitude":-8.5457,"durationHours":3}`},
-		{name: "fractional duration", target: locationPath, contentType: "application/json", body: `{"latitude":` + sentinelLatitude + `,"longitude":-8.5457,"durationHours":2.5}`},
-		{name: "string duration", target: locationPath, contentType: "application/json", body: `{"latitude":` + sentinelLatitude + `,"longitude":-8.5457,"durationHours":"2"}`},
-		{name: "declared-looking query", target: locationPath + "?latitude=" + sentinelLatitude, contentType: "application/json", body: valid},
-		{name: "undeclared query", target: locationPath + "?unknown=1", contentType: "application/json", body: valid},
-		{name: "valueless query", target: locationPath + "?durationHours", contentType: "application/json", body: valid},
-		{name: "malformed query", target: locationPath + "?%zz", contentType: "application/json", body: valid},
+		{name: "missing latitude", contentType: "application/json", body: `{"longitude":-8.5457,"durationHours":2}`},
+		{name: "missing longitude", contentType: "application/json", body: `{"latitude":` + sentinelLatitude + `,"durationHours":2}`},
+		{name: "missing duration", contentType: "application/json", body: `{"latitude":` + sentinelLatitude + `,"longitude":-8.5457}`},
+		{name: "null latitude", contentType: "application/json", body: `{"latitude":null,"longitude":-8.5457,"durationHours":2}`},
+		{name: "string latitude", contentType: "application/json", body: `{"latitude":"42.88","longitude":-8.5457,"durationHours":2}`},
+		{name: "latitude above range", contentType: "application/json", body: `{"latitude":90.0001,"longitude":-8.5457,"durationHours":2}`},
+		{name: "latitude below range", contentType: "application/json", body: `{"latitude":-90.0001,"longitude":-8.5457,"durationHours":2}`},
+		{name: "longitude above range", contentType: "application/json", body: `{"latitude":` + sentinelLatitude + `,"longitude":180.0001,"durationHours":2}`},
+		{name: "longitude below range", contentType: "application/json", body: `{"latitude":` + sentinelLatitude + `,"longitude":-180.0001,"durationHours":2}`},
+		{name: "unlisted duration", contentType: "application/json", body: `{"latitude":` + sentinelLatitude + `,"longitude":-8.5457,"durationHours":3}`},
+		{name: "fractional duration", contentType: "application/json", body: `{"latitude":` + sentinelLatitude + `,"longitude":-8.5457,"durationHours":2.5}`},
+		{name: "string duration", contentType: "application/json", body: `{"latitude":` + sentinelLatitude + `,"longitude":-8.5457,"durationHours":"2"}`},
+		{name: "declared-looking query", query: "?latitude=" + sentinelLatitude, contentType: "application/json", body: valid},
+		{name: "undeclared query", query: "?unknown=1", contentType: "application/json", body: valid},
+		{name: "valueless query", query: "?durationHours", contentType: "application/json", body: valid},
+		{name: "malformed query", query: "?%zz", contentType: "application/json", body: valid},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -112,7 +110,7 @@ func TestLocationEvaluationRefusesInvalidRequestsBeforeDispatch(t *testing.T) {
 			var received []api.LocationEvaluationRequest
 			recorder := httptest.NewRecorder()
 			mustNewServer(t, "", locationRecorder{received: &received}, slog.New(slog.NewJSONHandler(&logs, nil))).Handler.ServeHTTP(
-				recorder, postLocation(testCase.target, testCase.contentType, testCase.body))
+				recorder, postLocation(locationPath+testCase.query, testCase.contentType, testCase.body))
 
 			if len(received) != 0 {
 				t.Fatalf("dispatched a refused request: %+v", received)
@@ -218,16 +216,15 @@ func TestLocationEvaluationExamplesSatisfyTheContract(t *testing.T) {
 		{name: "route error code", status: http.StatusUnprocessableEntity, body: `{"code":"not_found"}`},
 		{name: "error echoing input", status: http.StatusBadRequest, body: `{"code":"invalid_request","latitude":42.8806}`},
 	}
-	validator := newTestContractValidator(t, silentLogger())
+	request := postLocation(locationPath, "application/json", "")
+	route, pathParams, err := newTestContractValidator(t, silentLogger()).router.FindRoute(request)
+	if err != nil {
+		t.Fatalf("resolve the location operation: %v", err)
+	}
+	header := http.Header{"Content-Type": {"application/json"}, "Cache-Control": {cacheControlNoStore}}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			request := postLocation(locationPath, "application/json", "")
-			route, pathParams, err := validator.router.FindRoute(request)
-			if err != nil {
-				t.Fatalf("resolve the location operation: %v", err)
-			}
-			header := http.Header{"Content-Type": {"application/json"}, "Cache-Control": {cacheControlNoStore}}
-			err = openapi3filter.ValidateResponse(context.Background(), &openapi3filter.ResponseValidationInput{
+			err := openapi3filter.ValidateResponse(context.Background(), &openapi3filter.ResponseValidationInput{
 				RequestValidationInput: &openapi3filter.RequestValidationInput{Request: request, PathParams: pathParams, Route: route},
 				Status:                 testCase.status,
 				Header:                 header,
