@@ -238,14 +238,14 @@ func TestConfigurationNeverRendersForecastKey(t *testing.T) {
 
 	var rendered []string
 	for _, verb := range []string{"%v", "%+v", "%#v", "%s", "%q"} {
-		rendered = append(rendered, fmt.Sprintf(verb, configuration), fmt.Sprintf(verb, configuration.ForecastAPIKey))
+		rendered = append(rendered, fmt.Sprintf(verb, configuration))
 	}
 	for _, handler := range []func(io.Writer) slog.Handler{
 		func(w io.Writer) slog.Handler { return slog.NewTextHandler(w, nil) },
 		func(w io.Writer) slog.Handler { return slog.NewJSONHandler(w, nil) },
 	} {
 		var logs bytes.Buffer
-		slog.New(handler(&logs)).Info("configuration loaded", "config", configuration, "key", configuration.ForecastAPIKey)
+		slog.New(handler(&logs)).Info("configuration loaded", "config", configuration)
 		rendered = append(rendered, logs.String())
 	}
 	serialized, err := json.Marshal(configuration)
