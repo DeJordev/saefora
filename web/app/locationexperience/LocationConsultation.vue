@@ -1,16 +1,19 @@
 <script setup lang="ts">
 /**
- * First coordinate consultation of a location: two WGS 84 fields, an explicit
- * confirmation and a 2-hour candidate summary of the confirmed point. Nothing
- * is requested on mount, while typing or for invalid fields; the confirmed
- * point stays visible apart from later edits, and retry consults it again.
+ * Coordinate consultation of a location: two WGS 84 fields, a 2/4/6-hour
+ * duration, an explicit confirmation and a candidate summary of the confirmed
+ * point. Nothing is requested on mount, while typing, for invalid fields or
+ * for a duration chosen before the first confirmation; the confirmed point
+ * stays visible apart from later edits, and retry consults it again.
  *
  * Request ownership belongs to useLocationConsultation. A valid confirmation,
  * even during loading, replaces the confirmed point, clears the previous
  * weather and supersedes the earlier consultation; an invalid one changes
- * nothing but the field errors. Retry stays mounted and focusable while it
- * loads but does nothing. Settlement only updates the status line and the
- * summary, so it never moves focus.
+ * nothing but the field errors. A changed duration consults the confirmed
+ * point again in the same way, whatever the fields hold; their errors stay
+ * marked. Retry stays mounted and focusable while it loads but does nothing.
+ * Settlement only updates the status line and the summary, so it never moves
+ * focus.
  *
  * The summary presents the server's outcome as supplied: every candidate in
  * start order, in Europe/Madrid time with its UTC offset, a textual category
@@ -30,9 +33,9 @@ const AXES: readonly CoordinateAxis[] = ['latitude', 'longitude']
 const text = locationMessages.gl.consultation
 const evaluationText = messages.gl.evaluation
 const weekdays = messages.gl.calendar.weekdays
-// The page offers only two hours until a duration control exists.
-const DURATION_HOURS: LocationDurationHours = 2
+const DURATIONS: readonly LocationDurationHours[] = [2, 4, 6]
 
+const durationHours = ref<LocationDurationHours>(2)
 const drafts = ref<Record<CoordinateAxis, string>>({ latitude: '', longitude: '' })
 const fieldErrors = ref<Partial<Record<CoordinateAxis, CoordinateFieldError>>>({})
 const invalidSubmit = ref(false)
@@ -42,6 +45,7 @@ const inputs: Partial<Record<CoordinateAxis, HTMLInputElement | null>> = {}
 const { selection, view, loading, retryable, consult, retry: retryConsultation } = useLocationConsultation()
 
 const confirmed = computed(() => selection.value?.coordinate)
+const hours = computed(() => String(selection.value?.durationHours ?? durationHours.value))
 const response = computed(() => (
   view.value.kind === 'settled' && view.value.outcome.kind === 'evaluated' ? view.value.outcome.response : undefined
 ))
@@ -86,7 +90,7 @@ function evaluationMessage(outcome: LocationEvaluationOutcome): string {
     case 'no_forecast':
       return outcome.reason === 'no_usable_run' ? text.status.noUsableRun : text.status.noHorizon
     case 'insufficient_horizon':
-      return text.status.insufficientHorizon
+      return fill(text.status.insufficientHorizon, { hours: hours.value })
     case 'temporary_failure':
       return text.status.temporaryFailure
     default:
@@ -166,7 +170,22 @@ function submit() {
   fieldErrors.value = {}
   invalidSubmit.value = false
   retryStarted.value = false
-  consult({ coordinate: parsed.coordinate, durationHours: DURATION_HOURS })
+  consult({ coordinate: parsed.coordinate, durationHours: durationHours.value })
+}
+
+function changeDuration(event: Event) {
+  const chosen = DURATIONS.find((offered) => String(offered) === (event.target as HTMLSelectElement).value)
+  if (chosen === undefined || chosen === durationHours.value) {
+    return
+  }
+  durationHours.value = chosen
+  const coordinate = selection.value?.coordinate
+  if (coordinate === undefined) {
+    return
+  }
+  invalidSubmit.value = false
+  retryStarted.value = false
+  consult({ coordinate, durationHours: chosen })
 }
 
 function retry() {
@@ -213,7 +232,20 @@ function retry() {
           {{ text.fieldErrors[axis][fieldErrors[axis]!] }}
         </p>
       </div>
-      <p>{{ text.duration }}</p>
+      <label for="location-duration">{{ text.duration.label }}</label>
+      <select
+        id="location-duration"
+        :value="durationHours"
+        @change="changeDuration"
+      >
+        <option
+          v-for="offered in DURATIONS"
+          :key="offered"
+          :value="offered"
+        >
+          {{ fill(text.duration.option, { hours: String(offered) }) }}
+        </option>
+      </select>
       <button type="submit">
         {{ text.confirm }}
       </button>
@@ -253,7 +285,7 @@ function retry() {
       aria-labelledby="candidates-heading"
     >
       <h3 id="candidates-heading">
-        {{ text.candidates }}
+        {{ fill(text.candidates, { hours }) }}
       </h3>
       <ol>
         <li

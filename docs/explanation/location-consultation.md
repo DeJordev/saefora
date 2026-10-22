@@ -3,8 +3,8 @@
 A consulta dunha localización valora as condicións para o sendeirismo nun
 único punto de Galicia, sen asocialo a unha ruta. Esta etapa publica só a
 entrada en galego, `/localizacions/`: explica o servizo e a metodoloxía e,
-con JavaScript, consulta as xanelas de dúas horas dun punto a partir das súas
-coordenadas. Aínda non ofrece outras duracións, busca por nome nin mapa. A
+con JavaScript, consulta as xanelas de dúas, catro ou seis horas dun punto a
+partir das súas coordenadas. Aínda non ofrece busca por nome nin mapa. A
 [guía práctica](../how-to/consult-location-windows.md) percorre a consulta.
 
 ## Que se valora
@@ -46,21 +46,29 @@ fóra de Galicia. Cada rexeitamento devolve un identificador (`empty`,
 A consulta confirmada envía un único `POST /api/v1/location-evaluations` ao
 mesmo orixe, con corpo JSON, a duración pedida e ningún parámetro na URL. A
 petición admite dúas, catro ou seis horas e, se non se indica outra, usa
-dúas; a páxina publicada aínda consulta só dúas horas. Quen a inicia pode
+dúas; a páxina envía sempre a duración elixida no seu selector, que parte de
+dúas. Quen a inicia pode
 cancelala; ademais remata aos 10 segundos, o que deixa concluír o límite de 8
 segundos do servidor sen cambialo. A cancelación e o
 límite prevalecen sobre unha resposta que chegue despois. Non hai reintentos
 automáticos, rexistros, telemetría nin almacenamento no navegador.
 
-A páxina ten unha única consulta vixente. Confirmar un punto válido, mesmo
-mentres outro aínda se consulta, publica de inmediato o punto e o estado de
-carga e retira o resultado anterior. Despois retira a autoridade á consulta
+A páxina ten unha única consulta vixente. Confirmar un punto válido ou
+cambiar a duración dun punto xa confirmado, mesmo mentres outra consulta
+aínda está en curso, publica de inmediato o punto, a duración e o estado de
+carga e retira o resultado anterior. Un cambio de duración consulta sempre o
+punto confirmado, nunca as coordenadas sen confirmar dos campos, e antes da
+primeira confirmación non envía nada. Elixir a duración xa seleccionada non
+inicia outra consulta. Os textos de duración, como o título da lista ou o
+aviso de horizonte insuficiente, describen a consulta mostrada. Despois retira a autoridade á consulta
 anterior e só entón cancela a súa petición: a cancelación libera recursos,
 pero non é a única garantía. Un resultado, rexeitamento ou fallo dunha
 consulta substituída, ou dunha páxina xa desmontada, non cambia o punto, o
 estado, o reintento nin o foco, mesmo se a súa resposta chega despois.
 Ningunha resposta move o foco. Uns campos non válidos nin cancelan nin
-substitúen a consulta en curso. O reintento repite o punto e a duración da
+substitúen a consulta en curso; un cambio de duración posterior substitúea e
+retira o aviso de campos non válidos da liña de estado, aínda que os campos
+seguen marcados. O reintento repite o punto e a duración da
 consulta vixente.
 
 A resposta só se acepta se corresponde ao punto e á duración pedidos, cunha

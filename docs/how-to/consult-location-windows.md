@@ -1,9 +1,9 @@
 # Consultar as xanelas dun punto
 
 Esta guía consulta as xanelas candidatas de sendeirismo dun punto de Galicia
-cuxas coordenadas xa coñeces. Non precisa conta. Nesta etapa só existe a
-entrada en galego, a duración é sempre de dúas horas e non hai busca por nome
-nin mapa.
+cuxas coordenadas xa coñeces, durante xanelas de dúas, catro ou seis horas.
+Non precisa conta. Nesta etapa só existe a entrada en galego e non hai busca
+por nome nin mapa.
 
 Sae Fora valora unha predición, que é unha estimación con incerteza e non unha
 observación. Ningunha categoría certifica que o lugar, o seu acceso ou a
@@ -30,19 +30,35 @@ Cando a lectura é válida, a páxina mostra «Punto consultado» coas coordenad
 confirmadas. Se despois editas os campos, ese texto segue indicando o punto
 consultado ata que confirmes outro.
 
-## 3. Ler o resultado
+## 3. Elixir a duración
+
+O selector «Duración das xanelas» ofrece 2, 4 ou 6 horas e parte de 2. Pódese
+manexar co teclado coma calquera lista despregable. Se o cambias antes de
+confirmar un punto, non se consulta nada: a primeira confirmación usa a
+duración elixida.
+
+Despois de confirmar un punto, cambiar a duración consulta de novo ese punto
+coa nova duración, aínda que haxa nos campos outras coordenadas sen confirmar,
+válidas ou non. O resultado anterior desaparece de inmediato e a consulta en
+curso, se a houbese, cancélase. Volver elixir a duración que xa está
+seleccionada non repite a consulta; para iso está «Reintentar» cando o
+resultado o admite.
+
+## 4. Ler o resultado
 
 A liña de estado anuncia «Consultando a valoración meteorolóxica do punto» e,
 ao rematar, o resultado. Ao confirmar un punto novo desaparece o resultado
 anterior antes de consultar.
 
-Podes confirmar outro punto aínda que a consulta anterior non rematase: o
-novo punto pasa a ser o consultado, a consulta anterior cancélase e o seu
-resultado xa non se mostra, chegue cando chegue. Se os campos novos non son
+Podes confirmar outro punto ou cambiar a duración aínda que a consulta
+anterior non rematase: o novo punto ou a nova duración pasan a ser os
+consultados, a consulta anterior cancélase e o seu resultado xa non se
+mostra, chegue cando chegue. Se os campos novos non son
 válidos, a consulta en curso continúa co punto anterior. Editar os campos sen
 confirmalos tampouco a cambia.
 
-Cada xanela candidata indica o inicio e o fin na hora de Galicia, coa
+A lista titúlase coa duración consultada, por exemplo «Xanelas candidatas de
+4 horas». Cada xanela candidata indica o inicio e o fin na hora de Galicia, coa
 diferenza respecto a UTC, e a data do fin se cae noutro día. Na noite do
 cambio de hora de outono a mesma hora aparece dúas veces; a diferenza horaria
 distíngueas. A categoría aparece en texto: favorable, mixta, desfavorable ou
@@ -53,13 +69,13 @@ Por riba das xanelas figuran a hora da consulta, o modelo e a malla da
 predición, a súa execución e a súa antigüidade, e un aviso se a execución é
 antiga.
 
-## 4. Resultados sen xanelas e fallos
+## 5. Resultados sen xanelas e fallos
 
 | Mensaxe | Que significa | Reintentar |
 |---|---|---|
 | Non hai ningunha execución da predición dispoñible | Non hai predición utilizable para o punto | Non |
 | A predición xa non cobre ningunha hora futura | A execución vixente esgotou o seu horizonte | Non |
-| O horizonte non cobre unha xanela completa de 2 horas | Quedan menos de dúas horas de predición | Non |
+| O horizonte non cobre unha xanela completa de 2, 4 ou 6 horas | Queda menos predición que a duración elixida | Non |
 | O punto está fóra de Galicia | O límite oficial non cobre o punto | Non |
 | O servizo non aceptou a consulta | O servidor rexeitou a petición | Non |
 | Non foi posible valorar a predición neste momento | Fallo temporal da predición | Si |
@@ -67,11 +83,13 @@ antiga.
 | O servizo está ocupado neste momento | Hai demasiadas consultas simultáneas | Si |
 | Non foi posible conectar, interpretar a resposta ou o servizo tardou demasiado | Erro de rede, resposta inesperada ou máis de 10 segundos | Si |
 
-«Reintentar» consulta de novo o último punto confirmado, non o que haxa nos
-campos sen confirmar nin un punto substituído. Non hai reintentos automáticos
+«Reintentar» consulta de novo o último punto confirmado coa última duración
+elixida, non o que haxa nos campos sen confirmar nin un punto ou unha duración
+substituídos. Non hai reintentos automáticos
 nin se garda nada no navegador.
 
 Unha vez activado, «Reintentar» permanece visible para conservar o foco do
 teclado. Se o resultado xa non admite reintento, o botón indícase como non
-dispoñible e non inicia outra consulta. Confirmar un punto comeza unha nova
-consulta, que só ofrece reintento se o seu resultado o permite.
+dispoñible e non inicia outra consulta. Confirmar un punto ou cambiar a
+duración comeza unha nova consulta, que só ofrece reintento se o seu
+resultado o permite.

@@ -10,8 +10,8 @@ const POINT = { forecastCoordinate: { latitude: 42.88, longitude: -8.55 }, effec
 
 type Fields = Record<string, unknown>
 
-function window(start: string, category: string, limitingCondition?: Fields): Fields {
-  const end = new Date(Date.parse(start) + 7_200_000).toISOString().replace('.000Z', 'Z')
+function window(start: string, category: string, limitingCondition?: Fields, hours = 2): Fields {
+  const end = new Date(Date.parse(start) + hours * 3_600_000).toISOString().replace('.000Z', 'Z')
   const indicators = ['precipitation', 'wind', 'temperature', 'daylight'].map((indicator) => ({ indicator, category, absences: [] }))
   return { start, end, category, indicators, snowAbsences: [], snowReadings: [], warnings: [], limitingCondition }
 }
@@ -26,8 +26,8 @@ function ready(candidates: Fields[], forecast: Fields = RUN): Fields {
 
 const RUN_BEARING = { policyVersion: 'hiking-2026-10', forecast: RUN, point: POINT, candidates: [] }
 
-function evaluated(evaluation: Fields, selected = SELECTED): Response {
-  const body = { selected, durationHours: 2, consultedAt: '2026-10-21T09:12:00Z', evaluation }
+function evaluated(evaluation: Fields, selected = SELECTED, durationHours = 2): Response {
+  const body = { selected, durationHours, consultedAt: '2026-10-21T09:12:00Z', evaluation }
   return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
 }
 
@@ -81,7 +81,7 @@ const status = (view: VueWrapper) => view.get('[role="status"]').text()
 const rows = (view: VueWrapper) => view.findAll('ol li').map((row) => row.text())
 
 describe('LocationConsultation form', () => {
-  it('labels both WGS 84 fields with examples, shows the 2-hour duration and asks for no altitude', () => {
+  it('labels both WGS 84 fields with examples, offers the window duration and asks for no altitude', () => {
     const view = mountConsultation()
 
     for (const [id, label, example] of [['location-latitude', 'Latitude', '42,8806'], ['location-longitude', 'Lonxitude', '-8,5457']]) {
@@ -91,7 +91,7 @@ describe('LocationConsultation form', () => {
       expect(hint.text()).toContain('WGS 84')
       expect(hint.text()).toContain(example)
     }
-    expect(view.text()).toContain('2 horas')
+    expect(view.get('label[for="location-duration"]').text()).toBe('Duración das xanelas')
     expect(view.text().toLowerCase()).not.toContain('altitude')
     expect(view.findAll('input')).toHaveLength(2)
   })
@@ -555,6 +555,259 @@ describe('LocationConsultation point replacement', () => {
     wrapper = undefined
     pending[1]!.settle(evaluated(OTHER_DAY, OTHER))
     pending[0]!.settle(evaluated(MIXED_DAY))
+    await flushPromises()
+
+    expect(pending.map(({ request }) => request.signal.aborted)).toEqual([true, true])
+  })
+})
+
+describe('LocationConsultation duration', () => {
+  const loading = 'Consultando a valoración meteorolóxica do punto.'
+  const selectedPoint = 'Punto consultado: latitude 42.8806, lonxitude -8.5457'
+  const otherPoint = 'Punto consultado: latitude 43.3623, lonxitude -8.4115'
+
+  function day(hours: number): Fields {
+    return ready([
+      window('2026-10-21T10:00:00Z', 'favorable', undefined, hours),
+      window('2026-10-21T11:00:00Z', 'mixed', limit('wind', 'mixed'), hours),
+    ])
+  }
+
+  async function chooseDuration(view: VueWrapper, hours: string) {
+    await view.get('#location-duration').setValue(hours)
+    await flushPromises()
+  }
+
+  const duration = (view: VueWrapper) => (view.get('#location-duration').element as HTMLSelectElement).value
+  const sent = async (request: Request) => request.clone().json()
+
+  it('offers exactly 2, 4 or 6 hours in a labelled native control that defaults to 2', () => {
+    const view = mountConsultation()
+
+    const select = view.get('#location-duration')
+    expect(select.element.tagName).toBe('SELECT')
+    expect(view.get('label[for="location-duration"]').text()).toBe('Duración das xanelas')
+    expect(select.findAll('option').map((option) => [option.attributes('value'), option.text()]))
+      .toEqual([['2', '2 horas'], ['4', '4 horas'], ['6', '6 horas']])
+    expect(duration(view)).toBe('2')
+  })
+
+  it('requests nothing when the duration changes before any confirmation and uses it for the first one', async () => {
+    fetchSpy.mockResolvedValue(evaluated(day(4), SELECTED, 4))
+    const view = mountConsultation()
+
+    await chooseDuration(view, '6')
+    await chooseDuration(view, '4')
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(status(view)).toBe('')
+
+    await confirm(view, '42,8806', '-8,5457')
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    expect(await sent(fetchSpy.mock.calls[0]![0])).toEqual({ ...SELECTED, durationHours: 4 })
+    expect(rows(view)).toHaveLength(2)
+  })
+
+  it.each([2, 4, 6])('presents a %i-hour consultation with that duration in its heading, windows and horizon text', async (hours) => {
+    fetchSpy.mockResolvedValueOnce(evaluated(day(hours), SELECTED, hours))
+    const view = mountConsultation()
+    await chooseDuration(view, String(hours))
+
+    await confirm(view, '42,8806', '-8,5457')
+
+    expect(view.get('#candidates-heading').text()).toBe(`Xanelas candidatas de ${hours} horas`)
+    const end = String(12 + hours).padStart(2, '0')
+    expect(rows(view)).toEqual([
+      `mércores, 21/10/2026, 12:00 (UTC+02:00) – ${end}:00 (UTC+02:00): Favorable.`,
+      `mércores, 21/10/2026, 13:00 (UTC+02:00) – ${String(13 + hours).padStart(2, '0')}:00 (UTC+02:00): Mixta. Condición limitante principal: vento.`,
+    ])
+    expect(status(view)).toBe('Valoración cargada: 2 xanelas candidatas.')
+
+    fetchSpy.mockResolvedValueOnce(evaluated({ status: 'insufficient_horizon', reason: 'horizon_shorter_than_duration', ...RUN_BEARING }, SELECTED, hours))
+    await confirm(view, '42,8806', '-8,5457')
+    expect(status(view)).toBe(`O horizonte da predición dispoñible non cobre unha xanela completa de ${hours} horas, polo que non se ofrecen xanelas candidatas.`)
+    expect(duration(view)).toBe(String(hours))
+  })
+
+  it.each([
+    ['a valid', '43,3623', '-8,4115', false],
+    ['an invalid', '', '200', true],
+  ])('consults the confirmed point at the new duration despite %s unconfirmed draft', async (_, latitude, longitude, submitDraft) => {
+    fetchSpy.mockResolvedValueOnce(evaluated(day(2)))
+    const view = mountConsultation()
+    await confirm(view, '42,8806', '-8,5457')
+    await view.get('#location-latitude').setValue(latitude)
+    await view.get('#location-longitude').setValue(longitude)
+    if (submitDraft) {
+      await view.get('form').trigger('submit')
+      await flushPromises()
+    }
+    const pending = controlledRequests()
+
+    await chooseDuration(view, '4')
+
+    expect(pending).toHaveLength(1)
+    expect(await sent(pending[0]!.request)).toEqual({ ...SELECTED, durationHours: 4 })
+    expect(view.get('[data-confirmed-point]').text()).toBe(selectedPoint)
+    expect(view.find('ol').exists()).toBe(false)
+    expect(view.find('[data-consultation-context]').exists()).toBe(false)
+    expect(status(view)).toBe(loading)
+    expect(duration(view)).toBe('4')
+    pending[0]!.settle(evaluated(day(4), SELECTED, 4))
+    await flushPromises()
+    expect(view.get('#candidates-heading').text()).toBe('Xanelas candidatas de 4 horas')
+  })
+
+  it.each([
+    ['in request order', [0, 1, 2]],
+    ['in reverse order', [2, 1, 0]],
+  ])('shows only the latest duration when 2, 4 and 6 hours settle %s', async (_, order) => {
+    const pending = controlledRequests()
+    const view = mountConsultation()
+    await confirm(view, '42,8806', '-8,5457')
+    await chooseDuration(view, '4')
+    await chooseDuration(view, '6')
+    const hours = [2, 4, 6]
+
+    for (const index of order) {
+      pending[index]!.settle(evaluated(day(hours[index]!), SELECTED, hours[index]!))
+      await flushPromises()
+    }
+
+    expect(pending.map(({ request }) => request.signal.aborted)).toEqual([true, true, false])
+    expect(view.get('#candidates-heading').text()).toBe('Xanelas candidatas de 6 horas')
+    expect(view.get('ol li time:last-of-type').attributes('datetime')).toBe('2026-10-21T16:00:00Z')
+  })
+
+  it('gives a duration chosen again its own consultation', async () => {
+    const pending = controlledRequests()
+    const view = mountConsultation()
+    await confirm(view, '42,8806', '-8,5457')
+    await chooseDuration(view, '4')
+    await chooseDuration(view, '2')
+
+    pending[0]!.settle(evaluated(day(2)))
+    await flushPromises()
+    expect(view.find('ol').exists()).toBe(false)
+    expect(status(view)).toBe(loading)
+
+    pending[2]!.settle(evaluated(day(2)))
+    pending[1]!.settle(evaluated(day(4), SELECTED, 4))
+    await flushPromises()
+    expect(pending.map(({ request }) => request.signal.aborted)).toEqual([true, true, false])
+    expect(view.get('#candidates-heading').text()).toBe('Xanelas candidatas de 2 horas')
+  })
+
+  it('keeps only the latest of interleaved point and duration changes', async () => {
+    const pending = controlledRequests()
+    const view = mountConsultation()
+    await confirm(view, '42,8806', '-8,5457')
+    await chooseDuration(view, '4')
+    await confirm(view, '43,3623', '-8,4115')
+    await chooseDuration(view, '6')
+
+    expect(await Promise.all(pending.map(({ request }) => sent(request)))).toEqual([
+      { ...SELECTED, durationHours: 2 },
+      { ...SELECTED, durationHours: 4 },
+      { ...OTHER, durationHours: 4 },
+      { ...OTHER, durationHours: 6 },
+    ])
+    pending[3]!.settle(evaluated({ status: 'temporary_failure' }, OTHER, 6))
+    pending[2]!.settle(evaluated(day(4), OTHER, 4))
+    pending[1]!.settle(refused(422, 'outside_galicia'))
+    pending[0]!.settle(evaluated(day(2)))
+    await flushPromises()
+
+    expect(view.get('[data-confirmed-point]').text()).toBe(otherPoint)
+    expect(status(view)).toBe('Non foi posible valorar a predición neste momento. Téntao de novo.')
+    expect(view.find('ol').exists()).toBe(false)
+    await view.get('[data-retry]').trigger('click')
+    await flushPromises()
+    expect(await sent(pending[4]!.request)).toEqual({ ...OTHER, durationHours: 6 })
+  })
+
+  it('retries a timed-out consultation at the latest duration, ignoring the replaced one', async () => {
+    vi.useFakeTimers()
+    try {
+      const signals: AbortSignal[] = []
+      fetchSpy.mockImplementation((request) => new Promise((_, reject) => {
+        signals.push(request.signal)
+        request.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+      }))
+      const view = mountConsultation()
+      await confirm(view, '42,8806', '-8,5457')
+      await view.get('#location-duration').setValue('6')
+
+      await vi.advanceTimersByTimeAsync(10_000)
+
+      expect(signals.map((signal) => signal.aborted)).toEqual([true, true])
+      expect(status(view)).toBe('O servizo tardou demasiado en responder. Téntao de novo.')
+      expect(duration(view)).toBe('6')
+      fetchSpy.mockResolvedValueOnce(evaluated(day(6), SELECTED, 6))
+      await view.get('[data-retry]').trigger('click')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(await sent(fetchSpy.mock.calls[2]![0])).toEqual({ ...SELECTED, durationHours: 6 })
+      expect(view.get('#candidates-heading').text()).toBe('Xanelas candidatas de 6 horas')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('does not consult again when the chosen duration is unchanged', async () => {
+    fetchSpy.mockResolvedValueOnce(evaluated(day(2)))
+    const view = mountConsultation()
+    await confirm(view, '42,8806', '-8,5457')
+
+    await view.get('#location-duration').trigger('change')
+    await flushPromises()
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    expect(rows(view)).toHaveLength(2)
+  })
+
+  it('keeps focus on the duration control while its consultations are replaced and settle', async () => {
+    const pending = controlledRequests()
+    const view = mountConsultation()
+    await confirm(view, '42,8806', '-8,5457')
+    const select = view.get('#location-duration').element as HTMLSelectElement
+    select.focus()
+
+    await chooseDuration(view, '4')
+    pending[1]!.settle(evaluated({ status: 'temporary_failure' }, SELECTED, 4))
+    pending[0]!.settle(evaluated(day(2)))
+    await flushPromises()
+
+    expect(document.activeElement).toBe(select)
+    expect(view.get('#location-duration').element).toBe(select)
+    expect(view.get('[data-retry]').attributes('aria-disabled')).toBeUndefined()
+  })
+
+  it('hides a started retry when the duration replaces its consultation', async () => {
+    fetchSpy.mockResolvedValueOnce(evaluated({ status: 'temporary_failure' }))
+    const view = mountConsultation()
+    await confirm(view, '42,8806', '-8,5457')
+    const pending = controlledRequests()
+    await view.get('[data-retry]').trigger('click')
+    await flushPromises()
+
+    await chooseDuration(view, '4')
+    pending[0]!.settle(evaluated({ status: 'temporary_failure' }))
+    await flushPromises()
+
+    expect(pending[0]!.request.signal.aborted).toBe(true)
+    expect(view.find('[data-retry]').exists()).toBe(false)
+    expect(status(view)).toBe(loading)
+  })
+
+  it('aborts every duration consultation on unmount and ignores their outcomes', async () => {
+    const pending = controlledRequests()
+    const view = mountConsultation()
+    await confirm(view, '42,8806', '-8,5457')
+    await chooseDuration(view, '6')
+
+    view.unmount()
+    wrapper = undefined
+    pending[1]!.settle(evaluated(day(6), SELECTED, 6))
+    pending[0]!.settle(evaluated(day(2)))
     await flushPromises()
 
     expect(pending.map(({ request }) => request.signal.aborted)).toEqual([true, true])

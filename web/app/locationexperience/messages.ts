@@ -37,7 +37,11 @@ export const locationMessages = {
           out_of_range: 'A lonxitude debe estar entre -180 e 180.',
         },
       },
-      duration: 'Duración das xanelas: 2 horas.',
+      duration: {
+        label: 'Duración das xanelas',
+        /** {hours} is one of the offered durations. */
+        option: '{hours} horas',
+      },
       confirm: 'Consultar o punto',
       retry: 'Reintentar',
       /** {latitude} and {longitude} are the confirmed decimal degrees. */
@@ -47,7 +51,8 @@ export const locationMessages = {
       /** {reference} is the run's reference instant in Europe/Madrid; {hours} its whole age in hours. */
       run: 'Predición {model} {grid} da execución do {reference}, con {hours} h de antigüidade.',
       staleRun: 'Esta execución é antiga: debería existir unha máis recente.',
-      candidates: 'Xanelas candidatas de 2 horas',
+      /** {hours} is the consulted duration. */
+      candidates: 'Xanelas candidatas de {hours} horas',
       status: {
         invalidFields: 'Revisa os campos marcados.',
         loading: 'Consultando a valoración meteorolóxica do punto.',
@@ -57,7 +62,8 @@ export const locationMessages = {
         noFavorable: 'Ningunha xanela candidata ten unha valoración favorable; amósanse todas coa súa categoría.',
         noUsableRun: 'Non hai ningunha execución da predición dispoñible para este punto, polo que non se ofrecen xanelas candidatas.',
         noHorizon: 'A predición dispoñible xa non cobre ningunha hora futura, polo que non se ofrecen xanelas candidatas.',
-        insufficientHorizon: 'O horizonte da predición dispoñible non cobre unha xanela completa de 2 horas, polo que non se ofrecen xanelas candidatas.',
+        /** {hours} is the consulted duration. */
+        insufficientHorizon: 'O horizonte da predición dispoñible non cobre unha xanela completa de {hours} horas, polo que non se ofrecen xanelas candidatas.',
         temporaryFailure: 'Non foi posible valorar a predición neste momento. Téntao de novo.',
         outside_galicia: 'O punto está fóra de Galicia. Sae Fora só valora puntos situados en Galicia.',
         eligibility_unavailable: 'Non foi posible comprobar se o punto está en Galicia. Téntao de novo.',
