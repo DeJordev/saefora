@@ -13,6 +13,7 @@ import (
 	"github.com/DeJordev/saefora/internal/hiking"
 	"github.com/DeJordev/saefora/internal/hiking/pointeval"
 	"github.com/DeJordev/saefora/internal/locationexperience"
+	"github.com/DeJordev/saefora/internal/locationexperience/consultationbudget"
 	"github.com/DeJordev/saefora/internal/locationexperience/eligibility"
 )
 
@@ -33,7 +34,7 @@ type UseCase struct {
 // once per consultation and bounds each one by eight seconds or by the
 // caller's earlier deadline.
 func NewUseCase(boundary locationexperience.EligibilityValidator, evaluator locationexperience.PointEvaluator, now func() time.Time) *UseCase {
-	return &UseCase{boundary: boundary, evaluator: evaluator, now: now, withBudget: context.WithTimeout}
+	return &UseCase{boundary: boundary, evaluator: evaluator, now: now, withBudget: consultationbudget.WithTimeout}
 }
 
 // Evaluate validates request before any effect, checks the eligibility of
@@ -118,7 +119,7 @@ func (u *UseCase) evaluatePoint(ctx context.Context, request locationexperience.
 // interrupted reports the caller's cancellation or deadline. The internal
 // budget is not the caller's, so its expiry is never reported here.
 func interrupted(caller context.Context) error {
-	if err := caller.Err(); err != nil {
+	if err := consultationbudget.CallerErr(caller); err != nil {
 		return fmt.Errorf("evaluate location: %w", err)
 	}
 	return nil
