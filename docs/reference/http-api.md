@@ -114,8 +114,10 @@ determinista e percorren o enrutador xerado real.
 O adaptador volve validar o corpo antes de calquera efecto e admite como
 máximo dezaseis consultas simultáneas por instancia. Non hai cola nin espera: a decimoséptima responde
 `503 busy` sen consultar. A praza mantense durante a consulta e a proxección e
-libérase en calquera saída. O orzamento de oito segundos é o da consulta,
-desde a validación ata a predición, e o adaptador non o reinicia nin o amplía.
+libérase en calquera saída. Un único orzamento de oito segundos abrangue a
+consulta e a proxección; o caso de uso reutiliza o prazo do adaptador sen
+reinicialo. Se vence durante a proxección, descártase o resultado tardío e
+respóndese `200` con `temporary_failure`.
 Se o orzamento se esgota antes de coñecer a elixibilidade, a resposta é `503
 eligibility_unavailable`; despois, `200` con `temporary_failure`. A
 cancelación ou o prazo de quen chama prevalecen sobre calquera resultado

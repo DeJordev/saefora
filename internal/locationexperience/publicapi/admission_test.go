@@ -235,36 +235,3 @@ func TestEvaluateLocationKeepsInternalBudgetExpiryPhaseSpecific(t *testing.T) {
 		assertLogged(t, logs, true)
 	})
 }
-
-func TestEvaluateLocationAddsNoBudgetOfItsOwn(t *testing.T) {
-	deadline := time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC)
-	withDeadline, cancel := context.WithDeadline(context.Background(), deadline)
-	defer cancel()
-	tests := map[string]struct {
-		ctx  context.Context
-		want time.Time
-		has  bool
-	}{
-		"caller without deadline": {context.Background(), time.Time{}, false},
-		"caller with deadline":    {withDeadline, deadline, true},
-	}
-	for name, test := range tests {
-		t.Run(name, func(t *testing.T) {
-			var got time.Time
-			var has bool
-			evaluator := &fakeEvaluator{answer: func(ctx context.Context, _ locationexperience.Request) (locationexperience.LocationEvaluation, error) {
-				got, has = ctx.Deadline()
-				return locationexperience.LocationEvaluation{}, locationexperience.ErrOutsideGalicia
-			}}
-			logger, _ := newLogger()
-
-			if _, err := publicapi.NewHandler(evaluator, logger).EvaluateLocation(test.ctx, validRequest()); err != nil {
-				t.Fatalf("EvaluateLocation: %v", err)
-			}
-
-			if has != test.has || !got.Equal(test.want) {
-				t.Fatalf("consultation deadline = %v, %t; want %v, %t: the use case owns the eight-second budget", got, has, test.want, test.has)
-			}
-		})
-	}
-}

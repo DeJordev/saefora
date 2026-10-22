@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"time"
 
 	api "github.com/DeJordev/saefora/internal/generated"
 	"github.com/DeJordev/saefora/internal/hiking"
 	"github.com/DeJordev/saefora/internal/locationexperience"
+	"github.com/DeJordev/saefora/internal/locationexperience/consultationbudget"
 )
 
 const cacheControlNoStore = "no-store"
@@ -16,8 +18,8 @@ const cacheControlNoStore = "no-store"
 // evaluationSlots bounds the consultations one Handler runs at once.
 const evaluationSlots = 16
 
-// Evaluator consults one confirmed coordinate within its own eight-second
-// budget; evaluate.UseCase implements it.
+// Evaluator consults one confirmed coordinate within the shared eight-second
+// consultation budget; evaluate.UseCase implements it.
 type Evaluator interface {
 	Evaluate(ctx context.Context, request locationexperience.Request) (locationexperience.LocationEvaluation, error)
 }
@@ -26,15 +28,18 @@ type Evaluator interface {
 // share one admission limit of sixteen concurrent consultations, so a
 // composition constructs it once.
 type Handler struct {
-	evaluator Evaluator
-	slots     chan struct{}
-	logger    *slog.Logger
+	evaluator  Evaluator
+	slots      chan struct{}
+	logger     *slog.Logger
+	withBudget func(context.Context, time.Duration) (context.Context, context.CancelFunc)
+	project    func(locationexperience.LocationEvaluation) (api.LocationEvaluationResponse, error)
 }
 
 // NewHandler returns a Handler that consults through evaluator and logs the
 // outcomes it decides through logger.
 func NewHandler(evaluator Evaluator, logger *slog.Logger) Handler {
-	return Handler{evaluator: evaluator, slots: make(chan struct{}, evaluationSlots), logger: logger}
+	return Handler{evaluator: evaluator, slots: make(chan struct{}, evaluationSlots), logger: logger,
+		withBudget: consultationbudget.WithTimeout, project: Response}
 }
 
 // EvaluateLocation validates the request before any effect, then admits it
@@ -42,9 +47,8 @@ func NewHandler(evaluator Evaluator, logger *slog.Logger) Handler {
 // consultation and projection. It answers 200 for every meteorological
 // outcome and the documented 400, 422 or 503 refusals. It returns an error,
 // for the transport's generic 500, for a defect or for the caller's
-// cancellation or deadline, which prevail over any later outcome. It adds no
-// budget, because the evaluator's already bounds the operation; projection
-// is in-memory work on that bounded evaluation.
+// cancellation or deadline, which prevail over any later outcome. One budget
+// spans consultation and projection; the evaluator reuses that same deadline.
 func (h Handler) EvaluateLocation(ctx context.Context, request api.EvaluateLocationRequestObject) (api.EvaluateLocationResponseObject, error) {
 	consultation, ok := consultationOf(request.Body)
 	if !ok {
@@ -56,13 +60,15 @@ func (h Handler) EvaluateLocation(ctx context.Context, request api.EvaluateLocat
 	default:
 		return unavailable(api.LocationApiErrorCodeBusy), nil
 	}
-	return h.consult(ctx, consultation)
+	bounded, cancel := h.withBudget(ctx, 8*time.Second)
+	defer cancel()
+	return h.consult(ctx, bounded, consultation)
 }
 
 // consult logs only the outcomes it answers; the transport logs returned
 // errors, and nothing is logged for a caller that has gone.
-func (h Handler) consult(ctx context.Context, request locationexperience.Request) (api.EvaluateLocationResponseObject, error) {
-	evaluation, err := h.evaluator.Evaluate(ctx, request)
+func (h Handler) consult(ctx, bounded context.Context, request locationexperience.Request) (api.EvaluateLocationResponseObject, error) {
+	evaluation, err := h.evaluator.Evaluate(bounded, request)
 	if stop := interrupted(ctx); stop != nil {
 		return nil, stop
 	}
@@ -78,8 +84,21 @@ func (h Handler) consult(ctx context.Context, request locationexperience.Request
 	case err != nil:
 		return nil, fmt.Errorf("consult location: %w", err)
 	}
+	return h.present(ctx, bounded, evaluation)
+}
 
-	response, err := Response(evaluation)
+func (h Handler) present(ctx, bounded context.Context, evaluation locationexperience.LocationEvaluation) (api.EvaluateLocationResponseObject, error) {
+	if bounded.Err() != nil {
+		evaluation.Evaluation = locationexperience.Evaluation{Status: locationexperience.StatusTemporaryFailure}
+	}
+	response, err := h.project(evaluation)
+	if stop := interrupted(ctx); stop != nil {
+		return nil, stop
+	}
+	if bounded.Err() != nil {
+		evaluation.Evaluation = locationexperience.Evaluation{Status: locationexperience.StatusTemporaryFailure}
+		response, err = Response(evaluation)
+	}
 	if err != nil {
 		return nil, err
 	}
