@@ -26,7 +26,11 @@ As probas que arrincan a API como proceso propio, `TestAPIBinary` e as de
 navegador, xeran en cada arranque unha clave de sinatura de publicacións
 desbotable e pásana só a ese proceso en `ROUTE_PUBLICATION_TOKEN_KEY`. Non
 precisas definila para executalas, e unha clave exportada na túa sesión
-nunca chega a eses procesos.
+nunca chega a eses procesos. `TestAPIBinary` e
+`TestRouteExperienceEvaluationBinary` pásanlle tamén unha clave sintética en
+`METEOSIX_API_KEY`, nunca a túa: a API aínda non a le, pero pasará a
+esixila para as consultas dun punto, e ningunha desas probas chama a
+MeteoSIX.
 
 A suite completa ten un límite de 45 minutos, porque supera o límite de 10
 minutos que `go test` aplica por defecto; só as probas do catálogo de rutas

@@ -47,7 +47,7 @@ func TestRouteExperienceEvaluationBinary_RefusesInvalidKeysBeforeListening(t *te
 func assertRefusedKey(t *testing.T, binary, name string, key *string) {
 	t.Helper()
 	addr := reserveClosedAddr(t)
-	env := []string{"DATABASE_URL=" + os.Getenv("DATABASE_URL"), "HTTP_ADDR=" + addr}
+	env := []string{"DATABASE_URL=" + os.Getenv("DATABASE_URL"), "HTTP_ADDR=" + addr, disposableForecastKeyEnv}
 	if key != nil {
 		env = append(env, keyVariable+"="+*key)
 	}
@@ -148,7 +148,7 @@ func startAPIBinary(t *testing.T, binary, databaseURL, key string) *apiProcess {
 	t.Helper()
 	addr := reserveClosedAddr(t)
 	cmd := exec.Command(binary)
-	cmd.Env = []string{"DATABASE_URL=" + databaseURL, "HTTP_ADDR=" + addr, keyVariable + "=" + key}
+	cmd.Env = []string{"DATABASE_URL=" + databaseURL, "HTTP_ADDR=" + addr, keyVariable + "=" + key, disposableForecastKeyEnv}
 	stderr := &syncBuffer{}
 	cmd.Stderr = stderr
 	if err := cmd.Start(); err != nil {

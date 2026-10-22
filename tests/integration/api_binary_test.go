@@ -68,6 +68,7 @@ func TestAPIBinaryServesHealthAgainstDevelopmentDatabase(t *testing.T) {
 		"DATABASE_URL=" + os.Getenv("DATABASE_URL"),
 		"HTTP_ADDR=" + addr,
 		"ROUTE_PUBLICATION_TOKEN_KEY=" + disposableSigningKey(t),
+		disposableForecastKeyEnv,
 	}
 	stderr := &syncBuffer{}
 	cmd.Stderr = stderr
@@ -109,6 +110,13 @@ func TestAPIBinaryServesHealthAgainstDevelopmentDatabase(t *testing.T) {
 		t.Fatalf("expected exit within %s, got none\n%s", shutdownTimeout, stderr)
 	}
 }
+
+// disposableForecastKeyEnv supplies every owned API child with a synthetic
+// MeteoSIX key, so a developer's credential never reaches it and no test can
+// call the real provider with one.
+const disposableForecastKeyEnv = forecastKeyVariable + "=synthetic-api-binary-test-key"
+
+const forecastKeyVariable = "METEOSIX_API_KEY"
 
 // disposableSigningKey returns a fresh route publication signing key in the
 // padded standard base64 form the API requires. It exists only for the owned
