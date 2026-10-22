@@ -99,6 +99,9 @@ func openPostgres(ctx context.Context, databaseURL string, expectedVersion int64
 // openPostgresWithForecast is openPostgres with an injected forecast
 // provider. It releases the provider's idle connections when it fails.
 func openPostgresWithForecast(ctx context.Context, databaseURL string, expectedVersion int64, provider forecastProvider) (dependencies, error) {
+	if provider.client == nil {
+		return nil, errors.New("forecast provider configuration failed")
+	}
 	pool, err := database.NewPool(ctx, databaseURL)
 	if err != nil {
 		provider.client.CloseIdleConnections()

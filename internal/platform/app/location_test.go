@@ -216,3 +216,26 @@ func TestRunWithProviderReleasesTheClientWhenAssemblyFails(t *testing.T) {
 		t.Fatal("expected the injected client's idle connections to be released after an assembly failure")
 	}
 }
+
+func TestRunWithProviderRejectsANilClient(t *testing.T) {
+	for _, databaseURL := range []string{validConfigDatabaseURL(t), "://invalid-database"} {
+		t.Run(databaseURL, func(t *testing.T) {
+			setProviderTestEnvironment(t, "127.0.0.1:0")
+			t.Setenv("DATABASE_URL", databaseURL)
+			status := RunWithProvider(context.Background(), meteosix.OfficialNumericEndpoint, meteosix.OfficialSolarEndpoint, nil)
+			if status != startupExitStatus {
+				t.Fatalf("exit status = %d, want %d", status, startupExitStatus)
+			}
+		})
+	}
+}
+
+func TestRunWithProviderReleasesTheClientWhenPoolConfigurationFails(t *testing.T) {
+	setProviderTestEnvironment(t, "127.0.0.1:0")
+	t.Setenv("DATABASE_URL", "://invalid-database")
+	client, transport := recordingClient()
+	status := RunWithProvider(context.Background(), meteosix.OfficialNumericEndpoint, meteosix.OfficialSolarEndpoint, client)
+	if status != startupExitStatus || !transport.closed.Load() {
+		t.Fatalf("exit status = %d, client released = %t; want startup failure and release", status, transport.closed.Load())
+	}
+}
