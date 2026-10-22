@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { messages } from '../../i18n/messages'
+import LocationConsultation from '../../locationexperience/LocationConsultation.vue'
 import { locationMessages } from '../../locationexperience/messages'
 
 defineOptions({ name: 'GalicianLocationEntryPage' })
@@ -39,6 +40,9 @@ useHead({
     <p>{{ text.uncertainty }}</p>
     <p>{{ text.snow }}</p>
     <noscript>{{ text.noScript }}</noscript>
+    <ClientOnly>
+      <LocationConsultation />
+    </ClientOnly>
     <section aria-labelledby="methodology-heading">
       <h2 id="methodology-heading">
         {{ text.methodology.heading }}

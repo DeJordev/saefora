@@ -1,0 +1,66 @@
+# Consultar as xanelas dun punto
+
+Esta guía consulta as xanelas candidatas de sendeirismo dun punto de Galicia
+cuxas coordenadas xa coñeces. Non precisa conta. Nesta etapa só existe a
+entrada en galego, a duración é sempre de dúas horas e non hai busca por nome
+nin mapa.
+
+Sae Fora valora unha predición, que é unha estimación con incerteza e non unha
+observación. Ningunha categoría certifica que o lugar, o seu acceso ou a
+actividade sexan seguros. As regras da consulta están en
+[Consulta dunha localización](../explanation/location-consultation.md).
+
+## 1. Abrir a entrada
+
+Abre `/localizacions/`. A páxina explica a valoración e a metodoloxía. O
+formulario só aparece con JavaScript; sen el, un aviso indica que a consulta
+o necesita.
+
+## 2. Escribir e confirmar o punto
+
+Escribe a «Latitude» e a «Lonxitude» en graos decimais WGS 84, cunha coma ou
+un punto, por exemplo `42,8806` e `-8,5457`. Non se admiten graos, minutos e
+segundos, nin se pide a altitude. Mentres escribes non se consulta nada.
+
+Preme «Consultar o punto» ou Intro. Se un campo non é válido, márcase cunha
+explicación, o foco vai ao primeiro campo incorrecto e non se fai ningunha
+consulta. Os campos nunca se intercambian nin se lles corrixe o signo.
+
+Cando a lectura é válida, a páxina mostra «Punto consultado» coas coordenadas
+confirmadas. Se despois editas os campos, ese texto segue indicando o punto
+consultado ata que confirmes outro.
+
+## 3. Ler o resultado
+
+A liña de estado anuncia «Consultando a valoración meteorolóxica do punto» e,
+ao rematar, o resultado. Mentres dura a consulta, «Consultar o punto» non
+inicia outra. Ao confirmar un punto novo desaparece o resultado anterior antes
+de consultar.
+
+Cada xanela candidata indica o inicio e o fin na hora de Galicia, coa
+diferenza respecto a UTC, e a data do fin se cae noutro día. Na noite do
+cambio de hora de outono a mesma hora aparece dúas veces; a diferenza horaria
+distíngueas. A categoría aparece en texto: favorable, mixta, desfavorable ou
+valoración incompleta. As mixtas e desfavorables nomean a condición limitante
+principal. Se ningunha é favorable, amósanse igualmente todas.
+
+Por riba das xanelas figuran a hora da consulta, o modelo e a malla da
+predición, a súa execución e a súa antigüidade, e un aviso se a execución é
+antiga.
+
+## 4. Resultados sen xanelas e fallos
+
+| Mensaxe | Que significa | Reintentar |
+|---|---|---|
+| Non hai ningunha execución da predición dispoñible | Non hai predición utilizable para o punto | Non |
+| A predición xa non cobre ningunha hora futura | A execución vixente esgotou o seu horizonte | Non |
+| O horizonte non cobre unha xanela completa de 2 horas | Quedan menos de dúas horas de predición | Non |
+| O punto está fóra de Galicia | O límite oficial non cobre o punto | Non |
+| O servizo non aceptou a consulta | O servidor rexeitou a petición | Non |
+| Non foi posible valorar a predición neste momento | Fallo temporal da predición | Si |
+| Non foi posible comprobar se o punto está en Galicia | O límite non se puido consultar | Si |
+| O servizo está ocupado neste momento | Hai demasiadas consultas simultáneas | Si |
+| Non foi posible conectar, interpretar a resposta ou o servizo tardou demasiado | Erro de rede, resposta inesperada ou máis de 10 segundos | Si |
+
+«Reintentar» consulta de novo o punto confirmado, non o que haxa nos campos
+sen confirmar. Non hai reintentos automáticos nin se garda nada no navegador.

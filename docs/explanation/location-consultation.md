@@ -2,8 +2,10 @@
 
 A consulta dunha localización valora as condicións para o sendeirismo nun
 único punto de Galicia, sen asocialo a unha ruta. Esta etapa publica só a
-entrada en galego, `/localizacions/`: explica o servizo e a metodoloxía, pero
-aínda non ofrece campos de coordenadas, busca por nome nin mapa.
+entrada en galego, `/localizacions/`: explica o servizo e a metodoloxía e,
+con JavaScript, consulta as xanelas de dúas horas dun punto a partir das súas
+coordenadas. Aínda non ofrece outras duracións, busca por nome nin mapa. A
+[guía práctica](../how-to/consult-location-windows.md) percorre a consulta.
 
 ## Que se valora
 
@@ -28,9 +30,6 @@ Só se conservan os datos técnicos da [caché puntual](point-cache-and-privacy.
   neve.
 
 ## Coordenadas e petición
-
-O cliente xa ten a lectura das coordenadas e a petición, aínda que a páxina
-non as monta ata a etapa seguinte.
 
 Cada campo admite graos decimais WGS 84: un signo menos opcional, de unha a
 tres cifras enteiras e, se se quere, unha coma ou un punto seguido de unha a
@@ -69,7 +68,8 @@ expor o erro orixinal.
 A páxina prerenderízase de forma explícita. Sen JavaScript mostra o título, a
 navegación entre Rutas e Localizacións, a explicación, a metodoloxía e un
 aviso `<noscript>` de que a consulta necesita JavaScript; non hai ningún
-formulario que pareza funcionar sen el. A portada segue levando ao catálogo
+formulario que pareza funcionar sen el. O formulario de coordenadas só se
+monta despois da hidratación. A portada segue levando ao catálogo
 de rutas.
 
 A cabeceira declara `lang="gl"`, a URL canónica

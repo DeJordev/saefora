@@ -27,8 +27,13 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+// Prerendered HTML: ClientOnly renders nothing before hydration.
 function mountEntry() {
-  return mount(GalicianLocationEntryPage)
+  return mount(GalicianLocationEntryPage, { global: { stubs: { ClientOnly: true } } })
+}
+
+function mountHydrated() {
+  return mount(GalicianLocationEntryPage, { global: { stubs: { ClientOnly: { template: '<div><slot /></div>' } } } })
 }
 
 describe('Galician location entry', () => {
@@ -106,6 +111,14 @@ describe('Galician location entry', () => {
   it('requests no forecast', () => {
     mountEntry()
 
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('mounts the coordinate consultation after hydration without requesting a forecast', () => {
+    const wrapper = mountHydrated()
+
+    expect(wrapper.get('main form').findAll('input')).toHaveLength(2)
+    expect(wrapper.get('main h2#consultation-heading').text()).toBe('Consultar un punto')
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 })

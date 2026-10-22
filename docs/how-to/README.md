@@ -6,6 +6,7 @@ Estas guías resolven tarefas concretas para quen xa coñece o sistema. Parte da
 ## Consulta pública
 
 - [Consultar as xanelas dunha ruta](consult-route-windows.md).
+- [Consultar as xanelas dun punto](consult-location-windows.md).
 
 ## Contorno e diagnóstico
 
