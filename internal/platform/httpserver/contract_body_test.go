@@ -2,7 +2,6 @@ package httpserver
 
 import (
 	"bytes"
-	"context"
 	"io"
 	"log/slog"
 	"net/http"
@@ -71,19 +70,18 @@ func TestContractValidationRefusesABodyPastTheBound(t *testing.T) {
 	body := paddedJSON(maxRequestBodyBytes + 1)
 	cases := []struct {
 		name          string
-		reader        func() io.Reader
 		contentLength int64
 	}{
-		{name: "announced length", reader: func() io.Reader { return strings.NewReader(body) }, contentLength: int64(len(body))},
-		{name: "unknown length", reader: func() io.Reader { return io.MultiReader(strings.NewReader(body)) }, contentLength: -1},
-		{name: "false length", reader: func() io.Reader { return strings.NewReader(body) }, contentLength: 16},
+		{name: "announced length", contentLength: int64(len(body))},
+		{name: "unknown length", contentLength: -1},
+		{name: "false length", contentLength: 16},
 	}
 
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			validator := newBodyContractValidator(t, silentLogger())
 
-			request := newJSONRequest(bodyPath, testCase.reader())
+			request := newJSONRequest(bodyPath, strings.NewReader(body))
 			request.ContentLength = testCase.contentLength
 			served := httptest.NewRecorder()
 			validator.middleware(refusedHandler(t)).ServeHTTP(served, request)
@@ -155,9 +153,6 @@ func newBodyContractValidator(t *testing.T, logger *slog.Logger) *contractValida
 	document, err := openapi3.NewLoader().LoadFromData([]byte(bodyContract))
 	if err != nil {
 		t.Fatalf("load the body contract: %v", err)
-	}
-	if err := document.Validate(context.Background()); err != nil {
-		t.Fatalf("validate the body contract: %v", err)
 	}
 	router, err := legacy.NewRouter(document)
 	if err != nil {

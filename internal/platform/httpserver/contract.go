@@ -110,9 +110,7 @@ func (v *contractValidator) middleware(next http.Handler) http.Handler {
 			return
 		}
 
-		if r.Body != nil {
-			r.Body = http.MaxBytesReader(w, r.Body, maxRequestBodyBytes)
-		}
+		r.Body = http.MaxBytesReader(w, r.Body, maxRequestBodyBytes)
 		if err := v.validate(r.Context(), &openapi3filter.RequestValidationInput{
 			Request:    r,
 			PathParams: pathParams,
