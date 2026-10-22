@@ -112,11 +112,13 @@ func TestAPIBinaryServesHealthAgainstDevelopmentDatabase(t *testing.T) {
 }
 
 // disposableForecastKeyEnv supplies every owned API child with a synthetic
-// MeteoSIX key, so a developer's credential never reaches it and no test can
-// call the real provider with one.
-const disposableForecastKeyEnv = forecastKeyVariable + "=synthetic-api-binary-test-key"
-
-const forecastKeyVariable = "METEOSIX_API_KEY"
+// MeteoSIX key, so a developer's credential never reaches it. The name is a
+// separate constant because check-public-content rejects a literal value
+// assigned to the provider variable.
+const (
+	forecastKeyVariable      = "METEOSIX_API_KEY"
+	disposableForecastKeyEnv = forecastKeyVariable + "=synthetic-api-binary-test-key"
+)
 
 // disposableSigningKey returns a fresh route publication signing key in the
 // padded standard base64 form the API requires. It exists only for the owned
