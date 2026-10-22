@@ -27,6 +27,43 @@ Só se conservan os datos técnicos da [caché puntual](point-cache-and-privacy.
   cota de neve con ela. Que non haxa aviso de neve non significa que non haxa
   neve.
 
+## Coordenadas e petición
+
+O cliente xa ten a lectura das coordenadas e a petición, aínda que a páxina
+non as monta ata a etapa seguinte.
+
+Cada campo admite graos decimais WGS 84: un signo menos opcional, de unha a
+tres cifras enteiras e, se se quere, unha coma ou un punto seguido de unha a
+quince cifras decimais, como `42,8806` e `-8,5457`. Os espazos dos extremos
+ignóranse. Rexéitanse o baleiro, os separadores mesturados ou repetidos, os
+expoñentes, o signo `+`, os graos, minutos e segundos e calquera latitude fóra
+de [-90, 90] ou lonxitude fóra de [-180, 180]. O rango compróbase sobre as
+cifras escritas, polo que `90,000000000000001` queda fóra aínda que redondee a
+90. Os campos nunca se intercambian nin se lles corrixe o signo: unha latitude
+de -8 cunha lonxitude de 42 envíase tal cal e o servidor rexéitaa por estar
+fóra de Galicia. Cada rexeitamento devolve un identificador (`empty`,
+`malformed` ou `out_of_range`) e o texto visible pertence á interface.
+
+A consulta confirmada envía un único `POST /api/v1/location-evaluations` ao
+mesmo orixe, con corpo JSON, a duración de dúas horas e ningún parámetro na
+URL. Quen a inicia pode cancelala; ademais remata aos 10 segundos, o que deixa
+concluír o límite de 8 segundos do servidor sen cambialo. A cancelación e o
+límite prevalecen sobre unha resposta que chegue despois. Non hai reintentos
+automáticos, rexistros, telemetría nin almacenamento no navegador.
+
+A resposta só se acepta se corresponde ao punto e á duración pedidos, cunha
+hora de consulta válida e un resultado coñecido. Cada xanela debe durar dúas
+horas exactas, empezar nunha hora en punto, seguir orde cronolóxica e ter unha
+categoría coñecida; as mixtas e desfavorables levan unha condición limitante
+da mesma categoría e as demais non levan ningunha. Calquera discrepancia
+converte toda a resposta nun fallo inesperado, sen amosar ningunha lista
+parcial. O fallo temporal da predición distínguese das xanelas e dos
+resultados sen xanelas. Os rexeitamentos `invalid_request` (400),
+`outside_galicia` (422), `eligibility_unavailable` e `busy` (503)
+clasifícanse polo seu código; calquera outra resposta, un corpo ilexible, un
+erro de rede, a cancelación e o fin do prazo teñen a súa propia clase, sen
+expor o erro orixinal.
+
 ## Páxina estática
 
 A páxina prerenderízase de forma explícita. Sen JavaScript mostra o título, a
