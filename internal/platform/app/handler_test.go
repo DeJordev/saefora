@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -86,5 +87,30 @@ func TestNewHandlerFailsClosedWithoutRouteEvaluation(t *testing.T) {
 	}
 	if !bytes.Contains(logs.Bytes(), []byte("strict handler failure")) {
 		t.Fatalf("expected the transport's failure log, got %s", logs.String())
+	}
+}
+
+// TestNewHandlerFailsClosedWithoutLocationEvaluation proves that, until a
+// consultation is composed, a valid location request reaches the operation
+// and answers the generic 500 without logging the submitted coordinate.
+func TestNewHandlerFailsClosedWithoutLocationEvaluation(t *testing.T) {
+	var logs bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&logs, nil))
+	server, err := httpserver.New("127.0.0.1:0", NewHandler(&fakeChecker{}, nil, nil), logger)
+	if err != nil {
+		t.Fatalf("assemble server: %v", err)
+	}
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/location-evaluations",
+		strings.NewReader(`{"latitude":42.8806137,"longitude":-8.5457,"durationHours":2}`))
+	request.Header.Set("Content-Type", "application/json")
+	recorder := httptest.NewRecorder()
+	server.Handler.ServeHTTP(recorder, request)
+
+	if recorder.Code != http.StatusInternalServerError || recorder.Header().Get("Cache-Control") != "no-store" ||
+		strings.TrimSpace(recorder.Body.String()) != `{"status":"error"}` {
+		t.Fatalf("got %d %v %q, want the generic 500", recorder.Code, recorder.Header(), recorder.Body.String())
+	}
+	if !bytes.Contains(logs.Bytes(), []byte("strict handler failure")) || bytes.Contains(logs.Bytes(), []byte("42.8806137")) {
+		t.Fatalf("expected the transport's failure log without the coordinate, got %s", logs.String())
 	}
 }

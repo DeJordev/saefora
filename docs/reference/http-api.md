@@ -10,6 +10,7 @@ actual expón estes extremos públicos, sen autenticación:
 | `GET /api/v1/routes` | `200` cunha páxina de resumos de rutas; `400 {"code":"invalid_request"}` se `limit`, `bbox`, `maxDurationMinutes` ou `cursor` non son válidos; `500 {"status":"error"}` ante fallo interno. |
 | `GET /api/v1/routes/{routeId}` | `200` co detalle público da ruta; `400 {"code":"invalid_request"}` se `routeId` non é un UUID; `404 {"code":"not_found"}` se a ruta non está publicada; `500 {"status":"error"}` ante fallo interno. |
 | `GET /api/v1/routes/{routeId}/evaluation` | `200` co detalle público da ruta e a valoración dos seus puntos; `400 {"code":"invalid_request"}` se `routeId` non é un UUID ou hai calquera query string; `404 {"code":"not_found"}` se a ruta non está publicada; `503 {"status":"unavailable"}` se a publicación cambia de novo mentres se valora; `500 {"status":"error"}` ante fallo interno ou prazo esgotado. |
+| `POST /api/v1/location-evaluations` | Contrato publicado pero sen consulta conectada: unha petición válida responde `500 {"status":"error"}`; `400 {"code":"invalid_request"}` se o corpo non cumpre o contrato ou hai calquera query string. Véxase [valoración dunha localización](#valoración-dunha-localización). |
 
 A validación do contrato le como máximo 1024 bytes do corpo dunha petición
 documentada, aínda que `Content-Length` falte ou indique outro tamaño. Un corpo
@@ -76,6 +77,51 @@ non achegan datos da ruta.
 A resposta omite todo o que tampouco aparece no detalle, a identidade da
 revisión, os identificadores dos obxectivos de predición e a causa interna
 dun fallo temporal.
+
+## Valoración dunha localización
+
+`POST /api/v1/location-evaluations` (`evaluateLocation`) describe a
+valoración dunha coordenada WGS 84 confirmada para unha xanela de dúas, catro
+ou seis horas. A coordenada viaxa só no corpo JSON, nunca no URL:
+
+```json
+{ "latitude": 42.8806, "longitude": -8.5457, "durationHours": 2 }
+```
+
+Os tres campos son obrigatorios, sen valores por defecto; `latitude` está en
+[-90, 90], `longitude` en [-180, 180] e `durationHours` é 2, 4 ou 6. Un corpo
+ausente, mal formado, que non sexa JSON, cun campo descoñecido ou cun valor
+fóra do contrato responde `400 {"code":"invalid_request"}` antes de chegar á
+operación, como tamén calquera query string non baleira; un `?` sen parámetros
+non conta como query. O rexistro da negativa non inclúe o corpo nin a
+coordenada. Outros métodos sobre a mesma ruta seguen respondendo o `405` do
+enrutador xerado.
+
+**Estado intermedio.** A operación está rexistrada e validada, pero aínda non
+hai ningunha consulta conectada: unha petición válida chega á operación e
+responde o `500 {"status":"error"}` xenérico, sen datos nin coordenadas no
+rexistro. Ningún resultado de localización se serve aínda.
+
+O contrato xa fixa as respostas que a consulta conectada dará. A `200`
+`LocationEvaluationResponse` leva a coordenada seleccionada `selected`,
+`durationHours`, o instante UTC `consultedAt` e `evaluation`, cun destes
+estados:
+
+| `status` / `reason` | Contido |
+|---|---|
+| `ready` | `policyVersion`, `forecast`, `point` e polo menos unha xanela en `candidates`. |
+| `no_forecast` / `no_usable_run` | Ningún outro campo. |
+| `no_forecast` / `no_horizon` | `policyVersion`, `forecast`, `point` e `candidates` baleiro. |
+| `insufficient_horizon` / `horizon_shorter_than_duration` | `policyVersion`, `forecast`, `point` e `candidates` baleiro. |
+| `temporary_failure` | Ningún outro campo. |
+
+`point` contén a coordenada normalizada `forecastCoordinate` e as coordenadas
+efectivas por variable en `effectivePoints`; as xanelas candidatas teñen a
+mesma forma ca nunha ruta e toda evidencia leva `pointOrder: 1`. As negativas
+usan `LocationApiError`: `400 invalid_request`, `422 outside_galicia` se a
+coordenada queda fóra do límite oficial de Galicia, e `503
+eligibility_unavailable` ou `503 busy` cando non se pode comprobar a
+elixibilidade ou a capacidade está saturada; ningunha repite a coordenada.
 
 ## Detalle dunha ruta
 

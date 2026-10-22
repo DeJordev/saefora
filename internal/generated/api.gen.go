@@ -246,6 +246,156 @@ func (e LiveHealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for LocationApiErrorCode.
+const (
+	LocationApiErrorCodeBusy                   LocationApiErrorCode = "busy"
+	LocationApiErrorCodeEligibilityUnavailable LocationApiErrorCode = "eligibility_unavailable"
+	LocationApiErrorCodeInvalidRequest         LocationApiErrorCode = "invalid_request"
+	LocationApiErrorCodeOutsideGalicia         LocationApiErrorCode = "outside_galicia"
+)
+
+// Valid indicates whether the value is a known member of the LocationApiErrorCode enum.
+func (e LocationApiErrorCode) Valid() bool {
+	switch e {
+	case LocationApiErrorCodeBusy:
+		return true
+	case LocationApiErrorCodeEligibilityUnavailable:
+		return true
+	case LocationApiErrorCodeInvalidRequest:
+		return true
+	case LocationApiErrorCodeOutsideGalicia:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LocationDurationHours.
+const (
+	LocationDurationHours2 LocationDurationHours = 2
+	LocationDurationHours4 LocationDurationHours = 4
+	LocationDurationHours6 LocationDurationHours = 6
+)
+
+// Valid indicates whether the value is a known member of the LocationDurationHours enum.
+func (e LocationDurationHours) Valid() bool {
+	switch e {
+	case LocationDurationHours2:
+		return true
+	case LocationDurationHours4:
+		return true
+	case LocationDurationHours6:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LocationInsufficientHorizonEvaluationReason.
+const (
+	LocationInsufficientHorizonEvaluationReasonHorizonShorterThanDuration LocationInsufficientHorizonEvaluationReason = "horizon_shorter_than_duration"
+)
+
+// Valid indicates whether the value is a known member of the LocationInsufficientHorizonEvaluationReason enum.
+func (e LocationInsufficientHorizonEvaluationReason) Valid() bool {
+	switch e {
+	case LocationInsufficientHorizonEvaluationReasonHorizonShorterThanDuration:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LocationInsufficientHorizonEvaluationStatus.
+const (
+	LocationInsufficientHorizonEvaluationStatusInsufficientHorizon LocationInsufficientHorizonEvaluationStatus = "insufficient_horizon"
+)
+
+// Valid indicates whether the value is a known member of the LocationInsufficientHorizonEvaluationStatus enum.
+func (e LocationInsufficientHorizonEvaluationStatus) Valid() bool {
+	switch e {
+	case LocationInsufficientHorizonEvaluationStatusInsufficientHorizon:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LocationNoHorizonEvaluationReason.
+const (
+	LocationNoHorizonEvaluationReasonNoHorizon LocationNoHorizonEvaluationReason = "no_horizon"
+)
+
+// Valid indicates whether the value is a known member of the LocationNoHorizonEvaluationReason enum.
+func (e LocationNoHorizonEvaluationReason) Valid() bool {
+	switch e {
+	case LocationNoHorizonEvaluationReasonNoHorizon:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LocationNoHorizonEvaluationStatus.
+const (
+	LocationNoHorizonEvaluationStatusNoForecast LocationNoHorizonEvaluationStatus = "no_forecast"
+)
+
+// Valid indicates whether the value is a known member of the LocationNoHorizonEvaluationStatus enum.
+func (e LocationNoHorizonEvaluationStatus) Valid() bool {
+	switch e {
+	case LocationNoHorizonEvaluationStatusNoForecast:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LocationNoUsableRunEvaluationReason.
+const (
+	NoUsableRun LocationNoUsableRunEvaluationReason = "no_usable_run"
+)
+
+// Valid indicates whether the value is a known member of the LocationNoUsableRunEvaluationReason enum.
+func (e LocationNoUsableRunEvaluationReason) Valid() bool {
+	switch e {
+	case NoUsableRun:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LocationNoUsableRunEvaluationStatus.
+const (
+	LocationNoUsableRunEvaluationStatusNoForecast LocationNoUsableRunEvaluationStatus = "no_forecast"
+)
+
+// Valid indicates whether the value is a known member of the LocationNoUsableRunEvaluationStatus enum.
+func (e LocationNoUsableRunEvaluationStatus) Valid() bool {
+	switch e {
+	case LocationNoUsableRunEvaluationStatusNoForecast:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LocationReadyEvaluationStatus.
+const (
+	LocationReadyEvaluationStatusReady LocationReadyEvaluationStatus = "ready"
+)
+
+// Valid indicates whether the value is a known member of the LocationReadyEvaluationStatus enum.
+func (e LocationReadyEvaluationStatus) Valid() bool {
+	switch e {
+	case LocationReadyEvaluationStatusReady:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NoHorizonEvaluationReason.
 const (
 	NoHorizon NoHorizonEvaluationReason = "no_horizon"
@@ -584,7 +734,7 @@ type ApiError struct {
 // ApiErrorCode defines model for ApiError.Code.
 type ApiErrorCode string
 
-// CandidateWindow One candidate window on whole UTC hours, evaluated at every route point. limitingCondition is the principal limiting evidence, present exactly for mixed and unfavorable windows.
+// CandidateWindow One candidate window on whole UTC hours, evaluated at every evaluation point of the consulted route or location. limitingCondition is the principal limiting evidence, present exactly for mixed and unfavorable windows.
 type CandidateWindow struct {
 	Category WindowCategory `json:"category"`
 	End      time.Time      `json:"end"`
@@ -635,7 +785,7 @@ type DaylightAbsence struct {
 	Cause     AbsenceCause             `json:"cause"`
 	Indicator DaylightAbsenceIndicator `json:"indicator"`
 
-	// PointOrder 1-based editorial order of a route evaluation point.
+	// PointOrder 1-based order of an evaluation point: the editorial order of a route point, and always 1 for a location.
 	PointOrder PointOrder `json:"pointOrder"`
 
 	// SolarDate UTC solar date whose sunrise or sunset is unknown, not a local day.
@@ -652,7 +802,7 @@ type DaylightObservation struct {
 	Indicator DaylightObservationIndicator `json:"indicator"`
 	Instant   time.Time                    `json:"instant"`
 
-	// PointOrder 1-based editorial order of a route evaluation point.
+	// PointOrder 1-based order of an evaluation point: the editorial order of a route point, and always 1 for a location.
 	PointOrder PointOrder `json:"pointOrder"`
 	Sunrise    *time.Time `json:"sunrise,omitempty"`
 	Sunset     *time.Time `json:"sunset,omitempty"`
@@ -754,6 +904,131 @@ type LocalizedText struct {
 	Gl string  `json:"gl"`
 }
 
+// LocationApiError A location operation's refusal; it never carries the submitted coordinate.
+type LocationApiError struct {
+	Code LocationApiErrorCode `json:"code"`
+}
+
+// LocationApiErrorCode defines model for LocationApiError.Code.
+type LocationApiErrorCode string
+
+// LocationDurationHours Duration of the evaluated window in hours; clients apply their own two-hour fallback.
+type LocationDurationHours int
+
+// LocationEvaluationOutcome defines model for LocationEvaluationOutcome.
+type LocationEvaluationOutcome struct {
+	union json.RawMessage
+}
+
+// LocationEvaluationRequest A coordinate already confirmed by the visitor and the duration of the window to evaluate.
+type LocationEvaluationRequest struct {
+	// DurationHours Duration of the evaluated window in hours; clients apply their own two-hour fallback.
+	DurationHours LocationDurationHours `json:"durationHours"`
+	Latitude      Latitude              `json:"latitude"`
+	Longitude     Longitude             `json:"longitude"`
+}
+
+// LocationEvaluationResponse Forecast evaluation of one selected coordinate. The selected and forecast coordinates are the result's documented provenance.
+type LocationEvaluationResponse struct {
+	// ConsultedAt UTC instant at which the forecast was consulted.
+	ConsultedAt time.Time `json:"consultedAt"`
+
+	// DurationHours Duration of the evaluated window in hours; clients apply their own two-hour fallback.
+	DurationHours LocationDurationHours     `json:"durationHours"`
+	Evaluation    LocationEvaluationOutcome `json:"evaluation"`
+
+	// Selected WGS 84 coordinate.
+	Selected Coordinate `json:"selected"`
+}
+
+// LocationForecastPoint The single evaluation point of a location (pointOrder 1) with its normalized forecast coordinate, distinct from the variable-specific effective coordinates.
+type LocationForecastPoint struct {
+	// EffectivePoints Variable-specific coordinates the forecast actually used; absent variables have no entry.
+	EffectivePoints []EffectiveForecastPoint `json:"effectivePoints"`
+
+	// ForecastCoordinate WGS 84 coordinate.
+	ForecastCoordinate Coordinate `json:"forecastCoordinate"`
+}
+
+// LocationInsufficientHorizonEvaluation The run's horizon ends before the first candidate window would.
+type LocationInsufficientHorizonEvaluation struct {
+	Candidates NoCandidateWindows `json:"candidates"`
+
+	// Forecast The promoted forecast run that was evaluated.
+	Forecast ForecastRun `json:"forecast"`
+
+	// Point The single evaluation point of a location (pointOrder 1) with its normalized forecast coordinate, distinct from the variable-specific effective coordinates.
+	Point LocationForecastPoint `json:"point"`
+
+	// PolicyVersion Version of the hiking evaluation policy that produced the result.
+	PolicyVersion PolicyVersion                               `json:"policyVersion"`
+	Reason        LocationInsufficientHorizonEvaluationReason `json:"reason"`
+	Status        LocationInsufficientHorizonEvaluationStatus `json:"status"`
+}
+
+// LocationInsufficientHorizonEvaluationReason defines model for LocationInsufficientHorizonEvaluation.Reason.
+type LocationInsufficientHorizonEvaluationReason string
+
+// LocationInsufficientHorizonEvaluationStatus defines model for LocationInsufficientHorizonEvaluation.Status.
+type LocationInsufficientHorizonEvaluationStatus string
+
+// LocationNoForecastEvaluation No candidate window can be offered; reason tells whether a usable run exists.
+type LocationNoForecastEvaluation struct {
+	union json.RawMessage
+}
+
+// LocationNoHorizonEvaluation The run has no instant at or after the first candidate start.
+type LocationNoHorizonEvaluation struct {
+	Candidates NoCandidateWindows `json:"candidates"`
+
+	// Forecast The promoted forecast run that was evaluated.
+	Forecast ForecastRun `json:"forecast"`
+
+	// Point The single evaluation point of a location (pointOrder 1) with its normalized forecast coordinate, distinct from the variable-specific effective coordinates.
+	Point LocationForecastPoint `json:"point"`
+
+	// PolicyVersion Version of the hiking evaluation policy that produced the result.
+	PolicyVersion PolicyVersion                     `json:"policyVersion"`
+	Reason        LocationNoHorizonEvaluationReason `json:"reason"`
+	Status        LocationNoHorizonEvaluationStatus `json:"status"`
+}
+
+// LocationNoHorizonEvaluationReason defines model for LocationNoHorizonEvaluation.Reason.
+type LocationNoHorizonEvaluationReason string
+
+// LocationNoHorizonEvaluationStatus defines model for LocationNoHorizonEvaluation.Status.
+type LocationNoHorizonEvaluationStatus string
+
+// LocationNoUsableRunEvaluation No usable forecast run covers the coordinate, so there is no run or point evidence.
+type LocationNoUsableRunEvaluation struct {
+	Reason LocationNoUsableRunEvaluationReason `json:"reason"`
+	Status LocationNoUsableRunEvaluationStatus `json:"status"`
+}
+
+// LocationNoUsableRunEvaluationReason defines model for LocationNoUsableRunEvaluation.Reason.
+type LocationNoUsableRunEvaluationReason string
+
+// LocationNoUsableRunEvaluationStatus defines model for LocationNoUsableRunEvaluation.Status.
+type LocationNoUsableRunEvaluationStatus string
+
+// LocationReadyEvaluation At least one candidate window, whatever its category; no favourable window is still ready.
+type LocationReadyEvaluation struct {
+	Candidates []CandidateWindow `json:"candidates"`
+
+	// Forecast The promoted forecast run that was evaluated.
+	Forecast ForecastRun `json:"forecast"`
+
+	// Point The single evaluation point of a location (pointOrder 1) with its normalized forecast coordinate, distinct from the variable-specific effective coordinates.
+	Point LocationForecastPoint `json:"point"`
+
+	// PolicyVersion Version of the hiking evaluation policy that produced the result.
+	PolicyVersion PolicyVersion                 `json:"policyVersion"`
+	Status        LocationReadyEvaluationStatus `json:"status"`
+}
+
+// LocationReadyEvaluationStatus defines model for LocationReadyEvaluation.Status.
+type LocationReadyEvaluationStatus string
+
 // Longitude defines model for Longitude.
 type Longitude = float64
 
@@ -799,7 +1074,7 @@ type NoPromotedRunEvaluationReason string
 // NoPromotedRunEvaluationStatus defines model for NoPromotedRunEvaluation.Status.
 type NoPromotedRunEvaluationStatus string
 
-// PointOrder 1-based editorial order of a route evaluation point.
+// PointOrder 1-based order of an evaluation point: the editorial order of a route point, and always 1 for a location.
 type PointOrder = int
 
 // PolicyVersion Version of the hiking evaluation policy that produced the result.
@@ -811,7 +1086,7 @@ type PrecipitationAbsence struct {
 	Indicator PrecipitationAbsenceIndicator `json:"indicator"`
 	Instant   time.Time                     `json:"instant"`
 
-	// PointOrder 1-based editorial order of a route evaluation point.
+	// PointOrder 1-based order of an evaluation point: the editorial order of a route point, and always 1 for a location.
 	PointOrder PointOrder `json:"pointOrder"`
 }
 
@@ -825,7 +1100,7 @@ type PrecipitationObservation struct {
 	Indicator PrecipitationObservationIndicator `json:"indicator"`
 	Instant   time.Time                         `json:"instant"`
 
-	// PointOrder 1-based editorial order of a route evaluation point.
+	// PointOrder 1-based order of an evaluation point: the editorial order of a route point, and always 1 for a location.
 	PointOrder PointOrder `json:"pointOrder"`
 
 	// Value Hourly precipitation in millimetres.
@@ -918,7 +1193,7 @@ type RouteForecastPoint struct {
 	Latitude           Latitude   `json:"latitude"`
 	Longitude          Longitude  `json:"longitude"`
 
-	// Order 1-based editorial order of a route evaluation point.
+	// Order 1-based order of an evaluation point: the editorial order of a route point, and always 1 for a location.
 	Order PointOrder `json:"order"`
 }
 
@@ -979,7 +1254,7 @@ type SnowLevelAbsence struct {
 	Indicator SnowLevelAbsenceIndicator `json:"indicator"`
 	Instant   time.Time                 `json:"instant"`
 
-	// PointOrder 1-based editorial order of a route evaluation point.
+	// PointOrder 1-based order of an evaluation point: the editorial order of a route point, and always 1 for a location.
 	PointOrder PointOrder `json:"pointOrder"`
 }
 
@@ -991,7 +1266,7 @@ type SnowReading struct {
 	Instant     time.Time `json:"instant"`
 	LevelMeters float64   `json:"levelMeters"`
 
-	// PointOrder 1-based editorial order of a route evaluation point.
+	// PointOrder 1-based order of an evaluation point: the editorial order of a route point, and always 1 for a location.
 	PointOrder PointOrder `json:"pointOrder"`
 }
 
@@ -1001,7 +1276,7 @@ type TemperatureAbsence struct {
 	Indicator TemperatureAbsenceIndicator `json:"indicator"`
 	Instant   time.Time                   `json:"instant"`
 
-	// PointOrder 1-based editorial order of a route evaluation point.
+	// PointOrder 1-based order of an evaluation point: the editorial order of a route point, and always 1 for a location.
 	PointOrder PointOrder `json:"pointOrder"`
 }
 
@@ -1015,7 +1290,7 @@ type TemperatureObservation struct {
 	Indicator TemperatureObservationIndicator `json:"indicator"`
 	Instant   time.Time                       `json:"instant"`
 
-	// PointOrder 1-based editorial order of a route evaluation point.
+	// PointOrder 1-based order of an evaluation point: the editorial order of a route point, and always 1 for a location.
 	PointOrder PointOrder `json:"pointOrder"`
 
 	// Value Air temperature in degrees Celsius.
@@ -1059,7 +1334,7 @@ type WindAbsence struct {
 	Indicator WindAbsenceIndicator `json:"indicator"`
 	Instant   time.Time            `json:"instant"`
 
-	// PointOrder 1-based editorial order of a route evaluation point.
+	// PointOrder 1-based order of an evaluation point: the editorial order of a route point, and always 1 for a location.
 	PointOrder PointOrder `json:"pointOrder"`
 }
 
@@ -1073,7 +1348,7 @@ type WindObservation struct {
 	Indicator WindObservationIndicator `json:"indicator"`
 	Instant   time.Time                `json:"instant"`
 
-	// PointOrder 1-based editorial order of a route evaluation point.
+	// PointOrder 1-based order of an evaluation point: the editorial order of a route point, and always 1 for a location.
 	PointOrder PointOrder `json:"pointOrder"`
 
 	// Value Wind speed in km/h, as rounded by the evaluator.
@@ -1095,7 +1370,7 @@ type WindowWarning struct {
 	Instant           time.Time         `json:"instant"`
 	LowestLevelMeters float64           `json:"lowestLevelMeters"`
 
-	// PointOrder 1-based editorial order of a route evaluation point.
+	// PointOrder 1-based order of an evaluation point: the editorial order of a route point, and always 1 for a location.
 	PointOrder PointOrder `json:"pointOrder"`
 }
 
@@ -1125,6 +1400,9 @@ type ListRoutesParams struct {
 	// Cursor Opaque continuation from a previous page's nextCursor. The request must repeat that page's limit, bbox and maxDurationMinutes.
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
+
+// EvaluateLocationJSONRequestBody defines body for EvaluateLocation for application/json ContentType.
+type EvaluateLocationJSONRequestBody = LocationEvaluationRequest
 
 // AsPrecipitationAbsence returns the union data inside the ConditionAbsence as a PrecipitationAbsence
 func (t ConditionAbsence) AsPrecipitationAbsence() (PrecipitationAbsence, error) {
@@ -1508,6 +1786,280 @@ func (t *ConditionObservation) UnmarshalJSON(b []byte) error {
 	return err
 }
 
+// AsLocationReadyEvaluation returns the union data inside the LocationEvaluationOutcome as a LocationReadyEvaluation
+func (t LocationEvaluationOutcome) AsLocationReadyEvaluation() (LocationReadyEvaluation, error) {
+	var body LocationReadyEvaluation
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromLocationReadyEvaluation overwrites any union data inside the LocationEvaluationOutcome as the provided LocationReadyEvaluation
+func (t *LocationEvaluationOutcome) FromLocationReadyEvaluation(v LocationReadyEvaluation) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"status":"ready"}`))
+	t.union = b
+	return err
+}
+
+// MergeLocationReadyEvaluation performs a merge with any union data inside the LocationEvaluationOutcome, using the provided LocationReadyEvaluation
+func (t *LocationEvaluationOutcome) MergeLocationReadyEvaluation(v LocationReadyEvaluation) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"status":"ready"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsLocationNoForecastEvaluation returns the union data inside the LocationEvaluationOutcome as a LocationNoForecastEvaluation
+func (t LocationEvaluationOutcome) AsLocationNoForecastEvaluation() (LocationNoForecastEvaluation, error) {
+	var body LocationNoForecastEvaluation
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromLocationNoForecastEvaluation overwrites any union data inside the LocationEvaluationOutcome as the provided LocationNoForecastEvaluation
+func (t *LocationEvaluationOutcome) FromLocationNoForecastEvaluation(v LocationNoForecastEvaluation) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"status":"no_forecast"}`))
+	t.union = b
+	return err
+}
+
+// MergeLocationNoForecastEvaluation performs a merge with any union data inside the LocationEvaluationOutcome, using the provided LocationNoForecastEvaluation
+func (t *LocationEvaluationOutcome) MergeLocationNoForecastEvaluation(v LocationNoForecastEvaluation) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"status":"no_forecast"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsLocationInsufficientHorizonEvaluation returns the union data inside the LocationEvaluationOutcome as a LocationInsufficientHorizonEvaluation
+func (t LocationEvaluationOutcome) AsLocationInsufficientHorizonEvaluation() (LocationInsufficientHorizonEvaluation, error) {
+	var body LocationInsufficientHorizonEvaluation
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromLocationInsufficientHorizonEvaluation overwrites any union data inside the LocationEvaluationOutcome as the provided LocationInsufficientHorizonEvaluation
+func (t *LocationEvaluationOutcome) FromLocationInsufficientHorizonEvaluation(v LocationInsufficientHorizonEvaluation) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"status":"insufficient_horizon"}`))
+	t.union = b
+	return err
+}
+
+// MergeLocationInsufficientHorizonEvaluation performs a merge with any union data inside the LocationEvaluationOutcome, using the provided LocationInsufficientHorizonEvaluation
+func (t *LocationEvaluationOutcome) MergeLocationInsufficientHorizonEvaluation(v LocationInsufficientHorizonEvaluation) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"status":"insufficient_horizon"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsTemporaryFailureEvaluation returns the union data inside the LocationEvaluationOutcome as a TemporaryFailureEvaluation
+func (t LocationEvaluationOutcome) AsTemporaryFailureEvaluation() (TemporaryFailureEvaluation, error) {
+	var body TemporaryFailureEvaluation
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromTemporaryFailureEvaluation overwrites any union data inside the LocationEvaluationOutcome as the provided TemporaryFailureEvaluation
+func (t *LocationEvaluationOutcome) FromTemporaryFailureEvaluation(v TemporaryFailureEvaluation) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"status":"temporary_failure"}`))
+	t.union = b
+	return err
+}
+
+// MergeTemporaryFailureEvaluation performs a merge with any union data inside the LocationEvaluationOutcome, using the provided TemporaryFailureEvaluation
+func (t *LocationEvaluationOutcome) MergeTemporaryFailureEvaluation(v TemporaryFailureEvaluation) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"status":"temporary_failure"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t LocationEvaluationOutcome) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"status"`
+	}
+	err := json.Unmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t LocationEvaluationOutcome) ValueByDiscriminator() (interface{}, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "insufficient_horizon":
+		return t.AsLocationInsufficientHorizonEvaluation()
+	case "no_forecast":
+		return t.AsLocationNoForecastEvaluation()
+	case "ready":
+		return t.AsLocationReadyEvaluation()
+	case "temporary_failure":
+		return t.AsTemporaryFailureEvaluation()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t LocationEvaluationOutcome) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *LocationEvaluationOutcome) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsLocationNoUsableRunEvaluation returns the union data inside the LocationNoForecastEvaluation as a LocationNoUsableRunEvaluation
+func (t LocationNoForecastEvaluation) AsLocationNoUsableRunEvaluation() (LocationNoUsableRunEvaluation, error) {
+	var body LocationNoUsableRunEvaluation
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromLocationNoUsableRunEvaluation overwrites any union data inside the LocationNoForecastEvaluation as the provided LocationNoUsableRunEvaluation
+func (t *LocationNoForecastEvaluation) FromLocationNoUsableRunEvaluation(v LocationNoUsableRunEvaluation) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"reason":"no_usable_run"}`))
+	t.union = b
+	return err
+}
+
+// MergeLocationNoUsableRunEvaluation performs a merge with any union data inside the LocationNoForecastEvaluation, using the provided LocationNoUsableRunEvaluation
+func (t *LocationNoForecastEvaluation) MergeLocationNoUsableRunEvaluation(v LocationNoUsableRunEvaluation) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"reason":"no_usable_run"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsLocationNoHorizonEvaluation returns the union data inside the LocationNoForecastEvaluation as a LocationNoHorizonEvaluation
+func (t LocationNoForecastEvaluation) AsLocationNoHorizonEvaluation() (LocationNoHorizonEvaluation, error) {
+	var body LocationNoHorizonEvaluation
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromLocationNoHorizonEvaluation overwrites any union data inside the LocationNoForecastEvaluation as the provided LocationNoHorizonEvaluation
+func (t *LocationNoForecastEvaluation) FromLocationNoHorizonEvaluation(v LocationNoHorizonEvaluation) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"reason":"no_horizon"}`))
+	t.union = b
+	return err
+}
+
+// MergeLocationNoHorizonEvaluation performs a merge with any union data inside the LocationNoForecastEvaluation, using the provided LocationNoHorizonEvaluation
+func (t *LocationNoForecastEvaluation) MergeLocationNoHorizonEvaluation(v LocationNoHorizonEvaluation) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"reason":"no_horizon"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t LocationNoForecastEvaluation) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"reason"`
+	}
+	err := json.Unmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t LocationNoForecastEvaluation) ValueByDiscriminator() (interface{}, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "no_horizon":
+		return t.AsLocationNoHorizonEvaluation()
+	case "no_usable_run":
+		return t.AsLocationNoUsableRunEvaluation()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t LocationNoForecastEvaluation) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *LocationNoForecastEvaluation) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsNoPromotedRunEvaluation returns the union data inside the NoForecastEvaluation as a NoPromotedRunEvaluation
 func (t NoForecastEvaluation) AsNoPromotedRunEvaluation() (NoPromotedRunEvaluation, error) {
 	var body NoPromotedRunEvaluation
@@ -1826,6 +2378,9 @@ type ServerInterface interface {
 	// GetReadiness Report whether required dependencies are available
 	// (GET /api/v1/health/ready)
 	GetReadiness(w http.ResponseWriter, r *http.Request)
+	// EvaluateLocation Evaluate the forecast at a selected coordinate
+	// (POST /api/v1/location-evaluations)
+	EvaluateLocation(w http.ResponseWriter, r *http.Request)
 	// ListRoutes List published routes for the catalogue and map
 	// (GET /api/v1/routes)
 	ListRoutes(w http.ResponseWriter, r *http.Request, params ListRoutesParams)
@@ -1865,6 +2420,20 @@ func (siw *ServerInterfaceWrapper) GetReadiness(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetReadiness(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EvaluateLocation operation middleware
+func (siw *ServerInterfaceWrapper) EvaluateLocation(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EvaluateLocation(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2123,6 +2692,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/routes", wrapper.ListRoutes)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/routes/{routeId}", wrapper.GetRoute)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/routes/{routeId}/evaluation", wrapper.GetRouteEvaluation)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/location-evaluations", wrapper.EvaluateLocation)
 
 	return m
 }
@@ -2252,6 +2822,117 @@ type GetReadiness503JSONResponse struct {
 }
 
 func (response GetReadiness503JSONResponse) VisitGetReadinessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EvaluateLocationRequestObject struct {
+	Body *EvaluateLocationJSONRequestBody
+}
+
+type EvaluateLocationResponseObject interface {
+	VisitEvaluateLocationResponse(w http.ResponseWriter) error
+}
+
+type EvaluateLocation200ResponseHeaders struct {
+	CacheControl string
+}
+
+type EvaluateLocation200JSONResponse struct {
+	Body    LocationEvaluationResponse
+	Headers EvaluateLocation200ResponseHeaders
+}
+
+func (response EvaluateLocation200JSONResponse) VisitEvaluateLocationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EvaluateLocation400ResponseHeaders struct {
+	CacheControl string
+}
+
+type EvaluateLocation400JSONResponse struct {
+	Body    LocationApiError
+	Headers EvaluateLocation400ResponseHeaders
+}
+
+func (response EvaluateLocation400JSONResponse) VisitEvaluateLocationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EvaluateLocation422ResponseHeaders struct {
+	CacheControl string
+}
+
+type EvaluateLocation422JSONResponse struct {
+	Body    LocationApiError
+	Headers EvaluateLocation422ResponseHeaders
+}
+
+func (response EvaluateLocation422JSONResponse) VisitEvaluateLocationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EvaluateLocation500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response EvaluateLocation500JSONResponse) VisitEvaluateLocationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EvaluateLocation503ResponseHeaders struct {
+	CacheControl string
+}
+
+type EvaluateLocation503JSONResponse struct {
+	Body    LocationApiError
+	Headers EvaluateLocation503ResponseHeaders
+}
+
+func (response EvaluateLocation503JSONResponse) VisitEvaluateLocationResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -2504,6 +3185,9 @@ type StrictServerInterface interface {
 	// GetReadiness Report whether required dependencies are available
 	// (GET /api/v1/health/ready)
 	GetReadiness(ctx context.Context, request GetReadinessRequestObject) (GetReadinessResponseObject, error)
+	// EvaluateLocation Evaluate the forecast at a selected coordinate
+	// (POST /api/v1/location-evaluations)
+	EvaluateLocation(ctx context.Context, request EvaluateLocationRequestObject) (EvaluateLocationResponseObject, error)
 	// ListRoutes List published routes for the catalogue and map
 	// (GET /api/v1/routes)
 	ListRoutes(ctx context.Context, request ListRoutesRequestObject) (ListRoutesResponseObject, error)
@@ -2595,6 +3279,37 @@ func (sh *strictHandler) GetReadiness(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetReadinessResponseObject); ok {
 		if err := validResponse.VisitGetReadinessResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// EvaluateLocation operation middleware
+func (sh *strictHandler) EvaluateLocation(w http.ResponseWriter, r *http.Request) {
+	var request EvaluateLocationRequestObject
+
+	var body EvaluateLocationJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.EvaluateLocation(ctx, request.(EvaluateLocationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "EvaluateLocation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(EvaluateLocationResponseObject); ok {
+		if err := validResponse.VisitEvaluateLocationResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

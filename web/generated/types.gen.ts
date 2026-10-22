@@ -262,7 +262,7 @@ export type RouteForecastPoint = {
 };
 
 /**
- * 1-based editorial order of a route evaluation point.
+ * 1-based order of an evaluation point: the editorial order of a route point, and always 1 for a location.
  */
 export type PointOrder = number;
 
@@ -284,7 +284,7 @@ export type EffectiveForecastPoint = {
 };
 
 /**
- * One candidate window on whole UTC hours, evaluated at every route point. limitingCondition is the principal limiting evidence, present exactly for mixed and unfavorable windows.
+ * One candidate window on whole UTC hours, evaluated at every evaluation point of the consulted route or location. limitingCondition is the principal limiting evidence, present exactly for mixed and unfavorable windows.
  */
 export type CandidateWindow = {
     start: string;
@@ -448,6 +448,105 @@ export type WindowWarning = {
     pointOrder: PointOrder;
     instant: string;
     lowestLevelMeters: number;
+};
+
+/**
+ * A coordinate already confirmed by the visitor and the duration of the window to evaluate.
+ */
+export type LocationEvaluationRequest = {
+    latitude: Latitude;
+    longitude: Longitude;
+    durationHours: LocationDurationHours;
+};
+
+/**
+ * Duration of the evaluated window in hours; clients apply their own two-hour fallback.
+ */
+export type LocationDurationHours = 2 | 4 | 6;
+
+/**
+ * Forecast evaluation of one selected coordinate. The selected and forecast coordinates are the result's documented provenance.
+ */
+export type LocationEvaluationResponse = {
+    selected: Coordinate;
+    durationHours: LocationDurationHours;
+    /**
+     * UTC instant at which the forecast was consulted.
+     */
+    consultedAt: string;
+    evaluation: LocationEvaluationOutcome;
+};
+
+export type LocationEvaluationOutcome = LocationReadyEvaluation | LocationNoForecastEvaluation | LocationInsufficientHorizonEvaluation | TemporaryFailureEvaluation;
+
+/**
+ * At least one candidate window, whatever its category; no favourable window is still ready.
+ */
+export type LocationReadyEvaluation = {
+    status: 'ready';
+    policyVersion: PolicyVersion;
+    forecast: ForecastRun;
+    point: LocationForecastPoint;
+    candidates: Array<CandidateWindow>;
+};
+
+/**
+ * No candidate window can be offered; reason tells whether a usable run exists.
+ */
+export type LocationNoForecastEvaluation = ({
+    reason: 'no_usable_run';
+} & LocationNoUsableRunEvaluation) | ({
+    reason: 'no_horizon';
+} & LocationNoHorizonEvaluation);
+
+/**
+ * No usable forecast run covers the coordinate, so there is no run or point evidence.
+ */
+export type LocationNoUsableRunEvaluation = {
+    status: 'no_forecast';
+    reason: 'no_usable_run';
+};
+
+/**
+ * The run has no instant at or after the first candidate start.
+ */
+export type LocationNoHorizonEvaluation = {
+    status: 'no_forecast';
+    reason: 'no_horizon';
+    policyVersion: PolicyVersion;
+    forecast: ForecastRun;
+    point: LocationForecastPoint;
+    candidates: NoCandidateWindows;
+};
+
+/**
+ * The run's horizon ends before the first candidate window would.
+ */
+export type LocationInsufficientHorizonEvaluation = {
+    status: 'insufficient_horizon';
+    reason: 'horizon_shorter_than_duration';
+    policyVersion: PolicyVersion;
+    forecast: ForecastRun;
+    point: LocationForecastPoint;
+    candidates: NoCandidateWindows;
+};
+
+/**
+ * The single evaluation point of a location (pointOrder 1) with its normalized forecast coordinate, distinct from the variable-specific effective coordinates.
+ */
+export type LocationForecastPoint = {
+    forecastCoordinate: Coordinate;
+    /**
+     * Variable-specific coordinates the forecast actually used; absent variables have no entry.
+     */
+    effectivePoints: Array<EffectiveForecastPoint>;
+};
+
+/**
+ * A location operation's refusal; it never carries the submitted coordinate.
+ */
+export type LocationApiError = {
+    code: 'invalid_request' | 'outside_galicia' | 'eligibility_unavailable' | 'busy';
 };
 
 export type GetLivenessData = {
@@ -634,3 +733,40 @@ export type GetRouteEvaluationResponses = {
 };
 
 export type GetRouteEvaluationResponse = GetRouteEvaluationResponses[keyof GetRouteEvaluationResponses];
+
+export type EvaluateLocationData = {
+    body: LocationEvaluationRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/location-evaluations';
+};
+
+export type EvaluateLocationErrors = {
+    /**
+     * The request does not satisfy the contract (code invalid_request).
+     */
+    400: LocationApiError;
+    /**
+     * The coordinate is outside the official Galicia boundary (code outside_galicia).
+     */
+    422: LocationApiError;
+    /**
+     * An internal contract or handler failure occurred.
+     */
+    500: ErrorHealth;
+    /**
+     * Eligibility could not be verified (code eligibility_unavailable) or the evaluation capacity is saturated (code busy); retrying later may succeed.
+     */
+    503: LocationApiError;
+};
+
+export type EvaluateLocationError = EvaluateLocationErrors[keyof EvaluateLocationErrors];
+
+export type EvaluateLocationResponses = {
+    /**
+     * The selected coordinate with the evaluation of its forecast.
+     */
+    200: LocationEvaluationResponse;
+};
+
+export type EvaluateLocationResponse = EvaluateLocationResponses[keyof EvaluateLocationResponses];

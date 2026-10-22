@@ -205,6 +205,65 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/UnavailableHealth"
+  /api/v1/location-evaluations:
+    post:
+      operationId: evaluateLocation
+      summary: Evaluate the forecast at a selected coordinate
+      description: >-
+        Evaluates one WGS 84 coordinate inside Galicia for a two-, four- or
+        six-hour hiking window against the WRF 1 km forecast. The coordinate
+        travels in the body, never in the URL; any query string is rejected and
+        bodies are limited to 1024 bytes. Meteorological outcomes, including a
+        temporary evaluation failure, are 200 responses.
+      tags: [locations]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LocationEvaluationRequest"
+      responses:
+        "200":
+          description: The selected coordinate with the evaluation of its forecast.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationEvaluationResponse"
+        "400":
+          description: The request does not satisfy the contract (code invalid_request).
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationApiError"
+        "422":
+          description: The coordinate is outside the official Galicia boundary (code outside_galicia).
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationApiError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          description: >-
+            Eligibility could not be verified (code eligibility_unavailable) or
+            the evaluation capacity is saturated (code busy); retrying later may
+            succeed.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationApiError"
 components:
   headers:
     NoStoreCacheControl:
@@ -686,7 +745,9 @@ components:
           items:
             $ref: "#/components/schemas/EffectiveForecastPoint"
     PointOrder:
-      description: 1-based editorial order of a route evaluation point.
+      description: >-
+        1-based order of an evaluation point: the editorial order of a route
+        point, and always 1 for a location.
       type: integer
       minimum: 1
       maximum: 5
@@ -722,8 +783,8 @@ components:
           $ref: "#/components/schemas/Coordinate"
     CandidateWindow:
       description: >-
-        One candidate window on whole UTC hours, evaluated at every route
-        point. limitingCondition is the principal limiting evidence, present
+        One candidate window on whole UTC hours, evaluated at every evaluation
+        point of the consulted route or location. limitingCondition is the principal limiting evidence, present
         exactly for mixed and unfavorable windows.
       type: object
       additionalProperties: false
@@ -1011,3 +1072,167 @@ components:
         lowestLevelMeters:
           type: number
           format: double
+    LocationEvaluationRequest:
+      description: A coordinate already confirmed by the visitor and the duration of the window to evaluate.
+      type: object
+      additionalProperties: false
+      required: [latitude, longitude, durationHours]
+      properties:
+        latitude:
+          $ref: "#/components/schemas/Latitude"
+        longitude:
+          $ref: "#/components/schemas/Longitude"
+        durationHours:
+          $ref: "#/components/schemas/LocationDurationHours"
+    LocationDurationHours:
+      description: Duration of the evaluated window in hours; clients apply their own two-hour fallback.
+      type: integer
+      enum: [2, 4, 6]
+      x-enum-varnames: [LocationDurationHours2, LocationDurationHours4, LocationDurationHours6]
+    LocationEvaluationResponse:
+      description: >-
+        Forecast evaluation of one selected coordinate. The selected and
+        forecast coordinates are the result's documented provenance.
+      type: object
+      additionalProperties: false
+      required: [selected, durationHours, consultedAt, evaluation]
+      properties:
+        selected:
+          $ref: "#/components/schemas/Coordinate"
+        durationHours:
+          $ref: "#/components/schemas/LocationDurationHours"
+        consultedAt:
+          description: UTC instant at which the forecast was consulted.
+          type: string
+          format: date-time
+        evaluation:
+          $ref: "#/components/schemas/LocationEvaluationOutcome"
+    LocationEvaluationOutcome:
+      oneOf:
+        - $ref: "#/components/schemas/LocationReadyEvaluation"
+        - $ref: "#/components/schemas/LocationNoForecastEvaluation"
+        - $ref: "#/components/schemas/LocationInsufficientHorizonEvaluation"
+        - $ref: "#/components/schemas/TemporaryFailureEvaluation"
+      discriminator:
+        propertyName: status
+        mapping:
+          ready: "#/components/schemas/LocationReadyEvaluation"
+          no_forecast: "#/components/schemas/LocationNoForecastEvaluation"
+          insufficient_horizon: "#/components/schemas/LocationInsufficientHorizonEvaluation"
+          temporary_failure: "#/components/schemas/TemporaryFailureEvaluation"
+    LocationReadyEvaluation:
+      description: At least one candidate window, whatever its category; no favourable window is still ready.
+      type: object
+      additionalProperties: false
+      required: [status, policyVersion, forecast, point, candidates]
+      properties:
+        status:
+          type: string
+          enum: [ready]
+          # Keeps this generated Go constant distinct from the other "ready"
+          # statuses, whose existing names would otherwise gain a type prefix.
+          x-enum-varnames: [LocationReadyEvaluationStatusReady]
+        policyVersion:
+          $ref: "#/components/schemas/PolicyVersion"
+        forecast:
+          $ref: "#/components/schemas/ForecastRun"
+        point:
+          $ref: "#/components/schemas/LocationForecastPoint"
+        candidates:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/CandidateWindow"
+    LocationNoForecastEvaluation:
+      description: No candidate window can be offered; reason tells whether a usable run exists.
+      oneOf:
+        - $ref: "#/components/schemas/LocationNoUsableRunEvaluation"
+        - $ref: "#/components/schemas/LocationNoHorizonEvaluation"
+      discriminator:
+        propertyName: reason
+        mapping:
+          no_usable_run: "#/components/schemas/LocationNoUsableRunEvaluation"
+          no_horizon: "#/components/schemas/LocationNoHorizonEvaluation"
+    LocationNoUsableRunEvaluation:
+      description: No usable forecast run covers the coordinate, so there is no run or point evidence.
+      type: object
+      additionalProperties: false
+      required: [status, reason]
+      properties:
+        status:
+          type: string
+          enum: [no_forecast]
+        reason:
+          type: string
+          enum: [no_usable_run]
+    LocationNoHorizonEvaluation:
+      description: The run has no instant at or after the first candidate start.
+      type: object
+      additionalProperties: false
+      required: [status, reason, policyVersion, forecast, point, candidates]
+      properties:
+        status:
+          type: string
+          enum: [no_forecast]
+        reason:
+          type: string
+          enum: [no_horizon]
+          # Keeps the route outcome's generated constant name unprefixed.
+          x-enum-varnames: [LocationNoHorizonEvaluationReasonNoHorizon]
+        policyVersion:
+          $ref: "#/components/schemas/PolicyVersion"
+        forecast:
+          $ref: "#/components/schemas/ForecastRun"
+        point:
+          $ref: "#/components/schemas/LocationForecastPoint"
+        candidates:
+          $ref: "#/components/schemas/NoCandidateWindows"
+    LocationInsufficientHorizonEvaluation:
+      description: The run's horizon ends before the first candidate window would.
+      type: object
+      additionalProperties: false
+      required: [status, reason, policyVersion, forecast, point, candidates]
+      properties:
+        status:
+          type: string
+          enum: [insufficient_horizon]
+          # Keeps the route outcome's generated constant name unprefixed.
+          x-enum-varnames: [LocationInsufficientHorizonEvaluationStatusInsufficientHorizon]
+        reason:
+          type: string
+          enum: [horizon_shorter_than_duration]
+          # Keeps the route outcome's generated constant name unprefixed.
+          x-enum-varnames: [LocationInsufficientHorizonEvaluationReasonHorizonShorterThanDuration]
+        policyVersion:
+          $ref: "#/components/schemas/PolicyVersion"
+        forecast:
+          $ref: "#/components/schemas/ForecastRun"
+        point:
+          $ref: "#/components/schemas/LocationForecastPoint"
+        candidates:
+          $ref: "#/components/schemas/NoCandidateWindows"
+    LocationForecastPoint:
+      description: >-
+        The single evaluation point of a location (pointOrder 1) with its
+        normalized forecast coordinate, distinct from the variable-specific
+        effective coordinates.
+      type: object
+      additionalProperties: false
+      required: [forecastCoordinate, effectivePoints]
+      properties:
+        forecastCoordinate:
+          $ref: "#/components/schemas/Coordinate"
+        effectivePoints:
+          description: Variable-specific coordinates the forecast actually used; absent variables have no entry.
+          type: array
+          items:
+            $ref: "#/components/schemas/EffectiveForecastPoint"
+    LocationApiError:
+      description: A location operation's refusal; it never carries the submitted coordinate.
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code:
+          type: string
+          enum: [invalid_request, outside_galicia, eligibility_unavailable, busy]

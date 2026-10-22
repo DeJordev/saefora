@@ -58,3 +58,13 @@ func (h apiHandler) GetRouteEvaluation(ctx context.Context, request api.GetRoute
 	}
 	return h.evaluations.GetRouteEvaluation(ctx, request)
 }
+
+// errLocationEvaluationUnwired fails closed the location operation until a
+// location consultation is composed; no composition provides one yet.
+var errLocationEvaluationUnwired = errors.New("location evaluation is not composed")
+
+// EvaluateLocation fails closed with the transport's generic 500, because no
+// composition wires a location consultation yet.
+func (apiHandler) EvaluateLocation(context.Context, api.EvaluateLocationRequestObject) (api.EvaluateLocationResponseObject, error) {
+	return nil, errLocationEvaluationUnwired
+}

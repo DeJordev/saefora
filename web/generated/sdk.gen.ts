@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetLivenessData, GetLivenessErrors, GetLivenessResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetRouteData, GetRouteErrors, GetRouteEvaluationData, GetRouteEvaluationErrors, GetRouteEvaluationResponses, GetRouteResponses, ListRoutesData, ListRoutesErrors, ListRoutesResponses } from './types.gen';
+import type { EvaluateLocationData, EvaluateLocationErrors, EvaluateLocationResponses, GetLivenessData, GetLivenessErrors, GetLivenessResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetRouteData, GetRouteErrors, GetRouteEvaluationData, GetRouteEvaluationErrors, GetRouteEvaluationResponses, GetRouteResponses, ListRoutesData, ListRoutesErrors, ListRoutesResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -52,3 +52,17 @@ export const getRoute = <ThrowOnError extends boolean = false>(options: Options<
  * Evaluates every evaluation point of the route's current public revision against the promoted WRF 1 km forecast and returns the pair only after confirming that revision is still current. Meteorological outcomes, including a temporary evaluation failure, are 200 responses. Any query string is rejected. An absent, never-published, withdrawn or permission-expired route answers the same 404.
  */
 export const getRouteEvaluation = <ThrowOnError extends boolean = false>(options: Options<GetRouteEvaluationData, ThrowOnError>): RequestResult<GetRouteEvaluationResponses, GetRouteEvaluationErrors, ThrowOnError> => (options.client ?? client).get<GetRouteEvaluationResponses, GetRouteEvaluationErrors, ThrowOnError>({ url: '/api/v1/routes/{routeId}/evaluation', ...options });
+
+/**
+ * Evaluate the forecast at a selected coordinate
+ *
+ * Evaluates one WGS 84 coordinate inside Galicia for a two-, four- or six-hour hiking window against the WRF 1 km forecast. The coordinate travels in the body, never in the URL; any query string is rejected and bodies are limited to 1024 bytes. Meteorological outcomes, including a temporary evaluation failure, are 200 responses.
+ */
+export const evaluateLocation = <ThrowOnError extends boolean = false>(options: Options<EvaluateLocationData, ThrowOnError>): RequestResult<EvaluateLocationResponses, EvaluateLocationErrors, ThrowOnError> => (options.client ?? client).post<EvaluateLocationResponses, EvaluateLocationErrors, ThrowOnError>({
+    url: '/api/v1/location-evaluations',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});

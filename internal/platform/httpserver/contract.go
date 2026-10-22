@@ -24,6 +24,11 @@ import (
 // theirs.
 const routeEvaluationOperationID = "GetRouteEvaluation"
 
+// locationEvaluationOperationID names the location evaluation operation,
+// capitalized like routeEvaluationOperationID. Its coordinate travels only in
+// the body, so it too accepts no query parameters at all.
+const locationEvaluationOperationID = "EvaluateLocation"
+
 // listRoutesOperationID names the route list operation as the embedded
 // specification presents it, capitalized like routeEvaluationOperationID.
 const listRoutesOperationID = "ListRoutes"
@@ -128,7 +133,11 @@ func (v *contractValidator) middleware(next http.Handler) http.Handler {
 // string, including undeclared, empty-valued, repeated or malformed
 // parameters, which request validation alone would ignore.
 func refusesQuery(route *routers.Route) bool {
-	return route.Operation != nil && route.Operation.OperationID == routeEvaluationOperationID
+	if route.Operation == nil {
+		return false
+	}
+	id := route.Operation.OperationID
+	return id == routeEvaluationOperationID || id == locationEvaluationOperationID
 }
 
 // acceptsMaximumDurationSpelling reports whether the list operation's
