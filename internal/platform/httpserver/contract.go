@@ -32,6 +32,11 @@ const listRoutesOperationID = "ListRoutes"
 // whose spelling is checked beyond integer request validation.
 const maximumDurationParameter = "maxDurationMinutes"
 
+// maxRequestBodyBytes bounds how much of a documented request's body
+// validation may read. It is a streaming bound, independent of any announced
+// Content-Length.
+const maxRequestBodyBytes = 1024
+
 // contractValidator checks incoming requests against the embedded OpenAPI
 // specification before they reach a handler.
 //
@@ -44,6 +49,10 @@ const maximumDurationParameter = "maxDurationMinutes"
 // Responses are deliberately not validated. That obligation belongs to the
 // contract tests, which prove the handlers only produce documented responses;
 // repeating the check on every served request would buy nothing.
+//
+// The body of a documented request is bounded to maxRequestBodyBytes before
+// validation reads it, so a body past the bound fails validation without being
+// read in full. An undocumented request's body is neither bounded nor read.
 //
 // A validation failure answers with the operation's documented 400. An
 // operation that documents no 400, such as health, answers with the generic
@@ -101,6 +110,9 @@ func (v *contractValidator) middleware(next http.Handler) http.Handler {
 			return
 		}
 
+		if r.Body != nil {
+			r.Body = http.MaxBytesReader(w, r.Body, maxRequestBodyBytes)
+		}
 		if err := v.validate(r.Context(), &openapi3filter.RequestValidationInput{
 			Request:    r,
 			PathParams: pathParams,

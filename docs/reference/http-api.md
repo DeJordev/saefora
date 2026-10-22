@@ -11,6 +11,12 @@ actual expón estes extremos públicos, sen autenticación:
 | `GET /api/v1/routes/{routeId}` | `200` co detalle público da ruta; `400 {"code":"invalid_request"}` se `routeId` non é un UUID; `404 {"code":"not_found"}` se a ruta non está publicada; `500 {"status":"error"}` ante fallo interno. |
 | `GET /api/v1/routes/{routeId}/evaluation` | `200` co detalle público da ruta e a valoración dos seus puntos; `400 {"code":"invalid_request"}` se `routeId` non é un UUID ou hai calquera query string; `404 {"code":"not_found"}` se a ruta non está publicada; `503 {"status":"unavailable"}` se a publicación cambia de novo mentres se valora; `500 {"status":"error"}` ante fallo interno ou prazo esgotado. |
 
+A validación do contrato le como máximo 1024 bytes do corpo dunha petición
+documentada, aínda que `Content-Length` falte ou indique outro tamaño. Un corpo
+maior responde o `400` documentado da operación, ou o `500` xenérico se non
+documenta ningún, sen ler o resto nin repetir o contido. As peticións a rutas
+ou métodos que o contrato non describe non se len.
+
 Todas as respostas definen `Cache-Control: no-store` e JSON. A predición só se
 expón dentro da valoración dunha ruta publicada. Para o significado da dispoñibilidade, véxase
 [vida e esquema](../explanation/readiness.md).
