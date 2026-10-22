@@ -28,12 +28,12 @@ afterEach(() => {
 })
 
 function mountEntry() {
-  return mount(GalicianLocationEntryPage, { attachTo: document.body })
+  return mount(GalicianLocationEntryPage)
 }
 
 describe('Galician location entry', () => {
   it('declares Galician, its canonical URL, the Spanish alternate and a same-origin referrer', () => {
-    mountEntry().unmount()
+    mountEntry()
 
     expect(heads).toHaveLength(1)
     const head = heads[0]!
@@ -52,7 +52,6 @@ describe('Galician location entry', () => {
     const headings = wrapper.findAll('h1')
     expect(headings).toHaveLength(1)
     expect(wrapper.find('main h1').text()).toBe('Consultar o tempo nunha localización')
-    wrapper.unmount()
   })
 
   it('navigates to Routes and marks the Locations entry as the current page', () => {
@@ -69,7 +68,6 @@ describe('Galician location entry', () => {
       { text: 'Rutas', href: '/rutas/', current: undefined },
       { text: 'Localizacións', href: '/localizacions/', current: 'page' },
     ])
-    wrapper.unmount()
   })
 
   it('explains the one-point hiking interpretation and its limitations', () => {
@@ -80,7 +78,6 @@ describe('Galician location entry', () => {
     expect(text).toContain('A predición é unha estimación con incerteza, non unha observación.')
     expect(text).toContain('non garante o tempo futuro nin certifica que a actividade sexa segura nin que o lugar sexa practicable')
     expect(text).toContain('Non se compara a cota de neve coa altitude do punto. Que non haxa aviso de neve non significa que non haxa neve.')
-    wrapper.unmount()
   })
 
   it('summarises the methodology under its own heading', () => {
@@ -90,14 +87,12 @@ describe('Galician location entry', () => {
     expect(section.get('h2#methodology-heading').text()).toBe('Como valoramos as condicións')
     expect(section.text()).toContain('precipitación, vento, temperatura e luz diúrna')
     expect(section.text()).toContain('A condición menos favorable determina a categoría')
-    wrapper.unmount()
   })
 
   it('tells visitors without scripting that the consultation needs JavaScript', () => {
     const wrapper = mountEntry()
 
     expect(wrapper.get('noscript').text()).toBe('A consulta dunha localización necesita JavaScript. Esta páxina explica igualmente como se valoran as condicións.')
-    wrapper.unmount()
   })
 
   it('offers no working-looking consultation, locale switch or external link', () => {
@@ -106,11 +101,10 @@ describe('Galician location entry', () => {
     expect(wrapper.findAll('form, input, select, textarea, button')).toHaveLength(0)
     const hrefs = wrapper.findAll('a').map((link) => link.attributes('href'))
     expect(hrefs).toEqual(['/rutas/', '/localizacions/'])
-    wrapper.unmount()
   })
 
   it('requests no forecast', () => {
-    mountEntry().unmount()
+    mountEntry()
 
     expect(fetchSpy).not.toHaveBeenCalled()
   })
