@@ -3,7 +3,6 @@ package publicapi
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -122,13 +121,21 @@ type chain struct {
 	logs    *bytes.Buffer
 }
 
-func newChain(limited bool) *chain {
+// numericAdmission selects whether the chain's numeric provider is limited.
+type numericAdmission string
+
+const (
+	unlimitedNumeric numericAdmission = "unlimited"
+	limitedNumeric   numericAdmission = "limited"
+)
+
+func newChain(admission numericAdmission) *chain {
 	c := &chain{numeric: &upstreamNumeric{answer: func(p forecast.Point) (forecast.NumericForecast, error) { return numericRun(p), nil }},
 		solar: &upstreamSolar{}, logs: &bytes.Buffer{}}
 	cachedPoint := forecast.Point{Latitude: cachedLatitude, Longitude: busyLongitude}
 	c.cache = &pointCache{cached: forecast.PointGeneration{RunID: 7, Values: numericRun(cachedPoint).Values}}
 	var numeric pointquery.NumericProvider = c.numeric
-	if limited {
+	if admission == limitedNumeric {
 		numeric = providerlimit.New(c.numeric)
 	}
 	clock := func() time.Time { return busyModelRun.Add(time.Hour) }
@@ -178,17 +185,11 @@ func outcomeStatus(t *testing.T, response api.EvaluateLocationResponseObject) st
 	t.Helper()
 	switch r := response.(type) {
 	case api.EvaluateLocation200JSONResponse:
-		encoded, err := json.Marshal(r.Body)
+		status, err := r.Body.Evaluation.Discriminator()
 		if err != nil {
-			t.Fatalf("encode response: %v", err)
+			t.Fatalf("evaluation status: %v", err)
 		}
-		var body struct {
-			Evaluation struct{ Status string } `json:"evaluation"`
-		}
-		if err := json.Unmarshal(encoded, &body); err != nil {
-			t.Fatalf("decode response: %v", err)
-		}
-		return body.Evaluation.Status
+		return status
 	case api.EvaluateLocation503JSONResponse:
 		if r.Headers.CacheControl != cacheControlNoStore {
 			t.Fatalf("Cache-Control = %q, want no-store", r.Headers.CacheControl)
@@ -211,7 +212,7 @@ func (c *chain) consult(t *testing.T, latitude float64) string {
 }
 
 func TestNumericSaturationAnswersBusyWithoutUpstreamWork(t *testing.T) {
-	c := newChain(true)
+	c := newChain(limitedNumeric)
 	release := c.saturate(t)
 	defer release()
 	c.logs.Reset()
@@ -228,7 +229,7 @@ func TestNumericSaturationAnswersBusyWithoutUpstreamWork(t *testing.T) {
 }
 
 func TestNumericSaturationReleasesAdmittedFetchesToSolarAndLaterWork(t *testing.T) {
-	c := newChain(true)
+	c := newChain(limitedNumeric)
 	release := c.saturate(t)
 	if got := c.consult(t, missLatitude); got != "503 busy" {
 		t.Fatalf("saturated miss = %s, want 503 busy", got)
@@ -251,7 +252,7 @@ func TestNumericSaturationReleasesAdmittedFetchesToSolarAndLaterWork(t *testing.
 }
 
 func TestNumericSaturationLetsCachedConsultationsThrough(t *testing.T) {
-	c := newChain(true)
+	c := newChain(limitedNumeric)
 	release := c.saturate(t)
 	defer release()
 
@@ -282,15 +283,11 @@ func TestNumericLimitPreservesOrdinaryOutcomes(t *testing.T) {
 	}
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
-			for _, limited := range []bool{false, true} {
-				c := newChain(limited)
+			for _, admission := range []numericAdmission{unlimitedNumeric, limitedNumeric} {
+				c := newChain(admission)
 				test.arrange(c)
-				response, err := c.handler.EvaluateLocation(context.Background(), consultation(missLatitude))
-				if err != nil {
-					t.Fatalf("consultation (limited %t): %v", limited, err)
-				}
-				if got := outcomeStatus(t, response); got != string(test.want) {
-					t.Fatalf("outcome (limited %t) = %s, want %s", limited, got, test.want)
+				if got := c.consult(t, missLatitude); got != string(test.want) {
+					t.Fatalf("outcome (%s) = %s, want %s", admission, got, test.want)
 				}
 			}
 		})
