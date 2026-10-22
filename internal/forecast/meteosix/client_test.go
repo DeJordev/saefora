@@ -151,12 +151,6 @@ func assertNumericRequest(t *testing.T, request *http.Request, want numericQuery
 	if request.URL.Path != numericPath {
 		t.Errorf("expected path %q, got %q", numericPath, request.URL.Path)
 	}
-	if got := request.Header.Get("Accept"); got != "application/json" {
-		t.Errorf("expected Accept application/json, got %q", got)
-	}
-	if got := request.Header.Get("User-Agent"); got != "saefora" {
-		t.Errorf("expected User-Agent saefora, got %q", got)
-	}
 
 	query := request.URL.Query()
 	for key, wantValue := range map[string]string{
@@ -184,6 +178,20 @@ func assertNumericRequest(t *testing.T, request *http.Request, want numericQuery
 		if query.Has(forbidden) {
 			t.Errorf("unexpected query parameter %q", forbidden)
 		}
+	}
+	assertProviderHeaders(t, request)
+}
+
+// assertProviderHeaders requires the headers every MeteoSIX request carries:
+// JSON accepted, the fixed saefora identity and no authentication material.
+func assertProviderHeaders(t *testing.T, request *http.Request) {
+	t.Helper()
+
+	if got := request.Header.Get("Accept"); got != "application/json" {
+		t.Errorf("expected Accept application/json, got %q", got)
+	}
+	if got := request.Header.Get("User-Agent"); got != "saefora" {
+		t.Errorf("expected User-Agent saefora, got %q", got)
 	}
 	assertAuthenticationStaysOutOfHeaders(t, request)
 }

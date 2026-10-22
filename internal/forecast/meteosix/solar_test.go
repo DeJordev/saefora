@@ -97,12 +97,6 @@ func assertSolarRequest(t *testing.T, request *http.Request, want solarQueryExpe
 	if request.URL.Path != solarPath {
 		t.Errorf("expected path %q, got %q", solarPath, request.URL.Path)
 	}
-	if got := request.Header.Get("Accept"); got != "application/json" {
-		t.Errorf("expected Accept application/json, got %q", got)
-	}
-	if got := request.Header.Get("User-Agent"); got != "saefora" {
-		t.Errorf("expected User-Agent saefora, got %q", got)
-	}
 
 	query := request.URL.Query()
 	for key, wantValue := range map[string]string{
@@ -127,7 +121,7 @@ func assertSolarRequest(t *testing.T, request *http.Request, want solarQueryExpe
 			t.Errorf("unexpected query parameter %q", forbidden)
 		}
 	}
-	assertAuthenticationStaysOutOfHeaders(t, request)
+	assertProviderHeaders(t, request)
 }
 
 func TestSolarClientFetchesOneBatch(t *testing.T) {
