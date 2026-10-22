@@ -22,6 +22,17 @@ mesma base e os mesmos argumentos fixos que a suite completa:
 make test-integration RUN='TestForecastRead(Current|Exact)'
 ```
 
+As probas `TestLocationExperienceHTTP` executan a consulta dunha localización
+coa API real, PostgreSQL/PostGIS e un dobre local de MeteoSIX. Comproban as
+xanelas completas de 2, 4 e 6 horas ata o último instante da fixture, as
+categorías, os indicadores e as ausencias de luz diúrna cando falla a fonte
+solar, ademais da procedencia, caché, saturación e privacidade. As expectativas
+saen da fixture e non do proxector de produción. Non chaman ao provedor real:
+
+```sh
+make test-integration RUN=TestLocationExperienceHTTP
+```
+
 As probas que arrincan a API como proceso propio, `TestAPIBinary` e as de
 navegador, xeran en cada arranque unha clave de sinatura de publicacións
 desbotable e pásana só a ese proceso en `ROUTE_PUBLICATION_TOKEN_KEY`. Non

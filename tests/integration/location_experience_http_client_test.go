@@ -157,8 +157,36 @@ type servedEffectivePoint struct {
 }
 
 type servedWindow struct {
-	Start time.Time `json:"start"`
-	End   time.Time `json:"end"`
+	Start             time.Time          `json:"start"`
+	End               time.Time          `json:"end"`
+	Category          string             `json:"category"`
+	Indicators        []servedIndicator  `json:"indicators"`
+	LimitingCondition *servedObservation `json:"limitingCondition"`
+}
+
+type servedIndicator struct {
+	Indicator        string             `json:"indicator"`
+	Category         string             `json:"category"`
+	WorstKnown       *string            `json:"worstKnown"`
+	WorstObservation *servedObservation `json:"worstObservation"`
+	Absences         []servedAbsence    `json:"absences"`
+}
+
+type servedObservation struct {
+	Indicator  string     `json:"indicator"`
+	Category   string     `json:"category"`
+	PointOrder int        `json:"pointOrder"`
+	Instant    time.Time  `json:"instant"`
+	Value      *float64   `json:"value"`
+	Sunrise    *time.Time `json:"sunrise"`
+	Sunset     *time.Time `json:"sunset"`
+}
+
+type servedAbsence struct {
+	Indicator  string `json:"indicator"`
+	PointOrder int    `json:"pointOrder"`
+	SolarDate  string `json:"solarDate"`
+	Cause      string `json:"cause"`
 }
 
 type servedOutcome struct {

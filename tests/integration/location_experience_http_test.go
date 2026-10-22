@@ -66,7 +66,8 @@ func TestLocationExperienceHTTPConsultsThroughTheComposedAPI(t *testing.T) {
 func (a *locationAPI) assertCachedConsultation(t *testing.T, inside, border lonLat) {
 	t.Helper()
 	for i, hours := range []int{2, 4, 6} {
-		a.assertReady(t, a.mustConsult(t, inside, hours), inside, hours)
+		served := a.assertReady(t, a.mustConsult(t, inside, hours), inside, hours)
+		assertFixtureConditions(t, served.Evaluation.Candidates, solarReady)
 		if numeric, solar := a.fixture.numericCalls.Load(), a.fixture.solarCalls.Load(); numeric != 1 || solar != 1 {
 			t.Fatalf("after consultation %d: numeric=%d solar=%d, want one miss then hits", i+1, numeric, solar)
 		}
@@ -74,7 +75,8 @@ func (a *locationAPI) assertCachedConsultation(t *testing.T, inside, border lonL
 	if got := a.generations(t, inside); got != 1 {
 		t.Fatalf("inside cell generations = %d, want 1", got)
 	}
-	a.assertReady(t, a.mustConsult(t, border, 2), border, 2)
+	served := a.assertReady(t, a.mustConsult(t, border, 2), border, 2)
+	assertFixtureConditions(t, served.Evaluation.Candidates, solarReady)
 	if got := a.generations(t, border); got != 1 || a.fixture.numericCalls.Load() != 2 {
 		t.Fatalf("border cell generations = %d numeric=%d, want one fill", got, a.fixture.numericCalls.Load())
 	}
@@ -107,7 +109,8 @@ func (a *locationAPI) assertUncachedOutcomes(t *testing.T) {
 	a.fixture.answer(numericReady, solarFailing)
 	solarBefore := a.fixture.solarCalls.Load()
 	response := a.mustConsult(t, coruna, 6)
-	a.assertReady(t, response, coruna, 6)
+	served := a.assertReady(t, response, coruna, 6)
+	assertFixtureConditions(t, served.Evaluation.Candidates, solarFailing)
 	if a.fixture.solarCalls.Load() != solarBefore+1 {
 		t.Fatal("the solar port was not consulted after numeric admission")
 	}
@@ -184,7 +187,7 @@ func (a *locationAPI) assertLogsPrivate(t *testing.T, points ...lonLat) {
 
 // assertReady checks a served ready result against values derived from the
 // request, the fixture and the database normalizer, never the projector.
-func (a *locationAPI) assertReady(t *testing.T, response locationResponse, point lonLat, hours int) {
+func (a *locationAPI) assertReady(t *testing.T, response locationResponse, point lonLat, hours int) servedEvaluation {
 	t.Helper()
 	served := decode(t, response)
 	got := served.Evaluation
@@ -198,7 +201,9 @@ func (a *locationAPI) assertReady(t *testing.T, response locationResponse, point
 	center := a.cell(t, point).Center
 	assertNear(t, "forecastCoordinate", got.Point.ForecastCoordinate, center)
 	assertEffectivePoints(t, got.Point.EffectivePoints, center)
-	assertCandidates(t, got.Candidates, hours, ceilHour(served.ConsultedAt), ceilHour(response.receivedAt))
+	horizon := a.fixture.modelRun.UTC().Truncate(time.Hour).Add((locationFixtureHours - 1) * time.Hour)
+	assertCandidates(t, got.Candidates, hours, ceilHour(served.ConsultedAt), ceilHour(response.receivedAt), horizon)
+	return served
 }
 
 // assertEffectivePoints requires exactly the per-variable points the
@@ -217,20 +222,6 @@ func assertEffectivePoints(t *testing.T, points []servedEffectivePoint, center f
 		}
 		assertNear(t, effective.Variable, effective.Coordinate, expected)
 		delete(want, effective.Variable)
-	}
-}
-
-// assertCandidates requires consecutive hourly windows of hours length whose
-// first start is the first whole hour at or after consultation.
-func assertCandidates(t *testing.T, candidates []servedWindow, hours int, earliest, latest time.Time) {
-	t.Helper()
-	if len(candidates) == 0 || candidates[0].Start.Before(earliest) || candidates[0].Start.After(latest) {
-		t.Fatalf("candidates = %+v, want a first start between %s and %s", candidates, earliest, latest)
-	}
-	for i, window := range candidates {
-		if window.End.Sub(window.Start) != time.Duration(hours)*time.Hour || !window.Start.Equal(candidates[0].Start.Add(time.Duration(i)*time.Hour)) {
-			t.Fatalf("candidate %d = %+v, want consecutive %d-hour windows", i, window, hours)
-		}
 	}
 }
 
