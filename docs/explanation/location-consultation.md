@@ -93,6 +93,14 @@ formulario que pareza funcionar sen el. O formulario de coordenadas só se
 monta despois da hidratación. A portada segue levando ao catálogo
 de rutas.
 
+O formulario de consulta xa ten os seus textos en galego e en castelán, coas
+mesmas claves e marcadores nos dous idiomas: etiquetas, erros dos campos,
+duracións, estados, rexeitamentos, fallos, categorías, condicións limitantes,
+horas e aviso de execución antiga. O idioma só cambia o texto; a petición, as
+horas de Europe/Madrid coa súa diferenza respecto a UTC, as coordenadas e os
+identificadores de modelo e malla son os mesmos. A única entrada publicada
+segue sendo a galega, que monta o formulario en galego.
+
 A cabeceira declara `lang="gl"`, a URL canónica
 `https://saefora.com/localizacions/` e a alternativa en castelán
 `https://saefora.com/es/localizaciones/`, que se publicará nunha etapa

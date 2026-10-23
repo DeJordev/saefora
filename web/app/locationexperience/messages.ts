@@ -1,7 +1,9 @@
+import type { Locale } from '../i18n/messages'
+
 /**
- * Canonical Galician strings of the location entry. Spanish resources join
- * when the Spanish page is delivered; components must not define
- * visitor-facing strings.
+ * Canonical Galician and semantically equivalent Spanish strings of the
+ * location entry, with the same keys and placeholders in both locales;
+ * components must not define visitor-facing strings.
  */
 export const locationMessages = {
   gl: {
@@ -75,4 +77,68 @@ export const locationMessages = {
       },
     },
   },
-} as const
+  es: {
+    title: 'Localizaciones',
+    heading: 'Consultar el tiempo en una localización',
+    navigation: {
+      label: 'Secciones',
+      routes: 'Rutas',
+      locations: 'Localizaciones',
+    },
+    explanation: 'Se valoran las condiciones para el senderismo en un único punto de Galicia, durante ventanas de dos, cuatro o seis horas dentro del horizonte de la predicción. El punto no se añade al archivo meteorológico ni se asocia a quien lo consulta.',
+    uncertainty: 'La predicción es una estimación con incertidumbre, no una observación. Una categoría favorable no garantiza el tiempo futuro ni certifica que la actividad sea segura ni que el lugar sea practicable.',
+    snow: 'No se compara la cota de nieve con la altitud del punto. Que no haya aviso de nieve no significa que no haya nieve.',
+    methodology: {
+      heading: 'Cómo valoramos las condiciones',
+      indicators: 'Cada ventana se valora con la política de senderismo a partir de cuatro indicadores: precipitación, viento, temperatura y luz diurna. Los datos proceden de MeteoGalicia (MeteoSIX).',
+      precedence: 'La condición menos favorable determina la categoría de la ventana. Si falta un dato que podría cambiarla, la valoración queda incompleta en lugar de favorable.',
+    },
+    noScript: 'La consulta de una localización necesita JavaScript. Esta página explica igualmente cómo se valoran las condiciones.',
+    consultation: {
+      heading: 'Consultar un punto',
+      latitude: { label: 'Latitud', hint: 'Grados decimales WGS 84, por ejemplo 42,8806.' },
+      longitude: { label: 'Longitud', hint: 'Grados decimales WGS 84, por ejemplo -8,5457.' },
+      fieldErrors: {
+        latitude: {
+          empty: 'Escribe la latitud.',
+          malformed: 'Escribe grados decimales con una coma o un punto, sin grados, minutos ni segundos.',
+          out_of_range: 'La latitud debe estar entre -90 y 90.',
+        },
+        longitude: {
+          empty: 'Escribe la longitud.',
+          malformed: 'Escribe grados decimales con una coma o un punto, sin grados, minutos ni segundos.',
+          out_of_range: 'La longitud debe estar entre -180 y 180.',
+        },
+      },
+      duration: {
+        label: 'Duración de las ventanas',
+        option: '{hours} horas',
+      },
+      confirm: 'Consultar el punto',
+      retry: 'Reintentar',
+      confirmedPoint: 'Punto consultado: latitud {latitude}, longitud {longitude}',
+      consultedAt: 'Consulta realizada el {time}.',
+      run: 'Predicción {model} {grid} de la ejecución del {reference}, con {hours} h de antigüedad.',
+      staleRun: 'Esta ejecución es antigua: debería existir una más reciente.',
+      candidates: 'Ventanas candidatas de {hours} horas',
+      status: {
+        invalidFields: 'Revisa los campos marcados.',
+        loading: 'Consultando la valoración meteorológica del punto.',
+        loaded: 'Valoración cargada: {count} ventanas candidatas.',
+        loadedOne: 'Valoración cargada: 1 ventana candidata.',
+        noFavorable: 'Ninguna ventana candidata tiene una valoración favorable; se muestran todas con su categoría.',
+        noUsableRun: 'No hay ninguna ejecución de la predicción disponible para este punto, por lo que no se ofrecen ventanas candidatas.',
+        noHorizon: 'La predicción disponible ya no cubre ninguna hora futura, por lo que no se ofrecen ventanas candidatas.',
+        insufficientHorizon: 'El horizonte de la predicción disponible no cubre una ventana completa de {hours} horas, por lo que no se ofrecen ventanas candidatas.',
+        temporaryFailure: 'No ha sido posible valorar la predicción en este momento. Inténtalo de nuevo.',
+        outside_galicia: 'El punto está fuera de Galicia. Sae Fora solo valora puntos situados en Galicia.',
+        eligibility_unavailable: 'No ha sido posible comprobar si el punto está en Galicia. Inténtalo de nuevo.',
+        busy: 'El servicio está ocupado en este momento. Inténtalo de nuevo en unos segundos.',
+        invalid_request: 'El servicio no ha aceptado la consulta.',
+        unexpected_response: 'No ha sido posible interpretar la respuesta del servicio. Inténtalo de nuevo.',
+        network: 'No ha sido posible conectar con el servicio. Inténtalo de nuevo.',
+        timeout: 'El servicio ha tardado demasiado en responder. Inténtalo de nuevo.',
+      },
+    },
+  },
+} as const satisfies Record<Locale, unknown>

@@ -18,21 +18,22 @@
  * The summary presents the server's outcome as supplied: every candidate in
  * start order, in Europe/Madrid time with its UTC offset, a textual category
  * and the principal limiting condition only when the server supplies one.
- * Category, condition and weekday words come from the shared interface
- * resources; this component evaluates nothing.
+ * Every word follows the locale (Galician when omitted), with category,
+ * condition and weekday words from the shared resources; it evaluates nothing.
  */
 import { computed, ref } from 'vue'
 
 import type { CandidateWindow, LocationDurationHours, LocationEvaluationOutcome } from '../../generated/types.gen'
-import { messages } from '../i18n/messages'
+import { messages, type Locale } from '../i18n/messages'
 import { parseCoordinate, type CoordinateAxis, type CoordinateFieldError } from './coordinate-input'
 import { locationMessages } from './messages'
 import { useLocationConsultation, type SettledOutcome } from './useLocationConsultation'
 
+const props = withDefaults(defineProps<{ locale?: Locale }>(), { locale: 'gl' })
 const AXES: readonly CoordinateAxis[] = ['latitude', 'longitude']
-const text = locationMessages.gl.consultation
-const evaluationText = messages.gl.evaluation
-const weekdays = messages.gl.calendar.weekdays
+const text = computed(() => locationMessages[props.locale].consultation)
+const evaluationText = computed(() => messages[props.locale].evaluation)
+const weekdays = computed(() => messages[props.locale].calendar.weekdays)
 const DURATIONS: readonly LocationDurationHours[] = [2, 4, 6]
 
 const durationHours = ref<LocationDurationHours>(2)
@@ -54,13 +55,13 @@ const rows = computed(() => (evaluation.value?.status === 'ready' ? evaluation.v
 
 const statusMessage = computed(() => {
   if (invalidSubmit.value) {
-    return text.status.invalidFields
+    return text.value.status.invalidFields
   }
   switch (view.value.kind) {
     case 'idle':
       return ''
     case 'loading':
-      return text.status.loading
+      return text.value.status.loading
     default:
       return outcomeMessage(view.value.outcome)
   }
@@ -71,9 +72,9 @@ function outcomeMessage(outcome: SettledOutcome): string {
     case 'evaluated':
       return evaluationMessage(outcome.response.evaluation)
     case 'refused':
-      return text.status[outcome.code]
+      return text.value.status[outcome.code]
     default:
-      return text.status[outcome.cause]
+      return text.value.status[outcome.cause]
   }
 }
 
@@ -82,16 +83,16 @@ function evaluationMessage(outcome: LocationEvaluationOutcome): string {
     case 'ready': {
       const count = outcome.candidates.length
       if (!outcome.candidates.some((window) => window.category === 'favorable')) {
-        return text.status.noFavorable
+        return text.value.status.noFavorable
       }
-      return count === 1 ? text.status.loadedOne : fill(text.status.loaded, { count: String(count) })
+      return count === 1 ? text.value.status.loadedOne : fill(text.value.status.loaded, { count: String(count) })
     }
     case 'no_forecast':
-      return outcome.reason === 'no_usable_run' ? text.status.noUsableRun : text.status.noHorizon
+      return outcome.reason === 'no_usable_run' ? text.value.status.noUsableRun : text.value.status.noHorizon
     case 'insufficient_horizon':
-      return fill(text.status.insufficientHorizon, { hours: String(durationHours.value) })
+      return fill(text.value.status.insufficientHorizon, { hours: String(durationHours.value) })
     case 'temporary_failure':
-      return text.status.temporaryFailure
+      return text.value.status.temporaryFailure
     default:
       return outcome satisfies never
   }
@@ -121,7 +122,7 @@ const LOCAL_CLOCK = new Intl.DateTimeFormat('en-GB', {
  */
 function localTime(instant: string) {
   const parts = Object.fromEntries(LOCAL_CLOCK.formatToParts(Date.parse(instant)).map((part) => [part.type, part.value]))
-  const weekday = weekdays[new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day))).getUTCDay()]
+  const weekday = weekdays.value[new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day))).getUTCDay()]
   const date = `${parts.day}/${parts.month}/${parts.year}`
   const clock = `${parts.hour}:${parts.minute} (${parts.timeZoneName!.replace('GMT', 'UTC')})`
   return { date, clock, dated: `${weekday}, ${date}, ${clock}` }
@@ -131,22 +132,22 @@ function candidateRow(window: CandidateWindow) {
   const start = localTime(window.start)
   const end = localTime(window.end)
   const indicator = window.limitingCondition?.indicator
-  const limit = indicator === undefined ? '' : ` ${evaluationText.limitingCondition}: ${evaluationText.conditions[indicator]}.`
+  const limit = indicator === undefined ? '' : ` ${evaluationText.value.limitingCondition}: ${evaluationText.value.conditions[indicator]}.`
   return {
     window,
     start: start.dated,
     end: end.date === start.date ? end.clock : end.dated,
-    summary: `: ${evaluationText.categories[window.category]}.${limit}`,
+    summary: `: ${evaluationText.value.categories[window.category]}.${limit}`,
   }
 }
 
 const confirmedText = computed(() => (confirmed.value === undefined
   ? ''
-  : fill(text.confirmedPoint, { latitude: String(confirmed.value.latitude), longitude: String(confirmed.value.longitude) })))
-const consultedText = computed(() => (response.value === undefined ? '' : fill(text.consultedAt, { time: localTime(response.value.consultedAt).dated })))
+  : fill(text.value.confirmedPoint, { latitude: String(confirmed.value.latitude), longitude: String(confirmed.value.longitude) })))
+const consultedText = computed(() => (response.value === undefined ? '' : fill(text.value.consultedAt, { time: localTime(response.value.consultedAt).dated })))
 const runText = computed(() => (run.value === undefined
   ? ''
-  : fill(text.run, {
+  : fill(text.value.run, {
       model: run.value.model,
       grid: run.value.grid,
       reference: localTime(run.value.referenceTime).dated,
