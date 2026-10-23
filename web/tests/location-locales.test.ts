@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Locale } from '../app/i18n/messages'
 import LocationConsultation from '../app/locationexperience/LocationConsultation.vue'
 import { locationMessages } from '../app/locationexperience/messages'
+import SpanishLocationEntryPage from '../app/pages/es/localizaciones/index.vue'
 
 const SELECTED = { latitude: 42.8806, longitude: -8.5457 }
 const RUN = { model: 'WRF', grid: '1km', referenceTime: '2026-10-21T00:00:00Z', runAgeSeconds: 40_320, warnings: [] }
@@ -294,5 +295,78 @@ describe('LocationConsultation locale', () => {
     await confirm(view)
 
     expect(status(view)).toBe(`El horizonte de la predicción disponible no cubre una ventana completa de ${hours} horas, por lo que no se ofrecen ventanas candidatas.`)
+  })
+})
+
+describe('Spanish location entry', () => {
+  let heads: Fields[]
+
+  // Pages rely on Nuxt auto-imports, which plain Vitest does not inject.
+  beforeEach(() => {
+    heads = []
+    vi.stubGlobal('useHead', (input: Fields) => {
+      heads.push(input)
+    })
+  })
+
+  // Prerendered HTML: ClientOnly renders nothing before hydration.
+  const mountEntry = () => mount(SpanishLocationEntryPage, { global: { stubs: { ClientOnly: true } } })
+
+  it('declares Spanish, its canonical URL, the reciprocal Galician alternate and a same-origin referrer', () => {
+    mountEntry()
+
+    expect(heads).toEqual([{
+      title: 'Localizaciones · Sae Fora',
+      htmlAttrs: { lang: 'es' },
+      link: [
+        { rel: 'canonical', href: 'https://saefora.com/es/localizaciones/' },
+        { rel: 'alternate', hreflang: 'gl', href: 'https://saefora.com/localizacions/' },
+      ],
+      meta: [{ name: 'referrer', content: 'same-origin' }],
+    }])
+  })
+
+  it('navigates to the Spanish routes and marks the Spanish locations entry as current', () => {
+    const page = mountEntry()
+
+    const nav = page.get('header nav')
+    expect(nav.attributes('aria-label')).toBe('Secciones')
+    expect(nav.findAll('a').map((link) => [link.text(), link.attributes('href'), link.attributes('aria-current')])).toEqual([
+      ['Rutas', '/es/rutas/', undefined],
+      ['Localizaciones', '/es/localizaciones/', 'page'],
+    ])
+  })
+
+  it('explains the one-point interpretation, its limitations and the methodology in Spanish', () => {
+    const page = mountEntry()
+
+    expect(page.findAll('h1').map((heading) => heading.text())).toEqual(['Consultar el tiempo en una localización'])
+    const main = page.get('main').text()
+    expect(main).toContain('Se valoran las condiciones para el senderismo en un único punto de Galicia')
+    expect(main).toContain('La predicción es una estimación con incertidumbre, no una observación.')
+    expect(main).toContain('no garantiza el tiempo futuro ni certifica que la actividad sea segura ni que el lugar sea practicable')
+    expect(main).toContain('No se compara la cota de nieve con la altitud del punto. Que no haya aviso de nieve no significa que no haya nieve.')
+    const methodology = page.get('section[aria-labelledby="methodology-heading"]')
+    expect(methodology.get('h2#methodology-heading').text()).toBe('Cómo valoramos las condiciones')
+    expect(methodology.text()).toContain('precipitación, viento, temperatura y luz diurna')
+    expect(methodology.text()).toContain('La condición menos favorable determina la categoría')
+  })
+
+  it('explains without scripting and offers no consultation control or request before hydration', () => {
+    const page = mountEntry()
+
+    expect(page.get('noscript').text()).toBe('La consulta de una localización necesita JavaScript. Esta página explica igualmente cómo se valoran las condiciones.')
+    expect(page.findAll('form, input, select, textarea, button')).toHaveLength(0)
+    expect(page.findAll('header, main, footer').map((landmark) => landmark.element.tagName)).toEqual(['HEADER', 'MAIN', 'FOOTER'])
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('mounts the Spanish consultation after hydration without requesting a forecast', () => {
+    wrapper = mount(SpanishLocationEntryPage, { attachTo: document.body, global: { stubs: { ClientOnly: { template: '<div><slot /></div>' } } } })
+
+    const form = wrapper.get('main form')
+    expect(form.get('label[for="location-latitude"]').text()).toBe('Latitud')
+    expect(form.get('button[type="submit"]').text()).toBe('Consultar el punto')
+    expect(fetchSpy).not.toHaveBeenCalled()
   })
 })

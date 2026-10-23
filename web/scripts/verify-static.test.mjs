@@ -29,6 +29,17 @@ const locationBody = '<header>Sae Fora <nav aria-label="Seccións"><ul>'
   + '<section aria-labelledby="methodology-heading"><h2 id="methodology-heading">Como valoramos as condicións</h2>'
   + '<p>Os datos proceden de MeteoGalicia (MeteoSIX).</p></section></main><footer></footer>'
 
+const spanishLocationBody = '<header>Sae Fora <nav aria-label="Secciones"><ul>'
+  + '<li><a href="/es/rutas/">Rutas</a></li>'
+  + '<li><a href="/es/localizaciones/" aria-current="page">Localizaciones</a></li>'
+  + '</ul></nav></header><main><h1>Consultar el tiempo en una localización</h1>'
+  + '<p>Se valoran las condiciones para el senderismo en un único punto de Galicia, durante ventanas.</p>'
+  + '<p>Una categoría favorable no garantiza el tiempo futuro ni certifica que la actividad sea segura.</p>'
+  + '<p>Que no haya aviso de nieve no significa que no haya nieve.</p>'
+  + '<noscript>La consulta de una localización necesita JavaScript. Esta página explica igualmente.</noscript>'
+  + '<section aria-labelledby="methodology-heading"><h2 id="methodology-heading">Cómo valoramos las condiciones</h2>'
+  + '<p>Los datos proceden de MeteoGalicia (MeteoSIX).</p></section></main><footer></footer>'
+
 // A complete artifact that satisfies every page the verifier requires.
 function validArtifact() {
   return {
@@ -70,11 +81,20 @@ function validArtifact() {
       head: '<meta name="referrer" content="same-origin">',
       body: locationBody,
     }),
+    'es/localizaciones/index.html': staticDocument({
+      lang: 'es',
+      canonical: 'https://saefora.com/es/localizaciones/',
+      alternateLanguage: 'gl',
+      alternate: 'https://saefora.com/localizacions/',
+      head: '<meta name="referrer" content="same-origin">',
+      body: spanishLocationBody,
+    }),
     '_payload.json': '[{}]',
     'es/_payload.json': '[{}]',
     'rutas/_payload.json': '[{}]',
     'es/rutas/_payload.json': '[{}]',
     'localizacions/_payload.json': '[{}]',
+    'es/localizaciones/_payload.json': '[{}]',
     '_nuxt/entry.js': 'export {}',
   }
 }
@@ -104,15 +124,18 @@ async function verify(root) {
   }
 }
 
-function replaceInLocation(search, replacement) {
+function replaceIn(path, search, replacement) {
   return (files) => {
-    const document = files['localizacions/index.html']
+    const document = files[path]
     assert.ok(document.includes(search), `fixture must contain ${search}`)
-    files['localizacions/index.html'] = document.replace(search, replacement)
+    files[path] = document.replace(search, replacement)
   }
 }
 
-test('accepts a complete artifact with the location entry', async (t) => {
+const replaceInLocation = (search, replacement) => replaceIn('localizacions/index.html', search, replacement)
+const replaceInSpanishLocation = (search, replacement) => replaceIn('es/localizaciones/index.html', search, replacement)
+
+test('accepts a complete artifact with both location entries', async (t) => {
   const root = await writeArtifact(t, validArtifact())
 
   assert.deepEqual(await verify(root), { exitCode: 0, stderr: '' })
@@ -202,6 +225,51 @@ const rejectedArtifacts = [
     name: 'static consultation control',
     mutate: replaceInLocation('<noscript>', '<form><input name="latitude"></form><noscript>'),
     message: /\/localizacions\/index\.html must not contain .*form/,
+  },
+  {
+    name: 'missing Spanish location document',
+    mutate: (files) => { delete files['es/localizaciones/index.html'] },
+    message: /Static output is missing: .*es\/localizaciones\/index\.html/,
+  },
+  {
+    name: 'missing Spanish location payload',
+    mutate: (files) => { delete files['es/localizaciones/_payload.json'] },
+    message: /Static output is missing: .*es\/localizaciones\/_payload\.json/,
+  },
+  {
+    name: 'Galician language on the Spanish location entry',
+    mutate: replaceInSpanishLocation('lang="es"', 'lang="gl"'),
+    message: /\/es\/localizaciones\/index\.html does not have lang="es"/,
+  },
+  {
+    name: 'a Galician canonical on the Spanish location entry',
+    mutate: replaceInSpanishLocation('rel="canonical" href="https://saefora.com/es/localizaciones/"', 'rel="canonical" href="https://saefora.com/localizacions/"'),
+    message: /\/es\/localizaciones\/index\.html does not contain "rel=\\"canonical\\" href=\\"https:\/\/saefora\.com\/es\/localizaciones\/\\""/,
+  },
+  {
+    name: 'missing Galician alternate on the Spanish location entry',
+    mutate: replaceInSpanishLocation('hreflang="gl"', 'hreflang="en"'),
+    message: /\/es\/localizaciones\/index\.html does not contain "rel=\\"alternate\\" hreflang=\\"gl\\"/,
+  },
+  {
+    name: 'missing referrer policy on the Spanish location entry',
+    mutate: replaceInSpanishLocation('<meta name="referrer" content="same-origin">', ''),
+    message: /\/es\/localizaciones\/index\.html does not contain "<meta name=\\"referrer\\" content=\\"same-origin\\">"/,
+  },
+  {
+    name: 'Galician navigation on the Spanish location entry',
+    mutate: replaceInSpanishLocation('href="/es/rutas/"', 'href="/rutas/"'),
+    message: /\/es\/localizaciones\/index\.html does not contain "href=\\"\/es\/rutas\/\\""/,
+  },
+  {
+    name: 'missing Spanish noscript notice',
+    mutate: replaceInSpanishLocation('<noscript>', '<p>'),
+    message: /does not contain "<noscript>La consulta de una localización necesita JavaScript\."/,
+  },
+  {
+    name: 'static consultation control on the Spanish location entry',
+    mutate: replaceInSpanishLocation('<noscript>', '<button>Consultar el punto</button><noscript>'),
+    message: /\/es\/localizaciones\/index\.html must not contain .*button/,
   },
 ]
 

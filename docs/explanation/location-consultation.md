@@ -1,9 +1,9 @@
 # Consulta dunha localización
 
 A consulta dunha localización valora as condicións para o sendeirismo nun
-único punto de Galicia, sen asocialo a unha ruta. Esta etapa publica só a
-entrada en galego, `/localizacions/`: explica o servizo e a metodoloxía e,
-con JavaScript, consulta as xanelas de dúas, catro ou seis horas dun punto a
+único punto de Galicia, sen asocialo a unha ruta. Publícase en galego,
+`/localizacions/`, e en castelán, `/es/localizaciones/`: cada entrada explica
+o servizo e a metodoloxía e, con JavaScript, consulta as xanelas de dúas, catro ou seis horas dun punto a
 partir das súas coordenadas. Aínda non ofrece busca por nome nin mapa. A
 [guía práctica](../how-to/consult-location-windows.md) percorre a consulta.
 
@@ -84,26 +84,32 @@ clasifícanse polo seu código; calquera outra resposta, un corpo ilexible, un
 erro de rede, a cancelación e o fin do prazo teñen a súa propia clase, sen
 expor o erro orixinal.
 
-## Páxina estática
+## Páxinas estáticas
 
-A páxina prerenderízase de forma explícita. Sen JavaScript mostra o título, a
-navegación entre Rutas e Localizacións, a explicación, a metodoloxía e un
-aviso `<noscript>` de que a consulta necesita JavaScript; non hai ningún
-formulario que pareza funcionar sen el. O formulario de coordenadas só se
-monta despois da hidratación. A portada segue levando ao catálogo
-de rutas.
+As dúas entradas prerenderízanse de forma explícita. Sen JavaScript cada unha
+mostra no seu idioma o título, a navegación entre Rutas e Localizacións, a
+explicación, a metodoloxía e un aviso `<noscript>` de que a consulta necesita
+JavaScript; non hai ningún formulario que pareza funcionar sen el. O
+formulario de coordenadas só se monta despois da hidratación, no idioma da
+entrada, e montalo non pide ningunha predición. A navegación da entrada
+castelá leva a `/es/rutas/` e `/es/localizaciones/`. As portadas seguen
+levando aos seus catálogos de rutas.
 
-O formulario de consulta xa ten os seus textos en galego e en castelán, coas
+O formulario de consulta ten os seus textos en galego e en castelán, coas
 mesmas claves e marcadores nos dous idiomas: etiquetas, erros dos campos,
 duracións, estados, rexeitamentos, fallos, categorías, condicións limitantes,
 horas e aviso de execución antiga. O idioma só cambia o texto; a petición, as
 horas de Europe/Madrid coa súa diferenza respecto a UTC, as coordenadas e os
-identificadores de modelo e malla son os mesmos. A única entrada publicada
-segue sendo a galega, que monta o formulario en galego.
+identificadores de modelo e malla son os mesmos, e os nomes das fontes non se
+traducen. Aínda non hai un selector de idioma entre as dúas entradas.
 
-A cabeceira declara `lang="gl"`, a URL canónica
-`https://saefora.com/localizacions/` e a alternativa en castelán
-`https://saefora.com/es/localizaciones/`, que se publicará nunha etapa
-posterior; mentres tanto non hai ningunha ligazón visible a ela. Tamén emite
-`<meta name="referrer" content="same-origin">`, para que as consultas futuras,
-que levarán coordenadas, non envíen o seu camiño a outros orixes.
+| Entrada | `lang` | Canónica | Alternativa |
+|---|---|---|---|
+| `/localizacions/` | `gl` | `https://saefora.com/localizacions/` | `es`: `https://saefora.com/es/localizaciones/` |
+| `/es/localizaciones/` | `es` | `https://saefora.com/es/localizaciones/` | `gl`: `https://saefora.com/localizacions/` |
+
+As dúas emiten `<meta name="referrer" content="same-origin">`, para que as
+consultas, que levan coordenadas, non envíen o seu camiño a outros orixes.
+`npm --prefix web run verify-static` comproba no resultado xerado e por HTTP
+directo os metadatos, os textos explicativos, a navegación e a ausencia de
+controis antes da hidratación nas dúas entradas.

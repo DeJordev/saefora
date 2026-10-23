@@ -1,0 +1,55 @@
+<script setup lang="ts">
+import { messages } from '../../../i18n/messages'
+import LocationConsultation from '../../../locationexperience/LocationConsultation.vue'
+import { locationMessages } from '../../../locationexperience/messages'
+
+defineOptions({ name: 'SpanishLocationEntryPage' })
+
+const text = locationMessages.es
+
+useHead({
+  title: `${text.title} · ${messages.es.brand}`,
+  htmlAttrs: { lang: 'es' },
+  link: [
+    { rel: 'canonical', href: 'https://saefora.com/es/localizaciones/' },
+    { rel: 'alternate', hreflang: 'gl', href: 'https://saefora.com/localizacions/' },
+  ],
+  // Later consultations carry coordinates; no path reaches other origins.
+  meta: [{ name: 'referrer', content: 'same-origin' }],
+})
+</script>
+
+<template>
+  <header>
+    {{ messages.es.brand }}
+    <nav :aria-label="text.navigation.label">
+      <ul>
+        <li><a href="/es/rutas/">{{ text.navigation.routes }}</a></li>
+        <li>
+          <a
+            href="/es/localizaciones/"
+            aria-current="page"
+          >{{ text.navigation.locations }}</a>
+        </li>
+      </ul>
+    </nav>
+  </header>
+  <main>
+    <h1>{{ text.heading }}</h1>
+    <p>{{ text.explanation }}</p>
+    <p>{{ text.uncertainty }}</p>
+    <p>{{ text.snow }}</p>
+    <noscript>{{ text.noScript }}</noscript>
+    <ClientOnly>
+      <LocationConsultation locale="es" />
+    </ClientOnly>
+    <section aria-labelledby="methodology-heading">
+      <h2 id="methodology-heading">
+        {{ text.methodology.heading }}
+      </h2>
+      <p>{{ text.methodology.indicators }}</p>
+      <p>{{ text.methodology.precedence }}</p>
+    </section>
+  </main>
+  <footer />
+</template>

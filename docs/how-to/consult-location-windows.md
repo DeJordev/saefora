@@ -2,8 +2,8 @@
 
 Esta guía consulta as xanelas candidatas de sendeirismo dun punto de Galicia
 cuxas coordenadas xa coñeces, durante xanelas de dúas, catro ou seis horas.
-Non precisa conta. Nesta etapa só existe a entrada en galego e non hai busca
-por nome nin mapa.
+Non precisa conta. A entrada existe en galego e en castelán; aínda non hai
+busca por nome nin mapa.
 
 Sae Fora valora unha predición, que é unha estimación con incerteza e non unha
 observación. Ningunha categoría certifica que o lugar, o seu acceso ou a
@@ -12,9 +12,9 @@ actividade sexan seguros. As regras da consulta están en
 
 ## 1. Abrir a entrada
 
-Abre `/localizacions/`. A páxina explica a valoración e a metodoloxía. O
-formulario só aparece con JavaScript; sen el, un aviso indica que a consulta
-o necesita.
+Abre `/localizacions/`, ou `/es/localizaciones/` para usala en castelán. A
+páxina explica a valoración e a metodoloxía. O formulario só aparece con
+JavaScript; sen el, un aviso indica que a consulta o necesita.
 
 ## 2. Escribir e confirmar o punto
 

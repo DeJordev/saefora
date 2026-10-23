@@ -227,6 +227,29 @@ const pages = [
     ],
     forbidden: locationEntryForbidden,
   },
+  {
+    path: '/es/localizaciones/index.html',
+    requestPath: '/es/localizaciones/',
+    lang: 'es',
+    canonical: 'https://saefora.com/es/localizaciones/',
+    alternateLanguage: 'gl',
+    alternate: 'https://saefora.com/localizacions/',
+    content: [
+      '<meta name="referrer" content="same-origin">',
+      'Consultar el tiempo en una localización',
+      'Se valoran las condiciones para el senderismo en un único punto de Galicia',
+      'Una categoría favorable no garantiza el tiempo futuro',
+      'Que no haya aviso de nieve no significa que no haya nieve.',
+      '<nav aria-label="Secciones">',
+      'href="/es/rutas/"',
+      'href="/es/localizaciones/" aria-current="page"',
+      '<section aria-labelledby="methodology-heading">',
+      'Cómo valoramos las condiciones',
+      'MeteoGalicia (MeteoSIX)',
+      '<noscript>La consulta de una localización necesita JavaScript.',
+    ],
+    forbidden: locationEntryForbidden,
+  },
 ]
 
 async function verifyStaticArtifact() {

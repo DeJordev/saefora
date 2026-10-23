@@ -41,7 +41,7 @@ export default defineNuxtConfig({
       // Catalogue shells and the location entry are generated explicitly
       // rather than discovered through crawled entry links; they carry no
       // route facts or coordinates.
-      routes: ['/rutas/', '/es/rutas/', '/localizacions/', ...(routeDetailInput ? routeDetailPaths(routeDetailInput) : [])],
+      routes: ['/rutas/', '/es/rutas/', '/localizacions/', '/es/localizaciones/', ...(routeDetailInput ? routeDetailPaths(routeDetailInput) : [])],
     },
   },
 })
