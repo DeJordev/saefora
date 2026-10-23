@@ -49,12 +49,11 @@ const clock = (local: LocalInstant) => `${local.time} (UTC${local.utcOffset})`
 const datedClock = (local: LocalInstant) => `${localDateLabel(local.instant, props.locale)}, ${clock(local)}`
 const dayLabel = (day: CandidateDay<CandidateWindow>) => localDateLabel(day.candidates[0]!.start, props.locale)
 
-function candidateRow(window: CandidateWindow, index: number) {
+function candidateRow(window: CandidateWindow) {
   const { start, end, endsOnLaterDate } = candidateTime(window)
   const indicator = window.limitingCondition?.indicator
   const limit = indicator === undefined ? '' : ` ${evaluationText.value.limitingCondition}: ${evaluationText.value.conditions[indicator]}.`
   return {
-    key: `${index}-${window.start}`,
     window,
     start: datedClock(start),
     end: endsOnLaterDate ? datedClock(end) : clock(end),
@@ -113,7 +112,7 @@ function onDayChange(event: Event): void {
     <ol>
       <li
         v-for="row in rows"
-        :key="row.key"
+        :key="row.window.start"
       >
         <time :datetime="row.window.start">{{ row.start }}</time> – <time :datetime="row.window.end">{{ row.end }}</time>{{ row.summary }}
       </li>
