@@ -16,13 +16,10 @@ function routeSectionOf(path: string): RouteSection | undefined {
   const segments = path.replace(/\/$/, '').split('/').slice(1)
   const locale: Locale = segments[0] === 'es' ? 'es' : 'gl'
   const [section, routeId, ...rest] = locale === 'es' ? segments.slice(1) : segments
-  if (section !== 'rutas' || rest.length > 0) {
+  if (section !== 'rutas' || routeId === '' || rest.length > 0) {
     return undefined
   }
-  if (routeId === undefined) {
-    return { locale, position: 'page' }
-  }
-  return routeId === '' ? undefined : { locale, position: 'location' }
+  return { locale, position: routeId === undefined ? 'page' : 'location' }
 }
 </script>
 
