@@ -362,7 +362,7 @@ describe('Spanish location entry', () => {
   })
 
   it('mounts the Spanish consultation after hydration without requesting a forecast', () => {
-    wrapper = mount(SpanishLocationEntryPage, { attachTo: document.body, global: { stubs: { ClientOnly: { template: '<div><slot /></div>' } } } })
+    wrapper = mount(SpanishLocationEntryPage, { global: { stubs: { ClientOnly: { template: '<div><slot /></div>' } } } })
 
     const form = wrapper.get('main form')
     expect(form.get('label[for="location-latitude"]').text()).toBe('Latitud')
