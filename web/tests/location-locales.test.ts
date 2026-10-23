@@ -317,6 +317,7 @@ describe('Spanish location entry', () => {
 
   // Prerendered HTML: ClientOnly renders nothing before hydration.
   const mountEntry = () => mount(SpanishLocationEntryPage, { global: { stubs: { ClientOnly: true } } })
+  const hydrated = { template: '<div><slot /></div>' }
 
   it('declares Spanish, its canonical URL, the reciprocal Galician alternate and a same-origin referrer', () => {
     mountEntry()
@@ -364,7 +365,7 @@ describe('Spanish location entry', () => {
   })
 
   it('mounts the Spanish consultation after hydration without requesting a forecast', () => {
-    wrapper = mount(SpanishLocationEntryPage, { global: { stubs: { ClientOnly: { template: '<div><slot /></div>' } } } })
+    wrapper = mount(SpanishLocationEntryPage, { global: { stubs: { ClientOnly: hydrated } } })
 
     const form = wrapper.get('main form')
     expect(form.get('label[for="location-latitude"]').text()).toBe('Latitud')
@@ -372,7 +373,6 @@ describe('Spanish location entry', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
   })
   describe('composed by the app', () => {
-    const hydrated = { template: '<div><slot /></div>' }
     const locationsCurrent = [
       ['Rutas', '/es/rutas/', undefined],
       ['Localizaciones', '/es/localizaciones/', 'page'],

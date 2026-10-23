@@ -6,6 +6,8 @@ import type { Locale } from './i18n/messages'
 
 type ExperienceSection = { locale: Locale, current: Experience, position: ExperiencePosition }
 
+const locationEntries = new Map<string, Locale>([['localizacions', 'gl'], ['es/localizaciones', 'es']])
+
 const route = useRoute()
 const experienceSection = computed(() => experienceSectionOf(route.path))
 
@@ -13,9 +15,9 @@ const experienceSection = computed(() => experienceSectionOf(route.path))
 // with or without a trailing slash; any other path gets no navigation.
 function experienceSectionOf(path: string): ExperienceSection | undefined {
   const segments = path.replace(/\/$/, '').split('/').slice(1)
-  const location = segments.join('/')
-  if (location === 'localizacions' || location === 'es/localizaciones') {
-    return { locale: location === 'localizacions' ? 'gl' : 'es', current: 'locations', position: 'page' }
+  const locationLocale = locationEntries.get(segments.join('/'))
+  if (locationLocale) {
+    return { locale: locationLocale, current: 'locations', position: 'page' }
   }
   const locale: Locale = segments[0] === 'es' ? 'es' : 'gl'
   const [section, routeId, ...rest] = locale === 'es' ? segments.slice(1) : segments
