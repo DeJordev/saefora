@@ -109,9 +109,20 @@ distinto parte do seu primeiro día, tamén se volve a un anterior mentres as
 consultas seguen en curso. Para o mesmo punto, unha nova duración ou unha nova
 confirmación conservan o día se segue tendo xanelas; se non, amósase o primeiro
 día e anúnciase que o anterior xa non ten xanelas. Editar os campos ou
-enviar campos non válidos non cambia o día. Mentres carga, despois dun fallo ou
-cando a resposta non ten xanelas non se amosa ningún día nin ningunha xanela
-anterior. O día non se garda na URL, no historial nin no navegador.
+enviar campos non válidos non cambia o día nin a consulta en curso. Mentres
+carga, despois dun fallo ou cando a resposta non ten xanelas non se amosa
+ningún día nin ningunha xanela anterior, pero o día do mesmo punto lémbrase:
+un reintento ou outra duración con xanelas nese día recupérano sen aviso. O día
+non se garda na URL, no historial nin no navegador.
+
+O día só se reconcilia co resultado que a consulta vixente acepta. Unha
+resposta tardía dun punto ou dunha duración substituídos, mesmo do mesmo punto,
+non cambia a data, as opcións, as xanelas, as liñas de estado nin o foco,
+aínda que o transporte ignore a cancelación; tampouco unha que chegue despois
+de desmontar a páxina. As probas montadas de `web/tests/` cobren estas
+transicións con respostas diferidas. O percorrido en Chromium co teclado é
+evidencia automatizada, non unha revisión manual de accesibilidade nin con
+lectores de pantalla.
 
 ## Páxinas estáticas
 

@@ -58,18 +58,38 @@ válidos, a consulta en curso continúa co punto anterior. Editar os campos sen
 confirmalos tampouco a cambia.
 
 A lista titúlase coa duración consultada, por exemplo «Xanelas candidatas de
-4 horas». Cada xanela candidata indica o inicio e o fin na hora de Galicia, coa
-diferenza respecto a UTC, e a data do fin se cae noutro día. Na noite do
+4 horas», e amosa un só día. Cada xanela candidata indica o inicio e o fin na
+hora de Galicia, coa diferenza respecto a UTC, e a data do fin se cae noutro
+día. Na noite do
 cambio de hora de outono a mesma hora aparece dúas veces; a diferenza horaria
 distíngueas. A categoría aparece en texto: favorable, mixta, desfavorable ou
 valoración incompleta. As mixtas e desfavorables nomean a condición limitante
-principal. Se ningunha é favorable, amósanse igualmente todas.
+principal. A liña de estado conta as xanelas de todos os días e avisa se
+ningunha é favorable; as xanelas amósanse igualmente.
+
+## 5. Elixir o día
+
+O selector «Día» lista só as datas, na hora de Galicia, nas que empeza algunha
+xanela, e parte da primeira. Unha xanela que remata despois da medianoite
+aparece no día no que empeza. Co teclado chégase a el co tabulador e
+manéxase coma calquera lista despregable. O cambio só filtra o resultado
+xa recibido: non se fai outra consulta e o foco segue no selector. Unha liña
+de estado anuncia o día, o seu número de xanelas e, se é o caso, que ningunha
+dese día é favorable.
+
+Se cambias a duración, reintentas ou volves confirmar o mesmo punto, o día
+elixido mantense se o novo resultado ten xanelas nel. Se non as ten, amósase o
+primeiro día dispoñible e a liña de estado avisa de que o día anterior xa non
+ten xanelas. Mentres a consulta carga, ou se o resultado non ten xanelas, non
+se amosa ningún día; cando outra duración volve ter xanelas nese día,
+recupérase. Ao confirmar un punto distinto, o selector volve ao seu primeiro
+día. O día non se garda na ligazón nin no navegador.
 
 Por riba das xanelas figuran a hora da consulta, o modelo e a malla da
 predición, a súa execución e a súa antigüidade, e un aviso se a execución é
 antiga.
 
-## 5. Resultados sen xanelas e fallos
+## 6. Resultados sen xanelas e fallos
 
 | Mensaxe | Que significa | Reintentar |
 |---|---|---|
