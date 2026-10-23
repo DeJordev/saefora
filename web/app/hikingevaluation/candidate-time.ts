@@ -1,15 +1,13 @@
 /**
- * Local presentation of candidate window instants. Routes are in Galicia, so
- * every instant is shown in Europe/Madrid whatever the browser's time zone.
+ * Local presentation of candidate window instants. Hiking is evaluated only in
+ * Galicia, so every instant is shown in Europe/Madrid whatever the browser's
+ * time zone.
  * Each local time keeps its source instant and UTC offset: around the autumn
  * change the same wall time occurs twice, and only the offset tells the two
  * instants apart. Candidates are never merged or shifted.
  */
 import { messages, type Locale } from '../i18n/messages'
 import { formatCalendarDay } from '../i18n/numeric-format'
-
-/** Time zone of every presented route instant. */
-export const ROUTE_TIME_ZONE = 'Europe/Madrid'
 
 /** One UTC instant read as Europe/Madrid wall time. */
 export type LocalInstant = {
@@ -32,7 +30,7 @@ export type CandidateTime = {
 }
 
 const WALL_CLOCK = new Intl.DateTimeFormat('en-GB', {
-  timeZone: ROUTE_TIME_ZONE,
+  timeZone: 'Europe/Madrid',
   hourCycle: 'h23',
   year: 'numeric',
   month: '2-digit',

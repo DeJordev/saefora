@@ -40,8 +40,8 @@ export function candidateDays<T extends { start: string }>(candidates: readonly 
 /**
  * Chooses the day to present: the retained date while it still has
  * candidates, otherwise the first available day. Without days the retained
- * date is kept, so a later evaluation of the same route applies the same
- * rule. Only a retained date that disappeared reports it; the initial
+ * date is kept, so a later evaluation of the same route or point applies the
+ * same rule. Only a retained date that disappeared reports it; the initial
  * default does not.
  */
 export function reconcileDay(days: readonly { date: string }[], retained: string | undefined): DaySelection {
