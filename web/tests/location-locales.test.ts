@@ -64,15 +64,16 @@ async function confirm(view: VueWrapper, latitude = '42,8806', longitude = '-8,5
 
 const status = (view: VueWrapper) => view.get('[role="status"]').text()
 const rows = (view: VueWrapper) => view.findAll('ol li').map((row) => row.text().replace(/\s+/g, ' '))
-const errorText = (view: VueWrapper, axis: string) => view.find(`#location-${axis}-error`).text()
-
-/** Every string leaf as `path -> sorted placeholders`, so gl and es can be compared structurally. */
-function placeholderShape(node: unknown, path = ''): Record<string, string> {
+/** Every string leaf of a resource tree, keyed by its dotted path. */
+function leaves(node: unknown, path = ''): Record<string, string> {
   if (typeof node === 'string') {
-    return { [path]: [...node.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort().join(',') }
+    return { [path]: node }
   }
-  return Object.assign({}, ...Object.entries(node as object).map(([key, value]) => placeholderShape(value, `${path}.${key}`)))
+  return Object.assign({}, ...Object.entries(node as object).map(([key, value]) => leaves(value, path === '' ? key : `${path}.${key}`)))
 }
+
+const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort()
+const placeholderShape = (resources: object) => Object.fromEntries(Object.entries(leaves(resources)).map(([path, text]) => [path, placeholders(text)]))
 
 describe('location resources', () => {
   it('give Spanish exactly the Galician keys and interpolation placeholders', () => {
@@ -81,13 +82,10 @@ describe('location resources', () => {
   })
 
   it('translate every Spanish string rather than repeating the Galician one', () => {
-    const galician = placeholderShape(locationMessages.gl)
-    const repeated = Object.keys(galician).filter((path) => {
-      const read = (messages: object) => path.split('.').slice(1).reduce<unknown>((node, key) => (node as Fields)[key], messages)
-      return read(locationMessages.es) === read(locationMessages.gl)
-    })
+    const spanish = leaves(locationMessages.es)
+    const repeated = Object.entries(leaves(locationMessages.gl)).filter(([path, text]) => spanish[path] === text).map(([path]) => path)
     // These phrases are spelled identically in both languages.
-    expect(repeated.sort()).toEqual(['.consultation.duration.option', '.consultation.heading', '.consultation.retry', '.navigation.routes'])
+    expect(repeated.sort()).toEqual(['consultation.duration.option', 'consultation.heading', 'consultation.retry', 'navigation.routes'])
   })
 })
 
@@ -129,7 +127,7 @@ describe('LocationConsultation locale', () => {
 
     await confirm(view, latitude, longitude)
 
-    expect(errorText(view, axis)).toBe(message)
+    expect(view.get(`#location-${axis}-error`).text()).toBe(message)
     expect(view.get(`#location-${axis}`).attributes('aria-describedby')).toBe(`location-${axis}-hint location-${axis}-error`)
     expect(document.activeElement).toBe(view.get(`#location-${axis}`).element)
     expect(status(view)).toBe('Revisa los campos marcados.')
