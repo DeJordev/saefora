@@ -16,8 +16,8 @@ const areaState = (page) => mapBlock(page).locator('[data-area-state]')
 const searchControl = (page) => mapBlock(page).locator('button[data-area-search]')
 const resetControl = (page) => mapBlock(page).locator('button[data-area-reset]')
 const markers = (page) => mapBlock(page).locator('.catalogue-map-marker')
-const cards = (page) => page.locator('ul > li')
-const cardLinks = (page) => page.locator('ul > li a')
+const cards = (page) => page.locator('main ul > li')
+const cardLinks = (page) => page.locator('main ul > li a')
 
 // Records list requests and answers those with an area deterministically.
 async function listRequests(page, base) {
@@ -115,7 +115,7 @@ const catalogueMapUse = (base, prefix, text, width) => async (page) => {
   const [search] = await Promise.all([page.waitForRequest((request) => new URL(request.url()).searchParams.has('bbox')), page.keyboard.press('Enter')])
   assertArea(new URL(search.url()), 'search')
   await expectText(areaState(page), text.appliedArea)
-  await page.waitForFunction(() => document.querySelectorAll('ul > li').length === 1, null, { timeout: WAIT_MS })
+  await page.waitForFunction(() => document.querySelectorAll('main ul > li').length === 1, null, { timeout: WAIT_MS })
   if (await markers(page).count() !== 1) throw new Error('markers do not follow the searched results')
   await assertFocused(searchControl(page))
   if (!new URL(page.url()).searchParams.has('bbox') || page.url() === query) throw new Error('search did not share its area')
@@ -123,7 +123,7 @@ const catalogueMapUse = (base, prefix, text, width) => async (page) => {
   await focusByTab(page, resetControl(page))
   const [reset] = await Promise.all([page.waitForRequest((request) => new URL(request.url()).pathname === '/api/v1/routes'), page.keyboard.press('Enter')])
   if (new URL(reset.url()).searchParams.has('bbox')) throw new Error('reset kept the area')
-  await page.waitForFunction((count) => document.querySelectorAll('ul > li').length === count, loaded, { timeout: WAIT_MS })
+  await page.waitForFunction((count) => document.querySelectorAll('main ul > li').length === count, loaded, { timeout: WAIT_MS })
   await assertFocused(resetControl(page))
   if (new URL(page.url()).searchParams.has('bbox')) throw new Error('reset kept the area in the URL')
   if (await page.evaluate(() => window.__geolocationCalls) !== 0) throw new Error('the map requested geolocation')
@@ -151,7 +151,7 @@ const catalogueMapFailure = (base, prefix, text) => async (page) => {
   const [reset] = await Promise.all([page.waitForRequest((request) => new URL(request.url()).pathname === '/api/v1/routes'), page.keyboard.press('Enter')])
   if (new URL(reset.url()).searchParams.has('bbox')) throw new Error('reset kept the area')
   await assertFocused(resetControl(page))
-  await page.waitForFunction(() => document.querySelectorAll('ul > li').length > 1, null, { timeout: WAIT_MS })
+  await page.waitForFunction(() => document.querySelectorAll('main ul > li').length > 1, null, { timeout: WAIT_MS })
   cartography.failStyle = false
   await mapControl(page).focus()
   await page.keyboard.press('Enter')

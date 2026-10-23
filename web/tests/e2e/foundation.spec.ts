@@ -110,7 +110,7 @@ for (const entry of entries) {
     await expect(page.locator('html')).toHaveAttribute('lang', entry.language)
     await expect(listStatus(page)).toHaveText(entry.error)
     await expect(page.getByRole('button', { name: entry.retry, exact: true })).toBeVisible()
-    await expect(page.getByRole('list')).toHaveCount(0)
+    await expect(page.getByRole('main').getByRole('list')).toHaveCount(0)
     expect(await blockingAxeViolations(page, testInfo)).toEqual([])
     // The managed API's generic list 500 is contractual in this scenario.
     const contractualListResponse = { status: 500, url: firstPageURL(page) }

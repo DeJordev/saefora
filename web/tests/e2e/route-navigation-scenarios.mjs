@@ -46,7 +46,7 @@ export function navigationListing(url) {
 
 const filtered = (prefix) => `${prefix}/rutas/?bbox=${AREA}&maxDurationMinutes=${DURATION}`
 const detail = (prefix, item) => `${prefix}/rutas/${item.id}/`
-const cards = (page) => page.locator('ul > li a')
+const cards = (page) => page.locator('main ul > li a')
 const continuation = (page) => page.locator('ul ~ button')
 const historyLength = (page) => page.evaluate(() => history.length)
 const scrollY = (page) => page.evaluate(() => window.scrollY)

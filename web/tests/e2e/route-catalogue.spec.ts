@@ -75,11 +75,11 @@ for (const entry of catalogueLocales) {
     await page.goto(entry.catalogue)
 
     await expect(listStatus(page)).toHaveText(entry.loading)
-    await expect(page.getByRole('list')).toHaveCount(0)
+    await expect(page.getByRole('main').getByRole('list')).toHaveCount(0)
     hold.release()
 
     await expect(listStatus(page)).toHaveText(entry.empty)
-    await expect(page.getByRole('list')).toHaveCount(0)
+    await expect(page.getByRole('main').getByRole('list')).toHaveCount(0)
     await expect(continuation(page, entry)).toHaveCount(0)
     await expect(firstPageRetry(page, entry)).toHaveCount(0)
     expect(await catalogue.blockingAxeViolations(testInfo)).toEqual([])
@@ -96,7 +96,7 @@ for (const entry of catalogueLocales) {
 
     await expect(listStatus(page)).toHaveText(entry.error)
     await expect(page.getByRole('main')).not.toContainText('error')
-    await expect(page.getByRole('list')).toHaveCount(0)
+    await expect(page.getByRole('main').getByRole('list')).toHaveCount(0)
     expect(await catalogue.blockingAxeViolations(testInfo)).toEqual([])
 
     await firstPageRetry(page, entry).focus()
@@ -124,7 +124,7 @@ for (const entry of catalogueLocales) {
     await page.keyboard.press(entry.durationKey)
 
     await expect(listStatus(page)).toHaveText(entry.filteredEmpty)
-    await expect(page.getByRole('list')).toHaveCount(0)
+    await expect(page.getByRole('main').getByRole('list')).toHaveCount(0)
     await expect(continuation(page, entry)).toHaveCount(0)
     await expect(select).toBeFocused()
     expect(await catalogue.blockingAxeViolations(testInfo)).toEqual([])
