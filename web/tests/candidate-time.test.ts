@@ -5,7 +5,7 @@ import {
   chronologicalCandidates,
   localDateLabel,
   localInstant,
-} from '../app/routeexperience/candidate-time'
+} from '../app/hikingevaluation/candidate-time'
 
 const HOST_TIME_ZONE = process.env.TZ
 
@@ -17,7 +17,7 @@ afterEach(() => {
 async function importOnHost(hostTimeZone: string) {
   process.env.TZ = hostTimeZone
   vi.resetModules()
-  return import('../app/routeexperience/candidate-time')
+  return import('../app/hikingevaluation/candidate-time')
 }
 
 describe('localInstant', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { isPresentedEvidence } from '../app/routeexperience/candidate-evidence'
+import { isPresentedEvidence } from '../app/hikingevaluation/candidate-evidence'
 
 // A candidate whose presented evidence covers every optional field and every
 // discriminated observation and absence the contract defines.

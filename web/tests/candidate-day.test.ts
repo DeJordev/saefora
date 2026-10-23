@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { candidateDays, reconcileDay } from '../app/routeexperience/candidate-day'
+import { candidateDays, reconcileDay } from '../app/hikingevaluation/candidate-day'
 
 const HOST_TIME_ZONE = process.env.TZ
 
@@ -82,7 +82,7 @@ describe('candidateDays', () => {
     async (hostTimeZone) => {
       process.env.TZ = hostTimeZone
       vi.resetModules()
-      const onHost = await import('../app/routeexperience/candidate-day')
+      const onHost = await import('../app/hikingevaluation/candidate-day')
       const lateUtcEvening = window('2026-07-10T22:00:00Z')
       const morning = window('2026-07-10T08:00:00Z')
 

@@ -6,7 +6,7 @@
  * Stale status is whatever the server warned: no threshold is applied here.
  */
 import type { Locale } from '../i18n/messages'
-import { localDateLabel, localInstant } from './candidate-time'
+import { localDateLabel, localInstant } from '../hikingevaluation/candidate-time'
 import { isRunBearing, type RouteEvaluation } from './route-evaluation'
 
 /** The promoted run that a run-bearing outcome evaluated. */

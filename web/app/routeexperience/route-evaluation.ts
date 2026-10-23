@@ -18,7 +18,7 @@
 import type {
   CandidateWindow, InsufficientHorizonEvaluation, NoForecastEvaluation, ReadyEvaluation, RouteEvaluationOutcome,
 } from '../../generated/types.gen'
-import { isPresentedEvidence, utcInstantMs } from './candidate-evidence'
+import { isPresentedEvidence, utcInstantMs } from '../hikingevaluation/candidate-evidence'
 import { routePublication, type RoutePublication } from './route-publication'
 
 /** The evaluated duration and outcome of one publication, as the server supplied them. */

@@ -1,7 +1,7 @@
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import CandidateConditions from '../app/routeexperience/CandidateConditions.vue'
+import CandidateConditions from '../app/hikingevaluation/CandidateConditions.vue'
 import type { AbsenceCause, CandidateWindow, ConditionIndicator } from '../generated/types.gen'
 
 type Locale = 'gl' | 'es'
