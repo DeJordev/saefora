@@ -17,8 +17,8 @@ import type {
   AbsenceCause, CandidateWindow, ConditionAbsence, ConditionObservation, PointOrder,
 } from '../../generated/types.gen'
 import { messages, type Locale } from '../i18n/messages'
+import { formatCalendarDay, numberLocales } from '../i18n/numeric-format'
 import { localDateLabel, localInstant } from './candidate-time'
-import { numberLocales, routeFactFormat } from './route-facts'
 
 const props = defineProps<{
   locale: Locale
@@ -90,7 +90,7 @@ function absenceSegments(absence: ConditionAbsence): Segment[] {
   if (absence.indicator !== 'daylight') {
     return findingSegments(absence, causeText(absence.cause))
   }
-  const date = { datetime: absence.solarDate, label: routeFactFormat(props.locale).calendarDay(absence.solarDate) }
+  const date = { datetime: absence.solarDate, label: formatCalendarDay(absence.solarDate, props.locale) }
   return [{ text: `${point(absence.pointOrder)}, ${evidence.value.solarDate} ` }, date, { text: `: ${causeText(absence.cause)}` }]
 }
 

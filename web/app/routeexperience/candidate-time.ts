@@ -6,7 +6,7 @@
  * instants apart. Candidates are never merged or shifted.
  */
 import { messages, type Locale } from '../i18n/messages'
-import { routeFactFormat } from './route-facts'
+import { formatCalendarDay } from '../i18n/numeric-format'
 
 /** Time zone of every presented route instant. */
 export const ROUTE_TIME_ZONE = 'Europe/Madrid'
@@ -87,5 +87,5 @@ export function localDateLabel(instant: string, locale: Locale): string {
   const { date } = localInstant(instant)
   const [year, month, day] = date.split('-').map(Number)
   const weekday = new Date(Date.UTC(year!, month! - 1, day!)).getUTCDay()
-  return `${messages[locale].calendar.weekdays[weekday]}, ${routeFactFormat(locale).calendarDay(date)}`
+  return `${messages[locale].calendar.weekdays[weekday]}, ${formatCalendarDay(date, locale)}`
 }
