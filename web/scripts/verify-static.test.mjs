@@ -134,9 +134,41 @@ function replaceIn(path, search, replacement) {
 
 const replaceInLocation = (search, replacement) => replaceIn('localizacions/index.html', search, replacement)
 const replaceInSpanishLocation = (search, replacement) => replaceIn('es/localizaciones/index.html', search, replacement)
+const replaceInCatalogue = (search, replacement) => replaceIn('rutas/index.html', search, replacement)
+const replaceInSpanishCatalogue = (search, replacement) => replaceIn('es/rutas/index.html', search, replacement)
+
+const catalogueNavigation = '<nav aria-label="Seccións"><ul>'
+  + '<li><a href="/rutas/" aria-current="page">Rutas</a></li>'
+  + '<li><a href="/localizacions/">Localizacións</a></li></ul></nav>'
+const spanishCatalogueNavigation = '<nav aria-label="Secciones"><ul>'
+  + '<li><a href="/es/rutas/" aria-current="page">Rutas</a></li>'
+  + '<li><a href="/es/localizaciones/">Localizaciones</a></li></ul></nav>'
+
+// The shared navigation renders before the page's own landmarks.
+function withCatalogueNavigation(files) {
+  replaceInCatalogue('<header>', `${catalogueNavigation}<header>`)(files)
+  replaceInSpanishCatalogue('<header>', `${spanishCatalogueNavigation}<header>`)(files)
+}
 
 test('accepts a complete artifact with both location entries', async (t) => {
   const root = await writeArtifact(t, validArtifact())
+
+  assert.deepEqual(await verify(root), { exitCode: 0, stderr: '' })
+})
+
+test('accepts catalogues with their exact section navigation', async (t) => {
+  const files = validArtifact()
+  withCatalogueNavigation(files)
+  const root = await writeArtifact(t, files)
+
+  assert.deepEqual(await verify(root), { exitCode: 0, stderr: '' })
+})
+
+test('accepts section navigation that carries component scope attributes', async (t) => {
+  const files = validArtifact()
+  const scoped = catalogueNavigation.replace(/<(nav|ul|li|a)\b([^>]*)>/g, '<$1$2 data-v-0a1b2c3d>')
+  replaceInCatalogue('<header>', `${scoped}<header>`)(files)
+  const root = await writeArtifact(t, files)
 
   assert.deepEqual(await verify(root), { exitCode: 0, stderr: '' })
 })
@@ -270,6 +302,83 @@ const rejectedArtifacts = [
     name: 'static consultation control on the Spanish location entry',
     mutate: replaceInSpanishLocation('<noscript>', '<button>Consultar el punto</button><noscript>'),
     message: /\/es\/localizaciones\/index\.html must not contain .*button/,
+  },
+  {
+    name: 'a route list in the catalogue shell',
+    mutate: replaceInCatalogue('</main>', '<ul><li>Ruta do Pindo</li></ul></main>'),
+    message: /\/rutas\/index\.html must not contain <ul/,
+  },
+  {
+    name: 'a route list in main beside the section navigation',
+    mutate: (files) => {
+      withCatalogueNavigation(files)
+      replaceInCatalogue('</main>', '<ul><li>Ruta do Pindo</li></ul></main>')(files)
+    },
+    message: /\/rutas\/index\.html must not contain <ul/,
+  },
+  {
+    name: 'route facts in a Spanish catalogue list beside the section navigation',
+    mutate: (files) => {
+      withCatalogueNavigation(files)
+      replaceInSpanishCatalogue('</main>', '<dl><dt>Distancia</dt><dd>12 km</dd></dl></main>')(files)
+    },
+    message: /\/es\/rutas\/index\.html must not contain <dl/,
+  },
+  {
+    name: 'a detail link outside main beside the section navigation',
+    mutate: (files) => {
+      withCatalogueNavigation(files)
+      replaceInCatalogue('<footer></footer>', '<footer><a href="/rutas/pindo/">Pindo</a></footer>')(files)
+    },
+    message: /\/rutas\/index\.html must not contain .*rutas/,
+  },
+  {
+    name: 'a Spanish detail link outside main beside the section navigation',
+    mutate: (files) => {
+      withCatalogueNavigation(files)
+      replaceInSpanishCatalogue('<footer></footer>', '<footer><a href="/es/rutas/pindo/">Pindo</a></footer>')(files)
+    },
+    message: /\/es\/rutas\/index\.html must not contain .*rutas/,
+  },
+  {
+    name: 'a detail link inside a fake section navigation',
+    mutate: replaceInCatalogue('<header>', catalogueNavigation.replace('</ul>', '<li><a href="/rutas/pindo/">Pindo</a></li></ul>') + '<header>'),
+    message: /\/rutas\/index\.html contains navigation other than its exact section navigation/,
+  },
+  {
+    name: 'an extra link in the section navigation',
+    mutate: replaceInSpanishCatalogue('<header>', spanishCatalogueNavigation.replace('</ul>', '<li><a href="https://example.com/">Externo</a></li></ul>') + '<header>'),
+    message: /\/es\/rutas\/index\.html contains navigation other than its exact section navigation/,
+  },
+  {
+    name: 'Galician section navigation on the Spanish catalogue',
+    mutate: replaceInSpanishCatalogue('<header>', `${catalogueNavigation}<header>`),
+    message: /\/es\/rutas\/index\.html contains navigation other than its exact section navigation/,
+  },
+  {
+    name: 'section navigation that marks Locations as current on the catalogue',
+    mutate: replaceInCatalogue('<header>', catalogueNavigation
+      .replace(' aria-current="page"', '')
+      .replace('href="/localizacions/"', 'href="/localizacions/" aria-current="page"') + '<header>'),
+    message: /\/rutas\/index\.html contains navigation other than its exact section navigation/,
+  },
+  {
+    name: 'a second section navigation',
+    mutate: replaceInCatalogue('<header>', `${catalogueNavigation}${catalogueNavigation}<header>`),
+    message: /\/rutas\/index\.html contains navigation other than its exact section navigation/,
+  },
+  {
+    name: 'an unclosed section navigation',
+    mutate: replaceInCatalogue('<header>', `${catalogueNavigation.replace('</nav>', '')}<header>`),
+    message: /\/rutas\/index\.html contains navigation other than its exact section navigation/,
+  },
+  {
+    name: 'route facts copied into the catalogue payload',
+    mutate: (files) => {
+      withCatalogueNavigation(files)
+      files['rutas/_payload.json'] = '[{"distanceMeters":12000}]'
+    },
+    message: /\/rutas\/_payload\.json must not contain distanceMeters/,
   },
 ]
 

@@ -99,7 +99,11 @@ como coa ligazón visible do detalle, reaparecen as tarxetas cargadas, a
 continuación e a posición sen pedir nada
 ([volver ao catálogo](../explanation/route-navigation.md#volver-ao-catálogo)).
 `npm --prefix web run verify-static` comproba os metadatos de idioma e que a
-carcasa non contén feitos nin ligazóns de rutas.
+carcasa non contén feitos nin ligazóns de rutas. A única excepción admitida é
+unha navegación de seccións exacta no idioma do catálogo: as ligazóns a Rutas,
+marcada como páxina actual, e a Localizacións. Calquera outra navegación, unha
+segunda, outra lingua ou unha ligazón engadida fai fallar a comprobación, e o
+resto do documento segue sen poder levar listas, feitos nin ligazóns de detalle.
 
 As entradas `/` e `/es/` levan ao catálogo do seu idioma despois da
 hidratación e ofrecen unha ligazón HTML ordinaria se non hai JavaScript; a

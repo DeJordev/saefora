@@ -118,6 +118,28 @@ function requireLandmarks(document, documentPath) {
   }
 }
 
+// The exact section navigation is the only list and route link a catalogue
+// shell may carry. A component scope attribute is the only variation allowed.
+function catalogueNavigation({ label, routesHref, locationsHref, locations }) {
+  const scope = '(?: data-v-[0-9a-f]{8})*'
+  return new RegExp(`<nav aria-label="${label}"${scope}><ul${scope}>`
+    + `<li${scope}><a href="${routesHref}" aria-current="page"${scope}>Rutas</a></li>`
+    + `<li${scope}><a href="${locationsHref}"${scope}>${locations}</a></li></ul></nav>`)
+}
+
+// Removes the recognized navigation so the shell's leak checks still apply to
+// everything else; any other navigation fails closed rather than being trusted.
+function withoutCatalogueNavigation(document, page) {
+  const navigationCount = (document.match(/<nav\b/g) ?? []).length
+  if (navigationCount === 0) {
+    return document
+  }
+  if (navigationCount > 1 || !page.navigation.test(document)) {
+    throw new Error(`Static document ${page.path} contains navigation other than its exact section navigation.`)
+  }
+  return document.replace(page.navigation, '')
+}
+
 // A prerendered catalogue is a generic loading shell: live route facts,
 // detail links and outcome states must never enter unguarded static output.
 const catalogueShellForbidden = [
@@ -188,6 +210,12 @@ const pages = [
       'Rutas de sendeirismo',
       'Cargando as rutas.',
     ],
+    navigation: catalogueNavigation({
+      label: 'Seccións',
+      routesHref: '/rutas/',
+      locationsHref: '/localizacions/',
+      locations: 'Localizacións',
+    }),
     forbidden: catalogueShellForbidden,
   },
   {
@@ -202,6 +230,12 @@ const pages = [
       'Rutas de senderismo',
       'Cargando las rutas.',
     ],
+    navigation: catalogueNavigation({
+      label: 'Secciones',
+      routesHref: '/es/rutas/',
+      locationsHref: '/es/localizaciones/',
+      locations: 'Localizaciones',
+    }),
     forbidden: catalogueShellForbidden,
   },
   {
@@ -260,7 +294,8 @@ async function verifyStaticArtifact() {
       requireMetadata(document, page)
       requireLandmarks(document, page.path)
       requireDocumentContent(document, page.content, page.path)
-      rejectDocumentContent(document, page.forbidden, page.path)
+      const checkedDocument = page.navigation ? withoutCatalogueNavigation(document, page) : document
+      rejectDocumentContent(checkedDocument, page.forbidden, page.path)
       const payloadPath = page.path.replace(/index\.html$/, '_payload.json')
       const payload = await readFile(resolve(staticDirectory, `.${payloadPath}`), 'utf8')
       rejectDocumentContent(payload, page.forbidden, payloadPath)
