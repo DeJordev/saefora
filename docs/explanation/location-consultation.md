@@ -84,6 +84,35 @@ clasifícanse polo seu código; calquera outra resposta, un corpo ilexible, un
 erro de rede, a cancelación e o fin do prazo teñen a súa propia clase, sen
 expor o erro orixinal.
 
+## Días candidatos
+
+`LocationCandidateDays.vue` amosa as xanelas da valoración aceptada día a día.
+Un selector nativo co rótulo «Día» lista só as datas de inicio en
+Europe/Madrid que teñen xanelas, en orde, e parte da primeira. Agrúpanse
+coas funcións compartidas de `hikingevaluation/`: unha xanela que cruza a
+medianoite pertence ao día no que empeza e nomea a data de fin, e as dúas
+02:00 do cambio de outono distínguense pola súa diferenza respecto a UTC. O
+día elixido amosa todas as súas xanelas por separado e en orde cronolóxica,
+con todas as categorías; non se filtra por categoría, non se ordena por
+valoración nin se fusionan xanelas.
+
+Cambiar de día só cambia a presentación: non envía ningunha petición nin move
+o foco, e unha liña de estado anuncia a data e o número de xanelas, xunto cun
+aviso se ningunha dese día é favorable. A liña de estado principal conta as
+xanelas de toda a valoración e, se ningunha de ningún día é favorable,
+dío así; un día sen xanelas favorables segue sendo seleccionable e non se
+confunde cunha consulta sen xanelas.
+
+O día pertence ao punto confirmado, comparado pola súa latitude e lonxitude
+numéricas, non pola escritura dos campos nin polo punto da predición. Un punto
+distinto parte do seu primeiro día, tamén se volve a un anterior mentres as
+consultas seguen en curso. Para o mesmo punto, unha nova duración ou unha nova
+confirmación conservan o día se segue tendo xanelas; se non, amósase o primeiro
+día e anúnciase que o anterior xa non ten xanelas. Editar os campos ou
+enviar campos non válidos non cambia o día. Mentres carga, despois dun fallo ou
+cando a resposta non ten xanelas non se amosa ningún día nin ningunha xanela
+anterior. O día non se garda na URL, no historial nin no navegador.
+
 ## Páxinas estáticas
 
 As dúas entradas prerenderízanse de forma explícita. Sen JavaScript cada unha

@@ -223,7 +223,7 @@ describe('LocationConsultation locale', () => {
 
     await confirm(view)
 
-    expect(status(view)).toBe('Valoración cargada: 6 ventanas candidatas.')
+    expect(status(view)).toBe('Valoración cargada: 6 ventanas candidatas en total.')
     expect(view.get('#candidates-heading').text()).toBe('Ventanas candidatas de 2 horas')
     expect(rows(view)).toEqual([
       'miércoles, 21/10/2026, 12:00 (UTC+02:00) – 14:00 (UTC+02:00): Favorable.',
@@ -241,7 +241,7 @@ describe('LocationConsultation locale', () => {
 
     await confirm(view)
 
-    expect(status(view)).toBe('Valoración cargada: 1 ventana candidata.')
+    expect(status(view)).toBe('Valoración cargada: 1 ventana candidata en total.')
   })
 
   it('explains in Spanish that no candidate is favourable while listing them all', async () => {
@@ -253,7 +253,7 @@ describe('LocationConsultation locale', () => {
 
     await confirm(view)
 
-    expect(status(view)).toBe('Ninguna ventana candidata tiene una valoración favorable; se muestran todas con su categoría.')
+    expect(status(view)).toBe('Ninguna ventana candidata de ningún día tiene una valoración favorable; cada día muestra sus ventanas con su categoría.')
     expect(rows(view)).toHaveLength(2)
   })
 
@@ -280,8 +280,9 @@ describe('LocationConsultation locale', () => {
 
     await confirm(view)
 
+    expect(rows(view)).toEqual(['sábado, 24/10/2026, 23:00 (UTC+02:00) – domingo, 25/10/2026, 01:00 (UTC+02:00): Favorable.'])
+    await view.get('#location-day').setValue('2026-10-25')
     expect(rows(view)).toEqual([
-      'sábado, 24/10/2026, 23:00 (UTC+02:00) – domingo, 25/10/2026, 01:00 (UTC+02:00): Favorable.',
       'domingo, 25/10/2026, 02:00 (UTC+02:00) – 03:00 (UTC+01:00): Favorable.',
       'domingo, 25/10/2026, 02:00 (UTC+01:00) – 04:00 (UTC+01:00): Favorable.',
     ])

@@ -15,25 +15,26 @@
  * Settlement only updates the status line and the summary, so it never moves
  * focus.
  *
- * The summary presents the server's outcome as supplied: every candidate in
- * start order, in Europe/Madrid time with its UTC offset, a textual category
- * and the principal limiting condition only when the server supplies one.
- * Every word follows the locale (Galician when omitted), with category,
- * condition and weekday words from the shared resources; it evaluates nothing.
+ * The candidates of the accepted evaluation are presented one local day at a
+ * time by LocationCandidateDays.vue, which stays mounted so that the same
+ * point keeps its day across consultations. Times are Europe/Madrid with their
+ * UTC offset. Every word follows the locale (Galician when omitted), with
+ * category, condition and weekday words from the shared resources; it
+ * evaluates nothing.
  */
 import { computed, ref } from 'vue'
 
-import type { CandidateWindow, LocationDurationHours, LocationEvaluationOutcome } from '../../generated/types.gen'
-import { messages, type Locale } from '../i18n/messages'
+import type { LocationDurationHours, LocationEvaluationOutcome } from '../../generated/types.gen'
+import type { Locale } from '../i18n/messages'
+import { localDateLabel, localInstant } from '../hikingevaluation/candidate-time'
 import { parseCoordinate, type CoordinateAxis, type CoordinateFieldError } from './coordinate-input'
+import LocationCandidateDays from './LocationCandidateDays.vue'
 import { locationMessages } from './messages'
 import { useLocationConsultation, type SettledOutcome } from './useLocationConsultation'
 
 const props = withDefaults(defineProps<{ locale?: Locale }>(), { locale: 'gl' })
 const AXES: readonly CoordinateAxis[] = ['latitude', 'longitude']
 const text = computed(() => locationMessages[props.locale].consultation)
-const evaluationText = computed(() => messages[props.locale].evaluation)
-const weekdays = computed(() => messages[props.locale].calendar.weekdays)
 const DURATIONS: readonly LocationDurationHours[] = [2, 4, 6]
 
 const durationHours = ref<LocationDurationHours>(2)
@@ -51,7 +52,7 @@ const response = computed(() => (
 ))
 const evaluation = computed(() => response.value?.evaluation)
 const run = computed(() => (evaluation.value !== undefined && 'forecast' in evaluation.value ? evaluation.value.forecast : undefined))
-const rows = computed(() => (evaluation.value?.status === 'ready' ? evaluation.value.candidates.map(candidateRow) : []))
+const candidates = computed(() => (evaluation.value?.status === 'ready' ? evaluation.value.candidates : []))
 
 const statusMessage = computed(() => {
   if (invalidSubmit.value) {
@@ -103,54 +104,21 @@ function fill(template: string, values: Record<string, string>): string {
   return template.replace(/\{(\w+)\}/g, (placeholder, key: string) => values[key] ?? placeholder)
 }
 
-const LOCAL_CLOCK = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Europe/Madrid',
-  hourCycle: 'h23',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-  timeZoneName: 'longOffset',
-})
-
-/**
- * Reads a UTC instant as Europe/Madrid wall time. The offset always shows,
- * because around the autumn change one wall time names two instants. The
- * weekday comes from interface resources and the date is numeric, so a
- * browser without Galician ICU data never falls back to another language.
- */
-function localTime(instant: string) {
-  const parts = Object.fromEntries(LOCAL_CLOCK.formatToParts(Date.parse(instant)).map((part) => [part.type, part.value]))
-  const weekday = weekdays.value[new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day))).getUTCDay()]
-  const date = `${parts.day}/${parts.month}/${parts.year}`
-  const clock = `${parts.hour}:${parts.minute} (${parts.timeZoneName!.replace('GMT', 'UTC')})`
-  return { date, clock, dated: `${weekday}, ${date}, ${clock}` }
-}
-
-function candidateRow(window: CandidateWindow) {
-  const start = localTime(window.start)
-  const end = localTime(window.end)
-  const indicator = window.limitingCondition?.indicator
-  const limit = indicator === undefined ? '' : ` ${evaluationText.value.limitingCondition}: ${evaluationText.value.conditions[indicator]}.`
-  return {
-    window,
-    start: start.dated,
-    end: end.date === start.date ? end.clock : end.dated,
-    summary: `: ${evaluationText.value.categories[window.category]}.${limit}`,
-  }
+function localTime(instant: string): string {
+  const local = localInstant(instant)
+  return `${localDateLabel(instant, props.locale)}, ${local.time} (UTC${local.utcOffset})`
 }
 
 const confirmedText = computed(() => (confirmed.value === undefined
   ? ''
   : fill(text.value.confirmedPoint, { latitude: String(confirmed.value.latitude), longitude: String(confirmed.value.longitude) })))
-const consultedText = computed(() => (response.value === undefined ? '' : fill(text.value.consultedAt, { time: localTime(response.value.consultedAt).dated })))
+const consultedText = computed(() => (response.value === undefined ? '' : fill(text.value.consultedAt, { time: localTime(response.value.consultedAt) })))
 const runText = computed(() => (run.value === undefined
   ? ''
   : fill(text.value.run, {
       model: run.value.model,
       grid: run.value.grid,
-      reference: localTime(run.value.referenceTime).dated,
+      reference: localTime(run.value.referenceTime),
       hours: String(Math.floor(run.value.runAgeSeconds / 3600)),
     })))
 
@@ -280,21 +248,11 @@ function retry() {
         {{ text.staleRun }}
       </p>
     </div>
-    <section
-      v-if="rows.length > 0"
-      aria-labelledby="candidates-heading"
-    >
-      <h3 id="candidates-heading">
-        {{ fill(text.candidates, { hours: String(durationHours) }) }}
-      </h3>
-      <ol>
-        <li
-          v-for="row in rows"
-          :key="row.window.start"
-        >
-          <time :datetime="row.window.start">{{ row.start }}</time> – <time :datetime="row.window.end">{{ row.end }}</time>{{ row.summary }}
-        </li>
-      </ol>
-    </section>
+    <LocationCandidateDays
+      :locale="locale"
+      :point="confirmed"
+      :candidates="candidates"
+      :duration-hours="durationHours"
+    />
   </section>
 </template>

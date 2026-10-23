@@ -180,7 +180,7 @@ describe('LocationConsultation summaries', () => {
     ])
     expect(view.findAll('ol li time').map((time) => time.attributes('datetime')).slice(0, 2))
       .toEqual(['2026-10-21T10:00:00Z', '2026-10-21T12:00:00Z'])
-    expect(status(view)).toBe('Valoración cargada: 4 xanelas candidatas.')
+    expect(status(view)).toBe('Valoración cargada: 4 xanelas candidatas en total.')
   })
 
   it('shows the API consultation time and the run identity and age', async () => {
@@ -215,8 +215,9 @@ describe('LocationConsultation summaries', () => {
 
     await confirm(view, '42,8806', '-8,5457')
 
+    expect(rows(view)).toEqual(['sábado, 24/10/2026, 23:00 (UTC+02:00) – domingo, 25/10/2026, 01:00 (UTC+02:00): Favorable.'])
+    await view.get('#location-day').setValue('2026-10-25')
     expect(rows(view)).toEqual([
-      'sábado, 24/10/2026, 23:00 (UTC+02:00) – domingo, 25/10/2026, 01:00 (UTC+02:00): Favorable.',
       'domingo, 25/10/2026, 02:00 (UTC+02:00) – 03:00 (UTC+01:00): Favorable.',
       'domingo, 25/10/2026, 02:00 (UTC+01:00) – 04:00 (UTC+01:00): Favorable.',
     ])
@@ -232,7 +233,7 @@ describe('LocationConsultation summaries', () => {
     await confirm(view, '42,8806', '-8,5457')
 
     expect(rows(view)).toHaveLength(2)
-    expect(status(view)).toBe('Ningunha xanela candidata ten unha valoración favorable; amósanse todas coa súa categoría.')
+    expect(status(view)).toBe('Ningunha xanela candidata de ningún día ten unha valoración favorable; cada día amosa as súas xanelas coa súa categoría.')
   })
 
   it('escapes response text instead of rendering it as markup', async () => {
@@ -434,7 +435,7 @@ describe('LocationConsultation point replacement', () => {
     }
 
     expect(rows(view)).toHaveLength(1)
-    expect(status(view)).toBe('Valoración cargada: 1 xanela candidata.')
+    expect(status(view)).toBe('Valoración cargada: 1 xanela candidata en total.')
     expect(view.get('[data-confirmed-point]').text()).toBe(otherPoint)
   })
 
@@ -620,7 +621,7 @@ describe('LocationConsultation duration', () => {
       `mércores, 21/10/2026, 12:00 (UTC+02:00) – ${end}:00 (UTC+02:00): Favorable.`,
       `mércores, 21/10/2026, 13:00 (UTC+02:00) – ${String(13 + hours).padStart(2, '0')}:00 (UTC+02:00): Mixta. Condición limitante principal: vento.`,
     ])
-    expect(status(view)).toBe('Valoración cargada: 2 xanelas candidatas.')
+    expect(status(view)).toBe('Valoración cargada: 2 xanelas candidatas en total.')
 
     fetchSpy.mockResolvedValueOnce(evaluated({ status: 'insufficient_horizon', reason: 'horizon_shorter_than_duration', ...RUN_BEARING }, SELECTED, hours))
     await confirm(view, '42,8806', '-8,5457')

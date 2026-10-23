@@ -50,13 +50,15 @@ export const locationMessages = {
       staleRun: 'Esta execución é antiga: debería existir unha máis recente.',
       /** {hours} is the consulted duration. */
       candidates: 'Xanelas candidatas de {hours} horas',
+      /** Appended to the announcement of a chosen day without favourable windows. */
+      dayNoFavorable: 'Ningunha xanela deste día ten unha valoración favorable.',
       status: {
         invalidFields: 'Revisa os campos marcados.',
         loading: 'Consultando a valoración meteorolóxica do punto.',
-        /** {count} is the number of candidate windows. */
-        loaded: 'Valoración cargada: {count} xanelas candidatas.',
-        loadedOne: 'Valoración cargada: 1 xanela candidata.',
-        noFavorable: 'Ningunha xanela candidata ten unha valoración favorable; amósanse todas coa súa categoría.',
+        /** {count} is the number of candidate windows over every day. */
+        loaded: 'Valoración cargada: {count} xanelas candidatas en total.',
+        loadedOne: 'Valoración cargada: 1 xanela candidata en total.',
+        noFavorable: 'Ningunha xanela candidata de ningún día ten unha valoración favorable; cada día amosa as súas xanelas coa súa categoría.',
         noUsableRun: 'Non hai ningunha execución da predición dispoñible para este punto, polo que non se ofrecen xanelas candidatas.',
         noHorizon: 'A predición dispoñible xa non cobre ningunha hora futura, polo que non se ofrecen xanelas candidatas.',
         /** {hours} is the consulted duration. */
@@ -111,12 +113,13 @@ export const locationMessages = {
       run: 'Predicción {model} {grid} de la ejecución del {reference}, con {hours} h de antigüedad.',
       staleRun: 'Esta ejecución es antigua: debería existir una más reciente.',
       candidates: 'Ventanas candidatas de {hours} horas',
+      dayNoFavorable: 'Ninguna ventana de este día tiene una valoración favorable.',
       status: {
         invalidFields: 'Revisa los campos marcados.',
         loading: 'Consultando la valoración meteorológica del punto.',
-        loaded: 'Valoración cargada: {count} ventanas candidatas.',
-        loadedOne: 'Valoración cargada: 1 ventana candidata.',
-        noFavorable: 'Ninguna ventana candidata tiene una valoración favorable; se muestran todas con su categoría.',
+        loaded: 'Valoración cargada: {count} ventanas candidatas en total.',
+        loadedOne: 'Valoración cargada: 1 ventana candidata en total.',
+        noFavorable: 'Ninguna ventana candidata de ningún día tiene una valoración favorable; cada día muestra sus ventanas con su categoría.',
         noUsableRun: 'No hay ninguna ejecución de la predicción disponible para este punto, por lo que no se ofrecen ventanas candidatas.',
         noHorizon: 'La predicción disponible ya no cubre ninguna hora futura, por lo que no se ofrecen ventanas candidatas.',
         insufficientHorizon: 'El horizonte de la predicción disponible no cubre una ventana completa de {hours} horas, por lo que no se ofrecen ventanas candidatas.',
