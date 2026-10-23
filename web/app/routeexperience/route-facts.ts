@@ -5,13 +5,9 @@
  */
 import type { LocalizedText } from '../../generated/types.gen'
 import { messages, type Locale } from '../i18n/messages'
+import { formatCalendarDay, numberLocales } from '../i18n/numeric-format'
 
-/**
- * Number locales per interface locale. Browsers without Galician ICU data
- * would otherwise fall back to English separators; Spanish shares Galician
- * numeric conventions.
- */
-export const numberLocales: Record<Locale, string[]> = { gl: ['gl', 'es'], es: ['es'] }
+export { numberLocales }
 
 /** Editorial text to render with the language it is actually written in. */
 export type DisplayText = { text: string; lang?: 'gl' }
@@ -55,14 +51,6 @@ export function routeFactFormat(locale: Locale): RouteFactFormat {
     },
     distance: (meters) => `${distance.format(meters / 1000)} ${units.kilometres}`,
     ascent: (meters) => `${ascent.format(meters)} ${units.metres}`,
-    calendarDay(day) {
-      // Numeric parts avoid Spanish month names under the Galician ICU
-      // fallback; UTC keeps the source calendar day.
-      const calendar = new Intl.DateTimeFormat(numberLocales[locale], {
-        timeZone: 'UTC', day: 'numeric', month: 'numeric', year: 'numeric',
-      })
-      const [year, month, date] = day.split('-').map(Number)
-      return calendar.format(Date.UTC(year!, month! - 1, date!))
-    },
+    calendarDay: (day) => formatCalendarDay(day, locale),
   }
 }
