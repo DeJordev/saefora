@@ -109,7 +109,6 @@ describe('route experience navigation', () => {
     '/rutas//',
     `/rutas/${ROUTE_ID}/extra/`,
     `/es/rutas/${ROUTE_ID}/extra/`,
-    '/localizacions/',
     '/es/localizaciones/',
     '/pagina-inexistente/',
   ])('adds no navigation on %s', (path) => {
@@ -198,14 +197,20 @@ describe('pages around the route experience', () => {
     expect(navigateTo).toHaveBeenCalledExactlyOnceWith(catalogue, { replace: true })
   })
 
-  it.each([
-    ['/localizacions/', GalicianLocationEntryPage, 'Seccións'],
-    ['/es/localizaciones/', SpanishLocationEntryPage, 'Secciones'],
-  ])('leaves the %s entry with only its own navigation', (path, page, label) => {
-    visit(path)
-    const wrapper = mountApp(page)
+  it('composes the Galician location entry navigation before its landmarks', () => {
+    visit('/localizacions/')
+    const wrapper = mountApp(GalicianLocationEntryPage)
 
     expect(wrapper.findAll('nav')).toHaveLength(1)
-    expect(wrapper.get('header nav').attributes('aria-label')).toBe(label)
+    expect(wrapper.get('nav').attributes('aria-label')).toBe('Seccións')
+    expect(wrapper.find('header nav').exists()).toBe(false)
+  })
+
+  it('leaves the Spanish location entry with only its own navigation', () => {
+    visit('/es/localizaciones/')
+    const wrapper = mountApp(SpanishLocationEntryPage)
+
+    expect(wrapper.findAll('nav')).toHaveLength(1)
+    expect(wrapper.get('header nav').attributes('aria-label')).toBe('Secciones')
   })
 })

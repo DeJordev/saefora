@@ -91,9 +91,17 @@ mostra no seu idioma o título, a navegación entre Rutas e Localizacións, a
 explicación, a metodoloxía e un aviso `<noscript>` de que a consulta necesita
 JavaScript; non hai ningún formulario que pareza funcionar sen el. O
 formulario de coordenadas só se monta despois da hidratación, no idioma da
-entrada, e montalo non pide ningunha predición. A navegación da entrada
-castelá leva a `/es/rutas/` e `/es/localizaciones/`. As portadas seguen
-levando aos seus catálogos de rutas.
+entrada, e montalo non pide ningunha predición. As portadas seguen levando
+aos seus catálogos de rutas.
+
+Na entrada galega, `app.vue` recoñece `/localizacions/`, con ou sen barra
+final e só como segmento completo, e compón antes da cabeceira da páxina a
+mesma navegación de seccións `ExperienceNavigation.vue` das rutas:
+«Seccións», con Rutas cara a `/rutas/` e Localizacións marcada con
+`aria-current="page"`. A entrada castelá conserva polo de agora a súa propia
+navegación equivalente dentro da cabeceira, cara a `/es/rutas/` e
+`/es/localizaciones/`. Ningunha das dúas copia coordenadas, consulta nin
+fragmento, nin pide predicións ao navegar.
 
 O formulario de consulta ten os seus textos en galego e en castelán, coas
 mesmas claves e marcadores nos dous idiomas: etiquetas, erros dos campos,

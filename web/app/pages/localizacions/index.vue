@@ -20,20 +20,7 @@ useHead({
 </script>
 
 <template>
-  <header>
-    {{ messages.gl.brand }}
-    <nav :aria-label="text.navigation.label">
-      <ul>
-        <li><a href="/rutas/">{{ text.navigation.routes }}</a></li>
-        <li>
-          <a
-            href="/localizacions/"
-            aria-current="page"
-          >{{ text.navigation.locations }}</a>
-        </li>
-      </ul>
-    </nav>
-  </header>
+  <header>{{ messages.gl.brand }}</header>
   <main>
     <h1>{{ text.heading }}</h1>
     <p>{{ text.explanation }}</p>

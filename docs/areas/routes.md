@@ -92,8 +92,8 @@ de cada idioma e compón `ExperienceNavigation.vue` unha soa vez; Rutas leva
 non é a páxina do catálogo. As ligazóns abren a entrada de cada experiencia sen
 copiar consulta, fragmento nin ruta, funcionan sen JavaScript e non substitúen
 a ligazón de volta ao catálogo do detalle. As portadas `/` e `/es/` seguen sen
-navegación. As entradas de localizacións conservan polo de agora a súa propia
-navegación equivalente.
+navegación. A entrada galega de localizacións compón a mesma navegación; a
+castelá conserva polo de agora a súa propia navegación equivalente.
 
 Os filtros aplicados compártense na URL do catálogo con `bbox` e
 `maxDurationMinutes` ([parámetros](../explanation/route-navigation.md)). Despois
