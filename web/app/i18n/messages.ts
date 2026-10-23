@@ -8,6 +8,11 @@ export type Locale = 'gl' | 'es'
 export const messages = {
   gl: {
     brand: 'Sae Fora',
+    navigation: {
+      label: 'Seccións',
+      routes: 'Rutas',
+      locations: 'Localizacións',
+    },
     presentation: 'Información meteorolóxica para escoller rutas de sendeirismo e entender as condicións previstas.',
     entry: {
       catalogueLink: 'Ir ao catálogo de rutas',
@@ -288,6 +293,11 @@ export const messages = {
   },
   es: {
     brand: 'Sae Fora',
+    navigation: {
+      label: 'Secciones',
+      routes: 'Rutas',
+      locations: 'Localizaciones',
+    },
     presentation: 'Información meteorológica para elegir rutas de senderismo y entender las condiciones previstas.',
     entry: {
       catalogueLink: 'Ir al catálogo de rutas',

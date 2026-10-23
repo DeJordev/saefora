@@ -50,7 +50,14 @@ for (const entry of catalogueLocales) {
     await expect(page.getByRole('combobox')).toHaveCount(1)
     await expect(page.getByLabel(entry.durationLabel).locator('option')).toHaveText(entry.durationOptions)
 
-    // The inactive map block sits between the duration control and the cards.
+    // Section navigation comes first, then the duration control; the inactive
+    // map block sits between that control and the cards.
+    const sections = page.getByRole('navigation', { name: entry.language === 'gl' ? 'Seccións' : 'Secciones' })
+    await page.keyboard.press('Tab')
+    await expect(sections.getByRole('link', { name: 'Rutas', exact: true })).toBeFocused()
+    await expect(sections.getByRole('link', { name: 'Rutas', exact: true })).toHaveAttribute('aria-current', 'page')
+    await page.keyboard.press('Tab')
+    await expect(sections.getByRole('link', { name: entry.language === 'gl' ? 'Localizacións' : 'Localizaciones', exact: true })).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(page.getByLabel(entry.durationLabel)).toBeFocused()
     await page.keyboard.press('Tab')

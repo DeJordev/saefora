@@ -83,6 +83,18 @@ configurado, así que antes da lista aparece o mapa opcional
 `RouteCatalogueMap.vue`, cos marcadores aproximados das rutas cargadas e a
 busca explícita por zona ([cartografía](../explanation/route-cartography.md)).
 
+O catálogo e o detalle dunha ruta, incluída a carcasa de carga xenérica,
+levan antes da cabeceira da páxina unha navegación de seccións («Seccións»,
+«Secciones») con ligazóns ordinarias a Rutas e Localizacións no mesmo idioma.
+`app.vue` recoñece pola ruta, con segmentos completos, o catálogo e o detalle
+de cada idioma e compón `ExperienceNavigation.vue` unha soa vez; Rutas leva
+`aria-current="page"` no catálogo e `aria-current="location"` no detalle, que
+non é a páxina do catálogo. As ligazóns abren a entrada de cada experiencia sen
+copiar consulta, fragmento nin ruta, funcionan sen JavaScript e non substitúen
+a ligazón de volta ao catálogo do detalle. As portadas `/` e `/es/` seguen sen
+navegación. As entradas de localizacións conservan polo de agora a súa propia
+navegación equivalente.
+
 Os filtros aplicados compártense na URL do catálogo con `bbox` e
 `maxDurationMinutes` ([parámetros](../explanation/route-navigation.md)). Despois
 da hidratación, e antes da primeira petición, o compoñente le eses parámetros,
