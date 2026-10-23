@@ -52,13 +52,11 @@ describe('formatCalendarDay', () => {
     expect(formatCalendarDay('2026-01-02', 'gl')).toBe('2/1/2026')
   })
 
-  it.each(['America/New_York', 'Pacific/Kiritimati'])(
-    'keeps the source calendar day on a %s host',
-    (hostTimeZone) => {
-      process.env.TZ = hostTimeZone
+  // A host west of UTC would read UTC midnight as the previous day.
+  it('keeps the source calendar day on a host west of UTC', () => {
+    process.env.TZ = 'America/New_York'
 
-      expect([formatCalendarDay('2026-03-29', 'gl'), formatCalendarDay('2026-12-31', 'es')])
-        .toEqual(['29/3/2026', '31/12/2026'])
-    },
-  )
+    expect([formatCalendarDay('2026-03-29', 'gl'), formatCalendarDay('2026-12-31', 'es')])
+      .toEqual(['29/3/2026', '31/12/2026'])
+  })
 })

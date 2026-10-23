@@ -16,8 +16,7 @@ export const numberLocales: Record<Locale, string[]> = { gl: ['gl', 'es'], es: [
  * never shifts the day by the host or Europe/Madrid time zone.
  */
 export function formatCalendarDay(day: string, locale: Locale): string {
-  // Numeric parts avoid Spanish month names under the Galician ICU
-  // fallback; UTC keeps the source calendar day.
+  // Numeric parts avoid Spanish month names under the Galician ICU fallback.
   const calendar = new Intl.DateTimeFormat(numberLocales[locale], {
     timeZone: 'UTC', day: 'numeric', month: 'numeric', year: 'numeric',
   })
