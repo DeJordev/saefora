@@ -9,11 +9,6 @@ export const locationMessages = {
   gl: {
     title: 'Localizacións',
     heading: 'Consultar o tempo nunha localización',
-    navigation: {
-      label: 'Seccións',
-      routes: 'Rutas',
-      locations: 'Localizacións',
-    },
     explanation: 'Valóranse as condicións para o sendeirismo nun único punto de Galicia, durante xanelas de dúas, catro ou seis horas dentro do horizonte da predición. O punto non se engade ao arquivo meteorolóxico nin se asocia a quen o consulta.',
     uncertainty: 'A predición é unha estimación con incerteza, non unha observación. Unha categoría favorable non garante o tempo futuro nin certifica que a actividade sexa segura nin que o lugar sexa practicable.',
     snow: 'Non se compara a cota de neve coa altitude do punto. Que non haxa aviso de neve non significa que non haxa neve.',
@@ -80,11 +75,6 @@ export const locationMessages = {
   es: {
     title: 'Localizaciones',
     heading: 'Consultar el tiempo en una localización',
-    navigation: {
-      label: 'Secciones',
-      routes: 'Rutas',
-      locations: 'Localizaciones',
-    },
     explanation: 'Se valoran las condiciones para el senderismo en un único punto de Galicia, durante ventanas de dos, cuatro o seis horas dentro del horizonte de la predicción. El punto no se añade al archivo meteorológico ni se asocia a quien lo consulta.',
     uncertainty: 'La predicción es una estimación con incertidumbre, no una observación. Una categoría favorable no garantiza el tiempo futuro ni certifica que la actividad sea segura ni que el lugar sea practicable.',
     snow: 'No se compara la cota de nieve con la altitud del punto. Que no haya aviso de nieve no significa que no haya nieve.',

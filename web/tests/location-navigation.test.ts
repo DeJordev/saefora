@@ -109,7 +109,6 @@ describe('route experience navigation', () => {
     '/rutas//',
     `/rutas/${ROUTE_ID}/extra/`,
     `/es/rutas/${ROUTE_ID}/extra/`,
-    '/es/localizaciones/',
     '/pagina-inexistente/',
   ])('adds no navigation on %s', (path) => {
     visit(path)
@@ -206,11 +205,12 @@ describe('pages around the route experience', () => {
     expect(wrapper.find('header nav').exists()).toBe(false)
   })
 
-  it('leaves the Spanish location entry with only its own navigation', () => {
+  it('gives the Spanish location entry only the shared navigation', () => {
     visit('/es/localizaciones/')
     const wrapper = mountApp(SpanishLocationEntryPage)
 
     expect(wrapper.findAll('nav')).toHaveLength(1)
-    expect(wrapper.get('header nav').attributes('aria-label')).toBe('Secciones')
+    expect(wrapper.get('nav').attributes('aria-label')).toBe('Secciones')
+    expect(wrapper.find('header nav').exists()).toBe(false)
   })
 })

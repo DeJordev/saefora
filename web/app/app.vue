@@ -9,13 +9,13 @@ type ExperienceSection = { locale: Locale, current: Experience, position: Experi
 const route = useRoute()
 const experienceSection = computed(() => experienceSectionOf(route.path))
 
-// Recognizes the catalogue, detail and Galician location entry paths by whole
-// segments, with or without a trailing slash; the Spanish location entry
-// still carries its own navigation, and any other path gets none.
+// Recognizes the catalogue, detail and location entry paths by whole segments,
+// with or without a trailing slash; any other path gets no navigation.
 function experienceSectionOf(path: string): ExperienceSection | undefined {
   const segments = path.replace(/\/$/, '').split('/').slice(1)
-  if (segments.length === 1 && segments[0] === 'localizacions') {
-    return { locale: 'gl', current: 'locations', position: 'page' }
+  const location = segments.join('/')
+  if (location === 'localizacions' || location === 'es/localizaciones') {
+    return { locale: location === 'localizacions' ? 'gl' : 'es', current: 'locations', position: 'page' }
   }
   const locale: Locale = segments[0] === 'es' ? 'es' : 'gl'
   const [section, routeId, ...rest] = locale === 'es' ? segments.slice(1) : segments

@@ -1,6 +1,9 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createSSRApp, nextTick, reactive } from 'vue'
+import { renderToString } from 'vue/server-renderer'
 
+import App from '../app/app.vue'
 import type { Locale } from '../app/i18n/messages'
 import LocationConsultation from '../app/locationexperience/LocationConsultation.vue'
 import { locationMessages } from '../app/locationexperience/messages'
@@ -86,7 +89,7 @@ describe('location resources', () => {
     const spanish = leaves(locationMessages.es)
     const repeated = Object.entries(leaves(locationMessages.gl)).filter(([path, text]) => spanish[path] === text).map(([path]) => path)
     // These phrases are spelled identically in both languages.
-    expect(repeated.sort()).toEqual(['consultation.duration.option', 'consultation.heading', 'consultation.retry', 'navigation.routes'])
+    expect(repeated.sort()).toEqual(['consultation.duration.option', 'consultation.heading', 'consultation.retry'])
   })
 })
 
@@ -300,13 +303,16 @@ describe('LocationConsultation locale', () => {
 
 describe('Spanish location entry', () => {
   let heads: Fields[]
+  let route: { path: string, fullPath: string, query: Record<string, string>, hash: string }
 
   // Pages rely on Nuxt auto-imports, which plain Vitest does not inject.
   beforeEach(() => {
     heads = []
+    route = reactive({ path: '/es/localizaciones/', fullPath: '/es/localizaciones/', query: {}, hash: '' })
     vi.stubGlobal('useHead', (input: Fields) => {
       heads.push(input)
     })
+    vi.stubGlobal('useRoute', () => route)
   })
 
   // Prerendered HTML: ClientOnly renders nothing before hydration.
@@ -326,15 +332,11 @@ describe('Spanish location entry', () => {
     }])
   })
 
-  it('navigates to the Spanish routes and marks the Spanish locations entry as current', () => {
+  it('leaves the section navigation to the app', () => {
     const page = mountEntry()
 
-    const nav = page.get('header nav')
-    expect(nav.attributes('aria-label')).toBe('Secciones')
-    expect(nav.findAll('a').map((link) => [link.text(), link.attributes('href'), link.attributes('aria-current')])).toEqual([
-      ['Rutas', '/es/rutas/', undefined],
-      ['Localizaciones', '/es/localizaciones/', 'page'],
-    ])
+    expect(page.find('nav').exists()).toBe(false)
+    expect(page.findAll('a')).toHaveLength(0)
   })
 
   it('explains the one-point interpretation, its limitations and the methodology in Spanish', () => {
@@ -368,5 +370,80 @@ describe('Spanish location entry', () => {
     expect(form.get('label[for="location-latitude"]').text()).toBe('Latitud')
     expect(form.get('button[type="submit"]').text()).toBe('Consultar el punto')
     expect(fetchSpy).not.toHaveBeenCalled()
+  })
+  describe('composed by the app', () => {
+    const hydrated = { template: '<div><slot /></div>' }
+    const locationsCurrent = [
+      ['Rutas', '/es/rutas/', undefined],
+      ['Localizaciones', '/es/localizaciones/', 'page'],
+    ]
+
+    const visit = (path: string, extra: Partial<typeof route> = {}) => Object.assign(route, { path, fullPath: path, query: {}, hash: '' }, extra)
+    const mountComposed = (clientOnly: object | boolean = true) => mount(App, { global: { stubs: { NuxtPage: SpanishLocationEntryPage, ClientOnly: clientOnly } } })
+    const links = (view: VueWrapper) => view.get('nav').findAll('a').map((link) => [link.text(), link.attributes('href'), link.attributes('aria-current')])
+
+    it.each([
+      ['before hydration', true],
+      ['after hydration', hydrated],
+    ])('renders one Spanish section navigation %s before the page landmarks', (_, clientOnly) => {
+      const view = mountComposed(clientOnly)
+
+      expect(view.findAll('nav')).toHaveLength(1)
+      expect(view.get('nav').attributes('aria-label')).toBe('Secciones')
+      expect(links(view)).toEqual(locationsCurrent)
+      expect(view.get('nav').element.nextElementSibling?.tagName).toBe('HEADER')
+      expect(view.findAll('header, main, footer').map((landmark) => landmark.element.tagName)).toEqual(['HEADER', 'MAIN', 'FOOTER'])
+      expect(view.get('header').text()).toBe('Sae Fora')
+    })
+
+    it('recognizes the entry without its trailing slash and ignores query, hash and coordinates', () => {
+      visit('/es/localizaciones', { fullPath: '/es/localizaciones?lat=42.88&lon=-8.54#resultado', query: { lat: '42.88', lon: '-8.54' }, hash: '#resultado' })
+
+      expect(links(mountComposed(hydrated))).toEqual(locationsCurrent)
+    })
+
+    it.each([
+      '/es/localizacionesx/',
+      '/es/localizaciones//',
+      '/es/localizaciones/extra/',
+      '/localizaciones/',
+      '/es/es/localizaciones/',
+    ])('adds no navigation on the lookalike %s', (path) => {
+      visit(path)
+
+      expect(mountComposed().find('nav').exists()).toBe(false)
+    })
+
+    it('follows navigation to the Spanish routes and back without remounting the consultation', async () => {
+      const view = mountComposed(hydrated)
+      const form = view.get('main form').element
+
+      visit('/es/rutas/')
+      await nextTick()
+      expect(links(view)).toEqual([
+        ['Rutas', '/es/rutas/', 'page'],
+        ['Localizaciones', '/es/localizaciones/', undefined],
+      ])
+
+      visit('/es/localizaciones/')
+      await nextTick()
+      expect(links(view)).toEqual(locationsCurrent)
+      expect(view.get('main form').element).toBe(form)
+      expect(fetchSpy).not.toHaveBeenCalled()
+    })
+
+    it('renders the working Spanish navigation in server output for visitors without scripting', async () => {
+      const app = createSSRApp(App)
+      app.component('NuxtPage', SpanishLocationEntryPage)
+      app.component('ClientOnly', { render: () => null })
+
+      const html = await renderToString(app)
+
+      expect(html.match(/<nav\b/g)).toHaveLength(1)
+      expect(html).toContain('<nav aria-label="Secciones"><ul>'
+        + '<li><a href="/es/rutas/">Rutas</a></li>'
+        + '<li><a href="/es/localizaciones/" aria-current="page">Localizaciones</a></li></ul></nav>'
+        + '<!--[--><header>Sae Fora</header>')
+    })
   })
 })

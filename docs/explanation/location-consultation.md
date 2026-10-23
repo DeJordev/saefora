@@ -94,14 +94,16 @@ formulario de coordenadas só se monta despois da hidratación, no idioma da
 entrada, e montalo non pide ningunha predición. As portadas seguen levando
 aos seus catálogos de rutas.
 
-Na entrada galega, `app.vue` recoñece `/localizacions/`, con ou sen barra
-final e só como segmento completo, e compón antes da cabeceira da páxina a
-mesma navegación de seccións `ExperienceNavigation.vue` das rutas:
-«Seccións», con Rutas cara a `/rutas/` e Localizacións marcada con
-`aria-current="page"`. A entrada castelá conserva polo de agora a súa propia
-navegación equivalente dentro da cabeceira, cara a `/es/rutas/` e
-`/es/localizaciones/`. Ningunha das dúas copia coordenadas, consulta nin
-fragmento, nin pide predicións ao navegar.
+`app.vue` recoñece as dúas entradas, `/localizacions/` e
+`/es/localizaciones/`, con ou sen barra final e só como segmentos completos, e
+compón antes da cabeceira da páxina a mesma navegación de seccións
+`ExperienceNavigation.vue` das rutas, cos textos de `i18n/messages.ts`. Cada
+entrada enlaza no seu propio idioma: «Seccións», con Rutas cara a `/rutas/`,
+ou «Secciones», con Rutas cara a `/es/rutas/`; Localizacións ou Localizaciones
+vai marcada con `aria-current="page"`. Os enlaces abren a entrada da outra
+experiencia sen copiar coordenadas, duración, consulta nin fragmento, nin pedir
+predicións; ningunha experiencia lle pasa estado á outra e a navegación non
+cambia de idioma.
 
 O formulario de consulta ten os seus textos en galego e en castelán, coas
 mesmas claves e marcadores nos dous idiomas: etiquetas, erros dos campos,
