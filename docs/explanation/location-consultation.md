@@ -151,6 +151,23 @@ todas volven pechadas aínda que se repitan os inicios. O selector de día non
 se desmonta, así que o día elixido mantense coas regras anteriores. Editar os
 campos ou enviar campos non válidos non cambia as filas nin o seu estado.
 
+Unha valoración sen candidatas, un horizonte insuficiente ou un fallo non
+deixan ningunha xanela, e a seguinte valoración aceptada, tamén a dun
+reintento, empeza con todas pechadas. Unha resposta que chega despois de ser
+substituída, con éxito ou con fallo, ou despois de saír da páxina, non cambia
+a evidencia, as xanelas abertas, o estado nin o foco. O foco queda no
+selector de día ou no botón de reintento despois das súas propias accións, e
+non se restaura nin se move por código cando desaparece unha fila.
+
+`tests/location-condition-transitions.test.ts` proba estes cambios con
+respostas que se resolven fóra de orde. Un percorrido temporal en Chromium,
+en galego e castelán a 1280 e 375 px, comprobou que Intro e Espazo abren e
+pechan cada xanela de forma independente, cun foco visible e o seu nome
+accesible, sen novas peticións nin desbordamento horizontal. Non é unha
+proba permanente nin unha revisión con lector de pantalla. O anel de foco
+predeterminado do navegador tapa en parte a liña anterior á xanela, xa que a
+páxina aínda non ten estilos propios.
+
 ## Páxinas estáticas
 
 As dúas entradas prerenderízanse de forma explícita. Sen JavaScript cada unha
