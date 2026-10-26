@@ -247,6 +247,81 @@ describe('requestLocationEvaluation recognition', () => {
   })
 })
 
+describe('requestLocationEvaluation evidence recognition', () => {
+  // A mixed window whose evidence fills every optional field at the location's only point.
+  function evidenced(): Fields {
+    return {
+      ...candidate('2026-10-21T11:00:00Z', 'mixed', limiter('wind', 'mixed')),
+      indicators: [
+        {
+          indicator: 'precipitation', category: 'incomplete', worstKnown: 'favorable',
+          worstObservation: { ...limiter('precipitation', 'favorable'), value: 0 },
+          absences: [{ indicator: 'precipitation', pointOrder: 1, instant: '2026-10-21T12:00:00Z', cause: 'source_absent' }],
+        },
+        { indicator: 'wind', category: 'mixed', worstKnown: 'mixed', worstObservation: limiter('wind', 'mixed'), absences: [] },
+        {
+          indicator: 'temperature', category: 'favorable', worstKnown: 'favorable',
+          worstObservation: limiter('temperature', 'favorable'), absences: [],
+        },
+        {
+          indicator: 'daylight', category: 'favorable', worstKnown: 'favorable',
+          worstObservation: limiter('daylight', 'favorable'),
+          absences: [{ indicator: 'daylight', pointOrder: 1, solarDate: '2026-10-22', cause: 'not_attempted' }],
+        },
+      ],
+      snowAbsences: [{ indicator: 'snow_level', pointOrder: 1, instant: '2026-10-21T12:00:00Z', cause: 'attempt_failed' }],
+      snowReadings: [{ pointOrder: 1, instant: '2026-10-21T11:00:00Z', levelMeters: 1450 }],
+      warnings: [{ code: 'snow_level_near_point', pointOrder: 1, instant: '2026-10-21T11:00:00Z', lowestLevelMeters: 1200 }],
+    }
+  }
+
+  function secondCandidateWith(change: (window: Fields) => Fields): Fields {
+    return body(ready([candidate('2026-10-21T10:00:00Z', 'favorable'), change(evidenced())]))
+  }
+
+  function readingAt(pointOrder: number) {
+    return (window: Fields) => ({ ...window, snowReadings: [{ pointOrder, instant: '2026-10-21T11:00:00Z', levelMeters: 1450 }] })
+  }
+
+  it('returns complete single-point evidence unchanged', async () => {
+    const payload = body(ready([candidate('2026-10-21T10:00:00Z', 'favorable'), evidenced()]))
+    respondWith(() => json(200, payload))
+
+    await expect(consult()).resolves.toEqual({ kind: 'evaluated', response: payload })
+  })
+
+  it.each([
+    ['without indicators', (window: Fields) => ({ ...window, indicators: undefined })],
+    ['with three indicators', (window: Fields) => ({ ...window, indicators: (window.indicators as Fields[]).slice(0, 3) })],
+    ['with an unknown absence cause', (window: Fields) => ({
+      ...window, snowAbsences: [{ indicator: 'snow_level', pointOrder: 1, instant: '2026-10-21T12:00:00Z', cause: 'offline' }],
+    })],
+    ['without warnings', (window: Fields) => ({ ...window, warnings: undefined })],
+    ['with a null snow absence list', (window: Fields) => ({ ...window, snowAbsences: null })],
+    ['with a non-finite snow level', (window: Fields) => ({
+      ...window, snowReadings: [{ pointOrder: 1, instant: '2026-10-21T11:00:00Z', levelMeters: null }],
+    })],
+    ['with a snow reading at a second point', readingAt(2)],
+    ['with a worst observation at a second point', (window: Fields) => ({
+      ...window,
+      indicators: (window.indicators as Fields[]).map((indicator, index) => (index === 1
+        ? { ...indicator, worstObservation: { ...limiter('wind', 'mixed'), pointOrder: 2 } }
+        : indicator)),
+    })],
+  ])('treats a second candidate %s as unexpected', async (_, change) => {
+    respondWith(() => json(200, secondCandidateWith(change)))
+
+    await expect(consult()).resolves.toEqual({ kind: 'failed', cause: 'unexpected_response' })
+  })
+
+  it('accepts the same response once its second candidate reads at the location point', async () => {
+    const payload = secondCandidateWith(readingAt(1))
+    respondWith(() => json(200, payload))
+
+    await expect(consult()).resolves.toEqual({ kind: 'evaluated', response: payload })
+  })
+})
+
 describe('requestLocationEvaluation duration recognition', () => {
   it.each([
     ['4-hour windows', 4, ready([

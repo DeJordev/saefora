@@ -75,7 +75,13 @@ A resposta só se acepta se corresponde ao punto e á duración pedidos, cunha
 hora de consulta válida e un resultado coñecido. Cada xanela debe durar
 exactamente a duración pedida, empezar nunha hora en punto, seguir orde
 cronolóxica e ter unha categoría coñecida; as mixtas e desfavorables levan unha condición limitante
-da mesma categoría e as demais non levan ningunha. Calquera discrepancia
+da mesma categoría e as demais non levan ningunha. Cada xanela debe traer
+tamén a súa evidencia coa forma compartida das rutas: os catro indicadores
+na súa orde, as súas observacións e ausencias, a neve e os avisos. Como a
+localización ten un só punto de avaliación, todo dato con punto debe ser o
+punto 1. Este recoñecemento non recalcula categorías, non escolle outra
+condición limitante nin enche ausencias, e as coordenadas de procedencia
+seguen sen validarse aquí. Calquera discrepancia
 converte toda a resposta nun fallo inesperado, sen amosar ningunha lista
 parcial. O fallo temporal da predición distínguese das xanelas e dos
 resultados sen xanelas. Os rexeitamentos `invalid_request` (400),

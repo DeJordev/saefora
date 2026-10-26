@@ -8,10 +8,10 @@
  *
  * Recognition covers what the consultation presents: the selected identity
  * and duration, the consultation instant, the outcome with its applied policy
- * version and run, and each candidate's instants, category and principal
- * limiting condition. A response that disagrees anywhere is unexpected as a
- * whole, so no partial candidate list is ever presented. Unpresented evidence
- * (indicators, provenance points) passes through unvalidated.
+ * version and run, and each candidate's instants, category, principal
+ * limiting condition and single-point condition evidence. A response that
+ * disagrees anywhere is unexpected as a whole, so no partial candidate list
+ * is ever presented. Unpresented provenance points pass through unvalidated.
  */
 import { evaluateLocation } from '../../generated'
 import type {
@@ -20,6 +20,7 @@ import type {
   LocationDurationHours,
   LocationEvaluationResponse,
 } from '../../generated/types.gen'
+import { isPresentedLocationEvidence } from './location-condition-evidence'
 
 /** The duration consulted when the caller names none, as the public contract's fallback. */
 const DEFAULT_LOCATION_DURATION_HOURS: LocationDurationHours = 2
@@ -81,32 +82,9 @@ function isPresentedRun(value: unknown): boolean {
     && value.warnings.every((warning) => isObject(warning) && warning.code === 'stale_run' && isAge(warning.ageSeconds))
 }
 
-function hasLimiterValue(limit: Fields): boolean {
-  switch (limit.indicator) {
-    case 'daylight':
-      // Only an unfavourable window that reaches the next UTC date omits both solar times.
-      if (limit.sunrise === undefined && limit.sunset === undefined) {
-        return limit.category === 'unfavorable'
-      }
-      return utcInstantMs(limit.sunrise) !== undefined && utcInstantMs(limit.sunset) !== undefined
-    case 'wind':
-      return isFiniteNumber(limit.value)
-        && (limit.windDirectionDegrees === undefined || isFiniteNumber(limit.windDirectionDegrees))
-    case 'precipitation':
-    case 'temperature':
-      return isFiniteNumber(limit.value)
-    default:
-      return false
-  }
-}
-
-/** The principal limiter shares its window's category, at the location's only point. */
+/** The principal limiter shares its window's category; its shape and point are part of the evidence. */
 function isPrincipalLimiter(value: unknown, category: unknown): boolean {
-  return isObject(value)
-    && value.category === category
-    && value.pointOrder === 1
-    && utcInstantMs(value.instant) !== undefined
-    && hasLimiterValue(value)
+  return isObject(value) && value.category === category
 }
 
 /** Returns the candidate's start, or undefined when it is not a presentable window of `hours`. */
@@ -123,7 +101,7 @@ function presentedStart(value: unknown, hours: LocationDurationHours): number | 
   const limitPresented = LIMITED_CATEGORIES.has(value.category)
     ? isPrincipalLimiter(value.limitingCondition, value.category)
     : value.limitingCondition === undefined
-  return limitPresented ? start : undefined
+  return limitPresented && isPresentedLocationEvidence(value) ? start : undefined
 }
 
 /** Whether there is at least one candidate, every one presentable, with strictly increasing starts. */
