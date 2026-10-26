@@ -157,12 +157,12 @@ export const messages = {
         incomplete: 'Valoración incompleta: faltan datos necesarios e non se asigna categoría',
       },
       limitingCondition: 'Condición limitante principal',
-      conditions: { precipitation: 'precipitación', wind: 'vento', temperature: 'temperatura', daylight: 'luz diurna' },
+      conditions: { precipitation: 'precipitación', wind: 'vento', temperature: 'temperatura', daylight: 'luz diúrna' },
       evidence: {
         show: 'Ver condicións',
         /** {window} names the candidate's local start and end. */
         showFor: 'Ver condicións da xanela {window}',
-        indicators: { precipitation: 'Precipitación', wind: 'Vento', temperature: 'Temperatura', daylight: 'Luz diurna' },
+        indicators: { precipitation: 'Precipitación', wind: 'Vento', temperature: 'Temperatura', daylight: 'Luz diúrna' },
         indicatorList: 'Indicadores de condición',
         worstKnown: 'Peor categoría cos datos coñecidos',
         worstObservation: 'Peor observación',

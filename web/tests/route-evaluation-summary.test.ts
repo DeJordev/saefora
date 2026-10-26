@@ -132,7 +132,7 @@ describe('RouteEvaluationSummary', () => {
     ['precipitation', 'precipitación'],
     ['wind', 'vento'],
     ['temperature', 'temperatura'],
-    ['daylight', 'luz diurna'],
+    ['daylight', 'luz diúrna'],
   ] as const)('names the supplied %s limit of an unfavorable window', (name, label) => {
     const summary = mountSummary(evaluated(ready([
       candidate('2026-10-04T08:00:00Z', '2026-10-04T12:00:00Z', { category: 'unfavorable', limitingCondition: limit(name, 'unfavorable') }),

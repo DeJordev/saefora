@@ -102,7 +102,7 @@ describe('CandidateConditions', () => {
   })
 
   it.each([
-    ['gl', ['Precipitación: Favorable', 'Vento: Mixta', 'Temperatura: Desfavorable', 'Luz diurna: Valoración incompleta']],
+    ['gl', ['Precipitación: Favorable', 'Vento: Mixta', 'Temperatura: Desfavorable', 'Luz diúrna: Valoración incompleta']],
     ['es', ['Precipitación: Favorable', 'Viento: Mixta', 'Temperatura: Desfavorable', 'Luz diurna: Valoración incompleta']],
   ] as const)('lists the four %s indicators in contract order with textual categories', (locale, expected) => {
     const conditions = mountConditions(candidate({
