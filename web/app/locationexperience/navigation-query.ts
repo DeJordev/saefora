@@ -193,6 +193,6 @@ function parseDate(text: string): string | undefined {
   // setUTCFullYear, unlike Date.UTC, does not map years 0–99 to 1900–1999.
   const calendar = new Date(0)
   calendar.setUTCFullYear(year, month - 1, day)
-  const real = calendar.getUTCFullYear() === year && calendar.getUTCMonth() === month - 1 && calendar.getUTCDate() === day
-  return real ? text : undefined
+  // An overflowing day or month rolls over, so only a real date reads back unchanged.
+  return calendar.toISOString().slice(0, 10) === text ? text : undefined
 }
