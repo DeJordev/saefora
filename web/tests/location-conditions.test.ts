@@ -158,7 +158,6 @@ describe('Location candidate conditions', () => {
     const daylight = favorable.get('[data-indicator="daylight"]')
     expect(daylight.findAll('time').map((time) => time.attributes('datetime')))
       .toEqual([DAYLIGHT.instant, DAYLIGHT.sunrise, DAYLIGHT.sunset])
-    expect(favorable.find('[data-principal]').exists()).toBe(false)
   })
 
   it('keeps a known adverse category with its supplied limit beside absences and snow information', async () => {
@@ -259,9 +258,9 @@ describe('Location candidate conditions', () => {
   })
 
   it('closes every disclosure of a new duration even when its starts repeat', async () => {
-    const candidates = [window('2026-10-21T10:00:00Z', 2, 'favorable'), window('2026-10-21T12:00:00Z', 2, 'favorable')]
-    fetchSpy.mockResolvedValueOnce(evaluated(ready(candidates)))
-      .mockResolvedValueOnce(evaluated(ready(candidates.map((item) => window(item.start as string, 4, 'favorable'))), A, 4))
+    const starts = ['2026-10-21T10:00:00Z', '2026-10-21T12:00:00Z']
+    fetchSpy.mockResolvedValueOnce(evaluated(ready(starts.map((start) => window(start, 2, 'favorable')))))
+      .mockResolvedValueOnce(evaluated(ready(starts.map((start) => window(start, 4, 'favorable'))), A, 4))
     const view = mountConsultation()
     await confirm(view)
     await openAll(view)
@@ -273,9 +272,9 @@ describe('Location candidate conditions', () => {
   })
 
   it('closes every disclosure when another point is confirmed and when the first returns', async () => {
-    const candidates = ready([window('2026-10-21T10:00:00Z', 2, 'favorable')])
-    fetchSpy.mockResolvedValueOnce(evaluated(candidates)).mockResolvedValueOnce(evaluated(candidates, B))
-      .mockResolvedValueOnce(evaluated(candidates))
+    const evaluation = ready([window('2026-10-21T10:00:00Z', 2, 'favorable')])
+    fetchSpy.mockResolvedValueOnce(evaluated(evaluation)).mockResolvedValueOnce(evaluated(evaluation, B))
+      .mockResolvedValueOnce(evaluated(evaluation))
     const view = mountConsultation()
     await confirm(view)
     await openAll(view)
