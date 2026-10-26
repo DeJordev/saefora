@@ -80,7 +80,8 @@ async function fail(index: number) {
 
 const disclosures = (view: VueWrapper) => view.findAll<HTMLDetailsElement>('#candidates-heading ~ ol > li > details')
 const openStates = (view: VueWrapper) => disclosures(view).map((details) => details.element.open)
-const status = (view: VueWrapper) => view.get('[role="status"]').text()
+// The rendered list reflects every disclosure's evidence and open attribute.
+const listHtml = (view: VueWrapper) => view.find('#candidates-heading ~ ol').html()
 
 // Opens the first disclosure and leaves focus on its summary.
 async function openFirst(view: VueWrapper): Promise<HTMLElement> {
@@ -92,10 +93,9 @@ async function openFirst(view: VueWrapper): Promise<HTMLElement> {
   return summary
 }
 
-// The rendered list reflects every disclosure's evidence and open attribute.
 function snapshot(view: VueWrapper) {
   return {
-    list: view.find('#candidates-heading ~ ol').html(), status: status(view),
+    list: listHtml(view), status: view.get('[role="status"]').text(),
     retry: view.find('[data-retry]').exists(), focus: document.activeElement,
   }
 }
@@ -224,16 +224,16 @@ describe('Location condition disclosures after obsolete settlements', () => {
     await confirm(view)
     await settle(0, ready())
     await openFirst(view)
-    const list = view.find('#candidates-heading ~ ol').html()
+    const list = listHtml(view)
 
     await view.get('#location-latitude').setValue(String(B.latitude))
     await view.get('#location-longitude').setValue(String(B.longitude))
-    expect(view.find('#candidates-heading ~ ol').html()).toBe(list)
+    expect(listHtml(view)).toBe(list)
     await view.get('#location-longitude').setValue('oeste')
     await view.get('form').trigger('submit')
     await flushPromises()
 
-    expect(view.find('#candidates-heading ~ ol').html()).toBe(list)
+    expect(listHtml(view)).toBe(list)
     expect(openStates(view)).toEqual([true, false])
     expect(pending).toHaveLength(1)
   })
