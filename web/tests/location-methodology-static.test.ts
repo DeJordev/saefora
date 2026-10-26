@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createSSRApp, reactive, type Component } from 'vue'
+import { createSSRApp, type Component } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 
 import App from '../app/app.vue'
@@ -10,17 +10,14 @@ type HeadInput = { title?: string, htmlAttrs?: Record<string, string> }
 
 let heads: HeadInput[]
 let fetchSpy: ReturnType<typeof vi.fn>
-let route: { path: string, fullPath: string, query: Record<string, string>, hash: string }
 
 // Pages rely on Nuxt auto-imports, which plain Vitest does not inject.
 beforeEach(() => {
   heads = []
   fetchSpy = vi.fn()
-  route = reactive({ path: '/', fullPath: '/', query: {}, hash: '' })
   vi.stubGlobal('useHead', (input: HeadInput) => {
     heads.push(input)
   })
-  vi.stubGlobal('useRoute', () => route)
   vi.stubGlobal('fetch', fetchSpy)
 })
 
@@ -30,7 +27,7 @@ afterEach(() => {
 
 // Prerendered output: the app composes the page and ClientOnly renders nothing before hydration.
 async function prerender(page: Component, path: string): Promise<string> {
-  Object.assign(route, { path, fullPath: path })
+  vi.stubGlobal('useRoute', () => ({ path, fullPath: path, query: {}, hash: '' }))
   const app = createSSRApp(App)
   app.component('NuxtPage', page)
   app.component('ClientOnly', { render: () => null })
