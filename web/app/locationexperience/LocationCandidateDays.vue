@@ -104,14 +104,14 @@ function fallbackMessage(selection: DaySelection): string {
   return selection.previousDateUnavailable && shown !== undefined ? `${evaluationText.value.previousDayUnavailable} ${shownMessage(shown)}` : ''
 }
 
-// The pending linked day and the point it was given with; spent once resolved.
-let linked: { date: string, pointKey: string | undefined } | undefined
+// The linked day still pending for the current point; spent once resolved.
+let pendingLinkedDate: string | undefined
 
 function resolveLinked(current: readonly CandidateDay<CandidateWindow>[], date: string): void {
   const shown = current.some((day) => day.date === date)
   selectedDate.value = shown ? date : current[0]?.date ?? selectedDate.value
   dayMessage.value = ''
-  linked = undefined
+  pendingLinkedDate = undefined
   emit('linked', { date, outcome: shown ? 'shown' : 'unavailable' })
 }
 
@@ -121,16 +121,16 @@ watch(
   [pointKey, days, () => props.availability, () => props.linkedDate],
   ([key, current, availability, linkedDate], [previousKey, , , previousLinkedDate]) => {
     if (linkedDate !== previousLinkedDate) {
-      linked = linkedDate === undefined ? undefined : { date: linkedDate, pointKey: key }
-    } else if (linked !== undefined && linked.pointKey !== key) {
-      linked = undefined
+      pendingLinkedDate = linkedDate
+    } else if (key !== previousKey) {
+      pendingLinkedDate = undefined
     }
     const accepted = current.length > 0 || availability === 'accepted'
     const selection = reconcileDay(current, key === previousKey ? selectedDate.value : undefined)
     selectedDate.value = selection.date
     dayMessage.value = fallbackMessage(selection)
-    if (accepted && linked !== undefined) {
-      resolveLinked(current, linked.date)
+    if (accepted && pendingLinkedDate !== undefined) {
+      resolveLinked(current, pendingLinkedDate)
     }
     emit('day', accepted ? { cause: 'reconciliation', date: selectedDay.value?.date } : { cause: 'unresolved' })
   },
@@ -141,7 +141,7 @@ function onDayChange(event: Event): void {
   const date = (event.target as HTMLSelectElement).value
   selectedDate.value = date
   dayMessage.value = selectedDay.value === undefined ? '' : shownMessage(selectedDay.value)
-  linked = undefined
+  pendingLinkedDate = undefined
   emit('day', { cause: 'choice', date })
 }
 </script>
