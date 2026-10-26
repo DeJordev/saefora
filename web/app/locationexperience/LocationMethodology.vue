@@ -131,7 +131,9 @@ function limitValues(limits: HikingCriteria, indicator: (typeof INDICATORS)[numb
 </template>
 
 <style scoped>
+/* The table follows the summary directly; this gap keeps either focus ring off its neighbour. */
 .methodology-limits {
   overflow-x: auto;
+  margin-block-start: 0.5rem;
 }
 </style>
