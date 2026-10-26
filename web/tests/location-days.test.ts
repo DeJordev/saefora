@@ -79,7 +79,11 @@ async function chooseDuration(view: VueWrapper, hours: number) {
 
 const status = (view: VueWrapper) => view.get('[role="status"]').text()
 const dayStatus = (view: VueWrapper) => view.get('[data-day-status]').text()
-const rows = (view: VueWrapper) => view.findAll('ol li').map((row) => row.text())
+const candidateRow = '#candidates-heading ~ ol > li'
+/** A row's visible summary, excluding any nested condition disclosure. */
+const summaryText = (row: Element) => [...row.childNodes]
+  .filter((node) => node.nodeName !== 'DETAILS').map((node) => node.textContent).join('').trim()
+const rows = (view: VueWrapper) => view.findAll(candidateRow).map((row) => summaryText(row.element))
 const options = (view: VueWrapper) => view.findAll('#location-day option').map((option) => [option.attributes('value'), option.text()])
 const selectedDay = (view: VueWrapper) => view.get<HTMLSelectElement>('#location-day').element.value
 
@@ -108,7 +112,7 @@ describe('Location candidate days', () => {
       'mércores, 21/10/2026, 14:00 (UTC+02:00) – 16:00 (UTC+02:00): Desfavorable. Condición limitante principal: precipitación.',
       'mércores, 21/10/2026, 15:00 (UTC+02:00) – 17:00 (UTC+02:00): Valoración incompleta: faltan datos necesarios e non se asigna categoría.',
     ])
-    const times = view.findAll('ol li')[0]!.findAll('time').map((time) => time.attributes('datetime'))
+    const times = view.findAll(`${candidateRow}:first-child > time`).map((time) => time.attributes('datetime'))
     expect(times).toEqual(['2026-10-21T10:00:00Z', '2026-10-21T12:00:00Z'])
   })
 

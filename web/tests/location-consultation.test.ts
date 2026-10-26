@@ -78,7 +78,11 @@ function controlledRequests() {
 }
 
 const status = (view: VueWrapper) => view.get('[role="status"]').text()
-const rows = (view: VueWrapper) => view.findAll('ol li').map((row) => row.text())
+const candidateRow = '#candidates-heading ~ ol > li'
+/** A row's visible summary, excluding any nested condition disclosure. */
+const summaryText = (row: Element) => [...row.childNodes]
+  .filter((node) => node.nodeName !== 'DETAILS').map((node) => node.textContent).join('').trim()
+const rows = (view: VueWrapper) => view.findAll(candidateRow).map((row) => summaryText(row.element))
 
 describe('LocationConsultation form', () => {
   it('labels both WGS 84 fields with examples, offers the window duration and asks for no altitude', () => {
@@ -178,7 +182,7 @@ describe('LocationConsultation summaries', () => {
       'mércores, 21/10/2026, 14:00 (UTC+02:00) – 16:00 (UTC+02:00): Desfavorable. Condición limitante principal: precipitación.',
       'mércores, 21/10/2026, 15:00 (UTC+02:00) – 17:00 (UTC+02:00): Valoración incompleta: faltan datos necesarios e non se asigna categoría.',
     ])
-    expect(view.findAll('ol li time').map((time) => time.attributes('datetime')).slice(0, 2))
+    expect(view.findAll(`${candidateRow} > time`).map((time) => time.attributes('datetime')).slice(0, 2))
       .toEqual(['2026-10-21T10:00:00Z', '2026-10-21T12:00:00Z'])
     expect(status(view)).toBe('Valoración cargada: 4 xanelas candidatas en total.')
   })
@@ -676,7 +680,7 @@ describe('LocationConsultation duration', () => {
 
     expect(pending.map(({ request }) => request.signal.aborted)).toEqual([true, true, false])
     expect(view.get('#candidates-heading').text()).toBe('Xanelas candidatas de 6 horas')
-    expect(view.get('ol li time:last-of-type').attributes('datetime')).toBe('2026-10-21T16:00:00Z')
+    expect(view.get(`${candidateRow} > time:last-of-type`).attributes('datetime')).toBe('2026-10-21T16:00:00Z')
   })
 
   it('gives a duration chosen again its own consultation', async () => {

@@ -83,7 +83,8 @@ async function chooseDuration(view: VueWrapper, hours: number) {
 const status = (view: VueWrapper) => view.get('[role="status"]').text()
 const dayStatus = (view: VueWrapper) => view.get('[data-day-status]').text()
 const heading = (view: VueWrapper) => view.get('#candidates-heading').text()
-const rows = (view: VueWrapper) => view.findAll('ol li time:first-child').map((time) => time.attributes('datetime'))
+const candidateRow = '#candidates-heading ~ ol > li'
+const rows = (view: VueWrapper) => view.findAll(`${candidateRow} > time:first-of-type`).map((time) => time.attributes('datetime'))
 const options = (view: VueWrapper) => view.findAll('#location-day option').map((option) => option.attributes('value'))
 const selectedDay = (view: VueWrapper) => view.get<HTMLSelectElement>('#location-day').element.value
 
@@ -124,7 +125,7 @@ describe('Location day across duration changes', () => {
     await chooseDuration(view, 6)
     await settle(1, SHORT_HORIZON)
     expect(view.find('#location-day').exists()).toBe(false)
-    expect(view.findAll('ol li')).toHaveLength(0)
+    expect(view.findAll(candidateRow)).toHaveLength(0)
     expect(dayStatus(view)).toBe('')
 
     await chooseDuration(view, 2)
@@ -193,7 +194,7 @@ describe('Location day across point changes', () => {
 
     await confirm(view, B)
     expect(view.find('#location-day').exists()).toBe(false)
-    expect(view.findAll('ol li')).toHaveLength(0)
+    expect(view.findAll(candidateRow)).toHaveLength(0)
 
     await settle(1, ready(B_DAYS))
     expect(selectedDay(view)).toBe('2026-10-24')

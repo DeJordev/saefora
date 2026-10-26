@@ -67,7 +67,11 @@ async function confirm(view: VueWrapper, latitude = '42,8806', longitude = '-8,5
 }
 
 const status = (view: VueWrapper) => view.get('[role="status"]').text()
-const rows = (view: VueWrapper) => view.findAll('ol li').map((row) => row.text().replace(/\s+/g, ' '))
+const candidateRow = '#candidates-heading ~ ol > li'
+/** A row's visible summary, excluding any nested condition disclosure. */
+const summaryText = (row: Element) => [...row.childNodes]
+  .filter((node) => node.nodeName !== 'DETAILS').map((node) => node.textContent).join('').trim()
+const rows = (view: VueWrapper) => view.findAll(candidateRow).map((row) => summaryText(row.element).replace(/\s+/g, ' '))
 /** Every string leaf of a resource tree, keyed by its dotted path. */
 function leaves(node: unknown, path = ''): Record<string, string> {
   if (typeof node === 'string') {
