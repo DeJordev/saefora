@@ -182,6 +182,26 @@ test('accepts location landmarks that carry attributes', async (t) => {
   assert.deepEqual(await verify(root), { exitCode: 0, stderr: '' })
 })
 
+// Nuxt must hydrate these generic entries at the browser's query/fragment,
+// rather than temporarily replacing it with their generated path.
+for (const path of ['localizacions', 'es/localizaciones']) {
+  test(`rejects a rendered hydration path in ${path}`, async (t) => {
+    const files = validArtifact()
+    files[`${path}/index.html`] += `<script type="application/json" id="__NUXT_DATA__">[{"path":1},"/${path}"]</script>`
+    const root = await writeArtifact(t, files)
+    const result = await verify(root)
+    assert.equal(result.exitCode, 1)
+    assert.match(result.stderr, /must not contain/)
+  })
+
+  test(`accepts an undefined hydration path in ${path}`, async (t) => {
+    const files = validArtifact()
+    files[`${path}/index.html`] += '<script type="application/json" id="__NUXT_DATA__">[{"path":-1}]</script>'
+    const root = await writeArtifact(t, files)
+    assert.deepEqual(await verify(root), { exitCode: 0, stderr: '' })
+  })
+}
+
 const rejectedArtifacts = [
   {
     name: 'missing location document',

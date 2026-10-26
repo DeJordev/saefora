@@ -83,8 +83,8 @@ primeiro día dispoñible e a liña de estado avisa de que o día anterior xa no
 ten xanelas. Mentres a consulta carga, ou se o resultado non ten xanelas, non
 se amosa ningún día; cando outra duración volve ter xanelas nese día,
 recupérase. Ao confirmar un punto distinto, o selector volve ao seu primeiro
-día. Elixir un día non o escribe na ligazón nin o garda no navegador; só se
-le dunha ligazón aberta (sección 8).
+día. Elixir un día non cambia a dirección do navegador. «Copiar ligazón»
+inclúe o día que se está a amosar (sección 9).
 
 Por riba das xanelas figuran a hora da consulta, o modelo e a malla da
 predición, a súa execución e a súa antigüidade, e un aviso se a execución é
@@ -166,5 +166,31 @@ historial nin recargar:
 O resto da dirección, como a consulta despois de `?` ou outras entradas do
 fragmento, queda como estaba. Confirmar outro punto, ou o mesmo, substitúe a
 ligazón aberta: o seu día e as súas correccións xa non se aplican. A páxina
-aínda non copia ligazóns nin actualiza a dirección ao cambiar de punto,
-duración ou día, e «Atrás» e «Adiante» do navegador non restauran consultas.
+non actualiza a dirección ao cambiar de punto, duración ou día, e «Atrás» e
+«Adiante» do navegador non restauran consultas.
+
+## 9. Copiar a consulta actual
+
+Despois de confirmar un punto, ou de abrir unha ligazón válida, aparece
+«Copiar ligazón» («Copiar enlace» en castelán). O aviso ao seu carón explica
+que a ligazón contén as coordenadas e abre unha consulta cos datos dispoñibles
+nese momento: non conserva o resultado meteorolóxico que estás a ver.
+
+A ligazón copia o punto confirmado, a duración, o idioma e só o día que se está
+a amosar, tamén se é o primeiro día e non o elixiches expresamente. Non copia
+os campos editados sen confirmar nin outras partes da dirección aberta. Se
+non se amosa ningún día, por exemplo mentres carga ou tras un fallo ou un
+resultado sen xanelas, copia o punto e a duración sen data. Pódese compartir
+esa selección igualmente.
+
+Chega ao botón co tabulador e actívao con Intro ou Espazo. O estado anuncia
+«Ligazón copiada» sen mover o foco. Se o navegador non permite copiar, a copia
+falla ou tarda máis de tres segundos, aparece un campo «Ligazón para copiar
+manualmente»: chega a el co tabulador e selecciona e copia o texto cos
+controis habituais do navegador. O campo é de só lectura; non se anuncia éxito
+cando a copia automática falla.
+
+Cambiar o punto confirmado, a duración ou o día retira o estado da copia
+anterior. Para copiar a nova selección, preme de novo: unha copia pendente
+non se reescribe automaticamente no portapapeis. Copiar non consulta o tempo
+nin cambia a dirección ou o historial do navegador.

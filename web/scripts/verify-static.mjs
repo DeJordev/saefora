@@ -164,6 +164,9 @@ const entryForbidden = [
 // The location entry must stay meaningful without JavaScript: consultation
 // controls exist only after hydration and never in prerendered output.
 const locationEntryForbidden = [
+  // Devalue encodes an undefined payload.path as -1. A concrete rendered path
+  // makes Nuxt temporarily discard the query/fragment before ClientOnly mounts.
+  /"path":(?!-1(?:[,}]))/,
   /<(?:form|input|button|select|textarea)\b/,
 ]
 

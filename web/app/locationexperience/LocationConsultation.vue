@@ -1,23 +1,12 @@
 <script setup lang="ts">
 /**
- * Coordinate consultation of a location: two WGS 84 fields, a 2/4/6-hour
- * duration, an explicit confirmation and a candidate summary of the confirmed
- * point. Nothing is requested while typing, for invalid fields or for a
- * duration chosen before the first confirmation. On mount, an opened link
- * (useLocationLink) fills the fields and duration and consults a recognized
- * point as if confirmed, with its corrections in their own status line.
- *
- * Request ownership belongs to useLocationConsultation. A valid confirmation,
- * even during loading, replaces the confirmed point, clears the previous
- * weather, supersedes the earlier consultation and the opened link; an invalid
- * one changes nothing but the field errors. A changed duration consults the
- * confirmed point again, whatever the fields hold. Retry stays mounted and
- * focusable while it loads. Only an invalid confirmation moves focus.
- *
- * LocationCandidateDays.vue stays mounted, presenting one local day at a time,
- * keeping the same point's day and resolving a linked day. Provenance and
- * policy follow in LocationProvenance.vue and LocationMethodology.vue. Every
- * word follows the locale (Galician when omitted); it evaluates nothing.
+ * Composes coordinate entry, duration, linked opening and the confirmed point's
+ * candidate days, provenance, methodology and explicit sharing. Requests and
+ * stale-settlement authority belong solely to useLocationConsultation; opened
+ * links and repairs to useLocationLink. Draft edits request nothing. A valid
+ * confirmation supersedes the opened link, even for the same point. Only an
+ * invalid confirmation moves focus. Sharing receives only the confirmed
+ * selection and the day reported visible, never drafts or remembered days.
  */
 import { computed, ref } from 'vue'
 
@@ -28,6 +17,7 @@ import { parseCoordinate, type CoordinateAxis, type CoordinateFieldError } from 
 import LocationCandidateDays, { type CandidateAvailability } from './LocationCandidateDays.vue'
 import LocationMethodology from './LocationMethodology.vue'
 import LocationProvenance from './LocationProvenance.vue'
+import LocationShare from './LocationShare.vue'
 import { locationMessages } from './messages'
 import type { LocationLinkRecognition } from './navigation-query'
 import { useLocationConsultation, type SettledOutcome } from './useLocationConsultation'
@@ -42,6 +32,7 @@ const durationHours = ref<LocationDurationHours>(2)
 const drafts = ref<Record<CoordinateAxis, string>>({ latitude: '', longitude: '' })
 const fieldErrors = ref<Partial<Record<CoordinateAxis, CoordinateFieldError>>>({})
 const invalidSubmit = ref(false)
+const displayedDate = ref<string>()
 // An activated retry stays mounted through settlement to preserve keyboard focus.
 const retryStarted = ref(false)
 const inputs: Partial<Record<CoordinateAxis, HTMLInputElement | null>> = {}
@@ -287,6 +278,11 @@ function retry() {
         :policy-version="policyVersion"
       />
     </div>
+    <LocationShare
+      :locale="locale"
+      :selection="selection"
+      :date="displayedDate"
+    />
     <LocationCandidateDays
       :locale="locale"
       :point="confirmed"
@@ -295,6 +291,7 @@ function retry() {
       :availability="availability"
       :linked-date="linkedDate"
       @linked="resolveLinkedDay"
+      @day="displayedDate = 'date' in $event ? $event.date : undefined"
     />
   </section>
 </template>

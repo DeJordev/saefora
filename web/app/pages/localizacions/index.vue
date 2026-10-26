@@ -7,6 +7,12 @@ defineOptions({ name: 'GalicianLocationEntryPage' })
 
 const text = locationMessages.gl
 
+// This generic entry must hydrate at the browser's query/fragment. A rendered
+// payload.path makes Nuxt temporarily replace them before ClientOnly mounts.
+if (import.meta.server) {
+  useNuxtApp().payload.path = undefined
+}
+
 useHead({
   title: `${text.title} · ${messages.gl.brand}`,
   htmlAttrs: { lang: 'gl' },

@@ -98,6 +98,14 @@ export const locationMessages = {
         network: 'Non foi posible conectar co servizo. Téntao de novo.',
         timeout: 'O servizo tardou demasiado en responder. Téntao de novo.',
       },
+      share: {
+        notice: 'A ligazón contén as coordenadas do punto e abre unha consulta cos datos dispoñibles nese momento.',
+        button: 'Copiar ligazón',
+        copying: 'Copiando a ligazón.',
+        copied: 'Ligazón copiada.',
+        manual: 'Non foi posible copiar a ligazón. Podes copiala manualmente no campo seguinte.',
+        manualLabel: 'Ligazón para copiar manualmente',
+      },
       /** Corrections of an opened link, announced in their reported order. */
       link: {
         coordinate_invalid: 'A ligazón tiña unhas coordenadas incompletas ou non válidas, así que non se consultou ningún punto e quitáronse da ligazón.',
@@ -188,6 +196,14 @@ export const locationMessages = {
         unexpected_response: 'No ha sido posible interpretar la respuesta del servicio. Inténtalo de nuevo.',
         network: 'No ha sido posible conectar con el servicio. Inténtalo de nuevo.',
         timeout: 'El servicio ha tardado demasiado en responder. Inténtalo de nuevo.',
+      },
+      share: {
+        notice: 'El enlace contiene las coordenadas del punto y abre una consulta con los datos disponibles en ese momento.',
+        button: 'Copiar enlace',
+        copying: 'Copiando el enlace.',
+        copied: 'Enlace copiado.',
+        manual: 'No se ha podido copiar el enlace. Puedes copiarlo manualmente en el campo siguiente.',
+        manualLabel: 'Enlace para copiar manualmente',
       },
       link: {
         coordinate_invalid: 'El enlace tenía unas coordenadas incompletas o no válidas, así que no se ha consultado ningún punto y se han quitado del enlace.',
