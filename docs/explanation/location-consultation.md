@@ -99,8 +99,14 @@ Unha ligazón levará a selección no fragmento da URL, que nunca chega a ningú
 servidor nin vai no `Referer`; o idioma segue no camiño. Por exemplo,
 `/localizacions/#lat=42.8806&lon=-8.5457&durationHours=4&date=2026-10-22`.
 `locationexperience/navigation-query.ts` recoñece e serializa ese fragmento
-como decisións puras, sen ler a URL, consultar nin tocar o historial. A páxina
-aínda non abre ligazóns nin as copia: ese uso chega nas seguintes entregas.
+como decisións puras, sen ler a URL, consultar nin tocar o historial.
+`locationexperience/useLocationLink.ts` abre a ligazón unha vez ao montar a
+páxina, nunca ao prerenderizala: consulta un punto recoñecido a través do
+único dono da consulta, explica as correccións nunha liña de estado propia sen
+mover o foco e repara o fragmento con `history.replaceState`, conservando o
+estado do historial, o camiño, a consulta e as entradas alleas. Unha nova
+confirmación substitúe a ligazón aberta. A páxina aínda non copia ligazóns nin
+sincroniza a URL coa selección, e non escoita `hashchange` nin `popstate`.
 
 - Cada campo xúlgase por separado; un campo repetido, baleiro ou sen valor
   está mal formado. `lat` e `lon` van xuntos e cada un segue
@@ -176,8 +182,9 @@ persoa non se sobrescribe. Cada cambio emite tamén `day`, que distingue unha
 elección, o día amosado tras reconciliar cunha valoración aceptada (ningún se
 non ten xanelas) e que non hai ningunha aceptada, de modo que un día lembrado
 nunca se informa como visible. Sen día enlazado o comportamento é o descrito
-arriba. A páxina aínda non lle pasa ningún día enlazado nin o estado
-`availability`. O percorrido en Chromium co teclado é
+arriba. A páxina pásalle o día dunha ligazón aberta e o estado
+`availability`: toda valoración recibida salvo un fallo temporal é aceptada,
+e unha nova confirmación retira o día enlazado. O percorrido en Chromium co teclado é
 evidencia automatizada, non unha revisión manual de accesibilidade nin con
 lectores de pantalla.
 

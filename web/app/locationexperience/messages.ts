@@ -98,6 +98,14 @@ export const locationMessages = {
         network: 'Non foi posible conectar co servizo. Téntao de novo.',
         timeout: 'O servizo tardou demasiado en responder. Téntao de novo.',
       },
+      /** Corrections of an opened link, announced in their reported order. */
+      link: {
+        coordinate_invalid: 'A ligazón tiña unhas coordenadas incompletas ou non válidas, así que non se consultou ningún punto e quitáronse da ligazón.',
+        duration_invalid: 'A duración da ligazón non era válida, así que se usan 2 horas.',
+        date_invalid: 'A data da ligazón non era válida e quitouse.',
+        date_without_point: 'A data da ligazón quitouse porque non ía cun punto válido.',
+        date_unavailable: 'O día da ligazón non ten xanelas candidatas nesta consulta e quitouse da ligazón.',
+      },
     },
   },
   es: {
@@ -180,6 +188,13 @@ export const locationMessages = {
         unexpected_response: 'No ha sido posible interpretar la respuesta del servicio. Inténtalo de nuevo.',
         network: 'No ha sido posible conectar con el servicio. Inténtalo de nuevo.',
         timeout: 'El servicio ha tardado demasiado en responder. Inténtalo de nuevo.',
+      },
+      link: {
+        coordinate_invalid: 'El enlace tenía unas coordenadas incompletas o no válidas, así que no se ha consultado ningún punto y se han quitado del enlace.',
+        duration_invalid: 'La duración del enlace no era válida, así que se usan 2 horas.',
+        date_invalid: 'La fecha del enlace no era válida y se ha quitado.',
+        date_without_point: 'La fecha del enlace se ha quitado porque no iba con un punto válido.',
+        date_unavailable: 'El día del enlace no tiene ventanas candidatas en esta consulta y se ha quitado del enlace.',
       },
     },
   },

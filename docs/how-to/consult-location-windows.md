@@ -83,7 +83,8 @@ primeiro día dispoñible e a liña de estado avisa de que o día anterior xa no
 ten xanelas. Mentres a consulta carga, ou se o resultado non ten xanelas, non
 se amosa ningún día; cando outra duración volve ter xanelas nese día,
 recupérase. Ao confirmar un punto distinto, o selector volve ao seu primeiro
-día. O día non se garda na ligazón nin no navegador.
+día. Elixir un día non o escribe na ligazón nin o garda no navegador; só se
+le dunha ligazón aberta (sección 8).
 
 Por riba das xanelas figuran a hora da consulta, o modelo e a malla da
 predición, a súa execución e a súa antigüidade, e un aviso se a execución é
@@ -134,3 +135,36 @@ teclado. Se o resultado xa non admite reintento, o botón indícase como non
 dispoñible e non inicia outra consulta. Confirmar un punto ou cambiar a
 duración comeza unha nova consulta, que só ofrece reintento se o seu
 resultado o permite.
+
+## 8. Abrir unha ligazón dunha consulta
+
+Unha ligazón leva o punto, a duración e, se cadra, o día no fragmento da
+dirección, despois de `#`, e o idioma no camiño. Por exemplo,
+`/localizacions/#lat=42.8806&lon=-8.5457&durationHours=4&date=2026-10-22` ou
+`/es/localizaciones/#lat=42.8806&lon=-8.5457`. O fragmento non chega ao
+servidor: a páxina leo ao cargar, con JavaScript.
+
+Ao abrila, ou ao recargala, os campos e a duración amosan os da ligazón e a
+páxina consulta o punto unha soa vez, sen premer «Consultar o punto». A
+consulta usa a predición dispoñible nese momento, que pode ser máis recente
+ca a de quen a compartiu. Sen `durationHours` úsanse 2 horas. O día da
+ligazón amósase se a valoración ten xanelas nel; mentres carga ou tras un
+fallo temporal agarda, e un reintento con éxito pode amosalo. O resultado,
+tamén «O punto está fóra de Galicia», é o mesmo que ao confirmar o punto.
+
+Se a ligazón ten algo que non vale, unha liña de estado propia explícao sen
+mover o foco e a dirección corríxese no sitio, sen engadir unha entrada ao
+historial nin recargar:
+
+- Unhas coordenadas incompletas ou non válidas non se consultan: os campos
+  quedan baleiros e quítanse da ligazón xunto co día.
+- Unha duración que non sexa 2, 4 ou 6 pasa a ser de 2 horas.
+- Un día que non existe, ou que vai sen un punto válido, quítase.
+- Un día sen xanelas na valoración recibida quítase e amósase o primeiro día
+  dispoñible, ou ningún se non hai xanelas.
+
+O resto da dirección, como a consulta despois de `?` ou outras entradas do
+fragmento, queda como estaba. Confirmar outro punto, ou o mesmo, substitúe a
+ligazón aberta: o seu día e as súas correccións xa non se aplican. A páxina
+aínda non copia ligazóns nin actualiza a dirección ao cambiar de punto,
+duración ou día, e «Atrás» e «Adiante» do navegador non restauran consultas.

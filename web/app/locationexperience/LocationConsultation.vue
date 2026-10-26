@@ -2,27 +2,22 @@
 /**
  * Coordinate consultation of a location: two WGS 84 fields, a 2/4/6-hour
  * duration, an explicit confirmation and a candidate summary of the confirmed
- * point. Nothing is requested on mount, while typing, for invalid fields or
- * for a duration chosen before the first confirmation; the confirmed point
- * stays visible apart from later edits, and retry consults it again.
+ * point. Nothing is requested while typing, for invalid fields or for a
+ * duration chosen before the first confirmation. On mount, an opened link
+ * (useLocationLink) fills the fields and duration and consults a recognized
+ * point as if confirmed, with its corrections in their own status line.
  *
  * Request ownership belongs to useLocationConsultation. A valid confirmation,
  * even during loading, replaces the confirmed point, clears the previous
- * weather and supersedes the earlier consultation; an invalid one changes
- * nothing but the field errors. A changed duration consults the confirmed
- * point again in the same way, whatever the fields hold; their errors stay
- * marked. Retry stays mounted and focusable while it loads but does nothing.
- * Settlement only updates the status line and the summary, so it never moves
- * focus.
+ * weather, supersedes the earlier consultation and the opened link; an invalid
+ * one changes nothing but the field errors. A changed duration consults the
+ * confirmed point again, whatever the fields hold. Retry stays mounted and
+ * focusable while it loads. Only an invalid confirmation moves focus.
  *
- * The candidates of the accepted evaluation are presented one local day at a
- * time by LocationCandidateDays.vue, which stays mounted so that the same
- * point keeps its day across consultations. Times are Europe/Madrid with their
- * UTC offset. The provenance of an outcome with a point follows the run in
- * LocationProvenance.vue, and the applied policy of an outcome with a version
- * follows it in LocationMethodology.vue. Every word follows the locale
- * (Galician when omitted), with category, condition and weekday words from the
- * shared resources; it evaluates nothing.
+ * LocationCandidateDays.vue stays mounted, presenting one local day at a time,
+ * keeping the same point's day and resolving a linked day. Provenance and
+ * policy follow in LocationProvenance.vue and LocationMethodology.vue. Every
+ * word follows the locale (Galician when omitted); it evaluates nothing.
  */
 import { computed, ref } from 'vue'
 
@@ -30,11 +25,13 @@ import type { LocationDurationHours, LocationEvaluationOutcome } from '../../gen
 import type { Locale } from '../i18n/messages'
 import { localDateLabel, localInstant } from '../hikingevaluation/candidate-time'
 import { parseCoordinate, type CoordinateAxis, type CoordinateFieldError } from './coordinate-input'
-import LocationCandidateDays from './LocationCandidateDays.vue'
+import LocationCandidateDays, { type CandidateAvailability } from './LocationCandidateDays.vue'
 import LocationMethodology from './LocationMethodology.vue'
 import LocationProvenance from './LocationProvenance.vue'
 import { locationMessages } from './messages'
+import type { LocationLinkRecognition } from './navigation-query'
 import { useLocationConsultation, type SettledOutcome } from './useLocationConsultation'
+import { useLocationLink } from './useLocationLink'
 
 const props = withDefaults(defineProps<{ locale?: Locale }>(), { locale: 'gl' })
 const AXES: readonly CoordinateAxis[] = ['latitude', 'longitude']
@@ -61,6 +58,22 @@ const policyVersion = computed(() => (
   evaluation.value !== undefined && 'policyVersion' in evaluation.value ? evaluation.value.policyVersion : undefined
 ))
 const candidates = computed(() => (evaluation.value?.status === 'ready' ? evaluation.value.candidates : []))
+// Every evaluated outcome but a temporary failure establishes which days exist.
+const availability = computed<CandidateAvailability>(() => (
+  evaluation.value === undefined || evaluation.value.status === 'temporary_failure' ? 'unresolved' : 'accepted'
+))
+
+const { notices, linkedDate, resolveLinkedDay, supersede } = useLocationLink(openLink)
+const linkMessage = computed(() => notices.value.map((notice) => text.value.link[notice]).join(' '))
+
+function openLink({ coordinate, durationHours: linkedHours }: LocationLinkRecognition) {
+  durationHours.value = linkedHours
+  if (coordinate === undefined) {
+    return
+  }
+  drafts.value = { latitude: String(coordinate.latitude), longitude: String(coordinate.longitude) }
+  consult({ coordinate, durationHours: linkedHours })
+}
 
 const statusMessage = computed(() => {
   if (invalidSubmit.value) {
@@ -146,6 +159,7 @@ function submit() {
   fieldErrors.value = {}
   invalidSubmit.value = false
   retryStarted.value = false
+  supersede()
   consult({ coordinate: parsed.coordinate, durationHours: durationHours.value })
 }
 
@@ -235,6 +249,12 @@ function retry() {
     <p role="status">
       {{ statusMessage }}
     </p>
+    <p
+      role="status"
+      data-link-status
+    >
+      {{ linkMessage }}
+    </p>
     <button
       v-if="retryable || retryStarted"
       type="button"
@@ -272,6 +292,9 @@ function retry() {
       :point="confirmed"
       :candidates="candidates"
       :duration-hours="durationHours"
+      :availability="availability"
+      :linked-date="linkedDate"
+      @linked="resolveLinkedDay"
     />
   </section>
 </template>
