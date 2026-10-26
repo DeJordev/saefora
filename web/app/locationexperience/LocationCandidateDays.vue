@@ -107,6 +107,19 @@ function fallbackMessage(selection: DaySelection): string {
 // The linked day still pending for the current point; spent once resolved.
 let pendingLinkedDate: string | undefined
 
+function syncLinkedDate(
+  key: string | undefined,
+  previousKey: string | undefined,
+  linkedDate: string | undefined,
+  previousLinkedDate: string | undefined,
+): void {
+  if (linkedDate !== previousLinkedDate) {
+    pendingLinkedDate = linkedDate
+  } else if (key !== previousKey) {
+    pendingLinkedDate = undefined
+  }
+}
+
 function resolveLinked(current: readonly CandidateDay<CandidateWindow>[], date: string): void {
   const shown = current.some((day) => day.date === date)
   selectedDate.value = shown ? date : current[0]?.date ?? selectedDate.value
@@ -119,11 +132,10 @@ function resolveLinked(current: readonly CandidateDay<CandidateWindow>[], date: 
 // and no row of a stale selection is ever rendered.
 watch(
   [pointKey, days, () => props.availability, () => props.linkedDate],
-  ([key, current, availability, linkedDate], [previousKey, , , previousLinkedDate]) => {
-    if (linkedDate !== previousLinkedDate) {
-      pendingLinkedDate = linkedDate
-    } else if (key !== previousKey) {
-      pendingLinkedDate = undefined
+  ([key, current, availability, linkedDate], [previousKey, previousDays, previousAvailability, previousLinkedDate]) => {
+    syncLinkedDate(key, previousKey, linkedDate, previousLinkedDate)
+    if (linkedDate === undefined && key === previousKey && current === previousDays && availability === previousAvailability) {
+      return
     }
     const accepted = current.length > 0 || availability === 'accepted'
     const selection = reconcileDay(current, key === previousKey ? selectedDate.value : undefined)

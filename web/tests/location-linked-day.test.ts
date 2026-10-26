@@ -116,10 +116,14 @@ describe('Location candidate days with a linked day', () => {
     const view = mountDays({ linkedDate: '2026-10-22' })
 
     await view.setProps({ candidates: TWO_DAYS, availability: 'accepted' })
+    await view.setProps({ linkedDate: undefined })
 
     expect(shownDay(view)).toBe('2026-10-22')
     expect(linkedOutcomes(view)).toEqual([{ date: '2026-10-22', outcome: 'shown' }])
-    expect(lastDayReport(view)).toEqual({ cause: 'reconciliation', date: '2026-10-22' })
+    expect(dayReports(view)).toEqual([
+      { cause: 'unresolved' },
+      { cause: 'reconciliation', date: '2026-10-22' },
+    ])
     expect(dayStatus(view)).toBe('')
   })
 
