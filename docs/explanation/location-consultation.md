@@ -95,8 +95,10 @@ expor o erro orixinal.
 
 ## Ligazóns compartibles
 
-Unha ligazón levará a selección no fragmento da URL, que nunca chega a ningún
-servidor nin vai no `Referer`; o idioma segue no camiño. Por exemplo,
+Unha ligazón leva a selección no fragmento da URL. O navegador non envía ese
+fragmento na petición da páxina nin no `Referer`; despois de montar a consulta,
+as coordenadas válidas envíanse no corpo do POST ao mesmo orixe. O idioma
+segue no camiño. Por exemplo,
 `/localizacions/#lat=42.8806&lon=-8.5457&durationHours=4&date=2026-10-22`.
 `locationexperience/navigation-query.ts` recoñece e serializa ese fragmento
 como decisións puras, sen ler a URL, consultar nin tocar o historial.
@@ -105,8 +107,11 @@ páxina, nunca ao prerenderizala: consulta un punto recoñecido a través do
 único dono da consulta, explica as correccións nunha liña de estado propia sen
 mover o foco e repara o fragmento con `history.replaceState`, conservando o
 estado do historial, o camiño, a consulta e as entradas alleas. Unha nova
-confirmación substitúe a ligazón aberta. A páxina aínda non copia ligazóns nin
-sincroniza a URL coa selección, e non escoita `hashchange` nin `popstate`.
+confirmación substitúe a intención e os avisos da ligazón aberta, mesmo para
+o mesmo punto. Abrir de novo ou recargar a ligazón consulta a predición
+dispoñible entón: non recupera un resultado meteorolóxico gardado. A páxina
+aínda non sincroniza a URL con cada cambio nin restaura a selección con
+Atrás/Adiante; non escoita `hashchange` nin `popstate`.
 
 - Cada campo xúlgase por separado; un campo repetido, baleiro ou sen valor
   está mal formado. `lat` e `lon` van xuntos e cada un segue
@@ -131,6 +136,39 @@ estaban, mesmo repetidas ou sen valor. Os números escríbense co decimal máis
 curto que recupera o mesmo valor, cun punto e sen expoñente, e nunca se
 redondean á malla da predición. Unha ligazón para compartir leva só os campos
 propios: nin a consulta da URL nin as entradas alleas.
+
+## Copiar a consulta
+
+Co punto xa confirmado, «Copiar ligazón» / «Copiar enlace» comparte as súas
+coordenadas numéricas, a duración, o idioma actual e só o día candidato que
+se está a amosar, incluído o primeiro. Non copia os borradores dos campos,
+os días lembrados pero invisibles, a execución nin os resultados. A ligazón
+é absoluta, no orixe actual, e non leva a consulta da URL nin os campos
+alleos do fragmento. Durante a carga, un fallo ou un resultado sen xanelas
+pódese compartir a selección, pero sen data invisible.
+
+Antes do botón, un aviso visible explica que a ligazón contén coordenadas e
+que ao abrila se consultarán os datos dispoñibles entón. Só a activación
+explícita escribe no portapapeis. O éxito anúnciase nunha liña de estado;
+se non hai API, falla ou pasan tres segundos, amósase un campo etiquetado de
+só lectura coa ligazón e unha explicación para copiala manualmente. O foco
+queda no botón e Tab permite chegar ao campo; non se expón o erro orixinal.
+
+Só un intento de copia conserva autoridade. Cambiar a selección confirmada,
+o día amosado ou o idioma, ou desmontar a consulta, retira o seu estado e o
+prazo: unha resolución tardía non recupera éxito nin alternativa manual.
+Non se reescribe o portapapeis despois dun cambio. Elixir día e copiar non
+piden predicións, non cambian o historial nin engaden almacenamento,
+telemetría ou peticións externas.
+
+`tests/location-link-transitions.test.ts` comproba a composición montada con
+respostas que se resolven mesmo tras cancelar: substitución de punto,
+duración 2/4/2, data pendente, fallo/reintento e ausencia aceptada de xanelas.
+Un percorrido temporal en Chromium comproba as ligazóns no resultado estático,
+en ambos idiomas e a 1280 e 375 px, incluídas recarga, correccións, datos
+renovados, copia por teclado e alternativa manual. Esta evidencia non
+substitúe a aceptación permanente do navegador nin unha revisión con lector
+de pantalla.
 
 ## Días candidatos
 
@@ -160,8 +198,10 @@ día e anúnciase que o anterior xa non ten xanelas. Editar os campos ou
 enviar campos non válidos non cambia o día nin a consulta en curso. Mentres
 carga, despois dun fallo ou cando a resposta non ten xanelas non se amosa
 ningún día nin ningunha xanela anterior, pero o día do mesmo punto lémbrase:
-un reintento ou outra duración con xanelas nese día recupérano sen aviso. O día
-non se garda na URL, no historial nin no navegador.
+un reintento ou outra duración con xanelas nese día recupérano sen aviso. A
+elección dun día non cambia a URL nin o historial e non se garda en
+almacenamento do navegador; unha ligazón aberta pode traelo e a copia
+explícita inclúe só o día que se está a amosar.
 
 O día só se reconcilia co resultado que a consulta vixente acepta. Unha
 resposta tardía dun punto ou dunha duración substituídos, mesmo do mesmo punto,
@@ -170,7 +210,7 @@ aínda que o transporte ignore a cancelación; tampouco unha que chegue despois
 de desmontar a páxina. As probas montadas de `web/tests/` cobren estas
 transicións con respostas diferidas.
 
-Como preparación das ligazóns, o compoñente xa admite un día enlazado
+Para abrir as ligazóns, o compoñente admite un día enlazado
 opcional e o estado `availability`, que distingue unha valoración aceptada sen
 xanelas de que aínda non haxa ningunha aceptada. O día enlazado pertence ao
 punto co que chega e espera, mentres carga ou tras un fallo, á primeira
@@ -272,8 +312,11 @@ mostra no seu idioma o título, a navegación entre Rutas e Localizacións, a
 explicación, a metodoloxía e un aviso `<noscript>` de que a consulta necesita
 JavaScript; non hai ningún formulario que pareza funcionar sen el. O
 formulario de coordenadas só se monta despois da hidratación, no idioma da
-entrada, e montalo non pide ningunha predición. As portadas seguen levando
-aos seus catálogos de rutas.
+entrada. Unha visita sen punto enlazado non pide ningunha predición; unha
+ligazón cun punto válido inicia unha única consulta ao montar. Os datos de
+hidratación das dúas entradas conservan a consulta e o fragmento iniciais
+para que esa apertura funcione tamén sobre o resultado estático xerado. As
+portadas seguen levando aos seus catálogos de rutas.
 
 `app.vue` recoñece as dúas entradas, `/localizacions/` e
 `/es/localizaciones/`, con ou sen barra final e só como segmentos completos, e
