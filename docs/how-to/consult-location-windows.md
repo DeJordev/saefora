@@ -89,7 +89,28 @@ Por riba das xanelas figuran a hora da consulta, o modelo e a malla da
 predición, a súa execución e a súa antigüidade, e un aviso se a execución é
 antiga.
 
-## 6. Resultados sen xanelas e fallos
+## 6. Ver as condicións dunha xanela
+
+Cada xanela ten despois do seu resumo un control «Ver condicións», pechado ao
+principio, que os lectores de pantalla nomean co inicio e o fin da xanela.
+Ábrese e péchase co rato, ou co tabulador e Intro ou Espazo, sen consultar
+nada nin mover o foco, e abrir un non pecha os demais. O horario, a categoría
+e a condición limitante principal seguen sempre fóra.
+
+Dentro aparecen a precipitación, o vento, a temperatura e a luz diúrna coa súa
+categoría, os valores e unidades recibidos, o punto e o instante da peor
+observación e as horas de saída e posta do sol cando existen. Os datos que
+faltan figuran coa súa causa; unha condición desfavorable coñecida mantén a
+súa categoría aínda que falten outros datos. Unha xanela favorable ou
+incompleta non nomea ningunha condición limitante. A información de neve
+amósase á parte e non cambia a categoría; como non se compara coa altitude do
+punto, que non haxa aviso de neve non significa que non haxa neve.
+
+Ao cambiar de día, de duración ou de punto confirmado, todos os controis
+volven estar pechados, tamén se volves a un día ou punto anterior. Editar os
+campos sen confirmalos non os pecha.
+
+## 7. Resultados sen xanelas e fallos
 
 | Mensaxe | Que significa | Reintentar |
 |---|---|---|

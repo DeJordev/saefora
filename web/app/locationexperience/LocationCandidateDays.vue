@@ -14,6 +14,12 @@
  * day is kept for that later evaluation, but no day or row is shown. Choosing a
  * day only filters the current candidates and announces the day and its count.
  *
+ * After its summary, each row expands into its condition evidence through an
+ * independent native disclosure (CandidateConditions.vue), named by its window.
+ * Disclosures start closed whenever their rows are rendered again: choosing a
+ * day, including one shown before, replaces every row, and a new duration or
+ * point clears the candidates while it loads. Opening one requests nothing.
+ *
  * The owner keeps this component mounted and passes only the candidates of the
  * accepted evaluation, empty while loading or after any other outcome. It
  * performs no request, timer, storage or history operation.
@@ -22,6 +28,7 @@ import { computed, ref, watch } from 'vue'
 
 import type { CandidateWindow, Coordinate } from '../../generated/types.gen'
 import { messages, type Locale } from '../i18n/messages'
+import CandidateConditions from '../hikingevaluation/CandidateConditions.vue'
 import { candidateDays, reconcileDay, type CandidateDay, type DaySelection } from '../hikingevaluation/candidate-day'
 import { candidateTime, localDateLabel, type LocalInstant } from '../hikingevaluation/candidate-time'
 import { locationMessages } from './messages'
@@ -53,10 +60,13 @@ function candidateRow(window: CandidateWindow) {
   const { start, end, endsOnLaterDate } = candidateTime(window)
   const indicator = window.limitingCondition?.indicator
   const limit = indicator === undefined ? '' : ` ${evaluationText.value.limitingCondition}: ${evaluationText.value.conditions[indicator]}.`
+  const startLabel = datedClock(start)
+  const endLabel = endsOnLaterDate ? datedClock(end) : clock(end)
   return {
     window,
-    start: datedClock(start),
-    end: endsOnLaterDate ? datedClock(end) : clock(end),
+    start: startLabel,
+    end: endLabel,
+    label: `${startLabel} – ${endLabel}`,
     summary: `: ${evaluationText.value.categories[window.category]}.${limit}`,
   }
 }
@@ -115,6 +125,11 @@ function onDayChange(event: Event): void {
         :key="row.window.start"
       >
         <time :datetime="row.window.start">{{ row.start }}</time> – <time :datetime="row.window.end">{{ row.end }}</time>{{ row.summary }}
+        <CandidateConditions
+          :locale="locale"
+          :candidate="row.window"
+          :window-label="row.label"
+        />
       </li>
     </ol>
   </section>

@@ -130,6 +130,27 @@ transicións con respostas diferidas. O percorrido en Chromium co teclado é
 evidencia automatizada, non unha revisión manual de accesibilidade nin con
 lectores de pantalla.
 
+## Condicións de cada xanela
+
+Cada fila de `LocationCandidateDays.vue` compón despois do seu resumo o mesmo
+`CandidateConditions.vue` de `hikingevaluation/` que usan as rutas, sen unha
+variante propia da localización: un `<details>` nativo e independente,
+pechado ao principio e nomeado co inicio e o fin locais da xanela, coas súas
+diferenzas respecto a UTC. Presenta a evidencia que o servidor subministra e
+que a petición xa recoñeceu: os catro indicadores na súa orde, a peor
+categoría coñecida e a peor observación, cada ausencia coa súa causa, a
+condición limitante principal só cando vén na resposta e un bloque de neve
+informativo que non cambia a categoría. Non recalcula nin ordena nada, non
+converte valores nin enche ausencias.
+
+Abrir ou pechar unha xanela é estado nativo do navegador: non pide nada, non
+move o foco nin afecta ás demais. A súa vida é a da fila. Elixir un día
+substitúe todas as filas, tamén ao volver a un día xa visto, e unha nova
+duración ou unha nova confirmación retiran as xanelas mentres carga; por iso
+todas volven pechadas aínda que se repitan os inicios. O selector de día non
+se desmonta, así que o día elixido mantense coas regras anteriores. Editar os
+campos ou enviar campos non válidos non cambia as filas nin o seu estado.
+
 ## Páxinas estáticas
 
 As dúas entradas prerenderízanse de forma explícita. Sen JavaScript cada unha
