@@ -45,13 +45,13 @@
  */
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
+import { methodologyPolicy } from '../hikingevaluation/methodology-policy'
 import { messages, type Locale } from '../i18n/messages'
 import RouteEvaluationSummary from './RouteEvaluationSummary.vue'
 import RouteDetailMap from './RouteDetailMap.vue'
 import RouteForecastContext, { type RefreshState } from './RouteForecastContext.vue'
 import RouteMethodology from './RouteMethodology.vue'
 import { forecastContext } from './forecast-context'
-import { methodologyPolicy } from './methodology-policy'
 import { cataloguePath, type DateRecognition } from './navigation-query'
 import { appliedPolicyVersion } from './route-evaluation'
 import { displayText, routeFactFormat } from './route-facts'

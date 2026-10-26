@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import RouteMethodology from '../app/routeexperience/RouteMethodology.vue'
 import type { RunContext } from '../app/routeexperience/forecast-context'
-import { methodologyPolicy, type MethodologyPolicy } from '../app/routeexperience/methodology-policy'
+import { methodologyPolicy, type MethodologyPolicy } from '../app/hikingevaluation/methodology-policy'
 
 type Locale = 'gl' | 'es'
 

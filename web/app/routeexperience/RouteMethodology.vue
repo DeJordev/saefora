@@ -1,11 +1,12 @@
 <script setup lang="ts">
 /**
  * A native disclosure explaining the criteria and limits behind the shown
- * evaluation. Known criteria come from version-bound presentation data
- * (methodology-policy.ts); an unknown applied version keeps its identity and
- * the universal caveats but none of hiking-v1's rules, and a consultation
- * without an applied policy describes the documented one without claiming it
- * was used. Provenance is the run of the shown evaluation, never another one.
+ * evaluation. Known criteria come from the shared version-bound presentation
+ * data (hikingevaluation/methodology-policy.ts); an unknown applied version
+ * keeps its identity and the universal caveats but none of hiking-v1's rules,
+ * and a consultation without an applied policy describes the documented one
+ * without claiming it was used. Provenance is the run of the shown
+ * evaluation, never another one.
  *
  * The owner holds the open state through `v-model:open`, so it can close the
  * same element for a new evaluation without remounting it or moving focus.
@@ -16,9 +17,9 @@
  */
 import { computed, useId } from 'vue'
 
+import type { HikingCriteria, MethodologyPolicy } from '../hikingevaluation/methodology-policy'
 import { messages, type Locale } from '../i18n/messages'
 import { contextInstant, type RunContext } from './forecast-context'
-import type { HikingCriteria, MethodologyPolicy } from './methodology-policy'
 import { numberLocales } from './route-facts'
 
 const props = defineProps<{
