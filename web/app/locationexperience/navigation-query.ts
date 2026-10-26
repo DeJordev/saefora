@@ -56,7 +56,8 @@ const NEGATIVE_EXPONENT = /^(-?)(\d)(?:\.(\d+))?e-(\d+)$/
 /** Recognizes a `location.hash` and decides its corrections and repair. */
 export function recognizeLocationLink(hash: string): LocationLinkRecognition {
   const entries = fragmentEntries(hash)
-  const params = new URLSearchParams(entries.join('&'))
+  // A leading `&` stops URLSearchParams from stripping `?` from an entry key.
+  const params = new URLSearchParams(`&${entries.join('&')}`)
   const point = recognizePoint(single(params, 'lat'), single(params, 'lon'))
   const duration = recognized(single(params, 'durationHours'), parseDuration)
   const linkedDate = recognized(single(params, 'date'), parseDate)
@@ -102,7 +103,7 @@ function fragmentEntries(hash: string): string[] {
 }
 
 function entryKey(entry: string): string | undefined {
-  return new URLSearchParams(entry).keys().next().value
+  return new URLSearchParams(`&${entry}`).keys().next().value
 }
 
 function unrelatedEntries(entries: readonly string[]): string[] {

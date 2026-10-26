@@ -87,6 +87,7 @@ describe('recognizeLocationLink', () => {
     ['a repeated latitude', '#lat=42.8806&lat=42.8806&lon=-8.5457'],
     ['a missing longitude', '#lat=42.8806'],
     ['a missing latitude', '#lon=-8.5457'],
+    ['a leading question mark on an axis key', '#?lat=42.8806&lon=-8.5457'],
   ])('rejects the whole point for %s', (_case, hash) => {
     const link = recognizeLocationLink(hash)
     expect(link.coordinate).toBeUndefined()
@@ -220,8 +221,8 @@ describe('recognizeLocationLink', () => {
   })
 
   it('writes owned fields first in canonical order and unknown entries verbatim after them', () => {
-    expect(recognizeLocationLink('#x&lon=-8.54570&ref=a+b&lat=42.8806&ref=a%2Bb&durationHours=3&date=2026-10-22').repairedHash)
-      .toBe('#lat=42.8806&lon=-8.5457&durationHours=2&date=2026-10-22&x&ref=a+b&ref=a%2Bb')
+    expect(recognizeLocationLink('#x&lon=-8.54570&ref=a+b&lat=42.8806&ref=a%2Bb&durationHours=3&date=2026-10-22&?date=keep').repairedHash)
+      .toBe('#lat=42.8806&lon=-8.5457&durationHours=2&date=2026-10-22&x&ref=a+b&ref=a%2Bb&?date=keep')
   })
 
   it('reports every correction in a stable order', () => {
@@ -232,8 +233,8 @@ describe('recognizeLocationLink', () => {
 
 describe('hashWithoutDate', () => {
   it('drops the date and keeps every other entry as written', () => {
-    expect(hashWithoutDate('#lat=42.8806&lon=-8.5457&durationHours=4&date=2026-10-22&ref=a%20b&x'))
-      .toBe('#lat=42.8806&lon=-8.5457&durationHours=4&ref=a%20b&x')
+    expect(hashWithoutDate('#lat=42.8806&lon=-8.5457&durationHours=4&date=2026-10-22&ref=a%20b&x&?date=keep'))
+      .toBe('#lat=42.8806&lon=-8.5457&durationHours=4&ref=a%20b&x&?date=keep')
   })
 
   it('removes the fragment when the date was its only entry', () => {
