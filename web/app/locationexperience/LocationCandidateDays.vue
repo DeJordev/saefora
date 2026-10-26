@@ -21,8 +21,20 @@
  * point clears the candidates while it loads. Opening one requests nothing.
  *
  * The owner keeps this component mounted and passes only the candidates of the
- * accepted evaluation, empty while loading or after any other outcome. It
- * performs no request, timer, storage or history operation.
+ * accepted evaluation, empty while loading or after any other outcome; with
+ * `availability` it tells an accepted evaluation without candidates apart from
+ * none being accepted yet. It performs no request, timer, storage or history
+ * operation.
+ *
+ * A day requested by an opened link belongs to the point given with it and
+ * waits, through loading and failures, for an accepted evaluation of that
+ * point. That evaluation shows the day if it has candidates and otherwise the
+ * first day, or none; either outcome is emitted once as `linked`, without a
+ * day status, and the linked day is then spent. Another point, or the owner
+ * withdrawing it, drops a pending linked day; a user choice cannot be
+ * overridden by it. Every settlement emits `day`: a choice, the day shown after
+ * a reconciliation (none when the accepted evaluation has no candidates) or
+ * that no evaluation is accepted, so a remembered day is never reported shown.
  */
 import { computed, ref, watch } from 'vue'
 
@@ -33,7 +45,7 @@ import { candidateDays, reconcileDay, type CandidateDay, type DaySelection } fro
 import { candidateTime, localDateLabel, type LocalInstant } from '../hikingevaluation/candidate-time'
 import { locationMessages } from './messages'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   locale: Locale
   /** The confirmed point the candidates belong to. */
   point: Coordinate | undefined
@@ -41,6 +53,15 @@ const props = defineProps<{
   candidates: readonly CandidateWindow[]
   /** Window duration named by the heading. */
   durationHours: number
+  /** Whether empty candidates come from an accepted evaluation; candidates always do. */
+  availability?: CandidateAvailability
+  /** Local start day, YYYY-MM-DD, requested by an opened link for the current point. */
+  linkedDate?: string
+}>(), { availability: 'unresolved' })
+
+const emit = defineEmits<{
+  day: [report: DayReport]
+  linked: [resolution: LinkedDayResolution]
 }>()
 
 const text = computed(() => locationMessages[props.locale].consultation)
@@ -83,18 +104,61 @@ function fallbackMessage(selection: DaySelection): string {
   return selection.previousDateUnavailable && shown !== undefined ? `${evaluationText.value.previousDayUnavailable} ${shownMessage(shown)}` : ''
 }
 
+// The pending linked day and the point it was given with; spent once resolved.
+let linked: { date: string, pointKey: string | undefined } | undefined
+
+function resolveLinked(current: readonly CandidateDay<CandidateWindow>[], date: string): void {
+  const shown = current.some((day) => day.date === date)
+  selectedDate.value = shown ? date : current[0]?.date ?? selectedDate.value
+  dayMessage.value = ''
+  linked = undefined
+  emit('linked', { date, outcome: shown ? 'shown' : 'unavailable' })
+}
+
 // One pre-flush watcher, so a point change and its candidates settle together
 // and no row of a stale selection is ever rendered.
-watch([pointKey, days], ([key, current], [previousKey]) => {
-  const selection = reconcileDay(current, key === previousKey ? selectedDate.value : undefined)
-  selectedDate.value = selection.date
-  dayMessage.value = fallbackMessage(selection)
-}, { immediate: true })
+watch(
+  [pointKey, days, () => props.availability, () => props.linkedDate],
+  ([key, current, availability, linkedDate], [previousKey, , , previousLinkedDate]) => {
+    if (linkedDate !== previousLinkedDate) {
+      linked = linkedDate === undefined ? undefined : { date: linkedDate, pointKey: key }
+    } else if (linked !== undefined && linked.pointKey !== key) {
+      linked = undefined
+    }
+    const accepted = current.length > 0 || availability === 'accepted'
+    const selection = reconcileDay(current, key === previousKey ? selectedDate.value : undefined)
+    selectedDate.value = selection.date
+    dayMessage.value = fallbackMessage(selection)
+    if (accepted && linked !== undefined) {
+      resolveLinked(current, linked.date)
+    }
+    emit('day', accepted ? { cause: 'reconciliation', date: selectedDay.value?.date } : { cause: 'unresolved' })
+  },
+  { immediate: true },
+)
 
 function onDayChange(event: Event): void {
-  selectedDate.value = (event.target as HTMLSelectElement).value
+  const date = (event.target as HTMLSelectElement).value
+  selectedDate.value = date
   dayMessage.value = selectedDay.value === undefined ? '' : shownMessage(selectedDay.value)
+  linked = undefined
+  emit('day', { cause: 'choice', date })
 }
+</script>
+
+<script lang="ts">
+/** Whether the supplied candidates reflect an accepted evaluation, needed only when they are empty. */
+export type CandidateAvailability = 'unresolved' | 'accepted'
+
+/** Why the displayed day settled: a user choice, a reconciliation with an accepted evaluation, or none accepted. */
+export type DayReport =
+  | { cause: 'choice', date: string }
+  /** The day shown; undefined when the accepted evaluation has no candidates. */
+  | { cause: 'reconciliation', date: string | undefined }
+  | { cause: 'unresolved' }
+
+/** How an accepted evaluation answered a linked day. */
+export type LinkedDayResolution = { date: string, outcome: 'shown' | 'unavailable' }
 </script>
 
 <template>

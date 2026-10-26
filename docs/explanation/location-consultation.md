@@ -162,7 +162,22 @@ resposta tardía dun punto ou dunha duración substituídos, mesmo do mesmo punt
 non cambia a data, as opcións, as xanelas, as liñas de estado nin o foco,
 aínda que o transporte ignore a cancelación; tampouco unha que chegue despois
 de desmontar a páxina. As probas montadas de `web/tests/` cobren estas
-transicións con respostas diferidas. O percorrido en Chromium co teclado é
+transicións con respostas diferidas.
+
+Como preparación das ligazóns, o compoñente xa admite un día enlazado
+opcional e o estado `availability`, que distingue unha valoración aceptada sen
+xanelas de que aínda non haxa ningunha aceptada. O día enlazado pertence ao
+punto co que chega e espera, mentres carga ou tras un fallo, á primeira
+valoración aceptada dese punto: se ten xanelas nese día amósao e, se non,
+amosa o primeiro día ou ningún. Ese resultado emítese unha soa vez como
+`linked` (`shown` ou `unavailable`), sen liña de estado propia, e o día
+enlazado gástase; outro punto ou retiralo descártao, e unha elección da
+persoa non se sobrescribe. Cada cambio emite tamén `day`, que distingue unha
+elección, o día amosado tras reconciliar cunha valoración aceptada (ningún se
+non ten xanelas) e que non hai ningunha aceptada, de modo que un día lembrado
+nunca se informa como visible. Sen día enlazado o comportamento é o descrito
+arriba. A páxina aínda non lle pasa ningún día enlazado nin o estado
+`availability`. O percorrido en Chromium co teclado é
 evidencia automatizada, non unha revisión manual de accesibilidade nin con
 lectores de pantalla.
 
