@@ -116,10 +116,13 @@ garantía do tempo futuro nin da seguridade dunha ruta.
 
 ## Explicación dos criterios na web
 
-O detalle dunha ruta explica os límites desta política a partir dunha
-definición de presentación ligada á versión, en
-`web/app/routeexperience/methodology-policy.ts`. Esa definición só describe
-os criterios: non valora xanelas nin substitúe esta política. A proba
+A web explica os límites desta política a partir dunha única definición de
+presentación ligada á versión, en
+`web/app/hikingevaluation/methodology-policy.ts`. Pertence á presentación
+compartida do sendeirismo, de modo que o detalle dunha ruta e a consulta dunha
+localización poden usala sen importar código nin textos da outra experiencia
+nin copiar os seus límites. Esa definición só describe os criterios: non
+valora xanelas nin substitúe esta política. A proba
 `internal/hiking/windows/methodology_contract_test.go` compara a versión, os
 límites numéricos, a conversión e o redondeo do vento e a marxe de luz diúrna
 coas constantes do avaliador, e falla se diverxen. Cambiar a versión ou un

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { methodologyPolicy, type HikingCriteria } from '../app/routeexperience/methodology-policy'
+import { methodologyPolicy, type HikingCriteria } from '../app/hikingevaluation/methodology-policy'
 
 const HIKING_V1: HikingCriteria = {
   policyVersion: 'hiking-v1',

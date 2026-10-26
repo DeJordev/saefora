@@ -7,9 +7,11 @@ import (
 	"testing"
 )
 
-// methodologyPresentation is the web route-detail explanation of the policy.
-// It is test-only: production Go code never depends on web sources.
-const methodologyPresentation = "../../../web/app/routeexperience/methodology-policy.ts"
+// methodologyPresentation is the shared web definition used to explain the
+// policy wherever a hiking evaluation is presented, such as route detail or a
+// location consultation. It is test-only: production Go code never depends on
+// web sources.
+const methodologyPresentation = "../../../web/app/hikingevaluation/methodology-policy.ts"
 
 type presentedCriteria struct {
 	PolicyVersion            string `json:"policyVersion"`
@@ -32,9 +34,9 @@ type presentedCriteria struct {
 	DaylightMarginMinutes *float64 `json:"daylightMarginMinutes"`
 }
 
-// TestMethodologyPresentationMatchesPolicy keeps the route-detail explanation
-// bound to the evaluated policy: changing the version or a limit here without
-// updating the presentation definition fails.
+// TestMethodologyPresentationMatchesPolicy keeps every web explanation of the
+// policy bound to the evaluated one: changing the version or a limit here
+// without updating the presentation definition fails.
 func TestMethodologyPresentationMatchesPolicy(t *testing.T) {
 	source, err := os.ReadFile(methodologyPresentation)
 	if err != nil {
