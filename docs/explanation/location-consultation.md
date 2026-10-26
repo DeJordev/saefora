@@ -93,6 +93,39 @@ clasifícanse polo seu código; calquera outra resposta, un corpo ilexible, un
 erro de rede, a cancelación e o fin do prazo teñen a súa propia clase, sen
 expor o erro orixinal.
 
+## Ligazóns compartibles
+
+Unha ligazón levará a selección no fragmento da URL, que nunca chega a ningún
+servidor nin vai no `Referer`; o idioma segue no camiño. Por exemplo,
+`/localizacions/#lat=42.8806&lon=-8.5457&durationHours=4&date=2026-10-22`.
+`locationexperience/navigation-query.ts` recoñece e serializa ese fragmento
+como decisións puras, sen ler a URL, consultar nin tocar o historial. A páxina
+aínda non abre ligazóns nin as copia: ese uso chega nas seguintes entregas.
+
+- Cada campo xúlgase por separado; un campo repetido, baleiro ou sen valor
+  está mal formado. `lat` e `lon` van xuntos e cada un segue
+  `^-?\d{1,3}(?:\.\d{1,15})?$` no seu rango, comprobado sobre as cifras
+  escritas. Na URL rexéitanse a coma, o `+`, os espazos e os expoñentes.
+- Un eixe que falta ou non é válido rexeita o punto (`coordinate_invalid`):
+  non se consulta e quítanse `lat`, `lon` e `date`.
+- `durationHours` admite 2, 4 ou 6. Sen el usa 2 sen aviso; mal formado usa 2
+  e corríxese (`duration_invalid`). Sen punto, unha duración válida pode
+  quedar como valor inicial.
+- `date` é un día real `AAAA-MM-DD` de inicio en Europe/Madrid. Mal formado
+  quítase (`date_invalid`); sen punto válido quítase igualmente
+  (`date_without_point`). Un día ben formado queda pendente ata que unha
+  avaliación aceptada diga se ten xanelas; quitalo se non as ten é unha
+  reparación á parte, que conserva as demais entradas.
+- Sen `lat` nin `lon` nin ningún outro campo propio, unha visita normal non
+  ten avisos nin reparacións.
+
+Unha reparación escribe primeiro os campos propios na orde `lat`, `lon`,
+`durationHours`, `date` e despois as entradas alleas exactamente como
+estaban, mesmo repetidas ou sen valor. Os números escríbense co decimal máis
+curto que recupera o mesmo valor, cun punto e sen expoñente, e nunca se
+redondean á malla da predición. Unha ligazón para compartir leva só os campos
+propios: nin a consulta da URL nin as entradas alleas.
+
 ## Días candidatos
 
 `LocationCandidateDays.vue` amosa as xanelas da valoración aceptada día a día.
