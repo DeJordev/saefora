@@ -85,9 +85,10 @@ describe('opening a location link', () => {
 
     expect(fetchSpy).toHaveBeenCalledTimes(1)
     const request = fetchSpy.mock.calls[0]![0]
+    const url = new URL(request.url, location.href)
     expect(request.method).toBe('POST')
-    expect(new URL(request.url, location.href).origin).toBe(location.origin)
-    expect(new URL(request.url, location.href).search).toBe('')
+    expect(url.origin).toBe(location.origin)
+    expect(url.search).toBe('')
     expect(await requestBody(0)).toEqual({ latitude: 42.8806, longitude: -8.5457, durationHours: 4 })
     expect(field(view, '#location-latitude')).toBe('42.8806')
     expect(field(view, '#location-longitude')).toBe('-8.5457')
