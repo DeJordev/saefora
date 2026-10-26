@@ -322,6 +322,46 @@ describe('requestLocationEvaluation evidence recognition', () => {
   })
 })
 
+describe('requestLocationEvaluation provenance recognition', () => {
+  const ALL_VARIABLES = ['air_temperature', 'hourly_precipitation', 'wind_speed', 'wind_direction', 'snow_level']
+    .map((variable, index) => ({ variable, coordinate: { latitude: 42.88 + index / 1000, longitude: -8.55 } }))
+  const withPoint = (point: unknown) => body({ ...READY, point })
+  const effective = (...items: unknown[]) => withPoint({ ...POINT, effectivePoints: items })
+  const located = (coordinate: unknown) => effective({ variable: 'wind_speed', coordinate })
+
+  it.each([
+    ['every variable at its own coordinate', effective(...ALL_VARIABLES)],
+    ['no effective coordinate', effective()],
+    ['an effective coordinate equal to the queried one', effective({ variable: 'snow_level', coordinate: POINT.forecastCoordinate })],
+    ['a point beside a horizon without candidates', body({ ...ready([]), status: 'insufficient_horizon', reason: 'horizon_shorter_than_duration' })],
+  ])('accepts %s', async (_, payload) => {
+    respondWith(() => json(200, payload))
+
+    await expect(consult()).resolves.toEqual({ kind: 'evaluated', response: payload })
+  })
+
+  it.each([
+    ['no point', withPoint(undefined)],
+    ['a non-object point', withPoint('42.88,-8.55')],
+    ['no queried coordinate', withPoint({ ...POINT, forecastCoordinate: undefined })],
+    ['a textual queried latitude', withPoint({ ...POINT, forecastCoordinate: { latitude: '42.88', longitude: -8.55 } })],
+    ['a queried latitude beyond 90', withPoint({ ...POINT, forecastCoordinate: { latitude: 91, longitude: -8.55 } })],
+    ['a queried longitude beyond 180', withPoint({ ...POINT, forecastCoordinate: { latitude: 42.88, longitude: -181 } })],
+    ['no effective list', withPoint({ forecastCoordinate: POINT.forecastCoordinate })],
+    ['an unknown variable', effective({ variable: 'humidity', coordinate: { latitude: 42.88, longitude: -8.55 } })],
+    ['a repeated variable', effective(ALL_VARIABLES[0], ALL_VARIABLES[0])],
+    ['an effective point without coordinate', effective({ variable: 'wind_speed' })],
+    ['a non-finite effective latitude', located({ latitude: null, longitude: -8.55 })],
+    ['an effective longitude beyond 180', located({ latitude: 42.88, longitude: 180.5 })],
+    ['a point on a run-less outcome', body({ status: 'temporary_failure', point: POINT })],
+    ['a point without a usable run', body({ status: 'no_forecast', reason: 'no_usable_run', point: POINT })],
+  ])('treats %s as unexpected', async (_, payload) => {
+    respondWith(() => json(200, payload))
+
+    await expect(consult()).resolves.toEqual({ kind: 'failed', cause: 'unexpected_response' })
+  })
+})
+
 describe('requestLocationEvaluation duration recognition', () => {
   it.each([
     ['4-hour windows', 4, ready([

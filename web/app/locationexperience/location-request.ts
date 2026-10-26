@@ -11,7 +11,9 @@
  * version and run, and each candidate's instants, category, principal
  * limiting condition and single-point condition evidence. A response that
  * disagrees anywhere is unexpected as a whole, so no partial candidate list
- * is ever presented. Unpresented provenance points pass through unvalidated.
+ * is ever presented. Every outcome with a run also carries its evaluated
+ * point: the normalized queried coordinate and at most one effective
+ * coordinate per known variable; an outcome without a run carries none.
  */
 import { evaluateLocation } from '../../generated'
 import type {
@@ -43,6 +45,7 @@ export type LocationRequestOutcome =
 type Fields = Record<string, unknown>
 
 const HOUR_MS = 3_600_000
+const EFFECTIVE_VARIABLES = new Set<unknown>(['air_temperature', 'hourly_precipitation', 'wind_speed', 'wind_direction', 'snow_level'])
 const CATEGORIES = new Set<unknown>(['favorable', 'mixed', 'unfavorable', 'incomplete'])
 const LIMITED_CATEGORIES = new Set<unknown>(['mixed', 'unfavorable'])
 const REFUSALS: Record<number, ReadonlySet<unknown>> = {
@@ -58,6 +61,20 @@ function isObject(value: unknown): value is Fields {
 const isFiniteNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
 const isNonEmptyText = (value: unknown) => typeof value === 'string' && value.length > 0
 const isAge = (value: unknown) => isFiniteNumber(value) && value >= 0
+const isWithin = (value: unknown, bound: number) => isFiniteNumber(value) && Math.abs(value) <= bound
+
+function isCoordinate(value: unknown): boolean {
+  return isObject(value) && isWithin(value.latitude, 90) && isWithin(value.longitude, 180)
+}
+
+/** The queried coordinate and each supplied variable's effective one; absent variables have no entry. */
+function isPresentedPoint(value: unknown): boolean {
+  if (!isObject(value) || !isCoordinate(value.forecastCoordinate) || !Array.isArray(value.effectivePoints)) {
+    return false
+  }
+  const variables = value.effectivePoints.map((item: unknown) => (isObject(item) && isCoordinate(item.coordinate) ? item.variable : undefined))
+  return variables.every((variable) => EFFECTIVE_VARIABLES.has(variable)) && new Set(variables).size === variables.length
+}
 
 function isPresentedRun(value: unknown): boolean {
   return isObject(value)
@@ -108,7 +125,7 @@ function hasChronologicalCandidates(candidates: unknown, hours: LocationDuration
 }
 
 function isRunBearing(outcome: Fields): boolean {
-  return isNonEmptyText(outcome.policyVersion) && isPresentedRun(outcome.forecast)
+  return isNonEmptyText(outcome.policyVersion) && isPresentedRun(outcome.forecast) && isPresentedPoint(outcome.point)
 }
 
 function hasNoCandidates(outcome: Fields): boolean {
@@ -116,7 +133,7 @@ function hasNoCandidates(outcome: Fields): boolean {
 }
 
 function isRunless(outcome: Fields): boolean {
-  return outcome.forecast === undefined && outcome.candidates === undefined
+  return outcome.forecast === undefined && outcome.candidates === undefined && outcome.point === undefined
 }
 
 function isPresentedOutcome(value: unknown, hours: LocationDurationHours): boolean {
