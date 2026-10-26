@@ -20,6 +20,7 @@ import type {
   LocationDurationHours,
   LocationEvaluationResponse,
 } from '../../generated/types.gen'
+import { utcInstantMs } from '../hikingevaluation/candidate-evidence'
 import { isPresentedLocationEvidence } from './location-condition-evidence'
 
 /** The duration consulted when the caller names none, as the public contract's fallback. */
@@ -42,7 +43,6 @@ export type LocationRequestOutcome =
 type Fields = Record<string, unknown>
 
 const HOUR_MS = 3_600_000
-const UTC_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/
 const CATEGORIES = new Set<unknown>(['favorable', 'mixed', 'unfavorable', 'incomplete'])
 const LIMITED_CATEGORIES = new Set<unknown>(['mixed', 'unfavorable'])
 const REFUSALS: Record<number, ReadonlySet<unknown>> = {
@@ -58,19 +58,6 @@ function isObject(value: unknown): value is Fields {
 const isFiniteNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
 const isNonEmptyText = (value: unknown) => typeof value === 'string' && value.length > 0
 const isAge = (value: unknown) => isFiniteNumber(value) && value >= 0
-
-/** Epoch milliseconds of a real UTC calendar instant, or undefined. */
-function utcInstantMs(value: unknown): number | undefined {
-  if (typeof value !== 'string' || !UTC_INSTANT.test(value)) {
-    return undefined
-  }
-  const ms = Date.parse(value)
-  // Date.parse rolls impossible days over; the round trip rejects them.
-  if (!Number.isFinite(ms) || new Date(ms).toISOString().slice(0, 10) !== value.slice(0, 10)) {
-    return undefined
-  }
-  return ms
-}
 
 function isPresentedRun(value: unknown): boolean {
   return isObject(value)
