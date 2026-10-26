@@ -209,7 +209,7 @@ describe('copying a location consultation', () => {
     expect(writeText).toHaveBeenCalledTimes(2)
   })
 
-  it.each((['point', 'duration', 'day', 'unmount'] as const).flatMap((change) =>
+  it.each((['point', 'duration', 'day', 'locale', 'unmount'] as const).flatMap((change) =>
     (['resolve', 'reject'] as const).map((settlement) => [change, settlement] as const),
   ))('revokes a pending attempt on %s replacement before late %s', async (change, settlement) => {
     const view = await open()
@@ -223,6 +223,7 @@ describe('copying a location consultation', () => {
     }
     if (change === 'duration') await view.get('#location-duration').setValue('4')
     if (change === 'day') await view.get('#location-day').setValue(secondDate)
+    if (change === 'locale') await view.setProps({ locale: 'es' })
     if (change === 'unmount') { view.unmount(); wrapper = undefined }
     await flushPromises()
     expect(vi.getTimerCount()).toBe(0)
