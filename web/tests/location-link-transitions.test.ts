@@ -185,12 +185,15 @@ describe('linked point superseded after settlement', () => {
 })
 
 describe('pending linked day and copying', () => {
-  it.each(['network', 'temporary', 'busy'] as const)('keeps the date across %s failure and resolves only the accepted retry', async (failure) => {
+  it.each([
+    ['network', { kind: 'failed', cause: 'network' }],
+    ['temporary', { kind: 'evaluated', response: {
+      selected: A, durationHours: 2, consultedAt: '2026-10-21T09:00:00Z', evaluation: { status: 'temporary_failure' },
+    } }],
+    ['busy', { kind: 'refused', code: 'busy' }],
+  ] as const satisfies ReadonlyArray<readonly [string, LocationRequestOutcome]>)('keeps the date across %s failure and resolves only the accepted retry', async (_, outcome) => {
     const view = await open()
     const url = location.href
-    const outcome: LocationRequestOutcome = failure === 'network' ? { kind: 'failed', cause: 'network' }
-      : failure === 'busy' ? { kind: 'refused', code: 'busy' }
-        : { kind: 'evaluated', response: { selected: A, durationHours: 2, consultedAt: '2026-10-21T09:00:00Z', evaluation: { status: 'temporary_failure' } } }
     await settle(0, outcome)
     expect(location.href).toBe(url)
     await copy(view)
