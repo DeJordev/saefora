@@ -170,6 +170,22 @@ proba permanente nin unha revisión con lector de pantalla. O anel de foco
 predeterminado do navegador tapa en parte a liña anterior á xanela, xa que a
 páxina aínda non ten estilos propios.
 
+## Procedencia xeográfica
+
+A hora de consulta e a execución, co seu modelo, malla, referencia e
+antigüidade, seguen en liñas propias. Despois, `LocationProvenance.vue`
+amosa a procedencia de todo resultado aceptado que trae punto: unha
+valoración con xanelas, un horizonte sen horas futuras ou un horizonte
+insuficiente. Distingue o punto escollido, o punto consultado na predición
+(o centro da súa cela de 500 m, como moito a uns 354 m) e a coordenada
+efectiva de cada variable que a fonte subministra, na súa orde e tal como
+vén. Unha variable sen coordenada non aparece e, se non vén ningunha, dío
+unha frase. Non calcula distancias nin comproba se unha coordenada axustada
+cae fóra de Galicia: amósaa igual e o texto avisa de que pode ocorrer. Tamén
+explica que a predición corresponde a esas coordenadas, non a toda a zona nin
+exactamente ao punto escollido. Un resultado sen execución, un fallo ou unha
+nova consulta en curso non amosan procedencia, e esta non pide nada.
+
 ## Páxinas estáticas
 
 As dúas entradas prerenderízanse de forma explícita. Sen JavaScript cada unha
@@ -194,7 +210,7 @@ cambia de idioma.
 O formulario de consulta ten os seus textos en galego e en castelán, coas
 mesmas claves e marcadores nos dous idiomas: etiquetas, erros dos campos,
 duracións, estados, rexeitamentos, fallos, categorías, condicións limitantes,
-horas e aviso de execución antiga. O idioma só cambia o texto; a petición, as
+horas, aviso de execución antiga e procedencia xeográfica. O idioma só cambia o texto; a petición, as
 horas de Europe/Madrid coa súa diferenza respecto a UTC, as coordenadas e os
 identificadores de modelo e malla son os mesmos, e os nomes das fontes non se
 traducen. Aínda non hai un selector de idioma entre as dúas entradas.

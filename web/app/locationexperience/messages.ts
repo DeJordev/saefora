@@ -48,6 +48,26 @@ export const locationMessages = {
       /** {reference} is the run's reference instant in Europe/Madrid; {hours} its whole age in hours. */
       run: 'Predición {model} {grid} da execución do {reference}, con {hours} h de antigüidade.',
       staleRun: 'Esta execución é antiga: debería existir unha máis recente.',
+      provenance: {
+        heading: 'Procedencia xeográfica da predición',
+        /** {latitude} and {longitude} are decimal degrees, as are those of queried and effective. */
+        selected: 'Punto escollido: latitude {latitude}, lonxitude {longitude}',
+        queried: 'Punto consultado na predición: latitude {latitude}, lonxitude {longitude}',
+        effectiveLabel: 'Coordenadas que usou a predición para cada variable:',
+        /** {variable} is one of the variable labels below. */
+        effective: '{variable}: latitude {latitude}, lonxitude {longitude}',
+        noEffective: 'A predición non indicou a coordenada efectiva de ningunha variable.',
+        variables: {
+          air_temperature: 'Temperatura do aire',
+          hourly_precipitation: 'Precipitación nunha hora',
+          wind_speed: 'Velocidade do vento',
+          wind_direction: 'Dirección do vento',
+          snow_level: 'Cota de neve',
+        },
+        grid: 'Para consultar a predición, o punto escollido lévase ao centro da súa cela de 500 m, que pode estar a uns 354 m del como moito.',
+        adjustment: 'A fonte pode usar para cada variable outra coordenada próxima ao punto consultado, mesmo fóra de Galicia.',
+        interpretation: 'A predición corresponde a estas coordenadas, non a toda a zona arredor nin exactamente ao punto escollido.',
+      },
       /** {hours} is the consulted duration. */
       candidates: 'Xanelas candidatas de {hours} horas',
       /** Appended to the announcement of a chosen day without favourable windows. */
@@ -112,6 +132,24 @@ export const locationMessages = {
       consultedAt: 'Consulta realizada el {time}.',
       run: 'Predicción {model} {grid} de la ejecución del {reference}, con {hours} h de antigüedad.',
       staleRun: 'Esta ejecución es antigua: debería existir una más reciente.',
+      provenance: {
+        heading: 'Procedencia geográfica de la predicción',
+        selected: 'Punto elegido: latitud {latitude}, longitud {longitude}',
+        queried: 'Punto consultado en la predicción: latitud {latitude}, longitud {longitude}',
+        effectiveLabel: 'Coordenadas que usó la predicción para cada variable:',
+        effective: '{variable}: latitud {latitude}, longitud {longitude}',
+        noEffective: 'La predicción no indicó la coordenada efectiva de ninguna variable.',
+        variables: {
+          air_temperature: 'Temperatura del aire',
+          hourly_precipitation: 'Precipitación en una hora',
+          wind_speed: 'Velocidad del viento',
+          wind_direction: 'Dirección del viento',
+          snow_level: 'Cota de nieve',
+        },
+        grid: 'Para consultar la predicción, el punto elegido se lleva al centro de su celda de 500 m, que puede estar como mucho a unos 354 m de él.',
+        adjustment: 'La fuente puede usar para cada variable otra coordenada próxima al punto consultado, incluso fuera de Galicia.',
+        interpretation: 'La predicción corresponde a estas coordenadas, no a toda la zona alrededor ni exactamente al punto elegido.',
+      },
       candidates: 'Ventanas candidatas de {hours} horas',
       dayNoFavorable: 'Ninguna ventana de este día tiene una valoración favorable.',
       status: {
