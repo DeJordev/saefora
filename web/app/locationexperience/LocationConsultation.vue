@@ -19,7 +19,7 @@ import LocationMethodology from './LocationMethodology.vue'
 import LocationProvenance from './LocationProvenance.vue'
 import LocationShare from './LocationShare.vue'
 import { locationMessages } from './messages'
-import type { LocationLinkRecognition } from './navigation-query'
+import { plainDecimal, type LocationLinkRecognition } from './navigation-query'
 import { useLocationConsultation, type SettledOutcome } from './useLocationConsultation'
 import { useLocationLink } from './useLocationLink'
 
@@ -62,7 +62,7 @@ function openLink({ coordinate, durationHours: linkedHours }: LocationLinkRecogn
   if (coordinate === undefined) {
     return
   }
-  drafts.value = { latitude: String(coordinate.latitude), longitude: String(coordinate.longitude) }
+  drafts.value = { latitude: plainDecimal(coordinate.latitude), longitude: plainDecimal(coordinate.longitude) }
   consult({ coordinate, durationHours: linkedHours })
 }
 
@@ -123,7 +123,7 @@ function localTime(instant: string): string {
 
 const confirmedText = computed(() => (confirmed.value === undefined
   ? ''
-  : fill(text.value.confirmedPoint, { latitude: String(confirmed.value.latitude), longitude: String(confirmed.value.longitude) })))
+  : fill(text.value.confirmedPoint, { latitude: plainDecimal(confirmed.value.latitude), longitude: plainDecimal(confirmed.value.longitude) })))
 const consultedText = computed(() => (response.value === undefined ? '' : fill(text.value.consultedAt, { time: localTime(response.value.consultedAt) })))
 const runText = computed(() => (run.value === undefined
   ? ''

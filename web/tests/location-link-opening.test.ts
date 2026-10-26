@@ -146,6 +146,22 @@ describe('opening a location link', () => {
     expect(await requestBody(1)).toEqual({ latitude: 43.3623, longitude: -8.4115, durationHours: 2 })
     expect(view.get('[data-confirmed-point]').text()).toBe('Punto consultado: latitude 43.3623, lonxitude -8.4115')
   })
+
+  it('fills small fractional coordinates without exponent notation so form confirmation still works', async () => {
+    const tiny = { latitude: 42.8806, longitude: -1e-7 }
+    fetchSpy.mockResolvedValueOnce(evaluated(TWO_DAYS, tiny)).mockResolvedValueOnce(evaluated(TWO_DAYS, tiny))
+
+    const view = await open('/localizacions/#lat=42.8806&lon=-0.0000001')
+
+    expect(field(view, '#location-longitude')).toBe('-0.0000001')
+    expect(view.get('[data-confirmed-point]').text()).toBe('Punto consultado: latitude 42.8806, lonxitude -0.0000001')
+
+    await view.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(fetchSpy).toHaveBeenCalledTimes(2)
+    expect(await requestBody(1)).toEqual({ latitude: 42.8806, longitude: -1e-7, durationHours: 2 })
+  })
 })
 
 describe('repairing a location link', () => {

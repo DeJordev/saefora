@@ -127,9 +127,12 @@ function ownedEntries({ coordinate, durationHours, date }: OwnedFields): string[
   return entries
 }
 
-// The shortest round-trip decimal, with tiny magnitudes expanded instead of
-// written with an exponent, which the axis grammar rejects.
-function plainDecimal(value: number): string {
+/**
+ * The shortest round-trip decimal for a coordinate axis, with tiny magnitudes
+ * expanded instead of written with an exponent, which the coordinate and
+ * fragment grammars reject.
+ */
+export function plainDecimal(value: number): string {
   const text = String(value)
   const parts = NEGATIVE_EXPONENT.exec(text)
   if (parts === null) {
