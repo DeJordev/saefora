@@ -24,7 +24,8 @@ Só se conservan os datos técnicos da [caché puntual](point-cache-and-privacy.
 
 - A predición é unha estimación con incerteza, non unha observación. Unha
   categoría favorable non garante o tempo futuro nin certifica que a
-  actividade sexa segura nin que o lugar sexa practicable.
+  actividade sexa segura nin que o lugar sexa practicable. Tampouco indica
+  ningunha ruta nin garante que se poida acceder ao lugar.
 - Non se pide nin se obtén a altitude do punto, polo que non se compara a
   cota de neve con ela. Que non haxa aviso de neve non significa que non haxa
   neve.
@@ -185,6 +186,29 @@ cae fóra de Galicia: amósaa igual e o texto avisa de que pode ocorrer. Tamén
 explica que a predición corresponde a esas coordenadas, non a toda a zona nin
 exactamente ao punto escollido. Un resultado sen execución, un fallo ou unha
 nova consulta en curso non amosan procedencia, e esta non pide nada.
+
+## Política aplicada
+
+Despois da procedencia, `LocationMethodology.vue` nomea a política de
+valoración que aplicou o resultado aceptado, sempre que este traia versión:
+unha valoración con xanelas, un horizonte sen horas futuras ou un horizonte
+insuficiente, aínda que non haxa xanelas. Un resultado sen execución, un
+rexeitamento, un fallo ou unha consulta en curso non afirman ningunha política.
+A identidade queda visible fóra dun `<details>` nativo, «Como valoramos as
+condicións», que comeza pechado en cada resultado novo e que non pide nada,
+non anuncia nada nin move o foco ao abrirse.
+
+Se a versión é unha das coñecidas, o despregable amosa os seus límites desde a
+definición compartida `hikingevaluation/methodology-policy.ts`, a mesma das
+rutas e contrastada co avaliador, nunha táboa con título e cabeceiras dentro
+dunha rexión etiquetada e enfocable que se despraza en pantallas estreitas.
+Engade a conversión e o redondeo do vento, a referencia UTC da luz diúrna, a
+valoración dun único punto durante toda a xanela (a precipitación, desde unha
+hora despois do inicio), a orde das categorías, que un dato que falta non é
+cero e que os avisos non cambian as categorías. Unha versión descoñecida,
+mesmo se só cambian maiúsculas, consérvase como texto literal co aviso de que
+os seus criterios non están dispoñibles, sen despregable nin regras doutra
+versión. As advertencias universais seguen na prosa visible da páxina.
 
 ## Páxinas estáticas
 

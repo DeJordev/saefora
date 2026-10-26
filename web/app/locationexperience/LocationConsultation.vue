@@ -19,7 +19,8 @@
  * time by LocationCandidateDays.vue, which stays mounted so that the same
  * point keeps its day across consultations. Times are Europe/Madrid with their
  * UTC offset. The provenance of an outcome with a point follows the run in
- * LocationProvenance.vue. Every word follows the locale (Galician when
+ * LocationProvenance.vue, and the applied policy of an outcome with a version
+ * follows it in LocationMethodology.vue. Every word follows the locale (Galician when
  * omitted), with category, condition and weekday words from the shared
  * resources; it evaluates nothing.
  */
@@ -30,6 +31,7 @@ import type { Locale } from '../i18n/messages'
 import { localDateLabel, localInstant } from '../hikingevaluation/candidate-time'
 import { parseCoordinate, type CoordinateAxis, type CoordinateFieldError } from './coordinate-input'
 import LocationCandidateDays from './LocationCandidateDays.vue'
+import LocationMethodology from './LocationMethodology.vue'
 import LocationProvenance from './LocationProvenance.vue'
 import { locationMessages } from './messages'
 import { useLocationConsultation, type SettledOutcome } from './useLocationConsultation'
@@ -55,6 +57,9 @@ const response = computed(() => (
 const evaluation = computed(() => response.value?.evaluation)
 const run = computed(() => (evaluation.value !== undefined && 'forecast' in evaluation.value ? evaluation.value.forecast : undefined))
 const point = computed(() => (evaluation.value !== undefined && 'point' in evaluation.value ? evaluation.value.point : undefined))
+const policyVersion = computed(() => (
+  evaluation.value !== undefined && 'policyVersion' in evaluation.value ? evaluation.value.policyVersion : undefined
+))
 const candidates = computed(() => (evaluation.value?.status === 'ready' ? evaluation.value.candidates : []))
 
 const statusMessage = computed(() => {
@@ -255,6 +260,11 @@ function retry() {
         :locale="locale"
         :selected="response.selected"
         :point="point"
+      />
+      <LocationMethodology
+        v-if="policyVersion !== undefined"
+        :locale="locale"
+        :policy-version="policyVersion"
       />
     </div>
     <LocationCandidateDays

@@ -10,7 +10,7 @@ export const locationMessages = {
     title: 'Localizacións',
     heading: 'Consultar o tempo nunha localización',
     explanation: 'Valóranse as condicións para o sendeirismo nun único punto de Galicia, durante xanelas de dúas, catro ou seis horas dentro do horizonte da predición. O punto non se engade ao arquivo meteorolóxico nin se asocia a quen o consulta.',
-    uncertainty: 'A predición é unha estimación con incerteza, non unha observación. Unha categoría favorable non garante o tempo futuro nin certifica que a actividade sexa segura nin que o lugar sexa practicable.',
+    uncertainty: 'A predición é unha estimación con incerteza, non unha observación. Unha categoría favorable non garante o tempo futuro nin certifica que a actividade sexa segura nin que o lugar sexa practicable. Tampouco indica ningunha ruta nin garante que se poida acceder ao lugar.',
     snow: 'Non se compara a cota de neve coa altitude do punto. Que non haxa aviso de neve non significa que non haxa neve.',
     methodology: {
       heading: 'Como valoramos as condicións',
@@ -68,6 +68,12 @@ export const locationMessages = {
         adjustment: 'A fonte pode usar para cada variable outra coordenada próxima ao punto consultado, mesmo fóra de Galicia.',
         interpretation: 'A predición corresponde a estas coordenadas, non a toda a zona arredor nin exactamente ao punto escollido.',
       },
+      /** Policy-independent words of the applied methodology; criteria words come from the shared resources. */
+      methodology: {
+        heading: 'Política de valoración desta consulta',
+        window: 'Valórase un único punto durante toda a xanela, sen supoñer cando se chega a el nin percorrer ningunha ruta. A temperatura e o vento examínanse desde o inicio ata o final, ambos incluídos. A precipitación describe a hora anterior, polo que se examina desde unha hora despois do inicio ata o final.',
+        notices: 'Un dato que falta non se trata como cero nin como mal tempo. Os avisos informativos, como o de execución antiga, non cambian as categorías.',
+      },
       /** {hours} is the consulted duration. */
       candidates: 'Xanelas candidatas de {hours} horas',
       /** Appended to the announcement of a chosen day without favourable windows. */
@@ -98,7 +104,7 @@ export const locationMessages = {
     title: 'Localizaciones',
     heading: 'Consultar el tiempo en una localización',
     explanation: 'Se valoran las condiciones para el senderismo en un único punto de Galicia, durante ventanas de dos, cuatro o seis horas dentro del horizonte de la predicción. El punto no se añade al archivo meteorológico ni se asocia a quien lo consulta.',
-    uncertainty: 'La predicción es una estimación con incertidumbre, no una observación. Una categoría favorable no garantiza el tiempo futuro ni certifica que la actividad sea segura ni que el lugar sea practicable.',
+    uncertainty: 'La predicción es una estimación con incertidumbre, no una observación. Una categoría favorable no garantiza el tiempo futuro ni certifica que la actividad sea segura ni que el lugar sea practicable. Tampoco indica ninguna ruta ni garantiza que se pueda acceder al lugar.',
     snow: 'No se compara la cota de nieve con la altitud del punto. Que no haya aviso de nieve no significa que no haya nieve.',
     methodology: {
       heading: 'Cómo valoramos las condiciones',
@@ -149,6 +155,11 @@ export const locationMessages = {
         grid: 'Para consultar la predicción, el punto elegido se lleva al centro de su celda de 500 m, que puede estar como mucho a unos 354 m de él.',
         adjustment: 'La fuente puede usar para cada variable otra coordenada próxima al punto consultado, incluso fuera de Galicia.',
         interpretation: 'La predicción corresponde a estas coordenadas, no a toda la zona alrededor ni exactamente al punto elegido.',
+      },
+      methodology: {
+        heading: 'Política de valoración de esta consulta',
+        window: 'Se valora un único punto durante toda la ventana, sin suponer cuándo se llega a él ni recorrer ninguna ruta. La temperatura y el viento se examinan desde el inicio hasta el final, ambos incluidos. La precipitación describe la hora anterior, por lo que se examina desde una hora después del inicio hasta el final.',
+        notices: 'Un dato que falta no se trata como cero ni como mal tiempo. Los avisos informativos, como el de ejecución antigua, no cambian las categorías.',
       },
       candidates: 'Ventanas candidatas de {hours} horas',
       dayNoFavorable: 'Ninguna ventana de este día tiene una valoración favorable.',
