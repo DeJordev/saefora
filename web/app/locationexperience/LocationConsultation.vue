@@ -20,9 +20,9 @@
  * point keeps its day across consultations. Times are Europe/Madrid with their
  * UTC offset. The provenance of an outcome with a point follows the run in
  * LocationProvenance.vue, and the applied policy of an outcome with a version
- * follows it in LocationMethodology.vue. Every word follows the locale (Galician when
- * omitted), with category, condition and weekday words from the shared
- * resources; it evaluates nothing.
+ * follows it in LocationMethodology.vue. Every word follows the locale
+ * (Galician when omitted), with category, condition and weekday words from the
+ * shared resources; it evaluates nothing.
  */
 import { computed, ref } from 'vue'
 

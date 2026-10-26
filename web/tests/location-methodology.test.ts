@@ -64,11 +64,15 @@ afterEach(() => {
 async function consulted(response: Response, locale: Locale = 'gl'): Promise<VueWrapper> {
   fetchSpy.mockResolvedValueOnce(response)
   wrapper = mount(LocationConsultation, { props: { locale }, attachTo: document.body })
-  await wrapper.get('#location-latitude').setValue(String(A.latitude))
-  await wrapper.get('#location-longitude').setValue(String(A.longitude))
-  await wrapper.get('form').trigger('submit')
-  await flushPromises()
+  await confirm(wrapper)
   return wrapper
+}
+
+async function confirm(view: VueWrapper) {
+  await view.get('#location-latitude').setValue(String(A.latitude))
+  await view.get('#location-longitude').setValue(String(A.longitude))
+  await view.get('form').trigger('submit')
+  await flushPromises()
 }
 
 const methodology = (view: VueWrapper) => view.find('[data-methodology]')
@@ -162,10 +166,7 @@ describe('LocationConsultation applied methodology', () => {
   it('claims no applied policy while a consultation loads', async () => {
     fetchSpy.mockReturnValueOnce(new Promise<Response>(() => {}))
     wrapper = mount(LocationConsultation, { attachTo: document.body })
-    await wrapper.get('#location-latitude').setValue(String(A.latitude))
-    await wrapper.get('#location-longitude').setValue(String(A.longitude))
-    await wrapper.get('form').trigger('submit')
-    await flushPromises()
+    await confirm(wrapper)
 
     expect(methodology(wrapper).exists()).toBe(false)
   })
