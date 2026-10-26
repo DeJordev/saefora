@@ -26,7 +26,7 @@ const props = withDefaults(defineProps<{
 
 const text = computed(() => locationMessages[props.locale].consultation.share)
 const phase = ref<'idle' | 'copying' | 'copied' | 'manual'>('idle')
-const manualLink = ref('')
+const copyLink = ref('')
 let current: symbol | undefined
 let deadline: ReturnType<typeof setTimeout> | undefined
 
@@ -39,7 +39,7 @@ function revoke(): void {
   current = undefined
   clearDeadline()
   phase.value = 'idle'
-  manualLink.value = ''
+  copyLink.value = ''
 }
 
 watch([() => props.selection, () => props.date, () => props.locale], revoke, { flush: 'sync' })
@@ -55,7 +55,7 @@ async function copy(): Promise<void> {
   const path = props.locale === 'gl' ? '/localizacions/' : '/es/localizaciones/'
   const url = new URL(path, location.origin)
   url.hash = sharedLocationHash({ ...props.selection, date: props.date })
-  const link = url.href
+  copyLink.value = url.href
   phase.value = 'copying'
   const settle = (outcome: 'copied' | 'manual'): void => {
     if (current !== attempt) {
@@ -63,12 +63,11 @@ async function copy(): Promise<void> {
     }
     current = undefined
     clearDeadline()
-    manualLink.value = outcome === 'manual' ? link : ''
     phase.value = outcome
   }
   deadline = setTimeout(() => settle('manual'), 3000)
   try {
-    await navigator.clipboard.writeText(link)
+    await navigator.clipboard.writeText(copyLink.value)
     settle('copied')
   } catch {
     settle('manual')
@@ -104,7 +103,7 @@ async function copy(): Promise<void> {
       <label for="location-share-url">{{ text.manualLabel }}</label>
       <input
         id="location-share-url"
-        :value="manualLink"
+        :value="copyLink"
         type="url"
         readonly
       >
