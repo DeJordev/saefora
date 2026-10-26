@@ -190,7 +190,9 @@ function parseDate(text: string): string | undefined {
     return undefined
   }
   const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])]
-  const calendar = new Date(Date.UTC(year, month - 1, day))
+  // setUTCFullYear, unlike Date.UTC, does not map years 0–99 to 1900–1999.
+  const calendar = new Date(0)
+  calendar.setUTCFullYear(year, month - 1, day)
   const real = calendar.getUTCFullYear() === year && calendar.getUTCMonth() === month - 1 && calendar.getUTCDate() === day
   return real ? text : undefined
 }

@@ -181,6 +181,7 @@ describe('recognizeLocationLink', () => {
     ['a leap day in a leap year', '2024-02-29'],
     ['a leap day in a year divisible by 400', '2000-02-29'],
     ['the last day of a year', '2026-12-31'],
+    ['a day in a year below 100', '0099-12-31'],
   ])('keeps %s pending the accepted availability', (_case, date) => {
     expect(recognizeLocationLink(`${SANTIAGO}&date=${date}`)).toMatchObject({
       date,
