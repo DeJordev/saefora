@@ -57,7 +57,7 @@ const props = withDefaults(defineProps<{
   availability?: CandidateAvailability
   /** Local start day, YYYY-MM-DD, requested by an opened link for the current point. */
   linkedDate?: string
-}>(), { availability: 'unresolved' })
+}>(), { availability: 'unresolved', linkedDate: undefined })
 
 const emit = defineEmits<{
   day: [report: DayReport]
