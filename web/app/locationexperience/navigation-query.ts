@@ -73,7 +73,7 @@ export function recognizeLocationLink(hash: string): LocationLinkRecognition {
   }
   if (linkedDate.rejected) {
     corrections.push('date_invalid')
-  } else if (linkedDate.value !== date) {
+  } else if (linkedDate.value !== undefined && coordinate === undefined) {
     corrections.push('date_without_point')
   }
 
@@ -83,18 +83,18 @@ export function recognizeLocationLink(hash: string): LocationLinkRecognition {
     durationHours,
     date,
     corrections,
-    repairedHash: corrections.length === 0 ? undefined : joinFragment(ownedEntries(repaired), unrelatedEntries(entries)),
+    repairedHash: corrections.length === 0 ? undefined : joinFragment([...ownedEntries(repaired), ...unrelatedEntries(entries)]),
   }
 }
 
 /** The fragment without its date, every other entry kept as written. */
 export function hashWithoutDate(hash: string): string {
-  return joinFragment([], fragmentEntries(hash).filter((entry) => entryKey(entry) !== 'date'))
+  return joinFragment(fragmentEntries(hash).filter((entry) => entryKey(entry) !== 'date'))
 }
 
 /** The clean fragment that shares a confirmed selection, without unrelated entries. */
 export function sharedLocationHash(selection: SharedSelection): string {
-  return joinFragment(ownedEntries(selection), [])
+  return joinFragment(ownedEntries(selection))
 }
 
 function fragmentEntries(hash: string): string[] {
@@ -109,8 +109,7 @@ function unrelatedEntries(entries: readonly string[]): string[] {
   return entries.filter((entry) => !OWNED_KEYS.includes(entryKey(entry) ?? ''))
 }
 
-function joinFragment(owned: readonly string[], unrelated: readonly string[]): string {
-  const entries = [...owned, ...unrelated]
+function joinFragment(entries: readonly string[]): string {
   return entries.length === 0 ? '' : `#${entries.join('&')}`
 }
 
