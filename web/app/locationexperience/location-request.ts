@@ -67,13 +67,17 @@ function isCoordinate(value: unknown): boolean {
   return isObject(value) && isWithin(value.latitude, 90) && isWithin(value.longitude, 180)
 }
 
+const isEffectivePoint = (value: unknown): value is Fields => (
+  isObject(value) && EFFECTIVE_VARIABLES.has(value.variable) && isCoordinate(value.coordinate)
+)
+
 /** The queried coordinate and each supplied variable's effective one; absent variables have no entry. */
 function isPresentedPoint(value: unknown): boolean {
   if (!isObject(value) || !isCoordinate(value.forecastCoordinate) || !Array.isArray(value.effectivePoints)) {
     return false
   }
-  const variables = value.effectivePoints.map((item: unknown) => (isObject(item) && isCoordinate(item.coordinate) ? item.variable : undefined))
-  return variables.every((variable) => EFFECTIVE_VARIABLES.has(variable)) && new Set(variables).size === variables.length
+  const effective: unknown[] = value.effectivePoints
+  return effective.every(isEffectivePoint) && new Set(effective.map((item) => item.variable)).size === effective.length
 }
 
 function isPresentedRun(value: unknown): boolean {
