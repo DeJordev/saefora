@@ -20,7 +20,7 @@ import LocationProvenance from './LocationProvenance.vue'
 import LocationShare from './LocationShare.vue'
 import { locationMessages } from './messages'
 import { plainDecimal, type LocationLinkRecognition } from './navigation-query'
-import { COORDINATE_AXES as AXES, useLocationCoordinateEntry } from './useLocationCoordinateEntry'
+import { COORDINATE_AXES, useLocationCoordinateEntry } from './useLocationCoordinateEntry'
 import { useLocationConsultation, type SettledOutcome } from './useLocationConsultation'
 import { useLocationLink } from './useLocationLink'
 
@@ -175,7 +175,7 @@ function retry() {
       @submit.prevent="submit"
     >
       <div
-        v-for="axis in AXES"
+        v-for="axis in COORDINATE_AXES"
         :key="axis"
       >
         <label :for="`location-${axis}`">{{ text[axis].label }}</label>
