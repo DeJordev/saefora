@@ -7,9 +7,9 @@
  * or valueless one is malformed. The coordinate pair is indivisible: a missing
  * or invalid axis rejects the point, and a date without a point is dropped.
  * Every decision is pure; the caller owns reading the hash, consulting and
- * replacing history. A repair keeps unrelated entries exactly as written and
- * places the owned fields first in their canonical order; a shared fragment
- * carries only owned fields.
+ * replacing history. A repair or an address write keeps unrelated entries
+ * exactly as written and places the owned fields first in their canonical
+ * order; a shared fragment carries only owned fields.
  */
 import type { Coordinate, LocationDurationHours } from '../../generated/types.gen'
 
@@ -32,7 +32,10 @@ export type LocationLinkRecognition = {
   repairedHash: string | undefined
 }
 
-/** A confirmed selection to share; `date` only when that day is displayed. */
+/**
+ * A confirmed selection to write into a fragment. When shared, `date` is the
+ * displayed day; in the address it is only an explicitly chosen day.
+ */
 export type SharedSelection = {
   coordinate: Coordinate
   durationHours: LocationDurationHours
@@ -91,6 +94,15 @@ export function recognizeLocationLink(hash: string): LocationLinkRecognition {
 /** The fragment without its date, every other entry kept as written. */
 export function hashWithoutDate(hash: string): string {
   return joinFragment(fragmentEntries(hash).filter((entry) => entryKey(entry) !== 'date'))
+}
+
+/**
+ * The address fragment for a confirmed selection: owned fields replaced
+ * canonically, including any repeated or malformed ones, and unrelated
+ * entries kept as written. A selection without `date` removes it.
+ */
+export function addressLocationHash(hash: string, selection: SharedSelection): string {
+  return joinFragment([...ownedEntries(selection), ...unrelatedEntries(fragmentEntries(hash))])
 }
 
 /** The clean fragment that shares a confirmed selection, without unrelated entries. */

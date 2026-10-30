@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  addressLocationHash,
   hashWithoutDate,
   recognizeLocationLink,
   sharedLocationHash,
@@ -243,6 +244,62 @@ describe('hashWithoutDate', () => {
 
   it('leaves a fragment without a date unchanged', () => {
     expect(hashWithoutDate('#lat=42.8806&lon=-8.5457')).toBe('#lat=42.8806&lon=-8.5457')
+  })
+})
+
+describe('addressLocationHash', () => {
+  const COMPOSTELA = { latitude: 42.8806, longitude: -8.5457 }
+
+  it('writes a confirmed selection into an empty fragment without a date', () => {
+    expect(addressLocationHash('', { coordinate: COMPOSTELA, durationHours: 2 }))
+      .toBe('#lat=42.8806&lon=-8.5457&durationHours=2')
+  })
+
+  it('replaces every owned field and removes a previous date on confirmation', () => {
+    expect(addressLocationHash('#lat=43.1&lon=-7.2&durationHours=6&date=2026-10-22', { coordinate: COMPOSTELA, durationHours: 4 }))
+      .toBe('#lat=42.8806&lon=-8.5457&durationHours=4')
+  })
+
+  it('writes an explicit date after the other owned fields', () => {
+    expect(addressLocationHash('#lat=42.8806&lon=-8.5457&durationHours=2', { coordinate: COMPOSTELA, durationHours: 2, date: '2026-10-23' }))
+      .toBe('#lat=42.8806&lon=-8.5457&durationHours=2&date=2026-10-23')
+  })
+
+  it('keeps unrelated entries exactly as written after the owned fields', () => {
+    expect(addressLocationHash('#x&ref=a+b&lat=1&ref=a%2Bb&?date=keep&note=', { coordinate: COMPOSTELA, durationHours: 6 }))
+      .toBe('#lat=42.8806&lon=-8.5457&durationHours=6&x&ref=a+b&ref=a%2Bb&?date=keep&note=')
+  })
+
+  it.each([
+    ['repeated', '#date=2026-10-22&date=2026-10-23&lat=1&lat=2'],
+    ['valueless or empty', '#date&lon=&durationHours'],
+    ['percent-encoded', '#%64ate=2026-10-22&l%61t=1&%6Con=2'],
+    ['malformed', '#lat=1,5&lon=abc&durationHours=8&date=2026-02-30'],
+    ['a lone axis', '#lon=-8.5'],
+  ])('drops %s owned keys instead of duplicating them', (_, hash) => {
+    expect(addressLocationHash(hash, { coordinate: COMPOSTELA, durationHours: 2 }))
+      .toBe('#lat=42.8806&lon=-8.5457&durationHours=2')
+  })
+
+  it('writes the confirmed number as plain decimal text without rounding', () => {
+    expect(addressLocationHash('#keep', { coordinate: { latitude: 1e-7, longitude: 179.12345678901235 }, durationHours: 2 }))
+      .toBe('#lat=0.0000001&lon=179.12345678901235&durationHours=2&keep')
+  })
+
+  it('accepts a fragment without its leading hash', () => {
+    expect(addressLocationHash('ref=1&date=2026-10-22', { coordinate: COMPOSTELA, durationHours: 2 }))
+      .toBe('#lat=42.8806&lon=-8.5457&durationHours=2&ref=1')
+  })
+
+  it('round-trips through recognition without corrections', () => {
+    const written = addressLocationHash('#ref=1', { coordinate: COMPOSTELA, durationHours: 4, date: '2026-10-23' })
+    expect(recognizeLocationLink(written)).toMatchObject({
+      coordinate: COMPOSTELA,
+      durationHours: 4,
+      date: '2026-10-23',
+      corrections: [],
+      repairedHash: undefined,
+    })
   })
 })
 

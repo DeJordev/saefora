@@ -154,6 +154,12 @@ curto que recupera o mesmo valor, cun punto e sen expoñente, e nunca se
 redondean á malla da predición. Unha ligazón para compartir leva só os campos
 propios: nin a consulta da URL nin as entradas alleas.
 
+Para escribir unha selección confirmada no enderezo, a mesma función pura
+substitúe os catro campos propios —tamén os repetidos, baleiros, mal formados
+ou codificados con `%`— e conserva despois as entradas alleas tal como
+estaban, sen duplicar claves propias. Unha selección sen `date` quítao, como
+fai unha confirmación; só un día escollido expresamente se escribe.
+
 ## Copiar a consulta
 
 Co punto xa confirmado, «Copiar ligazón» / «Copiar enlace» comparte as súas
