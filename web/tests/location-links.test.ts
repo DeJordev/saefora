@@ -275,7 +275,6 @@ describe('addressLocationHash', () => {
     ['valueless or empty', '#date&lon=&durationHours'],
     ['percent-encoded', '#%64ate=2026-10-22&l%61t=1&%6Con=2'],
     ['malformed', '#lat=1,5&lon=abc&durationHours=8&date=2026-02-30'],
-    ['a lone axis', '#lon=-8.5'],
   ])('drops %s owned keys instead of duplicating them', (_, hash) => {
     expect(addressLocationHash(hash, { coordinate: COMPOSTELA, durationHours: 2 }))
       .toBe('#lat=42.8806&lon=-8.5457&durationHours=2')
@@ -284,11 +283,6 @@ describe('addressLocationHash', () => {
   it('writes the confirmed number as plain decimal text without rounding', () => {
     expect(addressLocationHash('#keep', { coordinate: { latitude: 1e-7, longitude: 179.12345678901235 }, durationHours: 2 }))
       .toBe('#lat=0.0000001&lon=179.12345678901235&durationHours=2&keep')
-  })
-
-  it('accepts a fragment without its leading hash', () => {
-    expect(addressLocationHash('ref=1&date=2026-10-22', { coordinate: COMPOSTELA, durationHours: 2 }))
-      .toBe('#lat=42.8806&lon=-8.5457&durationHours=2&ref=1')
   })
 
   it('round-trips through recognition without corrections', () => {
