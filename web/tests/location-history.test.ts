@@ -40,7 +40,6 @@ afterEach(() => {
   wrapper = undefined
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
-  history.replaceState(null, '', '/')
 })
 
 // Hands each request to the test, which settles it later.
