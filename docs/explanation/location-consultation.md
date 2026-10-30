@@ -44,6 +44,15 @@ de -8 cunha lonxitude de 42 envíase tal cal e o servidor rexéitaa por estar
 fóra de Galicia. Cada rexeitamento devolve un identificador (`empty`,
 `malformed` ou `out_of_range`) e o texto visible pertence á interface.
 
+O estado do formulario ten un único responsable,
+`useLocationCoordinateEntry`: os borradores, os erros de cada campo, o aviso
+de campos non válidos e o foco. Un envío non válido marca cada campo
+rexeitado e enfoca o primeiro; é o único cambio de foco do formulario. Un
+envío válido entrega a coordenada á páxina, que é quen consulta. Restaurar o
+formulario escribe unha coordenada en decimais simples, ou baleira os dous
+campos, e retira todos os erros sen mover o foco. O formulario non fai
+peticións, non escribe a dirección nin le o navegador.
+
 A consulta confirmada envía un único `POST /api/v1/location-evaluations` ao
 mesmo orixe, con corpo JSON, a duración pedida e ningún parámetro na URL. A
 petición admite dúas, catro ou seis horas e, se non se indica outra, usa

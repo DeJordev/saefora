@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
  * Composes coordinate entry, duration, linked opening and the confirmed point's
- * candidate days, provenance, methodology and explicit sharing. Requests and
- * stale-settlement authority belong solely to useLocationConsultation; opened
+ * candidate days, provenance, methodology and explicit sharing. Drafts, field
+ * errors and invalid-submit focus belong to useLocationCoordinateEntry; requests
+ * and stale-settlement authority solely to useLocationConsultation; opened
  * links and repairs to useLocationLink. Draft edits request nothing. A valid
  * confirmation supersedes the opened link, even for the same point. Only an
  * invalid confirmation moves focus. Sharing receives only the confirmed
@@ -13,29 +14,25 @@ import { computed, ref } from 'vue'
 import type { LocationDurationHours, LocationEvaluationOutcome } from '../../generated/types.gen'
 import type { Locale } from '../i18n/messages'
 import { localDateLabel, localInstant } from '../hikingevaluation/candidate-time'
-import { parseCoordinate, type CoordinateAxis, type CoordinateFieldError } from './coordinate-input'
 import LocationCandidateDays, { type CandidateAvailability } from './LocationCandidateDays.vue'
 import LocationMethodology from './LocationMethodology.vue'
 import LocationProvenance from './LocationProvenance.vue'
 import LocationShare from './LocationShare.vue'
 import { locationMessages } from './messages'
 import { plainDecimal, type LocationLinkRecognition } from './navigation-query'
+import { COORDINATE_AXES as AXES, useLocationCoordinateEntry } from './useLocationCoordinateEntry'
 import { useLocationConsultation, type SettledOutcome } from './useLocationConsultation'
 import { useLocationLink } from './useLocationLink'
 
 const props = withDefaults(defineProps<{ locale?: Locale }>(), { locale: 'gl' })
-const AXES: readonly CoordinateAxis[] = ['latitude', 'longitude']
 const text = computed(() => locationMessages[props.locale].consultation)
 const DURATIONS: readonly LocationDurationHours[] = [2, 4, 6]
 
 const durationHours = ref<LocationDurationHours>(2)
-const drafts = ref<Record<CoordinateAxis, string>>({ latitude: '', longitude: '' })
-const fieldErrors = ref<Partial<Record<CoordinateAxis, CoordinateFieldError>>>({})
-const invalidSubmit = ref(false)
+const { drafts, fieldErrors, invalidSubmit, bindInput, describedBy, submit: submitDrafts, restore, dismissInvalidSubmit } = useLocationCoordinateEntry()
 const displayedDate = ref<string>()
 // An activated retry stays mounted through settlement to preserve keyboard focus.
 const retryStarted = ref(false)
-const inputs: Partial<Record<CoordinateAxis, HTMLInputElement | null>> = {}
 const { selection, view, loading, retryable, consult, retry: retryConsultation } = useLocationConsultation()
 
 const confirmed = computed(() => selection.value?.coordinate)
@@ -62,7 +59,7 @@ function openLink({ coordinate, durationHours: linkedHours }: LocationLinkRecogn
   if (coordinate === undefined) {
     return
   }
-  drafts.value = { latitude: plainDecimal(coordinate.latitude), longitude: plainDecimal(coordinate.longitude) }
+  restore(coordinate)
   consult({ coordinate, durationHours: linkedHours })
 }
 
@@ -134,24 +131,14 @@ const runText = computed(() => (run.value === undefined
       hours: String(Math.floor(run.value.runAgeSeconds / 3600)),
     })))
 
-function describedBy(axis: CoordinateAxis): string {
-  const hint = `location-${axis}-hint`
-  return fieldErrors.value[axis] === undefined ? hint : `${hint} location-${axis}-error`
-}
-
 function submit() {
-  const parsed = parseCoordinate(drafts.value.latitude, drafts.value.longitude)
-  if (!parsed.ok) {
-    fieldErrors.value = parsed.errors
-    invalidSubmit.value = true
-    inputs[AXES.find((axis) => parsed.errors[axis] !== undefined)!]?.focus()
+  const coordinate = submitDrafts()
+  if (coordinate === undefined) {
     return
   }
-  fieldErrors.value = {}
-  invalidSubmit.value = false
   retryStarted.value = false
   supersede()
-  consult({ coordinate: parsed.coordinate, durationHours: durationHours.value })
+  consult({ coordinate, durationHours: durationHours.value })
 }
 
 function changeDuration(event: Event) {
@@ -164,7 +151,7 @@ function changeDuration(event: Event) {
   if (coordinate === undefined) {
     return
   }
-  invalidSubmit.value = false
+  dismissInvalidSubmit()
   retryStarted.value = false
   consult({ coordinate, durationHours: chosen })
 }
@@ -173,7 +160,7 @@ function retry() {
   if (!retryConsultation()) {
     return
   }
-  invalidSubmit.value = false
+  dismissInvalidSubmit()
   retryStarted.value = true
 }
 </script>
@@ -194,7 +181,7 @@ function retry() {
         <label :for="`location-${axis}`">{{ text[axis].label }}</label>
         <input
           :id="`location-${axis}`"
-          :ref="(element) => { inputs[axis] = element as HTMLInputElement | null }"
+          :ref="bindInput(axis)"
           v-model="drafts[axis]"
           type="text"
           inputmode="decimal"
