@@ -338,6 +338,6 @@ describe('the linked day', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(2)
     expect(shownDay(view)).toBe('2026-10-21')
     expect(linkStatus(view).text()).toBe('')
-    expect(address()).toBe('/localizacions/#lat=42.8806&lon=-8.5457&durationHours=2&date=2026-10-22')
+    expect(address()).toBe('/localizacions/#lat=42.8806&lon=-8.5457&durationHours=2')
   })
 })

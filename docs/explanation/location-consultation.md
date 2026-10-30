@@ -123,12 +123,28 @@ como decisións puras, sen ler a URL, consultar nin tocar o historial.
 páxina, nunca ao prerenderizala: consulta un punto recoñecido a través do
 único dono da consulta, explica as correccións nunha liña de estado propia sen
 mover o foco e repara o fragmento con `history.replaceState`, conservando o
-estado do historial, o camiño, a consulta e as entradas alleas. Unha nova
-confirmación substitúe a intención e os avisos da ligazón aberta, mesmo para
-o mesmo punto. Abrir de novo ou recargar a ligazón consulta a predición
-dispoñible entón: non recupera un resultado meteorolóxico gardado. A páxina
-aínda non sincroniza a URL con cada cambio nin restaura a selección con
-Atrás/Adiante; non escoita `hashchange` nin `popstate`.
+estado do historial, o camiño, a consulta e as entradas alleas. Abrir de
+novo ou recargar a ligazón consulta a predición dispoñible entón: non recupera
+un resultado meteorolóxico gardado.
+
+O mesmo composable escribe despois a selección confirmada no enderezo, coas
+mesmas garantías de estado, camiño, consulta e entradas alleas:
+
+- Cada confirmación válida engade unha entrada con `history.pushState`, sen
+  `date` e tamén cando repite o punto actual; substitúe a intención e os
+  avisos da ligazón aberta. Editar os campos, enviar campos non válidos ou
+  cambiar a duración antes de confirmar non escribe nada.
+- Cambiar a duración dun punto confirmado substitúe a entrada con
+  `history.replaceState` e consulta unha vez o punto confirmado, nunca os
+  borradores. Un `date` escollido expresamente mantense mentres carga e tras
+  un fallo; quítase sen petición nova cando a valoración aceptada amosa outro
+  día (anunciando que o anterior xa non ten xanelas) ou ningún día.
+- Escoller un día substitúe a entrada co seu `date` sen consultar. O primeiro
+  día amosado automaticamente, a copia e o reintento non escriben no
+  historial.
+
+A páxina aínda non restaura a selección con Atrás/Adiante; non escoita
+`hashchange` nin `popstate`.
 
 - Cada campo xúlgase por separado; un campo repetido, baleiro ou sen valor
   está mal formado. `lat` e `lon` van xuntos e cada un segue
@@ -221,10 +237,11 @@ día e anúnciase que o anterior xa non ten xanelas. Editar os campos ou
 enviar campos non válidos non cambia o día nin a consulta en curso. Mentres
 carga, despois dun fallo ou cando a resposta non ten xanelas non se amosa
 ningún día nin ningunha xanela anterior, pero o día do mesmo punto lémbrase:
-un reintento ou outra duración con xanelas nese día recupérano sen aviso. A
-elección dun día non cambia a URL nin o historial e non se garda en
-almacenamento do navegador; unha ligazón aberta pode traelo e a copia
-explícita inclúe só o día que se está a amosar.
+un reintento ou outra duración con xanelas nese día recupérano sen aviso,
+aínda que o enderezo xa non o leve. A elección dun día substitúe a entrada do
+historial co seu `date` e non se garda en almacenamento do navegador; unha
+ligazón aberta pode traelo e a copia explícita inclúe só o día que se está a
+amosar.
 
 O día só se reconcilia co resultado que a consulta vixente acepta. Unha
 resposta tardía dun punto ou dunha duración substituídos, mesmo do mesmo punto,

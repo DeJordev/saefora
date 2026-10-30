@@ -210,7 +210,9 @@ describe('pending linked day and copying', () => {
     await copy(view)
     expect(writeText).toHaveBeenLastCalledWith(expected(A, 2, DAYS[0]))
     expect(pending).toHaveLength(count)
-    expect(replace).not.toHaveBeenCalled()
+    expect(replace).toHaveBeenCalledTimes(1)
+    expect(location.hash).toBe(`#lat=42.8806&lon=-8.5457&durationHours=2&date=${DAYS[0]}&other=a%20b`)
+    expect(history.state).toEqual(state)
     expect(push).not.toHaveBeenCalled()
   })
 

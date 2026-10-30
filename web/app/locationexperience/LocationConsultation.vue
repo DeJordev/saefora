@@ -4,17 +4,18 @@
  * candidate days, provenance, methodology and explicit sharing. Drafts, field
  * errors and invalid-submit focus belong to useLocationCoordinateEntry; requests
  * and stale-settlement authority solely to useLocationConsultation; opened
- * links and repairs to useLocationLink. Draft edits request nothing. A valid
- * confirmation supersedes the opened link, even for the same point. Only an
- * invalid confirmation moves focus. Sharing receives only the confirmed
- * selection and the day reported visible, never drafts or remembered days.
+ * links, repairs and address writes to useLocationLink. Draft edits request and
+ * write nothing. A valid confirmation supersedes the opened link, even for the
+ * same point. Only an invalid confirmation moves focus. Sharing receives only
+ * the confirmed selection and the day reported visible, never drafts or
+ * remembered days.
  */
 import { computed, ref } from 'vue'
 
 import type { LocationDurationHours, LocationEvaluationOutcome } from '../../generated/types.gen'
 import type { Locale } from '../i18n/messages'
 import { localDateLabel, localInstant } from '../hikingevaluation/candidate-time'
-import LocationCandidateDays, { type CandidateAvailability } from './LocationCandidateDays.vue'
+import LocationCandidateDays, { type CandidateAvailability, type DayReport } from './LocationCandidateDays.vue'
 import LocationMethodology from './LocationMethodology.vue'
 import LocationProvenance from './LocationProvenance.vue'
 import LocationShare from './LocationShare.vue'
@@ -51,7 +52,7 @@ const availability = computed<CandidateAvailability>(() => (
   evaluation.value === undefined || evaluation.value.status === 'temporary_failure' ? 'unresolved' : 'accepted'
 ))
 
-const { notices, linkedDate, resolveLinkedDay, supersede } = useLocationLink(openLink)
+const { notices, linkedDate, resolveLinkedDay, pushConfirmation, replaceDuration, reportDay } = useLocationLink(openLink)
 const linkMessage = computed(() => notices.value.map((notice) => text.value.link[notice]).join(' '))
 
 function openLink({ coordinate, durationHours: linkedHours }: LocationLinkRecognition) {
@@ -137,7 +138,7 @@ function submit() {
     return
   }
   retryStarted.value = false
-  supersede()
+  pushConfirmation({ coordinate, durationHours: durationHours.value })
   consult({ coordinate, durationHours: durationHours.value })
 }
 
@@ -153,7 +154,13 @@ function changeDuration(event: Event) {
   }
   dismissInvalidSubmit()
   retryStarted.value = false
+  replaceDuration({ coordinate, durationHours: chosen })
   consult({ coordinate, durationHours: chosen })
+}
+
+function showDay(report: DayReport) {
+  displayedDate.value = 'date' in report ? report.date : undefined
+  reportDay(report, selection.value)
 }
 
 function retry() {
@@ -278,7 +285,7 @@ function retry() {
       :availability="availability"
       :linked-date="linkedDate"
       @linked="resolveLinkedDay"
-      @day="displayedDate = 'date' in $event ? $event.date : undefined"
+      @day="showDay"
     />
   </section>
 </template>
