@@ -8,11 +8,9 @@
  * authority to the new consultation and only then aborts the previous
  * request, so a superseded settlement is ignored even if its transport never
  * honours the abort; cancellation only releases resources. Unmounting
- * invalidates the current consultation in the same order. A reset does the
- * same and then clears the selection and returns to idle, so no late outcome
- * restores a result, retry or selection; it writes no history, moves no focus
- * and starts no request. Only the current consultation settles visible state,
- * never focus.
+ * invalidates the current consultation in the same order; a reset does too,
+ * then clears the selection and returns to idle. Only the current
+ * consultation settles visible state, never focus.
  *
  * A retry consults the current selection again and is admitted only while
  * its settled outcome is temporary; a retry already loading admits no other.
