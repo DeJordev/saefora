@@ -103,3 +103,61 @@ describe.each([
     }
   })
 })
+
+describe('consultation reset', () => {
+  const IDLE = { kind: 'idle' }
+
+  it.each(OUTCOMES)('ignores a late %s after resetting current work', async (_, outcome) => {
+    owner.consult(A)
+    owner.reset()
+
+    expect(pending[0]!.signal.aborted).toBe(true)
+    pending[0]!.settle(outcome)
+    await flushPromises()
+
+    expect(owner.selection.value).toBeUndefined()
+    expect(owner.view.value).toEqual(IDLE)
+    expect(owner.loading.value).toBe(false)
+    expect(owner.retryable.value).toBe(false)
+  })
+
+  it('clears a settled retryable outcome and admits no retry', async () => {
+    owner.consult(A)
+    pending[0]!.settle(FAILURE)
+    await flushPromises()
+
+    owner.reset()
+
+    expect(owner.selection.value).toBeUndefined()
+    expect(owner.view.value).toEqual(IDLE)
+    expect(owner.retry()).toBe(false)
+    expect(requestLocationEvaluation).toHaveBeenCalledTimes(1)
+  })
+
+  it('is harmless when repeated or without a consultation and starts no request', () => {
+    owner.reset()
+    owner.reset()
+
+    expect(owner.selection.value).toBeUndefined()
+    expect(owner.view.value).toEqual(IDLE)
+    expect(requestLocationEvaluation).not.toHaveBeenCalled()
+  })
+
+  it.each(OUTCOMES)('keeps ownership for a later consultation against a late %s', async (_, outcome) => {
+    owner.consult(A)
+    owner.reset()
+    owner.consult(B)
+    const loading = owner.view.value
+
+    pending[0]!.settle(outcome)
+    await flushPromises()
+    expect(owner.selection.value).toEqual(B)
+    expect(owner.view.value).toBe(loading)
+
+    pending[1]!.settle(FAILURE)
+    await flushPromises()
+    expect(owner.view.value).toEqual({ kind: 'settled', outcome: FAILURE })
+    expect(owner.retry()).toBe(true)
+    expect(owner.selection.value).toEqual(B)
+  })
+})

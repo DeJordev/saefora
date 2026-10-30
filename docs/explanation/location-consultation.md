@@ -81,6 +81,14 @@ retira o aviso de campos non válidos da liña de estado, aínda que os campos
 seguen marcados. O reintento repite o punto e a duración da
 consulta vixente.
 
+O mesmo propietario pode tamén restablecer a consulta: retira primeiro a
+autoridade á consulta vixente, cancela despois a súa petición e borra o punto
+confirmado, o resultado e o reintento, deixando a páxina sen consulta.
+Restablecer dúas veces ou sen consulta previa non ten efecto, e restablecer
+non inicia ningunha petición, non escribe no historial nin move o foco. Un
+resultado, rexeitamento ou fallo que chegue despois non restaura nada; unha
+consulta posterior conserva as mesmas garantías.
+
 A resposta só se acepta se corresponde ao punto e á duración pedidos, cunha
 hora de consulta válida e un resultado coñecido. Cada xanela debe durar
 exactamente a duración pedida, empezar nunha hora en punto, seguir orde
