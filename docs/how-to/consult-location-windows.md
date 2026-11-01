@@ -83,8 +83,10 @@ primeiro día dispoñible e a liña de estado avisa de que o día anterior xa no
 ten xanelas. Mentres a consulta carga, ou se o resultado non ten xanelas, non
 se amosa ningún día; cando outra duración volve ter xanelas nese día,
 recupérase. Ao confirmar un punto distinto, o selector volve ao seu primeiro
-día. Elixir un día non cambia a dirección do navegador. «Copiar ligazón»
-inclúe o día que se está a amosar (sección 9).
+día. Elixir un día escribe a súa data na dirección substituíndo a entrada
+actual do historial, sen consultar de novo. O primeiro día amosado
+automaticamente non se escribe. «Copiar ligazón» inclúe o día que se está a
+amosar (sección 9).
 
 Por riba das xanelas figuran a hora da consulta, o modelo e a malla da
 predición, a súa execución e a súa antigüidade, e un aviso se a execución é
@@ -165,9 +167,20 @@ historial nin recargar:
 
 O resto da dirección, como a consulta despois de `?` ou outras entradas do
 fragmento, queda como estaba. Confirmar outro punto, ou o mesmo, substitúe a
-ligazón aberta: o seu día e as súas correccións xa non se aplican. A páxina
-non actualiza a dirección ao cambiar de punto, duración ou día, e «Atrás» e
-«Adiante» do navegador non restauran consultas.
+ligazón aberta: o seu día e as súas correccións xa non se aplican. Cada
+confirmación válida engade unha entrada ao historial co punto e a duración,
+sen día, tamén cando repites o mesmo punto. Cambiar a duración dun punto
+confirmado substitúe a entrada actual e consulta de novo; escoller un día
+substitúea sen consultar.
+
+«Atrás» e «Adiante» restauran os campos, a duración e o día da entrada
+alcanzada, descartan os borradores e o resultado anterior e consultan unha
+vez a predición dispoñible entón. Sen día na ligazón, amósase o primeiro con
+xanelas; se o día xa non está dispoñible, aplícase a corrección explicada
+arriba. Volver a unha entrada sen coordenadas válidas cancela a consulta en
+curso e baleira os campos, o resultado e o reintento. A duración pasa a ser a
+da entrada se é válida, ou 2 horas. Unha entrada sen erros non amosa aviso de
+corrección nin engade outra entrada ao historial.
 
 ## 9. Copiar a consulta actual
 
