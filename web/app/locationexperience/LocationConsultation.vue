@@ -6,9 +6,8 @@
  * and stale-settlement authority solely to useLocationConsultation; opened
  * entries, repairs and address writes to useLocationLink. Opening an entry
  * replaces drafts, errors, the consultation and day presentation; one without
- * a point resets the consultation. Draft edits request and
- * write nothing. A valid confirmation supersedes the opened link, even for the
- * same point. Only an invalid confirmation moves focus. Sharing receives only
+ * a point resets the consultation. Draft edits request and write nothing. A
+ * valid confirmation supersedes the opened link, even for the same point. Only an invalid confirmation moves focus. Sharing receives only
  * the confirmed selection and the day reported visible, never drafts or
  * remembered days.
  */

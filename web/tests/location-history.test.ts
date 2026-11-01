@@ -227,7 +227,6 @@ async function traverse(step: 'back' | 'forward', hashChanges = true) {
 const drafts = (view: VueWrapper) => [view.get<HTMLInputElement>('#location-latitude').element.value, view.get<HTMLInputElement>('#location-longitude').element.value]
 const duration = (view: VueWrapper) => view.get<HTMLSelectElement>('#location-duration').element.value
 const requested = async (call: number) => JSON.parse(await fetchSpy.mock.calls[call]![0].text())
-const statusText = (view: VueWrapper) => view.get('p[role="status"]').text()
 
 describe('restoring address entries', () => {
   it('restores each traversed point once, discarding drafts and the previous result, without writing history', async () => {
@@ -308,7 +307,7 @@ describe('restoring address entries', () => {
     expect(address()).toBe('/localizacions/')
     expect(drafts(view)).toEqual(['', ''])
     expect(duration(view)).toBe('2')
-    expect(statusText(view)).toBe('')
+    expect(view.get('p[role="status"]').text()).toBe('')
     expect(view.get('[data-link-status]').text()).toBe('')
     expect(view.get('[data-share-status]').text()).toBe('')
     expect(view.find('[data-confirmed-point]').exists()).toBe(false)

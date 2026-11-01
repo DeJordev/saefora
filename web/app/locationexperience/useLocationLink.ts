@@ -70,10 +70,10 @@ export function useLocationLink(open: (link: LocationLinkRecognition) => void) {
       return
     }
     const link = recognizeLocationLink(location.hash)
-    handledAddress = location.href
     if (link.repairedHash !== undefined) {
       writeFragment('replace', link.repairedHash)
     }
+    handledAddress = location.href
     notices.value = link.corrections
     linkedDate.value = link.date
     open(link)
