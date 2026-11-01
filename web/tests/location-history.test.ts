@@ -1,6 +1,7 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { Locale } from '../app/i18n/messages'
 import LocationConsultation from '../app/locationexperience/LocationConsultation.vue'
 
 const SELECTED = { latitude: 42.8806, longitude: -8.5457 }
@@ -22,8 +23,10 @@ function ready(hours: number, ...starts: string[]): Fields {
 
 const TWO_DAYS = ready(2, '2026-10-21T10:00:00Z', '2026-10-22T10:00:00Z')
 
-function evaluated(evaluation: Fields, durationHours = 2): Response {
-  const body = { selected: SELECTED, durationHours, consultedAt: '2026-10-21T09:12:00Z', evaluation }
+const OTHER = { latitude: 43.1, longitude: -8.2 }
+
+function evaluated(evaluation: Fields, durationHours = 2, selected = SELECTED): Response {
+  const body = { selected, durationHours, consultedAt: '2026-10-21T09:12:00Z', evaluation }
   return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
 }
 
@@ -52,9 +55,9 @@ function controlledRequests() {
 }
 
 /** Mounts the consultation at `address` with router-owned state, then watches history writes made afterwards. */
-async function open(address: string) {
+async function open(address: string, locale?: Locale) {
   history.replaceState(HISTORY_STATE, '', address)
-  const view = wrapper = mount(LocationConsultation, { attachTo: document.body })
+  const view = wrapper = mount(LocationConsultation, { attachTo: document.body, props: locale === undefined ? {} : { locale } })
   await flushPromises()
   return { view, pushState: vi.spyOn(history, 'pushState'), replaceState: vi.spyOn(history, 'replaceState') }
 }
@@ -393,5 +396,122 @@ describe('restoring address entries', () => {
     wrapper = undefined
     await traverse('forward')
     expect(fetchSpy).not.toHaveBeenCalled()
+  })
+})
+
+const LATE_OUTCOMES: Array<[string, () => Response]> = [
+  ['success', () => evaluated(ready(2, '2026-10-25T10:00:00Z'), 2, OTHER)],
+  ['refusal', () => new Response(JSON.stringify({ code: 'outside_galicia' }), { status: 422, headers: { 'Content-Type': 'application/json' } })],
+  ['failure', () => new Response('nope', { status: 500 })],
+]
+
+describe('work left behind by a traversal', () => {
+  it.each(LATE_OUTCOMES)('ignores a late %s of the abandoned point, leaving the restored selection, address and focus', async (_, late) => {
+    const pending = controlledRequests()
+    const { view, replaceState } = await open('/localizacions/')
+    await confirm(view)
+    pending[0]!.settle(evaluated(TWO_DAYS))
+    await confirm(view, '43,1', '-8,2')
+    const focused = view.get<HTMLInputElement>('#location-longitude').element
+    focused.focus()
+
+    await traverse('back')
+    pending[1]!.settle(late())
+    await flushPromises()
+    expect(view.get('p[role="status"]').text()).not.toMatch(/Galicia|Téntao/)
+    expect(view.find('#location-day').exists()).toBe(false)
+    pending[2]!.settle(evaluated(TWO_DAYS))
+    await flushPromises()
+
+    expect(address()).toBe('/localizacions/#lat=42.8806&lon=-8.5457&durationHours=2')
+    expect(drafts(view)).toEqual(['42.8806', '-8.5457'])
+    expect(shownDay(view)).toBe('2026-10-21')
+    expect(view.find('[data-retry]').exists()).toBe(false)
+    expect(document.activeElement).toBe(focused)
+    expect(fetchSpy).toHaveBeenCalledTimes(3)
+    expect(replaceState).not.toHaveBeenCalled()
+  })
+
+  it('lets no pending linked-day resolution repair the entry reached afterwards', async () => {
+    const pending = controlledRequests()
+    const { view } = await open('/localizacions/')
+    history.pushState(HISTORY_STATE, '', '/localizacions/#lat=42.8806&lon=-8.5457&durationHours=2&date=2026-10-22')
+    history.pushState(HISTORY_STATE, '', '/localizacions/#lat=43.1&lon=-8.2&durationHours=2')
+    const replaceState = vi.spyOn(history, 'replaceState')
+
+    await traverse('back')
+    await traverse('forward')
+    pending[0]!.settle(evaluated(ready(2, '2026-10-21T10:00:00Z')))
+    await flushPromises()
+    expect(view.find('#location-day').exists()).toBe(false)
+    pending[1]!.settle(evaluated(TWO_DAYS, 2, OTHER))
+    await flushPromises()
+
+    expect(address()).toBe('/localizacions/#lat=43.1&lon=-8.2&durationHours=2')
+    expect(view.get('[data-link-status]').text()).toBe('')
+    expect(shownDay(view)).toBe('2026-10-21')
+    expect(replaceState).not.toHaveBeenCalled()
+    expect(fetchSpy).toHaveBeenCalledTimes(2)
+  })
+
+  it('drops pending copy feedback when a traversal restores another point', async () => {
+    let refuse!: () => void
+    vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue({
+      writeText: () => new Promise<void>((_, reject) => { refuse = () => reject(new Error('denied')) }),
+    } as unknown as Clipboard)
+    fetchSpy.mockImplementation(async () => evaluated(TWO_DAYS))
+    const { view } = await open('/localizacions/')
+    await confirm(view)
+    await confirm(view, '43,1', '-8,2')
+    await view.get('[data-share] button').trigger('click')
+
+    await traverse('back')
+    refuse()
+    await flushPromises()
+
+    expect(view.get('[data-share-status]').text()).toBe('')
+    expect(drafts(view)).toEqual(['42.8806', '-8.5457'])
+    expect(fetchSpy).toHaveBeenCalledTimes(3)
+  })
+
+  it('shows the availability current at the traversal, not the one the entry had when written', async () => {
+    fetchSpy
+      .mockResolvedValueOnce(evaluated(TWO_DAYS))
+      .mockResolvedValueOnce(evaluated(TWO_DAYS))
+      .mockResolvedValueOnce(evaluated({ ...ready(2, '2026-10-22T10:00:00Z', '2026-10-23T10:00:00Z'), forecast: { ...RUN, referenceTime: '2026-10-22T00:00:00Z' } }))
+    const { view, pushState, replaceState } = await open('/localizacions/')
+    await confirm(view)
+    await confirm(view, '43,1', '-8,2')
+
+    await traverse('back')
+
+    const days = view.findAll('#location-day option').map((option) => option.attributes('value'))
+    expect(days).toEqual(['2026-10-22', '2026-10-23'])
+    expect(shownDay(view)).toBe('2026-10-22')
+    expect(view.get('[data-link-status]').text()).toBe('')
+    expect(fetchSpy).toHaveBeenCalledTimes(3)
+    expect(pushState).toHaveBeenCalledTimes(2)
+    expect(replaceState).not.toHaveBeenCalled()
+  })
+
+  it('restores Spanish entries, explaining a repaired one in Spanish', async () => {
+    fetchSpy.mockImplementation(async () => evaluated(TWO_DAYS))
+    const { view } = await open('/es/localizaciones/', 'es')
+    history.pushState(HISTORY_STATE, '', '/es/localizaciones/#lon=-8.5457&durationHours=4')
+    history.pushState(HISTORY_STATE, '', '/es/localizaciones/#lat=42.8806&lon=-8.5457&durationHours=6')
+    await confirm(view, '43,1', '-8,2')
+    const replaceState = vi.spyOn(history, 'replaceState')
+
+    await traverse('back')
+    expect(drafts(view)).toEqual(['42.8806', '-8.5457'])
+    expect(duration(view)).toBe('6')
+    expect(fetchSpy).toHaveBeenCalledTimes(2)
+
+    await traverse('back')
+    expect(address()).toBe('/es/localizaciones/#durationHours=4')
+    expect(view.get('[data-link-status]').text()).toBe('El enlace tenía unas coordenadas incompletas o no válidas, así que no se ha consultado ningún punto y se han quitado del enlace.')
+    expect(view.find('[data-confirmed-point]').exists()).toBe(false)
+    expect(replaceState).toHaveBeenCalledTimes(1)
+    expect(fetchSpy).toHaveBeenCalledTimes(2)
   })
 })

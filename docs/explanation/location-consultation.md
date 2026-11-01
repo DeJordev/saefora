@@ -156,6 +156,20 @@ Sen `date` amósase o primeiro día aínda que o mesmo punto lembrase outro. Os
 escoitadores viven entre montar e desmontar a páxina, e unha entrada doutro
 camiño pertence á páxina do outro idioma. Ningún deles move o foco.
 
+`tests/location-history.test.ts` comproba coa consulta montada as escrituras e
+peticións exactas de A→B→Atrás→Adiante, confirmacións idénticas, cambios de
+duración e día, dispoñibilidade renovada, entradas sen punto ou mal formadas e
+ambos idiomas. Tamén comproba que un éxito, rexeitamento ou fallo tardío, un
+día enlazado pendente ou unha copia pendente non alteran a entrada restaurada,
+o enderezo nin o foco. Un percorrido temporal en Chromium sobre o resultado
+estático xerado, con respostas deterministas na mesma orixe, en galego e
+castelán a 1280 e 375 px, repite os percorridos reais por teclado, as entradas
+co mesmo enderezo, o estado do router, a volta á entrada sen punto, as
+ligazóns directas e as reparacións. As ligazóns de sección abren outro
+documento; ao volver con Atrás, a páxina monta de novo e consulta unha vez a
+entrada. Esta evidencia non substitúe a aceptación permanente do navegador nin
+unha revisión con lector de pantalla.
+
 - Cada campo xúlgase por separado; un campo repetido, baleiro ou sen valor
   está mal formado. `lat` e `lon` van xuntos e cada un segue
   `^-?\d{1,3}(?:\.\d{1,15})?$` no seu rango, comprobado sobre as cifras
