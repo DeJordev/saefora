@@ -434,10 +434,9 @@ describe('work left behind by a traversal', () => {
 
   it('lets no pending linked-day resolution repair the entry reached afterwards', async () => {
     const pending = controlledRequests()
-    const { view } = await open('/localizacions/')
+    const { view, replaceState } = await open('/localizacions/')
     history.pushState(HISTORY_STATE, '', '/localizacions/#lat=42.8806&lon=-8.5457&durationHours=2&date=2026-10-22')
     history.pushState(HISTORY_STATE, '', '/localizacions/#lat=43.1&lon=-8.2&durationHours=2')
-    const replaceState = vi.spyOn(history, 'replaceState')
 
     await traverse('back')
     await traverse('forward')
@@ -496,11 +495,10 @@ describe('work left behind by a traversal', () => {
 
   it('restores Spanish entries, explaining a repaired one in Spanish', async () => {
     fetchSpy.mockImplementation(async () => evaluated(TWO_DAYS))
-    const { view } = await open('/es/localizaciones/', 'es')
+    const { view, replaceState } = await open('/es/localizaciones/', 'es')
     history.pushState(HISTORY_STATE, '', '/es/localizaciones/#lon=-8.5457&durationHours=4')
     history.pushState(HISTORY_STATE, '', '/es/localizaciones/#lat=42.8806&lon=-8.5457&durationHours=6')
     await confirm(view, '43,1', '-8,2')
-    const replaceState = vi.spyOn(history, 'replaceState')
 
     await traverse('back')
     expect(drafts(view)).toEqual(['42.8806', '-8.5457'])
