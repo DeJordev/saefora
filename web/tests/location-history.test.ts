@@ -211,3 +211,188 @@ describe('an explicit day across a duration change', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(2)
   })
 })
+
+const once = (type: 'popstate' | 'hashchange') => new Promise<void>((resolve) => {
+  addEventListener(type, () => resolve(), { once: true })
+})
+
+/** Traverses history, waiting for its popstate and, when the fragment changes, its companion hashchange. */
+async function traverse(step: 'back' | 'forward', hashChanges = true) {
+  const events = hashChanges ? [once('popstate'), once('hashchange')] : [once('popstate')]
+  history[step]()
+  await Promise.all(events)
+  await flushPromises()
+}
+
+const drafts = (view: VueWrapper) => [view.get<HTMLInputElement>('#location-latitude').element.value, view.get<HTMLInputElement>('#location-longitude').element.value]
+const duration = (view: VueWrapper) => view.get<HTMLSelectElement>('#location-duration').element.value
+const requested = async (call: number) => JSON.parse(await fetchSpy.mock.calls[call]![0].text())
+const statusText = (view: VueWrapper) => view.get('p[role="status"]').text()
+
+describe('restoring address entries', () => {
+  it('restores each traversed point once, discarding drafts and the previous result, without writing history', async () => {
+    fetchSpy.mockImplementation(async () => evaluated(TWO_DAYS))
+    const { view, pushState, replaceState } = await open('/localizacions/')
+    await confirm(view)
+    await view.get('#location-duration').setValue('4')
+    await confirm(view, '43,1', '-8,2')
+    await view.get('#location-latitude').setValue('44')
+
+    await traverse('back')
+
+    expect(address()).toBe('/localizacions/#lat=42.8806&lon=-8.5457&durationHours=4')
+    expect(drafts(view)).toEqual(['42.8806', '-8.5457'])
+    expect(duration(view)).toBe('4')
+    expect(fetchSpy).toHaveBeenCalledTimes(4)
+    expect(await requested(3)).toEqual({ ...SELECTED, durationHours: 4 })
+
+    await traverse('forward')
+
+    expect(drafts(view)).toEqual(['43.1', '-8.2'])
+    expect(duration(view)).toBe('4')
+    expect(fetchSpy).toHaveBeenCalledTimes(5)
+    expect(await requested(4)).toEqual({ latitude: 43.1, longitude: -8.2, durationHours: 4 })
+    expect(pushState).toHaveBeenCalledTimes(2)
+    expect(replaceState).toHaveBeenCalledTimes(1)
+  })
+
+  it('consults again when traversing between two entries with the same address', async () => {
+    fetchSpy.mockImplementation(async () => evaluated(TWO_DAYS))
+    const { view } = await open('/localizacions/')
+    await confirm(view)
+    await confirm(view)
+
+    await traverse('back', false)
+
+    expect(address()).toBe('/localizacions/#lat=42.8806&lon=-8.5457&durationHours=2')
+    expect(fetchSpy).toHaveBeenCalledTimes(3)
+  })
+
+  it('handles an external fragment change once, ignoring its companion and stale events', async () => {
+    fetchSpy.mockImplementation(async () => evaluated(TWO_DAYS))
+    const { view } = await open('/localizacions/')
+    const oldURL = location.href
+
+    // A browser fragment navigation: the entry changes, then popstate and its companion hashchange follow.
+    history.pushState(HISTORY_STATE, '', '/localizacions/#lat=42.8806&lon=-8.5457&durationHours=6')
+    dispatchEvent(new PopStateEvent('popstate', { state: HISTORY_STATE }))
+    dispatchEvent(new HashChangeEvent('hashchange', { oldURL, newURL: location.href }))
+    dispatchEvent(new HashChangeEvent('hashchange', { oldURL: location.href, newURL: oldURL }))
+    await flushPromises()
+
+    expect(drafts(view)).toEqual(['42.8806', '-8.5457'])
+    expect(duration(view)).toBe('6')
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('clears the consultation on a plain entry, so late outcomes and copy feedback cannot repopulate it', async () => {
+    let copied!: () => void
+    vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue({
+      writeText: () => new Promise<void>((resolve) => { copied = resolve }),
+    } as unknown as Clipboard)
+    const pending = controlledRequests()
+    const { view, replaceState } = await open('/localizacions/')
+    await confirm(view)
+    pending[0]!.settle(evaluated({ status: 'temporary_failure' }))
+    await flushPromises()
+    await view.get('[data-retry]').trigger('click')
+    await view.get('[data-share] button').trigger('click')
+    await view.get('#location-duration').setValue('6')
+    await view.get('#location-latitude').setValue('44')
+
+    await traverse('back')
+    pending[2]!.settle(evaluated(TWO_DAYS, 6))
+    copied()
+    await flushPromises()
+
+    expect(address()).toBe('/localizacions/')
+    expect(drafts(view)).toEqual(['', ''])
+    expect(duration(view)).toBe('2')
+    expect(statusText(view)).toBe('')
+    expect(view.get('[data-link-status]').text()).toBe('')
+    expect(view.get('[data-share-status]').text()).toBe('')
+    expect(view.find('[data-confirmed-point]').exists()).toBe(false)
+    expect(view.find('[data-retry]').exists()).toBe(false)
+    expect(view.find('#location-day').exists()).toBe(false)
+    expect(fetchSpy).toHaveBeenCalledTimes(3)
+    expect(replaceState).toHaveBeenCalledTimes(1)
+  })
+
+  it('restores an explicit duration without a point and repairs a malformed entry with its notice', async () => {
+    fetchSpy.mockImplementation(async () => evaluated(TWO_DAYS))
+    const { view, pushState } = await open('/localizacions/')
+    history.pushState(HISTORY_STATE, '', '/localizacions/#durationHours=6&utm=x')
+    history.pushState(HISTORY_STATE, '', '/localizacions/#lat=99&lon=-8.5&durationHours=4')
+    await confirm(view)
+    pushState.mockClear()
+    const replaceState = vi.spyOn(history, 'replaceState')
+
+    await traverse('back')
+
+    expect(address()).toBe('/localizacions/#durationHours=4')
+    expect(view.get('[data-link-status]').text()).toContain('coordenadas incompletas ou non válidas')
+    expect(drafts(view)).toEqual(['', ''])
+    expect(duration(view)).toBe('4')
+    expect(view.find('[data-confirmed-point]').exists()).toBe(false)
+    expect(replaceState).toHaveBeenCalledTimes(1)
+
+    await traverse('back')
+
+    expect(address()).toBe('/localizacions/#durationHours=6&utm=x')
+    expect(view.get('[data-link-status]').text()).toBe('')
+    expect(duration(view)).toBe('6')
+    expect(replaceState).toHaveBeenCalledTimes(1)
+    expect(pushState).not.toHaveBeenCalled()
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('lets the restored day win over the remembered day of the same point', async () => {
+    fetchSpy.mockImplementation(async () => evaluated(TWO_DAYS))
+    const { view } = await open('/localizacions/')
+    history.pushState(HISTORY_STATE, '', '/localizacions/#lat=42.8806&lon=-8.5457&durationHours=2')
+    history.pushState(HISTORY_STATE, '', '/localizacions/#lat=42.8806&lon=-8.5457&durationHours=2&date=2026-10-22')
+
+    await traverse('back')
+    expect(shownDay(view)).toBe('2026-10-21')
+    await traverse('forward')
+    expect(shownDay(view)).toBe('2026-10-22')
+    await traverse('back')
+
+    expect(shownDay(view)).toBe('2026-10-21')
+    expect(address()).toBe('/localizacions/#lat=42.8806&lon=-8.5457&durationHours=2')
+    expect(fetchSpy).toHaveBeenCalledTimes(3)
+  })
+
+  it('falls back to the first day with an explanation when a restored date is no longer offered', async () => {
+    fetchSpy
+      .mockResolvedValueOnce(evaluated(TWO_DAYS))
+      .mockResolvedValueOnce(evaluated(TWO_DAYS))
+      .mockResolvedValueOnce(evaluated(ready(2, '2026-10-21T10:00:00Z')))
+    const { view } = await open('/localizacions/')
+    await confirm(view)
+    await view.get('#location-day').setValue('2026-10-22')
+    await confirm(view, '43,1', '-8,2')
+
+    await traverse('back')
+
+    expect(shownDay(view)).toBe('2026-10-21')
+    expect(address()).toBe('/localizacions/#lat=42.8806&lon=-8.5457&durationHours=2')
+    expect(view.get('[data-link-status]').text()).toContain('non ten xanelas candidatas')
+  })
+
+  it('ignores traversals to another locale page and stops listening once unmounted', async () => {
+    fetchSpy.mockImplementation(async () => evaluated(TWO_DAYS))
+    const { view } = await open('/localizacions/')
+    history.pushState(HISTORY_STATE, '', '/es/localizaciones/#lat=42.8806&lon=-8.5457&durationHours=2')
+    history.pushState(HISTORY_STATE, '', '/localizacions/#lat=43.1&lon=-8.2&durationHours=2')
+
+    await traverse('back')
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(drafts(view)).toEqual(['', ''])
+
+    view.unmount()
+    wrapper = undefined
+    await traverse('forward')
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+})

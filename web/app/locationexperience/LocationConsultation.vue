@@ -4,7 +4,9 @@
  * candidate days, provenance, methodology and explicit sharing. Drafts, field
  * errors and invalid-submit focus belong to useLocationCoordinateEntry; requests
  * and stale-settlement authority solely to useLocationConsultation; opened
- * links, repairs and address writes to useLocationLink. Draft edits request and
+ * entries, repairs and address writes to useLocationLink. Opening an entry
+ * replaces drafts, errors, the consultation and day presentation; one without
+ * a point resets the consultation. Draft edits request and
  * write nothing. A valid confirmation supersedes the opened link, even for the
  * same point. Only an invalid confirmation moves focus. Sharing receives only
  * the confirmed selection and the day reported visible, never drafts or
@@ -32,9 +34,11 @@ const DURATIONS: readonly LocationDurationHours[] = [2, 4, 6]
 const durationHours = ref<LocationDurationHours>(2)
 const { drafts, fieldErrors, invalidSubmit, bindInput, describedBy, submit: submitDrafts, restore, dismissInvalidSubmit } = useLocationCoordinateEntry()
 const displayedDate = ref<string>()
+// Each opened entry gets fresh day presentation, so no remembered day or open disclosure survives it.
+const openedEntry = ref(0)
 // An activated retry stays mounted through settlement to preserve keyboard focus.
 const retryStarted = ref(false)
-const { selection, view, loading, retryable, consult, retry: retryConsultation } = useLocationConsultation()
+const { selection, view, loading, retryable, consult, retry: retryConsultation, reset } = useLocationConsultation()
 
 const confirmed = computed(() => selection.value?.coordinate)
 const response = computed(() => (
@@ -57,10 +61,14 @@ const linkMessage = computed(() => notices.value.map((notice) => text.value.link
 
 function openLink({ coordinate, durationHours: linkedHours }: LocationLinkRecognition) {
   durationHours.value = linkedHours
+  displayedDate.value = undefined
+  retryStarted.value = false
+  openedEntry.value += 1
+  restore(coordinate)
   if (coordinate === undefined) {
+    reset()
     return
   }
-  restore(coordinate)
   consult({ coordinate, durationHours: linkedHours })
 }
 
@@ -278,6 +286,7 @@ function retry() {
       :date="displayedDate"
     />
     <LocationCandidateDays
+      :key="openedEntry"
       :locale="locale"
       :point="confirmed"
       :candidates="candidates"

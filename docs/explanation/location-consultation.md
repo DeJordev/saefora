@@ -143,8 +143,18 @@ mesmas garantías de estado, camiño, consulta e entradas alleas:
   día amosado automaticamente, a copia e o reintento non escriben no
   historial.
 
-A páxina aínda non restaura a selección con Atrás/Adiante; non escoita
-`hashchange` nin `popstate`.
+Atrás, Adiante e un cambio externo do fragmento abren a entrada alcanzada coma
+unha ligazón, sen engadir entradas: descartan borradores, erros, o resultado
+anterior, a memoria do día e o aviso dunha copia pendente, restauran
+coordenadas, duración e `date`, e consultan unha vez a predición dispoñible
+entón. Cada `popstate` é un percorrido, tamén entre dúas entradas co mesmo
+enderezo; só se ignora o `hashchange` que acompaña un enderezo xa aberto ou
+escrito, ou o que xa non describe o actual. Unha entrada sen punto válido
+cancela a consulta en curso e baleira campos, resultado e reintento; usa a súa
+duración válida ou 2, e só as correccións amosan aviso e substitúen a entrada.
+Sen `date` amósase o primeiro día aínda que o mesmo punto lembrase outro. Os
+escoitadores viven entre montar e desmontar a páxina, e unha entrada doutro
+camiño pertence á páxina do outro idioma. Ningún deles move o foco.
 
 - Cada campo xúlgase por separado; un campo repetido, baleiro ou sen valor
   está mal formado. `lat` e `lon` van xuntos e cada un segue

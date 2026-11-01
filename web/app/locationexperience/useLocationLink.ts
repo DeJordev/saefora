@@ -1,14 +1,19 @@
 /**
  * Keeps the confirmed location selection in the address and opens the
- * shareable link of the current address once the page is mounted, never while
+ * shareable link of each address entry the page reaches, never while
  * prerendering, owning its corrections.
  *
- * Mounting recognizes `location.hash` once and hands the selection to `open`,
- * which publishes it and consults a recognized point through the page's single
- * consultation owner. A fragment that needed corrections is repaired at once
- * with history.replaceState, so no history entry, reload or request is added.
- * A well-formed linked date stays pending until an accepted evaluation
- * answers it; an unavailable one is then removed in the same way.
+ * Mounting, every popstate and an external fragment change recognize
+ * `location.hash` and hand the selection to `open`, which restores it and
+ * consults a recognized point, or resets without one, through the page's
+ * single consultation owner. Every traversal is opened, also between two
+ * entries with the same address; only a hashchange for the address already
+ * opened or written, or one no longer describing the current address, is
+ * ignored. Entries of another path belong to another page and are left alone.
+ * A fragment that needed corrections is repaired at once with
+ * history.replaceState, so no history entry, reload or request is added. A
+ * well-formed linked date stays pending until an accepted evaluation answers
+ * it; an unavailable one is then removed in the same way.
  *
  * Every valid confirmation pushes one entry without a date, also for the
  * current point, and supersedes the link: its pending date and corrections are
@@ -19,10 +24,10 @@
  * unrelated fragment entry.
  *
  * Corrections are identifiers for the owner's localized status; nothing moves
- * focus. No hashchange or popstate is observed yet, and nothing is stored,
- * logged or requested here.
+ * focus. Listeners live from mount to unmount, and nothing is stored, logged
+ * or requested here.
  */
-import { onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 import type { DayReport, LinkedDayResolution } from './LocationCandidateDays.vue'
 import {
@@ -39,11 +44,14 @@ export type LinkNotice = LinkCorrection | 'date_unavailable'
 
 type HistoryWrite = 'push' | 'replace'
 
-/** Opens the current address's link through `open` on mount and writes later selections into the address. */
+/** Opens the link of each address entry the page reaches through `open` and writes later selections into the address. */
 export function useLocationLink(open: (link: LocationLinkRecognition) => void) {
   const notices = ref<LinkNotice[]>([])
   /** The linked local start day still awaiting an accepted evaluation. */
   const linkedDate = ref<string>()
+  // The address last opened or written, so a hashchange reporting it is a companion.
+  let handledAddress = ''
+  let ownedPath = ''
 
   function writeFragment(write: HistoryWrite, hash: string): void {
     const url = `${location.pathname}${location.search}${hash}`
@@ -52,18 +60,41 @@ export function useLocationLink(open: (link: LocationLinkRecognition) => void) {
     } else {
       history.replaceState(history.state, '', url)
     }
+    handledAddress = location.href
   }
 
   const addressDate = () => recognizeLocationLink(location.hash).date
 
-  onMounted(() => {
+  function openAddress(): void {
+    if (location.pathname !== ownedPath) {
+      return
+    }
     const link = recognizeLocationLink(location.hash)
+    handledAddress = location.href
     if (link.repairedHash !== undefined) {
       writeFragment('replace', link.repairedHash)
     }
     notices.value = link.corrections
     linkedDate.value = link.date
     open(link)
+  }
+
+  function openChangedFragment({ newURL }: HashChangeEvent): void {
+    if (newURL === location.href && newURL !== handledAddress) {
+      openAddress()
+    }
+  }
+
+  onMounted(() => {
+    ownedPath = location.pathname
+    addEventListener('popstate', openAddress)
+    addEventListener('hashchange', openChangedFragment)
+    openAddress()
+  })
+
+  onBeforeUnmount(() => {
+    removeEventListener('popstate', openAddress)
+    removeEventListener('hashchange', openChangedFragment)
   })
 
   /** Applies how the accepted evaluation answered the linked date. */
