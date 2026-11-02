@@ -147,9 +147,8 @@ func TestCandidatesReadsPermittedEntriesInSourceOrder(t *testing.T) {
 func TestCandidatesSendsOnlyTheFixedProvinceQuery(t *testing.T) {
 	reply := serveReply(t, http.StatusOK, `[]`)
 	client := newTestClient(t, reply.server.URL, nil)
-	ctx := context.Background()
 
-	if _, err := client.Candidates(ctx, searchText(t, "  A Coruña & Pena=1 "), locationexperience.ProvinceACoruna); err != nil {
+	if _, err := client.Candidates(context.Background(), searchText(t, "  A Coruña & Pena=1 "), locationexperience.ProvinceACoruna); err != nil {
 		t.Fatalf("Candidates: %v", err)
 	}
 	request := reply.last.Load()
@@ -175,9 +174,8 @@ func TestCandidatesSendsOnlyTheFixedProvinceQuery(t *testing.T) {
 func TestCandidatesSendsOnlyTheFixedIdentity(t *testing.T) {
 	reply := serveReply(t, http.StatusOK, `[]`)
 	client := newTestClient(t, reply.server.URL, nil)
-	ctx := context.Background()
 
-	if _, err := client.Candidates(ctx, searchText(t, "Lugo"), locationexperience.ProvinceLugo); err != nil {
+	if _, err := client.Candidates(context.Background(), searchText(t, "Lugo"), locationexperience.ProvinceLugo); err != nil {
 		t.Fatalf("Candidates: %v", err)
 	}
 	request := reply.last.Load()
