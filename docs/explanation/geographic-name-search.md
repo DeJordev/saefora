@@ -11,10 +11,10 @@ a súa propia comprobación de elixibilidade en Galicia.
 Só existen os adaptadores internos de CartoCiudad,
 [`internal/locationexperience/cartociudad`](../../internal/locationexperience/cartociudad),
 e do NGBE, [`internal/locationexperience/ngbe`](../../internal/locationexperience/ngbe),
-e a admisión pura de candidatos en
+e o caso de uso que coordina unha busca e admite os seus candidatos en
 [`internal/locationexperience/search`](../../internal/locationexperience/search).
-Ningún caso de uso, operación HTTP, interface nin configuración os emprega
-aínda, polo que a busca non está dispoñible para ninguén.
+Ningunha operación HTTP, interface nin configuración os emprega aínda, polo
+que a busca non está dispoñible para ninguén.
 
 ## Candidatos de CartoCiudad
 
@@ -89,6 +89,36 @@ rexistra nada.
   son descoñecidos. Nada se rescata polo nome, a etiqueta ou a provincia.
 - Non se fusionan candidatos: unha poboación e un nome do NGBE co mesmo
   texto seguen sendo dous resultados distinguibles pola súa fonte.
+
+## Coordinación dunha busca
+
+Unha busca valida o texto e o contexto de quen chama antes de facer ningunha
+petición. Despois pide as catro provincias á vez e, cando todas responderon,
+xúntaas sempre na orde A Coruña, Lugo, Ourense e Pontevedra, conservando a
+orde de cada resposta, sexa cal sexa a que remata antes.
+
+- Considera como moito 20 candidatos e le como moito 12 elementos do NGBE,
+  catro de cada vez, sen paxinar, reintentar nin completar despois. Os
+  candidatos que quedan fóra destes límites marcan a lista como quizais
+  incompleta.
+- Devolve como moito 10 resultados admitidos na orde estable; se había máis,
+  a lista márcase como quizais incompleta. A posición nunca escolle por quen
+  consulta.
+- Unha provincia ou unha lectura do NGBE fallidas, un máximo da fonte, un
+  código descoñecido ou un cruce fallido marcan a lista como quizais
+  incompleta. Unha clase excluída documentada non o fai.
+- Sen ningún resultado admitido, un fallo ou o fin do prazo propio dan
+  «busca non dispoñible», nunca «sen coincidencias». Unha lista baleira só
+  significa que non houbo coincidencias cando nada fallou nin quedou fóra.
+
+A busca ten un prazo propio de cinco segundos, ou menos se quen chama ten un
+prazo anterior. Se o prazo propio remata, non se empeza ningunha petición
+nova, cancélanse as que están en curso e devólvense só os resultados xa
+admitidos, marcados como quizais incompletos. A cancelación ou o prazo de
+quen chama gañan sempre: devólvese o erro do seu contexto e descártase
+calquera resultado. A busca agarda sempre a que remate cada petición antes de
+devolver. Os diagnósticos só conteñen recontos de lecturas, lecturas
+fallidas e cruces fallidos, e o caso de uso non rexistra nada.
 
 ## Límites e privacidade
 
