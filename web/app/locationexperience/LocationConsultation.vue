@@ -1,7 +1,9 @@
 <script setup lang="ts">
 /**
  * Composes coordinate entry, duration, linked opening, the confirmed point's
- * accepted result and explicit sharing. Drafts, field errors and
+ * accepted result, its explicit update and explicit sharing. While an update
+ * or retry is pending or has failed temporarily, the accepted result stays
+ * presented as previous; updating writes no address. Drafts, field errors and
  * invalid-submit focus belong to useLocationCoordinateEntry; requests and
  * stale-settlement authority solely to useLocationConsultation; opened entries,
  * repairs and address writes to useLocationLink; result presentation to
@@ -33,14 +35,21 @@ const { drafts, fieldErrors, invalidSubmit, bindInput, describedBy, submit: subm
 const displayedDate = ref<string>()
 // Each opened entry gets fresh day presentation, so no remembered day or open disclosure survives it.
 const openedEntry = ref(0)
-// An activated retry stays mounted through settlement to preserve keyboard focus.
+// An activated retry or update stays mounted through settlement to preserve keyboard focus.
 const retryStarted = ref(false)
-const { selection, view, loading, retryable, consult, retry: retryConsultation, reset } = useLocationConsultation()
+const refreshStarted = ref(false)
+const {
+  selection, view, accepted, loading, retryable, refreshable, consult, retry: retryConsultation, refresh: refreshConsultation, reset,
+} = useLocationConsultation()
 
 const confirmed = computed(() => selection.value?.coordinate)
-const response = computed(() => (
+const settledResponse = computed(() => (
   view.value.kind === 'settled' && view.value.outcome.kind === 'evaluated' ? view.value.outcome.response : undefined
 ))
+// Without an accepted result, a temporary evaluation still presents its consultation time.
+const response = computed(() => accepted.value ?? settledResponse.value)
+// The accepted result is previous while a refresh or retry is pending or has failed temporarily.
+const retained = computed(() => accepted.value !== undefined && accepted.value !== settledResponse.value)
 
 const { notices, linkedDate, resolveLinkedDay, pushConfirmation, replaceDuration, reportDay } = useLocationLink(openLink)
 const linkMessage = computed(() => notices.value.map((notice) => text.value.link[notice]).join(' '))
@@ -48,7 +57,7 @@ const linkMessage = computed(() => notices.value.map((notice) => text.value.link
 function openLink({ coordinate, durationHours: linkedHours }: LocationLinkRecognition) {
   durationHours.value = linkedHours
   displayedDate.value = undefined
-  retryStarted.value = false
+  forgetActivations()
   openedEntry.value += 1
   restore(coordinate)
   if (coordinate === undefined) {
@@ -66,7 +75,7 @@ const statusMessage = computed(() => {
     case 'idle':
       return ''
     case 'loading':
-      return text.value.status.loading
+      return accepted.value === undefined ? text.value.status.loading : text.value.status.updating
     default:
       return outcomeMessage(view.value.outcome)
   }
@@ -117,7 +126,7 @@ function submit() {
   if (coordinate === undefined) {
     return
   }
-  retryStarted.value = false
+  forgetActivations()
   pushConfirmation({ coordinate, durationHours: durationHours.value })
   consult({ coordinate, durationHours: durationHours.value })
 }
@@ -133,7 +142,7 @@ function changeDuration(event: Event) {
     return
   }
   dismissInvalidSubmit()
-  retryStarted.value = false
+  forgetActivations()
   replaceDuration({ coordinate, durationHours: chosen })
   consult({ coordinate, durationHours: chosen })
 }
@@ -143,12 +152,25 @@ function showDay(report: DayReport) {
   reportDay(report, selection.value)
 }
 
+function forgetActivations() {
+  retryStarted.value = false
+  refreshStarted.value = false
+}
+
 function retry() {
   if (!retryConsultation()) {
     return
   }
   dismissInvalidSubmit()
   retryStarted.value = true
+}
+
+function refresh() {
+  if (!refreshConsultation()) {
+    return
+  }
+  dismissInvalidSubmit()
+  refreshStarted.value = true
 }
 </script>
 
@@ -229,11 +251,21 @@ function retry() {
     >
       {{ text.retry }}
     </button>
+    <button
+      v-if="refreshable || refreshStarted"
+      type="button"
+      data-refresh
+      :aria-disabled="loading || !refreshable ? 'true' : undefined"
+      @click="refresh"
+    >
+      {{ text.refresh }}
+    </button>
     <LocationConsultationResult
       :locale="locale"
       :entry="openedEntry"
       :point="confirmed"
       :response="response"
+      :retained="retained"
       :duration-hours="durationHours"
       :linked-date="linkedDate"
       @linked="resolveLinkedDay"

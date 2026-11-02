@@ -41,6 +41,9 @@ export const locationMessages = {
       },
       confirm: 'Consultar o punto',
       retry: 'Reintentar',
+      refresh: 'Actualizar',
+      /** Marks a kept result while its update is pending or has failed. */
+      previousResult: 'Este é o resultado da consulta anterior; mantense ata que unha nova consulta teña éxito.',
       /** {latitude} and {longitude} are the confirmed decimal degrees. */
       confirmedPoint: 'Punto consultado: latitude {latitude}, lonxitude {longitude}',
       /** {time} is the API consultation instant in Europe/Madrid. */
@@ -81,6 +84,7 @@ export const locationMessages = {
       status: {
         invalidFields: 'Revisa os campos marcados.',
         loading: 'Consultando a valoración meteorolóxica do punto.',
+        updating: 'Actualizando a valoración meteorolóxica do punto.',
         /** {count} is the number of candidate windows over every day. */
         loaded: 'Valoración cargada: {count} xanelas candidatas en total.',
         loadedOne: 'Valoración cargada: 1 xanela candidata en total.',
@@ -150,6 +154,8 @@ export const locationMessages = {
       },
       confirm: 'Consultar el punto',
       retry: 'Reintentar',
+      refresh: 'Actualizar',
+      previousResult: 'Este es el resultado de la consulta anterior; se mantiene hasta que una nueva consulta tenga éxito.',
       confirmedPoint: 'Punto consultado: latitud {latitude}, longitud {longitude}',
       consultedAt: 'Consulta realizada el {time}.',
       run: 'Predicción {model} {grid} de la ejecución del {reference}, con {hours} h de antigüedad.',
@@ -182,6 +188,7 @@ export const locationMessages = {
       status: {
         invalidFields: 'Revisa los campos marcados.',
         loading: 'Consultando la valoración meteorológica del punto.',
+        updating: 'Actualizando la valoración meteorológica del punto.',
         loaded: 'Valoración cargada: {count} ventanas candidatas en total.',
         loadedOne: 'Valoración cargada: 1 ventana candidata en total.',
         noFavorable: 'Ninguna ventana candidata de ningún día tiene una valoración favorable; cada día muestra sus ventanas con su categoría.',

@@ -103,7 +103,8 @@ que conservar. Confirmar de novo, mesmo cos mesmos valores, cambiar a
 duración, restablecer ou desmontar borran o resultado aceptado antes de
 esperar nada, e unha resposta tardía non o restaura. Mentres unha
 actualización ou un reintento está en curso non se admite outro. A páxina
-aínda non ofrece esta actualización.
+ofrece «Actualizar» sobre ese resultado aceptado e preséntao, mentres está en
+curso ou tras un fallo temporal, marcado como da consulta anterior.
 
 A resposta só se acepta se corresponde ao punto e á duración pedidos, cunha
 hora de consulta válida e un resultado coñecido. Cada xanela debe durar

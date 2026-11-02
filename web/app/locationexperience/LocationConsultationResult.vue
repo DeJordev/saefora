@@ -23,8 +23,13 @@ const props = defineProps<{
   entry: number
   /** The confirmed point the candidates belong to. */
   point: Coordinate | undefined
-  /** The accepted evaluation of the confirmed point; undefined while none is current. */
+  /**
+   * The owner's accepted evaluation of the confirmed selection or, while none
+   * is accepted, its temporary-failure evaluation, which establishes no days.
+   */
   response: LocationEvaluationResponse | undefined
+  /** Whether `response` is a previous result kept while a refresh or retry is pending or has failed. */
+  retained: boolean
   durationHours: number
   /** Local start day, YYYY-MM-DD, requested by an opened link for the current point. */
   linkedDate: string | undefined
@@ -74,6 +79,12 @@ const runText = computed(() => (run.value === undefined
     v-if="response !== undefined"
     data-consultation-context
   >
+    <p
+      v-if="retained"
+      data-previous-result
+    >
+      {{ text.previousResult }}
+    </p>
     <p>{{ consultedText }}</p>
     <p v-if="run !== undefined">
       {{ runText }}

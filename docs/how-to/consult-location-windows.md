@@ -41,14 +41,26 @@ Despois de confirmar un punto, cambiar a duración consulta de novo ese punto
 coa nova duración, aínda que haxa nos campos outras coordenadas sen confirmar,
 válidas ou non. O resultado anterior desaparece de inmediato e a consulta en
 curso, se a houbese, cancélase. Volver elixir a duración que xa está
-seleccionada non repite a consulta; para iso está «Reintentar» cando o
-resultado o admite.
+seleccionada non repite a consulta; para iso están «Actualizar» e
+«Reintentar» cando o resultado os admite.
 
 ## 4. Ler o resultado
 
 A liña de estado anuncia «Consultando a valoración meteorolóxica do punto» e,
 ao rematar, o resultado. Ao confirmar un punto novo desaparece o resultado
 anterior antes de consultar.
+
+Cando hai un resultado aceptado, mesmo sen xanelas, aparece «Actualizar». Volve
+consultar o punto confirmado coa duración elixida, non o que haxa nos campos
+sen confirmar, nin escribe no historial do navegador. Mentres se actualiza, a
+liña de estado anuncia «Actualizando a valoración meteorolóxica do punto» e
+segue á vista o resultado anterior, marcado como da consulta anterior, coa súa
+hora de consulta orixinal, a súa execución e o día que se estaba a amosar. Se
+a actualización ten éxito, o novo resultado substitúeo coa súa nova hora e
+execución, mesmo se xa non ofrece xanelas; o día amosado mantense se segue
+tendo xanelas. Se falla temporalmente, o resultado anterior segue marcado
+coma tal xunto ao fallo e aparece «Reintentar». Un rexeitamento definitivo
+bórrao. Non hai actualizacións periódicas nin automáticas.
 
 Podes confirmar outro punto ou cambiar a duración aínda que a consulta
 anterior non rematase: o novo punto ou a nova duración pasan a ser os
@@ -115,28 +127,31 @@ campos sen confirmalos non os pecha.
 
 ## 7. Resultados sen xanelas e fallos
 
-| Mensaxe | Que significa | Reintentar |
-|---|---|---|
-| Non hai ningunha execución da predición dispoñible | Non hai predición utilizable para o punto | Non |
-| A predición xa non cobre ningunha hora futura | A execución vixente esgotou o seu horizonte | Non |
-| O horizonte non cobre unha xanela completa de 2, 4 ou 6 horas | Queda menos predición que a duración elixida | Non |
-| O punto está fóra de Galicia | O límite oficial non cobre o punto | Non |
-| O servizo non aceptou a consulta | O servidor rexeitou a petición | Non |
-| Non foi posible valorar a predición neste momento | Fallo temporal da predición | Si |
-| Non foi posible comprobar se o punto está en Galicia | O límite non se puido consultar | Si |
-| O servizo está ocupado neste momento | Hai demasiadas consultas simultáneas | Si |
-| Non foi posible conectar, interpretar a resposta ou o servizo tardou demasiado | Erro de rede, resposta inesperada ou máis de 10 segundos | Si |
+| Mensaxe | Que significa | Actualizar | Reintentar |
+|---|---|---|---|
+| Non hai ningunha execución da predición dispoñible | Non hai predición utilizable para o punto | Si | Non |
+| A predición xa non cobre ningunha hora futura | A execución vixente esgotou o seu horizonte | Si | Non |
+| O horizonte non cobre unha xanela completa de 2, 4 ou 6 horas | Queda menos predición que a duración elixida | Si | Non |
+| O punto está fóra de Galicia | O límite oficial non cobre o punto | Non | Non |
+| O servizo non aceptou a consulta | O servidor rexeitou a petición | Non | Non |
+| Non foi posible valorar a predición neste momento | Fallo temporal da predición | Non | Si |
+| Non foi posible comprobar se o punto está en Galicia | O límite non se puido consultar | Non | Si |
+| O servizo está ocupado neste momento | Hai demasiadas consultas simultáneas | Non | Si |
+| Non foi posible conectar, interpretar a resposta ou o servizo tardou demasiado | Erro de rede, resposta inesperada ou máis de 10 segundos | Non | Si |
+
+Se un destes fallos temporais chega ao actualizar, o resultado anterior segue á
+vista e marcado como da consulta anterior.
 
 «Reintentar» consulta de novo o último punto confirmado coa última duración
 elixida, non o que haxa nos campos sen confirmar nin un punto ou unha duración
 substituídos. Non hai reintentos automáticos
 nin se garda nada no navegador.
 
-Unha vez activado, «Reintentar» permanece visible para conservar o foco do
-teclado. Se o resultado xa non admite reintento, o botón indícase como non
-dispoñible e non inicia outra consulta. Confirmar un punto ou cambiar a
-duración comeza unha nova consulta, que só ofrece reintento se o seu
-resultado o permite.
+Unha vez activados, «Actualizar» e «Reintentar» permanecen visibles para
+conservar o foco do teclado. Mentres a súa consulta está en curso, ou se o
+resultado xa non os admite, indícanse como non dispoñibles e non inician outra
+consulta. Confirmar un punto ou cambiar a duración comeza unha nova consulta,
+que só ofrece cada botón se o seu resultado o permite.
 
 ## 8. Abrir unha ligazón dunha consulta
 
@@ -194,7 +209,8 @@ a amosar, tamén se é o primeiro día e non o elixiches expresamente. Non copia
 os campos editados sen confirmar nin outras partes da dirección aberta. Se
 non se amosa ningún día, por exemplo mentres carga ou tras un fallo ou un
 resultado sen xanelas, copia o punto e a duración sen data. Pódese compartir
-esa selección igualmente.
+esa selección igualmente. Mentres se actualiza, ou tras un fallo ao
+actualizar, o día amosado é o do resultado anterior e a ligazón inclúeo.
 
 Chega ao botón co tabulador e actívao con Intro ou Espazo. O estado anuncia
 «Ligazón copiada» sen mover o foco. Se o navegador non permite copiar, a copia

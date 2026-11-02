@@ -93,7 +93,7 @@ describe('location resources', () => {
     const spanish = leaves(locationMessages.es)
     const repeated = Object.entries(leaves(locationMessages.gl)).filter(([path, text]) => spanish[path] === text).map(([path]) => path)
     // These phrases are spelled identically in both languages.
-    expect(repeated.sort()).toEqual(['consultation.duration.option', 'consultation.heading', 'consultation.retry'])
+    expect(repeated.sort()).toEqual(['consultation.duration.option', 'consultation.heading', 'consultation.refresh', 'consultation.retry'])
   })
 })
 
