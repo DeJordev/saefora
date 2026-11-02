@@ -8,6 +8,7 @@ package search
 
 import (
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/DeJordev/saefora/internal/hiking"
@@ -49,11 +50,12 @@ const (
 	maxCodeLevels = 3
 )
 
-// Code families from Annex II of the official NGBE memoria. A code belongs
-// to a family when it extends the family prefix by at least one level.
+// Code family prefixes from Annex II of the official NGBE memoria. A
+// well-formed code belongs to a family when it starts with its prefix, so it
+// extends the family by at least one level.
 var (
-	permittedFamilies = [][]string{{"2", "1"}, {"4"}, {"5"}, {"6"}}
-	excludedFamilies  = [][]string{{"1"}, {"2", "2"}, {"2", "3"}, {"3"}}
+	permittedFamilies = []string{"2.1.", "4.", "5.", "6."}
+	excludedFamilies  = []string{"1.", "2.2.", "2.3.", "3."}
 )
 
 // admitPopulation admits a CartoCiudad population by its documented type. It
@@ -86,7 +88,6 @@ func admitNGBE(candidate locationexperience.SourceCandidate, item locationexperi
 	if class := classOf(item.Code); class != admitted {
 		return locationexperience.GeographicNameCandidate{}, class
 	}
-	point := item.Point
 	return locationexperience.GeographicNameCandidate{
 		Source:       candidate.Source,
 		ID:           item.ID,
@@ -94,7 +95,7 @@ func admitNGBE(candidate locationexperience.SourceCandidate, item locationexperi
 		NGBECode:     item.Code,
 		Municipality: candidate.Municipality,
 		Province:     candidate.Province,
-		Coordinate:   &point,
+		Coordinate:   &item.Point,
 	}, admitted
 }
 
@@ -115,36 +116,22 @@ func classOf(code string) admission {
 		return unknownClass
 	}
 	switch {
-	case inFamily(levels, permittedFamilies):
+	case inFamily(code, permittedFamilies):
 		return admitted
-	case inFamily(levels, excludedFamilies):
+	case inFamily(code, excludedFamilies):
 		return excludedClass
 	default:
 		return unknownClass
 	}
 }
 
+func inFamily(code string, prefixes []string) bool {
+	return slices.ContainsFunc(prefixes, func(prefix string) bool { return strings.HasPrefix(code, prefix) })
+}
+
 func allDecimal(levels []string) bool {
 	for _, level := range levels {
 		if level == "" || level[0] == '0' || strings.ContainsFunc(level, func(r rune) bool { return r < '0' || r > '9' }) {
-			return false
-		}
-	}
-	return true
-}
-
-func inFamily(levels []string, families [][]string) bool {
-	for _, family := range families {
-		if len(levels) > len(family) && equalLevels(levels[:len(family)], family) {
-			return true
-		}
-	}
-	return false
-}
-
-func equalLevels(a, b []string) bool {
-	for i := range a {
-		if a[i] != b[i] {
 			return false
 		}
 	}
