@@ -89,6 +89,22 @@ non inicia ningunha petición, non escribe no historial nin move o foco. Un
 resultado, rexeitamento ou fallo que chegue despois non restaura nada; unha
 consulta posterior conserva as mesmas garantías.
 
+O propietario tamén distingue o último resultado aceptado: a derradeira
+valoración non temporal do punto e da duración vixentes, mesmo sen xanelas.
+Unha actualización volve consultar ese punto e esa duración, sempre a partir
+dunha copia fixada ao confirmar, e só se admite cando hai unha valoración
+aceptada asentada. Mentres está en curso, e despois dun fallo temporal, dun
+rexeitamento por ocupación ou elixibilidade non dispoñible ou dun fallo de
+transporte, consérvase o resultado aceptado coa súa hora de consulta orixinal;
+o reintento mantén ese mesmo resultado. Unha nova valoración aceptada
+substitúeo, mesmo baleira, e un rexeitamento definitivo (fóra de Galicia ou
+petición non válida) bórrao. Se a primeira consulta falla, non hai resultado
+que conservar. Confirmar de novo, mesmo cos mesmos valores, cambiar a
+duración, restablecer ou desmontar borran o resultado aceptado antes de
+esperar nada, e unha resposta tardía non o restaura. Mentres unha
+actualización ou un reintento está en curso non se admite outro. A páxina
+aínda non ofrece esta actualización.
+
 A resposta só se acepta se corresponde ao punto e á duración pedidos, cunha
 hora de consulta válida e un resultado coñecido. Cada xanela debe durar
 exactamente a duración pedida, empezar nunha hora en punto, seguir orde
