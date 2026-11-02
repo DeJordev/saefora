@@ -36,7 +36,10 @@ Un filtro de provincia non proba que un punto estea en Galicia.
   O seu nome queda baleiro: CartoCiudad só o ofrece mesturado co enderezo, e
   o nome oficial virá do propio NGBE.
 - Nunca se clasifica nin se nomea polo enderezo, polo tipo de vía nin por
-  unha parte do texto. Os outros tipos descártanse.
+  unha parte do texto. Os tipos excluídos coñecidos descártanse sen marcar
+  incompletitude; unha entrada nula, sen tipo ou cun tipo descoñecido
+  descártase e marca a lista como quizais incompleta, conservando os
+  candidatos válidos.
 - Municipio e provincia gárdanse cando a fonte os dá; se faltan, quedan
   baleiros e non se inventan.
 - A fonte devolve como máximo dúas poboacións e tres candidatos `ngbe`.

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/DeJordev/saefora/internal/hiking"
@@ -82,6 +83,9 @@ func batchOf(entries []candidateEntry) locationexperience.CandidateBatch {
 	for _, entry := range entries {
 		maximum, permitted := typeMaximum[entry.Type]
 		if !permitted {
+			if !slices.Contains(strings.Split(excludedTypes, ","), entry.Type) {
+				batch.MayBeIncomplete = true
+			}
 			continue
 		}
 		seen[entry.Type]++

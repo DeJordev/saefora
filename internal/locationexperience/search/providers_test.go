@@ -219,6 +219,18 @@ func TestComposedSearchOutcomes(t *testing.T) {
 			want: []locationexperience.GeographicNameCandidate{},
 		},
 		{
+			name:           "malformed candidate entries leave an incomplete empty list",
+			candidates:     map[string]reply{"Lugo": list("null", "{}")},
+			want:           []locationexperience.GeographicNameCandidate{},
+			wantIncomplete: true,
+		},
+		{
+			name:           "a malformed entry preserves valid results as incomplete",
+			candidates:     map[string]reply{"Ourense": list(sanMartinoEntry, "null")},
+			want:           []locationexperience.GeographicNameCandidate{sanMartino},
+			wantIncomplete: true,
+		},
+		{
 			name:            "a distant item point is an incomplete empty list",
 			candidates:      map[string]reply{"A Coruña": list(pindoEntry)},
 			items:           map[string]reply{"55117": item(distantPindoItem)},

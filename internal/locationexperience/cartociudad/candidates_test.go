@@ -88,6 +88,13 @@ func TestCandidatesReadsPermittedEntriesInSourceOrder(t *testing.T) {
 		wantIncomplete bool
 	}{
 		{name: "empty list", body: `[]`, want: []locationexperience.SourceCandidate{}},
+		{name: "null entry is an omission", body: `[null]`, want: []locationexperience.SourceCandidate{}, wantIncomplete: true},
+		{name: "empty entry is an omission", body: `[{}]`, want: []locationexperience.SourceCandidate{}, wantIncomplete: true},
+		{name: "missing type is an omission", body: `[{"id":"7","poblacion":"Lugo"}]`, want: []locationexperience.SourceCandidate{}, wantIncomplete: true},
+		{name: "unknown type is an omission", body: `[{"id":"7","type":"new_source_type"}]`, want: []locationexperience.SourceCandidate{}, wantIncomplete: true},
+		{name: "null alongside a population keeps it as incomplete", body: "[" + populationEntry + ",null]",
+			want: []locationexperience.SourceCandidate{wantPopulation}, wantIncomplete: true},
+		{name: "known excluded type alone is complete", body: "[" + streetEntry + "]", want: []locationexperience.SourceCandidate{}},
 		{name: "mixed types keep order and drop excluded types",
 			body: "[" + ngbeEntry + "," + streetEntry + "," + populationEntry + "]",
 			want: []locationexperience.SourceCandidate{wantNGBE, wantPopulation}},
