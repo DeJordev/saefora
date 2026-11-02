@@ -219,6 +219,12 @@ func TestComposedSearchOutcomes(t *testing.T) {
 			want: []locationexperience.GeographicNameCandidate{},
 		},
 		{
+			name:           "excess candidate entries propagate incompleteness without admitting the tail",
+			candidates:     map[string]reply{"Ourense": {http.StatusOK, "[" + strings.Repeat(streetEntry+",", 35) + sanMartinoEntry + "]"}},
+			want:           []locationexperience.GeographicNameCandidate{},
+			wantIncomplete: true,
+		},
+		{
 			name:           "malformed candidate entries leave an incomplete empty list",
 			candidates:     map[string]reply{"Lugo": list("null", "{}")},
 			want:           []locationexperience.GeographicNameCandidate{},

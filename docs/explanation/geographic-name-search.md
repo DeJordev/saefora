@@ -45,6 +45,11 @@ Un filtro de provincia non proba que un punto estea en Galicia.
 - A fonte devolve como máximo dúas poboacións e tres candidatos `ngbe`.
   Chegar a ese máximo, ou descartar unha entrada inutilizable, marca a lista
   como quizais incompleta; as entradas por riba do máximo descártanse.
+- Antes de ler os campos compróbase que todo o documento sexa JSON válido.
+  Só se decodifican as primeiras 35 entradas, incluídas as excluídas ou
+  inutilizables; se hai máis, descártanse e márcase a lista como quizais
+  incompleta. Así, o límite de bytes tamén se acompaña dun límite de entradas
+  en memoria, sen ocultar JSON mal formado nin datos sobrantes ao final.
 
 ## Elementos oficiais do NGBE
 

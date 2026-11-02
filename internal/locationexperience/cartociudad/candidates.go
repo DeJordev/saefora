@@ -1,12 +1,14 @@
 package cartociudad
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"math"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/DeJordev/saefora/internal/hiking"
@@ -15,7 +17,7 @@ import (
 
 const (
 	// sourceLimit is the documented default candidate maximum.
-	sourceLimit = "35"
+	sourceLimit = 35
 	// excludedTypes leaves only poblacion and ngbe. The community filter is
 	// not sent: it was observed to be unreliable.
 	excludedTypes = "municipio,callejero,carretera,portal,toponimo,expendeduria," +
@@ -63,18 +65,39 @@ func (c *Client) Candidates(ctx context.Context, text locationexperience.SearchT
 	}
 	body, err := c.get(ctx, url.Values{
 		"q":                {text.Value()},
-		"limit":            {sourceLimit},
+		"limit":            {strconv.Itoa(sourceLimit)},
 		"provincia_filter": {filter},
 		"no_process":       {excludedTypes},
 	})
 	if err != nil {
 		return locationexperience.CandidateBatch{}, err
 	}
-	var entries []candidateEntry
-	if err := json.Unmarshal(body, &entries); err != nil || entries == nil {
+	return decodeCandidates(body)
+}
+
+// decodeCandidates validates the whole document before decoding only the
+// requested maximum. A truncated tail cannot hide malformed or trailing JSON,
+// and an oversized array never allocates a slice for every source entry.
+func decodeCandidates(body []byte) (locationexperience.CandidateBatch, error) {
+	if !json.Valid(body) {
 		return locationexperience.CandidateBatch{}, fmt.Errorf("%w: invalid response", ErrUnavailable)
 	}
-	return batchOf(entries), nil
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	token, err := decoder.Token()
+	if err != nil || token != json.Delim('[') {
+		return locationexperience.CandidateBatch{}, fmt.Errorf("%w: invalid response", ErrUnavailable)
+	}
+	entries := make([]candidateEntry, 0, sourceLimit)
+	for decoder.More() && len(entries) < sourceLimit {
+		var entry candidateEntry
+		if err := decoder.Decode(&entry); err != nil {
+			return locationexperience.CandidateBatch{}, fmt.Errorf("%w: invalid response", ErrUnavailable)
+		}
+		entries = append(entries, entry)
+	}
+	batch := batchOf(entries)
+	batch.MayBeIncomplete = batch.MayBeIncomplete || decoder.More()
+	return batch, nil
 }
 
 func batchOf(entries []candidateEntry) locationexperience.CandidateBatch {

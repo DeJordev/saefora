@@ -178,6 +178,41 @@ func TestCandidatesSendsOnlyTheFixedProvinceQuery(t *testing.T) {
 	}
 }
 
+func TestCandidatesBoundsDecodedEntries(t *testing.T) {
+	excluded := strings.Repeat(streetEntry+",", 35)
+	tests := []struct {
+		name        string
+		body        string
+		want        []locationexperience.SourceCandidate
+		incomplete  bool
+		unavailable bool
+	}{
+		{name: "exact maximum stays complete", body: "[" + strings.TrimSuffix(excluded, ",") + "]", want: []locationexperience.SourceCandidate{}},
+		{name: "last allowed entry is retained", body: "[" + strings.Repeat(streetEntry+",", 34) + populationEntry + "]", want: []locationexperience.SourceCandidate{wantPopulation}},
+		{name: "entry beyond the maximum is not decoded", body: "[" + excluded + populationEntry + "]", want: []locationexperience.SourceCandidate{}, incomplete: true},
+		{name: "excess keeps the admitted prefix", body: "[" + populationEntry + "," + strings.TrimSuffix(excluded, ",") + "]", want: []locationexperience.SourceCandidate{wantPopulation}, incomplete: true},
+		{name: "large array below byte cap is bounded", body: "[" + strings.Repeat("{},", 79999) + populationEntry + "]", want: []locationexperience.SourceCandidate{}, incomplete: true},
+		{name: "malformed suffix still fails", body: "[" + excluded + "{]", unavailable: true},
+		{name: "trailing JSON after excess still fails", body: "[" + excluded + streetEntry + "] []", unavailable: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			reply := serveReply(t, http.StatusOK, tt.body)
+			client := newTestClient(t, reply.server.URL, nil)
+			batch, err := client.Candidates(context.Background(), searchText(t, "Lugo"), locationexperience.ProvinceLugo)
+			if tt.unavailable {
+				if !errors.Is(err, ErrUnavailable) {
+					t.Fatalf("error = %v, want ErrUnavailable", err)
+				}
+				return
+			}
+			if err != nil || !reflect.DeepEqual(batch.Candidates, tt.want) || batch.MayBeIncomplete != tt.incomplete {
+				t.Fatalf("batch = %+v, %v; want %+v, incomplete %v", batch, err, tt.want, tt.incomplete)
+			}
+		})
+	}
+}
+
 func TestCandidatesSendsOnlyTheFixedIdentity(t *testing.T) {
 	reply := serveReply(t, http.StatusOK, `[]`)
 	client := newTestClient(t, reply.server.URL, nil)
