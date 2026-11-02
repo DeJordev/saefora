@@ -1,0 +1,59 @@
+# Busca por nome xeográfico
+
+A busca por nome xeográfico obterá candidatos transitorios de poboacións e
+de nomes do Nomenclátor Xeográfico Básico de España (NGBE) para que quen
+consulta escolla un punto. Un candidato non é unha localización confirmada:
+despois de escollelo hai que resolvelo a un punto e ese punto ten que pasar
+a súa propia comprobación de elixibilidade en Galicia.
+
+## Estado actual
+
+Só existe o adaptador interno de CartoCiudad,
+[`internal/locationexperience/cartociudad`](../../internal/locationexperience/cartociudad).
+Ningún caso de uso, operación HTTP, interface nin configuración o emprega
+aínda, polo que a busca non está dispoñible para ninguén.
+
+## Candidatos de CartoCiudad
+
+Cada petición pide os candidatos dunha soa provincia galega (A Coruña, Lugo,
+Ourense ou Pontevedra) ao punto fixo
+`https://www.cartociudad.es/geocoder/api/geocoder/candidates`. Envía só o
+texto recortado tal como se escribiu, o filtro de provincia, o límite
+documentado de 35 e a exclusión de todos os tipos agás `poblacion` e `ngbe`.
+Non usa o filtro de comunidade autónoma, porque se observou que non é fiable.
+Un filtro de provincia non proba que un punto estea en Galicia.
+
+- Unha poboación admítese polo seu tipo documentado e conserva o seu nome.
+  O seu punto 0,0 é un marcador sen valor e nunca se devolve.
+- Un candidato `ngbe` conserva o seu identificador numérico, sen o prefixo
+  `ngbe_`, e o seu punto, que o elemento oficial do NGBE terá que confirmar.
+  O seu nome queda baleiro: CartoCiudad só o ofrece mesturado co enderezo, e
+  o nome oficial virá do propio NGBE.
+- Nunca se clasifica nin se nomea polo enderezo, polo tipo de vía nin por
+  unha parte do texto. Os outros tipos descártanse.
+- Municipio e provincia gárdanse cando a fonte os dá; se faltan, quedan
+  baleiros e non se inventan.
+- A fonte devolve como máximo dúas poboacións e tres candidatos `ngbe`.
+  Chegar a ese máximo, ou descartar unha entrada inutilizable, marca a lista
+  como quizais incompleta; as entradas por riba do máximo descártanse.
+
+## Límites e privacidade
+
+Cada petición dura como moito tres segundos, ou menos se quen chama ten un
+prazo anterior, e a resposta non pode superar 256 KiB. Un estado distinto de
+2xx, unha redirección, unha resposta demasiado grande ou un JSON non válido,
+incompleto ou con datos sobrantes fan fallar a petición. Non hai reintentos
+nin se seguen redireccións, para que o texto non chegue a outro destino.
+A cancelación e o prazo de quen chama devólvense como os erros do seu propio
+contexto, distintos do límite da petición. O corpo péchase sempre.
+
+As peticións identifícanse só co `User-Agent: saefora` e non levan cabeceiras,
+enderezo IP, cookies nin credenciais de quen consulta. Os erros nunca inclúen
+o texto, o URL nin o corpo da resposta, e o adaptador non rexistra nada.
+
+As probas usan respostas locais construídas a partir de mostras públicas de
+CartoCiudad obtidas o 2 de novembro de 2026 para «San Martiño», «Monte Pindo»
+e «Santiago de Compostela». Son observacións datadas, non unha garantía do
+formato nin da dispoñibilidade do servizo.
+
+Volver ás [explicacións](README.md).
