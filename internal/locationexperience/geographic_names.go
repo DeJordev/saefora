@@ -131,6 +131,8 @@ type CandidateSource interface {
 type NGBEItem struct {
 	ID   string
 	Code string
+	// Name is the official name, the only name an admitted NGBE result shows.
+	Name string
 	// Point is the finite WGS 84 point of the item.
 	Point hiking.Coordinate
 }

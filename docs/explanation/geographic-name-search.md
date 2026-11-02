@@ -8,9 +8,10 @@ a súa propia comprobación de elixibilidade en Galicia.
 
 ## Estado actual
 
-Só existe o adaptador interno de CartoCiudad,
-[`internal/locationexperience/cartociudad`](../../internal/locationexperience/cartociudad).
-Ningún caso de uso, operación HTTP, interface nin configuración o emprega
+Só existen os adaptadores internos de CartoCiudad,
+[`internal/locationexperience/cartociudad`](../../internal/locationexperience/cartociudad),
+e do NGBE, [`internal/locationexperience/ngbe`](../../internal/locationexperience/ngbe).
+Ningún caso de uso, operación HTTP, interface nin configuración os emprega
 aínda, polo que a busca non está dispoñible para ninguén.
 
 ## Candidatos de CartoCiudad
@@ -37,23 +38,49 @@ Un filtro de provincia non proba que un punto estea en Galicia.
   Chegar a ese máximo, ou descartar unha entrada inutilizable, marca a lista
   como quizais incompleta; as entradas por riba do máximo descártanse.
 
+## Elementos oficiais do NGBE
+
+Cada candidato `ngbe` confírmase co seu elemento oficial da colección
+`namedplace` da OGC API Features do IGN, no punto fixo
+`https://api-features.ign.es/collections/namedplace/items`. Só se pide un
+identificador de 1 a 20 díxitos; calquera outro valor falla sen facer ningunha
+petición, polo que nin rutas nin URL chegan ao camiño.
+
+- Do elemento léense só o identificador, o código de clase `codigo_ngbe`, o
+  nome oficial `etiqueta` e un único punto WGS 84 (lonxitude, latitude).
+  Ignóranse as demais propiedades e as ligazóns, que nunca se seguen.
+- Un identificador distinto do pedido, un código ou nome baleiros, ou unha
+  xeometría que non sexa un único punto dentro de rango fan o elemento
+  inválido. Un elemento inexistente (404) infórmase á parte e conta como
+  consulta fallida, non como exclusión. Decidir que códigos se admiten
+  correspóndelle ao paso seguinte, non ao adaptador.
+- O nome oficial é o único nome que mostrará un resultado do NGBE.
+
+Os datos do NGBE recoñécense como **NGBE Continua CC-BY 4.0 ign.es**
+(Instituto Geográfico Nacional), segundo a táboa de produtos do SCNE
+consultada o 2 de novembro de 2026. A atribución visible e ligada quedará na
+interface que mostre os resultados.
+
 ## Límites e privacidade
 
 Cada petición dura como moito tres segundos, ou menos se quen chama ten un
-prazo anterior, e a resposta non pode superar 256 KiB. Un estado distinto de
-2xx, unha redirección, unha resposta demasiado grande ou un JSON non válido,
-incompleto ou con datos sobrantes fan fallar a petición. Non hai reintentos
+prazo anterior, e a resposta non pode superar 256 KiB nos candidatos nin
+64 KiB nun elemento do NGBE. Un estado distinto de 2xx, unha redirección,
+unha resposta demasiado grande ou un JSON non válido, incompleto ou con
+datos sobrantes fan fallar a petición. Non hai reintentos
 nin se seguen redireccións, para que o texto non chegue a outro destino.
 A cancelación e o prazo de quen chama devólvense como os erros do seu propio
 contexto, distintos do límite da petición. O corpo péchase sempre.
 
 As peticións identifícanse só co `User-Agent: saefora` e non levan cabeceiras,
 enderezo IP, cookies nin credenciais de quen consulta. Os erros nunca inclúen
-o texto, o URL nin o corpo da resposta, e o adaptador non rexistra nada.
+o texto, o identificador, o URL nin o corpo da resposta, e os adaptadores non
+rexistran nada.
 
-As probas usan respostas locais construídas a partir de mostras públicas de
-CartoCiudad obtidas o 2 de novembro de 2026 para «San Martiño», «Monte Pindo»
-e «Santiago de Compostela». Son observacións datadas, non unha garantía do
+As probas usan respostas locais construídas a partir de mostras públicas
+obtidas o 2 de novembro de 2026: de CartoCiudad para «San Martiño», «Monte
+Pindo» e «Santiago de Compostela», e do NGBE para o elemento 55117 e o
+identificador inexistente 0. Son observacións datadas, non unha garantía do
 formato nin da dispoñibilidade do servizo.
 
 Volver ás [explicacións](README.md).
