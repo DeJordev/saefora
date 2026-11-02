@@ -6,9 +6,7 @@ import (
 	"log"
 	"log/slog"
 	"net/http"
-	"net/http/httptest"
 	"strings"
-	"sync/atomic"
 	"testing"
 
 	"github.com/DeJordev/saefora/internal/locationexperience/searchlimit"
@@ -35,19 +33,20 @@ const hostileBody = `{"error":"` + sentinelText + ` ` + sentinelID + ` ` + senti
 func captureLogs(t *testing.T) *bytes.Buffer {
 	t.Helper()
 	var buffer bytes.Buffer
-	previousSlog, previousOutput, previousFlags := slog.Default(), log.Writer(), log.Flags()
+	previousSlog, previousOutput := slog.Default(), log.Writer()
 	slog.SetDefault(slog.New(slog.NewTextHandler(&buffer, &slog.HandlerOptions{Level: slog.LevelDebug})))
 	log.SetOutput(&buffer)
 	t.Cleanup(func() {
 		slog.SetDefault(previousSlog)
 		log.SetOutput(previousOutput)
-		log.SetFlags(previousFlags)
 	})
 	return &buffer
 }
 
 func TestComposedSearchKeepsPrivateValuesOutOfFailures(t *testing.T) {
-	elsewhere := serveElsewhere(t)
+	// elsewhere stands for any destination other than the fixed provider
+	// operations; it must never be reached.
+	elsewhere := serveProviders(t, nil, nil)
 	tests := []struct {
 		name       string
 		candidates map[string]reply
@@ -101,7 +100,7 @@ func TestComposedSearchKeepsPrivateValuesOutOfFailures(t *testing.T) {
 			}
 			exposed := fmt.Sprintf("%v %+v %#v %s", err, err, result, logs)
 			assertNoSentinel(t, exposed, elsewhere.server.URL)
-			if got := elsewhere.requests.Load(); got != 0 {
+			if got := len(elsewhere.requestsReceived()); got != 0 {
 				t.Fatalf("requests elsewhere = %d, want 0", got)
 			}
 		})
@@ -116,24 +115,6 @@ func assertNoSentinel(t *testing.T, exposed, elsewhereURL string) {
 			t.Errorf("exposed output contains %q: %s", sentinel, exposed)
 		}
 	}
-}
-
-// elsewhereServer stands for any destination other than the fixed provider
-// operations; it must never be reached.
-type elsewhereServer struct {
-	server   *httptest.Server
-	requests atomic.Int32
-}
-
-func serveElsewhere(t *testing.T) *elsewhereServer {
-	t.Helper()
-	elsewhere := &elsewhereServer{}
-	elsewhere.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		elsewhere.requests.Add(1)
-		_, _ = w.Write([]byte(`[]`))
-	}))
-	t.Cleanup(elsewhere.server.Close)
-	return elsewhere
 }
 
 func TestComposedSearchSendsOnlyTheTextAndFixedIdentity(t *testing.T) {

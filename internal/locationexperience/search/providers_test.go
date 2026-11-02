@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
 
 	"github.com/DeJordev/saefora/internal/hiking"
@@ -93,7 +93,6 @@ type providers struct {
 	server     *httptest.Server
 	candidates map[string]reply
 	items      map[string]reply
-	requests   atomic.Int32
 
 	mu       sync.Mutex
 	received []*http.Request
@@ -108,29 +107,31 @@ func serveProviders(t *testing.T, candidates, items map[string]reply) *providers
 }
 
 func (p *providers) serve(w http.ResponseWriter, r *http.Request) {
-	p.requests.Add(1)
 	p.mu.Lock()
 	p.received = append(p.received, r.Clone(context.Background()))
 	p.mu.Unlock()
 
-	answer, found := reply{http.StatusOK, `[]`}, true
-	if r.URL.Path == candidatesPath {
-		if configured, ok := p.candidates[r.URL.Query().Get("provincia_filter")]; ok {
-			answer = configured
-		}
-	} else if id, ok := strings.CutPrefix(r.URL.Path, itemsPath+"/"); ok {
-		answer, found = p.items[id]
-	} else {
-		found = false
-	}
-	if !found {
-		answer = reply{http.StatusNotFound, `{}`}
-	}
+	answer := p.answer(r)
 	if answer.status >= http.StatusMultipleChoices && answer.status < http.StatusBadRequest {
 		w.Header().Set("Location", answer.body)
 	}
 	w.WriteHeader(answer.status)
 	_, _ = w.Write([]byte(answer.body))
+}
+
+func (p *providers) answer(r *http.Request) reply {
+	if r.URL.Path == candidatesPath {
+		if configured, ok := p.candidates[r.URL.Query().Get("provincia_filter")]; ok {
+			return configured
+		}
+		return list()
+	}
+	if id, ok := strings.CutPrefix(r.URL.Path, itemsPath+"/"); ok {
+		if configured, ok := p.items[id]; ok {
+			return configured
+		}
+	}
+	return reply{http.StatusNotFound, `{}`}
 }
 
 func (p *providers) requestsReceived() []*http.Request {
@@ -261,13 +262,13 @@ func TestComposedSearchOutcomes(t *testing.T) {
 			result, err := runSearch(t, p, searchlimit.New(), "Monte Pindo")
 
 			if tt.wantUnavailable {
-				if !errors.Is(err, locationexperience.ErrSearchUnavailable) || result.Candidates != nil {
-					t.Fatalf("Search() = %+v, %v; want unavailable without candidates", result, err)
+				if !errors.Is(err, locationexperience.ErrSearchUnavailable) {
+					t.Fatalf("Search() error = %v, want ErrSearchUnavailable", err)
 				}
 			} else if err != nil {
 				t.Fatalf("Search() error = %v", err)
 			}
-			if !tt.wantUnavailable && !reflect.DeepEqual(result.Candidates, tt.want) {
+			if !reflect.DeepEqual(result.Candidates, tt.want) {
 				t.Fatalf("Candidates = %+v, want %+v", result.Candidates, tt.want)
 			}
 			if result.MayBeIncomplete != tt.wantIncomplete {
@@ -300,23 +301,13 @@ func TestComposedSearchRequestsOnlyTheFixedOperations(t *testing.T) {
 			t.Errorf("unexpected request path %q", request.URL.Path)
 		}
 	}
-	assertSameSet(t, "provinces", provinces, []string{"A Coruña", "Lugo", "Ourense", "Pontevedra"})
-	assertSameSet(t, "items", items, []string{"55117", "57145"})
-}
-
-func assertSameSet(t *testing.T, name string, got, want []string) {
-	t.Helper()
-	counts := map[string]int{}
-	for _, value := range got {
-		counts[value]++
+	slices.Sort(provinces)
+	slices.Sort(items)
+	if want := []string{"A Coruña", "Lugo", "Ourense", "Pontevedra"}; !slices.Equal(provinces, want) {
+		t.Errorf("provinces = %q, want %q", provinces, want)
 	}
-	for _, value := range want {
-		counts[value]--
-	}
-	for value, count := range counts {
-		if count != 0 {
-			t.Errorf("%s = %q, want each of %q once (%q off by %d)", name, got, want, value, count)
-		}
+	if want := []string{"55117", "57145"}; !slices.Equal(items, want) {
+		t.Errorf("items = %q, want %q", items, want)
 	}
 }
 
@@ -346,7 +337,7 @@ func TestComposedSearchIsRefusedWhenEveryOperationSlotIsBusy(t *testing.T) {
 	if !errors.Is(err, searchlimit.ErrBusy) {
 		t.Fatalf("Search() error = %v, want ErrBusy", err)
 	}
-	if got := p.requests.Load(); got != 0 {
+	if got := len(p.requestsReceived()); got != 0 {
 		t.Fatalf("provider requests = %d, want 0", got)
 	}
 	if _, err := runSearch(t, p, limit, "Monte Pindo"); err != nil {
