@@ -10,7 +10,9 @@ a súa propia comprobación de elixibilidade en Galicia.
 
 Só existen os adaptadores internos de CartoCiudad,
 [`internal/locationexperience/cartociudad`](../../internal/locationexperience/cartociudad),
-e do NGBE, [`internal/locationexperience/ngbe`](../../internal/locationexperience/ngbe).
+e do NGBE, [`internal/locationexperience/ngbe`](../../internal/locationexperience/ngbe),
+e a admisión pura de candidatos en
+[`internal/locationexperience/search`](../../internal/locationexperience/search).
 Ningún caso de uso, operación HTTP, interface nin configuración os emprega
 aínda, polo que a busca non está dispoñible para ninguén.
 
@@ -60,6 +62,33 @@ Os datos do NGBE recoñécense como **NGBE Continua CC-BY 4.0 ign.es**
 (Instituto Geográfico Nacional), segundo a táboa de produtos do SCNE
 consultada o 2 de novembro de 2026. A atribución visible e ligada quedará na
 interface que mostre os resultados.
+
+## Admisión de candidatos
+
+A admisión decide que candidatos poden ser resultados. É unha regra pura:
+non fai peticións, non consulta o pronóstico nin a elixibilidade e non
+rexistra nada.
+
+- Unha poboación admítese polo seu tipo se ten identificador e nome. Nunca
+  leva punto: queda sen resolver ata que se escolla.
+- Un candidato `ngbe` admítese só se o seu elemento oficial ten o mesmo
+  identificador, un punto a 5 metros ou menos do do candidato (distancia
+  haversine, incluído o límite) e un código das familias permitidas do
+  Anexo II da memoria do NGBE: poboacións (2.1.x), orografía e áreas
+  xeográficas (4.x), hidrografía continental (5.x) e relevo e hidrografía
+  costeira (6.x). O resultado mostra o nome, o código e o punto oficiais; do
+  candidato só conserva o identificador, o municipio e a provincia.
+- Un código das familias excluídas (1.x, 2.2.x, 2.3.x e 3.x) deixa o
+  candidato fóra sen máis: é unha resposta coñecida.
+- Un código descoñecido ou mal formado, un rexistro sen identidade, nome ou
+  punto WGS 84 finito, e un cruce con outro identificador ou cun punto máis
+  afastado tamén deixan o candidato fóra, pero marcan a lista como quizais
+  incompleta. Os cruces fallidos cóntanse á parte, sen nomes nin coordenadas.
+- Un código só se recoñece completo, de ata tres niveis decimais separados
+  por puntos e estendendo a familia polo menos un nivel; «4» ou «2.1» sós
+  son descoñecidos. Nada se rescata polo nome, a etiqueta ou a provincia.
+- Non se fusionan candidatos: unha poboación e un nome do NGBE co mesmo
+  texto seguen sendo dous resultados distinguibles pola súa fonte.
 
 ## Límites e privacidade
 
