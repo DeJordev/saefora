@@ -13,8 +13,8 @@ import (
 
 // Search text bounds, counted in Unicode code points after trimming.
 const (
-	MinSearchTextLength = 2
-	MaxSearchTextLength = 100
+	minSearchTextLength = 2
+	maxSearchTextLength = 100
 )
 
 // MaxGeographicNameResults is the most candidates one search returns.
@@ -49,7 +49,7 @@ func ParseSearchText(raw string) (SearchText, error) {
 	if !utf8.ValidString(text) {
 		return SearchText{}, fmt.Errorf("%w: encoding", ErrInvalidSearch)
 	}
-	if length := utf8.RuneCountInString(text); length < MinSearchTextLength || length > MaxSearchTextLength {
+	if length := utf8.RuneCountInString(text); length < minSearchTextLength || length > maxSearchTextLength {
 		return SearchText{}, fmt.Errorf("%w: length", ErrInvalidSearch)
 	}
 	if strings.ContainsFunc(text, unicode.IsControl) {
@@ -61,11 +61,13 @@ func ParseSearchText(raw string) (SearchText, error) {
 // Value returns the trimmed text exactly as entered.
 func (t SearchText) Value() string { return t.value }
 
+const redactedSearchText = "[redacted]"
+
 // String redacts the text so formatting never discloses it.
-func (SearchText) String() string { return "[redacted]" }
+func (SearchText) String() string { return redactedSearchText }
 
 // GoString redacts the text for the %#v verb.
-func (SearchText) GoString() string { return "[redacted]" }
+func (SearchText) GoString() string { return redactedSearchText }
 
 // SearchProvince is a Galician province searched separately, because the
 // source's community filter is unreliable. It is a stable identifier, not a
@@ -86,26 +88,27 @@ func SearchProvinces() [4]SearchProvince {
 	return [...]SearchProvince{ProvinceACoruna, ProvinceLugo, ProvinceOurense, ProvincePontevedra}
 }
 
-// CandidateKind is the documented source type of an unadmitted candidate.
-type CandidateKind string
-
-// Candidate kinds that the source request admits; every other type is
+// GeographicNameSource identifies where a candidate comes from. They are the
+// only source types the candidate request admits; every other type is
 // excluded before it reaches the search.
+type GeographicNameSource string
+
+// Candidate sources.
 const (
-	KindPopulation CandidateKind = "population"
-	KindNGBE       CandidateKind = "ngbe"
+	SourceCartoCiudadPopulation GeographicNameSource = "cartociudad_population"
+	SourceNGBE                  GeographicNameSource = "ngbe"
 )
 
 // SourceCandidate is one unadmitted name-search candidate in source order.
 // Missing metadata is empty, never invented.
 type SourceCandidate struct {
-	Kind CandidateKind
-	ID   string
-	Name string
+	Source GeographicNameSource
+	ID     string
+	Name   string
 	// Municipality and Province are source labels, empty when not supplied.
 	Municipality string
 	Province     string
-	// Point is the source point of a KindNGBE candidate, to be matched with
+	// Point is the source point of a SourceNGBE candidate, to be matched with
 	// its NGBE item. It is nil for populations, whose placeholder is dropped.
 	Point *hiking.Coordinate
 }
@@ -137,15 +140,6 @@ type NGBEItem struct {
 type NGBEItemSource interface {
 	Item(ctx context.Context, id string) (NGBEItem, error)
 }
-
-// GeographicNameSource identifies where an admitted candidate comes from.
-type GeographicNameSource string
-
-// Admitted candidate sources.
-const (
-	SourceCartoCiudadPopulation GeographicNameSource = "cartociudad_population"
-	SourceNGBE                  GeographicNameSource = "ngbe"
-)
 
 // GeographicNameCandidate is a transient, admitted search result. It is not
 // a confirmed location: choosing it still requires resolution and the
