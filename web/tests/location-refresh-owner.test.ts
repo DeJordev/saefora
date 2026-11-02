@@ -107,11 +107,11 @@ describe('refresh admission', () => {
   })
 
   it('keeps the request snapshot when the caller later mutates its selection', async () => {
-    const mutable = { coordinate: { ...POINT }, durationHours: 2 as const }
+    const mutable: ConsultationSelection = { coordinate: { ...POINT }, durationHours: 2 }
     owner.consult(mutable)
     await settleLatest(ACCEPTED)
     mutable.coordinate.latitude = 43.3623
-    mutable.durationHours = 6 as never
+    mutable.durationHours = 6
 
     owner.refresh()
 

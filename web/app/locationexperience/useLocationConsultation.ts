@@ -115,8 +115,9 @@ export function useLocationConsultation() {
     void start(snapshot(next), 'confirmation')
   }
 
-  function again(trigger: Exclude<ConsultationTrigger, 'confirmation'>, admitted: boolean): boolean {
-    if (loading.value || !admitted || selection.value === undefined) {
+  function again(trigger: Exclude<ConsultationTrigger, 'confirmation'>, admits: (outcome: SettledOutcome) => boolean): boolean {
+    const shown = view.value
+    if (shown.kind !== 'settled' || !admits(shown.outcome) || selection.value === undefined) {
       return false
     }
     void start(selection.value, trigger)
@@ -125,12 +126,12 @@ export function useLocationConsultation() {
 
   /** Consults the current selection again when its outcome admits a retry; returns whether it did. */
   function retry(): boolean {
-    return again('retry', retryable.value)
+    return again('retry', isRetryable)
   }
 
   /** Consults the current selection again when an accepted evaluation is settled; returns whether it did. */
   function refresh(): boolean {
-    return again('refresh', refreshable.value)
+    return again('refresh', isAccepted)
   }
 
   /** Abandons the current consultation and clears the selection without requesting anything. */
