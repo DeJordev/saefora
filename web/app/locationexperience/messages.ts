@@ -43,7 +43,7 @@ export const locationMessages = {
       retry: 'Reintentar',
       refresh: 'Actualizar',
       /** Marks a kept result while its update is pending or has failed. */
-      previousResult: 'Este é o resultado da consulta anterior; mantense ata que unha nova consulta teña éxito.',
+      previousResult: 'Este é o resultado da consulta anterior, conservado durante a actualización ou tras un fallo temporal.',
       /** {latitude} and {longitude} are the confirmed decimal degrees. */
       confirmedPoint: 'Punto consultado: latitude {latitude}, lonxitude {longitude}',
       /** {time} is the API consultation instant in Europe/Madrid. */
@@ -155,7 +155,7 @@ export const locationMessages = {
       confirm: 'Consultar el punto',
       retry: 'Reintentar',
       refresh: 'Actualizar',
-      previousResult: 'Este es el resultado de la consulta anterior; se mantiene hasta que una nueva consulta tenga éxito.',
+      previousResult: 'Este es el resultado de la consulta anterior, conservado durante la actualización o tras un fallo temporal.',
       confirmedPoint: 'Punto consultado: latitud {latitude}, longitud {longitude}',
       consultedAt: 'Consulta realizada el {time}.',
       run: 'Predicción {model} {grid} de la ejecución del {reference}, con {hours} h de antigüedad.',

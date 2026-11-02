@@ -54,8 +54,9 @@ Cando hai un resultado aceptado, mesmo sen xanelas, aparece «Actualizar». Volv
 consultar o punto confirmado coa duración elixida, non o que haxa nos campos
 sen confirmar, nin escribe no historial do navegador. Mentres se actualiza, a
 liña de estado anuncia «Actualizando a valoración meteorolóxica do punto» e
-segue á vista o resultado anterior, marcado como da consulta anterior, coa súa
-hora de consulta orixinal, a súa execución e o día que se estaba a amosar. Se
+segue á vista o resultado anterior co aviso «Este é o resultado da consulta
+anterior, conservado durante a actualización ou tras un fallo temporal», coa
+súa hora de consulta orixinal, a súa execución e o día que se estaba a amosar. Se
 a actualización ten éxito, o novo resultado substitúeo coa súa nova hora e
 execución, mesmo se xa non ofrece xanelas; o día amosado mantense se segue
 tendo xanelas. Se falla temporalmente, o resultado anterior segue marcado

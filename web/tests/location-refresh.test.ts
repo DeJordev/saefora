@@ -153,7 +153,7 @@ describe('LocationConsultation pending refresh', () => {
     expect(pending).toHaveLength(1)
     expect(status(view)).toBe('Actualizando a valoración meteorolóxica do punto.')
     expect(view.get('[data-previous-result]').text()).toBe(
-      'Este é o resultado da consulta anterior; mantense ata que unha nova consulta teña éxito.',
+      'Este é o resultado da consulta anterior, conservado durante a actualización ou tras un fallo temporal.',
     )
     expect(context(view).text()).toContain('21/10/2026, 11:00 (UTC+02:00)')
     expect(context(view).text()).toContain('execución do mércores, 21/10/2026, 02:00')
@@ -352,7 +352,7 @@ describe('LocationConsultation Spanish refresh', () => {
 
     expect(status(view)).toBe('Actualizando la valoración meteorológica del punto.')
     expect(view.get('[data-previous-result]').text()).toBe(
-      'Este es el resultado de la consulta anterior; se mantiene hasta que una nueva consulta tenga éxito.',
+      'Este es el resultado de la consulta anterior, conservado durante la actualización o tras un fallo temporal.',
     )
     pending[0]!.settle(TEMPORARY())
     await flushPromises()
