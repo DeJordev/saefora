@@ -1,10 +1,11 @@
 <script setup lang="ts">
 /**
- * Composes coordinate entry, duration, linked opening and the confirmed point's
- * candidate days, provenance, methodology and explicit sharing. Drafts, field
+ * Composes coordinate entry, duration, linked opening, the confirmed point's
+ * accepted result and explicit sharing. Drafts, field
  * errors and invalid-submit focus belong to useLocationCoordinateEntry; requests
  * and stale-settlement authority solely to useLocationConsultation; opened
- * entries, repairs and address writes to useLocationLink. Opening an entry
+ * entries, repairs and address writes to useLocationLink; result presentation
+ * to LocationConsultationResult. Opening an entry
  * replaces drafts, errors, the consultation and day presentation; one without
  * a point resets the consultation. Draft edits request and write nothing. A
  * valid confirmation supersedes the opened link, even for the same point. Only an invalid confirmation moves focus. Sharing receives only
@@ -15,10 +16,8 @@ import { computed, ref } from 'vue'
 
 import type { LocationDurationHours, LocationEvaluationOutcome } from '../../generated/types.gen'
 import type { Locale } from '../i18n/messages'
-import { localDateLabel, localInstant } from '../hikingevaluation/candidate-time'
-import LocationCandidateDays, { type CandidateAvailability, type DayReport } from './LocationCandidateDays.vue'
-import LocationMethodology from './LocationMethodology.vue'
-import LocationProvenance from './LocationProvenance.vue'
+import type { DayReport } from './LocationCandidateDays.vue'
+import LocationConsultationResult from './LocationConsultationResult.vue'
 import LocationShare from './LocationShare.vue'
 import { locationMessages } from './messages'
 import { plainDecimal, type LocationLinkRecognition } from './navigation-query'
@@ -42,17 +41,6 @@ const { selection, view, loading, retryable, consult, retry: retryConsultation, 
 const confirmed = computed(() => selection.value?.coordinate)
 const response = computed(() => (
   view.value.kind === 'settled' && view.value.outcome.kind === 'evaluated' ? view.value.outcome.response : undefined
-))
-const evaluation = computed(() => response.value?.evaluation)
-const run = computed(() => (evaluation.value !== undefined && 'forecast' in evaluation.value ? evaluation.value.forecast : undefined))
-const point = computed(() => (evaluation.value !== undefined && 'point' in evaluation.value ? evaluation.value.point : undefined))
-const policyVersion = computed(() => (
-  evaluation.value !== undefined && 'policyVersion' in evaluation.value ? evaluation.value.policyVersion : undefined
-))
-const candidates = computed(() => (evaluation.value?.status === 'ready' ? evaluation.value.candidates : []))
-// Every evaluated outcome but a temporary failure establishes which days exist.
-const availability = computed<CandidateAvailability>(() => (
-  evaluation.value === undefined || evaluation.value.status === 'temporary_failure' ? 'unresolved' : 'accepted'
 ))
 
 const { notices, linkedDate, resolveLinkedDay, pushConfirmation, replaceDuration, reportDay } = useLocationLink(openLink)
@@ -121,23 +109,9 @@ function fill(template: string, values: Record<string, string>): string {
   return template.replace(/\{(\w+)\}/g, (placeholder, key: string) => values[key] ?? placeholder)
 }
 
-function localTime(instant: string): string {
-  const local = localInstant(instant)
-  return `${localDateLabel(instant, props.locale)}, ${local.time} (UTC${local.utcOffset})`
-}
-
 const confirmedText = computed(() => (confirmed.value === undefined
   ? ''
   : fill(text.value.confirmedPoint, { latitude: plainDecimal(confirmed.value.latitude), longitude: plainDecimal(confirmed.value.longitude) })))
-const consultedText = computed(() => (response.value === undefined ? '' : fill(text.value.consultedAt, { time: localTime(response.value.consultedAt) })))
-const runText = computed(() => (run.value === undefined
-  ? ''
-  : fill(text.value.run, {
-      model: run.value.model,
-      grid: run.value.grid,
-      reference: localTime(run.value.referenceTime),
-      hours: String(Math.floor(run.value.runAgeSeconds / 3600)),
-    })))
 
 function submit() {
   const coordinate = submitDrafts()
@@ -256,44 +230,21 @@ function retry() {
     >
       {{ text.retry }}
     </button>
-    <div
-      v-if="response !== undefined"
-      data-consultation-context
-    >
-      <p>{{ consultedText }}</p>
-      <p v-if="run !== undefined">
-        {{ runText }}
-      </p>
-      <p v-if="run !== undefined && run.warnings.length > 0">
-        {{ text.staleRun }}
-      </p>
-      <LocationProvenance
-        v-if="point !== undefined"
-        :locale="locale"
-        :selected="response.selected"
-        :point="point"
-      />
-      <LocationMethodology
-        v-if="policyVersion !== undefined"
-        :locale="locale"
-        :policy-version="policyVersion"
-      />
-    </div>
-    <LocationShare
+    <LocationConsultationResult
       :locale="locale"
-      :selection="selection"
-      :date="displayedDate"
-    />
-    <LocationCandidateDays
-      :key="openedEntry"
-      :locale="locale"
+      :entry="openedEntry"
       :point="confirmed"
-      :candidates="candidates"
+      :response="response"
       :duration-hours="durationHours"
-      :availability="availability"
       :linked-date="linkedDate"
       @linked="resolveLinkedDay"
       @day="showDay"
-    />
+    >
+      <LocationShare
+        :locale="locale"
+        :selection="selection"
+        :date="displayedDate"
+      />
+    </LocationConsultationResult>
   </section>
 </template>

@@ -332,6 +332,13 @@ páxina aínda non ten estilos propios.
 
 ## Procedencia xeográfica
 
+`LocationConsultationResult.vue` presenta o resultado aceptado do punto
+confirmado: hora de consulta, execución, procedencia, política e días
+candidatos, coa copia da ligazón entre o contexto e os días. Non pide
+predicións nin escribe no enderezo; `LocationConsultation.vue` conserva a
+selección, os campos, as peticións e o historial. Os días seguen montados
+entre consultas e cada entrada aberta renóvaos, sen lembrar o día anterior.
+
 A hora de consulta e a execución, co seu modelo, malla, referencia e
 antigüidade, seguen en liñas propias. Despois, `LocationProvenance.vue`
 amosa a procedencia de todo resultado aceptado que trae punto: unha
