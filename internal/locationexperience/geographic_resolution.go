@@ -60,11 +60,11 @@ type GeographicNameSelection struct {
 func (s GeographicNameSelection) Validate() error {
 	switch s.Source {
 	case SourceCartoCiudadPopulation:
-		if !isSelectedID(s.ID) {
+		if !isIdentifier(s.ID, maxSelectedIDLength, isSelectedIDByte) {
 			return fmt.Errorf("%w: identifier", ErrInvalidResolution)
 		}
 	case SourceNGBE:
-		if !isNGBEItemID(s.ID) {
+		if !isIdentifier(s.ID, maxNGBEItemIDLength, isASCIIDigit) {
 			return fmt.Errorf("%w: ngbe item identifier", ErrInvalidResolution)
 		}
 	default:
@@ -81,12 +81,14 @@ func (GeographicNameSelection) String() string { return redactedSelection }
 // GoString redacts the selection for the %#v verb.
 func (GeographicNameSelection) GoString() string { return redactedSelection }
 
-func isSelectedID(id string) bool {
-	if len(id) == 0 || len(id) > maxSelectedIDLength {
+// isIdentifier reports whether id has 1–maxLength bytes, each allowed. Any
+// non-ASCII byte fails, so multibyte input is rejected without decoding.
+func isIdentifier(id string, maxLength int, allowed func(byte) bool) bool {
+	if len(id) == 0 || len(id) > maxLength {
 		return false
 	}
 	for i := range len(id) {
-		if !isSelectedIDByte(id[i]) {
+		if !allowed(id[i]) {
 			return false
 		}
 	}
@@ -96,18 +98,6 @@ func isSelectedID(id string) bool {
 func isSelectedIDByte(b byte) bool {
 	return 'a' <= b && b <= 'z' || 'A' <= b && b <= 'Z' || isASCIIDigit(b) ||
 		b == '_' || b == '.' || b == ':' || b == '-'
-}
-
-func isNGBEItemID(id string) bool {
-	if len(id) == 0 || len(id) > maxNGBEItemIDLength {
-		return false
-	}
-	for i := range len(id) {
-		if !isASCIIDigit(id[i]) {
-			return false
-		}
-	}
-	return true
 }
 
 func isASCIIDigit(b byte) bool { return '0' <= b && b <= '9' }
