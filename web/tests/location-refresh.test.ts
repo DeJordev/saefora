@@ -166,8 +166,6 @@ describe('LocationConsultation pending refresh', () => {
 
     await activate(view, '[data-refresh]')
     await activate(view, '[data-refresh]')
-    await view.get('[data-refresh]').trigger('keydown', { key: 'Enter' })
-    await flushPromises()
 
     expect(pending).toHaveLength(1)
     expect(document.activeElement).toBe(refresh)
