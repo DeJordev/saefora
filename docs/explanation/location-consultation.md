@@ -106,6 +106,22 @@ actualización ou un reintento está en curso non se admite outro. A páxina
 ofrece «Actualizar» sobre ese resultado aceptado e preséntao, mentres está en
 curso ou tras un fallo temporal, marcado como da consulta anterior.
 
+`tests/location-refresh-transitions.test.ts` comproba coa consulta montada,
+cunha petición falsa que ignora a cancelación, que un éxito, rexeitamento ou
+fallo tardío dunha actualización substituída por outro punto, por 2→4→2
+horas, por Atrás cara a outro punto ou a unha entrada sen punto, ou por
+desmontar a páxina, non altera o resultado, os avisos, o día, o enderezo, a
+copia nin o foco, e que ningún resultado descartado volve como resultado
+anterior. Tamén conta as peticións e as escrituras do enderezo de cada
+actualización e comproba que o paso do tempo non inicia ningunha. Un
+percorrido temporal en Chromium sobre o resultado estático xerado, con
+respostas deterministas e retidas na mesma orixe, en galego e castelán a 1280
+e 375 px, repite por teclado a actualización pendente, o éxito con outra
+execución, o fallo, o reintento e a substitución baleira, co foco e as horas
+de consulta conservadas ou substituídas; sen JavaScript, a páxina só explica
+que a consulta o necesita. Esta evidencia non substitúe a aceptación
+permanente do navegador nin unha revisión con lector de pantalla.
+
 A resposta só se acepta se corresponde ao punto e á duración pedidos, cunha
 hora de consulta válida e un resultado coñecido. Cada xanela debe durar
 exactamente a duración pedida, empezar nunha hora en punto, seguir orde
@@ -159,6 +175,10 @@ mesmas garantías de estado, camiño, consulta e entradas alleas:
 - Escoller un día substitúe a entrada co seu `date` sen consultar. O primeiro
   día amosado automaticamente, a copia e o reintento non escriben no
   historial.
+- Unha actualización non escribe no historial mentres carga nin tras un
+  fallo, e conserva o día amosado. Se a valoración aceptada que a substitúe
+  xa non ofrece o `date` escrito, escollido ou enlazado, quítase con
+  `history.replaceState`, sen petición nova.
 
 Atrás, Adiante e un cambio externo do fragmento abren a entrada alcanzada coma
 unha ligazón, sen engadir entradas: descartan borradores, erros, o resultado
