@@ -1,18 +1,18 @@
 // Package search finds transient geographic-name candidates for one search
-// text. Admission is pure: it decides which source candidates may become
-// results, from their documented source type and, for NGBE names, from the
-// official item's class code and a verified identifier and point join. It
-// never classifies through a name, label, address or province, never merges
-// candidates across sources and performs no I/O or logging.
+// text. Its orchestration reads the source ports and logs nothing. Admission
+// is pure: it decides which source candidates may become results, from their
+// documented source type and, for NGBE names, from the official item's class
+// code and a verified identifier and point join. It never classifies through
+// a name, label, address or province, never merges candidates across sources
+// and performs no I/O.
 package search
 
 import (
 	"math"
-	"slices"
-	"strings"
 
 	"github.com/DeJordev/saefora/internal/hiking"
 	"github.com/DeJordev/saefora/internal/locationexperience"
+	"github.com/DeJordev/saefora/internal/locationexperience/ngbeclassification"
 )
 
 // admission is the outcome of admitting one candidate. Only admitted yields
@@ -46,16 +46,6 @@ const (
 	joinToleranceMetres = 5.0
 	// earthRadiusMetres is the mean Earth radius.
 	earthRadiusMetres = 6_371_008.8
-	// maxCodeLevels is the deepest documented NGBE class code, as in 2.1.8.
-	maxCodeLevels = 3
-)
-
-// Code family prefixes from Annex II of the official NGBE memoria. A
-// well-formed code belongs to a family when it starts with its prefix, so it
-// extends the family by at least one level.
-var (
-	permittedFamilies = []string{"2.1.", "4.", "5.", "6."}
-	excludedFamilies  = []string{"1.", "2.2.", "2.3.", "3."}
 )
 
 // admitPopulation admits a CartoCiudad population by its documented type. It
@@ -108,34 +98,17 @@ func isWGS84(point hiking.Coordinate) bool {
 	return math.Abs(point.Latitude) <= 90 && math.Abs(point.Longitude) <= 180
 }
 
-// classOf returns admitted, excludedClass or unknownClass for an exact code:
-// one to maxCodeLevels dot-separated decimal levels without leading zeros.
+// classOf maps the shared NGBE classification of an exact code to admitted,
+// excludedClass or unknownClass.
 func classOf(code string) admission {
-	levels := strings.Split(code, ".")
-	if len(levels) > maxCodeLevels || !allDecimal(levels) {
-		return unknownClass
-	}
-	switch {
-	case inFamily(code, permittedFamilies):
+	switch ngbeclassification.Classify(code) {
+	case ngbeclassification.Permitted:
 		return admitted
-	case inFamily(code, excludedFamilies):
+	case ngbeclassification.Excluded:
 		return excludedClass
 	default:
 		return unknownClass
 	}
-}
-
-func inFamily(code string, prefixes []string) bool {
-	return slices.ContainsFunc(prefixes, func(prefix string) bool { return strings.HasPrefix(code, prefix) })
-}
-
-func allDecimal(levels []string) bool {
-	for _, level := range levels {
-		if level == "" || level[0] == '0' || strings.ContainsFunc(level, func(r rune) bool { return r < '0' || r > '9' }) {
-			return false
-		}
-	}
-	return true
 }
 
 // withinJoinTolerance includes the tolerance itself. It is separate from
