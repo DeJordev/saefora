@@ -11,10 +11,13 @@ a súa propia comprobación de elixibilidade en Galicia.
 Só existen os adaptadores internos de CartoCiudad,
 [`internal/locationexperience/cartociudad`](../../internal/locationexperience/cartociudad),
 e do NGBE, [`internal/locationexperience/ngbe`](../../internal/locationexperience/ngbe),
-e o caso de uso que coordina unha busca e admite os seus candidatos en
-[`internal/locationexperience/search`](../../internal/locationexperience/search).
-Ningunha operación HTTP, interface nin configuración os emprega aínda, polo
-que a busca non está dispoñible para ninguén.
+o caso de uso que coordina unha busca e admite os seus candidatos en
+[`internal/locationexperience/search`](../../internal/locationexperience/search),
+e o límite de operacións simultáneas en
+[`internal/locationexperience/searchlimit`](../../internal/locationexperience/searchlimit).
+As probas compóñenos xuntos contra provedores locais, pero ningunha operación
+HTTP, interface nin configuración os emprega aínda, polo que a busca non está
+dispoñible para ninguén.
 
 ## Candidatos de CartoCiudad
 
@@ -81,9 +84,13 @@ rexistra nada.
 - Un código das familias excluídas (1.x, 2.2.x, 2.3.x e 3.x) deixa o
   candidato fóra sen máis: é unha resposta coñecida.
 - Un código descoñecido ou mal formado, un rexistro sen identidade, nome ou
-  punto WGS 84 finito, e un cruce con outro identificador ou cun punto máis
-  afastado tamén deixan o candidato fóra, pero marcan a lista como quizais
-  incompleta. Os cruces fallidos cóntanse á parte, sen nomes nin coordenadas.
+  punto WGS 84 finito, e un cruce cun punto a máis de 5 metros tamén deixan
+  o candidato fóra, pero marcan a lista como quizais incompleta. Os cruces
+  fallidos cóntanse á parte, sen nomes nin coordenadas.
+- Un elemento do NGBE que responde con outro identificador non chega a
+  cruzarse: o adaptador rexéitao como inválido, así que conta como lectura
+  fallida e non como cruce fallido. Por iso o reconto de cruces fallidos só
+  recolle puntos a máis de 5 metros.
 - Un código só se recoñece completo, de ata tres niveis decimais separados
   por puntos e estendendo a familia polo menos un nivel; «4» ou «2.1» sós
   son descoñecidos. Nada se rescata polo nome, a etiqueta ou a provincia.
@@ -136,10 +143,25 @@ enderezo IP, cookies nin credenciais de quen consulta. Os erros nunca inclúen
 o texto, o identificador, o URL nin o corpo da resposta, e os adaptadores non
 rexistran nada.
 
+Como moito catro operacións de nome xeográfico corren á vez por cada límite
+construído; a quinta rexéitase de inmediato como ocupada, sen facer ningunha
+petición. A busca e a futura resolución dun candidato escollido terán que
+compartir o mesmo límite.
+
+As probas da busca composta usan os adaptadores reais, o caso de uso e o
+límite contra provedores locais. Comproban que o texto, os identificadores,
+as coordenadas, os URL e os corpos hostís non chegan aos erros, aos
+diagnósticos nin aos rexistros, que as peticións só levan a identidade fixa
+e que nunca se alcanza outro destino. O único rexistro estruturado da busca,
+con campos permitidos, corresponderá á futura operación HTTP que decida o seu
+resultado; aínda non existe.
+
 As probas usan respostas locais construídas a partir de mostras públicas
 obtidas o 2 de novembro de 2026: de CartoCiudad para «San Martiño», «Monte
-Pindo» e «Santiago de Compostela», e do NGBE para o elemento 55117 e o
-identificador inexistente 0. Son observacións datadas, non unha garantía do
-formato nin da dispoñibilidade do servizo.
+Pindo» e «Santiago de Compostela», e do NGBE para os elementos 55117 e 57145
+e o identificador inexistente 0. O nome do elemento 57145 tómase do enderezo
+do seu candidato, e as variacións sintéticas (outra clase, outro punto ou
+outro identificador) márcanse como tales. Son observacións datadas, non unha
+garantía do formato nin da dispoñibilidade do servizo.
 
 Volver ás [explicacións](README.md).
