@@ -21,6 +21,7 @@ const RUN = { model: 'WRF', grid: '1km', referenceTime: '2026-10-21T00:00:00Z', 
 const NEXT_RUN = { ...RUN, referenceTime: '2026-10-21T12:00:00Z', runAgeSeconds: 3_600 }
 const HISTORY_STATE = { owner: 'router', position: 3 }
 const PATH = '/localizacions/'
+const A_LINK = '#lat=42.8806&lon=-8.5457&durationHours=2'
 
 let wrapper: VueWrapper | undefined
 let writeText: ReturnType<typeof vi.fn>
@@ -31,26 +32,26 @@ let pending: Array<{
   settle: (outcome: LocationRequestOutcome) => void
 }>
 
-function evaluated(evaluation: LocationEvaluationOutcome, consultedAt: string, coordinate = A, hours: LocationDurationHours = 2): LocationRequestOutcome {
-  return { kind: 'evaluated', response: { selected: coordinate, durationHours: hours, consultedAt, evaluation } }
+function evaluated(evaluation: LocationEvaluationOutcome, consultedAt: string, coordinate = A): LocationRequestOutcome {
+  return { kind: 'evaluated', response: { selected: coordinate, durationHours: 2, consultedAt, evaluation } }
 }
 
-function ready(dates = DAYS, consultedAt = FIRST_TIME, coordinate = A, hours: LocationDurationHours = 2, forecast = RUN): LocationRequestOutcome {
+function ready(dates = DAYS, consultedAt = FIRST_TIME, forecast = RUN, coordinate = A): LocationRequestOutcome {
   return evaluated({
     status: 'ready', policyVersion: 'hiking-2026-10', forecast,
     point: { forecastCoordinate: coordinate, effectivePoints: [] },
     candidates: dates.map((date) => ({
-      start: `${date}T10:00:00Z`, end: `${date}T${10 + hours}:00:00Z`, category: 'favorable',
+      start: `${date}T10:00:00Z`, end: `${date}T12:00:00Z`, category: 'favorable',
       indicators: (['precipitation', 'wind', 'temperature', 'daylight'] as const).map((indicator) => ({ indicator, category: 'favorable', absences: [] })),
       snowAbsences: [], snowReadings: [], warnings: [],
     })),
-  }, consultedAt, coordinate, hours)
+  }, consultedAt, coordinate)
 }
 
-const temporary = (consultedAt = NEXT_TIME, coordinate = A, hours: LocationDurationHours = 2) => evaluated({ status: 'temporary_failure' }, consultedAt, coordinate, hours)
+const temporary = (consultedAt = NEXT_TIME, coordinate = A) => evaluated({ status: 'temporary_failure' }, consultedAt, coordinate)
 
 const LATE = [
-  ['success', ready(['2026-10-25'], NEXT_TIME, A, 2, NEXT_RUN)],
+  ['success', ready(['2026-10-25'], NEXT_TIME, NEXT_RUN)],
   ['refusal', { kind: 'refused', code: 'outside_galicia' }],
   ['failure', { kind: 'failed', cause: 'network' }],
 ] as const satisfies ReadonlyArray<readonly [string, LocationRequestOutcome]>
@@ -79,7 +80,7 @@ async function settle(index: number, outcome: LocationRequestOutcome) {
   await flushPromises()
 }
 
-/** Mounts at `hash` with router-owned state and settles each consultation the entry or confirmation starts. */
+/** Mounts at `hash` with router-owned state, letting a linked entry start its consultation. */
 async function open(hash: string) {
   history.replaceState(HISTORY_STATE, '', `${PATH}${hash}`)
   wrapper = mount(LocationConsultation, { attachTo: document.body })
@@ -153,14 +154,14 @@ const TRANSITIONS: Transition[] = [
 describe.each(TRANSITIONS)('refresh superseded by $name', ({ initial, act, expected }) => {
   it.each(LATE)('ignores its late %s and never restores the discarded result', async (_, outcome) => {
     const view = await open(initial)
-    if (initial !== '') await settle(0, ready([DAYS[0]!], FIRST_TIME, B))
+    if (initial !== '') await settle(0, ready([DAYS[0]!], FIRST_TIME, RUN, B))
     await confirm(view, A)
     await settle(pending.length - 1, ready())
     await view.get('#location-day').setValue(DAYS[1])
     await activate(view, '[data-refresh]')
     const refresh = pending.length - 1
     await copy(view)
-    expect(writeText).toHaveBeenLastCalledWith(`${location.origin}${PATH}#lat=42.8806&lon=-8.5457&durationHours=2&date=${DAYS[1]}`)
+    expect(writeText).toHaveBeenLastCalledWith(`${location.origin}${PATH}${A_LINK}&date=${DAYS[1]}`)
 
     await act(view)
     expect(pending[refresh]!.signal.aborted).toBe(true)
@@ -177,7 +178,7 @@ describe.each(TRANSITIONS)('refresh superseded by $name', ({ initial, act, expec
     expect(writeText).toHaveBeenCalledTimes(1)
     if (pending.length === refresh + 1) await confirm(view, A)
     const latest = pending[pending.length - 1]!
-    await settle(pending.length - 1, temporary(LATER_TIME, latest.coordinate, latest.hours))
+    await settle(pending.length - 1, temporary(LATER_TIME, latest.coordinate))
 
     expect(requests()).toEqual(expected)
     expect(view.find('[data-previous-result]').exists()).toBe(false)
@@ -191,7 +192,7 @@ describe.each(TRANSITIONS)('refresh superseded by $name', ({ initial, act, expec
 
 describe('refresh pending at unmount', () => {
   it.each(LATE)('ignores its late %s without repairing the URL, copying or reporting', async (_, outcome) => {
-    const view = await open('#lat=42.8806&lon=-8.5457&durationHours=2&date=2026-10-22')
+    const view = await open(`${A_LINK}&date=${DAYS[1]}`)
     await settle(0, ready())
     await activate(view, '[data-refresh]')
     const warn = vi.spyOn(console, 'warn')
@@ -223,18 +224,18 @@ const NO_HORIZON: LocationEvaluationOutcome = {
 // AC 11 under refresh: only an accepted replacement may remove an explicit date, by replacement.
 describe('address writes settled by a refresh', () => {
   it.each([
-    ['chosen day kept by a success', 'choice', ready(DAYS, NEXT_TIME, A, 2, NEXT_RUN), DAYS[1], 0, `&date=${DAYS[1]}`],
-    ['chosen day lost by a success', 'choice', ready([DAYS[0]!], NEXT_TIME, A, 2, NEXT_RUN), DAYS[0], 1, ''],
-    ['chosen day lost by an empty success', 'choice', evaluated(NO_HORIZON, NEXT_TIME), undefined, 1, ''],
-    ['chosen day kept by a temporary failure', 'choice', temporary(), DAYS[1], 0, `&date=${DAYS[1]}`],
-    ['chosen day kept by a network failure', 'choice', { kind: 'failed', cause: 'network' }, DAYS[1], 0, `&date=${DAYS[1]}`],
-    ['linked day lost by a success', 'link', ready([DAYS[0]!], NEXT_TIME, A, 2, NEXT_RUN), DAYS[0], 1, ''],
-    ['linked day kept by a busy refusal', 'link', { kind: 'refused', code: 'busy' }, DAYS[1], 0, `&date=${DAYS[1]}`],
-    ['automatic day lost by a success', 'automatic', ready(['2026-10-23'], NEXT_TIME, A, 2, NEXT_RUN), '2026-10-23', 0, ''],
+    ['chosen day kept by a success', 'choice', ready(DAYS, NEXT_TIME, NEXT_RUN), DAYS[1], 0, `&date=${DAYS[1]}&ref=a%20b`],
+    ['chosen day lost by a success', 'choice', ready([DAYS[0]!], NEXT_TIME, NEXT_RUN), DAYS[0], 1, '&ref=a%20b'],
+    ['chosen day lost by an empty success', 'choice', evaluated(NO_HORIZON, NEXT_TIME), undefined, 1, '&ref=a%20b'],
+    ['chosen day kept by a temporary failure', 'choice', temporary(), DAYS[1], 0, `&date=${DAYS[1]}&ref=a%20b`],
+    ['chosen day kept by a network failure', 'choice', { kind: 'failed', cause: 'network' }, DAYS[1], 0, `&date=${DAYS[1]}&ref=a%20b`],
+    ['linked day lost by a success', 'link', ready([DAYS[0]!], NEXT_TIME, NEXT_RUN), DAYS[0], 1, '&ref=a%20b'],
+    ['linked day kept by a busy refusal', 'link', { kind: 'refused', code: 'busy' }, DAYS[1], 0, `&ref=a%20b&date=${DAYS[1]}`],
+    ['automatic day lost by a success', 'automatic', ready(['2026-10-23'], NEXT_TIME, NEXT_RUN), '2026-10-23', 0, '&ref=a%20b'],
   ] as const satisfies ReadonlyArray<readonly [string, string, LocationRequestOutcome, string | undefined, number, string]>)(
     'with the %s',
-    async (_, origin, outcome, day, replacements, date) => {
-      const link = '#lat=42.8806&lon=-8.5457&durationHours=2&ref=a%20b'
+    async (_, origin, outcome, day, replacements, tail) => {
+      const link = `${A_LINK}&ref=a%20b`
       const view = await open(origin === 'link' ? `${link}&date=${DAYS[1]}` : link)
       await settle(0, ready())
       if (origin === 'choice') await view.get('#location-day').setValue(DAYS[1])
@@ -250,33 +251,31 @@ describe('address writes settled by a refresh', () => {
       expect(shownDay(view)).toBe(day)
       expect(push).not.toHaveBeenCalled()
       expect(replace).toHaveBeenCalledTimes(replacements)
-      expect(address()).toBe(origin === 'link'
-        ? `${PATH}#lat=42.8806&lon=-8.5457&durationHours=2&ref=a%20b${date}`
-        : `${PATH}#lat=42.8806&lon=-8.5457&durationHours=2${date}&ref=a%20b`)
+      expect(address()).toBe(`${PATH}${A_LINK}${tail}`)
       expect(history.state).toEqual(HISTORY_STATE)
     },
   )
 
   it('shares the retained day while pending and only the current day after the replacement', async () => {
-    const view = await open('#lat=42.8806&lon=-8.5457&durationHours=2')
+    const view = await open(A_LINK)
     await settle(0, ready())
     await view.get('#location-day').setValue(DAYS[1])
     await activate(view, '[data-refresh]')
     await copy(view)
-    expect(writeText).toHaveBeenLastCalledWith(`${location.origin}${PATH}#lat=42.8806&lon=-8.5457&durationHours=2&date=${DAYS[1]}`)
+    expect(writeText).toHaveBeenLastCalledWith(`${location.origin}${PATH}${A_LINK}&date=${DAYS[1]}`)
 
     await settle(1, evaluated(NO_HORIZON, NEXT_TIME))
     expect(context(view).text()).toContain(NEXT_SHOWN)
     await copy(view)
 
-    expect(writeText).toHaveBeenLastCalledWith(`${location.origin}${PATH}#lat=42.8806&lon=-8.5457&durationHours=2`)
+    expect(writeText).toHaveBeenLastCalledWith(`${location.origin}${PATH}${A_LINK}`)
     expect(pending).toHaveLength(2)
   })
 })
 
 describe('refresh without polling', () => {
   it('starts nothing while time passes and exactly one request per admitted activation', async () => {
-    const view = await open('#lat=42.8806&lon=-8.5457&durationHours=2')
+    const view = await open(A_LINK)
     await settle(0, ready())
     vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval', 'Date'] })
     vi.advanceTimersByTime(24 * 3_600_000)
@@ -294,7 +293,7 @@ describe('refresh without polling', () => {
     await activate(view, '[data-retry]')
     vi.advanceTimersByTime(24 * 3_600_000)
     expect(pending).toHaveLength(3)
-    await settle(2, ready(DAYS, LATER_TIME, A, 2, NEXT_RUN))
+    await settle(2, ready(DAYS, LATER_TIME, NEXT_RUN))
     vi.advanceTimersByTime(24 * 3_600_000)
 
     expect(pending).toHaveLength(3)
