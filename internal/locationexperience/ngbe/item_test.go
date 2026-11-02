@@ -25,6 +25,8 @@ const monteDoPindo = `{"type":"Feature",
 	"geometry":{"type":"Point","coordinates":[-9.11730965099991,42.8897094420001]},
 	"links":[{"rel":"next","href":"https://elsewhere.test/collections/namedplace/items/551170?f=json"}]}`
 
+var _ locationexperience.NGBEItemSource = (*Client)(nil)
+
 var wantMonteDoPindo = locationexperience.NGBEItem{
 	ID: "55117", Code: "4.1.1", Name: "Monte do Pindo",
 	Point: hiking.Coordinate{Latitude: 42.8897094420001, Longitude: -9.11730965099991},
@@ -307,8 +309,4 @@ func TestNewClientAcceptsOnlyBareItemEndpoints(t *testing.T) {
 			t.Errorf("NewClient(%q) error = %v", endpoint, err)
 		}
 	}
-}
-
-func TestClientSatisfiesTheItemPort(t *testing.T) {
-	var _ locationexperience.NGBEItemSource = (*Client)(nil)
 }

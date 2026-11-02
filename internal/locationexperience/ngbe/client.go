@@ -92,7 +92,7 @@ func (c *Client) get(ctx context.Context, id string) ([]byte, error) {
 	defer cancel()
 
 	requestURL := c.endpoint.JoinPath(id)
-	requestURL.RawQuery = url.Values{"f": {"json"}}.Encode()
+	requestURL.RawQuery = "f=json"
 	request, err := http.NewRequestWithContext(requestContext, http.MethodGet, requestURL.String(), nil)
 	if err != nil {
 		return nil, fmt.Errorf("%w: request", ErrUnavailable)

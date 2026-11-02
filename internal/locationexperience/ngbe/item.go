@@ -61,11 +61,8 @@ func (c *Client) Item(ctx context.Context, id string) (locationexperience.NGBEIt
 func itemOf(id string, feature itemFeature) (locationexperience.NGBEItem, error) {
 	code := strings.TrimSpace(feature.Properties.Code)
 	name := strings.TrimSpace(feature.Properties.Name)
-	if feature.Type != "Feature" || feature.ID != id || code == "" || name == "" {
-		return locationexperience.NGBEItem{}, ErrInvalidItem
-	}
 	point, usable := pointOf(feature)
-	if !usable {
+	if feature.Type != "Feature" || feature.ID != id || code == "" || name == "" || !usable {
 		return locationexperience.NGBEItem{}, ErrInvalidItem
 	}
 	return locationexperience.NGBEItem{ID: id, Code: code, Name: name, Point: point}, nil
