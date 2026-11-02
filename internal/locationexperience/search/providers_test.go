@@ -204,6 +204,16 @@ func TestComposedSearchOutcomes(t *testing.T) {
 			wantDiagnostics: diagnostics{Lookups: 1},
 		},
 		{
+			// The recorded ngbe_1849158 carried poblacion "Camposancos"; the
+			// result must still show only the official item name.
+			name: "an ngbe candidate with a population label shows the official name",
+			candidates: map[string]reply{"A Coruña": list(strings.Replace(pindoEntry,
+				`"poblacion":null`, `"poblacion":"Camposancos"`, 1))},
+			items:           map[string]reply{"55117": item(pindoItem)},
+			want:            []locationexperience.GeographicNameCandidate{monteDoPindo},
+			wantDiagnostics: diagnostics{Lookups: 1},
+		},
+		{
 			name: "no candidates is an empty complete list",
 			want: []locationexperience.GeographicNameCandidate{},
 		},
