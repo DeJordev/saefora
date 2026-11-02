@@ -39,6 +39,9 @@ const FIRST = () => evaluated(ready(BOTH_DAYS))
 const NEXT = () => evaluated(ready(['2026-10-21T15:00:00Z', '2026-10-22T11:00:00Z'], NEXT_RUN), NEXT_TIME)
 const TEMPORARY = () => evaluated({ status: 'temporary_failure' }, NEXT_TIME)
 const RUN_BEARING = { policyVersion: 'hiking-2026-10', forecast: NEXT_RUN, point: POINT, candidates: [] }
+const NO_USABLE_RUN = { status: 'no_forecast', reason: 'no_usable_run' }
+const NO_HORIZON = { status: 'no_forecast', reason: 'no_horizon', ...RUN_BEARING }
+const SHORT_HORIZON = { status: 'insufficient_horizon', reason: 'horizon_shorter_than_duration', ...RUN_BEARING }
 
 let fetchSpy: ReturnType<typeof vi.fn<(request: Request) => Promise<Response>>>
 let wrapper: VueWrapper | undefined
@@ -82,7 +85,7 @@ async function activate(view: VueWrapper, control: '[data-refresh]' | '[data-ret
 
 const status = (view: VueWrapper) => view.get('[role="status"]').text()
 const context = (view: VueWrapper) => view.find('[data-consultation-context]')
-const rowStarts = (view: VueWrapper) => view.findAll('#candidates-heading ~ ol > li time:first-child').map((time) => time.attributes('datetime'))
+const rowStarts = (view: VueWrapper) => view.findAll('#candidates-heading ~ ol > li > time:first-child').map((time) => time.attributes('datetime'))
 const shownDay = (view: VueWrapper) => (view.find('#location-day').exists() ? (view.get('#location-day').element as HTMLSelectElement).value : undefined)
 
 describe('LocationConsultation refresh offer', () => {
@@ -102,9 +105,9 @@ describe('LocationConsultation refresh offer', () => {
 
   it.each([
     ['ready', FIRST],
-    ['no usable run', () => evaluated({ status: 'no_forecast', reason: 'no_usable_run' })],
-    ['no horizon', () => evaluated({ status: 'no_forecast', reason: 'no_horizon', ...RUN_BEARING })],
-    ['insufficient horizon', () => evaluated({ status: 'insufficient_horizon', reason: 'horizon_shorter_than_duration', ...RUN_BEARING })],
+    ['no usable run', () => evaluated(NO_USABLE_RUN)],
+    ['no horizon', () => evaluated(NO_HORIZON)],
+    ['insufficient horizon', () => evaluated(SHORT_HORIZON)],
   ])('offers an available update and no retry after an accepted %s outcome', async (_, response) => {
     const view = await consulted(response())
 
@@ -220,9 +223,9 @@ describe('LocationConsultation accepted refresh', () => {
   })
 
   it.each([
-    ['no usable run', { status: 'no_forecast', reason: 'no_usable_run' }, 'Non hai ningunha execución da predición dispoñible para este punto, polo que non se ofrecen xanelas candidatas.'],
-    ['no horizon', { status: 'no_forecast', reason: 'no_horizon', ...RUN_BEARING }, 'A predición dispoñible xa non cobre ningunha hora futura, polo que non se ofrecen xanelas candidatas.'],
-    ['insufficient horizon', { status: 'insufficient_horizon', reason: 'horizon_shorter_than_duration', ...RUN_BEARING },
+    ['no usable run', NO_USABLE_RUN, 'Non hai ningunha execución da predición dispoñible para este punto, polo que non se ofrecen xanelas candidatas.'],
+    ['no horizon', NO_HORIZON, 'A predición dispoñible xa non cobre ningunha hora futura, polo que non se ofrecen xanelas candidatas.'],
+    ['insufficient horizon', SHORT_HORIZON,
       'O horizonte da predición dispoñible non cobre unha xanela completa de 2 horas, polo que non se ofrecen xanelas candidatas.'],
   ])('replaces the previous windows with an accepted %s outcome and offers another update', async (_, evaluation, message) => {
     const view = await consulted(FIRST())
@@ -240,7 +243,7 @@ describe('LocationConsultation accepted refresh', () => {
   it('drops the provenance when the accepted replacement has no usable run', async () => {
     const view = await consulted(FIRST())
     expect(context(view).text()).toContain('Procedencia xeográfica da predición')
-    fetchSpy.mockResolvedValueOnce(evaluated({ status: 'no_forecast', reason: 'no_usable_run' }, NEXT_TIME))
+    fetchSpy.mockResolvedValueOnce(evaluated(NO_USABLE_RUN, NEXT_TIME))
 
     await activate(view, '[data-refresh]')
 
@@ -388,15 +391,15 @@ describe('LocationConsultation availability distinctions', () => {
   const UNFAVOURABLE = { ...STALE_PARTIAL, forecast: FIRST_RUN }
 
   it.each([
-    ['gl', 'no usable run', { status: 'no_forecast', reason: 'no_usable_run' }, 0, 'Non hai ningunha execución da predición dispoñible para este punto, polo que non se ofrecen xanelas candidatas.'],
-    ['gl', 'exhausted horizon', { status: 'no_forecast', reason: 'no_horizon', ...RUN_BEARING }, 0, 'A predición dispoñible xa non cobre ningunha hora futura, polo que non se ofrecen xanelas candidatas.'],
-    ['gl', 'insufficient horizon', { status: 'insufficient_horizon', reason: 'horizon_shorter_than_duration', ...RUN_BEARING }, 0,
+    ['gl', 'no usable run', NO_USABLE_RUN, 0, 'Non hai ningunha execución da predición dispoñible para este punto, polo que non se ofrecen xanelas candidatas.'],
+    ['gl', 'exhausted horizon', NO_HORIZON, 0, 'A predición dispoñible xa non cobre ningunha hora futura, polo que non se ofrecen xanelas candidatas.'],
+    ['gl', 'insufficient horizon', SHORT_HORIZON, 0,
       'O horizonte da predición dispoñible non cobre unha xanela completa de 2 horas, polo que non se ofrecen xanelas candidatas.'],
     ['gl', 'no favourable window', UNFAVOURABLE, 3,
       'Ningunha xanela candidata de ningún día ten unha valoración favorable; cada día amosa as súas xanelas coa súa categoría.'],
-    ['es', 'no usable run', { status: 'no_forecast', reason: 'no_usable_run' }, 0, 'No hay ninguna ejecución de la predicción disponible para este punto, por lo que no se ofrecen ventanas candidatas.'],
-    ['es', 'exhausted horizon', { status: 'no_forecast', reason: 'no_horizon', ...RUN_BEARING }, 0, 'La predicción disponible ya no cubre ninguna hora futura, por lo que no se ofrecen ventanas candidatas.'],
-    ['es', 'insufficient horizon', { status: 'insufficient_horizon', reason: 'horizon_shorter_than_duration', ...RUN_BEARING }, 0,
+    ['es', 'no usable run', NO_USABLE_RUN, 0, 'No hay ninguna ejecución de la predicción disponible para este punto, por lo que no se ofrecen ventanas candidatas.'],
+    ['es', 'exhausted horizon', NO_HORIZON, 0, 'La predicción disponible ya no cubre ninguna hora futura, por lo que no se ofrecen ventanas candidatas.'],
+    ['es', 'insufficient horizon', SHORT_HORIZON, 0,
       'El horizonte de la predicción disponible no cubre una ventana completa de 2 horas, por lo que no se ofrecen ventanas candidatas.'],
     ['es', 'no favourable window', UNFAVOURABLE, 3,
       'Ninguna ventana candidata de ningún día tiene una valoración favorable; cada día muestra sus ventanas con su categoría.'],
@@ -404,7 +407,7 @@ describe('LocationConsultation availability distinctions', () => {
     const view = await consulted(evaluated(evaluation), locale)
 
     expect(status(view)).toBe(message)
-    expect(summaries(view)).toHaveLength(rows)
+    expect(rowStarts(view)).toHaveLength(rows)
     expect(view.find('#location-day').exists()).toBe(rows > 0)
     expect(view.find('[data-refresh]').exists()).toBe(true)
     expect(view.find('[data-retry]').exists()).toBe(false)
