@@ -358,3 +358,132 @@ describe('LocationConsultation Spanish refresh', () => {
     expect(view.get('[data-retry]').text()).toBe('Reintentar')
   })
 })
+
+const at = (instant: string) => ({ pointOrder: 1, instant })
+const WIND = { indicator: 'wind', category: 'mixed', ...at('2026-10-21T15:00:00Z'), value: 38.5, windDirectionDegrees: 270 }
+const RAIN = { indicator: 'precipitation', category: 'unfavorable', ...at('2026-10-21T17:00:00Z'), value: 4.5 }
+const STALE_RUN = { ...FIRST_RUN, runAgeSeconds: 100_800, warnings: [{ code: 'stale_run', ageSeconds: 100_800 }] }
+
+function partial(start: string, category: string, absent: string, limitingCondition?: Fields): Fields {
+  const indicators = ['precipitation', 'wind', 'temperature', 'daylight'].map((indicator) => (indicator === 'temperature'
+    ? { indicator, category: 'incomplete', absences: [{ indicator, cause: absent, ...at(start) }] }
+    : { indicator, category: category === 'incomplete' ? 'favorable' : category, absences: [] }))
+  return { ...window(start, category), indicators, limitingCondition }
+}
+
+// A stale run with every non-favourable category and explicit temperature absences.
+const STALE_PARTIAL = {
+  status: 'ready', policyVersion: 'hiking-2026-10', forecast: STALE_RUN, point: POINT, candidates: [
+    partial('2026-10-21T13:00:00Z', 'mixed', 'source_absent', WIND),
+    partial('2026-10-21T15:00:00Z', 'unfavorable', 'source_absent', RAIN),
+    partial('2026-10-21T17:00:00Z', 'incomplete', 'missing'),
+  ],
+}
+
+/** A row's visible summary, excluding its nested condition disclosure. */
+const summaries = (view: VueWrapper) => view.findAll('#candidates-heading ~ ol > li').map((row) => [...row.element.childNodes]
+  .filter((node) => node.nodeName !== 'DETAILS').map((node) => node.textContent).join('').trim())
+
+describe('LocationConsultation availability distinctions', () => {
+  const UNFAVOURABLE = { ...STALE_PARTIAL, forecast: FIRST_RUN }
+
+  it.each([
+    ['gl', 'no usable run', { status: 'no_forecast', reason: 'no_usable_run' }, 0, 'Non hai ningunha execución da predición dispoñible para este punto, polo que non se ofrecen xanelas candidatas.'],
+    ['gl', 'exhausted horizon', { status: 'no_forecast', reason: 'no_horizon', ...RUN_BEARING }, 0, 'A predición dispoñible xa non cobre ningunha hora futura, polo que non se ofrecen xanelas candidatas.'],
+    ['gl', 'insufficient horizon', { status: 'insufficient_horizon', reason: 'horizon_shorter_than_duration', ...RUN_BEARING }, 0,
+      'O horizonte da predición dispoñible non cobre unha xanela completa de 2 horas, polo que non se ofrecen xanelas candidatas.'],
+    ['gl', 'no favourable window', UNFAVOURABLE, 3,
+      'Ningunha xanela candidata de ningún día ten unha valoración favorable; cada día amosa as súas xanelas coa súa categoría.'],
+    ['es', 'no usable run', { status: 'no_forecast', reason: 'no_usable_run' }, 0, 'No hay ninguna ejecución de la predicción disponible para este punto, por lo que no se ofrecen ventanas candidatas.'],
+    ['es', 'exhausted horizon', { status: 'no_forecast', reason: 'no_horizon', ...RUN_BEARING }, 0, 'La predicción disponible ya no cubre ninguna hora futura, por lo que no se ofrecen ventanas candidatas.'],
+    ['es', 'insufficient horizon', { status: 'insufficient_horizon', reason: 'horizon_shorter_than_duration', ...RUN_BEARING }, 0,
+      'El horizonte de la predicción disponible no cubre una ventana completa de 2 horas, por lo que no se ofrecen ventanas candidatas.'],
+    ['es', 'no favourable window', UNFAVOURABLE, 3,
+      'Ninguna ventana candidata de ningún día tiene una valoración favorable; cada día muestra sus ventanas con su categoría.'],
+  ] as const)('in %s, tells an accepted %s apart and offers only an update', async (locale, _, evaluation, rows, message) => {
+    const view = await consulted(evaluated(evaluation), locale)
+
+    expect(status(view)).toBe(message)
+    expect(summaries(view)).toHaveLength(rows)
+    expect(view.find('#location-day').exists()).toBe(rows > 0)
+    expect(view.find('[data-refresh]').exists()).toBe(true)
+    expect(view.find('[data-retry]').exists()).toBe(false)
+    expect(view.find('[data-previous-result]').exists()).toBe(false)
+  })
+
+  it.each([
+    ['gl', 'Non foi posible valorar a predición neste momento. Téntao de novo.'],
+    ['es', 'No ha sido posible valorar la predicción en este momento. Inténtalo de nuevo.'],
+  ] as const)('in %s, tells a first temporary failure apart, with its time and only a retry', async (locale, message) => {
+    const view = await consulted(TEMPORARY(), locale)
+
+    expect(status(view)).toBe(message)
+    expect(context(view).text()).toContain('21/10/2026, 15:00 (UTC+02:00)')
+    expect(view.find('[data-previous-result]').exists()).toBe(false)
+    expect(view.find('#location-day').exists()).toBe(false)
+    expect(view.find('[data-refresh]').exists()).toBe(false)
+    expect(view.get('[data-retry]').attributes('aria-disabled')).toBeUndefined()
+  })
+
+  it('keeps a stale partial run\'s categories, limiters and absences after an update', async () => {
+    const view = await consulted(FIRST())
+    fetchSpy.mockResolvedValueOnce(evaluated(STALE_PARTIAL, NEXT_TIME))
+
+    await activate(view, '[data-refresh]')
+
+    expect(summaries(view)).toEqual([
+      'mércores, 21/10/2026, 15:00 (UTC+02:00) – 17:00 (UTC+02:00): Mixta. Condición limitante principal: vento.',
+      'mércores, 21/10/2026, 17:00 (UTC+02:00) – 19:00 (UTC+02:00): Desfavorable. Condición limitante principal: precipitación.',
+      'mércores, 21/10/2026, 19:00 (UTC+02:00) – 21:00 (UTC+02:00): Valoración incompleta: faltan datos necesarios e non se asigna categoría.',
+    ])
+    const temperatures = view.findAll('[data-indicator="temperature"]').map((indicator) => indicator.text())
+    expect(temperatures[0]).toContain('a fonte non ofreceu o dato')
+    expect(temperatures[1]).toContain('a fonte non ofreceu o dato')
+    expect(temperatures[2]).toContain('falta o dato')
+    expect(view.findAll('[data-principal]')).toHaveLength(2)
+    expect(status(view)).toBe('Ningunha xanela candidata de ningún día ten unha valoración favorable; cada día amosa as súas xanelas coa súa categoría.')
+  })
+
+  it('shows a stale run\'s age and warning apart from the consultation time', async () => {
+    const view = await consulted(FIRST())
+    fetchSpy.mockResolvedValueOnce(evaluated(STALE_PARTIAL, NEXT_TIME))
+
+    await activate(view, '[data-refresh]')
+
+    const paragraphs = context(view).findAll(':scope > p').map((paragraph) => paragraph.text())
+    expect(paragraphs.slice(0, 3)).toEqual([
+      'Consulta feita o mércores, 21/10/2026, 15:00 (UTC+02:00).',
+      'Predición WRF 1km da execución do mércores, 21/10/2026, 02:00 (UTC+02:00), con 28 h de antigüidade.',
+      'Esta execución é antiga: debería existir unha máis recente.',
+    ])
+  })
+
+  it('tells a failed update apart from a first failure by keeping the previous result', async () => {
+    const view = await consulted(FIRST())
+    fetchSpy.mockResolvedValueOnce(TEMPORARY())
+
+    await activate(view, '[data-refresh]')
+
+    expect(status(view)).toBe('Non foi posible valorar a predición neste momento. Téntao de novo.')
+    expect(view.find('[data-previous-result]').exists()).toBe(true)
+    expect(context(view).text()).toContain('21/10/2026, 11:00 (UTC+02:00)')
+    expect(context(view).text()).not.toContain('15:00 (UTC+02:00)')
+    expect(rowStarts(view)).toHaveLength(2)
+  })
+
+  it.each([
+    ['outside Galicia', 422, 'outside_galicia', 'O punto está fóra de Galicia. Sae Fora só valora puntos situados en Galicia.'],
+    ['an invalid request', 400, 'invalid_request', 'O servizo non aceptou a consulta.'],
+  ])('ends an update refused as %s without a result, update or retry', async (_, code, refusal, message) => {
+    const view = await consulted(FIRST())
+    fetchSpy.mockResolvedValueOnce(refused(code, refusal))
+
+    await activate(view, '[data-refresh]')
+
+    expect(status(view)).toBe(message)
+    expect(context(view).exists()).toBe(false)
+    expect(rowStarts(view)).toHaveLength(0)
+    expect(view.find('[data-retry]').exists()).toBe(false)
+    expect(view.get('[data-refresh]').attributes('aria-disabled')).toBe('true')
+  })
+})

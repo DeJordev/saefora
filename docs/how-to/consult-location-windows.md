@@ -102,7 +102,10 @@ amosar (sección 9).
 
 Por riba das xanelas figuran a hora da consulta, o modelo e a malla da
 predición, a súa execución e a súa antigüidade, e un aviso se a execución é
-antiga.
+antiga. A antigüidade da execución non é a hora da consulta: unha execución
+antiga ou parcial conserva as categorías que recibiu e os datos que faltan coa
+súa causa, sen completalos con outra execución nin baixar de categoría pola
+idade.
 
 ## 6. Ver as condicións dunha xanela
 
@@ -140,7 +143,8 @@ campos sen confirmalos non os pecha.
 | Non foi posible conectar, interpretar a resposta ou o servizo tardou demasiado | Erro de rede, resposta inesperada ou máis de 10 segundos | Non | Si |
 
 Se un destes fallos temporais chega ao actualizar, o resultado anterior segue á
-vista e marcado como da consulta anterior.
+vista e marcado como da consulta anterior. Se falla a primeira consulta dun
+punto ou dunha duración, non hai resultado anterior que amosar.
 
 «Reintentar» consulta de novo o último punto confirmado coa última duración
 elixida, non o que haxa nos campos sen confirmar nin un punto ou unha duración
