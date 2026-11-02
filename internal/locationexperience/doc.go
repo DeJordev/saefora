@@ -8,4 +8,10 @@
 // archive entry and keeps no personal history; only forecast-core's existing
 // technical point cache may retain data. The selected coordinate is personal
 // input: errors never carry it and nothing in this capability logs it.
+//
+// Geographic-name search shares the same rules. Its text, candidate
+// identifiers and coordinates are personal input, never stored or logged.
+// A search candidate is transient and is not a confirmed location: a chosen
+// candidate must still be resolved to a point, and that point must pass its
+// own eligibility check before any consultation.
 package locationexperience
