@@ -28,6 +28,10 @@ func (b *blockingOperation) run(context.Context) error {
 	return nil
 }
 
+// succeed is an operation that returns at once; running it probes whether a
+// slot is free.
+func succeed(context.Context) error { return nil }
+
 // occupy starts Capacity operations and returns once all of them hold a slot.
 func occupy(t *testing.T, ctx context.Context, limit Limit, operation *blockingOperation) *sync.WaitGroup {
 	t.Helper()
@@ -62,7 +66,7 @@ func TestLimitAdmitsFourOperationsAndRefusesTheFifthWithoutRunningIt(t *testing.
 
 	close(operation.release)
 	running.Wait()
-	if err := limit.Do(context.Background(), func(context.Context) error { return nil }); err != nil {
+	if err := limit.Do(context.Background(), succeed); err != nil {
 		t.Fatalf("operation after release = %v", err)
 	}
 }
@@ -72,7 +76,7 @@ func TestLimitInstancesDoNotShareSlots(t *testing.T) {
 	occupied := New()
 	running := occupy(t, context.Background(), occupied, operation)
 
-	if err := New().Do(context.Background(), func(context.Context) error { return nil }); err != nil {
+	if err := New().Do(context.Background(), succeed); err != nil {
 		t.Fatalf("operation on another instance = %v", err)
 	}
 
@@ -109,13 +113,13 @@ func TestLimitHoldsSlotsUntilCancelledOperationsFinishTheirCleanup(t *testing.T)
 	for range Capacity {
 		<-observedCancel
 	}
-	if err := limit.Do(context.Background(), func(context.Context) error { return nil }); !errors.Is(err, ErrBusy) {
+	if err := limit.Do(context.Background(), succeed); !errors.Is(err, ErrBusy) {
 		t.Fatalf("operation during delayed cleanup = %v, want ErrBusy", err)
 	}
 
 	close(finishCleanup)
 	running.Wait()
-	if err := limit.Do(context.Background(), func(context.Context) error { return nil }); err != nil {
+	if err := limit.Do(context.Background(), succeed); err != nil {
 		t.Fatalf("operation after cleanup = %v", err)
 	}
 }
@@ -163,7 +167,7 @@ func TestLimitReleasesTheSlotWhenTheOperationPanics(t *testing.T) {
 			_ = limit.Do(context.Background(), func(context.Context) error { panic("operation panic") })
 		}()
 	}
-	if err := limit.Do(context.Background(), func(context.Context) error { return nil }); err != nil {
+	if err := limit.Do(context.Background(), succeed); err != nil {
 		t.Fatalf("operation after panics = %v", err)
 	}
 }
@@ -186,7 +190,7 @@ func TestLimitDoesNotStartWorkForAnEndedContext(t *testing.T) {
 	if calls != 0 {
 		t.Fatalf("operations run = %d, want none", calls)
 	}
-	if err := limit.Do(context.Background(), func(context.Context) error { return nil }); err != nil {
+	if err := limit.Do(context.Background(), succeed); err != nil {
 		t.Fatalf("ended contexts consumed a slot: %v", err)
 	}
 }
