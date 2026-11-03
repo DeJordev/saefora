@@ -1,14 +1,18 @@
 package httpserver
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/DeJordev/saefora/internal/generated/spec"
 	"github.com/getkin/kin-openapi/openapi3filter"
@@ -28,6 +32,11 @@ const routeEvaluationOperationID = "GetRouteEvaluation"
 // capitalized like routeEvaluationOperationID. Its coordinate travels only in
 // the body, so it too accepts no query parameters at all.
 const locationEvaluationOperationID = "EvaluateLocation"
+
+// geographicNameSearchOperationID names the geographic-name search operation,
+// capitalized like routeEvaluationOperationID. Its text travels only in the
+// body, which must also be well-formed before any decoder reads it.
+const geographicNameSearchOperationID = "SearchGeographicNames"
 
 // listRoutesOperationID names the route list operation as the embedded
 // specification presents it, capitalized like routeEvaluationOperationID.
@@ -116,6 +125,10 @@ func (v *contractValidator) middleware(next http.Handler) http.Handler {
 		}
 
 		r.Body = http.MaxBytesReader(w, r.Body, maxRequestBodyBytes)
+		if route.Operation.OperationID == geographicNameSearchOperationID && !readsWellFormedJSON(r) {
+			v.reject(w, route)
+			return
+		}
 		if err := v.validate(r.Context(), &openapi3filter.RequestValidationInput{
 			Request:    r,
 			PathParams: pathParams,
@@ -137,7 +150,22 @@ func refusesQuery(route *routers.Route) bool {
 		return false
 	}
 	id := route.Operation.OperationID
-	return id == routeEvaluationOperationID || id == locationEvaluationOperationID
+	return id == routeEvaluationOperationID || id == locationEvaluationOperationID || id == geographicNameSearchOperationID
+}
+
+// readsWellFormedJSON reads r's already bounded body in full and reports
+// whether it is valid UTF-8 holding exactly one JSON value. JSON decoding
+// alone would replace invalid bytes with U+FFFD and ignore content after the
+// first value, so a different text would reach the operation. The read bytes
+// replace the body, so validation and generated decoding still see them.
+func readsWellFormedJSON(r *http.Request) bool {
+	data, err := io.ReadAll(r.Body)
+	if err != nil {
+		return false
+	}
+	r.Body = io.NopCloser(bytes.NewReader(data))
+	r.GetBody = nil
+	return utf8.Valid(data) && json.Valid(data)
 }
 
 // acceptsMaximumDurationSpelling reports whether the list operation's

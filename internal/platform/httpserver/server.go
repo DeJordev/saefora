@@ -110,12 +110,14 @@ type callerGoneError struct {
 func (e *callerGoneError) Error() string { return "caller disconnected" }
 
 // callerCancellation rechecks the caller at response handoff for the route
-// and location evaluation operations: once the caller has cancelled, even a
-// completed response or a deadline failure is replaced by a callerGoneError.
-// A deadline that expires at handoff takes the generic error path.
+// and location evaluation and geographic-name search operations: once the
+// caller has cancelled, even a completed response or a deadline failure is
+// replaced by a callerGoneError. For location evaluation and search, a
+// deadline that expires at handoff takes the generic error path.
 // Other operations are returned unchanged.
 func callerCancellation(f api.StrictHandlerFunc, operationID string) api.StrictHandlerFunc {
-	if operationID != routeEvaluationOperationID && operationID != locationEvaluationOperationID {
+	if operationID != routeEvaluationOperationID && operationID != locationEvaluationOperationID &&
+		operationID != geographicNameSearchOperationID {
 		return f
 	}
 	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
@@ -123,7 +125,7 @@ func callerCancellation(f api.StrictHandlerFunc, operationID string) api.StrictH
 		if errors.Is(ctx.Err(), context.Canceled) {
 			return nil, &callerGoneError{cause: err}
 		}
-		if operationID == locationEvaluationOperationID && errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		if operationID != routeEvaluationOperationID && errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			return nil, context.DeadlineExceeded
 		}
 		return response, err

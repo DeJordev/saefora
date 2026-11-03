@@ -11,7 +11,7 @@ actual expón estes extremos públicos, sen autenticación:
 | `GET /api/v1/routes/{routeId}` | `200` co detalle público da ruta; `400 {"code":"invalid_request"}` se `routeId` non é un UUID; `404 {"code":"not_found"}` se a ruta non está publicada; `500 {"status":"error"}` ante fallo interno. |
 | `GET /api/v1/routes/{routeId}/evaluation` | `200` co detalle público da ruta e a valoración dos seus puntos; `400 {"code":"invalid_request"}` se `routeId` non é un UUID ou hai calquera query string; `404 {"code":"not_found"}` se a ruta non está publicada; `503 {"status":"unavailable"}` se a publicación cambia de novo mentres se valora; `500 {"status":"error"}` ante fallo interno ou prazo esgotado. |
 | `POST /api/v1/location-evaluations` | Operación completa: o servidor da aplicación compóna coa consulta real, cun único manexador por proceso. `400 {"code":"invalid_request"}` se o corpo non cumpre o contrato ou hai calquera query string. Véxase [valoración dunha localización](#valoración-dunha-localización). |
-| `POST /api/v1/geographic-name-searches` | Operación rexistrada no contrato pero aínda non activa: unha busca válida responde sempre o `500 {"status":"error"}` xenérico. Véxase [busca de nomes xeográficos](#busca-de-nomes-xeográficos). |
+| `POST /api/v1/geographic-name-searches` | Operación rexistrada no contrato pero aínda non activa: unha busca válida responde sempre o `500 {"status":"error"}` xenérico. `400 {"code":"invalid_request"}` se o corpo non cumpre o contrato ou hai calquera query string. Véxase [busca de nomes xeográficos](#busca-de-nomes-xeográficos). |
 
 A validación do contrato le como máximo 1024 bytes do corpo dunha petición
 documentada, aínda que `Content-Length` falte ou indique outro tamaño. Un corpo
@@ -182,6 +182,22 @@ normaliza.
 pero ningunha composición a serve: unha petición válida chega á operación e
 responde o `500 {"status":"error"}` xenérico, sen o texto no rexistro. As
 respostas seguintes son o contrato acordado, que aínda non se entrega.
+
+**Transporte.** O servidor HTTP xa aplica á operación estas garantías, sexa
+cal sexa a composición que a sirva:
+
+- Rexeita calquera query string non baleira, incluídos parámetros
+  descoñecidos, baleiros, repetidos ou mal formados, co `400 invalid_request`
+  e sen indicar o motivo. Un `?` sen parámetros non conta como query.
+- Antes de decodificar, o corpo, limitado aos 1024 bytes comúns, debe ser
+  UTF-8 válido e conter un único valor JSON: bytes inválidos ou contido
+  despois do obxecto responden o mesmo `400`, en lugar de chegar á busca
+  substituídos ou ignorados. Algunhas codificacións JSON moi longas dun texto
+  válido superan o límite e rexéitanse como corpo excesivo.
+- Se o cliente cancela a petición, non se intenta ningunha resposta, nin
+  sequera unha xa calculada. Un prazo da petición esgotado, mesmo no momento
+  de entregar a resposta, responde o `500` xenérico.
+- Ningunha negativa nin fallo rexistra ou repite o texto enviado.
 
 A `200` `GeographicNameSearchResponse` leva `results`, unha lista de cero a dez
 resultados na orde das fontes, e `mayBeIncomplete`, ambos obrigatorios; nunca
