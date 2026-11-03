@@ -47,7 +47,7 @@ type FindClient struct {
 // refused, so the identifier never reaches another destination.
 func NewFindClient(endpoint string, transport http.RoundTripper) (*FindClient, error) {
 	parsed, err := url.Parse(endpoint)
-	if err != nil || parsed.Path != findPath || !isBareEndpoint(withPath(parsed, candidatesPath)) || !allowedScheme(parsed) {
+	if err != nil || !isBareFindEndpoint(parsed) || !allowedScheme(parsed) {
 		return nil, ErrInvalidFindEndpoint
 	}
 	return &FindClient{
@@ -60,12 +60,9 @@ func NewFindClient(endpoint string, transport http.RoundTripper) (*FindClient, e
 	}, nil
 }
 
-// withPath returns a copy of parsed at path, so the candidates endpoint rule
-// checks every other URL part of a find endpoint.
-func withPath(parsed *url.URL, path string) *url.URL {
-	copied := *parsed
-	copied.Path = path
-	return &copied
+func isBareFindEndpoint(parsed *url.URL) bool {
+	return parsed.IsAbs() && parsed.Host != "" && parsed.User == nil && parsed.RawQuery == "" &&
+		!parsed.ForceQuery && parsed.Fragment == "" && parsed.Path == findPath
 }
 
 // get performs one bounded GET with query and returns the accepted body; 204

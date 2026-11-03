@@ -35,9 +35,14 @@ func largeMultiPolygon(rings int) string {
 	return "MULTIPOLYGON(" + strings.TrimSuffix(strings.Repeat("((-3.1 40.1,-3.2 40.2,-3.1 40.1)),", rings), ",") + ")"
 }
 
-func newFindTestClient(t *testing.T, server string) *FindClient {
+// exactlyMaximumFindReply pads findReply's geometry to the byte cap.
+func exactlyMaximumFindReply() string {
+	return findReply(strings.Repeat(" ", maximumFindBytes-len(findReply(""))))
+}
+
+func newFindTestClient(t *testing.T, server string, transport http.RoundTripper) *FindClient {
 	t.Helper()
-	client, err := NewFindClient(server+findPath, nil)
+	client, err := NewFindClient(server+findPath, transport)
 	if err != nil {
 		t.Fatalf("NewFindClient: %v", err)
 	}
@@ -53,7 +58,7 @@ func TestPopulationUsesTheRepresentativePoint(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			reply := serveReply(t, http.StatusOK, findReply(geom))
 
-			population, err := newFindTestClient(t, reply.server.URL).Population(context.Background(), selectedPopulationID)
+			population, err := newFindTestClient(t, reply.server.URL, nil).Population(context.Background(), selectedPopulationID)
 			if err != nil || !reflect.DeepEqual(population, wantFoundPopulation) {
 				t.Fatalf("Population = %+v, %v; want %+v", population, err, wantFoundPopulation)
 			}
@@ -65,7 +70,7 @@ func TestPopulationKeepsOptionalMetadataAbsent(t *testing.T) {
 	reply := serveReply(t, http.StatusOK,
 		`{"id":"1200004099","type":"poblacion","poblacion":" San Martiño ","muni":null,"lat":42.5,"lng":-8.1}`)
 
-	population, err := newFindTestClient(t, reply.server.URL).Population(context.Background(), selectedPopulationID)
+	population, err := newFindTestClient(t, reply.server.URL, nil).Population(context.Background(), selectedPopulationID)
 	want := locationexperience.Population{ID: selectedPopulationID, Name: "San Martiño",
 		Point: hiking.Coordinate{Latitude: 42.5, Longitude: -8.1}}
 	if err != nil || !reflect.DeepEqual(population, want) {
@@ -80,7 +85,7 @@ func TestPopulationAcceptsAPointWithOneZeroAxis(t *testing.T) {
 		`{"id":"1200004099","type":"poblacion","poblacion":"A","lat":-90,"lng":180}`,
 	} {
 		reply := serveReply(t, http.StatusOK, body)
-		if _, err := newFindTestClient(t, reply.server.URL).Population(context.Background(), selectedPopulationID); err != nil {
+		if _, err := newFindTestClient(t, reply.server.URL, nil).Population(context.Background(), selectedPopulationID); err != nil {
 			t.Errorf("Population(%s) error = %v; resolution does not judge eligibility", body, err)
 		}
 	}
@@ -108,7 +113,7 @@ func TestPopulationRejectsAReplyWithoutAMatchingUsablePopulation(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			reply := serveReply(t, http.StatusOK, body)
 
-			population, err := newFindTestClient(t, reply.server.URL).Population(context.Background(), selectedPopulationID)
+			population, err := newFindTestClient(t, reply.server.URL, nil).Population(context.Background(), selectedPopulationID)
 			if !errors.Is(err, locationexperience.ErrInvalidSourceItem) || errors.Is(err, ErrFindUnavailable) {
 				t.Fatalf("error = %v, want only ErrInvalidSourceItem", err)
 			}
@@ -122,7 +127,7 @@ func TestPopulationRejectsAReplyWithoutAMatchingUsablePopulation(t *testing.T) {
 func TestPopulationComparesTheIdentifierExactly(t *testing.T) {
 	reply := serveReply(t, http.StatusOK, `{"id":"ab1","type":"poblacion","poblacion":"A","lat":42.5,"lng":-8.1}`)
 
-	if _, err := newFindTestClient(t, reply.server.URL).Population(context.Background(), "AB1"); !errors.Is(err, locationexperience.ErrInvalidSourceItem) {
+	if _, err := newFindTestClient(t, reply.server.URL, nil).Population(context.Background(), "AB1"); !errors.Is(err, locationexperience.ErrInvalidSourceItem) {
 		t.Fatalf("error = %v, want an identifier differing in case to be another population", err)
 	}
 }
@@ -131,7 +136,7 @@ func TestPopulationReportsAnAbsentPopulation(t *testing.T) {
 	for _, status := range []int{http.StatusNoContent, http.StatusNotFound} {
 		reply := serveReply(t, status, "")
 
-		_, err := newFindTestClient(t, reply.server.URL).Population(context.Background(), selectedPopulationID)
+		_, err := newFindTestClient(t, reply.server.URL, nil).Population(context.Background(), selectedPopulationID)
 		if !errors.Is(err, locationexperience.ErrSourceItemNotFound) || errors.Is(err, ErrFindUnavailable) {
 			t.Errorf("status %d error = %v, want only ErrSourceItemNotFound", status, err)
 		}
@@ -139,7 +144,7 @@ func TestPopulationReportsAnAbsentPopulation(t *testing.T) {
 }
 
 func TestPopulationFailsOperationallyOnAnUnreadableReply(t *testing.T) {
-	exactlyMaximum := findReply(strings.Repeat(" ", maximumFindBytes-len(findReply(""))))
+	exactlyMaximum := exactlyMaximumFindReply()
 	tests := []struct {
 		name   string
 		status int
@@ -166,7 +171,7 @@ func TestPopulationFailsOperationallyOnAnUnreadableReply(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			reply := serveReply(t, test.status, test.body)
 
-			_, err := newFindTestClient(t, reply.server.URL).Population(context.Background(), selectedPopulationID)
+			_, err := newFindTestClient(t, reply.server.URL, nil).Population(context.Background(), selectedPopulationID)
 			if !errors.Is(err, test.want) || (test.want == nil && err != nil) {
 				t.Fatalf("error = %v, want %v", err, test.want)
 			}
@@ -185,7 +190,7 @@ func TestPopulationSendsOnlyTheFixedIdentifierQuery(t *testing.T) {
 	const id = "a.B:c-d_9"
 	reply := serveReply(t, http.StatusNoContent, "")
 
-	_, _ = newFindTestClient(t, reply.server.URL).Population(context.Background(), id)
+	_, _ = newFindTestClient(t, reply.server.URL, nil).Population(context.Background(), id)
 	request := reply.last.Load()
 	if request.Method != http.MethodGet || request.URL.Path != findPath {
 		t.Fatalf("request = %s %s", request.Method, request.URL.Path)

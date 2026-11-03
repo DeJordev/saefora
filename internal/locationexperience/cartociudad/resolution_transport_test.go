@@ -12,20 +12,22 @@ import (
 	"time"
 )
 
-// hostileTransport fails with an error that embeds the identifier and URL.
-type hostileTransport struct{}
+type roundTripFunc func(*http.Request) (*http.Response, error)
 
-func (hostileTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+func (f roundTripFunc) RoundTrip(request *http.Request) (*http.Response, error) { return f(request) }
+
+// hostileTransport fails with an error that embeds the identifier and URL.
+var hostileTransport = roundTripFunc(func(request *http.Request) (*http.Response, error) {
 	return nil, fmt.Errorf("dial %s for %s refused", request.URL, request.URL.Query().Get("id"))
-}
+})
 
 // failingBodyTransport answers 200 with a body whose read fails with an error
-// that embeds the identifier, and counts its closure.
-type failingBodyTransport struct{ closed atomic.Int32 }
-
-func (f *failingBodyTransport) RoundTrip(request *http.Request) (*http.Response, error) {
-	body := &failingBody{message: "read " + request.URL.String(), closed: &f.closed}
-	return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: body, Request: request}, nil
+// that embeds the URL, and counts its closure in closed.
+func failingBodyTransport(closed *atomic.Int32) http.RoundTripper {
+	return roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		body := &failingBody{message: "read " + request.URL.String(), closed: closed}
+		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: body, Request: request}, nil
+	})
 }
 
 type failingBody struct {
@@ -40,22 +42,13 @@ func (b *failingBody) Close() error {
 	return nil
 }
 
-func findClientWith(t *testing.T, endpoint string, transport http.RoundTripper) *FindClient {
-	t.Helper()
-	client, err := NewFindClient(endpoint+findPath, transport)
-	if err != nil {
-		t.Fatalf("NewFindClient: %v", err)
-	}
-	return client
-}
-
 func TestPopulationDropsHostileTransportDetails(t *testing.T) {
 	for name, transport := range map[string]http.RoundTripper{
-		"transport error": hostileTransport{},
-		"body read error": &failingBodyTransport{},
+		"transport error": hostileTransport,
+		"body read error": failingBodyTransport(&atomic.Int32{}),
 	} {
 		t.Run(name, func(t *testing.T) {
-			client := findClientWith(t, "https://find.example.test", transport)
+			client := newFindTestClient(t, "https://find.example.test", transport)
 
 			_, err := client.Population(context.Background(), selectedPopulationID)
 			if !errors.Is(err, ErrFindUnavailable) {
@@ -71,7 +64,7 @@ func TestPopulationDropsHostileTransportDetails(t *testing.T) {
 }
 
 func TestPopulationClosesEveryResponseBody(t *testing.T) {
-	exactlyMaximum := findReply(strings.Repeat(" ", maximumFindBytes-len(findReply(""))))
+	exactlyMaximum := exactlyMaximumFindReply()
 	for _, test := range []struct {
 		status int
 		body   string
@@ -89,24 +82,24 @@ func TestPopulationClosesEveryResponseBody(t *testing.T) {
 			reply := serveReply(t, test.status, test.body)
 			transport := &closeCountingTransport{}
 
-			_, _ = findClientWith(t, reply.server.URL, transport).Population(context.Background(), selectedPopulationID)
+			_, _ = newFindTestClient(t, reply.server.URL, transport).Population(context.Background(), selectedPopulationID)
 			if opened, closed := transport.opened.Load(), transport.closed.Load(); opened != 1 || closed != 1 {
 				t.Fatalf("opened %d, closed %d bodies", opened, closed)
 			}
 		})
 	}
 	t.Run("failed read", func(t *testing.T) {
-		transport := &failingBodyTransport{}
+		var closed atomic.Int32
 
-		_, _ = findClientWith(t, "https://find.example.test", transport).Population(context.Background(), selectedPopulationID)
-		if closed := transport.closed.Load(); closed != 1 {
+		_, _ = newFindTestClient(t, "https://find.example.test", failingBodyTransport(&closed)).Population(context.Background(), selectedPopulationID)
+		if closed := closed.Load(); closed != 1 {
 			t.Fatalf("closed %d bodies", closed)
 		}
 	})
 }
 
 func TestPopulationBoundsTheRequestDuration(t *testing.T) {
-	client := findClientWith(t, blockingServer(t).URL, nil)
+	client := newFindTestClient(t, blockingServer(t).URL, nil)
 	client.requestTimeout = time.Millisecond
 
 	_, err := client.Population(context.Background(), selectedPopulationID)
@@ -116,7 +109,7 @@ func TestPopulationBoundsTheRequestDuration(t *testing.T) {
 }
 
 func TestPopulationReturnsTheCallerContextError(t *testing.T) {
-	client := findClientWith(t, blockingServer(t).URL, nil)
+	client := newFindTestClient(t, blockingServer(t).URL, nil)
 
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -138,15 +131,11 @@ func TestPopulationReturnsTheCallerContextErrorDuringTheRead(t *testing.T) {
 			Body: io.NopCloser(&contextReader{ctx: request.Context()})}, nil
 	})
 
-	_, err := findClientWith(t, "https://find.example.test", transport).Population(ctx, selectedPopulationID)
+	_, err := newFindTestClient(t, "https://find.example.test", transport).Population(ctx, selectedPopulationID)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("error = %v, want the caller's cancellation", err)
 	}
 }
-
-type roundTripFunc func(*http.Request) (*http.Response, error)
-
-func (f roundTripFunc) RoundTrip(request *http.Request) (*http.Response, error) { return f(request) }
 
 // contextReader fails with its context's error once that context ends.
 type contextReader struct{ ctx context.Context }
