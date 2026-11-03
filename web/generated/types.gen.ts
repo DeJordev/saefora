@@ -562,7 +562,7 @@ export type GeographicNameSearchRequest = {
 export type GeographicNameSearchResponse = {
     results: Array<GeographicNameCandidate>;
     /**
-     * True when truncation is known: more than ten admissible results, a source maximum, an unusable source entry or a failed or mismatched NGBE lookup.
+     * True when truncation is known: more than ten admissible results, a source maximum, an unusable source entry, a failed source request, a failed or mismatched NGBE lookup, or the search's own time budget expiring.
      */
     mayBeIncomplete: boolean;
 };

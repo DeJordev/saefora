@@ -196,8 +196,9 @@ fonte os achega:
 | `ngbe` | `{"code":"ngbe","ngbeCode":"2.1.8"}` co código oficial verificado | `coordinate` WGS 84 verificada, obrigatoria. |
 
 `mayBeIncomplete` é `true` cando se sabe que a lista pode non ser exhaustiva:
-máis de dez resultados admisibles, un máximo da fonte, unha entrada inutilizable
-ou unha consulta NGBE fallida ou discordante. `results` baleiro con
+máis de dez resultados admisibles, un máximo da fonte, unha entrada inutilizable,
+unha petición fallida a unha fonte, unha consulta NGBE fallida ou discordante, ou
+o esgotamento do prazo propio da busca. `results` baleiro con
 `mayBeIncomplete: false` significa que todas as fontes responderon e nada
 coincidiu. As negativas usan `GeographicNameSearchApiError`: `400
 invalid_request`, `503 source_unavailable` se unha fonte fallou e non quedou
