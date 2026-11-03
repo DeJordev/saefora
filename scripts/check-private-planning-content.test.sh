@@ -20,7 +20,9 @@ git -C "$repo" init -q
 printf 'Sae Fora forecast source.\n' >"$repo/source.go"
 printf '%s\n' "$capability_path" >"$repo/.gitignore"
 printf '%s\n' "$decision_marker" >"$repo/go.sum"
-git -C "$repo" add source.go .gitignore
+mkdir -p "$repo/internal/generated/spec"
+printf '%s\n' "$decision_marker" >"$repo/internal/generated/spec/spec.gen.go"
+git -C "$repo" add source.go .gitignore internal/generated/spec/spec.gen.go
 git -C "$repo" add -f go.sum
 
 run_scan() {
@@ -32,7 +34,7 @@ run_scan() {
 }
 
 run_scan
-[ "$scan_status" -eq 0 ] || { printf 'expected clean scan with approved go.sum exclusion, got %s\n' "$scan_status" >&2; exit 1; }
+[ "$scan_status" -eq 0 ] || { printf 'expected clean scan with approved exclusions, got %s\n' "$scan_status" >&2; exit 1; }
 [ ! -s "$work/stdout" ] && [ ! -s "$work/stderr" ] || {
 	printf 'clean scan was not silent\n' >&2
 	exit 1
@@ -60,3 +62,12 @@ if LC_ALL=C grep -F -q -e "$capability_path" -e "$decision_marker" -e "$task_mar
 	printf 'diagnostics disclosed a matched marker\n' >&2
 	exit 1
 fi
+
+# The exclusion names one compressed blob, not its generated neighbours.
+printf '%s\n' "$decision_marker" >"$repo/internal/generated/spec/other.gen.go"
+git -C "$repo" add internal/generated/spec/other.gen.go
+run_scan
+[ "$scan_status" -eq 1 ] && LC_ALL=C grep -F -q 'internal/generated/spec/other.gen.go:1:' "$work/stderr" || {
+	printf 'expected the exclusion to spare other generated files from the scan\n' >&2
+	exit 1
+}

@@ -1,6 +1,8 @@
 #!/bin/sh
 # Reject references to private planning artifacts in tracked public content.
-# go.sum is excluded because a checksum can coincidentally contain a marker.
+# go.sum and the embedded specification are excluded because a checksum or
+# compressed base64 can coincidentally contain a marker; that specification's
+# source, api/openapi.yaml, stays scanned.
 set -eu
 
 capability_marker="$(printf '%s%s' capabilities /)"
@@ -22,7 +24,8 @@ top="$(git rev-parse --show-toplevel 2>/dev/null)" || unusable
 CDPATH= cd -- "$top" || unusable
 
 status=0
-git grep -I -l -z -E -e "$pattern" -- :/ ':(exclude).gitignore' ':(exclude)go.sum' >"$work/candidates" 2>/dev/null ||
+git grep -I -l -z -E -e "$pattern" -- :/ ':(exclude).gitignore' ':(exclude)go.sum' \
+	':(exclude)internal/generated/spec/spec.gen.go' >"$work/candidates" 2>/dev/null ||
 	status=$?
 [ "$status" -le 1 ] || unusable
 [ -s "$work/candidates" ] || exit 0
