@@ -11,7 +11,7 @@ actual expón estes extremos públicos, sen autenticación:
 | `GET /api/v1/routes/{routeId}` | `200` co detalle público da ruta; `400 {"code":"invalid_request"}` se `routeId` non é un UUID; `404 {"code":"not_found"}` se a ruta non está publicada; `500 {"status":"error"}` ante fallo interno. |
 | `GET /api/v1/routes/{routeId}/evaluation` | `200` co detalle público da ruta e a valoración dos seus puntos; `400 {"code":"invalid_request"}` se `routeId` non é un UUID ou hai calquera query string; `404 {"code":"not_found"}` se a ruta non está publicada; `503 {"status":"unavailable"}` se a publicación cambia de novo mentres se valora; `500 {"status":"error"}` ante fallo interno ou prazo esgotado. |
 | `POST /api/v1/location-evaluations` | Operación completa: o servidor da aplicación compóna coa consulta real, cun único manexador por proceso. `400 {"code":"invalid_request"}` se o corpo non cumpre o contrato ou hai calquera query string. Véxase [valoración dunha localización](#valoración-dunha-localización). |
-| `POST /api/v1/geographic-name-searches` | Operación rexistrada no contrato pero aínda non activa: unha busca válida responde sempre o `500 {"status":"error"}` xenérico. `400 {"code":"invalid_request"}` se o corpo non cumpre o contrato ou hai calquera query string. Véxase [busca de nomes xeográficos](#busca-de-nomes-xeográficos). |
+| `POST /api/v1/geographic-name-searches` | Operación rexistrada no contrato e composta só como opción explícita, aínda non activa na aplicación: sen ela, unha busca válida responde o `500 {"status":"error"}` xenérico. `400 {"code":"invalid_request"}` se o corpo non cumpre o contrato ou hai calquera query string. Véxase [busca de nomes xeográficos](#busca-de-nomes-xeográficos). |
 
 A validación do contrato le como máximo 1024 bytes do corpo dunha petición
 documentada, aínda que `Content-Length` falte ou indique outro tamaño. Un corpo
@@ -178,10 +178,17 @@ admitidos do NGBE. O texto viaxa só no corpo JSON, nunca no URL:
 UTF-8 válido de 2 a 100 puntos de código sen caracteres de control; non se
 normaliza.
 
-**Estado.** A operación está rexistrada no contrato e no enrutador xerado,
-pero ningunha composición a serve: unha petición válida chega á operación e
-responde o `500 {"status":"error"}` xenérico, sen o texto no rexistro. As
-respostas seguintes son o contrato acordado, que aínda non se entrega.
+**Estado.** A operación está rexistrada no contrato e no enrutador xerado.
+A API compona a busca só como opción explícita (`app.WithGeographicNameSearch`)
+ao redor do adaptador de busca de location-experience e dun límite de
+admisión compartido; sen esa opción, como na aplicación real, unha petición
+válida chega á operación e responde o `500 {"status":"error"}` xenérico, sen o
+texto no rexistro. Unha composición con busca só delega a busca: non toca rutas,
+base de datos, predición nin elixibilidade, e a avaliación de localizacións
+segue a súa propia opción. A aplicación aínda non constrúe as fontes de
+produción nin activa a opción, polo que as respostas seguintes, xa validadas
+contra o contrato a través da composición controlada, aínda non se entregan
+en produción.
 
 **Transporte.** O servidor HTTP xa aplica á operación estas garantías, sexa
 cal sexa a composición que a sirva:
