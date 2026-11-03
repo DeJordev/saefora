@@ -630,6 +630,72 @@ export type GeographicNameSearchApiError = {
     code: 'invalid_request' | 'source_unavailable' | 'busy';
 };
 
+/**
+ * The selected source and identifier, the only authority of a resolution: it takes no URL, coordinate, name, rank or text.
+ */
+export type GeographicNameResolutionRequest = ({
+    source: 'cartociudad_population';
+} & PopulationGeographicNameSelection) | ({
+    source: 'ngbe';
+} & NgbeGeographicNameSelection);
+
+export type PopulationGeographicNameSelection = {
+    source: 'cartociudad_population';
+    id: GeographicNameSourceId;
+};
+
+export type NgbeGeographicNameSelection = {
+    source: 'ngbe';
+    id: NgbeItemId;
+};
+
+/**
+ * NGBE item identifier, kept exactly as supplied, including leading zeros.
+ */
+export type NgbeItemId = string;
+
+/**
+ * A selected result with its representative point: finite WGS 84 other than 0,0, and possibly outside Galicia. It is not a confirmed location.
+ */
+export type ResolvedGeographicName = ({
+    source: 'cartociudad_population';
+} & ResolvedPopulationGeographicName) | ({
+    source: 'ngbe';
+} & ResolvedNgbeGeographicName);
+
+/**
+ * A CartoCiudad population; unlike its search candidate, it requires a coordinate.
+ */
+export type ResolvedPopulationGeographicName = {
+    source: 'cartociudad_population';
+    id: GeographicNameSourceId;
+    name: GeographicNameLabel;
+    kind: PopulationGeographicNameKind;
+    municipality?: GeographicNameLabel;
+    province?: GeographicNameLabel;
+    coordinate: Coordinate;
+};
+
+/**
+ * An NGBE geographic feature described by its current official item.
+ */
+export type ResolvedNgbeGeographicName = {
+    source: 'ngbe';
+    id: NgbeItemId;
+    name: GeographicNameLabel;
+    kind: NgbeGeographicNameKind;
+    municipality?: GeographicNameLabel;
+    province?: GeographicNameLabel;
+    coordinate: Coordinate;
+};
+
+/**
+ * A resolution refusal; it never carries the identifier, a name or a coordinate.
+ */
+export type GeographicNameResolutionApiError = {
+    code: 'invalid_request' | 'result_unavailable' | 'source_unavailable' | 'busy';
+};
+
 export type GetLivenessData = {
     body?: never;
     path?: never;
@@ -884,3 +950,40 @@ export type SearchGeographicNamesResponses = {
 };
 
 export type SearchGeographicNamesResponse = SearchGeographicNamesResponses[keyof SearchGeographicNamesResponses];
+
+export type ResolveGeographicNameData = {
+    body: GeographicNameResolutionRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/geographic-name-resolutions';
+};
+
+export type ResolveGeographicNameErrors = {
+    /**
+     * The request does not satisfy the contract (code invalid_request).
+     */
+    400: GeographicNameResolutionApiError;
+    /**
+     * The selected result is missing, no longer matches its selection, has no usable point or belongs to an excluded class (code result_unavailable).
+     */
+    404: GeographicNameResolutionApiError;
+    /**
+     * An internal contract or handler failure occurred.
+     */
+    500: ErrorHealth;
+    /**
+     * The source failed or the resolution's own time budget expired (code source_unavailable), or the capacity shared with search is saturated (code busy); retrying later may succeed.
+     */
+    503: GeographicNameResolutionApiError;
+};
+
+export type ResolveGeographicNameError = ResolveGeographicNameErrors[keyof ResolveGeographicNameErrors];
+
+export type ResolveGeographicNameResponses = {
+    /**
+     * The selected result with its current metadata and representative point.
+     */
+    200: ResolvedGeographicName;
+};
+
+export type ResolveGeographicNameResponse = ResolveGeographicNameResponses[keyof ResolveGeographicNameResponses];

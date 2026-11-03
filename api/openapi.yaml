@@ -316,6 +316,67 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GeographicNameSearchApiError"
+  /api/v1/geographic-name-resolutions:
+    post:
+      operationId: resolveGeographicName
+      summary: Resolve a selected geographic name into its representative point
+      description: >-
+        Resolves an explicitly selected source and identifier into current
+        source metadata and a usable representative point. It neither checks
+        eligibility nor consults a forecast: a usable point outside Galicia
+        still resolves, and only confirming the point checks its eligibility.
+      tags: [locations]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GeographicNameResolutionRequest"
+      responses:
+        "200":
+          description: The selected result with its current metadata and representative point.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResolvedGeographicName"
+        "400":
+          description: The request does not satisfy the contract (code invalid_request).
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GeographicNameResolutionApiError"
+        "404":
+          description: >-
+            The selected result is missing, no longer matches its selection,
+            has no usable point or belongs to an excluded class (code
+            result_unavailable).
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GeographicNameResolutionApiError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          description: >-
+            The source failed or the resolution's own time budget expired (code
+            source_unavailable), or the capacity shared with search is saturated
+            (code busy); retrying later may succeed.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GeographicNameResolutionApiError"
 components:
   headers:
     NoStoreCacheControl:
@@ -1406,3 +1467,104 @@ components:
         code:
           type: string
           enum: [invalid_request, source_unavailable, busy]
+    GeographicNameResolutionRequest:
+      description: >-
+        The selected source and identifier, the only authority of a resolution:
+        it takes no URL, coordinate, name, rank or text.
+      oneOf:
+        - $ref: "#/components/schemas/PopulationGeographicNameSelection"
+        - $ref: "#/components/schemas/NGBEGeographicNameSelection"
+      discriminator:
+        propertyName: source
+        mapping:
+          cartociudad_population: "#/components/schemas/PopulationGeographicNameSelection"
+          ngbe: "#/components/schemas/NGBEGeographicNameSelection"
+    PopulationGeographicNameSelection:
+      type: object
+      additionalProperties: false
+      required: [source, id]
+      properties:
+        source:
+          type: string
+          enum: [cartociudad_population]
+          x-enum-varnames: [PopulationSelectionSource]
+        id:
+          $ref: "#/components/schemas/GeographicNameSourceID"
+    NGBEGeographicNameSelection:
+      type: object
+      additionalProperties: false
+      required: [source, id]
+      properties:
+        source:
+          type: string
+          enum: [ngbe]
+        id:
+          $ref: "#/components/schemas/NGBEItemID"
+    NGBEItemID:
+      description: NGBE item identifier, kept exactly as supplied, including leading zeros.
+      type: string
+      pattern: "^[0-9]{1,20}$"
+    ResolvedGeographicName:
+      description: >-
+        A selected result with its representative point: finite WGS 84 other
+        than 0,0, and possibly outside Galicia. It is not a confirmed location.
+      oneOf:
+        - $ref: "#/components/schemas/ResolvedPopulationGeographicName"
+        - $ref: "#/components/schemas/ResolvedNGBEGeographicName"
+      discriminator:
+        propertyName: source
+        mapping:
+          cartociudad_population: "#/components/schemas/ResolvedPopulationGeographicName"
+          ngbe: "#/components/schemas/ResolvedNGBEGeographicName"
+    ResolvedPopulationGeographicName:
+      description: A CartoCiudad population; unlike its search candidate, it requires a coordinate.
+      type: object
+      additionalProperties: false
+      required: [source, id, name, kind, coordinate]
+      properties:
+        source:
+          type: string
+          enum: [cartociudad_population]
+          x-enum-varnames: [ResolvedPopulationSource]
+        id:
+          $ref: "#/components/schemas/GeographicNameSourceID"
+        name:
+          $ref: "#/components/schemas/GeographicNameLabel"
+        kind:
+          $ref: "#/components/schemas/PopulationGeographicNameKind"
+        municipality:
+          $ref: "#/components/schemas/GeographicNameLabel"
+        province:
+          $ref: "#/components/schemas/GeographicNameLabel"
+        coordinate:
+          $ref: "#/components/schemas/Coordinate"
+    ResolvedNGBEGeographicName:
+      description: An NGBE geographic feature described by its current official item.
+      type: object
+      additionalProperties: false
+      required: [source, id, name, kind, coordinate]
+      properties:
+        source:
+          type: string
+          enum: [ngbe]
+        id:
+          $ref: "#/components/schemas/NGBEItemID"
+        name:
+          $ref: "#/components/schemas/GeographicNameLabel"
+        kind:
+          $ref: "#/components/schemas/NGBEGeographicNameKind"
+        municipality:
+          $ref: "#/components/schemas/GeographicNameLabel"
+        province:
+          $ref: "#/components/schemas/GeographicNameLabel"
+        coordinate:
+          $ref: "#/components/schemas/Coordinate"
+    GeographicNameResolutionApiError:
+      description: A resolution refusal; it never carries the identifier, a name or a coordinate.
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code:
+          type: string
+          enum: [invalid_request, result_unavailable, source_unavailable, busy]

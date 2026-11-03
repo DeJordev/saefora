@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { EvaluateLocationData, EvaluateLocationErrors, EvaluateLocationResponses, GetLivenessData, GetLivenessErrors, GetLivenessResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetRouteData, GetRouteErrors, GetRouteEvaluationData, GetRouteEvaluationErrors, GetRouteEvaluationResponses, GetRouteResponses, ListRoutesData, ListRoutesErrors, ListRoutesResponses, SearchGeographicNamesData, SearchGeographicNamesErrors, SearchGeographicNamesResponses } from './types.gen';
+import type { EvaluateLocationData, EvaluateLocationErrors, EvaluateLocationResponses, GetLivenessData, GetLivenessErrors, GetLivenessResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetRouteData, GetRouteErrors, GetRouteEvaluationData, GetRouteEvaluationErrors, GetRouteEvaluationResponses, GetRouteResponses, ListRoutesData, ListRoutesErrors, ListRoutesResponses, ResolveGeographicNameData, ResolveGeographicNameErrors, ResolveGeographicNameResponses, SearchGeographicNamesData, SearchGeographicNamesErrors, SearchGeographicNamesResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -74,6 +74,20 @@ export const evaluateLocation = <ThrowOnError extends boolean = false>(options: 
  */
 export const searchGeographicNames = <ThrowOnError extends boolean = false>(options: Options<SearchGeographicNamesData, ThrowOnError>): RequestResult<SearchGeographicNamesResponses, SearchGeographicNamesErrors, ThrowOnError> => (options.client ?? client).post<SearchGeographicNamesResponses, SearchGeographicNamesErrors, ThrowOnError>({
     url: '/api/v1/geographic-name-searches',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Resolve a selected geographic name into its representative point
+ *
+ * Resolves an explicitly selected source and identifier into current source metadata and a usable representative point. It neither checks eligibility nor consults a forecast: a usable point outside Galicia still resolves, and only confirming the point checks its eligibility.
+ */
+export const resolveGeographicName = <ThrowOnError extends boolean = false>(options: Options<ResolveGeographicNameData, ThrowOnError>): RequestResult<ResolveGeographicNameResponses, ResolveGeographicNameErrors, ThrowOnError> => (options.client ?? client).post<ResolveGeographicNameResponses, ResolveGeographicNameErrors, ThrowOnError>({
+    url: '/api/v1/geographic-name-resolutions',
     ...options,
     headers: {
         'Content-Type': 'application/json',

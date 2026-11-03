@@ -19,3 +19,13 @@ func (h apiHandler) SearchGeographicNames(ctx context.Context, request api.Searc
 	}
 	return h.searches.SearchGeographicNames(ctx, request)
 }
+
+// errGeographicNameResolutionUnwired fails closed the resolution operation
+// while no composition can serve it.
+var errGeographicNameResolutionUnwired = errors.New("geographic name resolution is not composed")
+
+// ResolveGeographicName fails closed with the transport's generic 500: the
+// operation is registered in the contract but nothing composes it yet.
+func (h apiHandler) ResolveGeographicName(context.Context, api.ResolveGeographicNameRequestObject) (api.ResolveGeographicNameResponseObject, error) {
+	return nil, errGeographicNameResolutionUnwired
+}

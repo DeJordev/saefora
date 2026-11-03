@@ -165,6 +165,30 @@ func (e ErrorHealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for GeographicNameResolutionApiErrorCode.
+const (
+	GeographicNameResolutionApiErrorCodeBusy              GeographicNameResolutionApiErrorCode = "busy"
+	GeographicNameResolutionApiErrorCodeInvalidRequest    GeographicNameResolutionApiErrorCode = "invalid_request"
+	GeographicNameResolutionApiErrorCodeResultUnavailable GeographicNameResolutionApiErrorCode = "result_unavailable"
+	GeographicNameResolutionApiErrorCodeSourceUnavailable GeographicNameResolutionApiErrorCode = "source_unavailable"
+)
+
+// Valid indicates whether the value is a known member of the GeographicNameResolutionApiErrorCode enum.
+func (e GeographicNameResolutionApiErrorCode) Valid() bool {
+	switch e {
+	case GeographicNameResolutionApiErrorCodeBusy:
+		return true
+	case GeographicNameResolutionApiErrorCodeInvalidRequest:
+		return true
+	case GeographicNameResolutionApiErrorCodeResultUnavailable:
+		return true
+	case GeographicNameResolutionApiErrorCodeSourceUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GeographicNameSearchApiErrorCode.
 const (
 	GeographicNameSearchApiErrorCodeBusy              GeographicNameSearchApiErrorCode = "busy"
@@ -447,6 +471,21 @@ func (e NGBEGeographicNameKindCode) Valid() bool {
 	}
 }
 
+// Defines values for NGBEGeographicNameSelectionSource.
+const (
+	NGBEGeographicNameSelectionSourceNgbe NGBEGeographicNameSelectionSource = "ngbe"
+)
+
+// Valid indicates whether the value is a known member of the NGBEGeographicNameSelectionSource enum.
+func (e NGBEGeographicNameSelectionSource) Valid() bool {
+	switch e {
+	case NGBEGeographicNameSelectionSourceNgbe:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NoHorizonEvaluationReason.
 const (
 	NoHorizon NoHorizonEvaluationReason = "no_horizon"
@@ -537,6 +576,21 @@ func (e PopulationGeographicNameKindCode) Valid() bool {
 	}
 }
 
+// Defines values for PopulationGeographicNameSelectionSource.
+const (
+	PopulationSelectionSource PopulationGeographicNameSelectionSource = "cartociudad_population"
+)
+
+// Valid indicates whether the value is a known member of the PopulationGeographicNameSelectionSource enum.
+func (e PopulationGeographicNameSelectionSource) Valid() bool {
+	switch e {
+	case PopulationSelectionSource:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PrecipitationAbsenceIndicator.
 const (
 	PrecipitationAbsenceIndicatorPrecipitation PrecipitationAbsenceIndicator = "precipitation"
@@ -591,6 +645,36 @@ const (
 func (e ReadyHealthStatus) Valid() bool {
 	switch e {
 	case Ready:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ResolvedNGBEGeographicNameSource.
+const (
+	ResolvedNGBEGeographicNameSourceNgbe ResolvedNGBEGeographicNameSource = "ngbe"
+)
+
+// Valid indicates whether the value is a known member of the ResolvedNGBEGeographicNameSource enum.
+func (e ResolvedNGBEGeographicNameSource) Valid() bool {
+	switch e {
+	case ResolvedNGBEGeographicNameSourceNgbe:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ResolvedPopulationGeographicNameSource.
+const (
+	ResolvedPopulationSource ResolvedPopulationGeographicNameSource = "cartociudad_population"
+)
+
+// Valid indicates whether the value is a known member of the ResolvedPopulationGeographicNameSource enum.
+func (e ResolvedPopulationGeographicNameSource) Valid() bool {
+	switch e {
+	case ResolvedPopulationSource:
 		return true
 	default:
 		return false
@@ -942,6 +1026,19 @@ type GeographicNameCandidate struct {
 // GeographicNameLabel A source label; a label the source did not supply is omitted, never empty.
 type GeographicNameLabel = string
 
+// GeographicNameResolutionApiError A resolution refusal; it never carries the identifier, a name or a coordinate.
+type GeographicNameResolutionApiError struct {
+	Code GeographicNameResolutionApiErrorCode `json:"code"`
+}
+
+// GeographicNameResolutionApiErrorCode defines model for GeographicNameResolutionApiError.Code.
+type GeographicNameResolutionApiErrorCode string
+
+// GeographicNameResolutionRequest The selected source and identifier, the only authority of a resolution: it takes no URL, coordinate, name, rank or text.
+type GeographicNameResolutionRequest struct {
+	union json.RawMessage
+}
+
 // GeographicNameSearchApiError A search refusal; it never carries the submitted text.
 type GeographicNameSearchApiError struct {
 	Code GeographicNameSearchApiErrorCode `json:"code"`
@@ -1178,6 +1275,19 @@ type NGBEGeographicNameKind struct {
 // NGBEGeographicNameKindCode defines model for NGBEGeographicNameKind.Code.
 type NGBEGeographicNameKindCode string
 
+// NGBEGeographicNameSelection defines model for NGBEGeographicNameSelection.
+type NGBEGeographicNameSelection struct {
+	// Id NGBE item identifier, kept exactly as supplied, including leading zeros.
+	Id     NGBEItemID                        `json:"id"`
+	Source NGBEGeographicNameSelectionSource `json:"source"`
+}
+
+// NGBEGeographicNameSelectionSource defines model for NGBEGeographicNameSelection.Source.
+type NGBEGeographicNameSelectionSource string
+
+// NGBEItemID NGBE item identifier, kept exactly as supplied, including leading zeros.
+type NGBEItemID = string
+
 // NoCandidateWindows defines model for NoCandidateWindows.
 type NoCandidateWindows = []CandidateWindow
 
@@ -1254,6 +1364,16 @@ type PopulationGeographicNameKind struct {
 // PopulationGeographicNameKindCode defines model for PopulationGeographicNameKind.Code.
 type PopulationGeographicNameKindCode string
 
+// PopulationGeographicNameSelection defines model for PopulationGeographicNameSelection.
+type PopulationGeographicNameSelection struct {
+	// Id Source identifier, exactly as a resolution request takes it.
+	Id     GeographicNameSourceID                  `json:"id"`
+	Source PopulationGeographicNameSelectionSource `json:"source"`
+}
+
+// PopulationGeographicNameSelectionSource defines model for PopulationGeographicNameSelection.Source.
+type PopulationGeographicNameSelectionSource string
+
 // PrecipitationAbsence defines model for PrecipitationAbsence.
 type PrecipitationAbsence struct {
 	Cause     AbsenceCause                  `json:"cause"`
@@ -1309,6 +1429,57 @@ type ReadyHealth struct {
 
 // ReadyHealthStatus defines model for ReadyHealth.Status.
 type ReadyHealthStatus string
+
+// ResolvedGeographicName A selected result with its representative point: finite WGS 84 other than 0,0, and possibly outside Galicia. It is not a confirmed location.
+type ResolvedGeographicName struct {
+	union json.RawMessage
+}
+
+// ResolvedNGBEGeographicName An NGBE geographic feature described by its current official item.
+type ResolvedNGBEGeographicName struct {
+	// Coordinate WGS 84 coordinate.
+	Coordinate Coordinate `json:"coordinate"`
+
+	// Id NGBE item identifier, kept exactly as supplied, including leading zeros.
+	Id   NGBEItemID             `json:"id"`
+	Kind NGBEGeographicNameKind `json:"kind"`
+
+	// Municipality A source label; a label the source did not supply is omitted, never empty.
+	Municipality *GeographicNameLabel `json:"municipality,omitempty"`
+
+	// Name A source label; a label the source did not supply is omitted, never empty.
+	Name GeographicNameLabel `json:"name"`
+
+	// Province A source label; a label the source did not supply is omitted, never empty.
+	Province *GeographicNameLabel             `json:"province,omitempty"`
+	Source   ResolvedNGBEGeographicNameSource `json:"source"`
+}
+
+// ResolvedNGBEGeographicNameSource defines model for ResolvedNGBEGeographicName.Source.
+type ResolvedNGBEGeographicNameSource string
+
+// ResolvedPopulationGeographicName A CartoCiudad population; unlike its search candidate, it requires a coordinate.
+type ResolvedPopulationGeographicName struct {
+	// Coordinate WGS 84 coordinate.
+	Coordinate Coordinate `json:"coordinate"`
+
+	// Id Source identifier, exactly as a resolution request takes it.
+	Id   GeographicNameSourceID       `json:"id"`
+	Kind PopulationGeographicNameKind `json:"kind"`
+
+	// Municipality A source label; a label the source did not supply is omitted, never empty.
+	Municipality *GeographicNameLabel `json:"municipality,omitempty"`
+
+	// Name A source label; a label the source did not supply is omitted, never empty.
+	Name GeographicNameLabel `json:"name"`
+
+	// Province A source label; a label the source did not supply is omitted, never empty.
+	Province *GeographicNameLabel                   `json:"province,omitempty"`
+	Source   ResolvedPopulationGeographicNameSource `json:"source"`
+}
+
+// ResolvedPopulationGeographicNameSource defines model for ResolvedPopulationGeographicName.Source.
+type ResolvedPopulationGeographicNameSource string
 
 // RouteDetail defines model for RouteDetail.
 type RouteDetail struct {
@@ -1574,6 +1745,9 @@ type ListRoutesParams struct {
 	// Cursor Opaque continuation from a previous page's nextCursor. The request must repeat that page's limit, bbox and maxDurationMinutes.
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
+
+// ResolveGeographicNameJSONRequestBody defines body for ResolveGeographicName for application/json ContentType.
+type ResolveGeographicNameJSONRequestBody = GeographicNameResolutionRequest
 
 // SearchGeographicNamesJSONRequestBody defines body for SearchGeographicNames for application/json ContentType.
 type SearchGeographicNamesJSONRequestBody = GeographicNameSearchRequest
@@ -2064,6 +2238,107 @@ func (t *GeographicNameCandidate) UnmarshalJSON(b []byte) error {
 	return err
 }
 
+// AsPopulationGeographicNameSelection returns the union data inside the GeographicNameResolutionRequest as a PopulationGeographicNameSelection
+func (t GeographicNameResolutionRequest) AsPopulationGeographicNameSelection() (PopulationGeographicNameSelection, error) {
+	var body PopulationGeographicNameSelection
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPopulationGeographicNameSelection overwrites any union data inside the GeographicNameResolutionRequest as the provided PopulationGeographicNameSelection
+func (t *GeographicNameResolutionRequest) FromPopulationGeographicNameSelection(v PopulationGeographicNameSelection) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"source":"cartociudad_population"}`))
+	t.union = b
+	return err
+}
+
+// MergePopulationGeographicNameSelection performs a merge with any union data inside the GeographicNameResolutionRequest, using the provided PopulationGeographicNameSelection
+func (t *GeographicNameResolutionRequest) MergePopulationGeographicNameSelection(v PopulationGeographicNameSelection) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"source":"cartociudad_population"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsNGBEGeographicNameSelection returns the union data inside the GeographicNameResolutionRequest as a NGBEGeographicNameSelection
+func (t GeographicNameResolutionRequest) AsNGBEGeographicNameSelection() (NGBEGeographicNameSelection, error) {
+	var body NGBEGeographicNameSelection
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromNGBEGeographicNameSelection overwrites any union data inside the GeographicNameResolutionRequest as the provided NGBEGeographicNameSelection
+func (t *GeographicNameResolutionRequest) FromNGBEGeographicNameSelection(v NGBEGeographicNameSelection) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"source":"ngbe"}`))
+	t.union = b
+	return err
+}
+
+// MergeNGBEGeographicNameSelection performs a merge with any union data inside the GeographicNameResolutionRequest, using the provided NGBEGeographicNameSelection
+func (t *GeographicNameResolutionRequest) MergeNGBEGeographicNameSelection(v NGBEGeographicNameSelection) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"source":"ngbe"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t GeographicNameResolutionRequest) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"source"`
+	}
+	err := json.Unmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t GeographicNameResolutionRequest) ValueByDiscriminator() (interface{}, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "cartociudad_population":
+		return t.AsPopulationGeographicNameSelection()
+	case "ngbe":
+		return t.AsNGBEGeographicNameSelection()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t GeographicNameResolutionRequest) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *GeographicNameResolutionRequest) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsLocationReadyEvaluation returns the union data inside the LocationEvaluationOutcome as a LocationReadyEvaluation
 func (t LocationEvaluationOutcome) AsLocationReadyEvaluation() (LocationReadyEvaluation, error) {
 	var body LocationReadyEvaluation
@@ -2439,6 +2714,107 @@ func (t *NoForecastEvaluation) UnmarshalJSON(b []byte) error {
 	return err
 }
 
+// AsResolvedPopulationGeographicName returns the union data inside the ResolvedGeographicName as a ResolvedPopulationGeographicName
+func (t ResolvedGeographicName) AsResolvedPopulationGeographicName() (ResolvedPopulationGeographicName, error) {
+	var body ResolvedPopulationGeographicName
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromResolvedPopulationGeographicName overwrites any union data inside the ResolvedGeographicName as the provided ResolvedPopulationGeographicName
+func (t *ResolvedGeographicName) FromResolvedPopulationGeographicName(v ResolvedPopulationGeographicName) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"source":"cartociudad_population"}`))
+	t.union = b
+	return err
+}
+
+// MergeResolvedPopulationGeographicName performs a merge with any union data inside the ResolvedGeographicName, using the provided ResolvedPopulationGeographicName
+func (t *ResolvedGeographicName) MergeResolvedPopulationGeographicName(v ResolvedPopulationGeographicName) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"source":"cartociudad_population"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsResolvedNGBEGeographicName returns the union data inside the ResolvedGeographicName as a ResolvedNGBEGeographicName
+func (t ResolvedGeographicName) AsResolvedNGBEGeographicName() (ResolvedNGBEGeographicName, error) {
+	var body ResolvedNGBEGeographicName
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromResolvedNGBEGeographicName overwrites any union data inside the ResolvedGeographicName as the provided ResolvedNGBEGeographicName
+func (t *ResolvedGeographicName) FromResolvedNGBEGeographicName(v ResolvedNGBEGeographicName) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"source":"ngbe"}`))
+	t.union = b
+	return err
+}
+
+// MergeResolvedNGBEGeographicName performs a merge with any union data inside the ResolvedGeographicName, using the provided ResolvedNGBEGeographicName
+func (t *ResolvedGeographicName) MergeResolvedNGBEGeographicName(v ResolvedNGBEGeographicName) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"source":"ngbe"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t ResolvedGeographicName) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"source"`
+	}
+	err := json.Unmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t ResolvedGeographicName) ValueByDiscriminator() (interface{}, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "cartociudad_population":
+		return t.AsResolvedPopulationGeographicName()
+	case "ngbe":
+		return t.AsResolvedNGBEGeographicName()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t ResolvedGeographicName) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ResolvedGeographicName) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsReadyEvaluation returns the union data inside the RouteEvaluationOutcome as a ReadyEvaluation
 func (t RouteEvaluationOutcome) AsReadyEvaluation() (ReadyEvaluation, error) {
 	var body ReadyEvaluation
@@ -2650,6 +3026,9 @@ func (t *RouteEvaluationOutcome) UnmarshalJSON(b []byte) error {
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// ResolveGeographicName Resolve a selected geographic name into its representative point
+	// (POST /api/v1/geographic-name-resolutions)
+	ResolveGeographicName(w http.ResponseWriter, r *http.Request)
 	// SearchGeographicNames Search Galician populations and geographic features by name
 	// (POST /api/v1/geographic-name-searches)
 	SearchGeographicNames(w http.ResponseWriter, r *http.Request)
@@ -2681,6 +3060,20 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ResolveGeographicName operation middleware
+func (siw *ServerInterfaceWrapper) ResolveGeographicName(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResolveGeographicName(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // SearchGeographicNames operation middleware
 func (siw *ServerInterfaceWrapper) SearchGeographicNames(w http.ResponseWriter, r *http.Request) {
@@ -2989,6 +3382,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/routes/{routeId}/evaluation", wrapper.GetRouteEvaluation)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/location-evaluations", wrapper.EvaluateLocation)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/geographic-name-searches", wrapper.SearchGeographicNames)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/geographic-name-resolutions", wrapper.ResolveGeographicName)
 
 	return m
 }
@@ -3018,6 +3412,117 @@ type NotFoundJSONResponse struct {
 	Body ApiError
 
 	Headers NotFoundResponseHeaders
+}
+
+type ResolveGeographicNameRequestObject struct {
+	Body *ResolveGeographicNameJSONRequestBody
+}
+
+type ResolveGeographicNameResponseObject interface {
+	VisitResolveGeographicNameResponse(w http.ResponseWriter) error
+}
+
+type ResolveGeographicName200ResponseHeaders struct {
+	CacheControl string
+}
+
+type ResolveGeographicName200JSONResponse struct {
+	Body    ResolvedGeographicName
+	Headers ResolveGeographicName200ResponseHeaders
+}
+
+func (response ResolveGeographicName200JSONResponse) VisitResolveGeographicNameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResolveGeographicName400ResponseHeaders struct {
+	CacheControl string
+}
+
+type ResolveGeographicName400JSONResponse struct {
+	Body    GeographicNameResolutionApiError
+	Headers ResolveGeographicName400ResponseHeaders
+}
+
+func (response ResolveGeographicName400JSONResponse) VisitResolveGeographicNameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResolveGeographicName404ResponseHeaders struct {
+	CacheControl string
+}
+
+type ResolveGeographicName404JSONResponse struct {
+	Body    GeographicNameResolutionApiError
+	Headers ResolveGeographicName404ResponseHeaders
+}
+
+func (response ResolveGeographicName404JSONResponse) VisitResolveGeographicNameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResolveGeographicName500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response ResolveGeographicName500JSONResponse) VisitResolveGeographicNameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResolveGeographicName503ResponseHeaders struct {
+	CacheControl string
+}
+
+type ResolveGeographicName503JSONResponse struct {
+	Body    GeographicNameResolutionApiError
+	Headers ResolveGeographicName503ResponseHeaders
+}
+
+func (response ResolveGeographicName503JSONResponse) VisitResolveGeographicNameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type SearchGeographicNamesRequestObject struct {
@@ -3564,6 +4069,9 @@ func (response GetRouteEvaluation503JSONResponse) VisitGetRouteEvaluationRespons
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// ResolveGeographicName Resolve a selected geographic name into its representative point
+	// (POST /api/v1/geographic-name-resolutions)
+	ResolveGeographicName(ctx context.Context, request ResolveGeographicNameRequestObject) (ResolveGeographicNameResponseObject, error)
 	// SearchGeographicNames Search Galician populations and geographic features by name
 	// (POST /api/v1/geographic-name-searches)
 	SearchGeographicNames(ctx context.Context, request SearchGeographicNamesRequestObject) (SearchGeographicNamesResponseObject, error)
@@ -3624,6 +4132,37 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// ResolveGeographicName operation middleware
+func (sh *strictHandler) ResolveGeographicName(w http.ResponseWriter, r *http.Request) {
+	var request ResolveGeographicNameRequestObject
+
+	var body ResolveGeographicNameJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ResolveGeographicName(ctx, request.(ResolveGeographicNameRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ResolveGeographicName")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ResolveGeographicNameResponseObject); ok {
+		if err := validResponse.VisitResolveGeographicNameResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // SearchGeographicNames operation middleware
