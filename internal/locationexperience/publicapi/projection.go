@@ -1,14 +1,21 @@
-// Package publicapi presents a coherent location consultation through the
-// generated public API contract.
+// Package publicapi presents a coherent location consultation and an
+// admitted geographic-name search through the generated public API contract.
 //
-// The projection copies evaluator evidence without reclassifying, reordering
-// or merging it, delegating candidate windows to internal/hiking/hikingapi.
-// A location has exactly one evaluation point, at position 0, which the
-// public response identifies as pointOrder 1. The selected coordinate and
-// the forecast coordinates are the response's documented provenance; point
-// sources, target identities, altitude and diagnostic causes are never
-// projected. An evaluation that breaks a domain invariant yields
-// ErrProjection and no response, never a partial one.
+// The evaluation projection copies evaluator evidence without reclassifying,
+// reordering or merging it, delegating candidate windows to
+// internal/hiking/hikingapi. A location has exactly one evaluation point, at
+// position 0, which the public response identifies as pointOrder 1. The
+// selected coordinate and the forecast coordinates are the response's
+// documented provenance; point sources, target identities, altitude and
+// diagnostic causes are never projected. An evaluation that breaks a domain
+// invariant yields ErrProjection and no response, never a partial one.
+//
+// The search projection keeps at most ten admitted candidates in the search's
+// order with its incompleteness flag. It omits absent labels, population
+// points and every search diagnostic. It rechecks each candidate's source
+// grammar, NGBE class and usable point but neither re-runs the source join
+// nor filters, truncates or repairs the result: an incoherent search yields
+// ErrSearchProjection and no response.
 package publicapi
 
 import (
