@@ -88,6 +88,10 @@ petición, polo que nin rutas nin URL chegan ao camiño.
   inválido. Un elemento inexistente (404) infórmase á parte e conta como
   consulta fallida, non como exclusión. Decidir que códigos se admiten
   correspóndelle ao paso seguinte, non ao adaptador.
+- Un elemento inexistente ou inválido son ausencias do elemento escollido,
+  distintas dun fallo da fonte (transporte, estado, tamaño ou JSON non
+  válido), para que a futura resolución as poida diferenciar. A busca segue
+  contando ambas como consultas fallidas.
 - O nome oficial é o único nome que mostrará un resultado do NGBE.
 
 Os datos do NGBE recoñécense como **NGBE Continua CC-BY 4.0 ign.es**

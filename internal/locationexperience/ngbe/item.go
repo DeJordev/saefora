@@ -21,8 +21,20 @@ var (
 	// ErrInvalidItem means a well-formed reply lacks a usable feature: another
 	// identifier, a blank code or name, or anything but one finite WGS 84
 	// point. Whether the code is a permitted class is decided by the caller.
-	ErrInvalidItem = errors.New("invalid ngbe item")
+	// It matches locationexperience.ErrInvalidSourceItem.
+	ErrInvalidItem error = &sourceItemError{"invalid ngbe item", locationexperience.ErrInvalidSourceItem}
 )
+
+// sourceItemError is a semantic item outcome that keeps its ngbe message
+// while matching the shared source-item port error it unwraps to.
+type sourceItemError struct {
+	message string
+	outcome error
+}
+
+func (e *sourceItemError) Error() string { return e.message }
+
+func (e *sourceItemError) Unwrap() error { return e.outcome }
 
 // itemFeature holds the wire fields read from one item, as recorded for
 // NGBE 55117 on 2026-11-02. Links and other properties are ignored, so no

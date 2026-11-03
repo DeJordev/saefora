@@ -15,6 +15,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/DeJordev/saefora/internal/locationexperience"
 )
 
 const (
@@ -37,8 +39,9 @@ var (
 	// status, size, decoding or the request's own time limit. The caller's
 	// cancellation and deadline are returned as the context's errors instead.
 	ErrUnavailable = errors.New("ngbe item unavailable")
-	// ErrItemNotFound means the source has no item for the identifier.
-	ErrItemNotFound = errors.New("ngbe item not found")
+	// ErrItemNotFound means the source has no item for the identifier. It
+	// matches locationexperience.ErrSourceItemNotFound.
+	ErrItemNotFound error = &sourceItemError{"ngbe item not found", locationexperience.ErrSourceItemNotFound}
 
 	errRedirect = errors.New("redirect refused")
 )

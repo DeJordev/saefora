@@ -115,8 +115,15 @@ func TestItemRejectsAnUnusableItem(t *testing.T) {
 			reply := serveReply(t, http.StatusOK, test.body)
 			client := newTestClient(t, reply.server.URL, nil)
 
-			if _, err := client.Item(context.Background(), "55117"); !errors.Is(err, ErrInvalidItem) {
-				t.Fatalf("error = %v, want %v", err, ErrInvalidItem)
+			_, err := client.Item(context.Background(), "55117")
+			if !errors.Is(err, ErrInvalidItem) || !errors.Is(err, locationexperience.ErrInvalidSourceItem) {
+				t.Fatalf("error = %v, want %v as the port's invalid source item", err, ErrInvalidItem)
+			}
+			if errors.Is(err, locationexperience.ErrSourceItemNotFound) || errors.Is(err, ErrUnavailable) {
+				t.Fatalf("error = %v, want only an invalid item", err)
+			}
+			if err.Error() != "invalid ngbe item" {
+				t.Fatalf("message = %q, want the unchanged ngbe message", err)
 			}
 		})
 	}
@@ -128,8 +135,14 @@ func TestItemReportsAnAbsentItem(t *testing.T) {
 	client := newTestClient(t, reply.server.URL, nil)
 
 	_, err := client.Item(context.Background(), "0")
-	if !errors.Is(err, ErrItemNotFound) || errors.Is(err, ErrUnavailable) {
-		t.Fatalf("error = %v, want only %v", err, ErrItemNotFound)
+	if !errors.Is(err, ErrItemNotFound) || !errors.Is(err, locationexperience.ErrSourceItemNotFound) {
+		t.Fatalf("error = %v, want %v as the port's missing source item", err, ErrItemNotFound)
+	}
+	if errors.Is(err, locationexperience.ErrInvalidSourceItem) || errors.Is(err, ErrUnavailable) {
+		t.Fatalf("error = %v, want only a missing item", err)
+	}
+	if err.Error() != "ngbe item not found" {
+		t.Fatalf("message = %q, want the unchanged ngbe message", err)
 	}
 }
 
@@ -200,6 +213,9 @@ func TestItemFailsSafely(t *testing.T) {
 			if !errors.Is(err, test.want) {
 				t.Fatalf("error = %v, want %v", err, test.want)
 			}
+			if isSourceItemOutcome(err) {
+				t.Fatalf("error = %v, want an operational failure, not a semantic one", err)
+			}
 			if err != nil && (strings.Contains(err.Error(), "55117") || strings.Contains(err.Error(), "127.0.0.1")) {
 				t.Fatalf("error %q discloses the request", err)
 			}
@@ -226,9 +242,16 @@ func TestItemBoundsTheRequestDuration(t *testing.T) {
 	client.requestTimeout = time.Millisecond
 
 	_, err := client.Item(context.Background(), "55117")
-	if !errors.Is(err, ErrUnavailable) || errors.Is(err, context.DeadlineExceeded) {
+	if !errors.Is(err, ErrUnavailable) || errors.Is(err, context.DeadlineExceeded) || isSourceItemOutcome(err) {
 		t.Fatalf("error = %v, want an unavailable request distinct from the caller's deadline", err)
 	}
+}
+
+// isSourceItemOutcome reports whether err is one of the port's semantic
+// source-item outcomes, which no operational failure may be.
+func isSourceItemOutcome(err error) bool {
+	return errors.Is(err, locationexperience.ErrSourceItemNotFound) ||
+		errors.Is(err, locationexperience.ErrInvalidSourceItem)
 }
 
 func TestItemReturnsTheCallerContextError(t *testing.T) {

@@ -33,7 +33,8 @@ var (
 )
 
 // Source-item outcomes that a source port reports so semantic absence stays
-// distinct from operational failure. Any other port error is operational.
+// distinct from operational failure. A port may return its own error that
+// matches one of these under errors.Is; any other port error is operational.
 var (
 	// ErrSourceItemNotFound means the source has no item for the identifier.
 	ErrSourceItemNotFound = errors.New("geographic name source item not found")
