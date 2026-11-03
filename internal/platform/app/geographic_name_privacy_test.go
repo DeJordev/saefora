@@ -12,6 +12,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/DeJordev/saefora/internal/locationexperience"
@@ -144,17 +145,40 @@ func TestComposedSearchKeepsPrivateValuesOutOfAnswersAndLogs(t *testing.T) {
 
 // lateSource answers only after the caller's context has ended, with a
 // result that must never escape.
-type lateSource struct{}
+type lateSource struct{ entered atomic.Int32 }
 
-func (lateSource) Candidates(ctx context.Context, _ locationexperience.SearchText, _ locationexperience.SearchProvince,
+func (s *lateSource) Candidates(ctx context.Context, _ locationexperience.SearchText, _ locationexperience.SearchProvince,
 ) (locationexperience.CandidateBatch, error) {
+	s.entered.Add(1)
 	<-ctx.Done()
 	return batch(locationexperience.SourceCandidate{Source: locationexperience.SourceCartoCiudadPopulation,
 		ID: sentinelItemID, Name: sentinelName}), nil
 }
 
+// searchWriteRecorder detects even a header-only response to a cancelled caller.
+type searchWriteRecorder struct {
+	*httptest.ResponseRecorder
+	touched bool
+}
+
+func (r *searchWriteRecorder) Header() http.Header {
+	r.touched = true
+	return r.ResponseRecorder.Header()
+}
+
+func (r *searchWriteRecorder) WriteHeader(status int) {
+	r.touched = true
+	r.ResponseRecorder.WriteHeader(status)
+}
+
+func (r *searchWriteRecorder) Write(body []byte) (int, error) {
+	r.touched = true
+	return r.ResponseRecorder.Write(body)
+}
+
 // A caller that leaves receives no write and no log; one whose deadline
-// passes receives the generic 500. Neither sees the late answer.
+// passes receives the generic 500. Fake time advances only after the source
+// workers block, so both cases exercise work started before the caller ends.
 func TestComposedSearchHandsNoLateAnswerToAnEndedCaller(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -173,24 +197,33 @@ func TestComposedSearchHandsNoLateAnswerToAnEndedCaller(t *testing.T) {
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			logs := captureAllLogs(t)
-			handler := composedSearchServer(t, logs, lateSource{}, itemSource{})
-			ctx, cancel := testCase.end(context.Background())
-			defer cancel()
-			request := httptest.NewRequestWithContext(ctx, http.MethodPost, geographicNameSearchesPath,
-				strings.NewReader(`{"text":"`+sentinelName+`"}`))
-			request.Header.Set("Content-Type", "application/json")
-			recorder := httptest.NewRecorder()
-			handler.ServeHTTP(recorder, request)
+			synctest.Test(t, func(t *testing.T) {
+				logs := captureAllLogs(t)
+				source := &lateSource{}
+				handler := composedSearchServer(t, logs, source, itemSource{})
+				ctx, cancel := testCase.end(context.Background())
+				defer cancel()
+				request := httptest.NewRequestWithContext(ctx, http.MethodPost, geographicNameSearchesPath,
+					strings.NewReader(`{"text":"`+sentinelName+`"}`))
+				request.Header.Set("Content-Type", "application/json")
+				recorder := &searchWriteRecorder{ResponseRecorder: httptest.NewRecorder()}
+				handler.ServeHTTP(recorder, request)
 
-			if strings.TrimSpace(recorder.Body.String()) != testCase.wantBody {
-				t.Fatalf("body %q, want %q", recorder.Body.String(), testCase.wantBody)
-			}
-			if strings.Contains(logs.String(), "location.search") ||
-				(testCase.wantLog == "") != (logs.Len() == 0) || !strings.Contains(logs.String(), testCase.wantLog) {
-				t.Fatalf("logs %q, want only %q", logs.String(), testCase.wantLog)
-			}
-			assertNoPrivateValue(t, "body", recorder.Body.String())
+				if source.entered.Load() != int32(len(locationexperience.SearchProvinces())) {
+					t.Fatalf("entered %d province requests, want all four before the caller ends", source.entered.Load())
+				}
+				if testCase.wantBody == "" && recorder.touched {
+					t.Fatal("cancelled caller received a response write")
+				}
+				if strings.TrimSpace(recorder.Body.String()) != testCase.wantBody {
+					t.Fatalf("body %q, want %q", recorder.Body.String(), testCase.wantBody)
+				}
+				if strings.Contains(logs.String(), "location.search") ||
+					(testCase.wantLog == "") != (logs.Len() == 0) || !strings.Contains(logs.String(), testCase.wantLog) {
+					t.Fatalf("logs %q, want only %q", logs.String(), testCase.wantLog)
+				}
+				assertNoPrivateValue(t, "body", recorder.Body.String())
+			})
 		})
 	}
 }
