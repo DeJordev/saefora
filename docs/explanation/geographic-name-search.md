@@ -21,11 +21,27 @@ A busca ten ademais a operación HTTP `POST /api/v1/geographic-name-searches`,
 descrita na [referencia da API](../reference/http-api.md#busca-de-nomes-xeográficos),
 pero a API só a compón como opción explícita: a aplicación aínda non constrúe
 os provedores reais nin a activa, e sen ela unha busca válida responde o 500
-xenérico. A resolución non ten operación HTTP e ningunha interface nin
-configuración emprega a busca nin a resolución, polo que ningunha está
-dispoñible para ninguén. Un punto resolto aínda non é
-unha localización confirmada: a confirmación posterior comproba a súa
-elixibilidade en Galicia.
+xenérico. A resolución ten a operación HTTP
+`POST /api/v1/geographic-name-resolutions` e a súa proxección pública, pero
+ningún adaptador as une aínda ao caso de uso: unha resolución válida responde
+o 500 xenérico. Ningunha interface nin configuración emprega a busca nin a
+resolución, polo que ningunha está dispoñible para ninguén. Un punto resolto
+aínda non é unha localización confirmada: a confirmación posterior comproba
+a súa elixibilidade en Galicia.
+
+## Proxección dunha resolución
+
+A proxección pública conserva a identidade escollida, a clase oficial do NGBE,
+as etiquetas subministradas e o punto da fonte, e omite as etiquetas que
+faltan. Resolver só obtén o punto: un punto utilizable fóra de Galicia
+proxéctase igual e é a confirmación quen o rexeita. Un cero nun só eixe é un
+punto real; 0,0 é un marcador e non se acepta.
+
+Unha resolución que non é a selección pedida (outra fonte ou outro
+identificador, sen ignorar ceros á esquerda) ou que trae un nome baleiro,
+UTF-8 non válido, unha clase non admitida, un código do NGBE nunha poboación
+ou un punto inutilizable é un defecto interno: non produce resposta parcial,
+non se repara e o erro só nomea a regra incumprida, nunca os valores.
 
 ## Candidatos de CartoCiudad
 
