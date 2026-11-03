@@ -51,6 +51,27 @@ Un filtro de provincia non proba que un punto estea en Galicia.
   incompleta. Así, o límite de bytes tamén se acompaña dun límite de entradas
   en memoria, sen ocultar JSON mal formado nin datos sobrantes ao final.
 
+## Resolución dunha poboación de CartoCiudad
+
+Un cliente propio, distinto do dos candidatos, le unha poboación escollida
+co punto fixo `https://www.cartociudad.es/geocoder/api/geocoder/find`. Envía
+só o identificador exacto, sen recortalo nin cambialo, e o tipo fixo
+`poblacion`; nunca envía texto de busca. Aínda non o usa ningún caso de uso.
+
+- A resposta só vale se o seu identificador coincide exactamente co pedido,
+  o tipo é `poblacion` e trae nome de poboación. Municipio e provincia
+  gárdanse cando a fonte os dá; se faltan, quedan baleiros.
+- O punto é a latitude e a lonxitude representativas que a fonte dá á
+  parte. A xeometría da área, sexa un punto ou un multipolígono grande, nunca
+  se decodifica nin cambia ese punto, e o punto nunca se calcula a partir
+  dela nin do enderezo.
+- Un punto ausente, fóra de rango ou o marcador 0,0 fan a resposta
+  inutilizable; un cero nun só eixo é un punto válido. Un punto fóra de
+  Galicia tamén se devolve: a elixibilidade compróbase despois, ao confirmar.
+- Unha resposta 204 ou 404 é unha poboación inexistente. Unha resposta ben
+  formada sen poboación utilizable infórmase á parte. Ambas son distintas dun
+  fallo da fonte.
+
 ## Elementos oficiais do NGBE
 
 Cada candidato `ngbe` confírmase co seu elemento oficial da colección
@@ -138,8 +159,9 @@ fallidas e cruces fallidos, e o caso de uso non rexistra nada.
 ## Límites e privacidade
 
 Cada petición dura como moito tres segundos, ou menos se quen chama ten un
-prazo anterior, e a resposta non pode superar 256 KiB nos candidatos nin
-64 KiB nun elemento do NGBE. Un estado distinto de 2xx, unha redirección,
+prazo anterior, e a resposta non pode superar 256 KiB nos candidatos, 1 MiB
+na resolución dunha poboación nin 64 KiB nun elemento do NGBE. Un estado
+distinto de 2xx e das ausencias xa descritas, unha redirección,
 unha resposta demasiado grande ou un JSON non válido, incompleto ou con
 datos sobrantes fan fallar a petición. Non hai reintentos
 nin se seguen redireccións, para que o texto non chegue a outro destino.
@@ -169,7 +191,10 @@ obtidas o 2 de novembro de 2026: de CartoCiudad para «San Martiño», «Monte
 Pindo» e «Santiago de Compostela», e do NGBE para os elementos 55117 e 57145
 e o identificador inexistente 0. O nome do elemento 57145 tómase do enderezo
 do seu candidato, e as variacións sintéticas (outra clase, outro punto ou
-outro identificador) márcanse como tales. Son observacións datadas, non unha
+outro identificador) márcanse como tales. A resolución da poboación 1200004099
+(San Martiño, Baños de Molgas) segue a mostra pública de `find` obtida o 3 de
+novembro de 2026, na que un identificador inexistente e un tipo distinto
+responderon 204. Son observacións datadas, non unha
 garantía do formato nin da dispoñibilidade do servizo.
 
 Volver ás [explicacións](README.md).
