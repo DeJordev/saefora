@@ -1,8 +1,10 @@
-// Package cartociudad reads geographic-name candidates from the CartoCiudad
-// geocoder. It sends only the trimmed search text and a fixed province query
-// to a fixed endpoint, keeps the provider's wire types private and returns
-// errors that never contain the text, a URL or a provider body. Nothing here
-// logs, retries or follows redirects.
+// Package cartociudad reads the CartoCiudad geocoder. Client reads
+// geographic-name candidates, sending only the trimmed search text and a fixed
+// province query; FindClient reads one selected population, sending only its
+// identifier and the fixed population type. Each uses its own fixed endpoint
+// and response cap, keeps the provider's wire types private and returns
+// errors that never contain the text, identifier, a URL or a provider body.
+// Nothing here logs, retries or follows redirects.
 package cartociudad
 
 import (
