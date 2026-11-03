@@ -159,10 +159,8 @@ func TestResolveOwnsAThreeSecondBudget(t *testing.T) {
 // mistaken for the caller's cancellation or deadline, and without a result.
 func assertExpired(t *testing.T, got locationexperience.GeographicNameResolution, err error) {
 	t.Helper()
-	if !errors.Is(err, locationexperience.ErrResolutionUnavailable) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("Resolve() error = %v; want ErrResolutionUnavailable, not a caller context error", err)
-	}
-	if got != (locationexperience.GeographicNameResolution{}) {
-		t.Fatalf("Resolve() result = %+v; want zero", got)
+	assertFailure(t, got, err, locationexperience.ErrResolutionUnavailable)
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Resolve() error = %v; want no caller context error", err)
 	}
 }

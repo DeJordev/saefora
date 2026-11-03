@@ -71,19 +71,17 @@ func (r *Resolver) Resolve(ctx context.Context, selection locationexperience.Geo
 	defer cancel()
 
 	resolution, err := r.read(budget, selection)
-	if err := ctx.Err(); err != nil {
-		return locationexperience.GeographicNameResolution{}, err
+	if ctx.Err() != nil {
+		return locationexperience.GeographicNameResolution{}, ctx.Err()
 	}
 	if budget.Err() != nil {
 		return locationexperience.GeographicNameResolution{}, fmt.Errorf("%w: %w", locationexperience.ErrResolutionUnavailable, errBudgetExpired)
 	}
-	if err != nil {
-		return locationexperience.GeographicNameResolution{}, err
-	}
-	return resolution, nil
+	return resolution, err
 }
 
-// read dispatches the validated selection to the one source it names.
+// read dispatches the validated selection to the one source it names. Its
+// resolution is zero whenever it returns an error.
 func (r *Resolver) read(ctx context.Context, selection locationexperience.GeographicNameSelection) (locationexperience.GeographicNameResolution, error) {
 	if selection.Source == locationexperience.SourceNGBE {
 		item, err := r.items.Item(ctx, selection.ID)
