@@ -44,21 +44,20 @@ func searchCandidate(c locationexperience.GeographicNameCandidate) (api.Geograph
 	if selection.Validate() != nil {
 		return api.GeographicNameCandidate{}, searchDefect("source or identifier")
 	}
-	name, nameOK := label(c.Name)
 	municipality, municipalityOK := label(c.Municipality)
 	province, provinceOK := label(c.Province)
-	if name == nil || !nameOK || !municipalityOK || !provinceOK {
+	if c.Name == "" || !utf8.ValidString(c.Name) || !municipalityOK || !provinceOK {
 		return api.GeographicNameCandidate{}, searchDefect("name or label")
 	}
 	if c.Source == locationexperience.SourceCartoCiudadPopulation {
-		return populationCandidate(c, *name, municipality, province)
+		return populationCandidate(c, municipality, province)
 	}
-	return ngbeCandidate(c, *name, municipality, province)
+	return ngbeCandidate(c, municipality, province)
 }
 
 // populationCandidate refuses any NGBE code or point: a population stays
 // unresolved until chosen.
-func populationCandidate(c locationexperience.GeographicNameCandidate, name string, municipality, province *string,
+func populationCandidate(c locationexperience.GeographicNameCandidate, municipality, province *string,
 ) (api.GeographicNameCandidate, error) {
 	var projected api.GeographicNameCandidate
 	if c.NGBECode != "" || c.Coordinate != nil {
@@ -66,7 +65,7 @@ func populationCandidate(c locationexperience.GeographicNameCandidate, name stri
 	}
 	err := projected.FromPopulationGeographicNameCandidate(api.PopulationGeographicNameCandidate{
 		Source: api.CartociudadPopulation, Id: c.ID, Kind: api.PopulationGeographicNameKind{Code: api.Population},
-		Name: name, Municipality: municipality, Province: province,
+		Name: c.Name, Municipality: municipality, Province: province,
 	})
 	return projected, encodedSearch(err)
 }
@@ -74,7 +73,7 @@ func populationCandidate(c locationexperience.GeographicNameCandidate, name stri
 // ngbeCandidate requires a permitted class code and a usable verified point.
 // The class is rechecked with the shared classification; the source join is
 // the search's own decision and is not repeated.
-func ngbeCandidate(c locationexperience.GeographicNameCandidate, name string, municipality, province *string,
+func ngbeCandidate(c locationexperience.GeographicNameCandidate, municipality, province *string,
 ) (api.GeographicNameCandidate, error) {
 	var projected api.GeographicNameCandidate
 	if ngbeclassification.Classify(c.NGBECode) != ngbeclassification.Permitted {
@@ -86,7 +85,7 @@ func ngbeCandidate(c locationexperience.GeographicNameCandidate, name string, mu
 	err := projected.FromNGBEGeographicNameCandidate(api.NGBEGeographicNameCandidate{
 		Source: api.NGBEGeographicNameCandidateSourceNgbe, Id: c.ID,
 		Kind: api.NGBEGeographicNameKind{Code: api.NGBEGeographicNameKindCodeNgbe, NgbeCode: c.NGBECode},
-		Name: name, Municipality: municipality, Province: province,
+		Name: c.Name, Municipality: municipality, Province: province,
 		Coordinate: api.Coordinate{Latitude: c.Coordinate.Latitude, Longitude: c.Coordinate.Longitude},
 	})
 	return projected, encodedSearch(err)
