@@ -40,55 +40,56 @@ func SearchResponse(result locationexperience.GeographicNameSearchResult) (api.G
 // searchCandidate checks the identity, name and labels shared by both
 // sources, then the fields that only one source may carry.
 func searchCandidate(c locationexperience.GeographicNameCandidate) (api.GeographicNameCandidate, error) {
-	var projected api.GeographicNameCandidate
 	selection := locationexperience.GeographicNameSelection{Source: c.Source, ID: c.ID}
 	if selection.Validate() != nil {
-		return projected, searchDefect("source or identifier")
+		return api.GeographicNameCandidate{}, searchDefect("source or identifier")
 	}
 	name, nameOK := label(c.Name)
 	municipality, municipalityOK := label(c.Municipality)
 	province, provinceOK := label(c.Province)
 	if name == nil || !nameOK || !municipalityOK || !provinceOK {
-		return projected, searchDefect("name or label")
+		return api.GeographicNameCandidate{}, searchDefect("name or label")
 	}
 	if c.Source == locationexperience.SourceCartoCiudadPopulation {
-		return projected, populationCandidate(&projected, c, *name, municipality, province)
+		return populationCandidate(c, *name, municipality, province)
 	}
-	return projected, ngbeCandidate(&projected, c, *name, municipality, province)
+	return ngbeCandidate(c, *name, municipality, province)
 }
 
 // populationCandidate refuses any NGBE code or point: a population stays
 // unresolved until chosen.
-func populationCandidate(projected *api.GeographicNameCandidate, c locationexperience.GeographicNameCandidate,
-	name string, municipality, province *string,
-) error {
+func populationCandidate(c locationexperience.GeographicNameCandidate, name string, municipality, province *string,
+) (api.GeographicNameCandidate, error) {
+	var projected api.GeographicNameCandidate
 	if c.NGBECode != "" || c.Coordinate != nil {
-		return searchDefect("population carries ngbe fields")
+		return projected, searchDefect("population carries ngbe fields")
 	}
-	return encodedSearch(projected.FromPopulationGeographicNameCandidate(api.PopulationGeographicNameCandidate{
+	err := projected.FromPopulationGeographicNameCandidate(api.PopulationGeographicNameCandidate{
 		Source: api.CartociudadPopulation, Id: c.ID, Kind: api.PopulationGeographicNameKind{Code: api.Population},
 		Name: name, Municipality: municipality, Province: province,
-	}))
+	})
+	return projected, encodedSearch(err)
 }
 
 // ngbeCandidate requires a permitted class code and a usable verified point.
 // The class is rechecked with the shared classification; the source join is
 // the search's own decision and is not repeated.
-func ngbeCandidate(projected *api.GeographicNameCandidate, c locationexperience.GeographicNameCandidate,
-	name string, municipality, province *string,
-) error {
+func ngbeCandidate(c locationexperience.GeographicNameCandidate, name string, municipality, province *string,
+) (api.GeographicNameCandidate, error) {
+	var projected api.GeographicNameCandidate
 	if ngbeclassification.Classify(c.NGBECode) != ngbeclassification.Permitted {
-		return searchDefect("ngbe class")
+		return projected, searchDefect("ngbe class")
 	}
 	if c.Coordinate == nil || !usableSearchPoint(*c.Coordinate) {
-		return searchDefect("ngbe point")
+		return projected, searchDefect("ngbe point")
 	}
-	return encodedSearch(projected.FromNGBEGeographicNameCandidate(api.NGBEGeographicNameCandidate{
+	err := projected.FromNGBEGeographicNameCandidate(api.NGBEGeographicNameCandidate{
 		Source: api.NGBEGeographicNameCandidateSourceNgbe, Id: c.ID,
 		Kind: api.NGBEGeographicNameKind{Code: api.NGBEGeographicNameKindCodeNgbe, NgbeCode: c.NGBECode},
 		Name: name, Municipality: municipality, Province: province,
 		Coordinate: api.Coordinate{Latitude: c.Coordinate.Latitude, Longitude: c.Coordinate.Longitude},
-	}))
+	})
+	return projected, encodedSearch(err)
 }
 
 // label returns nil for an absent label, so it is omitted rather than
