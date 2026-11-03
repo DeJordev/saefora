@@ -58,7 +58,7 @@ func resolvedPopulationName(resolution locationexperience.GeographicNameResoluti
 		Source: api.ResolvedPopulationSource, Id: resolution.ID, Kind: api.PopulationGeographicNameKind{Code: api.Population},
 		Name: resolution.Name, Municipality: municipality, Province: province, Coordinate: coordinate,
 	})
-	return encodedResolution(projected, err)
+	return projected, encodedResolution(err)
 }
 
 // resolvedNGBEName rechecks the official class with the shared classification.
@@ -73,13 +73,13 @@ func resolvedNGBEName(resolution locationexperience.GeographicNameResolution, co
 		Kind: api.NGBEGeographicNameKind{Code: api.NGBEGeographicNameKindCodeNgbe, NgbeCode: resolution.NGBECode},
 		Name: resolution.Name, Municipality: municipality, Province: province, Coordinate: coordinate,
 	})
-	return encodedResolution(projected, err)
+	return projected, encodedResolution(err)
 }
 
 // encodedResolution reports a result variant that could not be encoded.
-func encodedResolution(projected api.ResolvedGeographicName, err error) (api.ResolvedGeographicName, error) {
+func encodedResolution(err error) error {
 	if err != nil {
-		return api.ResolvedGeographicName{}, resolutionDefect("encode result")
+		return resolutionDefect("encode result")
 	}
-	return projected, nil
+	return nil
 }
