@@ -8,7 +8,7 @@ a súa propia comprobación de elixibilidade en Galicia.
 
 ## Estado actual
 
-Só existen os adaptadores internos de CartoCiudad,
+Existen os adaptadores internos de CartoCiudad,
 [`internal/locationexperience/cartociudad`](../../internal/locationexperience/cartociudad),
 e do NGBE, [`internal/locationexperience/ngbe`](../../internal/locationexperience/ngbe),
 o caso de uso que coordina unha busca e admite os seus candidatos en
@@ -17,9 +17,13 @@ o que resolve un candidato escollido a un punto en
 [`internal/locationexperience/resolve`](../../internal/locationexperience/resolve),
 e o límite de operacións simultáneas en
 [`internal/locationexperience/searchlimit`](../../internal/locationexperience/searchlimit).
-As probas compóñenos xuntos contra provedores locais, pero ningunha operación
-HTTP, interface nin configuración os emprega aínda, polo que nin a busca nin
-a resolución están dispoñibles para ninguén. Un punto resolto aínda non é
+A busca ten ademais a operación HTTP `POST /api/v1/geographic-name-searches`,
+descrita na [referencia da API](../reference/http-api.md#busca-de-nomes-xeográficos),
+pero a API só a compón como opción explícita: a aplicación aínda non constrúe
+os provedores reais nin a activa, e sen ela unha busca válida responde o 500
+xenérico. A resolución non ten operación HTTP e ningunha interface nin
+configuración emprega a busca nin a resolución, polo que ningunha está
+dispoñible para ninguén. Un punto resolto aínda non é
 unha localización confirmada: a confirmación posterior comproba a súa
 elixibilidade en Galicia.
 
@@ -194,8 +198,26 @@ límite contra provedores locais. Comproban que o texto, os identificadores,
 as coordenadas, os URL e os corpos hostís non chegan aos erros, aos
 diagnósticos nin aos rexistros, que as peticións só levan a identidade fixa
 e que nunca se alcanza outro destino. O único rexistro estruturado da busca,
-con campos permitidos, corresponderá á futura operación HTTP que decida o seu
-resultado; aínda non existe.
+`location.search`, escríbeo a operación HTTP que decide o seu resultado e só
+leva o resultado, o número de resultados, os recontos de lecturas, lecturas
+fallidas e cruces fallidos e a duración.
+
+As probas da operación HTTP compoñen o servidor, a opción explícita da API,
+o adaptador da operación, o caso de uso real e un único límite contra fontes
+deterministas en memoria, sen repetir as probas dos adaptadores de cada
+fonte. Comproban que chegan a quen chama, sen caché e cun só rexistro, a
+busca sen coincidencias, a que deixa fóra unha clase excluída, a lectura
+fallida ou sen cruce, máis de dez resultados admisibles, o éxito parcial e a
+fonte non dispoñible. As peticións non válidas rexéitanse antes de pedir
+nada, e nin elas, nin as causas hostís dunha fonte nin un resultado imposible
+de presentar deixan o texto, identificadores, coordenadas ou URL nas
+respostas nin nos rexistros. Quen abandona a petición non recibe nada e quen
+esgota o seu prazo recibe o 500 xenérico, nunca a resposta tardía. Copias da
+mesma busca compostas en dous servidores comparten as catro prazas: a quinta
+busca recibe `busy` sen facer ningunha petición, unha cancelada conserva a
+súa praza ata que remata o seu traballo e despois todas as prazas se volven
+usar. Estas probas non cobren os provedores reais, a activación na
+aplicación, a resolución por HTTP nin ningunha interface ou navegador.
 
 As probas da resolución composta fan o mesmo coas dúas fontes: cada
 resolución fai exactamente unha petición, ou ningunha se a selección non é
