@@ -67,10 +67,7 @@ func (h SearchHandler) SearchGeographicNames(ctx context.Context, request api.Se
 	if errors.Is(err, searchlimit.ErrBusy) {
 		return searchUnavailable(api.GeographicNameSearchApiErrorCodeBusy), nil
 	}
-	if err != nil {
-		return nil, err
-	}
-	return response, nil
+	return response, err
 }
 
 // search records only the searches it completes: an abandoned caller, a
