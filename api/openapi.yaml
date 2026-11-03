@@ -264,6 +264,58 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/LocationApiError"
+  /api/v1/geographic-name-searches:
+    post:
+      operationId: searchGeographicNames
+      summary: Search Galician populations and geographic features by name
+      description: >-
+        Searches the submitted text among CartoCiudad populations and admitted
+        NGBE geographic features. The text travels in the body, never in the
+        URL. Results keep their source order; rank never implies a choice,
+        and choosing one still requires its resolution and the selected
+        point's eligibility check. No result is a confirmed location.
+      tags: [locations]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GeographicNameSearchRequest"
+      responses:
+        "200":
+          description: >-
+            Zero to ten admitted results. Empty results with mayBeIncomplete
+            false mean that every source answered and nothing matched.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GeographicNameSearchResponse"
+        "400":
+          description: The request does not satisfy the contract (code invalid_request).
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GeographicNameSearchApiError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          description: >-
+            A source failed and no result was admitted (code
+            source_unavailable), never reported as no matches, or the search
+            capacity is saturated (code busy); retrying later may succeed.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GeographicNameSearchApiError"
 components:
   headers:
     NoStoreCacheControl:
@@ -1236,3 +1288,120 @@ components:
         code:
           type: string
           enum: [invalid_request, outside_galicia, eligibility_unavailable, busy]
+    GeographicNameSearchRequest:
+      description: >-
+        Submitted search text. Once trimmed it must be valid UTF-8 of 2–100
+        code points without control characters; it is not normalized.
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text:
+          type: string
+    GeographicNameSearchResponse:
+      description: Admitted search results; the submitted text is never echoed.
+      type: object
+      additionalProperties: false
+      required: [results, mayBeIncomplete]
+      properties:
+        results:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/GeographicNameCandidate"
+        mayBeIncomplete:
+          description: >-
+            True when truncation is known: more than ten admissible results,
+            a source maximum, an unusable source entry or a failed or
+            mismatched NGBE lookup.
+          type: boolean
+    GeographicNameCandidate:
+      oneOf:
+        - $ref: "#/components/schemas/PopulationGeographicNameCandidate"
+        - $ref: "#/components/schemas/NGBEGeographicNameCandidate"
+      discriminator:
+        propertyName: source
+        mapping:
+          cartociudad_population: "#/components/schemas/PopulationGeographicNameCandidate"
+          ngbe: "#/components/schemas/NGBEGeographicNameCandidate"
+    PopulationGeographicNameCandidate:
+      description: >-
+        A CartoCiudad population. It has no coordinate until resolved: the
+        source's placeholder point is never published.
+      type: object
+      additionalProperties: false
+      required: [source, id, name, kind]
+      properties:
+        source:
+          type: string
+          enum: [cartociudad_population]
+        id:
+          $ref: "#/components/schemas/GeographicNameSourceID"
+        name:
+          $ref: "#/components/schemas/GeographicNameLabel"
+        kind:
+          $ref: "#/components/schemas/PopulationGeographicNameKind"
+        municipality:
+          $ref: "#/components/schemas/GeographicNameLabel"
+        province:
+          $ref: "#/components/schemas/GeographicNameLabel"
+    NGBEGeographicNameCandidate:
+      description: An admitted NGBE geographic feature with its official name, class code and verified point.
+      type: object
+      additionalProperties: false
+      required: [source, id, name, kind, coordinate]
+      properties:
+        source:
+          type: string
+          enum: [ngbe]
+        id:
+          description: NGBE item identifier.
+          type: string
+          pattern: "^[0-9]{1,20}$"
+        name:
+          $ref: "#/components/schemas/GeographicNameLabel"
+        kind:
+          $ref: "#/components/schemas/NGBEGeographicNameKind"
+        municipality:
+          $ref: "#/components/schemas/GeographicNameLabel"
+        province:
+          $ref: "#/components/schemas/GeographicNameLabel"
+        coordinate:
+          $ref: "#/components/schemas/Coordinate"
+    GeographicNameSourceID:
+      description: Source identifier, exactly as a resolution request takes it.
+      type: string
+      pattern: "^[A-Za-z0-9_.:-]{1,64}$"
+    GeographicNameLabel:
+      description: A source label; a label the source did not supply is omitted, never empty.
+      type: string
+      minLength: 1
+    PopulationGeographicNameKind:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code:
+          type: string
+          enum: [population]
+    NGBEGeographicNameKind:
+      type: object
+      additionalProperties: false
+      required: [code, ngbeCode]
+      properties:
+        code:
+          type: string
+          enum: [ngbe]
+        ngbeCode:
+          description: Verified official NGBE class code, such as 2.1.8.
+          type: string
+          pattern: "^[1-9][0-9]*(\\.[1-9][0-9]*){0,2}$"
+    GeographicNameSearchApiError:
+      description: A search refusal; it never carries the submitted text.
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code:
+          type: string
+          enum: [invalid_request, source_unavailable, busy]

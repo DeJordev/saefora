@@ -11,6 +11,7 @@ actual expón estes extremos públicos, sen autenticación:
 | `GET /api/v1/routes/{routeId}` | `200` co detalle público da ruta; `400 {"code":"invalid_request"}` se `routeId` non é un UUID; `404 {"code":"not_found"}` se a ruta non está publicada; `500 {"status":"error"}` ante fallo interno. |
 | `GET /api/v1/routes/{routeId}/evaluation` | `200` co detalle público da ruta e a valoración dos seus puntos; `400 {"code":"invalid_request"}` se `routeId` non é un UUID ou hai calquera query string; `404 {"code":"not_found"}` se a ruta non está publicada; `503 {"status":"unavailable"}` se a publicación cambia de novo mentres se valora; `500 {"status":"error"}` ante fallo interno ou prazo esgotado. |
 | `POST /api/v1/location-evaluations` | Operación completa: o servidor da aplicación compóna coa consulta real, cun único manexador por proceso. `400 {"code":"invalid_request"}` se o corpo non cumpre o contrato ou hai calquera query string. Véxase [valoración dunha localización](#valoración-dunha-localización). |
+| `POST /api/v1/geographic-name-searches` | Operación rexistrada no contrato pero aínda non activa: unha busca válida responde sempre o `500 {"status":"error"}` xenérico. Véxase [busca de nomes xeográficos](#busca-de-nomes-xeográficos). |
 
 A validación do contrato le como máximo 1024 bytes do corpo dunha petición
 documentada, aínda que `Content-Length` falte ou indique outro tamaño. Un corpo
@@ -162,6 +163,46 @@ coordenada queda fóra do límite oficial de Galicia, e `503
 eligibility_unavailable` ou `503 busy` cando non se pode comprobar a
 elixibilidade ou a capacidade de consultas ou de descargas numéricas está
 saturada; ningunha repite a coordenada nin se rexistra.
+
+## Busca de nomes xeográficos
+
+`POST /api/v1/geographic-name-searches` (`searchGeographicNames`) describe a
+busca dun texto enviado entre as poboacións de CartoCiudad e os elementos
+admitidos do NGBE. O texto viaxa só no corpo JSON, nunca no URL:
+
+```json
+{ "text": "San Martiño" }
+```
+
+`text` é obrigatorio e ningún outro campo se admite. Recortado, debe ser
+UTF-8 válido de 2 a 100 puntos de código sen caracteres de control; non se
+normaliza.
+
+**Estado.** A operación está rexistrada no contrato e no enrutador xerado,
+pero ningunha composición a serve: unha petición válida chega á operación e
+responde o `500 {"status":"error"}` xenérico, sen o texto no rexistro. As
+respostas seguintes son o contrato acordado, que aínda non se entrega.
+
+A `200` `GeographicNameSearchResponse` leva `results`, unha lista de cero a dez
+resultados na orde das fontes, e `mayBeIncomplete`, ambos obrigatorios; nunca
+repite o texto. A orde non implica ningunha elección, e escoller un resultado
+aínda require resolvelo e comprobar a elixibilidade do punto. Cada resultado
+leva `source`, `id`, `name` e `kind`, e `municipality` e `province` só cando a
+fonte os achega:
+
+| `source` | `kind` | Coordenada |
+|---|---|---|
+| `cartociudad_population` | `{"code":"population"}` | Ningunha: a poboación queda sen resolver e nunca publica o punto 0,0 da fonte. |
+| `ngbe` | `{"code":"ngbe","ngbeCode":"2.1.8"}` co código oficial verificado | `coordinate` WGS 84 verificada, obrigatoria. |
+
+`mayBeIncomplete` é `true` cando se sabe que a lista pode non ser exhaustiva:
+máis de dez resultados admisibles, un máximo da fonte, unha entrada inutilizable
+ou unha consulta NGBE fallida ou discordante. `results` baleiro con
+`mayBeIncomplete: false` significa que todas as fontes responderon e nada
+coincidiu. As negativas usan `GeographicNameSearchApiError`: `400
+invalid_request`, `503 source_unavailable` se unha fonte fallou e non quedou
+ningún resultado, que nunca se presenta como ausencia de coincidencias, e
+`503 busy` se a capacidade de busca está saturada; ningunha repite o texto.
 
 ## Detalle dunha ruta
 

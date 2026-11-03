@@ -549,6 +549,87 @@ export type LocationApiError = {
     code: 'invalid_request' | 'outside_galicia' | 'eligibility_unavailable' | 'busy';
 };
 
+/**
+ * Submitted search text. Once trimmed it must be valid UTF-8 of 2–100 code points without control characters; it is not normalized.
+ */
+export type GeographicNameSearchRequest = {
+    text: string;
+};
+
+/**
+ * Admitted search results; the submitted text is never echoed.
+ */
+export type GeographicNameSearchResponse = {
+    results: Array<GeographicNameCandidate>;
+    /**
+     * True when truncation is known: more than ten admissible results, a source maximum, an unusable source entry or a failed or mismatched NGBE lookup.
+     */
+    mayBeIncomplete: boolean;
+};
+
+export type GeographicNameCandidate = ({
+    source: 'cartociudad_population';
+} & PopulationGeographicNameCandidate) | ({
+    source: 'ngbe';
+} & NgbeGeographicNameCandidate);
+
+/**
+ * A CartoCiudad population. It has no coordinate until resolved: the source's placeholder point is never published.
+ */
+export type PopulationGeographicNameCandidate = {
+    source: 'cartociudad_population';
+    id: GeographicNameSourceId;
+    name: GeographicNameLabel;
+    kind: PopulationGeographicNameKind;
+    municipality?: GeographicNameLabel;
+    province?: GeographicNameLabel;
+};
+
+/**
+ * An admitted NGBE geographic feature with its official name, class code and verified point.
+ */
+export type NgbeGeographicNameCandidate = {
+    source: 'ngbe';
+    /**
+     * NGBE item identifier.
+     */
+    id: string;
+    name: GeographicNameLabel;
+    kind: NgbeGeographicNameKind;
+    municipality?: GeographicNameLabel;
+    province?: GeographicNameLabel;
+    coordinate: Coordinate;
+};
+
+/**
+ * Source identifier, exactly as a resolution request takes it.
+ */
+export type GeographicNameSourceId = string;
+
+/**
+ * A source label; a label the source did not supply is omitted, never empty.
+ */
+export type GeographicNameLabel = string;
+
+export type PopulationGeographicNameKind = {
+    code: 'population';
+};
+
+export type NgbeGeographicNameKind = {
+    code: 'ngbe';
+    /**
+     * Verified official NGBE class code, such as 2.1.8.
+     */
+    ngbeCode: string;
+};
+
+/**
+ * A search refusal; it never carries the submitted text.
+ */
+export type GeographicNameSearchApiError = {
+    code: 'invalid_request' | 'source_unavailable' | 'busy';
+};
+
 export type GetLivenessData = {
     body?: never;
     path?: never;
@@ -770,3 +851,36 @@ export type EvaluateLocationResponses = {
 };
 
 export type EvaluateLocationResponse = EvaluateLocationResponses[keyof EvaluateLocationResponses];
+
+export type SearchGeographicNamesData = {
+    body: GeographicNameSearchRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/geographic-name-searches';
+};
+
+export type SearchGeographicNamesErrors = {
+    /**
+     * The request does not satisfy the contract (code invalid_request).
+     */
+    400: GeographicNameSearchApiError;
+    /**
+     * An internal contract or handler failure occurred.
+     */
+    500: ErrorHealth;
+    /**
+     * A source failed and no result was admitted (code source_unavailable), never reported as no matches, or the search capacity is saturated (code busy); retrying later may succeed.
+     */
+    503: GeographicNameSearchApiError;
+};
+
+export type SearchGeographicNamesError = SearchGeographicNamesErrors[keyof SearchGeographicNamesErrors];
+
+export type SearchGeographicNamesResponses = {
+    /**
+     * Zero to ten admitted results. Empty results with mayBeIncomplete false mean that every source answered and nothing matched.
+     */
+    200: GeographicNameSearchResponse;
+};
+
+export type SearchGeographicNamesResponse = SearchGeographicNamesResponses[keyof SearchGeographicNamesResponses];

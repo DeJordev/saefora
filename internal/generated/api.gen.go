@@ -165,6 +165,27 @@ func (e ErrorHealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for GeographicNameSearchApiErrorCode.
+const (
+	GeographicNameSearchApiErrorCodeBusy              GeographicNameSearchApiErrorCode = "busy"
+	GeographicNameSearchApiErrorCodeInvalidRequest    GeographicNameSearchApiErrorCode = "invalid_request"
+	GeographicNameSearchApiErrorCodeSourceUnavailable GeographicNameSearchApiErrorCode = "source_unavailable"
+)
+
+// Valid indicates whether the value is a known member of the GeographicNameSearchApiErrorCode enum.
+func (e GeographicNameSearchApiErrorCode) Valid() bool {
+	switch e {
+	case GeographicNameSearchApiErrorCodeBusy:
+		return true
+	case GeographicNameSearchApiErrorCodeInvalidRequest:
+		return true
+	case GeographicNameSearchApiErrorCodeSourceUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for InsufficientHorizonEvaluationReason.
 const (
 	HorizonShorterThanDuration InsufficientHorizonEvaluationReason = "horizon_shorter_than_duration"
@@ -396,6 +417,36 @@ func (e LocationReadyEvaluationStatus) Valid() bool {
 	}
 }
 
+// Defines values for NGBEGeographicNameCandidateSource.
+const (
+	NGBEGeographicNameCandidateSourceNgbe NGBEGeographicNameCandidateSource = "ngbe"
+)
+
+// Valid indicates whether the value is a known member of the NGBEGeographicNameCandidateSource enum.
+func (e NGBEGeographicNameCandidateSource) Valid() bool {
+	switch e {
+	case NGBEGeographicNameCandidateSourceNgbe:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NGBEGeographicNameKindCode.
+const (
+	NGBEGeographicNameKindCodeNgbe NGBEGeographicNameKindCode = "ngbe"
+)
+
+// Valid indicates whether the value is a known member of the NGBEGeographicNameKindCode enum.
+func (e NGBEGeographicNameKindCode) Valid() bool {
+	switch e {
+	case NGBEGeographicNameKindCodeNgbe:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NoHorizonEvaluationReason.
 const (
 	NoHorizon NoHorizonEvaluationReason = "no_horizon"
@@ -450,6 +501,36 @@ const (
 func (e NoPromotedRunEvaluationStatus) Valid() bool {
 	switch e {
 	case NoPromotedRunEvaluationStatusNoForecast:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PopulationGeographicNameCandidateSource.
+const (
+	CartociudadPopulation PopulationGeographicNameCandidateSource = "cartociudad_population"
+)
+
+// Valid indicates whether the value is a known member of the PopulationGeographicNameCandidateSource enum.
+func (e PopulationGeographicNameCandidateSource) Valid() bool {
+	switch e {
+	case CartociudadPopulation:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PopulationGeographicNameKindCode.
+const (
+	Population PopulationGeographicNameKindCode = "population"
+)
+
+// Valid indicates whether the value is a known member of the PopulationGeographicNameKindCode enum.
+func (e PopulationGeographicNameKindCode) Valid() bool {
+	switch e {
+	case Population:
 		return true
 	default:
 		return false
@@ -853,6 +934,37 @@ type ForecastRun struct {
 	Warnings      []RunWarning `json:"warnings"`
 }
 
+// GeographicNameCandidate defines model for GeographicNameCandidate.
+type GeographicNameCandidate struct {
+	union json.RawMessage
+}
+
+// GeographicNameLabel A source label; a label the source did not supply is omitted, never empty.
+type GeographicNameLabel = string
+
+// GeographicNameSearchApiError A search refusal; it never carries the submitted text.
+type GeographicNameSearchApiError struct {
+	Code GeographicNameSearchApiErrorCode `json:"code"`
+}
+
+// GeographicNameSearchApiErrorCode defines model for GeographicNameSearchApiError.Code.
+type GeographicNameSearchApiErrorCode string
+
+// GeographicNameSearchRequest Submitted search text. Once trimmed it must be valid UTF-8 of 2–100 code points without control characters; it is not normalized.
+type GeographicNameSearchRequest struct {
+	Text string `json:"text"`
+}
+
+// GeographicNameSearchResponse Admitted search results; the submitted text is never echoed.
+type GeographicNameSearchResponse struct {
+	// MayBeIncomplete True when truncation is known: more than ten admissible results, a source maximum, an unusable source entry or a failed or mismatched NGBE lookup.
+	MayBeIncomplete bool                      `json:"mayBeIncomplete"`
+	Results         []GeographicNameCandidate `json:"results"`
+}
+
+// GeographicNameSourceID Source identifier, exactly as a resolution request takes it.
+type GeographicNameSourceID = string
+
 // InsufficientHorizonEvaluation The promoted run's horizon ends before the first candidate window would.
 type InsufficientHorizonEvaluation struct {
 	Candidates NoCandidateWindows `json:"candidates"`
@@ -1032,6 +1144,40 @@ type LocationReadyEvaluationStatus string
 // Longitude defines model for Longitude.
 type Longitude = float64
 
+// NGBEGeographicNameCandidate An admitted NGBE geographic feature with its official name, class code and verified point.
+type NGBEGeographicNameCandidate struct {
+	// Coordinate WGS 84 coordinate.
+	Coordinate Coordinate `json:"coordinate"`
+
+	// Id NGBE item identifier.
+	Id   string                 `json:"id"`
+	Kind NGBEGeographicNameKind `json:"kind"`
+
+	// Municipality A source label; a label the source did not supply is omitted, never empty.
+	Municipality *GeographicNameLabel `json:"municipality,omitempty"`
+
+	// Name A source label; a label the source did not supply is omitted, never empty.
+	Name GeographicNameLabel `json:"name"`
+
+	// Province A source label; a label the source did not supply is omitted, never empty.
+	Province *GeographicNameLabel              `json:"province,omitempty"`
+	Source   NGBEGeographicNameCandidateSource `json:"source"`
+}
+
+// NGBEGeographicNameCandidateSource defines model for NGBEGeographicNameCandidate.Source.
+type NGBEGeographicNameCandidateSource string
+
+// NGBEGeographicNameKind defines model for NGBEGeographicNameKind.
+type NGBEGeographicNameKind struct {
+	Code NGBEGeographicNameKindCode `json:"code"`
+
+	// NgbeCode Verified official NGBE class code, such as 2.1.8.
+	NgbeCode string `json:"ngbeCode"`
+}
+
+// NGBEGeographicNameKindCode defines model for NGBEGeographicNameKind.Code.
+type NGBEGeographicNameKindCode string
+
 // NoCandidateWindows defines model for NoCandidateWindows.
 type NoCandidateWindows = []CandidateWindow
 
@@ -1079,6 +1225,34 @@ type PointOrder = int
 
 // PolicyVersion Version of the hiking evaluation policy that produced the result.
 type PolicyVersion = string
+
+// PopulationGeographicNameCandidate A CartoCiudad population. It has no coordinate until resolved: the source's placeholder point is never published.
+type PopulationGeographicNameCandidate struct {
+	// Id Source identifier, exactly as a resolution request takes it.
+	Id   GeographicNameSourceID       `json:"id"`
+	Kind PopulationGeographicNameKind `json:"kind"`
+
+	// Municipality A source label; a label the source did not supply is omitted, never empty.
+	Municipality *GeographicNameLabel `json:"municipality,omitempty"`
+
+	// Name A source label; a label the source did not supply is omitted, never empty.
+	Name GeographicNameLabel `json:"name"`
+
+	// Province A source label; a label the source did not supply is omitted, never empty.
+	Province *GeographicNameLabel                    `json:"province,omitempty"`
+	Source   PopulationGeographicNameCandidateSource `json:"source"`
+}
+
+// PopulationGeographicNameCandidateSource defines model for PopulationGeographicNameCandidate.Source.
+type PopulationGeographicNameCandidateSource string
+
+// PopulationGeographicNameKind defines model for PopulationGeographicNameKind.
+type PopulationGeographicNameKind struct {
+	Code PopulationGeographicNameKindCode `json:"code"`
+}
+
+// PopulationGeographicNameKindCode defines model for PopulationGeographicNameKind.Code.
+type PopulationGeographicNameKindCode string
 
 // PrecipitationAbsence defines model for PrecipitationAbsence.
 type PrecipitationAbsence struct {
@@ -1400,6 +1574,9 @@ type ListRoutesParams struct {
 	// Cursor Opaque continuation from a previous page's nextCursor. The request must repeat that page's limit, bbox and maxDurationMinutes.
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
+
+// SearchGeographicNamesJSONRequestBody defines body for SearchGeographicNames for application/json ContentType.
+type SearchGeographicNamesJSONRequestBody = GeographicNameSearchRequest
 
 // EvaluateLocationJSONRequestBody defines body for EvaluateLocation for application/json ContentType.
 type EvaluateLocationJSONRequestBody = LocationEvaluationRequest
@@ -1782,6 +1959,107 @@ func (t ConditionObservation) MarshalJSON() ([]byte, error) {
 }
 
 func (t *ConditionObservation) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsPopulationGeographicNameCandidate returns the union data inside the GeographicNameCandidate as a PopulationGeographicNameCandidate
+func (t GeographicNameCandidate) AsPopulationGeographicNameCandidate() (PopulationGeographicNameCandidate, error) {
+	var body PopulationGeographicNameCandidate
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPopulationGeographicNameCandidate overwrites any union data inside the GeographicNameCandidate as the provided PopulationGeographicNameCandidate
+func (t *GeographicNameCandidate) FromPopulationGeographicNameCandidate(v PopulationGeographicNameCandidate) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"source":"cartociudad_population"}`))
+	t.union = b
+	return err
+}
+
+// MergePopulationGeographicNameCandidate performs a merge with any union data inside the GeographicNameCandidate, using the provided PopulationGeographicNameCandidate
+func (t *GeographicNameCandidate) MergePopulationGeographicNameCandidate(v PopulationGeographicNameCandidate) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"source":"cartociudad_population"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsNGBEGeographicNameCandidate returns the union data inside the GeographicNameCandidate as a NGBEGeographicNameCandidate
+func (t GeographicNameCandidate) AsNGBEGeographicNameCandidate() (NGBEGeographicNameCandidate, error) {
+	var body NGBEGeographicNameCandidate
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromNGBEGeographicNameCandidate overwrites any union data inside the GeographicNameCandidate as the provided NGBEGeographicNameCandidate
+func (t *GeographicNameCandidate) FromNGBEGeographicNameCandidate(v NGBEGeographicNameCandidate) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"source":"ngbe"}`))
+	t.union = b
+	return err
+}
+
+// MergeNGBEGeographicNameCandidate performs a merge with any union data inside the GeographicNameCandidate, using the provided NGBEGeographicNameCandidate
+func (t *GeographicNameCandidate) MergeNGBEGeographicNameCandidate(v NGBEGeographicNameCandidate) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"source":"ngbe"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t GeographicNameCandidate) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"source"`
+	}
+	err := json.Unmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t GeographicNameCandidate) ValueByDiscriminator() (interface{}, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "cartociudad_population":
+		return t.AsPopulationGeographicNameCandidate()
+	case "ngbe":
+		return t.AsNGBEGeographicNameCandidate()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t GeographicNameCandidate) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *GeographicNameCandidate) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }
@@ -2372,6 +2650,9 @@ func (t *RouteEvaluationOutcome) UnmarshalJSON(b []byte) error {
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// SearchGeographicNames Search Galician populations and geographic features by name
+	// (POST /api/v1/geographic-name-searches)
+	SearchGeographicNames(w http.ResponseWriter, r *http.Request)
 	// GetLiveness Report whether the API process is running
 	// (GET /api/v1/health/live)
 	GetLiveness(w http.ResponseWriter, r *http.Request)
@@ -2400,6 +2681,20 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// SearchGeographicNames operation middleware
+func (siw *ServerInterfaceWrapper) SearchGeographicNames(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchGeographicNames(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // GetLiveness operation middleware
 func (siw *ServerInterfaceWrapper) GetLiveness(w http.ResponseWriter, r *http.Request) {
@@ -2693,6 +2988,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/routes/{routeId}", wrapper.GetRoute)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/routes/{routeId}/evaluation", wrapper.GetRouteEvaluation)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/location-evaluations", wrapper.EvaluateLocation)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/geographic-name-searches", wrapper.SearchGeographicNames)
 
 	return m
 }
@@ -2722,6 +3018,95 @@ type NotFoundJSONResponse struct {
 	Body ApiError
 
 	Headers NotFoundResponseHeaders
+}
+
+type SearchGeographicNamesRequestObject struct {
+	Body *SearchGeographicNamesJSONRequestBody
+}
+
+type SearchGeographicNamesResponseObject interface {
+	VisitSearchGeographicNamesResponse(w http.ResponseWriter) error
+}
+
+type SearchGeographicNames200ResponseHeaders struct {
+	CacheControl string
+}
+
+type SearchGeographicNames200JSONResponse struct {
+	Body    GeographicNameSearchResponse
+	Headers SearchGeographicNames200ResponseHeaders
+}
+
+func (response SearchGeographicNames200JSONResponse) VisitSearchGeographicNamesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchGeographicNames400ResponseHeaders struct {
+	CacheControl string
+}
+
+type SearchGeographicNames400JSONResponse struct {
+	Body    GeographicNameSearchApiError
+	Headers SearchGeographicNames400ResponseHeaders
+}
+
+func (response SearchGeographicNames400JSONResponse) VisitSearchGeographicNamesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchGeographicNames500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response SearchGeographicNames500JSONResponse) VisitSearchGeographicNamesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchGeographicNames503ResponseHeaders struct {
+	CacheControl string
+}
+
+type SearchGeographicNames503JSONResponse struct {
+	Body    GeographicNameSearchApiError
+	Headers SearchGeographicNames503ResponseHeaders
+}
+
+func (response SearchGeographicNames503JSONResponse) VisitSearchGeographicNamesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type GetLivenessRequestObject struct {
@@ -3179,6 +3564,9 @@ func (response GetRouteEvaluation503JSONResponse) VisitGetRouteEvaluationRespons
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// SearchGeographicNames Search Galician populations and geographic features by name
+	// (POST /api/v1/geographic-name-searches)
+	SearchGeographicNames(ctx context.Context, request SearchGeographicNamesRequestObject) (SearchGeographicNamesResponseObject, error)
 	// GetLiveness Report whether the API process is running
 	// (GET /api/v1/health/live)
 	GetLiveness(ctx context.Context, request GetLivenessRequestObject) (GetLivenessResponseObject, error)
@@ -3236,6 +3624,37 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// SearchGeographicNames operation middleware
+func (sh *strictHandler) SearchGeographicNames(w http.ResponseWriter, r *http.Request) {
+	var request SearchGeographicNamesRequestObject
+
+	var body SearchGeographicNamesJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SearchGeographicNames(ctx, request.(SearchGeographicNamesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SearchGeographicNames")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SearchGeographicNamesResponseObject); ok {
+		if err := validResponse.VisitSearchGeographicNamesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // GetLiveness operation middleware

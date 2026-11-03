@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { EvaluateLocationData, EvaluateLocationErrors, EvaluateLocationResponses, GetLivenessData, GetLivenessErrors, GetLivenessResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetRouteData, GetRouteErrors, GetRouteEvaluationData, GetRouteEvaluationErrors, GetRouteEvaluationResponses, GetRouteResponses, ListRoutesData, ListRoutesErrors, ListRoutesResponses } from './types.gen';
+import type { EvaluateLocationData, EvaluateLocationErrors, EvaluateLocationResponses, GetLivenessData, GetLivenessErrors, GetLivenessResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetRouteData, GetRouteErrors, GetRouteEvaluationData, GetRouteEvaluationErrors, GetRouteEvaluationResponses, GetRouteResponses, ListRoutesData, ListRoutesErrors, ListRoutesResponses, SearchGeographicNamesData, SearchGeographicNamesErrors, SearchGeographicNamesResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -60,6 +60,20 @@ export const getRouteEvaluation = <ThrowOnError extends boolean = false>(options
  */
 export const evaluateLocation = <ThrowOnError extends boolean = false>(options: Options<EvaluateLocationData, ThrowOnError>): RequestResult<EvaluateLocationResponses, EvaluateLocationErrors, ThrowOnError> => (options.client ?? client).post<EvaluateLocationResponses, EvaluateLocationErrors, ThrowOnError>({
     url: '/api/v1/location-evaluations',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Search Galician populations and geographic features by name
+ *
+ * Searches the submitted text among CartoCiudad populations and admitted NGBE geographic features. The text travels in the body, never in the URL. Results keep their source order; rank never implies a choice, and choosing one still requires its resolution and the selected point's eligibility check. No result is a confirmed location.
+ */
+export const searchGeographicNames = <ThrowOnError extends boolean = false>(options: Options<SearchGeographicNamesData, ThrowOnError>): RequestResult<SearchGeographicNamesResponses, SearchGeographicNamesErrors, ThrowOnError> => (options.client ?? client).post<SearchGeographicNamesResponses, SearchGeographicNamesErrors, ThrowOnError>({
+    url: '/api/v1/geographic-name-searches',
     ...options,
     headers: {
         'Content-Type': 'application/json',
