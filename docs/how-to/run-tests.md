@@ -6,6 +6,16 @@ Desde a raíz do repositorio, usa o gate completo antes de propoñer un cambio:
 make check
 ```
 
+A proba interna de admisión compartida entre busca e resolución rexistra a
+limpeza antes de iniciar as operacións, detecta unha operación que remata antes
+de reter todas as peticións e acouta a espera e a limpeza a cinco segundos
+cada unha. Unha regresión en proceso separado comproba o fallo explícito e a
+limpeza sen bloquear a suite enteira. Podes executar estas probas con:
+
+```sh
+go test -race -count=1 -run 'TestSharedAdmission|TestSearchAndResolutionShareOneOperationLimit' ./internal/locationexperience/resolve
+```
+
 O gate non inicia PostgreSQL nin executa as probas de integración. Para estas,
 inicia e migra primeiro a base de desenvolvemento:
 
