@@ -13,11 +13,15 @@ Só existen os adaptadores internos de CartoCiudad,
 e do NGBE, [`internal/locationexperience/ngbe`](../../internal/locationexperience/ngbe),
 o caso de uso que coordina unha busca e admite os seus candidatos en
 [`internal/locationexperience/search`](../../internal/locationexperience/search),
+o que resolve un candidato escollido a un punto en
+[`internal/locationexperience/resolve`](../../internal/locationexperience/resolve),
 e o límite de operacións simultáneas en
 [`internal/locationexperience/searchlimit`](../../internal/locationexperience/searchlimit).
 As probas compóñenos xuntos contra provedores locais, pero ningunha operación
-HTTP, interface nin configuración os emprega aínda, polo que a busca non está
-dispoñible para ninguén.
+HTTP, interface nin configuración os emprega aínda, polo que nin a busca nin
+a resolución están dispoñibles para ninguén. Un punto resolto aínda non é
+unha localización confirmada: a confirmación posterior comproba a súa
+elixibilidade en Galicia.
 
 ## Candidatos de CartoCiudad
 
@@ -56,7 +60,7 @@ Un filtro de provincia non proba que un punto estea en Galicia.
 Un cliente propio, distinto do dos candidatos, le unha poboación escollida
 co punto fixo `https://www.cartociudad.es/geocoder/api/geocoder/find`. Envía
 só o identificador exacto, sen recortalo nin cambialo, e o tipo fixo
-`poblacion`; nunca envía texto de busca. Aínda non o usa ningún caso de uso.
+`poblacion`; nunca envía texto de busca. Úsao só o caso de uso de resolución.
 
 - A resposta só vale se o seu identificador coincide exactamente co pedido,
   o tipo é `poblacion` e trae nome de poboación. Municipio e provincia
@@ -90,7 +94,7 @@ petición, polo que nin rutas nin URL chegan ao camiño.
   correspóndelle ao paso seguinte, non ao adaptador.
 - Un elemento inexistente ou inválido son ausencias do elemento escollido,
   distintas dun fallo da fonte (transporte, estado, tamaño ou JSON non
-  válido), para que a futura resolución as poida diferenciar. A busca segue
+  válido), para que a resolución as poida diferenciar. A busca segue
   contando ambas como consultas fallidas.
 - O nome oficial é o único nome que mostrará un resultado do NGBE.
 
@@ -179,8 +183,11 @@ rexistran nada.
 
 Como moito catro operacións de nome xeográfico corren á vez por cada límite
 construído; a quinta rexéitase de inmediato como ocupada, sen facer ningunha
-petición. A busca e a futura resolución dun candidato escollido terán que
-compartir o mesmo límite.
+petición. A busca e a resolución dun candidato escollido teñen que compartir
+o mesmo límite; as probas compoñen ambas cunha soa instancia e comproban que
+compiten polas mesmas catro prazas, tamén a través das súas copias, que unha
+operación cancelada conserva a súa praza ata que remata o traballo delegado e
+que as prazas se poden volver usar.
 
 As probas da busca composta usan os adaptadores reais, o caso de uso e o
 límite contra provedores locais. Comproban que o texto, os identificadores,
@@ -189,6 +196,15 @@ diagnósticos nin aos rexistros, que as peticións só levan a identidade fixa
 e que nunca se alcanza outro destino. O único rexistro estruturado da busca,
 con campos permitidos, corresponderá á futura operación HTTP que decida o seu
 resultado; aínda non existe.
+
+As probas da resolución composta fan o mesmo coas dúas fontes: cada
+resolución fai exactamente unha petición, ou ningunha se a selección non é
+válida, distingue un elemento ausente ou inutilizable dun fallo da fonte e
+rexeita unha clase oficial do NGBE que deixou de admitirse e o marcador 0,0.
+Os identificadores, nomes, coordenadas, corpos e URL hostís non chegan aos
+erros nin aos rexistros, as peticións só levan a identidade fixa e ningún
+outro texto da fonte, como o enderezo ou o municipio, substitúe un nome
+oficial ausente.
 
 As probas usan respostas locais construídas a partir de mostras públicas
 obtidas o 2 de novembro de 2026: de CartoCiudad para «San Martiño», «Monte
