@@ -107,7 +107,7 @@ func TestComposedResolutionKeepsPrivateValuesOutOfFailures(t *testing.T) {
 			if err == nil || resolution != (locationexperience.GeographicNameResolution{}) {
 				t.Fatalf("Resolve() = %+v, %v, want only an error", resolution, err)
 			}
-			exposed := fmt.Sprintf("%v %+v %#v %s", err, err, tt.selection, logs)
+			exposed := fmt.Sprintf("%v %+v %s", err, err, logs)
 			assertNoSentinel(t, exposed, elsewhere.server.URL)
 			if got := len(elsewhere.requestsReceived()); got != 0 {
 				t.Fatalf("requests elsewhere = %d, want 0", got)

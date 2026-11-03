@@ -242,7 +242,7 @@ func TestComposedResolutionOutcomes(t *testing.T) {
 
 			got, err := runResolve(context.Background(), newResolver(t, p, nil), searchlimit.New(), tt.selection)
 
-			if !errors.Is(err, tt.wantErr) || (tt.wantErr == nil && err != nil) {
+			if !errors.Is(err, tt.wantErr) {
 				t.Fatalf("Resolve() error = %v, want %v", err, tt.wantErr)
 			}
 			if !reflect.DeepEqual(got, tt.want) {
