@@ -12,7 +12,7 @@ actual expón estes extremos públicos, sen autenticación:
 | `GET /api/v1/routes/{routeId}/evaluation` | `200` co detalle público da ruta e a valoración dos seus puntos; `400 {"code":"invalid_request"}` se `routeId` non é un UUID ou hai calquera query string; `404 {"code":"not_found"}` se a ruta non está publicada; `503 {"status":"unavailable"}` se a publicación cambia de novo mentres se valora; `500 {"status":"error"}` ante fallo interno ou prazo esgotado. |
 | `POST /api/v1/location-evaluations` | Operación completa: o servidor da aplicación compóna coa consulta real, cun único manexador por proceso. `400 {"code":"invalid_request"}` se o corpo non cumpre o contrato ou hai calquera query string. Véxase [valoración dunha localización](#valoración-dunha-localización). |
 | `POST /api/v1/geographic-name-searches` | Operación rexistrada no contrato e composta só como opción explícita, aínda non activa na aplicación: sen ela, unha busca válida responde o `500 {"status":"error"}` xenérico. `400 {"code":"invalid_request"}` se o corpo non cumpre o contrato ou hai calquera query string. Véxase [busca de nomes xeográficos](#busca-de-nomes-xeográficos). |
-| `POST /api/v1/geographic-name-resolutions` | Operación rexistrada no contrato pero aínda sen composición: unha selección válida responde o `500 {"status":"error"}` xenérico. `400 {"code":"invalid_request"}` se o corpo non cumpre o esquema. Véxase [resolución dun nome xeográfico](#resolución-dun-nome-xeográfico). |
+| `POST /api/v1/geographic-name-resolutions` | Operación rexistrada no contrato pero aínda sen composición: unha selección válida responde o `500 {"status":"error"}` xenérico. `400 {"code":"invalid_request"}` se o corpo non cumpre o contrato ou hai calquera query string. Véxase [resolución dun nome xeográfico](#resolución-dun-nome-xeográfico). |
 
 A validación do contrato le como máximo 1024 bytes do corpo dunha petición
 documentada, aínda que `Content-Length` falte ou indique outro tamaño. Un corpo
@@ -244,13 +244,19 @@ coordenada, nin nome, nin orde, nin texto. Con `cartociudad_population`, `id`
 cumpre `^[A-Za-z0-9_.:-]{1,64}$`; con `ngbe`, `^[0-9]{1,20}$`. O identificador
 consérvase tal como chega, incluídos os ceros á esquerda.
 
-**Estado.** O contrato e o enrutador xerado xa rexistran a operación, e un corpo
-que incumpre o esquema responde o `400 invalid_request` sen chegar a ela. Aínda
-non hai ningunha composición que a sirva: unha selección válida responde o `500
-{"status":"error"}` xenérico, sen o identificador no rexistro. Por tanto, as
-demais respostas seguintes son contrato acordado, que a aplicación aínda non
-entrega, e as garantías de transporte da busca aínda non se estenden a esta
-operación.
+A operación rexeita con `400 invalid_request`, antes de chegar a ela, calquera
+query string non baleira (un `?` sen parámetros non conta), un corpo de máis de
+1.024 bytes, UTF-8 inválido, contido despois do valor JSON e calquera corpo que
+incumpra o esquema. Un corpo válido chega sen cambios á descodificación xerada.
+Ningunha negativa do transporte nin o seu rexistro repite o identificador. Quen
+se desconecta non recibe resposta, aínda que o resultado chegue tarde, e un
+prazo de quen chama vencido ao entregar a resposta dá o `500 {"status":"error"}`
+xenérico.
+
+**Estado.** Aínda non hai ningunha composición que a sirva: unha selección
+válida responde o `500 {"status":"error"}` xenérico, sen o identificador no
+rexistro. Por tanto, as demais respostas seguintes son contrato acordado, que a
+aplicación aínda non entrega.
 
 A `200` `ResolvedGeographicName` leva `source`, `id`, `name`, `kind` e unha
 `coordinate` WGS 84 obrigatoria distinta de 0,0, e `municipality` e `province`

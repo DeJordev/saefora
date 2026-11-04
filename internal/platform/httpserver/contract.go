@@ -38,6 +38,11 @@ const locationEvaluationOperationID = "EvaluateLocation"
 // body, which must also be well-formed before any decoder reads it.
 const geographicNameSearchOperationID = "SearchGeographicNames"
 
+// geographicNameResolutionOperationID names the geographic-name resolution
+// operation, capitalized like routeEvaluationOperationID. Its selection travels
+// only in the body, which must also be well-formed before any decoder reads it.
+const geographicNameResolutionOperationID = "ResolveGeographicName"
+
 // listRoutesOperationID names the route list operation as the embedded
 // specification presents it, capitalized like routeEvaluationOperationID.
 const listRoutesOperationID = "ListRoutes"
@@ -125,7 +130,7 @@ func (v *contractValidator) middleware(next http.Handler) http.Handler {
 		}
 
 		r.Body = http.MaxBytesReader(w, r.Body, maxRequestBodyBytes)
-		if route.Operation.OperationID == geographicNameSearchOperationID && !readsWellFormedJSON(r) {
+		if requiresWellFormedBody(route) && !readsWellFormedJSON(r) {
 			v.reject(w, route)
 			return
 		}
@@ -150,7 +155,16 @@ func refusesQuery(route *routers.Route) bool {
 		return false
 	}
 	id := route.Operation.OperationID
-	return id == routeEvaluationOperationID || id == locationEvaluationOperationID || id == geographicNameSearchOperationID
+	return id == routeEvaluationOperationID || id == locationEvaluationOperationID ||
+		id == geographicNameSearchOperationID || id == geographicNameResolutionOperationID
+}
+
+// requiresWellFormedBody reports whether route's operation carries personal
+// input in a body whose raw bytes must be checked before decoding. Other
+// operations keep the decoder's existing treatment of the same bytes.
+func requiresWellFormedBody(route *routers.Route) bool {
+	id := route.Operation.OperationID
+	return id == geographicNameSearchOperationID || id == geographicNameResolutionOperationID
 }
 
 // readsWellFormedJSON reads r's already bounded body in full and reports
