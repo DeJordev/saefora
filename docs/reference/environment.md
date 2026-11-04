@@ -43,3 +43,11 @@ preparación da API. A configuración garda a clave nun tipo que a substitúe po
 Non gardes unha clave real en ficheiros rastrexados. As variables de Make que
 modifican as comprobacións ou o bootstrap figuran na
 [referencia de Make](make-and-quality.md).
+
+## Provedores de nomes xeográficos
+
+A busca e a resolución de nomes xeográficos non teñen variables de ambiente nin
+cambian a configuración de arranque. Os extremos oficiais de CartoCiudad e do
+NGBE están fixados no código, sen interruptor de activación nin opción para
+substituílos, e construír os seus clientes non fai ningunha petición. O estado
+de cada operación na API figura na [referencia da API](http-api.md).
