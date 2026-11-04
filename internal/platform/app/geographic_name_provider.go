@@ -2,12 +2,15 @@ package app
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 
 	"github.com/DeJordev/saefora/internal/locationexperience/cartociudad"
 	"github.com/DeJordev/saefora/internal/locationexperience/ngbe"
+	locationapi "github.com/DeJordev/saefora/internal/locationexperience/publicapi"
 	"github.com/DeJordev/saefora/internal/locationexperience/resolve"
 	"github.com/DeJordev/saefora/internal/locationexperience/search"
+	"github.com/DeJordev/saefora/internal/locationexperience/searchlimit"
 )
 
 // errGeographicNameProviderConfiguration is the fixed construction failure; it
@@ -71,6 +74,16 @@ func newGeographicNames(provider geographicNameProvider) (geographicNames, error
 		resolver:  resolve.New(populations, items),
 		transport: provider.transport,
 	}, nil
+}
+
+// options composes both public operations behind one new admission limit, so
+// a process calls it once.
+func (n geographicNames) options(logger *slog.Logger) []Option {
+	limit := searchlimit.New()
+	return []Option{
+		WithGeographicNameSearch(locationapi.NewSearchHandler(n.searcher, limit, logger)),
+		WithGeographicNameResolution(locationapi.NewResolutionHandler(n.resolver, limit)),
+	}
 }
 
 // Close releases the transport's idle connections, once serving has stopped.

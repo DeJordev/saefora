@@ -39,9 +39,9 @@ const (
 	shutdownTimeout         = 10 * time.Second
 )
 
-// dependencies are the API's database-backed collaborators. Close releases
-// the one PostgreSQL pool they share and the forecast client's idle
-// connections, after the server has stopped.
+// dependencies are the API's long-lived collaborators. Close releases the one
+// PostgreSQL pool they share and the idle connections of the forecast client
+// and the geographic-name providers, after the server has stopped.
 type dependencies interface {
 	health.DependencyChecker
 	Routes() *publicroute.UseCase
@@ -49,6 +49,7 @@ type dependencies interface {
 	RouteEvaluations() evaluationapi.Evaluator
 	RouteAvailability() availability.Reader
 	LocationEvaluations(forecastconfig.APIKey) (locationapi.Evaluator, error)
+	GeographicNames() geographicNames
 	Close()
 }
 
@@ -63,12 +64,21 @@ type postgresDependencies struct {
 	routes      *publicroute.UseCase
 	list        *publicroute.ListUseCase
 	evaluations *evaluate.UseCase
+	names       geographicNames
 }
 
-// Close releases the pool, then the forecast client's idle connections.
+// Close releases the pool, then the idle connections of the forecast client
+// and the geographic-name providers.
 func (d postgresDependencies) Close() {
 	d.Checker.Close()
 	d.forecast.client.CloseIdleConnections()
+	d.names.Close()
+}
+
+// GeographicNames returns the search and resolution collaborators, which need
+// neither the pool nor the forecast provider.
+func (d postgresDependencies) GeographicNames() geographicNames {
+	return d.names
 }
 
 func (d postgresDependencies) Routes() *publicroute.UseCase {
@@ -96,15 +106,31 @@ func openPostgres(ctx context.Context, databaseURL string, expectedVersion int64
 	return openPostgresWithForecast(ctx, databaseURL, expectedVersion, officialForecastProvider())
 }
 
-// openPostgresWithForecast is openPostgres with an injected forecast
-// provider. It releases the provider's idle connections when it fails.
+// openPostgresWithForecast is openPostgres with an injected forecast provider.
 func openPostgresWithForecast(ctx context.Context, databaseURL string, expectedVersion int64, provider forecastProvider) (dependencies, error) {
+	return openPostgresWithProviders(ctx, databaseURL, expectedVersion, provider, officialGeographicNameProvider())
+}
+
+// openPostgresWithProviders builds the dependencies from both injected
+// providers, without any network work, and owns them until Close. When it
+// fails it releases the idle connections of whichever provider it holds.
+func openPostgresWithProviders(ctx context.Context, databaseURL string, expectedVersion int64, provider forecastProvider,
+	nameProvider geographicNameProvider) (dependencies, error) {
+	names, err := newGeographicNames(nameProvider)
+	if err != nil {
+		if provider.client != nil {
+			provider.client.CloseIdleConnections()
+		}
+		return nil, err
+	}
 	if provider.client == nil {
+		names.Close()
 		return nil, errors.New("forecast provider configuration failed")
 	}
 	pool, err := database.NewPool(ctx, databaseURL)
 	if err != nil {
 		provider.client.CloseIdleConnections()
+		names.Close()
 		return nil, err
 	}
 	store := routepostgres.NewStore(pool)
@@ -116,6 +142,7 @@ func openPostgresWithForecast(ctx context.Context, databaseURL string, expectedV
 		routes:      publicroute.NewUseCase(store, time.Now),
 		list:        publicroute.NewListUseCase(store, time.Now),
 		evaluations: newRouteEvaluations(store, forecastpostgres.NewSeriesReader(pool)),
+		names:       names,
 	}, nil
 }
 
@@ -205,7 +232,7 @@ func run(runtime runtime) int {
 // the internal route availability check, both signing with one signer of the
 // configured key, which configuration loading has already validated, and
 // location consultation with the configured forecast key. It is called once
-// per process, so the location limits are built once. It fails unless
+// per process, so the location and name limits are built once. It fails unless
 // HTTPAddr is a literal loopback binding or the forecast provider is unusable.
 func newAPIServer(configuration config.Config, deps dependencies, logger *slog.Logger) (*http.Server, error) {
 	locations, err := deps.LocationEvaluations(configuration.ForecastAPIKey)
@@ -219,11 +246,12 @@ func newAPIServer(configuration config.Config, deps dependencies, logger *slog.L
 
 // assembleHandler composes every public operation for production. Route
 // evaluation is always wired and signs with signer; location evaluation
-// consults locations behind one shared admission limit.
+// consults locations behind one shared admission limit, and geographic-name
+// search and resolution share another, independent of it.
 func assembleHandler(deps dependencies, signer publicationtoken.Signer, locations locationapi.Evaluator, logger *slog.Logger) api.StrictServerInterface {
 	evaluations := evaluationapi.NewHandler(deps.RouteEvaluations(), signer, logger)
-	return NewHandlerWithEvaluation(deps, deps.Routes(), deps.RouteList(), evaluations,
-		WithLocationEvaluation(locationapi.NewHandler(locations, logger)))
+	options := append(deps.GeographicNames().options(logger), WithLocationEvaluation(locationapi.NewHandler(locations, logger)))
+	return NewHandlerWithEvaluation(deps, deps.Routes(), deps.RouteList(), evaluations, options...)
 }
 
 // serveUntilSignal serves until a shutdown signal or a server failure and

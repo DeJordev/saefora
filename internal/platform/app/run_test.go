@@ -361,6 +361,10 @@ func (c *fakeChecker) LocationEvaluations(forecastconfig.APIKey) (locationapi.Ev
 	return nil, nil
 }
 
+func (c *fakeChecker) GeographicNames() geographicNames {
+	return geographicNames{}
+}
+
 func (c *fakeChecker) Close() {
 	c.closed = true
 }
