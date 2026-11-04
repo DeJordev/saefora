@@ -24,7 +24,9 @@ os provedores reais nin a activa, e sen ela unha busca válida responde o 500
 xenérico. A resolución ten a operación HTTP
 `POST /api/v1/geographic-name-resolutions` e o adaptador
 `publicapi.ResolutionHandler`, que une o caso de uso coa súa proxección
-pública, pero a API aínda non o compón: unha resolución válida responde o 500
+pública, pero a API só o compón como opción explícita
+(`app.WithGeographicNameResolution`): a aplicación aínda non constrúe os
+provedores reais nin a activa, e sen ela unha resolución válida responde o 500
 xenérico. Ningunha interface nin configuración emprega a busca nin a
 resolución, polo que ningunha está dispoñible para ninguén. Un punto resolto
 aínda non é unha localización confirmada: a confirmación posterior comproba
