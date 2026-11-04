@@ -18,17 +18,13 @@ o que resolve un candidato escollido a un punto en
 e o límite de operacións simultáneas en
 [`internal/locationexperience/searchlimit`](../../internal/locationexperience/searchlimit).
 A busca ten ademais a operación HTTP `POST /api/v1/geographic-name-searches`,
-descrita na [referencia da API](../reference/http-api.md#busca-de-nomes-xeográficos),
-pero a API só a compón como opción explícita: a aplicación aínda non constrúe
-os provedores reais nin a activa, e sen ela unha busca válida responde o 500
-xenérico. A resolución ten a operación HTTP
+descrita na [referencia da API](../reference/http-api.md#busca-de-nomes-xeográficos).
+A resolución ten a operación HTTP
 `POST /api/v1/geographic-name-resolutions` e o adaptador
 `publicapi.ResolutionHandler`, que une o caso de uso coa súa proxección
-pública, pero a API só o compón como opción explícita
-(`app.WithGeographicNameResolution`): a aplicación aínda non constrúe os
-provedores reais nin a activa, e sen ela unha resolución válida responde o 500
-xenérico. Ningunha interface nin configuración emprega a busca nin a
-resolución, polo que ningunha está dispoñible para ninguén. Un punto resolto
+pública. A aplicación constrúe os provedores oficiais e compón ambas por
+defecto, sen variables de ambiente; a interface web aínda non as emprega. Un
+punto resolto
 aínda non é unha localización confirmada: a confirmación posterior comproba
 a súa elixibilidade en Galicia.
 
