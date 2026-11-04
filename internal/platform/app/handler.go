@@ -26,6 +26,9 @@ type apiHandler struct {
 	// searches is nil when composed without geographic-name search, which
 	// must then fail closed.
 	searches *locationapi.SearchHandler
+	// resolutions is nil when composed without geographic-name resolution,
+	// which must then fail closed.
+	resolutions *locationapi.ResolutionHandler
 }
 
 // Option composes an optional operation into the strict API.
@@ -44,6 +47,13 @@ func WithGeographicNameSearch(searches locationapi.SearchHandler) Option {
 	return func(h *apiHandler) { h.searches = &searches }
 }
 
+// WithGeographicNameResolution answers selected-name resolutions through
+// resolutions. Its copies share one admission limit, which a composition also
+// gives name search, so it constructs that limit once.
+func WithGeographicNameResolution(resolutions locationapi.ResolutionHandler) Option {
+	return func(h *apiHandler) { h.resolutions = &resolutions }
+}
+
 func compose(handler apiHandler, options []Option) api.StrictServerInterface {
 	for _, option := range options {
 		option(&handler)
@@ -54,8 +64,9 @@ func compose(handler apiHandler, options []Option) api.StrictServerInterface {
 // NewHandler composes the strict API from its capability handlers: health
 // checks through checker, route detail through routes and route summaries
 // through list. It wires no route evaluation; production composes with
-// NewHandlerWithEvaluation. Without WithLocationEvaluation or
-// WithGeographicNameSearch among options, that operation fails closed.
+// NewHandlerWithEvaluation. Without WithLocationEvaluation,
+// WithGeographicNameSearch or WithGeographicNameResolution among options, that
+// operation fails closed.
 func NewHandler(checker health.DependencyChecker, routes *publicroute.UseCase, list *publicroute.ListUseCase,
 	options ...Option) api.StrictServerInterface {
 	return compose(apiHandler{Handler: health.NewHandler(checker), routes: publicapi.NewHandler(routes, list)}, options)
