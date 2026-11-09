@@ -243,6 +243,20 @@ erros nin aos rexistros, as peticións só levan a identidade fixa e ningún
 outro texto da fonte, como o enderezo ou o municipio, substitúe un nome
 oficial ausente.
 
+As probas da aplicación completa percorren o ensamblado de produción e os
+clientes reais contra respostas locais, sen rede. Unha busca ofrece unha
+poboación e un nome do NGBE, e reenviar cada un tal como chegou resólveo cunha
+soa petición. Comproban cada resultado da resolución e o contrato publicado das
+respostas; que unha resposta tardía nunca chega a quen xa rematou; que buscas e
+resolucións compiten polas mesmas catro prazas, que quedan libres ao rematar; e
+que ás fontes só lles chega a identidade fixa, nunca as cabeceiras, a dirección
+nin as credenciais de quen consulta. Estas operacións non fan ningunha petición
+ao provedor meteorolóxico nin abren conexións coa base de datos, onde está o
+arquivo da predición, de modo que seguen respondendo aínda que a consulta
+meteorolóxica non poida facerse. Non se contacta ningún servizo real
+nin se cobre ningunha interface: isto proba a operación da aplicación, non a
+dispoñibilidade das fontes nin o despregamento.
+
 As probas usan respostas locais construídas a partir de mostras públicas
 obtidas o 2 de novembro de 2026: de CartoCiudad para «San Martiño», «Monte
 Pindo» e «Santiago de Compostela», e do NGBE para os elementos 55117 e 57145

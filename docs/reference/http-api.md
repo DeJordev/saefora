@@ -255,7 +255,11 @@ oficiais, a través da opción `app.WithGeographicNameResolution`, ao redor do
 adaptador de resolución de location-experience e dun límite de admisión
 compartido coa busca. Unha composición sen esa opción responde a unha selección
 válida o `500 {"status":"error"}` xenérico, sen o identificador no rexistro. A
-resolución só delega a resolución.
+resolución só delega a resolución. Nin ela nin a busca consultan a base de datos
+nin o provedor meteorolóxico, polo que, unha vez iniciada a API, seguen
+respondendo aínda que a consulta meteorolóxica non poida facerse; o inicio segue
+exixindo a mesma configuración e a preparación segue sen comprobar as fontes de
+nomes.
 
 A `200` `ResolvedGeographicName` leva `source`, `id`, `name`, `kind` e unha
 `coordinate` WGS 84 obrigatoria distinta de 0,0, e `municipality` e `province`
