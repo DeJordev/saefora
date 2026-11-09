@@ -57,7 +57,7 @@ async function consulted(evaluation: Fields, locale: Locale = 'gl'): Promise<Vue
 async function confirm(view: VueWrapper, point: typeof A) {
   await view.get('#location-latitude').setValue(String(point.latitude))
   await view.get('#location-longitude').setValue(String(point.longitude))
-  await view.get('form').trigger('submit')
+  await view.get('[data-coordinate-form]').trigger('submit')
   await flushPromises()
 }
 

@@ -73,7 +73,7 @@ async function consulted(first: Response, locale?: Locale): Promise<VueWrapper> 
   wrapper = mount(LocationConsultation, { attachTo: document.body, props: locale === undefined ? {} : { locale } })
   await wrapper.get('#location-latitude').setValue('42,8806')
   await wrapper.get('#location-longitude').setValue('-8,5457')
-  await wrapper.get('form').trigger('submit')
+  await wrapper.get('[data-coordinate-form]').trigger('submit')
   await flushPromises()
   return wrapper
 }
@@ -83,7 +83,7 @@ async function activate(view: VueWrapper, control: '[data-refresh]' | '[data-ret
   await flushPromises()
 }
 
-const status = (view: VueWrapper) => view.get('[role="status"]').text()
+const status = (view: VueWrapper) => view.get('[data-consultation-status]').text()
 const context = (view: VueWrapper) => view.find('[data-consultation-context]')
 const rowStarts = (view: VueWrapper) => view.findAll('#candidates-heading ~ ol > li > time:first-child').map((time) => time.attributes('datetime'))
 const shownDay = (view: VueWrapper) => (view.find('#location-day').exists() ? (view.get('#location-day').element as HTMLSelectElement).value : undefined)
@@ -96,7 +96,7 @@ describe('LocationConsultation refresh offer', () => {
 
     await wrapper.get('#location-latitude').setValue('42,8806')
     await wrapper.get('#location-longitude').setValue('-8,5457')
-    await wrapper.get('form').trigger('submit')
+    await wrapper.get('[data-coordinate-form]').trigger('submit')
     await flushPromises()
 
     expect(pending).toHaveLength(1)
@@ -315,7 +315,7 @@ describe('LocationConsultation failed refresh', () => {
     await activate(view, '[data-refresh]')
 
     await view.get('#location-latitude').setValue('43,3623')
-    await view.get('form').trigger('submit')
+    await view.get('[data-coordinate-form]').trigger('submit')
     await flushPromises()
 
     expect(pending).toHaveLength(2)

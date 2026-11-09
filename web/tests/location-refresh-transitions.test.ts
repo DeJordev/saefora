@@ -91,8 +91,8 @@ async function open(hash: string) {
 async function confirm(view: VueWrapper, point: Coordinate) {
   await view.get('#location-latitude').setValue(String(point.latitude))
   await view.get('#location-longitude').setValue(String(point.longitude))
-  ;(view.get('button[type="submit"]').element as HTMLButtonElement).focus()
-  await view.get('form').trigger('submit')
+  ;(view.get('[data-coordinate-form] button[type="submit"]').element as HTMLButtonElement).focus()
+  await view.get('[data-coordinate-form]').trigger('submit')
   await flushPromises()
 }
 
