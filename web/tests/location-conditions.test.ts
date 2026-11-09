@@ -95,7 +95,7 @@ function mountConsultation(locale: Locale = 'gl'): VueWrapper {
 async function confirm(view: VueWrapper, point = A) {
   await view.get('#location-latitude').setValue(String(point.latitude))
   await view.get('#location-longitude').setValue(String(point.longitude))
-  await view.get('form').trigger('submit')
+  await view.get('[data-coordinate-form]').trigger('submit')
   await flushPromises()
 }
 
@@ -295,7 +295,7 @@ describe('Location candidate conditions', () => {
 
     await view.get('#location-latitude').setValue('43,1')
     await view.get('#location-longitude').setValue('norte')
-    await view.get('form').trigger('submit')
+    await view.get('[data-coordinate-form]').trigger('submit')
     await flushPromises()
 
     expect(openStates(view)).toEqual([true, true, true, true])
@@ -309,7 +309,7 @@ describe('Location candidate conditions', () => {
 
     await confirm(view)
 
-    expect(view.get('[role="status"]').text()).toBe('Non foi posible interpretar a resposta do servizo. Téntao de novo.')
+    expect(view.get('[data-consultation-status]').text()).toBe('Non foi posible interpretar a resposta do servizo. Téntao de novo.')
     expect(view.findAll('details')).toHaveLength(0)
   })
 })

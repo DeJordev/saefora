@@ -54,7 +54,7 @@ function mountConsultation(): VueWrapper {
 async function confirm(view: VueWrapper, point = A) {
   await view.get('#location-latitude').setValue(String(point.latitude))
   await view.get('#location-longitude').setValue(String(point.longitude))
-  await view.get('form').trigger('submit')
+  await view.get('[data-coordinate-form]').trigger('submit')
   await flushPromises()
 }
 
@@ -97,7 +97,7 @@ async function openPolicy(view: VueWrapper): Promise<HTMLElement> {
 function snapshot(view: VueWrapper) {
   return {
     section: methodology(view).html(), open: policyDetails(view).open,
-    status: view.get('[role="status"]').text(), focus: document.activeElement,
+    status: view.get('[data-consultation-status]').text(), focus: document.activeElement,
   }
 }
 
@@ -209,7 +209,7 @@ describe('Location methodology after obsolete settlements', () => {
     const section = methodology(view).html()
 
     await view.get('#location-longitude').setValue('oeste')
-    await view.get('form').trigger('submit')
+    await view.get('[data-coordinate-form]').trigger('submit')
     await flushPromises()
 
     expect(methodology(view).html()).toBe(section)

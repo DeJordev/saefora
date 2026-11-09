@@ -71,7 +71,7 @@ async function consulted(response: Response, locale: Locale = 'gl'): Promise<Vue
 async function confirm(view: VueWrapper) {
   await view.get('#location-latitude').setValue(String(A.latitude))
   await view.get('#location-longitude').setValue(String(A.longitude))
-  await view.get('form').trigger('submit')
+  await view.get('[data-coordinate-form]').trigger('submit')
   await flushPromises()
 }
 
@@ -183,7 +183,7 @@ describe('LocationConsultation applied methodology', () => {
 
   it('opens and closes without a request, a status change or a focus move', async () => {
     const view = await consulted(evaluated(ready('hiking-v1')))
-    const status = view.get('[role="status"]').text()
+    const status = view.get('[data-consultation-status]').text()
     const summary = methodology(view).get('summary')
     ;(summary.element as HTMLElement).focus()
     const details = methodology(view).get('details').element as HTMLDetailsElement
@@ -196,7 +196,7 @@ describe('LocationConsultation applied methodology', () => {
     await flushPromises()
 
     expect(fetchSpy).toHaveBeenCalledTimes(1)
-    expect(view.get('[role="status"]').text()).toBe(status)
+    expect(view.get('[data-consultation-status]').text()).toBe(status)
     expect(document.activeElement).toBe(summary.element)
   })
 
