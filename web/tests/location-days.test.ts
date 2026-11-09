@@ -61,7 +61,7 @@ function mountConsultation(locale: Locale = 'gl'): VueWrapper {
 async function confirm(view: VueWrapper, point = SELECTED) {
   await view.get('#location-latitude').setValue(String(point.latitude).replace('.', ','))
   await view.get('#location-longitude').setValue(String(point.longitude))
-  await view.get('form').trigger('submit')
+  await view.get('[data-coordinate-form]').trigger('submit')
   await flushPromises()
 }
 
@@ -77,7 +77,7 @@ async function chooseDuration(view: VueWrapper, hours: number) {
   await flushPromises()
 }
 
-const status = (view: VueWrapper) => view.get('[role="status"]').text()
+const status = (view: VueWrapper) => view.get('[data-consultation-status]').text()
 const dayStatus = (view: VueWrapper) => view.get('[data-day-status]').text()
 const candidateRow = '#candidates-heading ~ ol > li'
 /** A row's visible summary, excluding any nested condition disclosure. */
@@ -279,7 +279,7 @@ describe('Location candidate day ownership', () => {
     await chooseDay(view, '2026-10-22')
 
     await view.get('#location-latitude').setValue('42.88060')
-    await view.get('form').trigger('submit')
+    await view.get('[data-coordinate-form]').trigger('submit')
     await flushPromises()
 
     expect(fetchSpy).toHaveBeenCalledTimes(2)
@@ -293,7 +293,7 @@ describe('Location candidate day ownership', () => {
     await chooseDay(view, '2026-10-22')
 
     await view.get('#location-latitude').setValue('norte')
-    await view.get('form').trigger('submit')
+    await view.get('[data-coordinate-form]').trigger('submit')
     await flushPromises()
 
     expect(fetchSpy).toHaveBeenCalledTimes(1)

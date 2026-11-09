@@ -64,7 +64,7 @@ function mountConsultation(): VueWrapper {
 async function confirm(view: VueWrapper, latitude: string, longitude: string) {
   await view.get('#location-latitude').setValue(latitude)
   await view.get('#location-longitude').setValue(longitude)
-  await view.get('form').trigger('submit')
+  await view.get('[data-coordinate-form]').trigger('submit')
   await flushPromises()
 }
 
@@ -77,7 +77,7 @@ function controlledRequests() {
   return pending
 }
 
-const status = (view: VueWrapper) => view.get('[role="status"]').text()
+const status = (view: VueWrapper) => view.get('[data-consultation-status]').text()
 const candidateRow = '#candidates-heading ~ ol > li'
 /** A row's visible summary, excluding any nested condition disclosure. */
 const summaryText = (row: Element) => [...row.childNodes]
@@ -342,7 +342,7 @@ describe('LocationConsultation request ownership', () => {
     await confirm(view, '42,8806', '-8,5457')
 
     expect(status(view)).toBe('Consultando a valoración meteorolóxica do punto.')
-    expect(view.get('button[type="submit"]').attributes('aria-disabled')).toBeUndefined()
+    expect(view.get('[data-coordinate-form] button[type="submit"]').attributes('aria-disabled')).toBeUndefined()
     pending[0]!.settle(evaluated({ status: 'temporary_failure' }))
     await flushPromises()
     await view.get('[data-retry]').trigger('click')
@@ -643,7 +643,7 @@ describe('LocationConsultation duration', () => {
     await view.get('#location-latitude').setValue(latitude)
     await view.get('#location-longitude').setValue(longitude)
     if (submitDraft) {
-      await view.get('form').trigger('submit')
+      await view.get('[data-coordinate-form]').trigger('submit')
       await flushPromises()
     }
     const pending = controlledRequests()

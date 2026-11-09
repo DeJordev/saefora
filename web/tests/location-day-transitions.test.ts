@@ -56,7 +56,7 @@ function mountConsultation(): VueWrapper {
 async function confirm(view: VueWrapper, point = A) {
   await view.get('#location-latitude').setValue(String(point.latitude))
   await view.get('#location-longitude').setValue(String(point.longitude))
-  await view.get('form').trigger('submit')
+  await view.get('[data-coordinate-form]').trigger('submit')
   await flushPromises()
 }
 
@@ -80,7 +80,7 @@ async function chooseDuration(view: VueWrapper, hours: number) {
   await flushPromises()
 }
 
-const status = (view: VueWrapper) => view.get('[role="status"]').text()
+const status = (view: VueWrapper) => view.get('[data-consultation-status]').text()
 const dayStatus = (view: VueWrapper) => view.get('[data-day-status]').text()
 const heading = (view: VueWrapper) => view.get('#candidates-heading').text()
 const candidateRow = '#candidates-heading ~ ol > li'
@@ -229,7 +229,7 @@ describe('Location day across consultations of the same point', () => {
 
     await chooseDuration(view, 4)
     await view.get('#location-latitude').setValue('42.88060')
-    await view.get('form').trigger('submit')
+    await view.get('[data-coordinate-form]').trigger('submit')
     await flushPromises()
     await settle(2, ready(A_DAYS, 4))
     await settle(1, ready(['2026-10-21T10:00:00Z'], 4))
@@ -246,7 +246,7 @@ describe('Location day across consultations of the same point', () => {
 
     await chooseDuration(view, 4)
     await view.get('#location-longitude').setValue('oeste')
-    await view.get('form').trigger('submit')
+    await view.get('[data-coordinate-form]').trigger('submit')
     await flushPromises()
     await settle(1, ready(A_DAYS, 4))
 

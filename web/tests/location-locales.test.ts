@@ -62,11 +62,11 @@ function mountConsultation(locale?: Locale): VueWrapper {
 async function confirm(view: VueWrapper, latitude = '42,8806', longitude = '-8,5457') {
   await view.get('#location-latitude').setValue(latitude)
   await view.get('#location-longitude').setValue(longitude)
-  await view.get('form').trigger('submit')
+  await view.get('[data-coordinate-form]').trigger('submit')
   await flushPromises()
 }
 
-const status = (view: VueWrapper) => view.get('[role="status"]').text()
+const status = (view: VueWrapper) => view.get('[data-consultation-status]').text()
 const candidateRow = '#candidates-heading ~ ol > li'
 /** A row's visible summary, excluding any nested condition disclosure. */
 const summaryText = (row: Element) => [...row.childNodes]
@@ -106,7 +106,7 @@ describe('LocationConsultation locale', () => {
 
     expect(view.get('h2').text()).toBe('Consultar un punto')
     expect(view.get('label[for="location-latitude"]').text()).toBe('Latitude')
-    expect(view.get('button[type="submit"]').text()).toBe('Consultar o punto')
+    expect(view.get('[data-coordinate-form] button[type="submit"]').text()).toBe('Consultar o punto')
   })
 
   it('labels the Spanish fields, hints, durations and confirmation', () => {
@@ -119,7 +119,7 @@ describe('LocationConsultation locale', () => {
     expect(view.get('#location-longitude-hint').text()).toBe('Grados decimales WGS 84, por ejemplo -8,5457.')
     expect(view.get('label[for="location-duration"]').text()).toBe('Duración de las ventanas')
     expect(view.findAll('option').map((option) => option.text())).toEqual(['2 horas', '4 horas', '6 horas'])
-    expect(view.get('button[type="submit"]').text()).toBe('Consultar el punto')
+    expect(view.get('[data-coordinate-form] button[type="submit"]').text()).toBe('Consultar el punto')
     expect(status(view)).toBe('')
   })
 
@@ -160,7 +160,7 @@ describe('LocationConsultation locale', () => {
   it('announces Spanish loading for the confirmed point without moving focus', async () => {
     fetchSpy.mockImplementation(() => new Promise(() => {}))
     const view = mountConsultation('es')
-    const submit = view.get('button[type="submit"]').element as HTMLButtonElement
+    const submit = view.get('[data-coordinate-form] button[type="submit"]').element as HTMLButtonElement
     submit.focus()
 
     await confirm(view)
@@ -372,7 +372,7 @@ describe('Spanish location entry', () => {
   it('mounts the Spanish consultation after hydration without requesting a forecast', () => {
     wrapper = mount(SpanishLocationEntryPage, { global: { stubs: { ClientOnly: hydrated } } })
 
-    const form = wrapper.get('main form')
+    const form = wrapper.get('main [data-coordinate-form]')
     expect(form.get('label[for="location-latitude"]').text()).toBe('Latitud')
     expect(form.get('button[type="submit"]').text()).toBe('Consultar el punto')
     expect(fetchSpy).not.toHaveBeenCalled()
@@ -421,7 +421,7 @@ describe('Spanish location entry', () => {
 
     it('follows navigation to the Spanish routes and back without remounting the consultation', async () => {
       const view = mountComposed(hydrated)
-      const form = view.get('main form').element
+      const form = view.get('main [data-coordinate-form]').element
 
       visit('/es/rutas/')
       await nextTick()
@@ -433,7 +433,7 @@ describe('Spanish location entry', () => {
       visit('/es/localizaciones/')
       await nextTick()
       expect(links(view)).toEqual(locationsCurrent)
-      expect(view.get('main form').element).toBe(form)
+      expect(view.get('main [data-coordinate-form]').element).toBe(form)
       expect(fetchSpy).not.toHaveBeenCalled()
     })
 

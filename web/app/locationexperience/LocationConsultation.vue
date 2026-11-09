@@ -181,6 +181,7 @@ function refresh() {
     </h2>
     <form
       novalidate
+      data-coordinate-form
       @submit.prevent="submit"
     >
       <div
@@ -233,7 +234,10 @@ function refresh() {
     >
       {{ confirmedText }}
     </p>
-    <p role="status">
+    <p
+      role="status"
+      data-consultation-status
+    >
       {{ statusMessage }}
     </p>
     <p
