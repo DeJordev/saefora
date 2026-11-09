@@ -125,7 +125,7 @@ describe('copying a location consultation', () => {
     const view = await open()
     await view.get('#location-latitude').setValue('43.3623')
     await view.get('#location-longitude').setValue('-8.4115')
-    await view.get('form').trigger('submit')
+    await view.get('[data-coordinate-form]').trigger('submit')
     await flushPromises()
     await copy(view)
     expect(writeText).toHaveBeenLastCalledWith(`${location.origin}/localizacions/#lat=43.3623&lon=-8.4115&durationHours=2&date=${firstDate}`)
@@ -219,7 +219,7 @@ describe('copying a location consultation', () => {
     expect(vi.getTimerCount()).toBe(1)
     if (change === 'point') {
       await view.get('#location-latitude').setValue('43.3623')
-      await view.get('form').trigger('submit')
+      await view.get('[data-coordinate-form]').trigger('submit')
     }
     if (change === 'duration') await view.get('#location-duration').setValue('4')
     if (change === 'day') await view.get('#location-day').setValue(secondDate)

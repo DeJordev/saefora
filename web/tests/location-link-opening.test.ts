@@ -73,7 +73,7 @@ async function requestBody(index: number): Promise<unknown> {
 const address = () => `${location.pathname}${location.search}${location.hash}`
 const field = (view: VueWrapper, id: string) => (view.get(id).element as HTMLInputElement | HTMLSelectElement).value
 const linkStatus = (view: VueWrapper) => view.get('[data-link-status]')
-const consultationStatus = (view: VueWrapper) => view.get('[role="status"]').text()
+const consultationStatus = (view: VueWrapper) => view.get('[data-consultation-status]').text()
 const shownDay = (view: VueWrapper) => field(view, '#location-day')
 
 describe('opening a location link', () => {
@@ -139,7 +139,7 @@ describe('opening a location link', () => {
 
     await view.get('#location-latitude').setValue('43,3623')
     await view.get('#location-longitude').setValue('-8,4115')
-    await view.get('form').trigger('submit')
+    await view.get('[data-coordinate-form]').trigger('submit')
     await flushPromises()
 
     expect(fetchSpy).toHaveBeenCalledTimes(2)
@@ -156,7 +156,7 @@ describe('opening a location link', () => {
     expect(field(view, '#location-longitude')).toBe('-0.0000001')
     expect(view.get('[data-confirmed-point]').text()).toBe('Punto consultado: latitude 42.8806, lonxitude -0.0000001')
 
-    await view.get('form').trigger('submit')
+    await view.get('[data-coordinate-form]').trigger('submit')
     await flushPromises()
 
     expect(fetchSpy).toHaveBeenCalledTimes(2)
@@ -330,7 +330,7 @@ describe('the linked day', () => {
     const view = await open('/localizacions/#lat=42.8806&lon=-8.5457&durationHours=5&date=2026-10-22')
     expect(linkStatus(view).text()).not.toBe('')
 
-    await view.get('form').trigger('submit')
+    await view.get('[data-coordinate-form]').trigger('submit')
     pending[1]!.settle(evaluated(TWO_DAYS))
     pending[0]!.settle(evaluated(TWO_DAYS))
     await flushPromises()

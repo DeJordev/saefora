@@ -82,8 +82,8 @@ async function settle(index: number, outcome: LocationRequestOutcome) {
 async function confirm(view: VueWrapper, point = B) {
   await view.get('#location-latitude').setValue(String(point.latitude))
   await view.get('#location-longitude').setValue(String(point.longitude))
-  ;(view.get('button[type="submit"]').element as HTMLButtonElement).focus()
-  await view.get('form').trigger('submit')
+  ;(view.get('[data-coordinate-form] button[type="submit"]').element as HTMLButtonElement).focus()
+  await view.get('[data-coordinate-form]').trigger('submit')
   await flushPromises()
 }
 

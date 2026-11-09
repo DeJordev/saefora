@@ -65,7 +65,7 @@ async function open(address: string, locale?: Locale) {
 async function confirm(view: VueWrapper, latitude = '42,8806', longitude = '-8,5457') {
   await view.get('#location-latitude').setValue(latitude)
   await view.get('#location-longitude').setValue(longitude)
-  await view.get('form').trigger('submit')
+  await view.get('[data-coordinate-form]').trigger('submit')
   await flushPromises()
 }
 
@@ -96,7 +96,7 @@ describe('writing a confirmed location selection into the address', () => {
 
     await view.get('#location-latitude').setValue('42,88')
     await view.get('#location-duration').setValue('4')
-    await view.get('form').trigger('submit')
+    await view.get('[data-coordinate-form]').trigger('submit')
     await flushPromises()
 
     expect(pushState).not.toHaveBeenCalled()
@@ -310,7 +310,7 @@ describe('restoring address entries', () => {
     expect(address()).toBe('/localizacions/')
     expect(drafts(view)).toEqual(['', ''])
     expect(duration(view)).toBe('2')
-    expect(view.get('p[role="status"]').text()).toBe('')
+    expect(view.get('[data-consultation-status]').text()).toBe('')
     expect(view.get('[data-link-status]').text()).toBe('')
     expect(view.get('[data-share-status]').text()).toBe('')
     expect(view.find('[data-confirmed-point]').exists()).toBe(false)
@@ -418,7 +418,7 @@ describe('work left behind by a traversal', () => {
     await traverse('back')
     pending[1]!.settle(late())
     await flushPromises()
-    expect(view.get('p[role="status"]').text()).not.toMatch(/Galicia|Téntao/)
+    expect(view.get('[data-consultation-status]').text()).not.toMatch(/Galicia|Téntao/)
     expect(view.find('#location-day').exists()).toBe(false)
     pending[2]!.settle(evaluated(TWO_DAYS))
     await flushPromises()
