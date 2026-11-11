@@ -304,3 +304,94 @@ describe('existing weather beside name work', () => {
     expect(weather.map(({ coordinate }) => coordinate)).toEqual([A, PINDO_POINT])
   })
 })
+
+describe('outcomes that cannot consult a guessed point', () => {
+  it.each(['invalid_request', 'result_unavailable'] as const)('invites another choice after %s without a retry or a point', async (code) => {
+    const view = await open()
+    await choose(view, [PINDO], 0)
+    await settleResolution(0, { kind: 'refused', code })
+
+    expect(resolutionStatus(view)).toBe(resolutionMessages.gl.status[code])
+    expect(view.find('[data-resolution-retry]').exists()).toBe(false)
+    expect(fields(view)).toEqual(['', ''])
+
+    await confirm(view)
+    expect(requestLocationEvaluation).not.toHaveBeenCalled()
+    expect(view.find('#location-latitude-error').exists()).toBe(true)
+    expect(resolutions).toHaveLength(1)
+  })
+
+  it('refuses a resolved 0,0 point as unexpected and never prepares it', async () => {
+    const actual = await vi.importActual<typeof import('../app/locationexperience/name-resolution-request')>('../app/locationexperience/name-resolution-request')
+    vi.mocked(requestGeographicNameResolution).mockImplementationOnce(actual.requestGeographicNameResolution)
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(
+      JSON.stringify({ ...PINDO, coordinate: { latitude: 0, longitude: 0 } }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    )))
+    try {
+      const view = await open()
+      await typeCoordinate(view, '42.5', '-8.1')
+      await choose(view, [PINDO], 0)
+
+      expect(resolutionStatus(view)).toBe(resolutionMessages.gl.status.unexpected_response)
+      expect(view.find('[data-resolution-retry]').exists()).toBe(true)
+      expect(review(view).exists()).toBe(false)
+      expect(fields(view)).toEqual(['42.5', '-8.1'])
+      expect(requestLocationEvaluation).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('presents a technically unverifiable prepared point apart from an exterior one', async () => {
+    const view = await open()
+    await choose(view, [PINDO], 0)
+    await settleResolution(0, resolved(PINDO, PINDO_POINT))
+    await confirm(view)
+    weather[0]!.settle({ kind: 'refused', code: 'eligibility_unavailable' })
+    await flushPromises()
+
+    expect(weather.map(({ coordinate }) => coordinate)).toEqual([PINDO_POINT])
+    const status = view.get('[data-consultation-status]').text()
+    expect(status).toBe(locationMessages.gl.consultation.status.eligibility_unavailable)
+    expect(status).not.toBe(locationMessages.gl.consultation.status.outside_galicia)
+    expect(view.find('[data-retry]').exists()).toBe(true)
+  })
+})
+
+describe('duration and history beside a prepared name', () => {
+  it('keeps the chosen duration and changes it for the confirmed point, not the prepared one', async () => {
+    const view = await open(A_LINK)
+    weather[0]!.settle(ready('2026-10-21T09:00:00Z', A))
+    await flushPromises()
+    await choose(view, [PINDO], 0)
+    await settleResolution(0, resolved(PINDO, PINDO_POINT))
+    const entries = history.length
+
+    expect((view.get('#location-duration').element as HTMLSelectElement).value).toBe('2')
+    await view.get('#location-duration').setValue('6')
+    await flushPromises()
+
+    expect(weather.map(({ coordinate, durationHours }) => [coordinate, durationHours])).toEqual([[A, 2], [A, 6]])
+    expect(location.hash).toBe('#lat=42.8806&lon=-8.5457&durationHours=6')
+    expect(history.length).toBe(entries)
+    expect(fields(view)).toEqual(['42.8923', '-9.1372'])
+    expect(review(view).text()).toContain('Monte Pindo')
+  })
+
+  it('pushes one coordinate-only entry when the prepared point is confirmed', async () => {
+    const view = await open(A_LINK)
+    weather[0]!.settle(ready('2026-10-21T09:00:00Z', A))
+    await flushPromises()
+    await choose(view, [PINDO], 0)
+    await settleResolution(0, resolved(PINDO, PINDO_POINT))
+    const entries = history.length
+
+    await confirm(view)
+
+    expect(history.length).toBe(entries + 1)
+    expect(location.hash).toBe('#lat=42.8923&lon=-9.1372&durationHours=2')
+    expect(JSON.stringify(history.state ?? null)).not.toContain('Pindo')
+    expect(JSON.stringify(history.state ?? null)).not.toContain('000123')
+  })
+})

@@ -44,12 +44,44 @@ ou o desmontaxe retiran a autoridade da busca en curso antes de cancelala, de
 modo que unha resposta tardía non mostra resultados nin estados.
 
 Os resultados conservan a orde do servidor e os nomes orixinais; non se
-seleccionan automaticamente. Escoller un é unha elección local da busca: non
-resolve o nome, non consulta o tempo, non escribe a dirección e non cambia o
-punto confirmado, a duración, o día, a ligazón nin a copia. Ningún estado da
-busca, sexa éxito, lista baleira, incompleta ou fallo, retira nin substitúe o
-resultado meteorolóxico mostrado. A resolución dun resultado a un punto e a
-súa confirmación explícita aínda non están dispoñibles.
+seleccionan automaticamente. Escoller un resolve o seu punto representativo
+(seguinte sección), pero non consulta o tempo, non escribe a dirección e non
+cambia o punto confirmado, a duración, o día, a ligazón nin a copia. Ningún
+estado da busca, sexa éxito, lista baleira, incompleta ou fallo, retira nin
+substitúe o resultado meteorolóxico mostrado.
+
+## Punto dun nome escollido
+
+Escoller deliberadamente un resultado envía só a súa fonte e o seu
+identificador exactos nun `POST /api/v1/geographic-name-resolutions`. O punto
+do candidato da busca nunca enche os campos. `useLocationNameResolution` é o
+único dono da resolución e `useLocationNamedPoint` coordínaa co formulario de
+coordenadas existente: só o éxito vixente escribe as dúas coordenadas á vez e
+borra os seus erros; mentres resolve ou tras un fallo, os borradores quedan
+como estaban e o foco non se move. A revisión mostra o nome e o concello que
+achega a fonte e explica que a predición corresponde a ese punto, non a toda a
+zona nomeada. Resolver non comproba Galicia nin consulta o tempo.
+
+O nome é metadato de revisión, nunca autoridade de confirmación. Retírase de
+forma síncrona, conservando os borradores, ao escoller outro resultado, ao
+editar o texto, enviar outra busca ou reintentala, ao escribir en calquera
+coordenada (mesmo o mesmo valor), ao percorrer o historial cara a outra
+entrada, ao cambiar de idioma e ao desmontar. Unha confirmación válida dos
+campos mostrados revoga a resolución pendente. En todos eses casos a autoridade
+cambia antes de cancelar, así que un éxito, fallo ou rexeitamento tardío non
+restaura campos, nome, estado, reintento nin foco, aínda que o transporte
+ignore a cancelación.
+
+Un identificador inválido ou un resultado xa non dispoñible convidan a
+escoller outro ou escribir coordenadas, sen reintento. Os fallos temporais
+(fonte non dispoñible, servizo ocupado, rede, prazo ou resposta inesperada,
+incluído un punto 0,0) admiten un reintento explícito da mesma elección.
+Ningún deles enche un punto adiviñado. Só a confirmación explícita consulta,
+coa duración elixida e o comportamento habitual de historial e ligazón; un
+punto exterior e un non verificable reciben as súas negativas distintas da
+consulta ordinaria. Os nomes non entran na URL, no historial, na copia nin no
+almacenamento do navegador, e unha entrada restaurada non reconstrúe ningún
+nome.
 
 ## Coordenadas e petición
 
