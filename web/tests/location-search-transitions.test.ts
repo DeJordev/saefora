@@ -276,6 +276,9 @@ describe('search revoked by the page', () => {
     await answer(0, found([POPULATION]))
     await view.get('[data-search-results] input[type="radio"]').setValue(true)
 
+    await view.get('#location-day').setValue(DAYS[0])
+    await flushPromises()
+    expect(location.hash).toContain(`date=${DAYS[0]}`)
     await view.get('#location-duration').setValue('4')
     await flushPromises()
 

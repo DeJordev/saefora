@@ -284,6 +284,22 @@ describe('LocationSearch result choice', () => {
     expect(requestGeographicNameSearch).toHaveBeenCalledTimes(1)
   })
 
+  it('shows only loading, without the previous list or choice, when the same text is submitted again', async () => {
+    mountSearch()
+    await search('Santiago')
+    await settle(found([POPULATION, NGBE]))
+    await wrapper!.findAll('[data-search-results] input[type="radio"]')[1]!.setValue(true)
+
+    await wrapper!.find('[data-search-form] button[type="submit"]').trigger('click')
+    await flushPromises()
+
+    expect(pending.map(({ text }) => text)).toEqual(['Santiago', 'Santiago'])
+    expect(status()).toBe(searchMessages.gl.status.loading)
+    expect(wrapper!.find('[data-search-results]').exists()).toBe(false)
+    await settle(found([POPULATION, NGBE]))
+    expect(wrapper!.findAll<HTMLInputElement>('[data-search-results] input[type="radio"]').map((radio) => radio.element.checked)).toEqual([false, false])
+  })
+
   it('does not move focus when a search settles', async () => {
     mountSearch()
     await search('Pindo')
