@@ -132,7 +132,7 @@ describe('Galician location entry', () => {
   it('mounts the coordinate consultation after hydration without requesting a forecast', () => {
     const wrapper = mountHydrated()
 
-    expect(wrapper.get('main form').findAll('input')).toHaveLength(2)
+    expect(wrapper.get('main [data-coordinate-form]').findAll('input')).toHaveLength(2)
     expect(wrapper.get('main h2#consultation-heading').text()).toBe('Consultar un punto')
     expect(fetchSpy).not.toHaveBeenCalled()
   })
@@ -221,7 +221,7 @@ describe('Galician location entry composed by the app', () => {
   it('mounts the hydrated consultation without requesting a forecast', () => {
     const wrapper = mountComposed(hydratedClientOnly)
 
-    expect(wrapper.get('main form').findAll('input')).toHaveLength(2)
+    expect(wrapper.get('main [data-coordinate-form]').findAll('input')).toHaveLength(2)
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 
