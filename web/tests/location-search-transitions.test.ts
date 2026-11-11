@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Coordinate, GeographicNameCandidate } from '../generated/types.gen'
 import LocationConsultation from '../app/locationexperience/LocationConsultation.vue'
 import { requestLocationEvaluation, type LocationRequestOutcome } from '../app/locationexperience/location-request'
+import { requestGeographicNameResolution } from '../app/locationexperience/name-resolution-request'
 import { requestGeographicNameSearch, type NameSearchOutcome } from '../app/locationexperience/name-search-request'
 import { searchMessages } from '../app/locationexperience/search-messages'
 
@@ -11,6 +12,10 @@ vi.mock('../app/locationexperience/location-request', () => ({ requestLocationEv
 vi.mock('../app/locationexperience/name-search-request', async (importOriginal) => ({
   ...await importOriginal<typeof import('../app/locationexperience/name-search-request')>(),
   requestGeographicNameSearch: vi.fn(),
+}))
+vi.mock('../app/locationexperience/name-resolution-request', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../app/locationexperience/name-resolution-request')>(),
+  requestGeographicNameResolution: vi.fn(),
 }))
 
 const A = { latitude: 42.8806, longitude: -8.5457 }
@@ -67,6 +72,8 @@ beforeEach(() => {
   vi.mocked(requestGeographicNameSearch).mockImplementation((text, signal) => new Promise((settle) => {
     searches.push({ text, signal, settle })
   }))
+  // A choice resolves its point, but these tests only need it pending, never a real provider.
+  vi.mocked(requestGeographicNameResolution).mockReturnValue(new Promise(() => {}))
   writeText = vi.fn().mockResolvedValue(undefined)
   vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue({ writeText } as unknown as Clipboard)
 })
@@ -125,10 +132,11 @@ async function back() {
   await flushPromises()
 }
 
-/** Everything the page presents except search, with the address it shows. */
+/** Everything the page presents except search and name review, with the address it shows. */
 function weatherState(view: VueWrapper) {
   const page = view.element.cloneNode(true) as HTMLElement
   page.querySelector('section[aria-labelledby="location-search-heading"]')!.remove()
+  page.querySelector('[data-name-selection]')!.remove()
   return { html: page.outerHTML, url: location.href, state: history.state }
 }
 
@@ -178,7 +186,8 @@ describe.each(['gl', 'es'] as const)('search beside a displayed result in %s', (
     expect(document.activeElement).toBe(view.get('[data-search-form] input').element)
     expect(weatherState(view)).toEqual(shown)
 
-    for (const choice of view.findAll('[data-search-results] input[type="radio"]')) {
+    const choices = view.findAll('[data-search-results] input[type="radio"]')
+    for (const choice of choices) {
       await choice.setValue(true)
       await flushPromises()
     }
@@ -188,6 +197,7 @@ describe.each(['gl', 'es'] as const)('search beside a displayed result in %s', (
     expect(searchStatus(view)).toBe('')
     expect(weatherState(view)).toEqual(shown)
     expect(view.text()).toContain(searchMessages[locale].heading)
+    expect(requestGeographicNameResolution).toHaveBeenCalledTimes(choices.length)
     expect(requestLocationEvaluation).toHaveBeenCalledTimes(1)
     expect(push).not.toHaveBeenCalled()
     expect(replace).not.toHaveBeenCalled()
@@ -207,6 +217,7 @@ describe.each(['gl', 'es'] as const)('search beside a displayed result in %s', (
     await flushPromises()
 
     expect(weatherState(view)).toEqual(shown)
+    expect(requestGeographicNameResolution).toHaveBeenCalledTimes(1)
     expect(weather).toHaveLength(2)
     weather[1]!.settle(ready('2026-10-21T13:00:00Z'))
     await flushPromises()

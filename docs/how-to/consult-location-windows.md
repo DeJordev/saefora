@@ -3,8 +3,8 @@
 Esta guía consulta as xanelas candidatas de sendeirismo dun punto de Galicia
 cuxas coordenadas xa coñeces, durante xanelas de dúas, catro ou seis horas.
 Non precisa conta. A entrada existe en galego e en castelán. Podes buscar un
-lugar polo nome, pero escoller un resultado aínda non consulta o tempo; non hai
-mapa.
+lugar polo nome e escoller un resultado para preparar o seu punto, pero o tempo
+só se consulta cando confirmas as coordenadas; non hai mapa.
 
 Sae Fora valora unha predición, que é unha estimación con incerteza e non unha
 observación. Ningunha categoría certifica que o lugar, o seu acceso ou a
@@ -21,11 +21,26 @@ Antes das coordenadas está «Buscar un lugar polo nome». Mentres escribes non
 se envía nada; ao premer «Buscar» ou Intro nese campo, o texto chega a
 CartoCiudad a través do servidor de Sae Fora. A lista mostra como moito dez
 resultados, na orde da fonte, e pódese escoller un coas frechas e a barra
-espaciadora. Escollelo non consulta o tempo nin cambia as coordenadas ou a
-ligazón, e a chegada dos resultados non move o foco. Se a busca falla, «Buscar de novo» repítea; se non
-atopa nada, proba outro nome ou escribe as coordenadas. Editar o texto, cambiar
-de idioma ou abrir outra entrada desbota a busca. Nada disto altera o
-resultado meteorolóxico que xa se mostra.
+espaciadora. A chegada dos resultados non move o foco. Se a busca falla,
+«Buscar de novo» repítea; se non atopa nada, proba outro nome ou escribe as
+coordenadas. Editar o texto, cambiar de idioma ou abrir outra entrada desbota
+a busca.
+
+Escoller un resultado envía só a súa fonte e o seu identificador para obter o
+punto que a fonte usa para representalo, nunca o punto da lista. Mentres chega,
+os campos de coordenadas conservan o que tiñan. Cando chega, enchen os dous
+campos e mostra o nome, o concello se a fonte o dá e as coordenadas, e explica
+que o tempo será só para ese punto, non para toda a área do nome. Se falla,
+os campos non cambian: un fallo temporal ofrece «Obter o punto de novo»; un
+resultado non válido ou xa non dispoñible convida a escoller outro ou a
+escribir as coordenadas. Ningún destes pasos move o foco nin consulta o tempo.
+
+Escoller outro resultado, editar ou enviar a busca, ou escribir en calquera
+campo de coordenadas, aínda co mesmo valor, retira o nome e a obtención
+pendente; as coordenadas xa preparadas quedan. Nada disto altera o resultado
+meteorolóxico que xa se mostra nin a ligazón: só a confirmación da sección
+seguinte consulta o punto, e se está fóra de Galicia ou non se pode comprobar,
+recibe a mesma resposta ca calquera coordenada escrita.
 
 ## 2. Escribir e confirmar o punto
 
@@ -39,7 +54,8 @@ consulta. Os campos nunca se intercambian nin se lles corrixe o signo.
 
 Cando a lectura é válida, a páxina mostra «Punto consultado» coas coordenadas
 confirmadas. Se despois editas os campos, ese texto segue indicando o punto
-consultado ata que confirmes outro.
+consultado ata que confirmes outro. Unha confirmación válida mentres se obtén o punto dun nome
+consulta os campos tal como se ven e descarta esa obtención.
 
 ## 3. Elixir a duración
 
@@ -222,7 +238,8 @@ nese momento: non conserva o resultado meteorolóxico que estás a ver.
 
 A ligazón copia o punto confirmado, a duración, o idioma e só o día que se está
 a amosar, tamén se é o primeiro día e non o elixiches expresamente. Non copia
-os campos editados sen confirmar nin outras partes da dirección aberta. Se
+os campos editados sen confirmar, o nome escollido nin outras partes da
+dirección aberta. Se
 non se amosa ningún día, por exemplo mentres carga ou tras un fallo ou un
 resultado sen xanelas, copia o punto e a duración sen data. Pódese compartir
 esa selección igualmente. Mentres se actualiza, ou tras un fallo ao

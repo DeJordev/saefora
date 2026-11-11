@@ -1,19 +1,16 @@
 <script setup lang="ts">
 /**
- * Composes coordinate entry, duration, linked opening, the confirmed point's
- * accepted result, its explicit update and explicit sharing. While an update
- * or retry is pending or has failed temporarily, the accepted result stays
- * presented as previous; updating writes no address. Drafts, field errors and
- * invalid-submit focus belong to useLocationCoordinateEntry; requests and
- * stale-settlement authority solely to useLocationConsultation; opened entries,
- * repairs and address writes to useLocationLink; result presentation to
- * LocationConsultationResult. Opening an entry replaces drafts, errors, the consultation and day presentation; one without
- * a point resets the consultation. Draft edits request and write nothing. A
- * valid confirmation supersedes the opened link, even for the same point. Only an invalid confirmation moves focus. Sharing receives only
- * the confirmed selection and the day reported visible, never drafts or
- * remembered days. Name search sits beside coordinate entry and owns its own
- * state: it never consults, writes an address or touches the result, and
- * only a locale change or an opened entry resets it.
+ * Composes coordinate entry, a chosen name's prepared point, duration, linked opening, the
+ * confirmed point's accepted result, its explicit update and sharing. While an update or retry is
+ * pending or has failed temporarily, the accepted result is presented as previous; updating writes
+ * no address. Drafts, field errors and invalid-submit focus belong to useLocationCoordinateEntry;
+ * name resolution and the drafts it prepares to useLocationNamedPoint; requests and
+ * stale-settlement authority to useLocationConsultation; opened entries, repairs and address writes
+ * to useLocationLink; result presentation to LocationConsultationResult. An opened entry replaces
+ * drafts, errors, the consultation and day presentation; one without a point resets the
+ * consultation. Drafts and names request and write nothing: only a valid confirmation consults,
+ * superseding the opened link even for the same point, and only an invalid one moves focus. Sharing
+ * receives only the confirmed selection and visible day, never drafts, names or remembered days.
  */
 import { computed, ref } from 'vue'
 
@@ -21,6 +18,7 @@ import type { LocationDurationHours, LocationEvaluationOutcome } from '../../gen
 import type { Locale } from '../i18n/messages'
 import type { DayReport } from './LocationCandidateDays.vue'
 import LocationConsultationResult from './LocationConsultationResult.vue'
+import LocationNameSelection from './LocationNameSelection.vue'
 import LocationSearch from './LocationSearch.vue'
 import LocationShare from './LocationShare.vue'
 import { locationMessages } from './messages'
@@ -28,13 +26,16 @@ import { plainDecimal, type LocationLinkRecognition } from './navigation-query'
 import { COORDINATE_AXES, useLocationCoordinateEntry } from './useLocationCoordinateEntry'
 import { useLocationConsultation, type SettledOutcome } from './useLocationConsultation'
 import { useLocationLink } from './useLocationLink'
+import { useLocationNamedPoint } from './useLocationNamedPoint'
 
 const props = withDefaults(defineProps<{ locale?: Locale }>(), { locale: 'gl' })
 const text = computed(() => locationMessages[props.locale].consultation)
 const DURATIONS: readonly LocationDurationHours[] = [2, 4, 6]
 
 const durationHours = ref<LocationDurationHours>(2)
-const { drafts, fieldErrors, invalidSubmit, bindInput, describedBy, submit: submitDrafts, restore, dismissInvalidSubmit } = useLocationCoordinateEntry()
+const entry = useLocationCoordinateEntry()
+const { drafts, fieldErrors, invalidSubmit, bindInput, describedBy, dismissInvalidSubmit } = entry
+const named = useLocationNamedPoint(entry, () => props.locale)
 const displayedDate = ref<string>()
 // Each opened entry gets fresh day presentation, so no remembered day or open disclosure survives it.
 const openedEntry = ref(0)
@@ -62,7 +63,7 @@ function openLink({ coordinate, durationHours: linkedHours }: LocationLinkRecogn
   displayedDate.value = undefined
   forgetActivations()
   openedEntry.value += 1
-  restore(coordinate)
+  named.restore(coordinate)
   if (coordinate === undefined) {
     reset()
     return
@@ -125,7 +126,7 @@ const confirmedText = computed(() => (confirmed.value === undefined
   : fill(text.value.confirmedPoint, { latitude: plainDecimal(confirmed.value.latitude), longitude: plainDecimal(confirmed.value.longitude) })))
 
 function submit() {
-  const coordinate = submitDrafts()
+  const coordinate = named.submit()
   if (coordinate === undefined) {
     return
   }
@@ -185,6 +186,11 @@ function refresh() {
     <LocationSearch
       :locale="locale"
       :entry="openedEntry"
+      v-on="named.searchEvents"
+    />
+    <LocationNameSelection
+      :locale="locale"
+      v-bind="named.review.value"
     />
     <form
       novalidate
@@ -206,6 +212,7 @@ function refresh() {
           spellcheck="false"
           :aria-invalid="fieldErrors[axis] === undefined ? undefined : 'true'"
           :aria-describedby="describedBy(axis)"
+          @input="named.withdraw"
         >
         <p :id="`location-${axis}-hint`">
           {{ text[axis].hint }}
