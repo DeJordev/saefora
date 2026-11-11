@@ -11,7 +11,9 @@
  * a point resets the consultation. Draft edits request and write nothing. A
  * valid confirmation supersedes the opened link, even for the same point. Only an invalid confirmation moves focus. Sharing receives only
  * the confirmed selection and the day reported visible, never drafts or
- * remembered days.
+ * remembered days. Name search sits beside coordinate entry and owns its own
+ * state: it never consults, writes an address or touches the result, and
+ * only a locale change or an opened entry resets it.
  */
 import { computed, ref } from 'vue'
 
@@ -19,6 +21,7 @@ import type { LocationDurationHours, LocationEvaluationOutcome } from '../../gen
 import type { Locale } from '../i18n/messages'
 import type { DayReport } from './LocationCandidateDays.vue'
 import LocationConsultationResult from './LocationConsultationResult.vue'
+import LocationSearch from './LocationSearch.vue'
 import LocationShare from './LocationShare.vue'
 import { locationMessages } from './messages'
 import { plainDecimal, type LocationLinkRecognition } from './navigation-query'
@@ -179,6 +182,10 @@ function refresh() {
     <h2 id="consultation-heading">
       {{ text.heading }}
     </h2>
+    <LocationSearch
+      :locale="locale"
+      :entry="openedEntry"
+    />
     <form
       novalidate
       data-coordinate-form

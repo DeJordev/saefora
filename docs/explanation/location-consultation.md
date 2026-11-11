@@ -4,7 +4,8 @@ A consulta dunha localización valora as condicións para o sendeirismo nun
 único punto de Galicia, sen asocialo a unha ruta. Publícase en galego,
 `/localizacions/`, e en castelán, `/es/localizaciones/`: cada entrada explica
 o servizo e a metodoloxía e, con JavaScript, consulta as xanelas de dúas, catro ou seis horas dun punto a
-partir das súas coordenadas. Aínda non ofrece busca por nome nin mapa. A
+partir das súas coordenadas. Tamén busca lugares polo nome, aínda sen
+converter un resultado nun punto consultado, e non ofrece mapa. A
 [guía práctica](../how-to/consult-location-windows.md) percorre a consulta.
 
 ## Que se valora
@@ -29,6 +30,26 @@ Só se conservan os datos técnicos da [caché puntual](point-cache-and-privacy.
 - Non se pide nin se obtén a altitude do punto, polo que non se compara a
   cota de neve con ela. Que non haxa aviso de neve non significa que non haxa
   neve.
+
+## Busca por nome
+
+`LocationSearch.vue` móntase dentro da consulta, antes do formulario de
+coordenadas e como formulario irmán, nunca aniñado: Intro nun deles non envía
+o outro. Só unha busca enviada fai un único `POST /api/v1/geographic-name-searches`
+ao mesmo orixe, co texto no corpo JSON e nunca na URL; o servidor envía o
+texto a CartoCiudad e ao NGBE só os identificadores dos resultados. A páxina explica ese tratamento e atribúe as fontes
+antes do envío. `useLocationNameSearch` é o único dono das buscas: un novo
+envío, unha edición do texto, un cambio de idioma, a apertura doutra entrada
+ou o desmontaxe retiran a autoridade da busca en curso antes de cancelala, de
+modo que unha resposta tardía non mostra resultados nin estados.
+
+Os resultados conservan a orde do servidor e os nomes orixinais; non se
+seleccionan automaticamente. Escoller un é unha elección local da busca: non
+resolve o nome, non consulta o tempo, non escribe a dirección e non cambia o
+punto confirmado, a duración, o día, a ligazón nin a copia. Ningún estado da
+busca, sexa éxito, lista baleira, incompleta ou fallo, retira nin substitúe o
+resultado meteorolóxico mostrado. A resolución dun resultado a un punto e a
+súa confirmación explícita aínda non están dispoñibles.
 
 ## Coordenadas e petición
 

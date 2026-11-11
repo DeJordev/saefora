@@ -2,8 +2,9 @@
 
 Esta guía consulta as xanelas candidatas de sendeirismo dun punto de Galicia
 cuxas coordenadas xa coñeces, durante xanelas de dúas, catro ou seis horas.
-Non precisa conta. A entrada existe en galego e en castelán; aínda non hai
-busca por nome nin mapa.
+Non precisa conta. A entrada existe en galego e en castelán. Podes buscar un
+lugar polo nome, pero escoller un resultado aínda non consulta o tempo; non hai
+mapa.
 
 Sae Fora valora unha predición, que é unha estimación con incerteza e non unha
 observación. Ningunha categoría certifica que o lugar, o seu acceso ou a
@@ -15,6 +16,16 @@ actividade sexan seguros. As regras da consulta están en
 Abre `/localizacions/`, ou `/es/localizaciones/` para usala en castelán. A
 páxina explica a valoración e a metodoloxía. O formulario só aparece con
 JavaScript; sen el, un aviso indica que a consulta o necesita.
+
+Antes das coordenadas está «Buscar un lugar polo nome». Mentres escribes non
+se envía nada; ao premer «Buscar» ou Intro nese campo, o texto chega a
+CartoCiudad a través do servidor de Sae Fora. A lista mostra como moito dez
+resultados, na orde da fonte, e pódese escoller un coas frechas e a barra
+espaciadora. Escollelo non consulta o tempo nin cambia as coordenadas ou a
+ligazón, e a chegada dos resultados non move o foco. Se a busca falla, «Buscar de novo» repítea; se non
+atopa nada, proba outro nome ou escribe as coordenadas. Editar o texto, cambiar
+de idioma ou abrir outra entrada desbota a busca. Nada disto altera o
+resultado meteorolóxico que xa se mostra.
 
 ## 2. Escribir e confirmar o punto
 

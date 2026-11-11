@@ -9,6 +9,8 @@
  * server's order. A result shows its kind and supplied municipality, then
  * its province, point and source identity only while it would otherwise read
  * exactly like another one. Choosing never resolves, consults or confirms.
+ * A change of locale or of the opened-entry identity resets the search, so
+ * no pending answer, result or choice outlives the page content it was for.
  */
 import { computed, ref, watch } from 'vue'
 
@@ -18,13 +20,21 @@ import { plainDecimal } from './navigation-query'
 import { searchAttributions, searchMessages } from './search-messages'
 import { useLocationNameSearch, type SettledSearchOutcome } from './useLocationNameSearch'
 
-const props = withDefaults(defineProps<{ locale?: Locale }>(), { locale: 'gl' })
+const props = withDefaults(defineProps<{
+  locale?: Locale
+  /** Identity of the entry the page opened; each new one resets the search. */
+  entry?: number
+}>(), { locale: 'gl', entry: 0 })
 const text = computed(() => searchMessages[props.locale])
-const { draft, view, choice, loading, retryable, submit: submitSearch, retry: retrySearch, choose } = useLocationNameSearch()
+const { draft, view, choice, loading, retryable, submit: submitSearch, retry: retrySearch, choose, reset } = useLocationNameSearch()
 // An activated retry stays mounted through settlement to preserve keyboard focus.
 const retryStarted = ref(false)
 watch(draft, () => {
   retryStarted.value = false
+})
+watch(() => [props.locale, props.entry], () => {
+  retryStarted.value = false
+  reset()
 })
 
 const response = computed(() => (

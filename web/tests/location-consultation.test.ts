@@ -97,7 +97,7 @@ describe('LocationConsultation form', () => {
     }
     expect(view.get('label[for="location-duration"]').text()).toBe('Duración das xanelas')
     expect(view.text().toLowerCase()).not.toContain('altitude')
-    expect(view.findAll('input')).toHaveLength(2)
+    expect(view.findAll('[data-coordinate-form] input')).toHaveLength(2)
   })
 
   it('requests nothing on mount or while typing', async () => {
