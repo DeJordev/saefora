@@ -311,6 +311,85 @@ describe('LocationSearch result choice', () => {
   })
 })
 
+describe('LocationSearch events for a consumer', () => {
+  const invalidations = () => wrapper!.emitted('invalidate')?.length ?? 0
+
+  it('publishes the exact source and identifier of an admitted choice without requesting anything', async () => {
+    mountSearch()
+    await search('Santiago')
+    await settle(found([POPULATION, NGBE]))
+
+    await wrapper!.findAll('[data-search-results] input[type="radio"]')[1]!.setValue(true)
+
+    expect(wrapper!.emitted('choose')).toEqual([[{ source: 'ngbe', id: '000123' }]])
+    expect(requestGeographicNameSearch).toHaveBeenCalledTimes(1)
+  })
+
+  it('publishes nothing when a search settles', async () => {
+    mountSearch()
+    await search('Santiago')
+    const before = invalidations()
+    await settle(found([POPULATION, NGBE]))
+
+    expect(wrapper!.emitted('choose')).toBeUndefined()
+    expect(invalidations()).toBe(before)
+  })
+
+  it('invalidates synchronously when the text is edited, before any later settlement', async () => {
+    mountSearch()
+    await search('Santiago')
+    await settle(found([POPULATION]))
+    const before = invalidations()
+    const input = wrapper!.find<HTMLInputElement>('[data-search-form] input').element
+
+    input.value = 'Santiag'
+    input.dispatchEvent(new Event('input'))
+
+    expect(invalidations()).toBe(before + 1)
+  })
+
+  it.each(['Pindo', ' a '])('invalidates synchronously on every submission, valid or not (%j)', async (text) => {
+    mountSearch()
+    await wrapper!.find('[data-search-form] input').setValue(text)
+    const before = invalidations()
+
+    wrapper!.find<HTMLFormElement>('[data-search-form]').element.requestSubmit()
+
+    expect(invalidations()).toBe(before + 1)
+  })
+
+  it('invalidates synchronously when a retry starts, and not when no retry is admitted', async () => {
+    mountSearch()
+    await search('Pindo')
+    await settle({ kind: 'failed', cause: 'network' })
+    const retry = wrapper!.find<HTMLButtonElement>('[data-search-retry]').element
+    const before = invalidations()
+
+    retry.click()
+    expect(invalidations()).toBe(before + 1)
+    await flushPromises()
+    retry.click()
+
+    expect(invalidations()).toBe(before + 1)
+    expect(pending).toHaveLength(2)
+  })
+
+  it.each([
+    ['locale', { locale: 'es' }],
+    ['opened entry', { entry: 1 }],
+  ] as const)('invalidates when the %s changes', async (_, props) => {
+    mountSearch()
+    await search('Santiago')
+    await settle(found([POPULATION]))
+    const before = invalidations()
+
+    await wrapper!.setProps(props)
+
+    expect(invalidations()).toBe(before + 1)
+    expect(wrapper!.find('[data-search-results]').exists()).toBe(false)
+  })
+})
+
 describe('search messages', () => {
   it('keeps the same keys and placeholders in both locales', () => {
     const shape = (value: unknown): unknown => (typeof value === 'string'

@@ -8,9 +8,19 @@
  * and no settlement moves focus. Source labels are rendered as text in the
  * server's order. A result shows its kind and supplied municipality, then
  * its province, point and source identity only while it would otherwise read
- * exactly like another one. Choosing never resolves, consults or confirms.
- * A change of locale or of the opened-entry identity resets the search, so
- * no pending answer, result or choice outlives the page content it was for.
+ * exactly like another one. A change of locale or of the opened-entry
+ * identity resets the search, so no pending answer, result or choice
+ * outlives the page content it was for.
+ *
+ * A consumer may follow the choice through two events, while membership in
+ * the current results stays with the search owner. `choose` publishes the
+ * exact source and identifier of an admitted choice and nothing else; this
+ * component never resolves, consults or confirms it. `invalidate` is emitted
+ * synchronously inside the event that edits the text, submits a search or
+ * starts a retry, so a consumer can withdraw work tied to an earlier choice
+ * before any obsolete answer settles; the reset after a change of locale or
+ * opened entry emits it too, though a consumer owns those changes itself.
+ * Without a consumer the search behaves the same.
  */
 import { computed, ref, watch } from 'vue'
 
@@ -18,15 +28,29 @@ import type { GeographicNameCandidate } from '../../generated/types.gen'
 import type { Locale } from '../i18n/messages'
 import { plainDecimal } from './navigation-query'
 import { searchAttributions, searchMessages } from './search-messages'
-import { useLocationNameSearch, type SettledSearchOutcome } from './useLocationNameSearch'
+import { useLocationNameSearch, type NameSearchChoice, type SettledSearchOutcome } from './useLocationNameSearch'
 
 const props = withDefaults(defineProps<{
   locale?: Locale
   /** Identity of the entry the page opened; each new one resets the search. */
   entry?: number
 }>(), { locale: 'gl', entry: 0 })
+const emit = defineEmits<{
+  /** An admitted choice among the current results, exact to its source. */
+  choose: [choice: NameSearchChoice]
+  /** Any earlier choice no longer stands; emitted before the change can settle. */
+  invalidate: []
+}>()
 const text = computed(() => searchMessages[props.locale])
 const { draft, view, choice, loading, retryable, submit: submitSearch, retry: retrySearch, choose, reset } = useLocationNameSearch()
+// Every write of the text, even of the same value, withdraws the choice synchronously.
+const searchText = computed({
+  get: () => draft.value,
+  set: (next: string) => {
+    draft.value = next
+    emit('invalidate')
+  },
+})
 // An activated retry stays mounted through settlement to preserve keyboard focus.
 const retryStarted = ref(false)
 watch(draft, () => {
@@ -35,6 +59,7 @@ watch(draft, () => {
 watch(() => [props.locale, props.entry], () => {
   retryStarted.value = false
   reset()
+  emit('invalidate')
 })
 
 const response = computed(() => (
@@ -123,14 +148,22 @@ function isChosen(candidate: GeographicNameCandidate): boolean {
   return choice.value?.source === candidate.source && choice.value.id === candidate.id
 }
 
+function select(candidate: GeographicNameCandidate) {
+  if (choose(candidate) && choice.value !== undefined) {
+    emit('choose', choice.value)
+  }
+}
+
 function submit() {
   retryStarted.value = false
   submitSearch()
+  emit('invalidate')
 }
 
 function retry() {
   if (retrySearch()) {
     retryStarted.value = true
+    emit('invalidate')
   }
 }
 </script>
@@ -165,7 +198,7 @@ function retry() {
       <label for="location-search-text">{{ text.label }}</label>
       <input
         id="location-search-text"
-        v-model="draft"
+        v-model="searchText"
         type="search"
         autocomplete="off"
         spellcheck="false"
@@ -213,7 +246,7 @@ function retry() {
             name="location-search-result"
             :value="`${candidate.source}:${candidate.id}`"
             :checked="isChosen(candidate)"
-            @change="choose(candidate)"
+            @change="select(candidate)"
           >
           {{ descriptions[index] }}
         </label>
