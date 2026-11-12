@@ -215,8 +215,11 @@ describe('LocationConsultation applied methodology', () => {
 })
 
 describe('location entry essential limitations', () => {
+  const runtimeConfig = { public: { routeMapStyleUrl: 'https://map-style.example/location.json' } }
+
   beforeEach(() => {
     vi.stubGlobal('useHead', () => {})
+    vi.stubGlobal('useRuntimeConfig', () => runtimeConfig)
   })
 
   it.each([
