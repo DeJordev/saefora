@@ -19,6 +19,8 @@ let heads: HeadInput[]
 let fetchSpy: ReturnType<typeof vi.fn>
 let route: { path: string, fullPath: string, query: Record<string, string>, hash: string }
 
+const runtimeConfig = { public: { routeMapStyleUrl: 'https://map-style.example/location.json' } }
+
 // Pages rely on Nuxt auto-imports, which plain Vitest does not inject.
 beforeEach(() => {
   heads = []
@@ -28,6 +30,7 @@ beforeEach(() => {
     heads.push(input)
   })
   vi.stubGlobal('useRoute', () => route)
+  vi.stubGlobal('useRuntimeConfig', () => runtimeConfig)
   vi.stubGlobal('fetch', fetchSpy)
 })
 

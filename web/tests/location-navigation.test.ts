@@ -19,6 +19,8 @@ let pageMounts: number
 let fetchSpy: ReturnType<typeof vi.fn>
 let navigateTo: ReturnType<typeof vi.fn>
 
+const runtimeConfig = { public: { routeMapStyleUrl: 'https://map-style.example/location.json' } }
+
 // app.vue relies on Nuxt auto-imports, which plain Vitest does not inject.
 beforeEach(() => {
   route = reactive({ path: '/', fullPath: '/', query: {}, hash: '' })
@@ -28,6 +30,7 @@ beforeEach(() => {
   vi.stubGlobal('useRoute', () => route)
   vi.stubGlobal('useHead', () => {})
   vi.stubGlobal('navigateTo', navigateTo)
+  vi.stubGlobal('useRuntimeConfig', () => runtimeConfig)
   vi.stubGlobal('onMounted', onMounted)
   vi.stubGlobal('fetch', fetchSpy)
 })

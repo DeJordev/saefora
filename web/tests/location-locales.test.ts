@@ -310,6 +310,8 @@ describe('Spanish location entry', () => {
   let heads: Fields[]
   let route: { path: string, fullPath: string, query: Record<string, string>, hash: string }
 
+  const runtimeConfig = { public: { routeMapStyleUrl: 'https://map-style.example/location.json' } }
+
   // Pages rely on Nuxt auto-imports, which plain Vitest does not inject.
   beforeEach(() => {
     heads = []
@@ -318,6 +320,7 @@ describe('Spanish location entry', () => {
       heads.push(input)
     })
     vi.stubGlobal('useRoute', () => route)
+    vi.stubGlobal('useRuntimeConfig', () => runtimeConfig)
   })
 
   // Prerendered HTML: ClientOnly renders nothing before hydration.
