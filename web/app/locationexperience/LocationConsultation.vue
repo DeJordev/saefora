@@ -18,6 +18,7 @@ import type { LocationDurationHours, LocationEvaluationOutcome } from '../../gen
 import type { Locale } from '../i18n/messages'
 import type { DayReport } from './LocationCandidateDays.vue'
 import LocationConsultationResult from './LocationConsultationResult.vue'
+import LocationMap from './LocationMap.vue'
 import LocationNameSelection from './LocationNameSelection.vue'
 import LocationSearch from './LocationSearch.vue'
 import LocationShare from './LocationShare.vue'
@@ -28,7 +29,7 @@ import { useLocationConsultation, type SettledOutcome } from './useLocationConsu
 import { useLocationLink } from './useLocationLink'
 import { useLocationNamedPoint } from './useLocationNamedPoint'
 
-const props = withDefaults(defineProps<{ locale?: Locale }>(), { locale: 'gl' })
+const props = withDefaults(defineProps<{ locale?: Locale, styleUrl?: string }>(), { locale: 'gl', styleUrl: undefined })
 const text = computed(() => locationMessages[props.locale].consultation)
 const DURATIONS: readonly LocationDurationHours[] = [2, 4, 6]
 
@@ -295,5 +296,10 @@ function refresh() {
         :date="displayedDate"
       />
     </LocationConsultationResult>
+    <LocationMap
+      :locale="locale"
+      :point="confirmed"
+      :style-url="styleUrl"
+    />
   </section>
 </template>

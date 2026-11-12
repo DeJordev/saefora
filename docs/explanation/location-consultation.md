@@ -4,8 +4,9 @@ A consulta dunha localización valora as condicións para o sendeirismo nun
 único punto de Galicia, sen asocialo a unha ruta. Publícase en galego,
 `/localizacions/`, e en castelán, `/es/localizaciones/`: cada entrada explica
 o servizo e a metodoloxía e, con JavaScript, consulta as xanelas de dúas, catro ou seis horas dun punto a
-partir das súas coordenadas. Tamén busca lugares polo nome, aínda sen
-converter un resultado nun punto consultado, e non ofrece mapa. A
+partir das súas coordenadas. Tamén busca lugares polo nome e prepara o punto
+do resultado escollido para confirmalo, e ofrece un mapa opcional que só
+marca o punto confirmado. A
 [guía práctica](../how-to/consult-location-windows.md) percorre a consulta.
 
 ## Que se valora
@@ -465,6 +466,33 @@ cero e que os avisos non cambian as categorías. Unha versión descoñecida,
 mesmo se só cambian maiúsculas, consérvase como texto literal co aviso de que
 os seus criterios non están dispoñibles, sen despregable nin regras doutra
 versión. As advertencias universais seguen na prosa visible da páxina.
+
+## Mapa opcional
+
+Despois do resultado, `LocationConsultation.vue` monta `LocationMap.vue` fóra
+do formulario de coordenadas, co idioma da entrada e só co punto confirmado:
+nunca un borrador, un candidato da busca nin o punto efectivo da predición.
+Cada entrada le na súa configuración o mesmo estilo cartográfico do IGN que os
+mapas das rutas, `routeMapStyleUrl`, e pásallo á consulta; unha consulta
+montada sen estilo non inventa ningún e o mapa falla sen contactar con nada.
+
+O mapa non se activa só. Antes de activalo explica que mostrar, mover ou
+achegar o mapa pide a cartografía directamente aos servidores externos do IGN
+para a zona vista; montar a páxina, escribir, buscar, resolver un nome,
+confirmar, cambiar a duración ou o día e percorrer o historial non cargan
+MapLibre nin piden nada. Ao activalo centra o punto confirmado cun marcador
+ou, sen punto, a vista de Galicia sen marcador. Mentres está activo segue cada
+novo punto confirmado, tamén o restaurado polo historial, e unha entrada sen
+punto retira o marcador e volve a Galicia, sempre co mesmo mapa. O marcador
+identifica o punto consultado, non que sexa admisible, practicable nin
+accesible; o texto do punto confirmado segue sendo o equivalente accesible.
+
+Mover ou achegar o mapa só cambia a vista: non escribe a dirección, non enche
+os campos nin pide buscas, resolucións ou predicións. Un fallo do mapa ofrece
+reintentar no mesmo botón, sen reintento automático, e a consulta por nome ou
+coordenadas segue funcionando. A carga, os límites de cada sesión e a
+atribución descríbense en [Cartografía das rutas](route-cartography.md) e no
+propio compoñente.
 
 ## Páxinas estáticas
 

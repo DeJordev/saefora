@@ -5,6 +5,7 @@ import { locationMessages } from '../../../locationexperience/messages'
 
 defineOptions({ name: 'SpanishLocationEntryPage' })
 
+const mapStyleUrl = useRuntimeConfig().public.routeMapStyleUrl
 const text = locationMessages.es
 
 // This generic entry must hydrate at the browser's query/fragment. A rendered
@@ -34,7 +35,10 @@ useHead({
     <p>{{ text.snow }}</p>
     <noscript>{{ text.noScript }}</noscript>
     <ClientOnly>
-      <LocationConsultation locale="es" />
+      <LocationConsultation
+        locale="es"
+        :style-url="mapStyleUrl"
+      />
     </ClientOnly>
     <section aria-labelledby="methodology-heading">
       <h2 id="methodology-heading">
