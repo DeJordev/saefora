@@ -118,15 +118,3 @@ describe('relief error recognition', () => {
     expect(isReliefError(target, event)).toBe(expected)
   })
 })
-
-describe('route compatibility path', () => {
-  it('re-exports the shared boundary unchanged', async () => {
-    const compatibility = await import('../app/routeexperience/map-library')
-    const shared = await import('../app/cartography/map-library')
-
-    expect(compatibility.loadMapLibrary).toBe(shared.loadMapLibrary)
-    expect(compatibility.isReliefError).toBe(shared.isReliefError)
-    expect(compatibility.MAP_INTERACTION).toBe(shared.MAP_INTERACTION)
-    expect(compatibility.GALICIA_VIEW).toBe(shared.GALICIA_VIEW)
-  })
-})

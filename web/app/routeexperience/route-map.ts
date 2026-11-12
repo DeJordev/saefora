@@ -11,7 +11,7 @@
  */
 import type { AddLayerObject, FitBoundsOptions, LngLatBoundsLike, SourceSpecification } from 'maplibre-gl'
 
-import { GALICIA_VIEW, MAP_INTERACTION, isReliefError, loadMapLibrary } from './map-library'
+import { GALICIA_VIEW, MAP_INTERACTION, isReliefError, loadMapLibrary } from '../cartography/map-library'
 import type { RouteMapTrack } from './route-map-track'
 
 /** Time from activation, import included, to a drawn and rendered route. */

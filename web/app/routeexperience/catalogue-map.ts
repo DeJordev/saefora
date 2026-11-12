@@ -16,7 +16,7 @@
 import type { FitBoundsOptions, JumpToOptions, LngLatBoundsLike, MapOptions } from 'maplibre-gl'
 
 import { requestArea } from './catalogue-map-geometry'
-import { GALICIA_VIEW, MAP_INTERACTION, isReliefError, loadMapLibrary } from './map-library'
+import { GALICIA_VIEW, MAP_INTERACTION, isReliefError, loadMapLibrary } from '../cartography/map-library'
 import type { Bbox } from './navigation-query'
 
 /** Time from activation, import included, to a styled and rendered map. */

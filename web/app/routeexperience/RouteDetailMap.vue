@@ -21,7 +21,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 
 import { messages, type Locale } from '../i18n/messages'
-import { loadMapLibrary } from './map-library'
+import { loadMapLibrary } from '../cartography/map-library'
 import { openRouteMap, type MapLibraryPort, type RouteMapSession } from './route-map'
 import { recognizeRouteMapTrack } from './route-map-track'
 import { useMapFocus } from './useMapFocus'
