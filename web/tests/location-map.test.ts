@@ -1,0 +1,342 @@
+import { mount, type VueWrapper } from '@vue/test-utils'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+
+import type { Coordinate } from '../generated/types.gen'
+import type { Locale } from '../app/i18n/messages'
+import LocationMap from '../app/locationexperience/LocationMap.vue'
+import { mapMessages } from '../app/locationexperience/map-messages'
+import {
+  LOCATION_MAP_POINT_ZOOM,
+  LOCATION_MAP_READY_TIMEOUT_MS,
+  type LocationMapLibraryPort,
+  type LocationMapOptions,
+  type LocationMapPort,
+} from '../app/locationexperience/location-map'
+import { GALICIA_VIEW } from '../app/cartography/map-library'
+
+// A local stand-in for the loaded library: imports settle when a test says so,
+// maps record views and emit test-driven events, markers record placement.
+type View = { center: [number, number], zoom: number }
+
+class FakeMap implements LocationMapPort {
+  readonly listeners = new Map<string, Set<(event?: unknown) => void>>()
+  readonly jumps: View[] = []
+  removals = 0
+  constructor(readonly options: LocationMapOptions) {}
+  on(type: string, listener: (event?: unknown) => void) {
+    this.listeners.set(type, (this.listeners.get(type) ?? new Set()).add(listener))
+  }
+  off(type: string, listener: (event?: unknown) => void) {
+    this.listeners.get(type)?.delete(listener)
+  }
+  emit(type: string, event?: unknown) {
+    for (const listener of [...(this.listeners.get(type) ?? [])]) {
+      listener(event)
+    }
+  }
+  jumpTo(view: View) {
+    this.jumps.push(view)
+  }
+  getSource() {
+    return undefined
+  }
+  remove() {
+    this.removals += 1
+  }
+}
+
+class FakeMarker {
+  position: [number, number] | undefined
+  shown = false
+  constructor(readonly element: HTMLElement) {}
+  setLngLat(position: [number, number]) {
+    this.position = position
+    return this
+  }
+  addTo() {
+    this.shown = true
+    return this
+  }
+  remove() {
+    this.shown = false
+  }
+}
+
+function libraryHarness() {
+  const maps: FakeMap[] = []
+  const markers: FakeMarker[] = []
+  const pending: Array<{ resolve(library: LocationMapLibraryPort): void, reject(error: unknown): void }> = []
+  const library: LocationMapLibraryPort = {
+    createMap(options) {
+      const map = new FakeMap(options)
+      maps.push(map)
+      return map
+    },
+    createMarker({ element }) {
+      const marker = new FakeMarker(element)
+      markers.push(marker)
+      return marker
+    },
+  }
+  const load = vi.fn(() => new Promise<LocationMapLibraryPort>((resolve, reject) => pending.push({ resolve, reject })))
+  async function settle(action: (entry: (typeof pending)[number]) => void) {
+    action(pending.shift()!)
+    await flush()
+  }
+  return {
+    maps,
+    markers,
+    load,
+    resolve: () => settle((entry) => entry.resolve(library)),
+    reject: () => settle((entry) => entry.reject(new Error('chunk failed'))),
+  }
+}
+
+async function flush() {
+  for (let turn = 0; turn < 4; turn += 1) {
+    await Promise.resolve()
+  }
+  await nextTick()
+}
+
+const STYLE_URL = 'https://tiles.example/style.json'
+const santiago: Coordinate = { latitude: 42.88, longitude: -8.54 }
+const lugo: Coordinate = { latitude: 43.01, longitude: -7.56 }
+
+let harness = libraryHarness()
+let wrapper: VueWrapper | undefined
+
+afterEach(() => {
+  wrapper?.unmount()
+  wrapper = undefined
+  harness = libraryHarness()
+  document.body.innerHTML = ''
+  vi.useRealTimers()
+})
+
+function mountMap(props: { locale?: Locale, point?: Coordinate, styleUrl?: string } = {}) {
+  wrapper = mount(LocationMap, {
+    props: { locale: 'gl', styleUrl: STYLE_URL, loadLibrary: harness.load, ...props },
+    attachTo: document.body,
+  })
+  return wrapper
+}
+
+const control = (map: VueWrapper) => map.get<HTMLButtonElement>('button[data-map-control]')
+const status = (map: VueWrapper) => map.get('[role="status"]').text()
+const canvas = (map: VueWrapper) => map.find('[data-map-canvas]')
+
+async function activate(map: VueWrapper) {
+  control(map).element.focus()
+  await control(map).trigger('click')
+  await nextTick()
+}
+
+async function readyMap(props: Parameters<typeof mountMap>[0] = {}) {
+  const map = mountMap(props)
+  await activate(map)
+  await harness.resolve()
+  harness.maps[0]!.emit('style.load')
+  harness.maps[0]!.emit('render')
+  await nextTick()
+  return map
+}
+
+describe('LocationMap before activation', () => {
+  it.each<Locale>(['gl', 'es'])('explains the external IGN connection and loads nothing (%s)', async (locale) => {
+    const text = mapMessages[locale]
+    const map = mountMap({ locale, point: santiago })
+    await map.setProps({ point: lugo })
+    expect(map.get('h2').text()).toBe(text.title)
+    expect(map.get('section').attributes('aria-labelledby')).toBe(map.get('h2').attributes('id'))
+    expect(map.text()).toContain(text.notice)
+    expect(map.text()).toContain(text.marker)
+    expect(control(map).text()).toBe(text.show)
+    expect(status(map)).toBe('')
+    expect(canvas(map).exists()).toBe(false)
+    expect(harness.load).not.toHaveBeenCalled()
+  })
+
+  it.each<Locale>(['gl', 'es'])('credits the IGN in HTML with protected links (%s)', (locale) => {
+    const credit = mountMap({ locale }).get('[data-map-credit]')
+    expect(credit.text()).toContain('© Instituto Geográfico Nacional')
+    expect(credit.text()).toContain('CC BY 4.0')
+    const links = credit.findAll('a').map((link) => [link.text(), link.attributes('href'), link.attributes('rel')])
+    expect(links).toEqual([
+      ['scne.es', 'https://www.scne.es/', 'noreferrer noopener'],
+      [mapMessages[locale].dataPolicy, 'https://www.ign.es/web/ign/portal/politica-datos', 'noreferrer noopener'],
+    ])
+  })
+})
+
+describe('LocationMap activation', () => {
+  it('runs one attempt, keeps focus on the control and announces loading then ready', async () => {
+    const map = mountMap({ point: santiago })
+    await activate(map)
+    await control(map).trigger('click')
+    expect(harness.load).toHaveBeenCalledTimes(1)
+    expect(control(map).attributes('aria-disabled')).toBe('true')
+    expect(status(map)).toBe(mapMessages.gl.loading)
+    await harness.resolve()
+    harness.maps[0]!.emit('style.load')
+    harness.maps[0]!.emit('render')
+    await nextTick()
+    expect(status(map)).toBe(mapMessages.gl.ready)
+    expect(document.activeElement).toBe(control(map).element)
+    await control(map).trigger('click')
+    expect(harness.load).toHaveBeenCalledTimes(1)
+  })
+
+  it.each<Locale>(['gl', 'es'])('centres the configured style on the confirmed point with a hidden marker (%s)', async (locale) => {
+    const map = await readyMap({ locale, point: santiago })
+    const options = harness.maps[0]!.options
+    expect(options.container).toBe(canvas(map).element)
+    expect(options.style).toBe(STYLE_URL)
+    expect(options.locale).toEqual(mapMessages[locale].controls)
+    expect(options.center).toEqual([santiago.longitude, santiago.latitude])
+    expect(options.zoom).toBe(LOCATION_MAP_POINT_ZOOM)
+    const marker = harness.markers[0]!
+    expect(marker.shown).toBe(true)
+    expect(marker.position).toEqual([santiago.longitude, santiago.latitude])
+    expect(marker.element.getAttribute('aria-hidden')).toBe('true')
+    expect(marker.element.hasAttribute('tabindex')).toBe(false)
+  })
+
+  it('shows Galicia without a marker when no point is confirmed', async () => {
+    await readyMap()
+    expect(harness.maps[0]!.options.center).toEqual(GALICIA_VIEW.center)
+    expect(harness.maps[0]!.options.zoom).toBe(GALICIA_VIEW.zoom)
+    expect(harness.markers).toHaveLength(0)
+  })
+
+  it.each([undefined, ''])('fails safely without loading anything when the style is %j', async (styleUrl) => {
+    const map = mountMap({ styleUrl, point: santiago })
+    await activate(map)
+    expect(status(map)).toBe(mapMessages.gl.failed)
+    expect(control(map).text()).toBe(mapMessages.gl.retry)
+    expect(harness.load).not.toHaveBeenCalled()
+  })
+})
+
+describe('LocationMap following the confirmed point', () => {
+  it('moves the marker on the same map, returns to Galicia without a point and keeps equal values', async () => {
+    const map = await readyMap({ point: santiago })
+    await map.setProps({ point: lugo })
+    await map.setProps({ point: { ...lugo } })
+    expect(harness.maps[0]!.jumps).toEqual([{ center: [lugo.longitude, lugo.latitude], zoom: LOCATION_MAP_POINT_ZOOM }])
+    expect(harness.markers[0]!.position).toEqual([lugo.longitude, lugo.latitude])
+    await map.setProps({ point: undefined })
+    expect(harness.maps[0]!.jumps.at(-1)).toEqual(GALICIA_VIEW)
+    expect(harness.markers[0]!.shown).toBe(false)
+    expect(harness.maps).toHaveLength(1)
+    expect(status(map)).toBe(mapMessages.gl.ready)
+  })
+
+  it('starts at the latest point confirmed while the library loads', async () => {
+    const map = mountMap({ point: santiago })
+    await activate(map)
+    await map.setProps({ point: lugo })
+    await harness.resolve()
+    expect(harness.maps[0]!.options.center).toEqual([lugo.longitude, lugo.latitude])
+  })
+})
+
+describe('LocationMap failure and retry', () => {
+  it.each<Locale>(['gl', 'es'])('offers a retry with safe text when the map fails (%s)', async (locale) => {
+    const map = await readyMap({ locale, point: santiago })
+    harness.maps[0]!.emit('error', { error: new Error('https://tiles.example/secret.pbf 500') })
+    await nextTick()
+    expect(status(map)).toBe(mapMessages[locale].failed)
+    expect(map.text()).not.toContain('tiles.example')
+    expect(control(map).text()).toBe(mapMessages[locale].retry)
+    expect(control(map).attributes('aria-disabled')).toBeUndefined()
+    expect(canvas(map).exists()).toBe(false)
+    expect(harness.maps[0]!.removals).toBe(1)
+  })
+
+  it('fails at the readiness bound without retrying on its own', async () => {
+    vi.useFakeTimers()
+    const map = mountMap()
+    await activate(map)
+    vi.advanceTimersByTime(LOCATION_MAP_READY_TIMEOUT_MS)
+    await nextTick()
+    expect(status(map)).toBe(mapMessages.gl.failed)
+    vi.advanceTimersByTime(LOCATION_MAP_READY_TIMEOUT_MS * 4)
+    expect(harness.load).toHaveBeenCalledTimes(1)
+  })
+
+  it('retries with a new map at the latest confirmed point', async () => {
+    const map = mountMap({ point: santiago })
+    await activate(map)
+    await harness.reject()
+    await map.setProps({ point: lugo })
+    await control(map).trigger('click')
+    await nextTick()
+    expect(status(map)).toBe(mapMessages.gl.loading)
+    await harness.resolve()
+    expect(harness.maps[0]!.options.center).toEqual([lugo.longitude, lugo.latitude])
+  })
+
+  it('returns focus to the control when a failure removes a focused map descendant', async () => {
+    const map = await readyMap()
+    const zoom = document.createElement('button')
+    canvas(map).element.append(zoom)
+    zoom.focus()
+    harness.maps[0]!.remove = () => zoom.remove()
+    harness.maps[0]!.emit('webglcontextlost')
+    await flush()
+    expect(document.activeElement).toBe(control(map).element)
+  })
+
+  it('never takes focus from another control on failure', async () => {
+    const outside = document.createElement('button')
+    document.body.append(outside)
+    const map = mountMap()
+    await activate(map)
+    outside.focus()
+    await harness.reject()
+    expect(document.activeElement).toBe(outside)
+  })
+
+  it('moves no focus on failure when the map never held it', async () => {
+    const map = mountMap()
+    await activate(map)
+    control(map).element.blur()
+    await harness.reject()
+    expect(document.activeElement).toBe(document.body)
+  })
+})
+
+describe('LocationMap ownership', () => {
+  it('returns to explicit activation when the style changes and ignores the old import', async () => {
+    const map = mountMap({ point: santiago })
+    await activate(map)
+    await map.setProps({ styleUrl: 'https://tiles.example/other.json' })
+    await harness.resolve()
+    expect(harness.maps).toHaveLength(0)
+    expect(control(map).text()).toBe(mapMessages.gl.show)
+    expect(status(map)).toBe('')
+    expect(canvas(map).exists()).toBe(false)
+  })
+
+  it('removes a ready map when the style changes', async () => {
+    const map = await readyMap()
+    await map.setProps({ styleUrl: 'https://tiles.example/other.json' })
+    expect(harness.maps[0]!.removals).toBe(1)
+    expect(harness.load).toHaveBeenCalledTimes(1)
+  })
+
+  it('disposes the map on unmount and creates nothing from a late import', async () => {
+    const map = await readyMap()
+    map.unmount()
+    wrapper = undefined
+    expect(harness.maps[0]!.removals).toBe(1)
+    const late = mountMap()
+    await activate(late)
+    late.unmount()
+    wrapper = undefined
+    await harness.resolve()
+    expect(harness.maps).toHaveLength(1)
+  })
+})
