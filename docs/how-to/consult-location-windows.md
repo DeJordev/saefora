@@ -4,7 +4,8 @@ Esta guía consulta as xanelas candidatas de sendeirismo dun punto de Galicia
 cuxas coordenadas xa coñeces, durante xanelas de dúas, catro ou seis horas.
 Non precisa conta. A entrada existe en galego e en castelán. Podes buscar un
 lugar polo nome e escoller un resultado para preparar o seu punto, pero o tempo
-só se consulta cando confirmas as coordenadas; non hai mapa.
+só se consulta cando confirmas as coordenadas. Un mapa opcional pode mostrar o
+punto confirmado, pero non serve para escollelo.
 
 Sae Fora valora unha predición, que é unha estimación con incerteza e non unha
 observación. Ningunha categoría certifica que o lugar, o seu acceso ou a
@@ -256,3 +257,31 @@ Cambiar o punto confirmado, a duración ou o día retira o estado da copia
 anterior. Para copiar a nova selección, preme de novo: unha copia pendente
 non se reescribe automaticamente no portapapeis. Copiar non consulta o tempo
 nin cambia a dirección ou o historial do navegador.
+
+## 10. Ver o punto nun mapa
+
+Despois do resultado está o bloque «Mapa do punto» («Mapa del punto»). Antes
+de cargar nada avisa de que o mapa descarga a cartografía directamente dos
+servidores do Instituto Geográfico Nacional (IGN): ao mostralo, e cada vez que
+o moves ou achegas, reciben o teu enderezo IP e a zona que miras. A consulta
+funciona igual sen el. Abrir a páxina, buscar, confirmar, cambiar a duración
+ou o día e percorrer o historial non o activan.
+
+Para velo, preme «Mostrar mapa». O botón segue no mesmo sitio e co foco
+mentres carga, e o estado anuncia «Cargando o mapa.» e despois «Mapa
+cargado.». O mapa centra o punto confirmado cunha marca; sen punto confirmado
+mostra Galicia sen marca. A marca só sinala o punto da consulta: non indica
+que estea dentro de Galicia, que haxa predición nin que sexa un lugar seguro ou
+un acceso.
+
+Mentres está visible, confirmar outro punto ou volver no historial a outro move
+a marca e centra o mapa; unha entrada sen punto retira a marca e volve a
+Galicia. Cambiar a duración ou o día, actualizar ou confirmar de novo o mesmo
+punto conservan a vista que axustaches. Mover ou achegar o mapa non cambia o
+punto nin consulta o tempo: aínda non se pode escoller un punto no mapa, así
+que usa a busca polo nome ou as coordenadas.
+
+Se o mapa non carga en 15 segundos ou falla, desaparece, o estado explica que
+a consulta segue dispoñible e o mesmo botón pasa a «Reintentar mapa». Non se
+reintenta só; o reintento usa o último punto confirmado. Volver abrir a páxina
+ou cambiar de idioma deixa o mapa sen activar.

@@ -153,14 +153,28 @@ zona aplicada, e sen mover o foco: o espazo do mapa xa está no primeiro
 renderizado, así que o enrutador recupera o desprazamento sobre a disposición
 final. Se esa recreación falla, o reintento xa non usa a vista gardada.
 
+## Mapa da consulta dunha localización
+
+As entradas de localización ofrecen un mapa opcional do punto confirmado,
+descrito na [consulta dunha localización](location-consultation.md#mapa-opcional).
+Comparte con estes mapas a fronteira `web/app/cartography/map-library.ts`, o
+estilo, o aviso previo de conexión co IGN, a activación explícita, o reintento
+no mesmo botón, o límite de 15 segundos, a tolerancia ao relevo e o
+recoñecemento en HTML. A súa sesión, `web/app/locationexperience/location-map.ts`,
+é propia da localización: non usa o trazado, os marcadores nin o foco das
+rutas. Marca o punto confirmado cun marcador decorativo que non se pode
+arrastrar, recentra sen animación só cando cambia ese punto e non permite
+escoller un punto no mapa.
+
 ## Configuración
 
 A URL do estilo é configuración de despregamento:
 `NUXT_PUBLIC_ROUTE_MAP_STYLE_URL` substitúe o valor por defecto de
-`runtimeConfig.public.routeMapStyleUrl`. As páxinas son estáticas, así que o
-valor queda incluído ao xeralas: cambialo require volver construír o cliente e
-as páxinas das rutas. Nunca se le de datos dunha ruta, de parámetros da URL nin
-doutra entrada da persoa usuaria. Consulta as
+`runtimeConfig.public.routeMapStyleUrl`, que usan todos os mapas do sitio, tamén
+o das entradas de localización, malia o nome. As páxinas son estáticas, así que
+o valor queda incluído ao xeralas: cambialo require volver construír o cliente
+e as páxinas. Nunca se le de datos dunha ruta ou dun punto, de parámetros da
+URL nin doutra entrada da persoa usuaria. Consulta as
 [variables de ambiente](../reference/environment.md).
 
 ## Recoñecemento
