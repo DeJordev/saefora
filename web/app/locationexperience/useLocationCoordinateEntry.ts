@@ -6,9 +6,13 @@
  * caller to confirm or reports every invalid field and focuses the first one;
  * that is the only focus change. Restoring writes a coordinate as plain
  * decimals, or empties both drafts, and clears every error without focusing.
- * Nothing here requests, writes the address or reads browser globals.
+ * The draft coordinate is a side-effect-free projection of the drafts: it is
+ * the parsed coordinate while both are syntactically valid WGS 84 decimals,
+ * otherwise undefined, and reading it never reports errors or moves focus.
+ * Geographic eligibility is not judged here. Nothing here requests, writes
+ * the address or reads browser globals.
  */
-import { readonly, ref } from 'vue'
+import { computed, readonly, ref } from 'vue'
 
 import type { Coordinate } from '../../generated/types.gen'
 import { parseCoordinate, type CoordinateAxis, type CoordinateFieldError } from './coordinate-input'
@@ -22,6 +26,10 @@ export function useLocationCoordinateEntry() {
   const drafts = ref<Record<CoordinateAxis, string>>({ latitude: '', longitude: '' })
   const fieldErrors = ref<Partial<Record<CoordinateAxis, CoordinateFieldError>>>({})
   const invalidSubmit = ref(false)
+  const draftCoordinate = computed<Coordinate | undefined>(() => {
+    const parsed = parseCoordinate(drafts.value.latitude, drafts.value.longitude)
+    return parsed.ok ? parsed.coordinate : undefined
+  })
   const inputs: Partial<Record<CoordinateAxis, HTMLInputElement | null>> = {}
 
   /** Returns a template ref callback registering the input of `axis`. */
@@ -69,6 +77,7 @@ export function useLocationCoordinateEntry() {
 
   return {
     drafts,
+    draftCoordinate,
     fieldErrors: readonly(fieldErrors),
     invalidSubmit: readonly(invalidSubmit),
     bindInput,

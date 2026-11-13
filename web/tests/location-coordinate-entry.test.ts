@@ -99,3 +99,67 @@ describe('coordinate entry restoration', () => {
     expect(focusedId()).toBe('elsewhere')
   })
 })
+
+describe('coordinate entry draft projection', () => {
+  it('projects valid drafts written with either decimal separator', () => {
+    entry.drafts.value = { latitude: '42,8806', longitude: '-8.5457' }
+
+    expect(entry.draftCoordinate.value).toEqual({ latitude: 42.8806, longitude: -8.5457 })
+  })
+
+  it('projects both range extremes on each axis', () => {
+    entry.drafts.value = { latitude: '-90', longitude: '180,000' }
+    expect(entry.draftCoordinate.value).toEqual({ latitude: -90, longitude: 180 })
+
+    entry.drafts.value = { latitude: '90.0', longitude: '-180' }
+    expect(entry.draftCoordinate.value).toEqual({ latitude: 90, longitude: -180 })
+  })
+
+  it.each([
+    ['empty fields', '', ''],
+    ['a partial pair', '42,8806', ''],
+    ['an unfinished decimal', '42,', '-8,5457'],
+    ['a malformed field', '42,8806', '4e1'],
+    ['a latitude beyond its range', '90,000000000000001', '-8,5457'],
+    ['a longitude beyond its range', '42,8806', '-180.1'],
+  ])('projects nothing for %s', (_case, latitude, longitude) => {
+    entry.drafts.value = { latitude, longitude }
+
+    expect(entry.draftCoordinate.value).toBeUndefined()
+  })
+
+  it('follows edits and restoration as the fields change', () => {
+    entry.drafts.value = { latitude: '42,8806', longitude: '-8,5457' }
+    expect(entry.draftCoordinate.value).toEqual({ latitude: 42.8806, longitude: -8.5457 })
+
+    entry.drafts.value = { latitude: '42,8806', longitude: '-8,' }
+    expect(entry.draftCoordinate.value).toBeUndefined()
+
+    entry.restore({ latitude: 43.3623, longitude: -8.4115 })
+    expect(entry.draftCoordinate.value).toEqual({ latitude: 43.3623, longitude: -8.4115 })
+
+    entry.restore(undefined)
+    expect(entry.draftCoordinate.value).toBeUndefined()
+  })
+
+  it('reports no errors and moves no focus while invalid drafts are projected', () => {
+    document.getElementById('elsewhere')!.focus()
+
+    entry.drafts.value = { latitude: 'x', longitude: '181' }
+    expect(entry.draftCoordinate.value).toBeUndefined()
+
+    expect(entry.fieldErrors.value).toEqual({})
+    expect(entry.invalidSubmit.value).toBe(false)
+    expect(focusedId()).toBe('elsewhere')
+  })
+
+  it('keeps earlier submission errors while a valid draft is projected', () => {
+    entry.submit()
+
+    entry.drafts.value = { latitude: '42,8806', longitude: '-8,5457' }
+    expect(entry.draftCoordinate.value).toEqual({ latitude: 42.8806, longitude: -8.5457 })
+
+    expect(entry.fieldErrors.value).toEqual({ latitude: 'empty', longitude: 'empty' })
+    expect(entry.invalidSubmit.value).toBe(true)
+  })
+})
