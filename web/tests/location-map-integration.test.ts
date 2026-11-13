@@ -69,6 +69,7 @@ class FakeMap {
 class FakeMarker {
   position: [number, number] | undefined
   shown = false
+  constructor(readonly element: HTMLElement) {}
   setLngLat(position: [number, number]) {
     this.position = position
     return this
@@ -91,8 +92,8 @@ function libraryHarness() {
       maps.push(map)
       return map
     },
-    createMarker() {
-      const marker = new FakeMarker()
+    createMarker({ element }) {
+      const marker = new FakeMarker(element)
       markers.push(marker)
       return marker
     },
@@ -145,7 +146,11 @@ async function openPage(page: Component, address = '/localizacions/') {
 const control = (view: VueWrapper) => view.get<HTMLButtonElement>('button[data-map-control]')
 const mapStatus = (view: VueWrapper) => view.get('[data-location-map] [role="status"]').text()
 const currentMap = () => library.maps.at(-1)!
-const marker = () => library.markers.at(-1)
+// Each role's visible marker positions; the map may create one marker per role.
+const shown = (role: 'confirmed' | 'draft') => library.markers
+  .filter((marker) => marker.shown && marker.element.dataset.markerRole === role)
+  .map((marker) => marker.position)
+const position = (point: Coordinate): [number, number] => [point.longitude, point.latitude]
 const shownView = (map: FakeMap): View => map.jumps.at(-1) ?? { center: map.options.center, zoom: map.options.zoom }
 const pointView = (point: Coordinate): View => ({ center: [point.longitude, point.latitude], zoom: LOCATION_MAP_POINT_ZOOM })
 
@@ -206,26 +211,29 @@ describe('location entry pages with optional cartography', () => {
     expect(library.load).toHaveBeenCalledTimes(1)
     expect(currentMap().options.style).toBe(STYLE_URL)
     expect(mapStatus(view)).toBe(mapMessages[locale].ready)
-    expect(marker()?.position).toEqual([A.longitude, A.latitude])
+    expect(shown('confirmed')).toEqual([position(A)])
   })
 })
 
 describe('the map in the composed consultation', () => {
-  it('marks only confirmed coordinates, never a named draft', async () => {
+  it('marks a named draft as pending, without moving the camera, until it is confirmed', async () => {
     const view = await openPage(GalicianLocationEntryPage)
     await activateReady(view)
     expect(shownView(currentMap())).toEqual({ center: GALICIA_VIEW.center, zoom: GALICIA_VIEW.zoom })
-    expect(marker()?.shown ?? false).toBe(false)
+    expect(shown('confirmed')).toEqual([])
+    expect(shown('draft')).toEqual([])
 
     await chooseResolvedName(view)
-    expect((view.get('#location-latitude').element as HTMLInputElement).value).not.toBe('')
-    expect(marker()?.shown ?? false).toBe(false)
+    expect(shown('confirmed')).toEqual([])
+    expect(shown('draft')).toEqual([position(NAMED_POINT)])
+    expect(shownView(currentMap())).toEqual({ center: GALICIA_VIEW.center, zoom: GALICIA_VIEW.zoom })
 
     await view.get('[data-coordinate-form]').trigger('submit')
     await flushPromises()
 
     expect(library.maps).toHaveLength(1)
-    expect(marker()).toMatchObject({ shown: true, position: [NAMED_POINT.longitude, NAMED_POINT.latitude] })
+    expect(shown('confirmed')).toEqual([position(NAMED_POINT)])
+    expect(shown('draft')).toEqual([])
     expect(shownView(currentMap())).toEqual(pointView(NAMED_POINT))
   })
 
@@ -234,14 +242,16 @@ describe('the map in the composed consultation', () => {
     await confirm(view)
     await confirm(view, '43,1', '-8,2')
     await activateReady(view)
-    expect(marker()?.position).toEqual([B.longitude, B.latitude])
+    expect(shown('confirmed')).toEqual([position(B)])
 
     await traverseBack()
-    expect(marker()).toMatchObject({ shown: true, position: [A.longitude, A.latitude] })
+    expect(shown('confirmed')).toEqual([position(A)])
+    expect(shown('draft')).toEqual([])
     expect(shownView(currentMap())).toEqual(pointView(A))
 
     await traverseBack()
-    expect(marker()?.shown).toBe(false)
+    expect(shown('confirmed')).toEqual([])
+    expect(shown('draft')).toEqual([])
     expect(shownView(currentMap())).toEqual({ center: GALICIA_VIEW.center, zoom: GALICIA_VIEW.zoom })
     expect(library.maps).toHaveLength(1)
     expect(library.load).toHaveBeenCalledTimes(1)

@@ -11,6 +11,8 @@
  * consultation. Drafts and names request and write nothing: only a valid confirmation consults,
  * superseding the opened link even for the same point, and only an invalid one moves focus. Sharing
  * receives only the confirmed selection and visible day, never drafts, names or remembered days.
+ * The map shows the confirmed point and the valid draft; a point prepared on it replaces the drafts
+ * through the named point's restore, withdrawing any name, and consults nothing.
  */
 import { computed, ref } from 'vue'
 
@@ -299,7 +301,9 @@ function refresh() {
     <LocationMap
       :locale="locale"
       :point="confirmed"
+      :draft="entry.draftCoordinate.value"
       :style-url="styleUrl"
+      @prepare="named.restore"
     />
   </section>
 </template>

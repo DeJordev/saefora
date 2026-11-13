@@ -57,6 +57,7 @@ class FakeMap {
 class FakeMarker {
   readonly placements: Array<[number, number]> = []
   shown = false
+  constructor(readonly element: HTMLElement) {}
   setLngLat(position: [number, number]) {
     this.placements.push(position)
     return this
@@ -81,8 +82,8 @@ function libraryHarness() {
       maps.push(map)
       return map
     },
-    createMarker() {
-      const marker = new FakeMarker()
+    createMarker({ element }) {
+      const marker = new FakeMarker(element)
       markers.push(marker)
       return marker
     },
@@ -174,6 +175,7 @@ const mapStatus = (view: VueWrapper) => view.get('[data-location-map] [role="sta
 const startView = (map: FakeMap): View => ({ center: map.options.center, zoom: map.options.zoom })
 const pointView = (point: Coordinate): View => ({ center: [point.longitude, point.latitude], zoom: LOCATION_MAP_POINT_ZOOM })
 const position = (point: Coordinate): [number, number] => [point.longitude, point.latitude]
+const markersOf = (role: 'confirmed' | 'draft') => library.markers.filter((marker) => marker.element.dataset.markerRole === role)
 
 describe('stale map sessions in the mounted consultation', () => {
   it('starts at the latest confirmed point when history moves during the import', async () => {
@@ -186,7 +188,8 @@ describe('stale map sessions in the mounted consultation', () => {
     await library.settle()
 
     expect(startView(library.maps[0]!)).toEqual(pointView(A))
-    expect(library.markers[0]!.placements).toEqual([position(A)])
+    expect(markersOf('confirmed').map((marker) => marker.placements)).toEqual([[position(A)]])
+    expect(markersOf('draft')).toEqual([])
     expect(library.maps[0]!.jumps).toEqual([])
   })
 
@@ -266,7 +269,8 @@ describe('the map beside a consultation that keeps its point', () => {
     expect(weather.map((request) => request.coordinate)).toEqual([A, A, A, A])
     expect(library.maps).toHaveLength(1)
     expect(library.maps[0]!.jumps).toEqual([])
-    expect(library.markers[0]!.placements).toEqual([position(A)])
+    expect(markersOf('confirmed').map((marker) => marker.placements)).toEqual([[position(A)]])
+    expect(markersOf('draft')).toEqual([])
     expect(mapStatus(view)).toBe(mapMessages.gl.ready)
   })
 })
@@ -313,6 +317,6 @@ describe('teardown of the mounted consultation', () => {
 
     expect(map.removed).toBe(true)
     expect(map.subscriptions()).toBe(0)
-    expect(library.markers[0]!.shown).toBe(false)
+    expect(markersOf('confirmed').map((marker) => marker.shown)).toEqual([false])
   })
 })

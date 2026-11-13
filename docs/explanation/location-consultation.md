@@ -5,8 +5,8 @@ A consulta dunha localización valora as condicións para o sendeirismo nun
 `/localizacions/`, e en castelán, `/es/localizaciones/`: cada entrada explica
 o servizo e a metodoloxía e, con JavaScript, consulta as xanelas de dúas, catro ou seis horas dun punto a
 partir das súas coordenadas. Tamén busca lugares polo nome e prepara o punto
-do resultado escollido para confirmalo, e ofrece un mapa opcional que só
-marca o punto confirmado. A
+do resultado escollido para confirmalo, e ofrece un mapa opcional que marca o
+punto confirmado e no que tamén se pode preparar un punto. A
 [guía práctica](../how-to/consult-location-windows.md) percorre a consulta.
 
 ## Que se valora
@@ -470,8 +470,9 @@ versión. As advertencias universais seguen na prosa visible da páxina.
 ## Mapa opcional
 
 Despois do resultado, `LocationConsultation.vue` monta `LocationMap.vue` fóra
-do formulario de coordenadas, co idioma da entrada e só co punto confirmado:
-nunca un borrador, un candidato da busca nin o punto efectivo da predición.
+do formulario de coordenadas, co idioma da entrada, o punto confirmado e o
+borrador dos campos cando é unha coordenada válida; nunca un candidato da busca
+nin o punto efectivo da predición.
 Cada entrada le na súa configuración o mesmo estilo cartográfico do IGN que os
 mapas das rutas, `routeMapStyleUrl`, e pásallo á consulta; unha consulta
 montada sen estilo non inventa ningún e o mapa falla sen contactar con nada.
@@ -487,10 +488,31 @@ punto retira o marcador e volve a Galicia, sempre co mesmo mapa. O marcador
 identifica o punto consultado, non que sexa admisible, practicable nin
 accesible; o texto do punto confirmado segue sendo o equivalente accesible.
 
-Mover ou achegar o mapa só cambia a vista: non escribe a dirección, non enche
-os campos nin pide buscas, resolucións ou predicións. Un fallo do mapa ofrece
-reintentar no mesmo botón, sen reintento automático, e a consulta por nome ou
-coordenadas segue funcionando. A carga, os límites de cada sesión e a
+Un clic ou toque no mapa listo prepara ese punto nos mesmos campos de latitude
+e lonxitude que usan as outras formas de escoller un punto. Prepara pero non
+confirma: retira o nome escollido e calquera resolución pendente, mesmo se o
+punto coincide, e unha resolución tardía non o substitúe; non valida se
+está en Galicia, non pide predicións, non escribe a dirección nin move o foco,
+e o resultado do punto confirmado mantense. Só a confirmación explícita
+consulta, polo camiño de sempre e cos mesmos rexeitamentos xeográficos e
+reintentos. O mapa anuncia a preparación con cortesía, sen interromper.
+
+Mentres o mapa está activo, un marcador distinto, un cadrado oco de bordo
+descontinuo, segue o borrador válido dos campos: o punto preparado no mapa, o
+dun nome resolto, o escrito a man ou o restaurado polo historial. O borrador
+nunca move a cámara nin activa o mapa. Se difire do punto confirmado vense os
+dous marcadores; se coincide, só o confirmado; uns campos baleiros,
+incompletos ou mal formados retiran só o marcador pendente, sen mostrar erros.
+Confirmar xunta os dous nun único marcador confirmado no punto escollido, non
+no punto efectivo da predición. A lenda e o texto do mapa explican os dous
+marcadores pola súa forma; os campos e o botón de confirmar son a alternativa
+completa co teclado.
+
+Arrastrar, xirar a roda, achegar ou usar o teclado no mapa só cambia a vista:
+non prepara puntos, non escribe a dirección nin pide buscas, resolucións ou
+predicións. Un fallo do mapa ofrece
+reintentar no mesmo botón, sen reintento automático; os campos, o nome e o
+resultado consérvanse e a consulta por nome ou coordenadas segue funcionando. A carga, os límites de cada sesión e a
 atribución descríbense en [Cartografía das rutas](route-cartography.md) e no
 propio compoñente.
 
