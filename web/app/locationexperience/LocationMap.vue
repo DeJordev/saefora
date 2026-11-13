@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * The optional map of the confirmed consultation point over the configured
- * IGN style, shown only after an explicit request.
+ * IGN style, shown only after an explicit request. With a `prepare` listener
+ * it also lets visitors prepare a point on it.
  *
  * Before activation, including in generated HTML, the block discloses the
  * direct connection to IGN servers and loads nothing; later point changes do
@@ -17,6 +18,13 @@
  * removes a map descendant that held focus, focus returns to the control,
  * never when it has since moved elsewhere. The marker is decorative: the HTML
  * consultation states the point. The IGN credit is HTML outside the map.
+ *
+ * Only with a `prepare` listener, a click or tap on the ready map emits the
+ * admitted coordinate and politely announces it, never moving focus; it
+ * confirms nothing. The `draft` prop, a syntactically valid coordinate, then
+ * shows a distinct decorative marker without moving the camera or activating
+ * the map, and the HTML explains preparation and both markers by shape.
+ * Without a listener, the map neither recognises clicks nor shows the draft.
  */
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 
@@ -30,11 +38,18 @@ const props = withDefaults(defineProps<{
   locale: Locale
   /** The confirmed consultation coordinate, if any. */
   point?: Coordinate
+  /** The valid draft coordinate of the entry fields, if any; shown only while preparing. */
+  draft?: Coordinate
   /** Deployment-configured cartographic style; absent or empty fails safely. */
   styleUrl?: string
   /** The map library import; replaceable so tests need no browser renderer. */
   loadLibrary?: () => Promise<LocationMapLibraryPort>
-}>(), { point: undefined, styleUrl: undefined, loadLibrary: loadMapLibrary })
+  /**
+   * The `prepare` event, declared as a prop so the map prepares points only
+   * when a listener exists: receives a coordinate prepared on the ready map.
+   */
+  onPrepare?: (point: Coordinate) => void
+}>(), { point: undefined, draft: undefined, styleUrl: undefined, loadLibrary: loadMapLibrary, onPrepare: undefined })
 
 type MapState = 'idle' | 'loading' | 'ready' | 'failed'
 
@@ -42,7 +57,19 @@ const headingId = useId()
 const text = computed(() => mapMessages[props.locale])
 const state = ref<MapState>('idle')
 const busy = computed(() => state.value === 'loading' || state.value === 'ready')
-const statusMessage = computed(() => (state.value === 'idle' ? '' : text.value[state.value]))
+const preparing = computed(() => props.onPrepare !== undefined)
+// On a ready map, a preparation replaces the readiness message; 'clearing'
+// empties the line for one tick so an identical announcement is spoken again.
+const announcement = ref<'clearing' | 'prepared'>()
+const statusMessage = computed(() => {
+  if (state.value === 'idle') {
+    return ''
+  }
+  if (state.value === 'ready' && announcement.value !== undefined) {
+    return announcement.value === 'prepared' ? text.value.prepared : ''
+  }
+  return text.value[state.value]
+})
 const control = ref<HTMLButtonElement>()
 const canvas = ref<HTMLDivElement>()
 let session: LocationMapSession | undefined
@@ -71,6 +98,7 @@ async function close(next: MapState): Promise<void> {
   session?.dispose()
   session = undefined
   focusInCanvas = false
+  announcement.value = undefined
   state.value = next
   if (!reclaim) {
     return
@@ -81,11 +109,21 @@ async function close(next: MapState): Promise<void> {
   }
 }
 
-function markerElement(): HTMLElement {
+function markerElement(role: 'confirmed' | 'draft'): HTMLElement {
   const marker = document.createElement('span')
-  marker.className = 'location-map-marker'
+  marker.className = role === 'draft' ? 'location-map-marker location-map-marker--draft' : 'location-map-marker'
+  marker.dataset.markerRole = role
   marker.setAttribute('aria-hidden', 'true')
   return marker
+}
+
+async function prepare(point: Coordinate): Promise<void> {
+  announcement.value = 'clearing'
+  props.onPrepare?.(point)
+  await nextTick()
+  if (announcement.value === 'clearing') {
+    announcement.value = 'prepared'
+  }
 }
 
 async function activate(): Promise<void> {
@@ -106,15 +144,21 @@ async function activate(): Promise<void> {
       container: canvas.value,
       styleUrl: props.styleUrl,
       uiStrings: { ...text.value.controls },
-      markerElement: markerElement(),
+      markerElement: markerElement('confirmed'),
       point: props.point,
+      ...(preparing.value ? { draftMarkerElement: markerElement('draft'), draft: props.draft } : {}),
     },
-    { ready: () => (state.value = 'ready'), failed: () => void close('failed') },
+    {
+      ready: () => (state.value = 'ready'),
+      failed: () => void close('failed'),
+      ...(preparing.value ? { prepared: (point: Coordinate) => void prepare(point) } : {}),
+    },
     props.loadLibrary,
   )
 }
 
 watch(() => props.point, (point) => session?.update(point))
+watch(() => props.draft, (draft) => session?.updateDraft(draft))
 watch(() => props.styleUrl, () => void close('idle'))
 onBeforeUnmount(() => session?.dispose())
 </script>
@@ -129,7 +173,31 @@ onBeforeUnmount(() => session?.dispose())
       {{ text.title }}
     </h2>
     <p>{{ text.notice }}</p>
-    <p>{{ text.marker }}</p>
+    <template v-if="preparing">
+      <p>{{ text.preparation }}</p>
+      <ul
+        data-map-legend
+        class="location-map-legend"
+      >
+        <li>
+          <span
+            class="location-map-marker"
+            aria-hidden="true"
+          />
+          {{ text.legend.confirmed }}
+        </li>
+        <li>
+          <span
+            class="location-map-marker location-map-marker--draft"
+            aria-hidden="true"
+          />
+          {{ text.legend.draft }}
+        </li>
+      </ul>
+    </template>
+    <p v-else>
+      {{ text.marker }}
+    </p>
     <button
       ref="control"
       data-map-control
@@ -173,12 +241,32 @@ onBeforeUnmount(() => session?.dispose())
   height: clamp(16rem, 60vh, 28rem);
 }
 
-.location-map-canvas :deep(.location-map-marker) {
+/* Map markers are created outside the template, hence :deep; legend swatches share them. */
+.location-map :deep(.location-map-marker) {
+  display: inline-block;
+  box-sizing: border-box;
   width: 1.25rem;
   height: 1.25rem;
   border: 3px solid #fff;
   border-radius: 50%;
   background: #b3261e;
   box-shadow: 0 0 0 1px #000;
+}
+
+.location-map :deep(.location-map-marker--draft) {
+  border: 3px dashed #0b57d0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: 0 0 0 1px #fff, inset 0 0 0 1px #fff;
+}
+
+.location-map-legend {
+  padding: 0;
+  list-style: none;
+}
+
+.location-map-legend .location-map-marker {
+  margin-inline-end: 0.5rem;
+  vertical-align: middle;
 }
 </style>

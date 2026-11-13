@@ -115,7 +115,9 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-function mountMap(props: { locale?: Locale, point?: Coordinate, styleUrl?: string } = {}) {
+type MapProps = { locale?: Locale, point?: Coordinate, styleUrl?: string, draft?: Coordinate, onPrepare?: (point: Coordinate) => void }
+
+function mountMap(props: MapProps = {}) {
   wrapper = mount(LocationMap, {
     props: { locale: 'gl', styleUrl: STYLE_URL, loadLibrary: harness.load, ...props },
     attachTo: document.body,
@@ -276,6 +278,22 @@ describe('LocationMap failure and retry', () => {
     expect(status(map)).toBe(mapMessages.gl.loading)
     await harness.resolve()
     expect(harness.maps[0]!.options.center).toEqual([lugo.longitude, lugo.latitude])
+  })
+
+  it('removes both markers on failure, keeps the draft and retries with the latest draft and point', async () => {
+    const map = await readyMap({ point: santiago, draft: lugo, onPrepare: vi.fn() })
+    expect(harness.markers.filter((marker) => marker.shown)).toHaveLength(2)
+    harness.maps[0]!.emit('webglcontextlost')
+    await flush()
+    expect(harness.markers.filter((marker) => marker.shown)).toHaveLength(0)
+    expect(status(map)).toBe(mapMessages.gl.failed)
+    await map.setProps({ point: lugo, draft: santiago })
+    await control(map).trigger('click')
+    await nextTick()
+    await harness.resolve()
+    expect(harness.maps[1]!.options.center).toEqual([lugo.longitude, lugo.latitude])
+    const shown = harness.markers.slice(2).filter((marker) => marker.shown).map((marker) => [marker.element.dataset.markerRole, marker.position])
+    expect(shown).toEqual([['confirmed', [lugo.longitude, lugo.latitude]], ['draft', [santiago.longitude, santiago.latitude]]])
   })
 
   it('returns focus to the control when a failure removes a focused map descendant', async () => {
