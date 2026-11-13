@@ -168,10 +168,11 @@ describe('openLocationMap creation', () => {
     expect(shownPosition(fake)).toBeUndefined()
   })
 
-  it('subscribes to no click, drag or move event, so the map never selects a point', async () => {
+  it('subscribes to no click, drag or move event unless a caller asks to prepare points', async () => {
     const { fake } = open(santiago)
     await fake.resolve()
     expect(fake.maps[0]!.subscribedTypes()).toEqual(['error', 'render', 'style.load', 'webglcontextlost'])
+    expect(fake.markers.map((marker) => marker.options.element)).toEqual([markerElement])
   })
 })
 
