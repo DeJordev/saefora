@@ -162,9 +162,12 @@ estilo, o aviso previo de conexión co IGN, a activación explícita, o reintent
 no mesmo botón, o límite de 15 segundos, a tolerancia ao relevo e o
 recoñecemento en HTML. A súa sesión, `web/app/locationexperience/location-map.ts`,
 é propia da localización: non usa o trazado, os marcadores nin o foco das
-rutas. Marca o punto confirmado cun marcador decorativo que non se pode
-arrastrar, recentra sen animación só cando cambia ese punto e non permite
-escoller un punto no mapa.
+rutas. Distingue polo contorno o marcador do punto confirmado e o do punto
+preparado nos campos; ambos son decorativos e non se poden arrastrar. Recentra
+sen animación só cando cambia o punto confirmado; o preparado nunca move a
+vista. Un clic ou toque no mapa listo prepara un punto nos campos sen
+confirmalo, despois do intervalo de dobre toque de MapLibre, e os xestos de
+vista non preparan nada. Nada disto cambia os mapas das rutas.
 
 ## Configuración
 

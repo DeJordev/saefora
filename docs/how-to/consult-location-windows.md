@@ -4,8 +4,8 @@ Esta guía consulta as xanelas candidatas de sendeirismo dun punto de Galicia
 cuxas coordenadas xa coñeces, durante xanelas de dúas, catro ou seis horas.
 Non precisa conta. A entrada existe en galego e en castelán. Podes buscar un
 lugar polo nome e escoller un resultado para preparar o seu punto, pero o tempo
-só se consulta cando confirmas as coordenadas. Un mapa opcional pode mostrar o
-punto confirmado, pero non serve para escollelo.
+só se consulta cando confirmas as coordenadas. Un mapa opcional mostra o punto
+confirmado e permite preparar outro tocándoo, sempre pendente de confirmar.
 
 Sae Fora valora unha predición, que é unha estimación con incerteza e non unha
 observación. Ningunha categoría certifica que o lugar, o seu acceso ou a
@@ -258,7 +258,7 @@ anterior. Para copiar a nova selección, preme de novo: unha copia pendente
 non se reescribe automaticamente no portapapeis. Copiar non consulta o tempo
 nin cambia a dirección ou o historial do navegador.
 
-## 10. Ver o punto nun mapa
+## 10. Ver e preparar o punto nun mapa
 
 Despois do resultado está o bloque «Mapa do punto» («Mapa del punto»). Antes
 de cargar nada avisa de que o mapa descarga a cartografía directamente dos
@@ -269,19 +269,45 @@ ou o día e percorrer o historial non o activan.
 
 Para velo, preme «Mostrar mapa». O botón segue no mesmo sitio e co foco
 mentres carga, e o estado anuncia «Cargando o mapa.» e despois «Mapa
-cargado.». O mapa centra o punto confirmado cunha marca; sen punto confirmado
-mostra Galicia sen marca. A marca só sinala o punto da consulta: non indica
-que estea dentro de Galicia, que haxa predición nin que sexa un lugar seguro ou
-un acceso.
+cargado.». O mapa centra o punto confirmado; sen punto confirmado mostra
+Galicia. A lenda explica as dúas marcas pola súa forma, non só pola cor: un
+círculo cheo sinala o punto confirmado da consulta e un cadrado baleiro con
+bordo descontinuo, o punto preparado nos campos e aínda sen confirmar. Ningunha
+indica que o punto estea dentro de Galicia, que haxa predición nin que sexa un
+lugar seguro ou un acceso.
+
+Preme ou toca o mapa listo para preparar un punto: a súa latitude e lonxitude
+pasan aos dous campos de coordenadas, cun punto decimal e ata quince decimais,
+e o estado anuncia «Punto preparado nos campos de coordenadas. Confírmao para
+consultar o tempo.» sen mover o foco. Preparar non confirma, non comproba se
+está en Galicia, non consulta o tempo nin cambia a dirección, o historial ou a
+ligazón para compartir: o resultado e a marca do punto confirmado seguen como
+estaban. Se había un nome escollido ou o seu punto aínda estaba chegando, o
+nome retírase e a súa resposta xa non cambia os campos. Arrastrar, desprazar,
+achegar cos botóns, a roda ou dous dedos e o dobre toque ou dobre clic só
+cambian a vista. Un toque só prepara o punto ao pasar medio segundo sen outro
+toque, para distinguilo dun dobre toque.
+
+A marca preparada segue os campos sempre que conteñen coordenadas válidas,
+cheguen do mapa, dun nome, da escritura ou do historial, e nunca move a vista
+nin activa o mapa. Uns campos incompletos ou incorrectos só retiran esa marca,
+sen mostrar erros ata que confirmes. Se o punto preparado coincide co
+confirmado, só se ve a marca do confirmado. Revisa ou edita os campos e preme
+«Consultar o punto»: a confirmación segue o paso 2, e só entón se valida o
+punto e o mapa centra a marca confirmada e retira o aviso de preparación.
+Co teclado, os campos e ese botón
+fan todo o que fai o mapa.
 
 Mentres está visible, confirmar outro punto ou volver no historial a outro move
 a marca e centra o mapa; unha entrada sen punto retira a marca e volve a
 Galicia. Cambiar a duración ou o día, actualizar ou confirmar de novo o mesmo
 punto conservan a vista que axustaches. Mover ou achegar o mapa non cambia o
-punto nin consulta o tempo: aínda non se pode escoller un punto no mapa, así
-que usa a busca polo nome ou as coordenadas.
+punto nin consulta o tempo.
 
 Se o mapa non carga en 15 segundos ou falla, desaparece, o estado explica que
 a consulta segue dispoñible e o mesmo botón pasa a «Reintentar mapa». Non se
-reintenta só; o reintento usa o último punto confirmado. Volver abrir a páxina
-ou cambiar de idioma deixa o mapa sen activar.
+reintenta só; o reintento usa o último punto confirmado e o punto preparado
+que haxa nos campos. Os campos, o nome e o resultado non cambian co fallo, e
+podes seguir confirmando coordenadas sen mapa. Un mapa fallado ou substituído
+xa non prepara puntos. Volver abrir a páxina ou cambiar de idioma deixa o mapa
+sen activar.

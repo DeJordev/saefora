@@ -157,7 +157,10 @@ async function activate(): Promise<void> {
   )
 }
 
-watch(() => props.point, (point) => session?.update(point))
+watch(() => props.point, (point) => {
+  announcement.value = undefined
+  session?.update(point)
+})
 watch(() => props.draft, (draft) => session?.updateDraft(draft))
 watch(() => props.styleUrl, () => void close('idle'))
 onBeforeUnmount(() => session?.dispose())
