@@ -39,21 +39,24 @@ var repoRoot = func() string {
 	return filepath.Join(filepath.Dir(file), "..", "..", "..")
 }()
 
-// syncBuffer collects Caddy's output, written by exec's copying goroutine while
-// a failing test reads it.
-type syncBuffer struct {
+// Output collects Caddy's combined stdout and stderr, written by exec's copying
+// goroutine while the owning test reads it. It holds every runtime and error
+// log line the process emitted, unredacted.
+type Output struct {
 	mu     sync.Mutex
 	buffer bytes.Buffer
 }
 
-func (b *syncBuffer) Write(p []byte) (int, error) {
+// Write appends p, so Output can receive the process's stdout and stderr.
+func (b *Output) Write(p []byte) (int, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 
 	return b.buffer.Write(p)
 }
 
-func (b *syncBuffer) String() string {
+// String returns everything Caddy has written so far.
+func (b *Output) String() string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 
@@ -138,7 +141,28 @@ func reserveSiteAddr(t *testing.T, checkAddr string) string {
 	return ""
 }
 
+// Site is a running Caddy owned by the calling test: its base URL and its
+// captured output, which stays readable after cleanup stops the process.
+type Site struct {
+	BaseURL string
+	Output  *Output
+}
+
 func run(t *testing.T, siteAddr, config string) string {
+	t.Helper()
+
+	site, err := launch(t, siteAddr, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return site.BaseURL
+}
+
+// launch starts Caddy and waits until it serves. Cleanup, registered before
+// waiting, stops the process even when startup fails; a process that exits
+// or never serves is reported as an error carrying its output.
+func launch(t *testing.T, siteAddr, config string) (Site, error) {
 	t.Helper()
 
 	binary := caddyBinary(t)
@@ -150,7 +174,7 @@ func run(t *testing.T, siteAddr, config string) string {
 
 	cmd := exec.Command(binary, "run", "--config", configPath, "--adapter", "caddyfile")
 	cmd.Env = []string{"HOME=" + home, "XDG_CONFIG_HOME=" + home, "XDG_DATA_HOME=" + home}
-	output := &syncBuffer{}
+	output := &Output{}
 	cmd.Stdout = output
 	cmd.Stderr = output
 	if err := cmd.Start(); err != nil {
@@ -160,33 +184,34 @@ func run(t *testing.T, siteAddr, config string) string {
 	go func() { exited <- cmd.Wait() }()
 	t.Cleanup(func() { stopCaddy(t, cmd, exited, output) })
 
-	baseURL := "http://" + siteAddr
-	waitForCaddy(t, baseURL, exited, output)
+	site := Site{BaseURL: "http://" + siteAddr, Output: output}
 
-	return baseURL
+	return site, waitForCaddy(site.BaseURL, exited, output)
 }
 
-func waitForCaddy(t *testing.T, baseURL string, exited <-chan error, output *syncBuffer) {
-	t.Helper()
-
+// waitForCaddy keeps the exit status for stopCaddy when the process ends
+// before serving.
+func waitForCaddy(baseURL string, exited chan error, output *Output) error {
 	client := &http.Client{Timeout: time.Second}
 	for range startupAttempts {
 		select {
 		case err := <-exited:
-			t.Fatalf("caddy exited before serving: %v\n%s", err, output)
+			exited <- err
+			return fmt.Errorf("caddy exited before serving: %v\n%s", err, output)
 		default:
 		}
 		response, err := client.Get(baseURL + "/")
 		if err == nil {
 			_ = response.Body.Close()
-			return
+			return nil
 		}
 		time.Sleep(startupInterval)
 	}
-	t.Fatalf("caddy did not serve within %s\n%s", startupAttempts*startupInterval, output)
+
+	return fmt.Errorf("caddy did not serve within %s\n%s", startupAttempts*startupInterval, output)
 }
 
-func stopCaddy(t *testing.T, cmd *exec.Cmd, exited <-chan error, output *syncBuffer) {
+func stopCaddy(t *testing.T, cmd *exec.Cmd, exited <-chan error, output *Output) {
 	t.Helper()
 
 	if err := cmd.Process.Signal(syscall.SIGTERM); err != nil && !errors.Is(err, os.ErrProcessDone) {
