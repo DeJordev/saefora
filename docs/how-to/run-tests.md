@@ -379,14 +379,22 @@ O inventario explícito, en
 unha execución completa debe executar e pasar unha vez cada identidade
 rexistrada, sen ningunha omitida, duplicada ou allea, e remata con
 `Location browser run verified: location N tests.`, onde N é o tamaño do
-inventario. Agora ten catro identidades de
-`web/tests/e2e/location-fixtures.spec.ts`: `desktop` (1280 px) e `375 px`,
-cada un con
-`gl: /localizacions/ confirms a scripted coordinate and loads only local cartography`
-e
-`es: /es/localizaciones/ confirms a scripted coordinate and loads only local cartography`,
-polo que hoxe remata con
-`Location browser run verified: location 4 tests.`. Cada proba de
+inventario. Agora ten oito identidades, catro por especificación, cada
+unha en `desktop` (1280 px) e `375 px`, en galego e castelán.
+`web/tests/e2e/location-fixtures.spec.ts` proba a conexión dos fixtures
+(`gl: /localizacions/ confirms a scripted coordinate and loads only local cartography`
+e o seu equivalente `es: /es/localizaciones/`).
+`web/tests/e2e/location-coordinate.spec.ts` proba o percorrido esencial C1
+(`C1 gl: /localizacions/ consults a confirmed coordinate for 2, 4 and 6 hours and its days without the map`
+e o seu equivalente `C1 es: /es/localizaciones/`): sen ningunha petición
+antes de confirmar, introduce decimais con coma e con punto, confirma, ve o
+punto e a carga antes de liberar a resposta retida, cambia a 4 e 6 horas
+conservando o día escollido mentres ten xanelas e volvendo ao primeiro
+cando o perde, comproba filas, horas con desprazamento UTC, o fragmento
+`#lat=…&lon=…&durationHours=…&date=…` (unha entrada nova só ao confirmar),
+abre as condicións dunha xanela e a metodoloxía, e non pide nin activa o
+mapa. Hoxe remata con
+`Location browser run verified: location 8 tests.`. Cada proba de
 localización que se engada rexístrase nese inventario no mesmo cambio e pasa
 a ser obrigatoria. Os argumentos pásanse a
 Playwright como filtros (por exemplo

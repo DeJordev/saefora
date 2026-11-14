@@ -13,5 +13,9 @@ export const locationInventory = {
     'chromium › location-fixtures.spec.ts › desktop › es: /es/localizaciones/ confirms a scripted coordinate and loads only local cartography',
     'chromium › location-fixtures.spec.ts › 375 px › gl: /localizacions/ confirms a scripted coordinate and loads only local cartography',
     'chromium › location-fixtures.spec.ts › 375 px › es: /es/localizaciones/ confirms a scripted coordinate and loads only local cartography',
+    'chromium › location-coordinate.spec.ts › desktop › C1 gl: /localizacions/ consults a confirmed coordinate for 2, 4 and 6 hours and its days without the map',
+    'chromium › location-coordinate.spec.ts › desktop › C1 es: /es/localizaciones/ consults a confirmed coordinate for 2, 4 and 6 hours and its days without the map',
+    'chromium › location-coordinate.spec.ts › 375 px › C1 gl: /localizacions/ consults a confirmed coordinate for 2, 4 and 6 hours and its days without the map',
+    'chromium › location-coordinate.spec.ts › 375 px › C1 es: /es/localizaciones/ consults a confirmed coordinate for 2, 4 and 6 hours and its days without the map',
   ],
 }
