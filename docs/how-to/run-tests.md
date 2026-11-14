@@ -281,8 +281,8 @@ fallar a execución, igual que un escenario sen probas; a mensaxe nomea o
 escenario e as probas. Despois dos escenarios `ready` e `unavailable`
 executa o escenario determinista da ficha, `detail-ready`, co runner da
 ficha descrito máis abaixo, e o escenario `location`, co runner de
-localización tamén descrito máis abaixo, que debe executar as súas catro
-probas. Despois, por orde, a execución completa lanza
+localización tamén descrito máis abaixo, que debe executar todas as probas
+do seu inventario. Despois, por orde, a execución completa lanza
 unha soa vez
 `go test -v -run '^TestRouteExperienceCatalogueBrowserSmoke$' ./tests/integration/`,
 que publica as rutas propias e executa a proba real `smoke`, e unha soa vez
@@ -375,14 +375,20 @@ teselas, relevo, a dispoñibilidade real do IGN, outros navegadores nin
 dispositivos táctiles físicos (os 375 px son emulados).
 
 O inventario explícito, en
-`web/tests/support/location-browser-inventory.mjs`, ten exactamente catro
-identidades de `web/tests/e2e/location-fixtures.spec.ts`: `desktop` (1280 px)
-e `375 px`, cada un con
+`web/tests/support/location-browser-inventory.mjs`, é a lista obrigatoria:
+unha execución completa debe executar e pasar unha vez cada identidade
+rexistrada, sen ningunha omitida, duplicada ou allea, e remata con
+`Location browser run verified: location N tests.`, onde N é o tamaño do
+inventario. Agora ten catro identidades de
+`web/tests/e2e/location-fixtures.spec.ts`: `desktop` (1280 px) e `375 px`,
+cada un con
 `gl: /localizacions/ confirms a scripted coordinate and loads only local cartography`
 e
-`es: /es/localizaciones/ confirms a scripted coordinate and loads only local cartography`.
-Unha execución completa remata con
-`Location browser run verified: location 4 tests.`. Os argumentos pásanse a
+`es: /es/localizaciones/ confirms a scripted coordinate and loads only local cartography`,
+polo que hoxe remata con
+`Location browser run verified: location 4 tests.`. Cada proba de
+localización que se engada rexístrase nese inventario no mesmo cambio e pasa
+a ser obrigatoria. Os argumentos pásanse a
 Playwright como filtros (por exemplo
 `node web/scripts/run-location-e2e.mjs --grep 'gl'`) e converten a execución
 nunha execución focalizada, que debe executar polo menos unha proba coñecida

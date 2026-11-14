@@ -10,13 +10,16 @@ const identities = locationInventory.location
 const quiet = { write: () => {} }
 const ready = async () => {}
 
-// A minimal Playwright JSON report; each test entry may override its outcome.
+// A minimal Playwright JSON report with one suite per spec file; each test
+// entry may override its outcome.
 function report(entries) {
-  const specs = entries.map(({ identity, results = [{ status: 'passed' }], status = 'expected' }) => {
+  const suites = new Map()
+  for (const { identity, results = [{ status: 'passed' }], status = 'expected' } of entries) {
     const [projectName, file, ...titles] = identity.split(' › ')
-    return { title: titles.join(' › '), file, tests: [{ projectName, expectedStatus: 'passed', status, results }] }
-  })
-  return JSON.stringify({ suites: [{ title: 'location-fixtures.spec.ts', specs, suites: [] }], errors: [] })
+    if (!suites.has(file)) suites.set(file, { title: file, specs: [], suites: [] })
+    suites.get(file).specs.push({ title: titles.join(' › '), file, tests: [{ projectName, expectedStatus: 'passed', status, results }] })
+  }
+  return JSON.stringify({ suites: [...suites.values()], errors: [] })
 }
 
 const passing = (list) => report(list.map((identity) => ({ identity })))
@@ -54,13 +57,13 @@ function run(options) {
 
 const exists = (path) => access(path).then(() => true, () => false)
 
-test('runs the four registered identities against the owned static origin', async () => {
+test('runs every registered identity against the owned static origin', async () => {
   const owner = ownerDouble()
   const playwright = playwrightDouble()
   const controller = new AbortController()
   const summary = await run({ startOwner: owner.start, runPlaywright: playwright.run, signal: controller.signal })
 
-  assert.equal(summary, 'Location browser run verified: location 4 tests.')
+  assert.equal(summary, `Location browser run verified: location ${identities.length} tests.`)
   assert.equal(owner.started.length, 1)
   assert.equal(owner.started[0].signal, controller.signal)
   assert.match(owner.started[0].staticDirectory, /web\/\.output\/public$/)
@@ -75,14 +78,44 @@ test('runs the four registered identities against the owned static origin', asyn
   assert.equal(await exists(dirname(call.reportPath)), false, 'the private report directory is removed')
 })
 
+// The retained LE-28 fixture proofs are a known subset whatever else the
+// inventory registers, so a focused report can name them explicitly.
+const glFixtureProofs = [
+  'chromium › location-fixtures.spec.ts › desktop › gl: /localizacions/ confirms a scripted coordinate and loads only local cartography',
+  'chromium › location-fixtures.spec.ts › 375 px › gl: /localizacions/ confirms a scripted coordinate and loads only local cartography',
+]
+
 test('a filtered run is focused, forwards its filters and is never acceptance', async () => {
-  const playwright = playwrightDouble(passing(identities.filter((identity) => identity.includes('gl:'))))
+  const playwright = playwrightDouble(passing(glFixtureProofs))
   const owner = ownerDouble()
   const summary = await run({ playwrightArguments: ['--grep', 'gl'], startOwner: owner.start, runPlaywright: playwright.run })
 
   assert.equal(summary, 'Focused location browser run: 2 tests executed. This is not full browser acceptance.')
   assert.equal(playwright.calls[0].mode, 'focused')
   assert.deepEqual(playwright.calls[0].playwrightArguments, ['--config', 'playwright.location.config.ts', '--grep', 'gl'])
+  assert.equal(owner.stopped, 1)
+})
+
+// Synthetic identities beyond the real inventory prove that acceptance follows
+// whatever list is registered rather than a fixed size.
+const enlarged = {
+  location: [
+    ...identities,
+    'chromium › location-synthetic.spec.ts › desktop › gl: a later registered identity',
+    'chromium › location-synthetic.spec.ts › 375 px › es: another later registered identity',
+  ],
+}
+
+test('a full run accepts an enlarged registered inventory only when all of it passes', async () => {
+  const expected = identities.length + 2
+  const summary = await run({ inventory: enlarged, startOwner: ownerDouble().start, runPlaywright: playwrightDouble(passing(enlarged.location)).run })
+  assert.equal(summary, `Location browser run verified: location ${expected} tests.`)
+
+  const owner = ownerDouble()
+  await assert.rejects(
+    run({ inventory: enlarged, startOwner: owner.start, runPlaywright: playwrightDouble(passing(identities)).run }),
+    /missing identities[\s\S]*a later registered identity/,
+  )
   assert.equal(owner.stopped, 1)
 })
 

@@ -109,7 +109,7 @@ export async function runLocationPass({
 
 /**
  * Runs the independent location browser command. Without Playwright arguments
- * it must execute exactly the four registered identities, each passing once;
+ * it must execute exactly the registered inventory, each identity passing once;
  * any argument makes it a focused run that must execute at least one known
  * identity and is never reported as acceptance. Aborting `signal` stops the
  * browser and the owner and reports the interruption.
