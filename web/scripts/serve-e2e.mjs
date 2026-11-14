@@ -118,7 +118,9 @@ async function proxyAPI(apiOrigin, request, response) {
 
 /**
  * Starts a loopback-only static server that proxies application API requests
- * to the supplied loopback API process.
+ * to the supplied loopback API process. `close` drains requests gracefully;
+ * `closeAllConnections` lets bounded test owners terminate incomplete requests
+ * after initiating closure.
  */
 export async function startStaticProxyServer({ staticDirectory, apiOrigin, host = '127.0.0.1', port = 0 }) {
   const resolvedStaticDirectory = resolve(staticDirectory)
@@ -155,5 +157,6 @@ export async function startStaticProxyServer({ staticDirectory, apiOrigin, host 
   return {
     origin: `http://${host === '::1' || host === '[::1]' ? `[${host.replaceAll('[', '').replaceAll(']', '')}]` : host}:${address.port}`,
     close: () => close(server),
+    closeAllConnections: () => server.closeAllConnections(),
   }
 }
