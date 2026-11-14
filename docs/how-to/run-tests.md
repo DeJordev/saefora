@@ -379,11 +379,12 @@ O inventario explícito, en
 unha execución completa debe executar e pasar unha vez cada identidade
 rexistrada, sen ningunha omitida, duplicada ou allea, e remata con
 `Location browser run verified: location N tests.`, onde N é o tamaño do
-inventario. Agora ten trinta e dúas identidades: oito dos percorridos de
+inventario. Agora ten trinta e seis identidades: oito dos percorridos de
 conexión e confirmación (galego e castelán en `desktop`, 1280 px, e `375 px`),
 seis de condicións e dispoñibilidade, tres de calendario local, catro de
-substitución e actualización, cinco de ligazóns e navegación e seis de
-teclado, Axe e HTML sen JavaScript, coa distribución descrita máis abaixo.
+substitución e actualización, cinco de ligazóns e navegación, seis de
+teclado, Axe e HTML sen JavaScript e catro da busca por nome, coa
+distribución descrita máis abaixo.
 `web/tests/e2e/location-fixtures.spec.ts` proba a conexión dos fixtures
 (`gl: /localizacions/ confirms a scripted coordinate and loads only local cartography`
 e o seu equivalente `es: /es/localizaciones/`).
@@ -465,8 +466,26 @@ mantén o contido de `<noscript>` como texto sen renderizar, así que se
 proba o texto servido, non a súa presentación. Son comprobacións
 automáticas en Chromium emulado: non substitúen unha revisión manual con
 lector de pantalla nin certifican a conformidade WCAG.
+`web/tests/e2e/location-search.spec.ts` proba o percorrido esencial Q1 por
+nome
+(`Q1 gl: /localizacions/ searches a name on submission, resolves the chosen result and consults it only after confirmation`
+e o seu equivalente `Q1 es: /es/localizaciones/`) nos dous idiomas e
+anchos: comproba o aviso de tratamento e as ligazóns de atribución de
+CartoCiudad e do NGBE antes de ningunha petición, escribe o nome sen que se
+envíe nada, busca só ao enviar (co botón en `desktop` e con Intro a
+`375 px`), ve a carga antes de liberar a resposta retida e os resultados de
+poboación e de entidade xeográfica sen ningún escollido; escolle o segundo,
+que se resolve pola súa fonte e identificador exactos baixo unha resposta
+retida sen encher antes as coordenadas, revisa o nome, o concello actual e o
+aviso do punto representativo, e só consulta o tempo ao confirmar as
+coordenadas preparadas, coa súa procedencia e o fragmento do punto. O foco
+segue no control usado, e ningunha URL leva o nome nin se pide
+xeolocalización nin mapa. As respostas son guións do navegador: que o
+servidor admita só as clases permitidas do NGBE e protexa a privacidade
+próbano as probas de `internal/locationexperience/search` e
+`ngbeclassification` e as de privacidade da API, non esta spec.
 A execución completa remata con
-`Location browser run verified: location 32 tests.`. Cada proba de
+`Location browser run verified: location 36 tests.`. Cada proba de
 localización que se engada rexístrase nese inventario no mesmo cambio e pasa
 a ser obrigatoria. Os argumentos pásanse a
 Playwright como filtros (por exemplo

@@ -41,5 +41,9 @@ export const locationInventory = {
     'chromium › location-accessibility.spec.ts › 375 px › K1 es: /es/localizaciones/ validates, consults, chooses a day, opens details and updates with the keyboard alone',
     'chromium › location-accessibility.spec.ts › desktop › without JavaScript › H1 gl: /localizacions/ explains the page, its sections and methodology and requests nothing',
     'chromium › location-accessibility.spec.ts › 375 px › without JavaScript › H2 es: /es/localizaciones/ explains the page, its sections and methodology and requests nothing',
+    'chromium › location-search.spec.ts › desktop › Q1 gl: /localizacions/ searches a name on submission, resolves the chosen result and consults it only after confirmation',
+    'chromium › location-search.spec.ts › desktop › Q1 es: /es/localizaciones/ searches a name on submission, resolves the chosen result and consults it only after confirmation',
+    'chromium › location-search.spec.ts › 375 px › Q1 gl: /localizacions/ searches a name on submission, resolves the chosen result and consults it only after confirmation',
+    'chromium › location-search.spec.ts › 375 px › Q1 es: /es/localizaciones/ searches a name on submission, resolves the chosen result and consults it only after confirmation',
   ],
 }
