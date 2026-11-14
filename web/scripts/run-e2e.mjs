@@ -12,6 +12,9 @@ import { readExecutionReport, requiredInventory, verifyFocusedRun, verifyScenari
 import { startManagedScenario } from './e2e-harness.mjs'
 import { executeDetailSmokeOwner } from './detail-smoke-owner.mjs'
 import { runDetailReadyPass } from './run-detail-e2e.mjs'
+// run-location-e2e.mjs imports this module too; like the detail runner, the
+// cycle is safe because neither uses the other's bindings while loading.
+import { runLocationPass } from './run-location-e2e.mjs'
 
 const executeFile = promisify(execFile)
 const scriptDirectory = dirname(fileURLToPath(import.meta.url))
@@ -261,11 +264,14 @@ async function preflightE2E({ staticDirectory, databaseURL, verifyBrowser }) {
 /**
  * Runs the managed ready and unavailable API scenarios against the static
  * artifact, including browser assertions for each managed scenario, then the
- * deterministic detail pass, and returns a summary of the verified execution.
- * Without Playwright arguments the run is full acceptance against the
- * required inventory and then dispatches the catalogue and detail Go smoke
- * owners once each; any argument makes it a focused run, also of the detail
- * pass, that is never reported as acceptance and dispatches no smoke.
+ * deterministic detail pass and the database-free location pass, and returns
+ * a summary of the verified execution. Without Playwright arguments the run is
+ * full acceptance against the required route inventory and the location
+ * inventory, and then dispatches the catalogue and detail Go smoke owners once
+ * each; any argument makes it a focused run of every pass, that is never
+ * reported as acceptance and dispatches no smoke. In a focused run each pass
+ * may execute no test, but the run fails unless the passes together execute
+ * at least one.
  *
  * With `smokeManifest`, the Go owner is calling: only the smoke scenario runs
  * against its published routes, and Go is never dispatched again. An aborted
@@ -283,6 +289,7 @@ export async function runE2E({
   smokeManifest,
   dispatchSmoke = runGoSmokeOwner,
   runDetailReady = runDetailReadyPass,
+  runLocation = runLocationPass,
   dispatchDetailSmoke = (options) => runGoSmokeOwner({ ...options, pass: 'detail-smoke' }),
   signal,
   inventory = requiredInventory,
@@ -332,6 +339,9 @@ export async function runE2E({
     if (mode !== 'smoke') {
       executedByScenario['detail-ready'] = await runDetailReady({
         playwrightArguments, reports: temporaryDirectory, runPlaywright, inventory, signal,
+      })
+      executedByScenario.location = await runLocation({
+        playwrightArguments, reports: temporaryDirectory, runPlaywright, signal, staticDirectory: resolvedStaticDirectory,
       })
     }
     if (mode === 'full') {

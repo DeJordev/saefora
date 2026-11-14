@@ -61,6 +61,22 @@ test('requires the documented prepared database before building an API process',
   )
 })
 
+test('keeps the prepared database a prerequisite of the default run, including its location pass', async (t) => {
+  const staticDirectory = await createStaticArtifact()
+  t.after(() => rm(staticDirectory, { recursive: true, force: true }))
+
+  await assert.rejects(
+    runE2E({
+      staticDirectory,
+      databaseURL: '',
+      playwrightArguments: ['--grep', 'gl'],
+      buildAPI: async () => assert.fail('the API must not build without the database prerequisite'),
+      runLocation: async () => assert.fail('the location pass must not start without the database prerequisite'),
+    }),
+    /DATABASE_URL is required/,
+  )
+})
+
 test('rejects a non-loopback database before building or starting processes', async (t) => {
   const staticDirectory = await createStaticArtifact()
   t.after(() => rm(staticDirectory, { recursive: true, force: true }))

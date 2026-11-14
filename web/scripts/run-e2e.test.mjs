@@ -56,6 +56,7 @@ const inventory = {
 
 const smokeOwnerPassed = async () => 1
 const detailPassed = async () => 1
+const locationPassed = async () => 4
 
 // Writes a minimal Playwright JSON report in which every identity passed once.
 async function writeReport(path, identities, result = { status: 'passed' }) {
@@ -198,6 +199,7 @@ test('runs Playwright separately against the ready and unavailable origins', asy
     },
     dispatchSmoke: smokeOwnerPassed,
     runDetailReady: detailPassed,
+    runLocation: locationPassed,
     dispatchDetailSmoke: smokeOwnerPassed,
     inventory,
   })
@@ -225,6 +227,7 @@ test('uses the documented development database when no DATABASE_URL is exported'
     runPlaywright: passingPlaywright,
     dispatchSmoke: smokeOwnerPassed,
     runDetailReady: detailPassed,
+    runLocation: locationPassed,
     dispatchDetailSmoke: smokeOwnerPassed,
     inventory,
   })
@@ -323,6 +326,7 @@ async function runWithFakeScenarios(t, overrides) {
     playwrightArguments: [],
     dispatchSmoke: smokeOwnerPassed,
     runDetailReady: detailPassed,
+    runLocation: locationPassed,
     dispatchDetailSmoke: smokeOwnerPassed,
     inventory,
     ...overrides,
@@ -335,7 +339,7 @@ test('reports a verified full run with its executed counts per scenario', async 
 
   assert.equal(
     await run,
-    'Full browser run verified: ready 1 tests, unavailable 1 tests, detail-ready 1 tests, smoke 1 tests, detail-smoke 1 tests.',
+    'Full browser run verified: ready 1 tests, unavailable 1 tests, detail-ready 1 tests, location 4 tests, smoke 1 tests, detail-smoke 1 tests.',
   )
 })
 
@@ -387,11 +391,12 @@ test('labels a filtered run as focused rather than full acceptance', async (t) =
       assert.equal(mode, 'focused')
       await writeReport(reportPath, scenario === 'ready' ? inventory.ready : [])
     },
+    runLocation: async () => 0,
   })
 
   assert.equal(
     await run,
-    'Focused browser run: 2 tests executed (ready 1, unavailable 0, detail-ready 1). This is not full browser acceptance.',
+    'Focused browser run: 2 tests executed (ready 1, unavailable 0, detail-ready 1, location 0). This is not full browser acceptance.',
   )
 })
 
@@ -400,6 +405,10 @@ test('fails a focused run whose filters executed no test in any scenario', async
     playwrightArguments: ['--grep', 'nothing'],
     runPlaywright: async ({ reportPath }) => writeReport(reportPath, []),
     runDetailReady: async () => 0,
+    runLocation: async ({ playwrightArguments }) => {
+      assert.deepEqual(playwrightArguments, ['--grep', 'nothing'])
+      return 0
+    },
   })
 
   await assert.rejects(run, /Focused browser run executed no tests/)
@@ -420,6 +429,13 @@ test('runs the detail pass and then each Go smoke owner exactly once after both 
       assert.equal(options.runPlaywright, runPlaywright)
       return 144
     },
+    runLocation: async (options) => {
+      events.push(`location ${JSON.stringify(options.playwrightArguments)}`)
+      assert.ok(options.reports.startsWith(tmpdir()))
+      assert.equal(options.runPlaywright, runPlaywright)
+      assert.equal(Object.hasOwn(options, 'inventory'), false, 'the location pass verifies its own inventory')
+      return 4
+    },
     dispatchSmoke: async (options) => {
       events.push(`smoke owner ${options.databaseURL}`)
       return 2
@@ -432,12 +448,13 @@ test('runs the detail pass and then each Go smoke owner exactly once after both 
 
   assert.equal(
     await run,
-    'Full browser run verified: ready 1 tests, unavailable 1 tests, detail-ready 144 tests, smoke 2 tests, detail-smoke 2 tests.',
+    'Full browser run verified: ready 1 tests, unavailable 1 tests, detail-ready 144 tests, location 4 tests, smoke 2 tests, detail-smoke 2 tests.',
   )
   assert.deepEqual(events, [
     'ready',
     'unavailable',
     'detail-ready []',
+    'location []',
     `smoke owner ${databaseURL}`,
     `detail smoke owner ${databaseURL}`,
   ])
@@ -454,6 +471,70 @@ test('fails a full run whose detail pass fails before any Go smoke owner runs', 
   })
 
   await assert.rejects(run, /Scenario detail-ready did not satisfy/)
+})
+
+test('fails a full run whose location pass fails before any Go smoke owner runs', async (t) => {
+  const { run } = await runWithFakeScenarios(t, {
+    runPlaywright: passingPlaywright,
+    runLocation: async () => {
+      throw new Error('Scenario location did not satisfy its inventory')
+    },
+    dispatchSmoke: async () => assert.fail('a failed location pass must not dispatch a smoke owner'),
+    dispatchDetailSmoke: async () => assert.fail('a failed location pass must not dispatch a smoke owner'),
+  })
+
+  await assert.rejects(run, /Scenario location did not satisfy/)
+})
+
+test('serves the location pass from the checked static artifact with the run signal', async (t) => {
+  const controller = new AbortController()
+  const received = []
+  const { run } = await runWithFakeScenarios(t, {
+    signal: controller.signal,
+    runPlaywright: passingPlaywright,
+    runLocation: async ({ staticDirectory, signal }) => {
+      received.push({ staticDirectory, signal })
+      return 4
+    },
+  })
+
+  await run
+  assert.equal(received.length, 1)
+  assert.ok(received[0].staticDirectory.startsWith(tmpdir()))
+  assert.equal(received[0].signal, controller.signal)
+})
+
+test('reports an interruption during the location pass without dispatching an owner', async (t) => {
+  const controller = new AbortController()
+  const { run } = await runWithFakeScenarios(t, {
+    signal: controller.signal,
+    runPlaywright: passingPlaywright,
+    runLocation: async ({ signal }) => {
+      controller.abort()
+      signal.throwIfAborted()
+    },
+    dispatchSmoke: async () => assert.fail('no smoke owner may run after the location pass aborted'),
+    dispatchDetailSmoke: async () => assert.fail('no smoke owner may run after the location pass aborted'),
+  })
+
+  await assert.rejects(run, /interrupted/i)
+})
+
+test('accepts a focused run whose filters execute only location tests', async (t) => {
+  const { run } = await runWithFakeScenarios(t, {
+    playwrightArguments: ['--grep', 'es:'],
+    runPlaywright: async ({ reportPath }) => writeReport(reportPath, []),
+    runDetailReady: async () => 0,
+    runLocation: async ({ playwrightArguments }) => {
+      assert.deepEqual(playwrightArguments, ['--grep', 'es:'])
+      return 2
+    },
+  })
+
+  assert.equal(
+    await run,
+    'Focused browser run: 2 tests executed (ready 0, unavailable 0, detail-ready 0, location 2). This is not full browser acceptance.',
+  )
 })
 
 test('fails a full run whose Go detail smoke owner fails', async (t) => {
@@ -476,13 +557,14 @@ test('passes focused filters to the detail pass and counts its tests', async (t)
       detailArguments.push(playwrightArguments)
       return 8
     },
+    runLocation: async () => 0,
     dispatchSmoke: async () => assert.fail('a focused run must not dispatch the smoke owner'),
     dispatchDetailSmoke: async () => assert.fail('a focused run must not dispatch the detail smoke owner'),
   })
 
   assert.equal(
     await run,
-    'Focused browser run: 8 tests executed (ready 0, unavailable 0, detail-ready 8). This is not full browser acceptance.',
+    'Focused browser run: 8 tests executed (ready 0, unavailable 0, detail-ready 8, location 0). This is not full browser acceptance.',
   )
   assert.deepEqual(detailArguments, [['tests/e2e/route-detail.spec.ts']])
 })
@@ -539,6 +621,7 @@ test('runs only the smoke scenario with its manifest and never dispatches Go', a
     },
     dispatchSmoke: async () => assert.fail('the smoke path must not dispatch Go again'),
     runDetailReady: async () => assert.fail('the smoke path must not run the detail pass'),
+    runLocation: async () => assert.fail('the smoke path must not run the location pass'),
     dispatchDetailSmoke: async () => assert.fail('the smoke path must not dispatch Go again'),
   })
 

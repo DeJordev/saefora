@@ -280,7 +280,9 @@ se omita, falle, se interrompa, esgote o tempo ou precise un reintento fai
 fallar a execución, igual que un escenario sen probas; a mensaxe nomea o
 escenario e as probas. Despois dos escenarios `ready` e `unavailable`
 executa o escenario determinista da ficha, `detail-ready`, co runner da
-ficha descrito máis abaixo. Despois, por orde, a execución completa lanza
+ficha descrito máis abaixo, e o escenario `location`, co runner de
+localización tamén descrito máis abaixo, que debe executar as súas catro
+probas. Despois, por orde, a execución completa lanza
 unha soa vez
 `go test -v -run '^TestRouteExperienceCatalogueBrowserSmoke$' ./tests/integration/`,
 que publica as rutas propias e executa a proba real `smoke`, e unha soa vez
@@ -292,7 +294,7 @@ que executa a proba real `detail-smoke`. De cada un esixe un único
 `Detail smoke browser run verified: detail-smoke 2 tests.`, polo que un test
 omitido ou inexistente non pasa. Calquera fallo detén a execución antes do
 paso seguinte. Ao rematar imprime `Full browser run verified:` co número de
-probas de cada escenario, incluídos `detail-ready`, `smoke` e
+probas de cada escenario, incluídos `detail-ready`, `location`, `smoke` e
 `detail-smoke`. Engadir, renomear ou retirar unha proba de navegador obriga a
 actualizar ese inventario no mesmo cambio. Interromper o comando (Ctrl+C ou
 SIGTERM) detén o proceso en curso e os procesos xestionados antes de saír con
@@ -307,9 +309,13 @@ npm --prefix web run test:e2e -- --grep duration
 
 Cada escenario acepta entón calquera subconxunto de probas coñecidas que
 pasen, incluído ningún, pero a execución falla se os filtros non executan
-ningunha proba en total. Os filtros tamén se aplican a `detail-ready`, polo
-que unha execución focalizada pode limitarse á ficha (por exemplo
-`npm --prefix web run test:e2e -- tests/e2e/route-detail.spec.ts`). Unha
+ningunha proba en total. Os filtros tamén se aplican a `detail-ready` e a
+`location`, polo que unha execución focalizada pode limitarse á ficha (por
+exemplo `npm --prefix web run test:e2e -- tests/e2e/route-detail.spec.ts`) ou
+á localización (por exemplo `-- --grep 'es:'`). Como `location` rexeita as
+opcións que substitúen a súa configuración, informe, reintentos ou límites
+(`--config`, `--reporter`, `--retries`, `--repeat-each`, `--timeout`, entre
+outras), pásalle a `test:e2e` só filtros. Unha
 execución focalizada non lanza ningunha proba real de Go. Remata con `Focused browser run:` e a advertencia de
 que non é a aceptación completa. Non pases `--reporter`: o runner precisa o
 seu informe JSON e falla se non o atopa.
@@ -343,6 +349,46 @@ Remata con `Detail browser run verified: detail-ready 144 tests.`. Os
 argumentos pásanse directamente a Playwright (por exemplo
 `node web/scripts/run-detail-e2e.mjs --grep catalogue`) e converten a
 execución nunha execución focalizada, que nunca conta como aceptación.
+
+A páxina de localización ten o seu propio runner,
+`web/scripts/run-location-e2e.mjs`, que non precisa base de datos, API, Go
+nin xerador. Precisa Chromium (`make bootstrap`) e a saída xerada xa
+existente en `web/.output/public` (`make build`); non compila nada ao
+arrincar. Pódese executar desde calquera directorio:
+
+```sh
+node web/scripts/run-location-e2e.mjs
+```
+
+Un servidor estático propio en loopback serve esa saída despois de comprobar
+que `/localizacions/` e `/es/localizaciones/` responden, e rexeita e rexistra
+calquera petición á API que escape dos fixtures do navegador; o runner falla
+se houbo algunha. Ten 5 000 ms para estar listo e outros 5 000 ms para
+pecharse; Playwright usa `web/playwright.location.config.ts`, un único
+proxecto Chromium sen reintentos nin service workers, con 30 000 ms por
+proba e 180 000 ms para todo o paso. Cada proba fixa o reloxo do navegador
+en `2026-10-21T07:00:00Z` (09:00 en Europe/Madrid), responde a API desde
+guións ordenados de `web/tests/support/location-fixtures.ts` e só serve o
+estilo de mapa configurado, cun fondo local para o MapLibre real; calquera
+outra petición externa abórtase e fai fallar a proba. Polo tanto non proba
+teselas, relevo, a dispoñibilidade real do IGN, outros navegadores nin
+dispositivos táctiles físicos (os 375 px son emulados).
+
+O inventario explícito, en
+`web/tests/support/location-browser-inventory.mjs`, ten exactamente catro
+identidades de `web/tests/e2e/location-fixtures.spec.ts`: `desktop` (1280 px)
+e `375 px`, cada un con
+`gl: /localizacions/ confirms a scripted coordinate and loads only local cartography`
+e
+`es: /es/localizaciones/ confirms a scripted coordinate and loads only local cartography`.
+Unha execución completa remata con
+`Location browser run verified: location 4 tests.`. Os argumentos pásanse a
+Playwright como filtros (por exemplo
+`node web/scripts/run-location-e2e.mjs --grep 'gl'`) e converten a execución
+nunha execución focalizada, que debe executar polo menos unha proba coñecida
+e nunca conta como aceptación. Interromper o comando detén o navegador e o
+servidor e borra o informe temporal. `test:e2e` executa este mesmo paso,
+coa súa mesma saída xerada, despois de `detail-ready`.
 
 Cada caso das cinco specs da ficha execútase en galego e castelán, a 1280 e
 a 320 px de ancho. Cada proba recibe o fixture de
