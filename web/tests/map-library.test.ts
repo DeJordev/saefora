@@ -73,12 +73,25 @@ describe('shared map library', () => {
 
     const map = (await loadMapLibrary()).createMap(options as never) as unknown as InstanceType<typeof library.FakeMap>
 
-    expect(map.options).toBe(options)
+    expect(map.options).toMatchObject(options)
     expect(map.touchZoomRotate.disableRotation).toHaveBeenCalledOnce()
     expect(map.keyboard.disableRotation).toHaveBeenCalledOnce()
     expect(map.controls).toEqual([library.created.controls[0]])
     expect(library.created.controls).toEqual([expect.objectContaining({ options: { showCompass: false } })])
   })
+
+  // A worker takes its referrer policy from its own script response, not from
+  // the page, so each request states the page's policy itself.
+  it.each(['Style', 'Source', 'Tile', 'Glyphs', 'SpriteJSON', 'SpriteImage'])(
+    'sends %s requests with the pages\' same-origin referrer policy', async (resourceType) => {
+      const url = 'https://vt-mapabase.idee.es/files/styles/mapa.json'
+
+      const map = (await loadMapLibrary()).createMap({ container: 'map' }) as unknown as InstanceType<typeof library.FakeMap>
+      const { transformRequest } = map.options as { transformRequest?: (url: string, type: string) => unknown }
+
+      expect(transformRequest?.(url, resourceType)).toEqual({ url, referrerPolicy: 'same-origin' })
+    },
+  )
 
   it('creates markers centred on their position with the given element', async () => {
     const element = document.createElement('span')

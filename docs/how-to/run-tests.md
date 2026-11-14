@@ -43,6 +43,32 @@ saen da fixture e non do proxector de produción. Non chaman ao provedor real:
 make test-integration RUN=TestLocationExperienceHTTP
 ```
 
+A proba de privacidade da localización no navegador percorre nunha mesma
+execución as páxinas xeradas en galego e castelán, en escritorio e nun ancho
+estreito con tacto emulado, a través do Caddy fixado, a composición de
+produción da API, fontes de nomes e de predición controladas e a base de datos
+local. A proba de Go é o seu único punto de entrada: arrinca todo iso, un
+receptor TLS propio en loopback para cada servidor externo que contactan as
+páxinas (a cartografía do IGN e as ligazóns de atribución) e o proceso de
+`web/tests/e2e/location-privacy.mjs`, que non é unha especificación de
+Playwright nin entra en `test:e2e`. Dentro dese Chromium os nomes externos
+só resolven ao receptor e calquera outro falla, polo que ningunha petición
+chega a un servizo real. A proba esixe un informe completo dos catro
+escenarios, contrasta as peticións que viu o navegador coas que recibiu o
+receptor, as fontes, os rexistros e o almacenamento antes e despois, e falla
+se falta un escenario ou un paso, se o proceso remata con erro ou se se
+interrompe. Outra proba interrompe o proceso mentres arrinca Chromium e
+durante un escenario e comproba que non queda ningún proceso do navegador.
+Precisa a saída xerada (`make build`) e o Chromium que fixa Playwright, e
+debe executarse en serie coas demais probas de base de datos e navegador:
+
+```sh
+make test-integration RUN=TestLocationExperiencePrivacyBrowser
+```
+
+É unha proba local e controlada: non demostra a configuración dun despregue,
+o tráfico de produción nin a viabilidade do servizo real do IGN.
+
 As probas que arrincan a API como proceso propio, `TestAPIBinary` e as de
 navegador, xeran en cada arranque unha clave de sinatura de publicacións
 desbotable e pásana só a ese proceso en `ROUTE_PUBLICATION_TOKEN_KEY`. Non

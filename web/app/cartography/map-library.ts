@@ -10,8 +10,11 @@ import type { Map, MapOptions, Marker } from 'maplibre-gl'
 
 /** The loaded map library, reduced to map and marker construction. */
 export type MapLibrary = {
-  /** Creates a configured map; throws when it cannot, for example without WebGL. */
-  createMap(options: MapOptions): Map
+  /**
+   * Creates a configured map; throws when it cannot, for example without
+   * WebGL. The library owns how the map requests its resources.
+   */
+  createMap(options: Omit<MapOptions, 'transformRequest'>): Map
   /** Creates a marker whose element is the given, centred on its position. */
   createMarker(options: { element: HTMLElement }): Marker
 }
@@ -33,11 +36,20 @@ export const MAP_INTERACTION = {
 } as const
 
 /**
+ * The pages' `same-origin` referrer policy, stated on every map request.
+ * MapLibre fetches tiles from its worker, which takes its policy from its own
+ * script response rather than from the page's referrer meta, so without this
+ * cross-origin map providers would receive the site's origin.
+ */
+const MAP_REQUEST_POLICY = { referrerPolicy: 'same-origin' } as const
+
+/**
  * Loads MapLibre, its worker and its stylesheet on first use. Kept dynamic so
  * none reaches a page until a person asks for a map. The worker is bundled
  * with `?worker&url` because it imports a sibling shared module that a plain
  * asset copy would omit, leaving the map unable to start. Created maps have
- * zoom controls and no keyboard or touch rotation.
+ * zoom controls, no keyboard or touch rotation, and send no referrer to
+ * cross-origin map providers.
  */
 export async function loadMapLibrary(): Promise<MapLibrary> {
   const [{ Map, Marker, NavigationControl, setWorkerUrl }, { default: workerUrl }] = await Promise.all([
@@ -48,7 +60,7 @@ export async function loadMapLibrary(): Promise<MapLibrary> {
   setWorkerUrl(workerUrl)
   return {
     createMap(options) {
-      const map = new Map(options)
+      const map = new Map({ ...options, transformRequest: (url) => ({ url, ...MAP_REQUEST_POLICY }) })
       map.touchZoomRotate.disableRotation()
       map.keyboard.disableRotation()
       map.addControl(new NavigationControl({ showCompass: false }))
