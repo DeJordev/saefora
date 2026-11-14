@@ -30,5 +30,10 @@ export const locationInventory = {
     'chromium › location-concurrency.spec.ts › desktop › R4 es: refresh keeps the previous result through failure and retry, replaces it on success, even empty, and yields to a new point',
     "chromium › location-concurrency.spec.ts › 375 px › R2 es: point B fails and is retried while A's weather never appears under B",
     "chromium › location-concurrency.spec.ts › 375 px › R3 gl: a newer duration rejects the older duration's settlement",
+    'chromium › location-navigation.spec.ts › desktop › N1 gl: a direct link opens its day and sharing copies the displayed day, with a manual copy when the clipboard is denied',
+    'chromium › location-navigation.spec.ts › desktop › N4 es: an unavailable linked day falls back to the first day and a response without candidates invents no date',
+    'chromium › location-navigation.spec.ts › desktop › N5 es: section links keep the locale and no selection, beside canonical, hreflang and the route catalogue home',
+    'chromium › location-navigation.spec.ts › 375 px › N2 es: confirmation pushes, day and duration replace, Back and Forward ask again and a plain entry revives nothing',
+    'chromium › location-navigation.spec.ts › 375 px › N3 gl: invalid or missing coordinates request nothing; an invalid duration and date are explained and repaired without a new entry',
   ],
 }

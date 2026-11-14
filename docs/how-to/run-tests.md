@@ -379,10 +379,11 @@ O inventario explícito, en
 unha execución completa debe executar e pasar unha vez cada identidade
 rexistrada, sen ningunha omitida, duplicada ou allea, e remata con
 `Location browser run verified: location N tests.`, onde N é o tamaño do
-inventario. Agora ten vinte e unha identidades: oito dos percorridos de
+inventario. Agora ten vinte e seis identidades: oito dos percorridos de
 conexión e confirmación (galego e castelán en `desktop`, 1280 px, e `375 px`),
-seis de condicións e dispoñibilidade, tres de calendario local e catro de
-substitución e actualización, coa distribución descrita máis abaixo.
+seis de condicións e dispoñibilidade, tres de calendario local, catro de
+substitución e actualización e cinco de ligazóns e navegación, coa
+distribución descrita máis abaixo.
 `web/tests/e2e/location-fixtures.spec.ts` proba a conexión dos fixtures
 (`gl: /localizacions/ confirms a scripted coordinate and loads only local cartography`
 e o seu equivalente `es: /es/localizaciones/`).
@@ -429,8 +430,23 @@ mesmo sen xanelas, e cede ante un punto novo confirmado. A páxina cancela a
 petición substituída, polo que o navegador pode non entregar a súa resposta:
 cada caso espera esa cancelación pola petición concreta, e as respostas
 tardías ao propietario da consulta seguen probadas nas probas de compoñentes.
+`web/tests/e2e/location-navigation.spec.ts` proba ligazóns e historial. N1
+(galego, desktop) abre unha ligazón directa co seu día e copia a ligazón do
+día amosado; o portapapeis substitúese por un controlado pola proba, que
+despois rexeita a escritura para comprobar o campo de copia manual. N2
+(castelán, 375 px) comproba que confirmar engade unha entrada, que día e
+duración a substitúen, que Atrás e Adiante piden de novo a valoración e que
+a entrada sen selección non recupera nada, nin sequera unha resposta
+pendente cancelada. N3 (galego, 375 px) non fai ningunha petición con
+coordenadas ausentes ou non válidas e explica e repara unha duración e unha
+data non válidas sen engadir entradas. N4 (castelán, desktop) volve ao
+primeiro día cando o da ligazón non ten xanelas e non inventa data cando
+non hai ningunha. N5 (castelán, desktop) comproba que a navegación de
+seccións conserva o idioma sen levar a selección, as ligazóns canónica e
+`hreflang` e que a entrada principal segue levando ao catálogo de rutas,
+lida como HTML estático para non abrir páxinas de rutas.
 A execución completa remata con
-`Location browser run verified: location 21 tests.`. Cada proba de
+`Location browser run verified: location 26 tests.`. Cada proba de
 localización que se engada rexístrase nese inventario no mesmo cambio e pasa
 a ser obrigatoria. Os argumentos pásanse a
 Playwright como filtros (por exemplo
