@@ -49,5 +49,9 @@ export const locationInventory = {
     'chromium › location-search-failures.spec.ts › desktop › Q5 es: an unavailable result invents no point and a failed source is retried before the chosen point is prepared',
     'chromium › location-search-failures.spec.ts › 375 px › Q3 es: complete and incomplete empty searches are told apart while refinement and coordinates stay available',
     'chromium › location-search-failures.spec.ts › 375 px › Q4 gl: busy and unavailable searches recover only on explicit retries while the confirmed weather survives',
+    'chromium › location-name-concurrency.spec.ts › desktop › Q6 gl: typing revokes held search A and its late answer never replaces search B',
+    'chromium › location-name-concurrency.spec.ts › desktop › Q9 es: editing the search withdraws the pending resolution and named association while fields and weather stay',
+    'chromium › location-name-concurrency.spec.ts › 375 px › Q7 es: choice B replaces pending resolution A and wins after A settles, without consulting',
+    'chromium › location-name-concurrency.spec.ts › 375 px › Q8 gl: a manual coordinate edit withdraws the pending resolution and only the edited point is confirmed',
   ],
 }

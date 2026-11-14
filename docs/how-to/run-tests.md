@@ -500,8 +500,21 @@ preparar o punto, sen tocar o tempo nin as coordenadas anteriores ata o
 éxito. As negativas son respostas guionizadas da API: a súa admisión e o
 comportamento dos provedores seguen probándoos as probas do servidor
 citadas.
+`web/tests/e2e/location-name-concurrency.spec.ts` proba quen manda nas
+peticións por nome, con respostas retidas que serían éxitos tardíos: Q6
+(galego, `desktop`) mostra que escribir revoga a busca A pendente e que a
+súa resposta tardía non substitúe a busca B; Q7 (castelán, `375 px`) mostra
+que escoller B substitúe a resolución pendente de A e que só B prepara o
+punto, sen consultar o tempo; Q8 (galego, `375 px`) mostra que editar unha
+coordenada retira a resolución pendente sen que a resposta tardía sobrescriba
+os campos e que só se consulta o punto editado ao confirmalo; Q9 (castelán,
+`desktop`) mostra que editar o texto da busca retira a escolla, a resolución
+pendente e a asociación co nome, conservando os campos preparados e o tempo
+confirmado. A páxina cancela cada petición substituída, que se declara
+abortada pola súa identidade; as regresións de liquidacións tardías en
+memoria seguen nas probas dos composables e compoñentes.
 A execución completa remata con
-`Location browser run verified: location 40 tests.`. Cada proba de
+`Location browser run verified: location 44 tests.`. Cada proba de
 localización que se engada rexístrase nese inventario no mesmo cambio e pasa
 a ser obrigatoria. Os argumentos pásanse a
 Playwright como filtros (por exemplo
