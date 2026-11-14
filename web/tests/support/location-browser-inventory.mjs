@@ -45,5 +45,9 @@ export const locationInventory = {
     'chromium › location-search.spec.ts › desktop › Q1 es: /es/localizaciones/ searches a name on submission, resolves the chosen result and consults it only after confirmation',
     'chromium › location-search.spec.ts › 375 px › Q1 gl: /localizacions/ searches a name on submission, resolves the chosen result and consults it only after confirmation',
     'chromium › location-search.spec.ts › 375 px › Q1 es: /es/localizaciones/ searches a name on submission, resolves the chosen result and consults it only after confirmation',
+    'chromium › location-search-failures.spec.ts › desktop › Q2 gl: ten same-name results are told apart without a default choice and an incomplete search is refined explicitly',
+    'chromium › location-search-failures.spec.ts › desktop › Q5 es: an unavailable result invents no point and a failed source is retried before the chosen point is prepared',
+    'chromium › location-search-failures.spec.ts › 375 px › Q3 es: complete and incomplete empty searches are told apart while refinement and coordinates stay available',
+    'chromium › location-search-failures.spec.ts › 375 px › Q4 gl: busy and unavailable searches recover only on explicit retries while the confirmed weather survives',
   ],
 }

@@ -379,12 +379,12 @@ O inventario explícito, en
 unha execución completa debe executar e pasar unha vez cada identidade
 rexistrada, sen ningunha omitida, duplicada ou allea, e remata con
 `Location browser run verified: location N tests.`, onde N é o tamaño do
-inventario. Agora ten trinta e seis identidades: oito dos percorridos de
+inventario. Agora ten corenta identidades: oito dos percorridos de
 conexión e confirmación (galego e castelán en `desktop`, 1280 px, e `375 px`),
 seis de condicións e dispoñibilidade, tres de calendario local, catro de
 substitución e actualización, cinco de ligazóns e navegación, seis de
-teclado, Axe e HTML sen JavaScript e catro da busca por nome, coa
-distribución descrita máis abaixo.
+teclado, Axe e HTML sen JavaScript, catro do percorrido esencial por nome e
+catro das súas alternativas e fallos, coa distribución descrita máis abaixo.
 `web/tests/e2e/location-fixtures.spec.ts` proba a conexión dos fixtures
 (`gl: /localizacions/ confirms a scripted coordinate and loads only local cartography`
 e o seu equivalente `es: /es/localizaciones/`).
@@ -484,8 +484,24 @@ xeolocalización nin mapa. As respostas son guións do navegador: que o
 servidor admita só as clases permitidas do NGBE e protexa a privacidade
 próbano as probas de `internal/locationexperience/search` e
 `ngbeclassification` e as de privacidade da API, non esta spec.
+`web/tests/e2e/location-search-failures.spec.ts` proba as alternativas e os
+fallos da busca por nome nun idioma e ancho por caso: Q2 (galego, `desktop`)
+distingue dez resultados co mesmo nome polo tipo, a fonte e o concello, sen
+ningún escollido, cos avisos de lista limitada e de busca incompleta, e
+refina só ao escribir e enviar outro texto, cun identificador NGBE que
+conserva os ceros á esquerda; Q3 (castelán, `375 px`) diferencia a busca
+baleira completa da incompleta e mantén dispoñibles a busca e a consulta por
+coordenadas; Q4 (galego, `375 px`) recupera unha busca ocupada e outra sen
+fontes só con «Buscar de novo» ou un novo envío, mentres escribir non
+reintenta nin consulta e o tempo confirmado, a duración e o día seguen
+iguais; Q5 (castelán, `desktop`) mostra que un resultado xa non dispoñible
+non inventa coordenadas e que un fallo da fonte se reintenta antes de
+preparar o punto, sen tocar o tempo nin as coordenadas anteriores ata o
+éxito. As negativas son respostas guionizadas da API: a súa admisión e o
+comportamento dos provedores seguen probándoos as probas do servidor
+citadas.
 A execución completa remata con
-`Location browser run verified: location 36 tests.`. Cada proba de
+`Location browser run verified: location 40 tests.`. Cada proba de
 localización que se engada rexístrase nese inventario no mesmo cambio e pasa
 a ser obrigatoria. Os argumentos pásanse a
 Playwright como filtros (por exemplo
