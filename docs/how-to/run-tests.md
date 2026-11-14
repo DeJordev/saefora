@@ -379,9 +379,10 @@ O inventario explícito, en
 unha execución completa debe executar e pasar unha vez cada identidade
 rexistrada, sen ningunha omitida, duplicada ou allea, e remata con
 `Location browser run verified: location N tests.`, onde N é o tamaño do
-inventario. Agora ten catorce identidades: oito dos percorridos de conexión
-e confirmación (galego e castelán en `desktop`, 1280 px, e `375 px`) e seis
-de condicións e dispoñibilidade, coa distribución descrita máis abaixo.
+inventario. Agora ten dezasete identidades: oito dos percorridos de conexión
+e confirmación (galego e castelán en `desktop`, 1280 px, e `375 px`), seis
+de condicións e dispoñibilidade e tres de calendario local, coa distribución
+descrita máis abaixo.
 `web/tests/e2e/location-fixtures.spec.ts` proba a conexión dos fixtures
 (`gl: /localizacions/ confirms a scripted coordinate and loads only local cartography`
 e o seu equivalente `es: /es/localizaciones/`).
@@ -407,8 +408,16 @@ actualizar. S5 (galego, desktop) recupera xanelas reducindo unha duración que
 non cabe no horizonte. S6 (castelán, 375 px) distingue fallo temporal e servizo
 ocupado e recupera o resultado mediante reintento explícito. Cada caso evita
 activar o mapa e mantén a comprobación estrita de peticións e erros.
+`web/tests/e2e/location-calendar.spec.ts` fixa o reloxo do navegador antes de
+navegar e usa un fuso horario do navegador distinto de Europe/Madrid, para
+probar que días, orde e desprazamentos dependen só da hora de Madrid. T1
+(galego, 375 px) agrupa xanelas arredor da medianoite local e nomea a data
+final dunha xanela que remata ao día seguinte; T2 (castelán, desktop) mantén
+como dous instantes distintos, con UTC+02:00 e UTC+01:00, a hora repetida do
+25/10/2026; T3 (galego, desktop) omite a hora inexistente do 29/3/2026 sen
+inventala. Cada caso comproba tamén os instantes UTC das súas horas.
 A execución completa remata con
-`Location browser run verified: location 14 tests.`. Cada proba de
+`Location browser run verified: location 17 tests.`. Cada proba de
 localización que se engada rexístrase nese inventario no mesmo cambio e pasa
 a ser obrigatoria. Os argumentos pásanse a
 Playwright como filtros (por exemplo

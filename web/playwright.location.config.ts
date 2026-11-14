@@ -16,7 +16,7 @@ if (protocol !== 'http:' || !['127.0.0.1', '[::1]', 'localhost'].includes(hostna
 export default defineConfig({
   testDir: './tests/e2e',
   // Explicit names keep the route specs and executable modules out of this pass.
-  testMatch: ['**/location-fixtures.spec.ts', '**/location-coordinate.spec.ts', '**/location-availability.spec.ts'],
+  testMatch: ['**/location-fixtures.spec.ts', '**/location-coordinate.spec.ts', '**/location-availability.spec.ts', '**/location-calendar.spec.ts'],
   forbidOnly: true,
   retries: 0,
   // Bounds of browser execution: each test, and the whole pass.

@@ -23,5 +23,8 @@ export const locationInventory = {
     'chromium › location-availability.spec.ts › 375 px › S2 es: no favourable candidate still lists every returned window',
     'chromium › location-availability.spec.ts › 375 px › S3 gl: no usable run retains point and duration and allows update',
     'chromium › location-availability.spec.ts › 375 px › S6 es: temporary failure and busy keep the selection for explicit retry',
+    'chromium › location-calendar.spec.ts › 375 px › T1 gl: windows group by Madrid day across local midnight, with a crossing end date',
+    'chromium › location-calendar.spec.ts › desktop › America/New_York browser › T2 es: the repeated autumn hour stays two distinct instants with their own offsets',
+    'chromium › location-calendar.spec.ts › desktop › UTC browser › T3 gl: the missing spring hour is skipped, never invented',
   ],
 }
