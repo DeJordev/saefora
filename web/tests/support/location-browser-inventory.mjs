@@ -26,5 +26,9 @@ export const locationInventory = {
     'chromium › location-calendar.spec.ts › 375 px › T1 gl: windows group by Madrid day across local midnight, with a crossing end date',
     'chromium › location-calendar.spec.ts › desktop › America/New_York browser › T2 es: the repeated autumn hour stays two distinct instants with their own offsets',
     'chromium › location-calendar.spec.ts › desktop › UTC browser › T3 gl: the missing spring hour is skipped, never invented',
+    'chromium › location-concurrency.spec.ts › desktop › R1 gl: point B replaces pending point A, whose later answer never replaces B',
+    'chromium › location-concurrency.spec.ts › desktop › R4 es: refresh keeps the previous result through failure and retry, replaces it on success, even empty, and yields to a new point',
+    "chromium › location-concurrency.spec.ts › 375 px › R2 es: point B fails and is retried while A's weather never appears under B",
+    "chromium › location-concurrency.spec.ts › 375 px › R3 gl: a newer duration rejects the older duration's settlement",
   ],
 }

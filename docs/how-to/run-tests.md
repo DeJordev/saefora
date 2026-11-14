@@ -379,10 +379,10 @@ O inventario explícito, en
 unha execución completa debe executar e pasar unha vez cada identidade
 rexistrada, sen ningunha omitida, duplicada ou allea, e remata con
 `Location browser run verified: location N tests.`, onde N é o tamaño do
-inventario. Agora ten dezasete identidades: oito dos percorridos de conexión
-e confirmación (galego e castelán en `desktop`, 1280 px, e `375 px`), seis
-de condicións e dispoñibilidade e tres de calendario local, coa distribución
-descrita máis abaixo.
+inventario. Agora ten vinte e unha identidades: oito dos percorridos de
+conexión e confirmación (galego e castelán en `desktop`, 1280 px, e `375 px`),
+seis de condicións e dispoñibilidade, tres de calendario local e catro de
+substitución e actualización, coa distribución descrita máis abaixo.
 `web/tests/e2e/location-fixtures.spec.ts` proba a conexión dos fixtures
 (`gl: /localizacions/ confirms a scripted coordinate and loads only local cartography`
 e o seu equivalente `es: /es/localizaciones/`).
@@ -416,8 +416,21 @@ final dunha xanela que remata ao día seguinte; T2 (castelán, desktop) mantén
 como dous instantes distintos, con UTC+02:00 e UTC+01:00, a hora repetida do
 25/10/2026; T3 (galego, desktop) omite a hora inexistente do 29/3/2026 sen
 inventala. Cada caso comproba tamén os instantes UTC das súas horas.
+`web/tests/e2e/location-concurrency.spec.ts` retén respostas para observar a
+carga antes de liberalas e o resultado final despois de que se resolva a
+consulta substituída. R1 (galego, desktop) confirma o punto B mentres A está
+pendente e a resposta tardía de A non substitúe B; R2 (castelán, 375 px) fai
+fallar B e reinténtao sen que o tempo de A apareza baixo B; R3 (galego,
+375 px) rexeita a resposta da duración anterior; R4 (castelán, desktop)
+conserva o resultado previo e a súa hora de consulta durante unha
+actualización e tras o seu fallo temporal, non admite unha segunda
+actualización pendente, substitúeo ao reintentar ou actualizar con éxito,
+mesmo sen xanelas, e cede ante un punto novo confirmado. A páxina cancela a
+petición substituída, polo que o navegador pode non entregar a súa resposta:
+cada caso espera esa cancelación pola petición concreta, e as respostas
+tardías ao propietario da consulta seguen probadas nas probas de compoñentes.
 A execución completa remata con
-`Location browser run verified: location 17 tests.`. Cada proba de
+`Location browser run verified: location 21 tests.`. Cada proba de
 localización que se engada rexístrase nese inventario no mesmo cambio e pasa
 a ser obrigatoria. Os argumentos pásanse a
 Playwright como filtros (por exemplo
