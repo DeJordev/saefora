@@ -379,8 +379,9 @@ O inventario explícito, en
 unha execución completa debe executar e pasar unha vez cada identidade
 rexistrada, sen ningunha omitida, duplicada ou allea, e remata con
 `Location browser run verified: location N tests.`, onde N é o tamaño do
-inventario. Agora ten oito identidades, catro por especificación, cada
-unha en `desktop` (1280 px) e `375 px`, en galego e castelán.
+inventario. Agora ten catorce identidades: oito dos percorridos de conexión
+e confirmación (galego e castelán en `desktop`, 1280 px, e `375 px`) e seis
+de condicións e dispoñibilidade, coa distribución descrita máis abaixo.
 `web/tests/e2e/location-fixtures.spec.ts` proba a conexión dos fixtures
 (`gl: /localizacions/ confirms a scripted coordinate and loads only local cartography`
 e o seu equivalente `es: /es/localizaciones/`).
@@ -393,8 +394,21 @@ conservando o día escollido mentres ten xanelas e volvendo ao primeiro
 cando o perde, comproba filas, horas con desprazamento UTC, o fragmento
 `#lat=…&lon=…&durationHours=…&date=…` (unha entrada nova só ao confirmar),
 abre as condicións dunha xanela e a metodoloxía, e non pide nin activa o
-mapa. Hoxe remata con
-`Location browser run verified: location 8 tests.`. Cada proba de
+mapa.
+`web/tests/e2e/location-availability.spec.ts` engade seis casos independentes:
+S1 (galego, desktop) conserva as catro categorías dunha execución antiga e
+parcial, as ausencias e coordenadas seleccionada, consultada e efectivas;
+comproba detalles independentes, sen limitantes inventados, e o seu peche ao
+cambiar día ou duración, así como os límites da política, acceso e neve.
+S2 (castelán, 375 px) mantén as xanelas cando ningunha é favorable.
+S3 (galego, 375 px) distingue a falta dunha execución utilizable; S4 (castelán,
+desktop), o horizonte esgotado. Ambos conservan punto e duración e permiten
+actualizar. S5 (galego, desktop) recupera xanelas reducindo unha duración que
+non cabe no horizonte. S6 (castelán, 375 px) distingue fallo temporal e servizo
+ocupado e recupera o resultado mediante reintento explícito. Cada caso evita
+activar o mapa e mantén a comprobación estrita de peticións e erros.
+A execución completa remata con
+`Location browser run verified: location 14 tests.`. Cada proba de
 localización que se engada rexístrase nese inventario no mesmo cambio e pasa
 a ser obrigatoria. Os argumentos pásanse a
 Playwright como filtros (por exemplo

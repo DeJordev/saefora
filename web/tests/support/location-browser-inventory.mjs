@@ -17,5 +17,11 @@ export const locationInventory = {
     'chromium › location-coordinate.spec.ts › desktop › C1 es: /es/localizaciones/ consults a confirmed coordinate for 2, 4 and 6 hours and its days without the map',
     'chromium › location-coordinate.spec.ts › 375 px › C1 gl: /localizacions/ consults a confirmed coordinate for 2, 4 and 6 hours and its days without the map',
     'chromium › location-coordinate.spec.ts › 375 px › C1 es: /es/localizaciones/ consults a confirmed coordinate for 2, 4 and 6 hours and its days without the map',
+    'chromium › location-availability.spec.ts › desktop › S1 gl: old partial forecast retains categories, independent conditions and provenance',
+    'chromium › location-availability.spec.ts › desktop › S4 es: exhausted horizon explains the empty result and allows update',
+    'chromium › location-availability.spec.ts › desktop › S5 gl: insufficient horizon recovers when a shorter duration is selected',
+    'chromium › location-availability.spec.ts › 375 px › S2 es: no favourable candidate still lists every returned window',
+    'chromium › location-availability.spec.ts › 375 px › S3 gl: no usable run retains point and duration and allows update',
+    'chromium › location-availability.spec.ts › 375 px › S6 es: temporary failure and busy keep the selection for explicit retry',
   ],
 }
