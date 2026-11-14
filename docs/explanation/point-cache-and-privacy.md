@@ -47,10 +47,21 @@ conserva:
 | Cabeceiras, enderezo ou credenciais de quen consulta | API | Nada; non se reenvían ás fontes |
 | Centro da cela e puntos efectivos da fonte | MeteoSIX e caché | Xeración técnica da execución observada |
 | Resposta orixinal de MeteoSIX | Caché | Comprimida coa súa xeración |
+| Coordenada dunha ligazón compartida | Só o fragmento da URL, que o navegador non envía no pedido da páxina nin no `Referer` | Nada |
+| Zona mirada no mapa activado | Servidores de cartografía do IGN, polas teselas, sen `Referer` nin cookies do sitio | Nada en Sae Fora |
 
 A busca e a resolución de nomes, os borradores sen confirmar, os puntos fóra
 de Galicia, as peticións mal formadas e os fallos da fonte non escriben na
 base de datos. Unha consulta aceptada só pode crear a xeración técnica da súa
 cela; outra coordenada exacta da mesma cela reutilízaa. Ningunha táboa
 garda a coordenada introducida, o texto buscado nin datos de quen consulta,
-e os rexistros da aplicación non os inclúen.
+e os rexistros da aplicación non os inclúen. As respostas da API non se
+gardan en caché (`no-store`) e as respostas de erro non repiten a entrada nin
+o detalle da fonte. A páxina non garda nada no navegador nin envía telemetría.
+
+Estas afirmacións compróbanse con probas de integración locais, con fontes e
+servidores de cartografía controlados, a base de datos PostgreSQL/PostGIS e o
+proxy local de proba; non son unha auditoría dun despregamento nin da súa
+configuración de rexistros. Compartir unha ligazón comparte as súas
+coordenadas a propósito. As fontes e o IGN tratan tecnicamente os pedidos que
+reciben, como calquera servidor, e Sae Fora non garante como os conservan.

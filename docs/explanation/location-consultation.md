@@ -481,7 +481,10 @@ O mapa non se activa só. Antes de activalo explica que mostrar, mover ou
 achegar o mapa pide a cartografía directamente aos servidores externos do IGN
 para a zona vista; montar a páxina, escribir, buscar, resolver un nome,
 confirmar, cambiar a duración ou o día e percorrer o historial non cargan
-MapLibre nin piden nada. Ao activalo centra o punto confirmado cun marcador
+MapLibre nin piden nada. Eses pedidos de estilo, teselas e recursos do mapa,
+igual que as ligazóns de atribución, saen sen `Referer` nin cookies do sitio:
+o IGN recibe o enderezo IP do navegador e a zona mirada, nunca o fragmento
+da ligazón, os nomes buscados nin as coordenadas escritas. Ao activalo centra o punto confirmado cun marcador
 ou, sen punto, a vista de Galicia sen marcador. Mentres está activo segue cada
 novo punto confirmado, tamén o restaurado polo historial, e unha entrada sen
 punto retira o marcador e volve a Galicia, sempre co mesmo mapa. O marcador
