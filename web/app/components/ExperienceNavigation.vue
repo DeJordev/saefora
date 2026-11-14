@@ -49,3 +49,18 @@ const entries: Record<Locale, Record<Experience, string>> = {
     </ul>
   </nav>
 </template>
+
+<!--
+  Unscoped on purpose: a scope attribute would change the verbatim navigation
+  markup the static checks compare. The selector reaches only this component,
+  the one <nav> the application renders. Each link is a target of at least
+  24×24 CSS px (WCAG 2.2 SC 2.5.8) that grows with the text size.
+-->
+<style>
+nav > ul > li > a {
+  display: inline-block;
+  min-block-size: 1.5rem;
+  min-inline-size: 1.5rem;
+  line-height: 1.5rem;
+}
+</style>
