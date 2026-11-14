@@ -379,11 +379,11 @@ O inventario explícito, en
 unha execución completa debe executar e pasar unha vez cada identidade
 rexistrada, sen ningunha omitida, duplicada ou allea, e remata con
 `Location browser run verified: location N tests.`, onde N é o tamaño do
-inventario. Agora ten vinte e seis identidades: oito dos percorridos de
+inventario. Agora ten trinta e dúas identidades: oito dos percorridos de
 conexión e confirmación (galego e castelán en `desktop`, 1280 px, e `375 px`),
 seis de condicións e dispoñibilidade, tres de calendario local, catro de
-substitución e actualización e cinco de ligazóns e navegación, coa
-distribución descrita máis abaixo.
+substitución e actualización, cinco de ligazóns e navegación e seis de
+teclado, Axe e HTML sen JavaScript, coa distribución descrita máis abaixo.
 `web/tests/e2e/location-fixtures.spec.ts` proba a conexión dos fixtures
 (`gl: /localizacions/ confirms a scripted coordinate and loads only local cartography`
 e o seu equivalente `es: /es/localizaciones/`).
@@ -445,8 +445,28 @@ non hai ningunha. N5 (castelán, desktop) comproba que a navegación de
 seccións conserva o idioma sen levar a selección, as ligazóns canónica e
 `hreflang` e que a entrada principal segue levando ao catálogo de rutas,
 lida como HTML estático para non abrir páxinas de rutas.
+`web/tests/e2e/location-accessibility.spec.ts` proba K1 nos dous idiomas e
+anchos: só co teclado, nun percorrido de tabulación limitado, chega á
+latitude, confirma baleiro e comproba o aviso, o erro do campo e o foco nel;
+escribe o punto, confirma e mantén o foco no botón durante a carga e co
+resultado; escolle o segundo día por escritura anticipada no selector, abre
+as condicións dunha xanela e a metodoloxía, e actualiza cun fallo temporal
+que conserva o resultado anterior e o foco antes de reintentar. Comproba o
+texto das rexións `status` e que a categoría se le como texto. Axe analiza a
+entrada, o erro de validación e o resultado coas divulgacións abertas coas
+etiquetas WCAG 2.0/2.1/2.2 A e AA, axunta o informe completo e non admite
+ningunha infracción. H1 (galego, desktop) e H2 (castelán, 375 px) abren a
+páxina nun contexto propio coa execución de JavaScript desactivada antes de
+crear a páxina: comproban idioma, encabezado, navegación de seccións,
+metodoloxía e o texto do aviso que pide JavaScript, sen ningún control de
+consulta nin petición á API ou a outra orixe; os únicos erros de carga
+permitidos son os scripts `/_nuxt/*.js` bloqueados. Chromium emulado
+mantén o contido de `<noscript>` como texto sen renderizar, así que se
+proba o texto servido, non a súa presentación. Son comprobacións
+automáticas en Chromium emulado: non substitúen unha revisión manual con
+lector de pantalla nin certifican a conformidade WCAG.
 A execución completa remata con
-`Location browser run verified: location 26 tests.`. Cada proba de
+`Location browser run verified: location 32 tests.`. Cada proba de
 localización que se engada rexístrase nese inventario no mesmo cambio e pasa
 a ser obrigatoria. Os argumentos pásanse a
 Playwright como filtros (por exemplo

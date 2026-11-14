@@ -35,5 +35,11 @@ export const locationInventory = {
     'chromium › location-navigation.spec.ts › desktop › N5 es: section links keep the locale and no selection, beside canonical, hreflang and the route catalogue home',
     'chromium › location-navigation.spec.ts › 375 px › N2 es: confirmation pushes, day and duration replace, Back and Forward ask again and a plain entry revives nothing',
     'chromium › location-navigation.spec.ts › 375 px › N3 gl: invalid or missing coordinates request nothing; an invalid duration and date are explained and repaired without a new entry',
+    'chromium › location-accessibility.spec.ts › desktop › K1 gl: /localizacions/ validates, consults, chooses a day, opens details and updates with the keyboard alone',
+    'chromium › location-accessibility.spec.ts › desktop › K1 es: /es/localizaciones/ validates, consults, chooses a day, opens details and updates with the keyboard alone',
+    'chromium › location-accessibility.spec.ts › 375 px › K1 gl: /localizacions/ validates, consults, chooses a day, opens details and updates with the keyboard alone',
+    'chromium › location-accessibility.spec.ts › 375 px › K1 es: /es/localizaciones/ validates, consults, chooses a day, opens details and updates with the keyboard alone',
+    'chromium › location-accessibility.spec.ts › desktop › without JavaScript › H1 gl: /localizacions/ explains the page, its sections and methodology and requests nothing',
+    'chromium › location-accessibility.spec.ts › 375 px › without JavaScript › H2 es: /es/localizaciones/ explains the page, its sections and methodology and requests nothing',
   ],
 }
