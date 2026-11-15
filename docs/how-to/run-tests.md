@@ -379,12 +379,13 @@ O inventario explícito, en
 unha execución completa debe executar e pasar unha vez cada identidade
 rexistrada, sen ningunha omitida, duplicada ou allea, e remata con
 `Location browser run verified: location N tests.`, onde N é o tamaño do
-inventario. Agora ten corenta identidades: oito dos percorridos de
+inventario. Agora ten corenta e oito identidades: oito dos percorridos de
 conexión e confirmación (galego e castelán en `desktop`, 1280 px, e `375 px`),
 seis de condicións e dispoñibilidade, tres de calendario local, catro de
 substitución e actualización, cinco de ligazóns e navegación, seis de
-teclado, Axe e HTML sen JavaScript, catro do percorrido esencial por nome e
-catro das súas alternativas e fallos, coa distribución descrita máis abaixo.
+teclado, Axe e HTML sen JavaScript, catro do percorrido esencial por nome,
+catro das súas alternativas e fallos, catro da propiedade das súas peticións
+e catro do percorrido esencial do mapa, coa distribución descrita máis abaixo.
 `web/tests/e2e/location-fixtures.spec.ts` proba a conexión dos fixtures
 (`gl: /localizacions/ confirms a scripted coordinate and loads only local cartography`
 e o seu equivalente `es: /es/localizaciones/`).
@@ -513,8 +514,27 @@ pendente e a asociación co nome, conservando os campos preparados e o tempo
 confirmado. A páxina cancela cada petición substituída, que se declara
 abortada pola súa identidade; as regresións de liquidacións tardías en
 memoria seguen nas probas dos composables e compoñentes.
+`web/tests/e2e/location-map.spec.ts` proba o percorrido esencial M1 do mapa
+(`M1 gl: /localizacions/ prepares a point on the activated map and consults it only after confirmation`
+e o seu equivalente `M1 es: /es/localizaciones/`) nos dous idiomas e anchos:
+le o aviso da conexión co IGN, a explicación da preparación, a lenda das
+dúas marcas e o crédito coas súas ligazóns protexidas sen que se pedise
+nada; activa o mapa de forma explícita e espera o MapLibre real sobre
+Galicia, sen marcas e cos seus controis localizados; preme (`desktop`) ou
+toca (`375 px`) o lenzo no píxel de Santiago de Compostela e comproba que
+só se enchen os campos de coordenadas e aparece a marca pendente, cadrada e
+descontinua, nese píxel, sen confirmar, consultar nin mover o foco aos
+campos; ao confirmar, a valoración leva exactamente os valores dos campos e
+a marca confirmada, circular, queda soa no centro do mapa. O punto esperado
+calcúlase á parte, coa vista inicial revisada e a proxección de
+`web/tests/support/location-map-input.ts`, e admítese un píxel CSS de
+diferenza polo arredondamento da posición do rato ou do dedo. Só se pide
+unha vez o estilo local, sen xeolocalización nin outras orixes, e cada
+proba axunta capturas das dúas marcas e da páxina. O estilo é un fondo
+local: proba a selección e as marcas, non teselas, relevo nin o IGN real, e
+o toque é emulado.
 A execución completa remata con
-`Location browser run verified: location 44 tests.`. Cada proba de
+`Location browser run verified: location 48 tests.`. Cada proba de
 localización que se engada rexístrase nese inventario no mesmo cambio e pasa
 a ser obrigatoria. Os argumentos pásanse a
 Playwright como filtros (por exemplo

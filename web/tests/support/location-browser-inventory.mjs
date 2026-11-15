@@ -53,5 +53,9 @@ export const locationInventory = {
     'chromium › location-name-concurrency.spec.ts › desktop › Q9 es: editing the search withdraws the pending resolution and named association while fields and weather stay',
     'chromium › location-name-concurrency.spec.ts › 375 px › Q7 es: choice B replaces pending resolution A and wins after A settles, without consulting',
     'chromium › location-name-concurrency.spec.ts › 375 px › Q8 gl: a manual coordinate edit withdraws the pending resolution and only the edited point is confirmed',
+    'chromium › location-map.spec.ts › desktop › M1 gl: /localizacions/ prepares a point on the activated map and consults it only after confirmation',
+    'chromium › location-map.spec.ts › desktop › M1 es: /es/localizaciones/ prepares a point on the activated map and consults it only after confirmation',
+    'chromium › location-map.spec.ts › 375 px › M1 gl: /localizacions/ prepares a point on the activated map and consults it only after confirmation',
+    'chromium › location-map.spec.ts › 375 px › M1 es: /es/localizaciones/ prepares a point on the activated map and consults it only after confirmation',
   ],
 }
