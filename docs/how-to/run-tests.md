@@ -533,8 +533,35 @@ unha vez o estilo local, sen xeolocalización nin outras orixes, e cada
 proba axunta capturas das dúas marcas e da páxina. O estilo é un fondo
 local: proba a selección e as marcas, non teselas, relevo nin o IGN real, e
 o toque é emulado.
+`web/tests/e2e/location-map-transitions.spec.ts` proba o mapa activo nas
+transicións: M2 (galego, `desktop`) mostra que cada punto confirmado, tamén
+ao abrilo con Atrás e Adiante, volve centrar o mesmo mapa, que a entrada sen
+punto mostra Galicia e que cambiar a duración ou o día conserva a vista
+arrastrada; M3 (galego, `375 px`) mostra que só un borrador válido, escrito
+ou resolto dun nome, move a marca pendente sen mover a vista nin consultar,
+e que un borrador igual ao punto confirmado deixa unha soa marca; M4
+(castelán, `desktop`) arrastra co rato, usa o control de zoom e fai dobre
+clic, e comproba que cambia a vista sen preparar nin consultar nada e que a
+roda segue desprazando a páxina; M5 (castelán, `375 px`) move e achega o
+mapa con dous dedos sen preparar nada, e mostra que un toque retira a
+resolución pendente dun nome e prepara o punto tocado, que a resposta tardía
+non substitúe. A vista non se le do mapa: dedúcese de onde aparecen as dúas
+marcas, e despois de cada xesto espérase máis ca os 500 ms da selección.
+`web/tests/e2e/location-map-failures.spec.ts` proba as negativas e os fallos
+do mapa: M6 (galego, `desktop`) prepara no mapa un punto de fóra de Galicia,
+e a negativa mostra ese mesmo punto, sen trasladalo nin conservar o tempo
+anterior, ata corrixilo; M7 (castelán, `375 px`) distingue a comprobación
+non dispoñible, que conserva o punto e a duración e se reintenta; M8
+(galego, `375 px`) fai fallar o estilo cun 500 e comproba que os borradores
+e a consulta seguen funcionando e que o mapa só se reintenta ao pedilo,
+sobre o último punto confirmado; M9 (castelán, `desktop`) perde o contexto
+WebGL do lenzo real coa extensión `WEBGL_lose_context` e comproba que se
+retira o mapa, que o foco só volve ao control se estaba dentro e que os
+borradores, o tempo e a confirmación seguen dispoñibles. As negativas son
+respostas guionizadas, cuxa admisión xeográfica proba o servidor, e os dous
+dedos son entrada táctil emulada de Chromium.
 A execución completa remata con
-`Location browser run verified: location 48 tests.`. Cada proba de
+`Location browser run verified: location 56 tests.`. Cada proba de
 localización que se engada rexístrase nese inventario no mesmo cambio e pasa
 a ser obrigatoria. Os argumentos pásanse a
 Playwright como filtros (por exemplo

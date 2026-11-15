@@ -16,6 +16,7 @@
  * confirmed coordinate, never a draft. Another style returns to explicit
  * activation; unmounting disposes the session. When a failure or replacement
  * removes a map descendant that held focus, focus returns to the control,
+ * also when the browser reports that focus leaving during the removal, and
  * never when it has since moved elsewhere. The marker is decorative: the HTML
  * consultation states the point. The IGN credit is HTML outside the map.
  *
@@ -73,16 +74,34 @@ const statusMessage = computed(() => {
 const control = ref<HTMLButtonElement>()
 const canvas = ref<HTMLDivElement>()
 let session: LocationMapSession | undefined
-// Browsers fire no focusout when a focused element is removed, so focus inside
-// the canvas is remembered until it moves elsewhere.
+// Focus inside the canvas is remembered until it moves elsewhere, as removing
+// the focused element leaves no active element to ask.
 let focusInCanvas = false
+// Bumped whenever focus enters or leaves, so a deferred forgetting is dropped once outdated.
+let focusChanges = 0
 
 function focusEntered(): void {
+  focusChanges += 1
   focusInCanvas = true
 }
 
+/**
+ * Focus moving to another element is settled at once. Focus leaving for no
+ * element is forgotten only after the current task: some browsers report it
+ * on a focused descendant while the map removes it, just before the failure
+ * that must still reclaim that focus.
+ */
 function focusLeft(event: FocusEvent): void {
-  focusInCanvas = event.relatedTarget instanceof Node && canvas.value?.contains(event.relatedTarget) === true
+  const change = ++focusChanges
+  if (event.relatedTarget instanceof Node) {
+    focusInCanvas = canvas.value?.contains(event.relatedTarget) === true
+    return
+  }
+  queueMicrotask(() => {
+    if (change === focusChanges) {
+      focusInCanvas = false
+    }
+  })
 }
 
 function canvasOwnsFocus(): boolean {

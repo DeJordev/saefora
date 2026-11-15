@@ -307,6 +307,34 @@ describe('LocationMap failure and retry', () => {
     expect(document.activeElement).toBe(control(map).element)
   })
 
+  it('returns focus to the control when the browser reports focus leaving the descendant being removed', async () => {
+    const map = await readyMap()
+    const zoom = document.createElement('button')
+    canvas(map).element.append(zoom)
+    zoom.focus()
+    // Chromium dispatches focusout, with no related target, on a focused element as it is removed.
+    harness.maps[0]!.remove = () => {
+      zoom.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }))
+      zoom.remove()
+    }
+    harness.maps[0]!.emit('webglcontextlost')
+    await flush()
+    expect(document.activeElement).toBe(control(map).element)
+  })
+
+  it('moves no focus on failure when focus had already left the map for no element', async () => {
+    const map = await readyMap()
+    const zoom = document.createElement('button')
+    canvas(map).element.append(zoom)
+    zoom.focus()
+    zoom.blur()
+    zoom.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }))
+    await flush()
+    harness.maps[0]!.emit('webglcontextlost')
+    await flush()
+    expect(document.activeElement).toBe(document.body)
+  })
+
   it('never takes focus from another control on failure', async () => {
     const outside = document.createElement('button')
     document.body.append(outside)
