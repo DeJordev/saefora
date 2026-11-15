@@ -4,6 +4,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -11,7 +12,9 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -19,6 +22,7 @@ import (
 
 	"github.com/DeJordev/saefora/db/migrations"
 	"github.com/DeJordev/saefora/deploy/caddy/caddytest"
+	"github.com/DeJordev/saefora/internal/forecast"
 )
 
 // The location browser smoke's owner: production dependencies, API and the
@@ -281,4 +285,151 @@ func (o *smokeOwner) requests(cell smokeCell, want smokeWeatherCount) error {
 			o.weather.unexpectedRequests(), o.names.counts().unexpected, want)
 	}
 	return nil
+}
+
+// smokeBrowserJourneys are the journeys a browser drives: the two coordinate
+// success paths. The refresh failure branch is proved over HTTP by the owner
+// contract tests and is not yet driven from a browser.
+var smokeBrowserJourneys = []smokeJourney{{id: "L1-gl", point: smokeCoordinateCase}, smokeJourneys[1]}
+
+const (
+	// smokeBrowserWork bounds the browser runner; Playwright's own pass
+	// bound is 8 min and the owner's work 10 min.
+	smokeBrowserWork = 10 * time.Minute
+	// smokeBrowserStopDelay is how long an interrupted runner may take to
+	// close its browser before it is killed.
+	smokeBrowserStopDelay = 30 * time.Second
+	smokeBrowserVerified  = "Location smoke browser run verified: location-smoke 2 tests."
+)
+
+// The real smoke: Chromium drives the generated pages through the actual
+// proxy, API and database while the owner checks every control phase.
+func TestLocationExperienceBrowserSmoke(t *testing.T) {
+	pool := outsidePool(t)
+	before := takeSnapshot(t, pool)
+	t.Run("browser", func(t *testing.T) {
+		owner, err := startSmokeOwner(t, smokeOwnerOptions{publicRoot: generatedPublicRoot(t), journeys: smokeBrowserJourneys})
+		if err != nil {
+			t.Fatalf("start owner: %v", err)
+		}
+		manifest, control := owner.writeManifests(t)
+		ctx, cancel := context.WithTimeout(context.Background(), smokeBrowserWork)
+		defer cancel()
+		output, err := runSmokeBrowser(ctx, manifest, control)
+		t.Logf("location smoke browser output:\n%s", output)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(output, smokeBrowserVerified) {
+			t.Fatalf("browser runner did not report %q", smokeBrowserVerified)
+		}
+		if err := owner.control.verify(); err != nil {
+			t.Fatalf("control: %v", err)
+		}
+	})
+	assertReleased(t, pool, before)
+}
+
+// runSmokeBrowser runs the location smoke runner under ctx, which interrupts
+// it with SIGINT so it stops its browser itself. Only a clean exit succeeds.
+func runSmokeBrowser(ctx context.Context, manifest, control string) (string, error) {
+	web, err := filepath.Abs(filepath.Join("..", "..", "..", "web"))
+	if err != nil {
+		return "", err
+	}
+	cmd := exec.CommandContext(ctx, "node", filepath.Join("scripts", "run-location-smoke-e2e.mjs"), "--manifest", manifest, "--control", control)
+	cmd.Dir = web
+	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
+	cmd.WaitDelay = smokeBrowserStopDelay
+	output, err := cmd.CombinedOutput()
+	forced := errors.Is(err, exec.ErrWaitDelay) || (ctx.Err() != nil && cmd.ProcessState != nil && !cmd.ProcessState.Exited())
+	switch {
+	case forced:
+		return string(output), errors.New("browser runner was killed; its cleanup is unconfirmed")
+	case ctx.Err() != nil:
+		return string(output), fmt.Errorf("browser runner interrupted: %w (exit %v)", ctx.Err(), err)
+	case err != nil:
+		return string(output), fmt.Errorf("browser runner failed: %w", err)
+	}
+	return string(output), nil
+}
+
+// writeManifests writes the public expectations manifest and the owner-only
+// (0600) control file of version 1 and returns their absolute paths. The
+// manifest holds only reviewed expectations: no database address, key or token.
+func (o *smokeOwner) writeManifests(t *testing.T) (string, string) {
+	t.Helper()
+	windows := map[string][]smokeManifestWindow{}
+	for _, hours := range []int{2, 4, 6} {
+		key := strconv.Itoa(hours)
+		for _, window := range o.schedule.expectedWindows(hours) {
+			windows[key] = append(windows[key], smokeManifestWindow{
+				Start: window.start.Format(time.RFC3339), End: window.end.Format(time.RFC3339), Category: window.category})
+		}
+	}
+	manifest := map[string]any{
+		"version": 1, "run": o.control.run, "origin": o.site, "day": o.schedule.dayDate(), "windows": windows,
+		"provenance": map[string]string{"policy": smokePolicy, "model": smokeModel, "grid": smokeGrid, "modelRun": o.schedule.modelRun.Format(time.RFC3339)},
+		"cases": []map[string]any{
+			smokeManifestCase("L1-gl", "gl", smokeCoordinateCase, true), smokeManifestCase("L1-es", "es", smokeCoordinateCase, false),
+			smokeManifestCase("L2-gl", "gl", smokeNamedCase, false), smokeManifestCase("L2-es", "es", smokeNamedCase, false),
+		},
+	}
+	control := map[string]any{"version": 1, "run": o.control.run, "origin": o.control.origin, "token": o.control.token}
+	directory := t.TempDir()
+	return writeSmokeJSON(t, filepath.Join(directory, "manifest.json"), manifest, 0o644),
+		writeSmokeJSON(t, filepath.Join(directory, "control.json"), control, 0o600)
+}
+
+type smokeManifestWindow struct {
+	Start    string `json:"start"`
+	End      string `json:"end"`
+	Category string `json:"category"`
+}
+
+// smokeManifestCase is one journey with its reviewed point anchors and, for a
+// named journey, its search and explicit non-first NGBE choice.
+func smokeManifestCase(id, locale string, point smokeCase, failure bool) map[string]any {
+	coordinate := func(p forecast.Point) smokeCoordinate {
+		return smokeCoordinate{Latitude: p.Latitude, Longitude: p.Longitude}
+	}
+	centre := point.cell.centre
+	var effective []map[string]any
+	for _, anchor := range []struct {
+		variable string
+		at       forecast.Point
+	}{
+		{"air_temperature", shift(centre, smokeTemperatureOffset)}, {"hourly_precipitation", centre},
+		{"wind_speed", shift(centre, smokeWindOffset)}, {"wind_direction", shift(centre, smokeWindOffset)},
+		{"snow_level", shift(centre, smokeSnowLevelOffset)},
+	} {
+		effective = append(effective, map[string]any{"variable": anchor.variable, "coordinate": coordinate(anchor.at)})
+	}
+	journey := map[string]any{"id": id, "locale": locale, "refreshFailure": failure,
+		"point": map[string]any{"selected": coordinate(point.selected), "centre": coordinate(centre), "effective": effective}}
+	if point.id != smokeNamedCase.id {
+		journey["entry"] = "coordinate"
+		return journey
+	}
+	var results []map[string]string
+	for _, result := range smokeExpectedSearchResults {
+		parts := strings.SplitN(result, ":", 3)
+		results = append(results, map[string]string{"source": parts[0], "id": parts[1], "name": parts[2]})
+	}
+	journey["entry"] = "name"
+	journey["search"] = map[string]any{"text": smokeSearchText, "results": results,
+		"choice": map[string]string{"source": "ngbe", "id": smokeNamedSelection.id}}
+	return journey
+}
+
+func writeSmokeJSON(t *testing.T, path string, value any, mode os.FileMode) string {
+	t.Helper()
+	data, err := json.Marshal(value)
+	if err != nil {
+		t.Fatalf("encode %s: %v", filepath.Base(path), err)
+	}
+	if err := os.WriteFile(path, data, mode); err != nil {
+		t.Fatalf("write %s: %v", filepath.Base(path), err)
+	}
+	return path
 }

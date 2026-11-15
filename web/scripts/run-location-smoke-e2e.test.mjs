@@ -4,14 +4,13 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
 
-import { locationSmokeInventory } from '../tests/support/location-smoke-inventory.mjs'
 import { parseLocationSmokeArguments, runLocationSmokeE2E } from './run-location-smoke-e2e.mjs'
 
 const origin = 'http://127.0.0.1:41234'
 const quiet = { write: () => {} }
 const ready = async () => {}
 const hour = 3_600_000
-// Synthetic identities: the registered inventory stays empty until LE-31e.
+// Synthetic identities, independent of the registered inventory.
 const identities = [
   'chromium › location-smoke-coordinate.spec.ts › desktop › L1 gl: synthetic',
   'chromium › location-smoke-coordinate.spec.ts › desktop › L1 es: synthetic',
@@ -113,14 +112,14 @@ function run(files, options = {}) {
 
 const exists = (path) => access(path).then(() => true, () => false)
 
-test('the registered inventory is empty and the runner refuses it before reading anything', async () => {
-  assert.deepEqual(locationSmokeInventory, { 'location-smoke': [] })
+test('an empty inventory is refused before anything is read', async () => {
   const playwright = playwrightDouble()
   const browser = { checked: 0 }
   await assert.rejects(
     runLocationSmokeE2E({
       manifestPath: '/missing/manifest.json',
       controlPath: '/missing/control.json',
+      inventory: { 'location-smoke': [] },
       verifyBrowser: async () => { browser.checked += 1 },
       runPlaywright: playwright.run,
       output: quiet,

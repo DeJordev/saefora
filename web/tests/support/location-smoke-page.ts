@@ -1,0 +1,307 @@
+/**
+ * Page and control support of the real location browser smoke. It reads the
+ * Go owner's manifests, advances the owner's ordered control phases from the
+ * Node test process only, observes every browser request and operates the
+ * localized location page with the keyboard. Expected text is literal locale
+ * text or manifest values; nothing is computed with the application's
+ * formatters, and no request is fulfilled or replaced: the page talks to the
+ * real proxy, API and database.
+ */
+import { readFileSync } from 'node:fs'
+
+import { expect, type Locator, type Page } from '@playwright/test'
+
+import type { LocationEvaluationResponse } from '../../generated/types.gen'
+
+import {
+  parseLocationSmokeControl,
+  parseLocationSmokeManifest,
+  type LocationSmokeControl,
+  type LocationSmokeManifest,
+  type SmokeCategory,
+  type SmokeCoordinate,
+  type SmokeJourney,
+  type SmokeJourneyId,
+} from './location-smoke-manifest'
+
+export const evaluationPath = '/api/v1/location-evaluations'
+// The owner bounds each phase's storage work at 10 s; this also covers the request.
+const CONTROL_TIMEOUT_MS = 15_000
+// Coordinates are compared numerically after parsing the visible decimal text.
+const COORDINATE_TOLERANCE = 1e-9
+// Longer than Chromium's one-second type-ahead window of a closed list.
+const TYPE_AHEAD_LAPSE_MS = 1_100
+
+/** Reviewed locale text the smoke reads. */
+export const smokeLocales = {
+  gl: {
+    path: '/localizacions/',
+    latitude: 'Latitude',
+    longitude: 'Lonxitude',
+    duration: 'Duración das xanelas',
+    day: 'Día',
+    confirm: 'Consultar o punto',
+    refresh: 'Actualizar',
+    loaded: /^Valoración cargada: \d+ xanelas candidatas en total\.$/,
+    candidates: (hours: number) => `Xanelas candidatas de ${hours} horas`,
+    run: 'Predición WRF 1km da execución do ',
+    selected: 'Punto escollido',
+    queried: 'Punto consultado na predición',
+    categories: { favorable: 'Favorable', mixed: 'Mixta', unfavorable: 'Desfavorable', incomplete: 'Valoración incompleta' },
+    variables: {
+      'Temperatura do aire': 'air_temperature',
+      'Precipitación nunha hora': 'hourly_precipitation',
+      'Velocidade do vento': 'wind_speed',
+      'Dirección do vento': 'wind_direction',
+      'Cota de neve': 'snow_level',
+    },
+  },
+  es: {
+    path: '/es/localizaciones/',
+    latitude: 'Latitud',
+    longitude: 'Longitud',
+    duration: 'Duración de las ventanas',
+    day: 'Día',
+    confirm: 'Consultar el punto',
+    refresh: 'Actualizar',
+    loaded: /^Valoración cargada: \d+ ventanas candidatas en total\.$/,
+    candidates: (hours: number) => `Ventanas candidatas de ${hours} horas`,
+    run: 'Predicción WRF 1km de la ejecución del ',
+    selected: 'Punto elegido',
+    queried: 'Punto consultado en la predicción',
+    categories: { favorable: 'Favorable', mixed: 'Mixta', unfavorable: 'Desfavorable', incomplete: 'Valoración incompleta' },
+    variables: {
+      'Temperatura del aire': 'air_temperature',
+      'Precipitación en una hora': 'hourly_precipitation',
+      'Velocidad del viento': 'wind_speed',
+      'Dirección del viento': 'wind_direction',
+      'Cota de nieve': 'snow_level',
+    },
+  },
+} as const
+
+export type SmokeCopy = (typeof smokeLocales)[keyof typeof smokeLocales]
+
+/** The owner's manifests, read once from the paths its runner passed. */
+export function loadSmokeManifests(): { manifest: LocationSmokeManifest, control: LocationSmokeControl } {
+  const manifest = parseLocationSmokeManifest(readFileSync(process.env.E2E_LOCATION_SMOKE_MANIFEST!, 'utf8'))
+  const control = parseLocationSmokeControl(readFileSync(process.env.E2E_LOCATION_SMOKE_CONTROL!, 'utf8'), manifest)
+  return { manifest, control }
+}
+
+/** The manifest's journey `id`. */
+export function smokeJourney(manifest: LocationSmokeManifest, id: SmokeJourneyId): SmokeJourney {
+  return manifest.cases.find((journey) => journey.id === id)!
+}
+
+export type SmokePhase = { phase: 'begin' | 'finish' } | { phase: 'checkpoint', stage: 'cold' | 'durations' | 'refresh' }
+
+/**
+ * Asks the owner to apply the journey's next phase. Only 204 advances it; a
+ * refusal names the phase and status, never the token.
+ */
+export async function advanceSmoke(control: LocationSmokeControl, journey: SmokeJourneyId, step: SmokePhase): Promise<void> {
+  const answer = await fetch(`${control.origin}/control`, {
+    method: 'POST',
+    headers: { 'Authorization': `Bearer ${control.token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ run: control.run, case: journey, ...step }),
+    signal: AbortSignal.timeout(CONTROL_TIMEOUT_MS),
+  })
+  await answer.body?.cancel()
+  if (answer.status !== 204) {
+    throw new Error(`The location smoke owner refused ${journey} ${step.phase}${'stage' in step ? ` ${step.stage}` : ''} with ${answer.status}.`)
+  }
+}
+
+/** One observed evaluation exchange: the sent body, its bounds and the API answer. */
+export type SmokeExchange = { body: unknown, sent: number, received: number, status: number, answer: Record<string, unknown> }
+
+/** Everything the page requested, and every failure signal the smoke must not see. */
+export type SmokeObservation = {
+  evaluations: SmokeExchange[]
+  unexpected: string[]
+  failures: string[]
+}
+
+/**
+ * Observes the page. Only same-origin GETs outside the API and POSTs to the
+ * evaluation path are expected; any other request, any failed request or
+ * error status, console error or page error is recorded as a failure.
+ */
+export function observeSmokePage(page: Page, origin: string): SmokeObservation {
+  const observation: SmokeObservation = { evaluations: [], unexpected: [], failures: [] }
+  const sent = new Map<object, number>()
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    const evaluation = request.method() === 'POST' && url.pathname === evaluationPath
+    const asset = request.method() === 'GET' && !url.pathname.startsWith('/api/')
+    if (url.origin !== origin || !(evaluation || asset)) observation.unexpected.push(`${request.method()} ${url.origin}${url.pathname}`)
+    if (evaluation) sent.set(request, Date.now())
+  })
+  page.on('response', async (response) => {
+    const request = response.request()
+    if (response.status() >= 400) observation.failures.push(`${response.status()} ${new URL(response.url()).pathname}`)
+    if (!sent.has(request)) return
+    const exchange = { body: request.postDataJSON(), sent: sent.get(request)!, received: Date.now(), status: response.status(), answer: {} }
+    observation.evaluations.push(exchange)
+    exchange.answer = await response.json() as Record<string, unknown>
+  })
+  page.on('requestfailed', (request) => observation.failures.push(`failed ${new URL(request.url()).pathname}`))
+  page.on('console', (message) => {
+    if (message.type() === 'error') observation.failures.push(`console ${message.text()}`)
+  })
+  page.on('pageerror', (error) => observation.failures.push(`page ${error.message}`))
+  return observation
+}
+
+const status = (page: Page) => page.locator('[data-consultation-status]')
+const rows = (page: Page) => page.locator('section[aria-labelledby="candidates-heading"] > ol > li')
+const field = (page: Page, label: string) => page.getByLabel(label, { exact: true })
+
+/** Presses Tab until `target` has focus, failing after a bounded number of steps. */
+async function focusByKeyboard(page: Page, target: Locator): Promise<void> {
+  for (let step = 0; step < 40; step++) {
+    if (await target.evaluate((element) => element === document.activeElement)) return
+    await page.keyboard.press('Tab')
+  }
+  await expect(target).toBeFocused()
+}
+
+/** Waits for the next evaluation answer the action causes, and the loaded result. */
+async function settles(page: Page, copy: SmokeCopy, hours: number, action: () => Promise<void>): Promise<void> {
+  const answered = page.waitForResponse((response) => new URL(response.url()).pathname === evaluationPath)
+  await action()
+  expect((await answered).status()).toBe(200)
+  await expect(status(page)).toHaveText(copy.loaded)
+  await expect(page.getByRole('heading', { name: copy.candidates(hours), exact: true })).toBeVisible()
+}
+
+/** Types the selected point, keeps the default 2 hours and confirms with Enter. */
+export async function confirmCoordinate(page: Page, copy: SmokeCopy, point: SmokeCoordinate): Promise<void> {
+  await focusByKeyboard(page, field(page, copy.latitude))
+  await page.keyboard.type(String(point.latitude))
+  await page.keyboard.press('Tab')
+  await expect(field(page, copy.longitude)).toBeFocused()
+  await page.keyboard.type(String(point.longitude))
+  await page.keyboard.press('Tab')
+  await expect(field(page, copy.duration)).toHaveValue('2')
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('button', { name: copy.confirm, exact: true })).toBeFocused()
+  await settles(page, copy, 2, () => page.keyboard.press('Enter'))
+}
+
+/**
+ * Chooses `day` by typing its weekday into the focused day list. The weekday
+ * comes from the platform's own calendar data, not from the application.
+ */
+export async function chooseDay(page: Page, copy: SmokeCopy, locale: 'gl' | 'es', day: string): Promise<void> {
+  const select = field(page, copy.day)
+  await focusByKeyboard(page, select)
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`))
+  await page.keyboard.type(weekday)
+  await expect(select).toHaveValue(day)
+}
+
+/**
+ * Chooses `hours` by type-ahead in the duration list; the selected day stays.
+ * Chromium joins keys typed into one list within a second into a single
+ * search ("4" then "6" seeks "46"), so the earlier search must lapse first.
+ */
+export async function chooseDuration(page: Page, copy: SmokeCopy, hours: 4 | 6, day: string): Promise<void> {
+  await page.waitForTimeout(TYPE_AHEAD_LAPSE_MS)
+  await focusByKeyboard(page, field(page, copy.duration))
+  await settles(page, copy, hours, () => page.keyboard.type(String(hours)))
+  await expect(field(page, copy.day)).toHaveValue(day)
+}
+
+/** Activates Update with the keyboard and waits for the refreshed result. */
+export async function refresh(page: Page, copy: SmokeCopy, hours: number): Promise<void> {
+  const update = page.getByRole('button', { name: copy.refresh, exact: true })
+  await focusByKeyboard(page, update)
+  await settles(page, copy, hours, () => page.keyboard.press('Enter'))
+  await expect(update).toBeFocused()
+}
+
+/** The selected day's rows equal the manifest's windows: instants, order and category. */
+export async function expectWindows(page: Page, copy: SmokeCopy, expected: { start: string, end: string, category: SmokeCategory }[]): Promise<void> {
+  const shown = await rows(page).evaluateAll((items) => items.map((item) => {
+    const [start, end] = [...item.querySelectorAll(':scope > time')]
+    return { start: start?.getAttribute('datetime'), end: end?.getAttribute('datetime'), summary: end?.nextSibling?.textContent ?? '' }
+  }))
+  expect(shown.map(({ start, end }) => ({ start, end }))).toEqual(expected.map(({ start, end }) => ({ start, end })))
+  expected.forEach((window, index) => {
+    expect(shown[index]!.summary, `${window.start} category`).toMatch(new RegExp(`^: ${copy.categories[window.category]}[.:]`))
+  })
+}
+
+function decimals(text: string): SmokeCoordinate {
+  const [latitude, longitude] = [...text.matchAll(/-?\d+(?:\.\d+)?/g)].map((match) => Number(match[0]))
+  return { latitude: latitude!, longitude: longitude! }
+}
+
+function expectNear(actual: SmokeCoordinate, expected: SmokeCoordinate, what: string): void {
+  expect(Math.abs(actual.latitude - expected.latitude), `${what} latitude`).toBeLessThanOrEqual(COORDINATE_TOLERANCE)
+  expect(Math.abs(actual.longitude - expected.longitude), `${what} longitude`).toBeLessThanOrEqual(COORDINATE_TOLERANCE)
+}
+
+/**
+ * The visible run, policy and point provenance equal the manifest: selected,
+ * normalized and each variable's effective coordinate, each exactly once.
+ */
+export async function expectProvenance(page: Page, copy: SmokeCopy, manifest: LocationSmokeManifest, journey: SmokeJourney): Promise<void> {
+  const context = page.locator('[data-consultation-context]')
+  const run = context.getByText(copy.run, { exact: false })
+  await expect(run).toBeVisible()
+  const instant = new Date(manifest.provenance.modelRun)
+  const date = new Intl.DateTimeFormat(journey.locale, { timeZone: 'Europe/Madrid', day: 'numeric', month: 'numeric', year: 'numeric' }).format(instant)
+  const clock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hourCycle: 'h23', hour: '2-digit', minute: '2-digit', timeZoneName: 'longOffset' }).formatToParts(instant)
+  const part = (type: Intl.DateTimeFormatPartTypes) => clock.find((value) => value.type === type)!.value
+  await expect(run).toContainText(`${date}, ${part('hour')}:${part('minute')} (${part('timeZoneName').replace('GMT', 'UTC')})`)
+  await expect(page.locator('[data-methodology-identity]')).toContainText(manifest.provenance.policy)
+  const selected = await page.locator('[data-provenance-selected]').innerText()
+  expect(selected.startsWith(copy.selected)).toBe(true)
+  expectNear(decimals(selected), journey.point.selected, 'selected point')
+  const queried = await page.locator('[data-provenance-queried]').innerText()
+  expect(queried.startsWith(copy.queried)).toBe(true)
+  expectNear(decimals(queried), journey.point.centre, 'queried point')
+  const effective = await page.locator('[data-provenance] ul > li').allInnerTexts()
+  const variables: Record<string, string> = copy.variables
+  const shown = effective.map((line) => {
+    const [label = '', rest = ''] = line.split(': ')
+    return { variable: variables[label], coordinate: decimals(rest) }
+  })
+  expect(shown.map((entry) => entry.variable).sort()).toEqual(journey.point.effective.map((entry) => entry.variable).sort())
+  for (const expected of journey.point.effective) {
+    expectNear(shown.find((entry) => entry.variable === expected.variable)!.coordinate, expected.coordinate, expected.variable)
+  }
+}
+
+/**
+ * Every evaluation exchange was a 200 ready answer for the journey's point at
+ * the expected durations, with the manifest's run, model, grid and policy,
+ * consulted within its own request's bounds.
+ */
+export function expectEvaluations(observation: SmokeObservation, manifest: LocationSmokeManifest, journey: SmokeJourney, durations: number[]): void {
+  const point = journey.point.selected
+  expect(observation.evaluations.map((exchange) => exchange.body)).toEqual(
+    durations.map((durationHours) => ({ latitude: point.latitude, longitude: point.longitude, durationHours })))
+  for (const { status, answer, body, sent, received } of observation.evaluations) {
+    expect(status).toBe(200)
+    const response = answer as LocationEvaluationResponse
+    const evaluation = response.evaluation
+    if (evaluation.status !== 'ready') throw new Error(`Expected a ready evaluation, got ${evaluation.status}.`)
+    expectNear(response.selected, point, 'API selected point')
+    expect(response.durationHours).toBe((body as { durationHours: number }).durationHours)
+    expectNear(evaluation.point.forecastCoordinate, journey.point.centre, 'API queried point')
+    const effective = evaluation.point.effectivePoints
+    expect(effective.map((entry) => entry.variable).sort()).toEqual(journey.point.effective.map((entry) => entry.variable).sort())
+    for (const expected of journey.point.effective) {
+      expectNear(effective.find((entry) => entry.variable === expected.variable)!.coordinate, expected.coordinate, `API ${expected.variable}`)
+    }
+    expect(evaluation.policyVersion).toBe(manifest.provenance.policy)
+    expect(evaluation.forecast).toMatchObject({ model: manifest.provenance.model, grid: manifest.provenance.grid, referenceTime: manifest.provenance.modelRun })
+    const consulted = Date.parse(answer.consultedAt as string)
+    expect(consulted).toBeGreaterThanOrEqual(Math.floor(sent / 1000) * 1000)
+    expect(consulted).toBeLessThanOrEqual(received)
+  }
+}

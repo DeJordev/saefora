@@ -589,6 +589,40 @@ e nunca conta como aceptación. Interromper o comando detén o navegador e o
 servidor e borra o informe temporal. `test:e2e` executa este mesmo paso,
 coa súa mesma saída xerada, despois de `detail-ready`.
 
+A proba real da localización, `TestLocationExperienceBrowserSmoke` (con
+etiqueta `integration` en `internal/platform/app`), leva Chromium pola API e
+a base de datos reais en vez de por guións. O seu propietario Go compón as
+dependencias de produción sobre PostgreSQL/PostGIS con fontes meteorolóxicas
+e de nomes controladas, serve a API e as páxinas xeradas tras Caddy, reserva
+en exclusiva unha execución propia e escribe dous ficheiros temporais: o
+manifesto público coas expectativas revisadas (día, xanelas de 2, 4 e 6 horas
+coas súas categorías, execución, política e coordenadas escollida,
+normalizada e efectiva de cada variable), e o ficheiro de control, só
+lexible polo seu dono (0600), coa orixe e o token dunha canle local de
+control. Despois executa `web/scripts/run-location-smoke-e2e.mjs`, que
+valida os dous ficheiros e as dúas páxinas e corre
+`web/playwright.location-smoke.config.ts` cun só traballador, sen reintentos,
+90 segundos por proba e oito minutos en total. O inventario
+`web/tests/support/location-smoke-inventory.mjs` rexistra hoxe os dous
+percorridos de coordenadas de `web/tests/e2e/location-smoke-coordinate.spec.ts`,
+L1 en galego e en castelán a 1280 px e só co teclado: escribir un punto fóra
+da grella, consultar 2 horas, escoller o día completo do manifesto, cambiar a
+4 e 6 horas e Actualizar, comparando as xanelas, as categorías e a
+procedencia visibles co manifesto. Cada fase avísase á canle de control, e
+o propietario comproba que a cela se enche unha soa vez e que as demais
+consultas reutilizan a caché sen novas peticións á fonte. Fan fallar a proba
+calquera petición a outra orixe ou á API fóra da avaliación, unha resposta de
+erro, un erro de consola, unha fase desordenada ou sen consumir e unha
+execución que non remate con `Location smoke browser run verified: location-smoke 2 tests.`.
+Ao rematar, tamén tras un fallo, restaura a base de datos. Precisa a saída
+xerada (`make build`), a base de datos local e Chromium, non se omite sen
+eles e non debe executarse en paralelo con outras probas que usen a base de
+datos. Aínda non forma parte de `test:e2e`; execútase así:
+
+```sh
+make test-integration RUN='^TestLocationExperienceBrowserSmoke$' INTEGRATION_TIMEOUT=90m
+```
+
 Cada caso das cinco specs da ficha execútase en galego e castelán, a 1280 e
 a 320 px de ancho. Cada proba recibe o fixture de
 `web/tests/support/detail-fixtures.ts`, instalado antes de navegar: responde
