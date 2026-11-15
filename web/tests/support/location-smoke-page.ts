@@ -22,9 +22,13 @@ import {
   type SmokeCoordinate,
   type SmokeJourney,
   type SmokeJourneyId,
+  type SmokeSearch,
 } from './location-smoke-manifest'
 
 export const evaluationPath = '/api/v1/location-evaluations'
+export const searchPath = '/api/v1/geographic-name-searches'
+export const resolutionPath = '/api/v1/geographic-name-resolutions'
+const apiPosts = new Set([evaluationPath, searchPath, resolutionPath])
 // The owner bounds each phase's storage work at 10 s; this also covers the request.
 const CONTROL_TIMEOUT_MS = 15_000
 // Coordinates are compared numerically after parsing the visible decimal text.
@@ -36,6 +40,11 @@ const TYPE_AHEAD_LAPSE_MS = 1_100
 export const smokeLocales = {
   gl: {
     path: '/localizacions/',
+    disclosure: 'Ao premer «Buscar», o texto envíase a CartoCiudad',
+    searchLabel: 'Nome do lugar',
+    found: (count: number) => `Atopáronse ${count} lugares.`,
+    results: 'Resultados da busca',
+    resolved: 'Preparouse o punto do lugar escollido. Aínda non se consultou o tempo.',
     latitude: 'Latitude',
     longitude: 'Lonxitude',
     duration: 'Duración das xanelas',
@@ -58,6 +67,11 @@ export const smokeLocales = {
   },
   es: {
     path: '/es/localizaciones/',
+    disclosure: 'Al pulsar «Buscar», el texto se envía a CartoCiudad',
+    searchLabel: 'Nombre del lugar',
+    found: (count: number) => `Se han encontrado ${count} lugares.`,
+    results: 'Resultados de la búsqueda',
+    resolved: 'Se ha preparado el punto del lugar elegido. Todavía no se ha consultado el tiempo.',
     latitude: 'Latitud',
     longitude: 'Longitud',
     duration: 'Duración de las ventanas',
@@ -118,6 +132,8 @@ export type SmokeExchange = { body: unknown, sent: number, received: number, sta
 
 /** Everything the page requested, and every failure signal the smoke must not see. */
 export type SmokeObservation = {
+  /** Every API POST in request order: name searches, resolutions and evaluations. */
+  posts: { path: string, body: unknown }[]
   evaluations: SmokeExchange[]
   unexpected: string[]
   failures: string[]
@@ -125,18 +141,20 @@ export type SmokeObservation = {
 
 /**
  * Observes the page. Only same-origin GETs outside the API and POSTs to the
- * evaluation path are expected; any other request, any failed request or
- * error status, console error or page error is recorded as a failure.
+ * search, resolution and evaluation paths are expected; any other request,
+ * any failed request or error status, console error or page error is
+ * recorded as a failure.
  */
 export function observeSmokePage(page: Page, origin: string): SmokeObservation {
-  const observation: SmokeObservation = { evaluations: [], unexpected: [], failures: [] }
+  const observation: SmokeObservation = { posts: [], evaluations: [], unexpected: [], failures: [] }
   const sent = new Map<object, number>()
   page.on('request', (request) => {
     const url = new URL(request.url())
-    const evaluation = request.method() === 'POST' && url.pathname === evaluationPath
+    const post = request.method() === 'POST' && apiPosts.has(url.pathname)
     const asset = request.method() === 'GET' && !url.pathname.startsWith('/api/')
-    if (url.origin !== origin || !(evaluation || asset)) observation.unexpected.push(`${request.method()} ${url.origin}${url.pathname}`)
-    if (evaluation) sent.set(request, Date.now())
+    if (url.origin !== origin || !(post || asset)) observation.unexpected.push(`${request.method()} ${url.origin}${url.pathname}`)
+    if (post) observation.posts.push({ path: url.pathname, body: request.postDataJSON() })
+    if (post && url.pathname === evaluationPath) sent.set(request, Date.now())
   })
   page.on('response', async (response) => {
     const request = response.request()
@@ -167,11 +185,16 @@ async function focusByKeyboard(page: Page, target: Locator): Promise<void> {
   await expect(target).toBeFocused()
 }
 
-/** Waits for the next evaluation answer the action causes, and the loaded result. */
-async function settles(page: Page, copy: SmokeCopy, hours: number, action: () => Promise<void>): Promise<void> {
-  const answered = page.waitForResponse((response) => new URL(response.url()).pathname === evaluationPath)
+/** Performs `action` and requires the next answer from `path` to be a 200. */
+async function answers(page: Page, path: string, action: () => Promise<void>): Promise<void> {
+  const answered = page.waitForResponse((response) => new URL(response.url()).pathname === path)
   await action()
   expect((await answered).status()).toBe(200)
+}
+
+/** Waits for the next evaluation answer the action causes, and the loaded result. */
+async function settles(page: Page, copy: SmokeCopy, hours: number, action: () => Promise<void>): Promise<void> {
+  await answers(page, evaluationPath, action)
   await expect(status(page)).toHaveText(copy.loaded)
   await expect(page.getByRole('heading', { name: copy.candidates(hours), exact: true })).toBeVisible()
 }
@@ -187,6 +210,62 @@ export async function confirmCoordinate(page: Page, copy: SmokeCopy, point: Smok
   await expect(field(page, copy.duration)).toHaveValue('2')
   await page.keyboard.press('Tab')
   await expect(page.getByRole('button', { name: copy.confirm, exact: true })).toBeFocused()
+  await settles(page, copy, 2, () => page.keyboard.press('Enter'))
+}
+
+const searchResults = (page: Page, copy: SmokeCopy) =>
+  page.getByRole('group', { name: copy.results, exact: true }).getByRole('radio')
+
+/**
+ * Submits the disclosed search with Enter. Typing sends nothing; the real
+ * sources' results appear in the manifest's order with their literal names,
+ * and none is chosen.
+ */
+export async function searchName(page: Page, copy: SmokeCopy, observation: SmokeObservation, search: SmokeSearch): Promise<void> {
+  await expect(page.getByText(copy.disclosure, { exact: false })).toBeVisible()
+  await focusByKeyboard(page, field(page, copy.searchLabel))
+  await page.keyboard.type(search.text)
+  // Leave the search unsubmitted long enough to expose a debounced request.
+  await page.waitForTimeout(1_100)
+  expect(observation.posts).toEqual([])
+  await answers(page, searchPath, () => page.keyboard.press('Enter'))
+  await expect(page.locator('[data-search-status]')).toHaveText(copy.found(search.results.length))
+  const radios = searchResults(page, copy)
+  await expect(radios).toHaveCount(search.results.length)
+  const shown = await radios.evaluateAll((items) => items.map((item) => ({
+    value: (item as HTMLInputElement).value, checked: (item as HTMLInputElement).checked, label: item.parentElement?.textContent?.trim() ?? '' })))
+  expect(shown.map(({ value, checked }) => ({ value, checked }))).toEqual(search.results.map(({ source, id }) => ({ value: `${source}:${id}`, checked: false })))
+  search.results.forEach((result, index) => expect(shown[index]!.label.startsWith(`${result.name} — `), result.name).toBe(true))
+}
+
+/**
+ * Chooses the manifest's explicit result with the keyboard. Focus alone on
+ * the first result chooses nothing; ArrowUp then moves to the last result,
+ * which must be the non-first choice, so no other result is resolved on the
+ * way. Its resolution prepares the point for review and consults nothing.
+ */
+export async function chooseResult(page: Page, copy: SmokeCopy, observation: SmokeObservation, search: SmokeSearch, point: SmokeCoordinate): Promise<void> {
+  const index = search.results.findIndex(({ source, id }) => source === search.choice.source && id === search.choice.id)
+  expect(index, 'the choice is the last, non-first result').toBe(search.results.length - 1)
+  expect(index).toBeGreaterThan(0)
+  const radios = searchResults(page, copy)
+  await focusByKeyboard(page, radios.first())
+  await expect(radios.first()).not.toBeChecked()
+  await answers(page, resolutionPath, () => page.keyboard.press('ArrowUp'))
+  await expect(radios.nth(index)).toBeChecked()
+  await expect(radios.nth(index)).toBeFocused()
+  await expect(page.locator('[data-resolution-status]')).toHaveText(copy.resolved)
+  await expect(page.locator('[data-resolution-review]')).toContainText(search.results[index]!.name)
+  await expect(field(page, copy.latitude)).toHaveValue(String(point.latitude))
+  await expect(field(page, copy.longitude)).toHaveValue(String(point.longitude))
+  await expect(page.locator('[data-confirmed-point]')).toHaveCount(0)
+  expect(observation.posts).toEqual([{ path: searchPath, body: { text: search.text } }, { path: resolutionPath, body: search.choice }])
+}
+
+/** Confirms the prepared point with the default 2 hours from its button. */
+export async function confirmPrepared(page: Page, copy: SmokeCopy): Promise<void> {
+  await expect(field(page, copy.duration)).toHaveValue('2')
+  await focusByKeyboard(page, page.getByRole('button', { name: copy.confirm, exact: true }))
   await settles(page, copy, 2, () => page.keyboard.press('Enter'))
 }
 

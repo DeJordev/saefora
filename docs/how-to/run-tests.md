@@ -603,17 +603,24 @@ control. Despois executa `web/scripts/run-location-smoke-e2e.mjs`, que
 valida os dous ficheiros e as dúas páxinas e corre
 `web/playwright.location-smoke.config.ts` cun só traballador, sen reintentos,
 90 segundos por proba e oito minutos en total. O inventario
-`web/tests/support/location-smoke-inventory.mjs` rexistra hoxe os dous
-percorridos de coordenadas de `web/tests/e2e/location-smoke-coordinate.spec.ts`,
-L1 en galego e en castelán a 1280 px e só co teclado: escribir un punto fóra
-da grella, consultar 2 horas, escoller o día completo do manifesto, cambiar a
-4 e 6 horas e Actualizar, comparando as xanelas, as categorías e a
-procedencia visibles co manifesto. Cada fase avísase á canle de control, e
-o propietario comproba que a cela se enche unha soa vez e que as demais
-consultas reutilizan a caché sen novas peticións á fonte. Fan fallar a proba
-calquera petición a outra orixe ou á API fóra da avaliación, unha resposta de
+`web/tests/support/location-smoke-inventory.mjs` rexistra hoxe catro
+percorridos, en galego e en castelán a 1280 px e só co teclado. Os dous L1 de
+`web/tests/e2e/location-smoke-coordinate.spec.ts` escriben un punto fóra da
+grella. Os dous L2 de `web/tests/e2e/location-smoke-name.spec.ts` envían co
+Intro a busca do manifesto tras o aviso de privacidade e unha pausa de 1,1 s
+sen peticións mentres o texto segue sen enviar, escollen coas frechas
+o resultado NGBE explícito, que non é o primeiro, revisan o punto preparado e
+só entón o consultan co seu botón; os clientes reais de CartoCiudad e do NGBE
+reciben respostas controladas. Desde aí, todos consultan 2 horas, escollen o
+día completo do manifesto, cambian a 4 e 6 horas e Actualizan, comparando as
+xanelas, as categorías e a procedencia visibles co manifesto. Cada fase
+avísase á canle de control, e o propietario comproba que a cela se enche unha
+soa vez, que as demais consultas reutilizan a caché sen novas peticións á
+fonte e que as fontes de nomes reciben só a busca e a resolución do percorrido
+antes da primeira consulta. Fan fallar a proba calquera petición a outra
+orixe ou á API fóra da busca, a resolución e a avaliación, unha resposta de
 erro, un erro de consola, unha fase desordenada ou sen consumir e unha
-execución que non remate con `Location smoke browser run verified: location-smoke 2 tests.`.
+execución que non remate con `Location smoke browser run verified: location-smoke 4 tests.`.
 Ao rematar, tamén tras un fallo, restaura a base de datos. Precisa a saída
 xerada (`make build`), a base de datos local e Chromium, non se omite sen
 eles e non debe executarse en paralelo con outras probas que usen a base de

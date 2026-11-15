@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"os"
@@ -60,9 +61,10 @@ type smokeOwner struct {
 	storage  smokeStorage
 	control  *smokeControl
 
-	mu       sync.Mutex // guards the active journey's baselines
-	baseline smokeWeatherCount
-	cold     storageSnapshot
+	mu        sync.Mutex // guards the active journey's baselines
+	baseline  smokeWeatherCount
+	nameStart smokeNameCounts
+	cold      storageSnapshot
 }
 
 // startSmokeOwner composes and readies the owner. Any failure after the
@@ -201,10 +203,45 @@ func (o *smokeOwner) apply(journey smokeJourney, step smokeStep) error {
 	default:
 		err = errors.New("unknown phase")
 	}
+	if err == nil && step.phase != "begin" {
+		err = o.nameRequests(journey.nameRequests())
+	}
 	if err == nil {
 		err = o.storage.onlyOwnedCacheChanged(ctx)
 	}
 	return err
+}
+
+// smokeNamedRequests is what a named journey sends to the name sources
+// before its cold checkpoint, and nothing after: the four province searches
+// of one submitted search, one read of each NGBE candidate's item and a
+// second read of the chosen item when it is resolved.
+var smokeNamedRequests = smokeNameCounts{candidates: 4, items: map[string]int{"910001": 1, smokeNamedSelection.id: 2, "910003": 1}}
+
+// nameRequests is what the journey may have sent to the name sources since
+// begin: nothing for a typed coordinate.
+func (j smokeJourney) nameRequests() smokeNameCounts {
+	if j.point.id != smokeNamedCase.id {
+		return smokeNameCounts{items: map[string]int{}}
+	}
+	return smokeNamedRequests
+}
+
+// nameRequests requires exactly want to have reached the name sources since
+// begin, with nothing unexpected.
+func (o *smokeOwner) nameRequests(want smokeNameCounts) error {
+	now := o.names.counts()
+	got := smokeNameCounts{candidates: now.candidates - o.nameStart.candidates, items: map[string]int{},
+		unexpected: now.unexpected - o.nameStart.unexpected}
+	for id, count := range now.items {
+		if delta := count - o.nameStart.items[id]; delta != 0 {
+			got.items[id] = delta
+		}
+	}
+	if got.candidates != want.candidates || got.unexpected != want.unexpected || !maps.Equal(got.items, want.items) {
+		return fmt.Errorf("name source requests %+v, want %+v", got, want)
+	}
+	return nil
 }
 
 // begin makes the journey's cell cold: an earlier journey's owned
@@ -213,7 +250,7 @@ func (o *smokeOwner) begin(ctx context.Context, cell smokeCell) error {
 	if _, err := o.storage.dropCell(ctx, cell); err != nil {
 		return err
 	}
-	o.baseline, o.cold = o.weather.counts(cell), nil
+	o.baseline, o.nameStart, o.cold = o.weather.counts(cell), o.names.counts(), nil
 	return o.storage.uncachedCell(ctx, cell)
 }
 
@@ -287,10 +324,10 @@ func (o *smokeOwner) requests(cell smokeCell, want smokeWeatherCount) error {
 	return nil
 }
 
-// smokeBrowserJourneys are the journeys a browser drives: the two coordinate
-// success paths. The refresh failure branch is proved over HTTP by the owner
-// contract tests and is not yet driven from a browser.
-var smokeBrowserJourneys = []smokeJourney{{id: "L1-gl", point: smokeCoordinateCase}, smokeJourneys[1]}
+// smokeBrowserJourneys are the journeys a browser drives: the coordinate and
+// named success paths in both locales. The refresh failure branch is proved
+// over HTTP by the owner contract tests and is not yet driven from a browser.
+var smokeBrowserJourneys = []smokeJourney{{id: "L1-gl", point: smokeCoordinateCase}, smokeJourneys[1], smokeJourneys[2], smokeJourneys[3]}
 
 const (
 	// smokeBrowserWork bounds the browser runner; Playwright's own pass
@@ -299,7 +336,7 @@ const (
 	// smokeBrowserStopDelay is how long an interrupted runner may take to
 	// close its browser before it is killed.
 	smokeBrowserStopDelay = 30 * time.Second
-	smokeBrowserVerified  = "Location smoke browser run verified: location-smoke 2 tests."
+	smokeBrowserVerified  = "Location smoke browser run verified: location-smoke 4 tests."
 )
 
 // The real smoke: Chromium drives the generated pages through the actual
