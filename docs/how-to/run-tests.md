@@ -379,13 +379,15 @@ O inventario explícito, en
 unha execución completa debe executar e pasar unha vez cada identidade
 rexistrada, sen ningunha omitida, duplicada ou allea, e remata con
 `Location browser run verified: location N tests.`, onde N é o tamaño do
-inventario. Agora ten corenta e oito identidades: oito dos percorridos de
+inventario. Agora ten sesenta identidades: oito dos percorridos de
 conexión e confirmación (galego e castelán en `desktop`, 1280 px, e `375 px`),
 seis de condicións e dispoñibilidade, tres de calendario local, catro de
 substitución e actualización, cinco de ligazóns e navegación, seis de
 teclado, Axe e HTML sen JavaScript, catro do percorrido esencial por nome,
-catro das súas alternativas e fallos, catro da propiedade das súas peticións
-e catro do percorrido esencial do mapa, coa distribución descrita máis abaixo.
+catro das súas alternativas e fallos, catro da propiedade das súas peticións,
+catro do percorrido esencial do mapa, oito das súas transicións e fallos e
+catro da consulta por nome só co teclado co mapa non dispoñible, coa
+distribución descrita máis abaixo.
 `web/tests/e2e/location-fixtures.spec.ts` proba a conexión dos fixtures
 (`gl: /localizacions/ confirms a scripted coordinate and loads only local cartography`
 e o seu equivalente `es: /es/localizaciones/`).
