@@ -560,8 +560,24 @@ retira o mapa, que o foco só volve ao control se estaba dentro e que os
 borradores, o tempo e a confirmación seguen dispoñibles. As negativas son
 respostas guionizadas, cuxa admisión xeográfica proba o servidor, e os dous
 dedos son entrada táctil emulada de Chromium.
+`web/tests/e2e/location-name-accessibility.spec.ts` proba K2 nos dous idiomas
+e anchos: a consulta por nome só co teclado mentres o mapa non está
+dispoñible. Pide o mapa desde o seu control, que falla co 500 do estilo, e
+comproba o aviso e que o foco segue no control; volve ao campo do nome,
+escribe sen que se envíe nada e envía con Intro unha busca que a API rexeita
+por ocupada; reinténtaa co seu botón, que anuncia a carga e conserva o foco;
+chega aos resultados sen que o foco escolla ningún, escolle o segundo coa
+frecha e a súa resolución falla; reinténtaa co botón seguinte, que prepara
+as coordenadas sen consultar, e só o botón de confirmación pide o tempo. En
+cada paso comproba o texto da rexión `status` e o control enfocado. Axe
+analiza o erro da busca, os resultados, o erro da resolución e o punto
+revisado coas etiquetas WCAG 2.0/2.1/2.2 A e AA, axunta cada informe e non
+admite ningunha infracción. O mapa non se reintenta só e o estilo pídese
+unha única vez. As negativas son respostas guionizadas, e estas
+comprobacións automáticas en Chromium emulado non substitúen unha revisión
+manual con lector de pantalla nin certifican a conformidade WCAG.
 A execución completa remata con
-`Location browser run verified: location 56 tests.`. Cada proba de
+`Location browser run verified: location 60 tests.`. Cada proba de
 localización que se engada rexístrase nese inventario no mesmo cambio e pasa
 a ser obrigatoria. Os argumentos pásanse a
 Playwright como filtros (por exemplo

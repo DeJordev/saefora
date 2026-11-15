@@ -65,5 +65,9 @@ export const locationInventory = {
     'chromium › location-map-failures.spec.ts › desktop › M9 es: a lost WebGL context removes the map, reclaims focus only from inside it and keeps drafts, weather and confirmation',
     'chromium › location-map-failures.spec.ts › 375 px › M7 es: unavailable eligibility is a retryable failure that keeps the point and duration',
     'chromium › location-map-failures.spec.ts › 375 px › M8 gl: a failed map style keeps drafts and the HTML consultation, and an explicit retry shows the latest confirmed point',
+    'chromium › location-name-accessibility.spec.ts › desktop › K2 gl: /localizacions/ searches, chooses, retries and confirms a named point with the keyboard alone while the map is unavailable',
+    'chromium › location-name-accessibility.spec.ts › desktop › K2 es: /es/localizaciones/ searches, chooses, retries and confirms a named point with the keyboard alone while the map is unavailable',
+    'chromium › location-name-accessibility.spec.ts › 375 px › K2 gl: /localizacions/ searches, chooses, retries and confirms a named point with the keyboard alone while the map is unavailable',
+    'chromium › location-name-accessibility.spec.ts › 375 px › K2 es: /es/localizaciones/ searches, chooses, retries and confirms a named point with the keyboard alone while the map is unavailable',
   ],
 }
