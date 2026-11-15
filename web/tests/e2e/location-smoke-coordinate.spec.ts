@@ -4,7 +4,11 @@
  * manifest's complete local day is chosen, 4 and 6 hours replace the result
  * and Update refreshes it, all through the actual proxy, API, evaluation and
  * PostgreSQL point cache. The Go owner checks, at each control phase, one
- * cold fill and cache hits afterwards. Expected windows, categories and
+ * cold fill and cache hits afterwards. In the journey that proves the
+ * failure, the owner then drops the cell's owned generation and fails its
+ * numeric source, so a second Update is an actual miss: the real temporary
+ * answer keeps the previous result, and Retry, once the source is restored,
+ * refills it. Expected windows, categories and
  * provenance come from the owner's independent manifest; the map is never
  * activated.
  */
@@ -21,6 +25,8 @@ import {
   loadSmokeManifests,
   observeSmokePage,
   refresh,
+  refreshFails,
+  retryRefill,
   smokeJourney,
   smokeLocales,
 } from '../support/location-smoke-page'
@@ -55,9 +61,24 @@ test.describe('desktop', () => {
       await expectWindows(page, copy, manifest.windows[6])
       await expectProvenance(page, copy, manifest, journey)
       await advanceSmoke(control, id, { phase: 'checkpoint', stage: 'refresh' })
+
+      if (journey.refreshFailure) {
+        await advanceSmoke(control, id, { phase: 'arm' })
+        await refreshFails(page, copy, 6, manifest.day)
+        await expectWindows(page, copy, manifest.windows[6])
+        await expectProvenance(page, copy, manifest, journey)
+        await advanceSmoke(control, id, { phase: 'recover' })
+        await retryRefill(page, copy, 6, manifest.day)
+        await expectWindows(page, copy, manifest.windows[6])
+        await expectProvenance(page, copy, manifest, journey)
+      }
       await advanceSmoke(control, id, { phase: 'finish' })
 
-      expectEvaluations(observation, manifest, journey, [2, 4, 6, 6])
+      if (journey.refreshFailure) {
+        expectEvaluations(observation, manifest, journey, [2, 4, 6, 6, 6, 6], { temporaryFailureAt: 4 })
+      } else {
+        expectEvaluations(observation, manifest, journey, [2, 4, 6, 6])
+      }
       await expect(page.locator('[data-map-canvas] canvas')).toHaveCount(0)
       expect(observation.unexpected).toEqual([])
       expect(observation.failures).toEqual([])

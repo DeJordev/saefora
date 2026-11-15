@@ -324,11 +324,6 @@ func (o *smokeOwner) requests(cell smokeCell, want smokeWeatherCount) error {
 	return nil
 }
 
-// smokeBrowserJourneys are the journeys a browser drives: the coordinate and
-// named success paths in both locales. The refresh failure branch is proved
-// over HTTP by the owner contract tests and is not yet driven from a browser.
-var smokeBrowserJourneys = []smokeJourney{{id: "L1-gl", point: smokeCoordinateCase}, smokeJourneys[1], smokeJourneys[2], smokeJourneys[3]}
-
 const (
 	// smokeBrowserWork bounds the browser runner; Playwright's own pass
 	// bound is 8 min and the owner's work 10 min.
@@ -345,7 +340,7 @@ func TestLocationExperienceBrowserSmoke(t *testing.T) {
 	pool := outsidePool(t)
 	before := takeSnapshot(t, pool)
 	t.Run("browser", func(t *testing.T) {
-		owner, err := startSmokeOwner(t, smokeOwnerOptions{publicRoot: generatedPublicRoot(t), journeys: smokeBrowserJourneys})
+		owner, err := startSmokeOwner(t, smokeOwnerOptions{publicRoot: generatedPublicRoot(t), journeys: smokeJourneys})
 		if err != nil {
 			t.Fatalf("start owner: %v", err)
 		}

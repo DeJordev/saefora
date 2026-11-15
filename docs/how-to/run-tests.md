@@ -617,7 +617,13 @@ xanelas, as categorías e a procedencia visibles co manifesto. Cada fase
 avísase á canle de control, e o propietario comproba que a cela se enche unha
 soa vez, que as demais consultas reutilizan a caché sen novas peticións á
 fonte e que as fontes de nomes reciben só a busca e a resolución do percorrido
-antes da primeira consulta. Fan fallar a proba calquera petición a outra
+antes da primeira consulta. No L1 galego, despois de Actualizar, o
+propietario borra a xeración propia da cela e fai fallar a fonte numérica,
+de modo que unha segunda Actualización non pode servirse da caché: a API
+real responde o seu fallo temporal seguro tras os tres intentos á fonte, sen
+gardar nada, e a páxina conserva o resultado anterior co seu aviso, a hora de
+consulta, o día, a duración, as xanelas e o foco. Coa fonte restaurada,
+Reintentar volve encher a cela cunha consulta nova. Fan fallar a proba calquera petición a outra
 orixe ou á API fóra da busca, a resolución e a avaliación, unha resposta de
 erro, un erro de consola, unha fase desordenada ou sen consumir e unha
 execución que non remate con `Location smoke browser run verified: location-smoke 4 tests.`.

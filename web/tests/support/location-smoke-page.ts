@@ -51,7 +51,11 @@ export const smokeLocales = {
     day: 'Día',
     confirm: 'Consultar o punto',
     refresh: 'Actualizar',
+    retry: 'Reintentar',
     loaded: /^Valoración cargada: \d+ xanelas candidatas en total\.$/,
+    temporaryFailure: 'Non foi posible valorar a predición neste momento. Téntao de novo.',
+    previousResult: 'Este é o resultado da consulta anterior, conservado durante a actualización ou tras un fallo temporal.',
+    consulted: 'Consulta feita o ',
     candidates: (hours: number) => `Xanelas candidatas de ${hours} horas`,
     run: 'Predición WRF 1km da execución do ',
     selected: 'Punto escollido',
@@ -78,7 +82,11 @@ export const smokeLocales = {
     day: 'Día',
     confirm: 'Consultar el punto',
     refresh: 'Actualizar',
+    retry: 'Reintentar',
     loaded: /^Valoración cargada: \d+ ventanas candidatas en total\.$/,
+    temporaryFailure: 'No ha sido posible valorar la predicción en este momento. Inténtalo de nuevo.',
+    previousResult: 'Este es el resultado de la consulta anterior, conservado durante la actualización o tras un fallo temporal.',
+    consulted: 'Consulta realizada el ',
     candidates: (hours: number) => `Ventanas candidatas de ${hours} horas`,
     run: 'Predicción WRF 1km de la ejecución del ',
     selected: 'Punto elegido',
@@ -108,7 +116,7 @@ export function smokeJourney(manifest: LocationSmokeManifest, id: SmokeJourneyId
   return manifest.cases.find((journey) => journey.id === id)!
 }
 
-export type SmokePhase = { phase: 'begin' | 'finish' } | { phase: 'checkpoint', stage: 'cold' | 'durations' | 'refresh' }
+export type SmokePhase = { phase: 'begin' | 'arm' | 'recover' | 'finish' } | { phase: 'checkpoint', stage: 'cold' | 'durations' | 'refresh' }
 
 /**
  * Asks the owner to apply the journey's next phase. Only 204 advances it; a
@@ -301,6 +309,44 @@ export async function refresh(page: Page, copy: SmokeCopy, hours: number): Promi
   await expect(update).toBeFocused()
 }
 
+const previousResult = (page: Page) => page.locator('[data-previous-result]')
+
+/**
+ * Activates the focused Update again after the owner armed an actual miss
+ * against a failing source. The real API's safe temporary answer keeps the
+ * previous result: its notice, unchanged consultation time, duration and day
+ * remain, Update keeps focus and Retry is offered.
+ */
+export async function refreshFails(page: Page, copy: SmokeCopy, hours: number, day: string): Promise<void> {
+  const update = page.getByRole('button', { name: copy.refresh, exact: true })
+  await expect(update).toBeFocused()
+  const consulted = page.locator('[data-consultation-context]').getByText(copy.consulted, { exact: false })
+  const consultedBefore = await consulted.innerText()
+  await answers(page, evaluationPath, () => page.keyboard.press('Enter'))
+  await expect(status(page)).toHaveText(copy.temporaryFailure)
+  await expect(previousResult(page)).toHaveText(copy.previousResult)
+  await expect(consulted).toHaveText(consultedBefore)
+  await expect(field(page, copy.duration)).toHaveValue(String(hours))
+  await expect(field(page, copy.day)).toHaveValue(day)
+  await expect(update).toBeFocused()
+  await expect(page.getByRole('button', { name: copy.retry, exact: true })).toBeVisible()
+}
+
+/**
+ * Moves from Update back to the Retry control just before it and activates
+ * it: a fresh result replaces the previous one for the same day, and Retry
+ * keeps focus.
+ */
+export async function retryRefill(page: Page, copy: SmokeCopy, hours: number, day: string): Promise<void> {
+  const retry = page.getByRole('button', { name: copy.retry, exact: true })
+  await page.keyboard.press('Shift+Tab')
+  await expect(retry).toBeFocused()
+  await settles(page, copy, hours, () => page.keyboard.press('Enter'))
+  await expect(previousResult(page)).toHaveCount(0)
+  await expect(field(page, copy.day)).toHaveValue(day)
+  await expect(retry).toBeFocused()
+}
+
 /** The selected day's rows equal the manifest's windows: instants, order and category. */
 export async function expectWindows(page: Page, copy: SmokeCopy, expected: { start: string, end: string, category: SmokeCategory }[]): Promise<void> {
   const shown = await rows(page).evaluateAll((items) => items.map((item) => {
@@ -355,32 +401,44 @@ export async function expectProvenance(page: Page, copy: SmokeCopy, manifest: Lo
   }
 }
 
+/** Where a journey's single expected temporary-failure exchange occurs, if anywhere. */
+export type SmokeEvaluationOptions = { temporaryFailureAt?: number }
+
 /**
- * Every evaluation exchange was a 200 ready answer for the journey's point at
- * the expected durations, with the manifest's run, model, grid and policy,
- * consulted within its own request's bounds.
+ * Every evaluation exchange was a 200 answer for the journey's point at the
+ * expected durations, consulted within its own request's bounds: the safe
+ * temporary failure at `temporaryFailureAt`, a ready evaluation elsewhere.
  */
-export function expectEvaluations(observation: SmokeObservation, manifest: LocationSmokeManifest, journey: SmokeJourney, durations: number[]): void {
+export function expectEvaluations(observation: SmokeObservation, manifest: LocationSmokeManifest, journey: SmokeJourney, durations: number[], options: SmokeEvaluationOptions = {}): void {
   const point = journey.point.selected
   expect(observation.evaluations.map((exchange) => exchange.body)).toEqual(
     durations.map((durationHours) => ({ latitude: point.latitude, longitude: point.longitude, durationHours })))
-  for (const { status, answer, body, sent, received } of observation.evaluations) {
+  observation.evaluations.forEach(({ status, answer, body, sent, received }, index) => {
     expect(status).toBe(200)
     const response = answer as LocationEvaluationResponse
-    const evaluation = response.evaluation
-    if (evaluation.status !== 'ready') throw new Error(`Expected a ready evaluation, got ${evaluation.status}.`)
     expectNear(response.selected, point, 'API selected point')
     expect(response.durationHours).toBe((body as { durationHours: number }).durationHours)
-    expectNear(evaluation.point.forecastCoordinate, journey.point.centre, 'API queried point')
-    const effective = evaluation.point.effectivePoints
-    expect(effective.map((entry) => entry.variable).sort()).toEqual(journey.point.effective.map((entry) => entry.variable).sort())
-    for (const expected of journey.point.effective) {
-      expectNear(effective.find((entry) => entry.variable === expected.variable)!.coordinate, expected.coordinate, `API ${expected.variable}`)
-    }
-    expect(evaluation.policyVersion).toBe(manifest.provenance.policy)
-    expect(evaluation.forecast).toMatchObject({ model: manifest.provenance.model, grid: manifest.provenance.grid, referenceTime: manifest.provenance.modelRun })
-    const consulted = Date.parse(answer.consultedAt as string)
+    const consulted = Date.parse(response.consultedAt)
     expect(consulted).toBeGreaterThanOrEqual(Math.floor(sent / 1000) * 1000)
     expect(consulted).toBeLessThanOrEqual(received)
+    if (index === options.temporaryFailureAt) {
+      expect(response.evaluation).toEqual({ status: 'temporary_failure' })
+      return
+    }
+    expectReady(response, manifest, journey)
+  })
+}
+
+/** A ready evaluation with the manifest's point anchors, run, model, grid and policy. */
+function expectReady(response: LocationEvaluationResponse, manifest: LocationSmokeManifest, journey: SmokeJourney): void {
+  const evaluation = response.evaluation
+  if (evaluation.status !== 'ready') throw new Error(`Expected a ready evaluation, got ${evaluation.status}.`)
+  expectNear(evaluation.point.forecastCoordinate, journey.point.centre, 'API queried point')
+  const effective = evaluation.point.effectivePoints
+  expect(effective.map((entry) => entry.variable).sort()).toEqual(journey.point.effective.map((entry) => entry.variable).sort())
+  for (const expected of journey.point.effective) {
+    expectNear(effective.find((entry) => entry.variable === expected.variable)!.coordinate, expected.coordinate, `API ${expected.variable}`)
   }
+  expect(evaluation.policyVersion).toBe(manifest.provenance.policy)
+  expect(evaluation.forecast).toMatchObject({ model: manifest.provenance.model, grid: manifest.provenance.grid, referenceTime: manifest.provenance.modelRun })
 }
