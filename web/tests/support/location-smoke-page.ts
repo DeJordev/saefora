@@ -278,14 +278,23 @@ export async function confirmPrepared(page: Page, copy: SmokeCopy): Promise<void
 }
 
 /**
- * Chooses `day` by typing its weekday into the focused day list. The weekday
- * comes from the platform's own calendar data, not from the application.
+ * Chooses `day` in the focused day list by pressing its weekday's initial, at
+ * most once per option: repeating one character cycles through the options it
+ * starts. Typing the whole weekday is not used because a non-ASCII letter
+ * (the "é" of "mércores") is inserted as text, not a key, and would stop on
+ * "martes". The weekday comes from the platform's calendar data, not from the
+ * application.
  */
 export async function chooseDay(page: Page, copy: SmokeCopy, locale: 'gl' | 'es', day: string): Promise<void> {
   const select = field(page, copy.day)
   await focusByKeyboard(page, select)
   const weekday = new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`))
-  await page.keyboard.type(weekday)
+  const initial = weekday.charAt(0)
+  expect(initial, `the ${locale} weekday ${weekday} starts with a key`).toMatch(/^[a-z]$/)
+  const options = await select.locator('option').count()
+  for (let pressed = 0; pressed < options && (await select.inputValue()) !== day; pressed++) {
+    await page.keyboard.press(initial)
+  }
   await expect(select).toHaveValue(day)
 }
 

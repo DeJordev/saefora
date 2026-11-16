@@ -14,10 +14,12 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -45,10 +47,12 @@ const (
 
 var errSmokeReserved = errors.New("another location browser smoke holds the reservation")
 
-// smokeOwnerOptions names the generated site and the journeys to accept.
+// smokeOwnerOptions names the generated site and the journeys to accept;
+// holdUpstream holds the first numeric upstream request (see heldUpstream).
 type smokeOwnerOptions struct {
-	publicRoot string
-	journeys   []smokeJourney
+	publicRoot   string
+	journeys     []smokeJourney
+	holdUpstream bool
 }
 
 type smokeOwner struct {
@@ -67,10 +71,17 @@ type smokeOwner struct {
 	cold      storageSnapshot
 }
 
-// startSmokeOwner composes and readies the owner. Any failure after the
-// first resource is returned as an error; cleanup already registered on t
-// releases what was acquired.
+// startSmokeOwner is startInterruptibleSmokeOwner without interruption.
 func startSmokeOwner(t *testing.T, options smokeOwnerOptions) (*smokeOwner, error) {
+	t.Helper()
+	return startInterruptibleSmokeOwner(context.Background(), t, options)
+}
+
+// startInterruptibleSmokeOwner composes and readies the owner; cancelling
+// ctx interrupts readiness. Any failure after the first resource is returned
+// as an error; cleanup already registered on t releases what was acquired,
+// on its own bounded contexts.
+func startInterruptibleSmokeOwner(ctx context.Context, t *testing.T, options smokeOwnerOptions) (*smokeOwner, error) {
 	t.Helper()
 	databaseURL := testDatabaseURL(t)
 	expected, err := migrations.ExpectedVersion()
@@ -79,9 +90,9 @@ func startSmokeOwner(t *testing.T, options smokeOwnerOptions) (*smokeOwner, erro
 	}
 	schedule := newSmokeSchedule(time.Now())
 	owner := &smokeOwner{schedule: schedule, weather: newSmokeWeatherSource(t, schedule), names: newSmokeNameSource(), logs: captureProcessLogs(t)}
-	ctx, cancel := context.WithTimeout(context.Background(), smokeDatabaseBound)
+	ctx, cancel := context.WithTimeout(ctx, smokeDatabaseBound)
 	defer cancel()
-	deps, err := openPostgresWithProviders(ctx, databaseURL, expected, owner.weather.provider(), owner.names.provider())
+	deps, err := openPostgresWithProviders(ctx, databaseURL, expected, owner.weatherProvider(options), owner.names.provider())
 	if err != nil {
 		return nil, errors.New("open dependencies failed")
 	}
@@ -115,6 +126,16 @@ func startSmokeOwner(t *testing.T, options smokeOwnerOptions) (*smokeOwner, erro
 		return nil, err
 	}
 	return owner, nil
+}
+
+// weatherProvider is the controlled weather source's provider, holding its
+// first numeric request when the options ask for it.
+func (o *smokeOwner) weatherProvider(options smokeOwnerOptions) forecastProvider {
+	provider := o.weather.provider()
+	if options.holdUpstream {
+		provider.client.Transport = &heldUpstream{base: provider.client.Transport}
+	}
+	return provider
 }
 
 // serve runs the production server on a loopback listener; cleanup shuts it
@@ -325,9 +346,9 @@ func (o *smokeOwner) requests(cell smokeCell, want smokeWeatherCount) error {
 }
 
 const (
-	// smokeBrowserWork bounds the browser runner; Playwright's own pass
-	// bound is 8 min and the owner's work 10 min.
-	smokeBrowserWork = 10 * time.Minute
+	// smokeOwnerWork bounds the owner's readiness and browser runner;
+	// Playwright's own pass bound is 8 min, the binary's timeout 12 min.
+	smokeOwnerWork = 10 * time.Minute
 	// smokeBrowserStopDelay is how long an interrupted runner may take to
 	// close its browser before it is killed.
 	smokeBrowserStopDelay = 30 * time.Second
@@ -336,17 +357,28 @@ const (
 
 // The real smoke: Chromium drives the generated pages through the actual
 // proxy, API and database while the owner checks every control phase.
+// SIGINT or SIGTERM interrupts readiness or the browser runner; the test
+// then fails after its cleanup has released everything it owned.
 func TestLocationExperienceBrowserSmoke(t *testing.T) {
+	interrupted, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	ctx, cancel := context.WithTimeout(interrupted, smokeOwnerWork)
+	defer cancel()
 	pool := outsidePool(t)
 	before := takeSnapshot(t, pool)
 	t.Run("browser", func(t *testing.T) {
-		owner, err := startSmokeOwner(t, smokeOwnerOptions{publicRoot: generatedPublicRoot(t), journeys: smokeJourneys})
+		t.Log(smokeReadinessStarting)
+		owner, err := startInterruptibleSmokeOwner(ctx, t, smokeOwnerOptions{publicRoot: generatedPublicRoot(t),
+			journeys: smokeJourneys, holdUpstream: *smokeHoldUpstream})
+		if ctx.Err() != nil {
+			t.Fatalf("owner readiness interrupted: %v (start: %v)", ctx.Err(), err)
+		}
 		if err != nil {
 			t.Fatalf("start owner: %v", err)
 		}
+		t.Logf("%s site=%s api=%s", smokeListening, owner.site, owner.api)
 		manifest, control := owner.writeManifests(t)
-		ctx, cancel := context.WithTimeout(context.Background(), smokeBrowserWork)
-		defer cancel()
+		t.Log(smokeBrowserStarting)
 		output, err := runSmokeBrowser(ctx, manifest, control)
 		t.Logf("location smoke browser output:\n%s", output)
 		if err != nil {
@@ -374,7 +406,13 @@ func runSmokeBrowser(ctx context.Context, manifest, control string) (string, err
 	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
 	cmd.WaitDelay = smokeBrowserStopDelay
 	output, err := cmd.CombinedOutput()
-	forced := errors.Is(err, exec.ErrWaitDelay) || (ctx.Err() != nil && cmd.ProcessState != nil && !cmd.ProcessState.Exited())
+	// Only the stop delay kills the runner; ending by the SIGINT it was sent,
+	// before it could install its handler, is an interruption.
+	var status syscall.WaitStatus
+	if cmd.ProcessState != nil {
+		status, _ = cmd.ProcessState.Sys().(syscall.WaitStatus)
+	}
+	forced := errors.Is(err, exec.ErrWaitDelay) || (status.Signaled() && status.Signal() == syscall.SIGKILL)
 	switch {
 	case forced:
 		return string(output), errors.New("browser runner was killed; its cleanup is unconfirmed")
