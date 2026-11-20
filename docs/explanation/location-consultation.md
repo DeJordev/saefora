@@ -423,8 +423,8 @@ en galego e castelán a 1280 e 375 px, comprobou que Intro e Espazo abren e
 pechan cada xanela de forma independente, cun foco visible e o seu nome
 accesible, sen novas peticións nin desbordamento horizontal. Non é unha
 proba permanente nin unha revisión con lector de pantalla. O anel de foco
-predeterminado do navegador tapa en parte a liña anterior á xanela, xa que a
-páxina aínda non ten estilos propios.
+propio da páxina, separado do control, tapa en parte a liña anterior á
+xanela.
 
 ## Procedencia xeográfica
 
