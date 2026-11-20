@@ -41,7 +41,7 @@ test.describe('desktop', () => {
     const copy = smokeLocales[journey.locale]
 
     test(`L2 ${journey.locale}: ${copy.path} consults a chosen search result through the real API and database for 2, 4 and 6 hours and updates it from the cache`, async ({ page }) => {
-      const observation = observeSmokePage(page, manifest.origin)
+      const observation = await observeSmokePage(page, manifest.origin)
       await page.goto(copy.path)
       await expect(page.locator('html')).toHaveAttribute('lang', journey.locale)
       await advanceSmoke(control, id, { phase: 'begin' })

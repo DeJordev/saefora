@@ -153,8 +153,24 @@ export type SmokeObservation = {
  * any failed request or error status, console error or page error is
  * recorded as a failure.
  */
-export function observeSmokePage(page: Page, origin: string): SmokeObservation {
+export async function observeSmokePage(page: Page, origin: string): Promise<SmokeObservation> {
   const observation: SmokeObservation = { posts: [], evaluations: [], unexpected: [], failures: [] }
+  await page.context().addCookies([{ name: 'visitor', value: 'privacy-cookie', url: origin }])
+  await page.addInitScript(() => {
+    const reportGeolocation = () => console.error('Unexpected geolocation call')
+    navigator.geolocation.getCurrentPosition = reportGeolocation
+    navigator.geolocation.watchPosition = () => {
+      reportGeolocation()
+      return 0
+    }
+  })
+  await page.route('**/*', async (route) => {
+    if (new URL(route.request().url()).origin !== origin) {
+      await route.abort()
+      return
+    }
+    await route.continue()
+  })
   const sent = new Map<object, number>()
   page.on('request', (request) => {
     const url = new URL(request.url())
@@ -166,7 +182,11 @@ export function observeSmokePage(page: Page, origin: string): SmokeObservation {
   })
   page.on('response', async (response) => {
     const request = response.request()
-    if (response.status() >= 400) observation.failures.push(`${response.status()} ${new URL(response.url()).pathname}`)
+    const path = new URL(response.url()).pathname
+    if (response.status() >= 400) observation.failures.push(`${response.status()} ${path}`)
+    if (request.method() === 'POST' && apiPosts.has(path) && response.headers()['cache-control'] !== 'no-store') {
+      observation.failures.push(`missing Cache-Control: no-store on ${path}`)
+    }
     if (!sent.has(request)) return
     const exchange = { body: request.postDataJSON(), sent: sent.get(request)!, received: Date.now(), status: response.status(), answer: {} }
     observation.evaluations.push(exchange)

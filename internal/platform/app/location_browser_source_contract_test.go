@@ -86,6 +86,7 @@ func TestLocationExperienceBrowserSourceRejectsUnknownRequests(t *testing.T) {
 		{"wrong key", source.numericURL(), numericQuery("another-key", smokeCoordinateCase.cell)},
 		{"unowned point", source.numericURL(), numericQuery(smokeForecastKey, offGrid)},
 		{"malformed point", source.numericURL(), url.Values{"API_KEY": {smokeForecastKey}, "coords": {"-8.0"}}},
+		{"search text sent to weather", source.numericURL(), url.Values{"API_KEY": {smokeForecastKey}, "coords": {coordsOf(smokeCoordinateCase.cell)}, "q": {smokeSearchText}}},
 		{"unknown operation", source.server.URL + "/apiv5/getTidesInfo", numericQuery(smokeForecastKey, smokeCoordinateCase.cell)},
 	}
 	for index, test := range cases {

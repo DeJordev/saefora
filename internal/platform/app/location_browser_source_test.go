@@ -123,7 +123,7 @@ func (s *smokeWeatherSource) classify(r *http.Request) (smokeCell, bool, int) {
 		return smokeCell{}, false, http.StatusNotFound
 	}
 	query := r.URL.Query()
-	if query.Get("API_KEY") != smokeForecastKey {
+	if query.Get("API_KEY") != smokeForecastKey || smokeSourceCarriesPrivateInput(r, "API_KEY", smokeForecastKey) {
 		return smokeCell{}, false, http.StatusForbidden
 	}
 	centre, ok := requestedCentre(query.Get("coords"))
@@ -300,11 +300,13 @@ func (s *smokeNameSource) respond(request *http.Request) upstreamReply {
 	defer s.mu.Unlock()
 	target := request.URL.Scheme + "://" + request.URL.Host + request.URL.Path
 	query := request.URL.Query()
-	if reply, ok := smokeCandidates[query.Get("provincia_filter")]; ok && target == cartociudad.OfficialCandidatesEndpoint && query.Get("q") == smokeSearchText {
+	if reply, ok := smokeCandidates[query.Get("provincia_filter")]; ok && target == cartociudad.OfficialCandidatesEndpoint &&
+		query.Get("q") == smokeSearchText && !smokeSourceCarriesPrivateInput(request, "q", smokeSearchText) {
 		s.tally.candidates++
 		return upstreamReply{status: http.StatusOK, body: reply}
 	}
-	if id, found := strings.CutPrefix(target, ngbe.OfficialItemsEndpoint+"/"); found && smokeItems[id] != "" {
+	if id, found := strings.CutPrefix(target, ngbe.OfficialItemsEndpoint+"/"); found && smokeItems[id] != "" &&
+		!smokeSourceCarriesPrivateInput(request, "", "") {
 		s.tally.items[id]++
 		return upstreamReply{status: http.StatusOK, body: smokeItems[id]}
 	}

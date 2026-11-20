@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"slices"
 	"testing"
+	"time"
 
+	"github.com/DeJordev/saefora/internal/forecast"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -86,20 +88,78 @@ const smokeCellFilter = " AND easting_index = $2 AND northing_index = $3"
 
 // cachedCell requires exactly one complete owned generation for cell and
 // returns its fingerprint.
-func (s smokeStorage) cachedCell(ctx context.Context, cell smokeCell) (storageSnapshot, error) {
+func (s smokeStorage) cachedCell(ctx context.Context, cell smokeCell, schedule smokeSchedule) (storageSnapshot, error) {
 	rows, err := s.cache(ctx, smokeCellFilter, cell.easting, cell.northing)
 	if err != nil {
 		return nil, err
 	}
-	if got := len(rows["forecast_point_generations"]); got != 1 {
-		return nil, fmt.Errorf("cell %d/%d has %d owned generations, want 1", cell.easting, cell.northing, got)
+	hours := int(schedule.horizonEnd.Sub(schedule.modelRun)/time.Hour) + 1
+	days := int(schedule.horizonEnd.Truncate(24*time.Hour).Sub(schedule.modelRun.Truncate(24*time.Hour))/(24*time.Hour)) + 1
+	want := map[string]int{
+		"forecast_point_generations":    1,
+		"forecast_point_values":         hours * len(cell.effectiveByVariable()),
+		"forecast_point_value_absences": 0,
+		"forecast_point_solar_days":     days,
+		"forecast_point_solar_absences": 0,
+		"forecast_point_raw_responses":  1,
 	}
-	for _, table := range []string{"forecast_point_values", "forecast_point_solar_days", "forecast_point_raw_responses"} {
-		if len(rows[table]) == 0 {
-			return nil, fmt.Errorf("cell %d/%d generation has no %s", cell.easting, cell.northing, table)
+	for table, count := range want {
+		if got := len(rows[table]); got != count {
+			return nil, fmt.Errorf("cell %d/%d has %d %s rows, want %d", cell.easting, cell.northing, got, table, count)
 		}
 	}
-	return rows, nil
+	if err := s.verifyCachedHours(ctx, cell, schedule, hours); err != nil {
+		return nil, err
+	}
+	return rows, s.verifyCachedSolarDays(ctx, cell, schedule, days)
+}
+
+func (s smokeStorage) verifyCachedHours(ctx context.Context, cell smokeCell, schedule smokeSchedule, hours int) error {
+	rows, err := s.pool.Query(ctx, `SELECT variable, effective_longitude, effective_latitude, count(DISTINCT valid_instant)
+		FROM forecast_point_values WHERE generation_id IN
+		(SELECT id FROM forecast_point_generations WHERE run_id = $1`+smokeCellFilter+`)
+		AND valid_instant BETWEEN $4 AND $5 AND extract(epoch FROM valid_instant) % 3600 = 0
+		GROUP BY variable, effective_longitude, effective_latitude`,
+		s.runID, cell.easting, cell.northing, schedule.modelRun, schedule.horizonEnd)
+	if err != nil {
+		return fmt.Errorf("read effective cache points: %w", err)
+	}
+	defer rows.Close()
+	expected := cell.effectiveByVariable()
+	for rows.Next() {
+		var variable string
+		var point forecast.Point
+		var count int
+		if err := rows.Scan(&variable, &point.Longitude, &point.Latitude, &count); err != nil {
+			return fmt.Errorf("read effective cache point: %w", err)
+		}
+		if want, exists := expected[variable]; !exists || !nearPoint(want, point, 1e-9) || count != hours {
+			return fmt.Errorf("cached effective point or hourly count differs from the fixture")
+		}
+		delete(expected, variable)
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("read effective cache points: %w", err)
+	}
+	if len(expected) != 0 {
+		return fmt.Errorf("cache is missing %d expected variables", len(expected))
+	}
+	return nil
+}
+
+func (s smokeStorage) verifyCachedSolarDays(ctx context.Context, cell smokeCell, schedule smokeSchedule, days int) error {
+	var count int
+	err := s.pool.QueryRow(ctx, `SELECT count(*) FROM forecast_point_solar_days WHERE generation_id IN
+		(SELECT id FROM forecast_point_generations WHERE run_id = $1`+smokeCellFilter+`)
+		AND civil_date BETWEEN ($4::timestamptz AT TIME ZONE 'UTC')::date AND ($5::timestamptz AT TIME ZONE 'UTC')::date`,
+		s.runID, cell.easting, cell.northing, schedule.modelRun, schedule.horizonEnd).Scan(&count)
+	if err != nil {
+		return fmt.Errorf("read cached solar days: %w", err)
+	}
+	if count != days {
+		return fmt.Errorf("cache has %d of %d expected UTC solar days", count, days)
+	}
+	return nil
 }
 
 // uncachedCell requires no owned row for cell.
@@ -133,7 +193,9 @@ func (s smokeStorage) dropCell(ctx context.Context, cell smokeCell) (int64, erro
 // snapshot plus the owned cache: no target, archive value, promotion, sync
 // or monitored raw response appears.
 func (s smokeStorage) onlyOwnedCacheChanged(ctx context.Context) error {
-	owned, err := s.cache(ctx, "")
+	coordinate, named := smokeCoordinateCase.cell, smokeNamedCase.cell
+	owned, err := s.cache(ctx, " AND (easting_index, northing_index) IN (($2, $3), ($4, $5))",
+		coordinate.easting, coordinate.northing, named.easting, named.northing)
 	if err != nil {
 		return err
 	}

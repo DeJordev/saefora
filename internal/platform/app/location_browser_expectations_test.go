@@ -68,6 +68,16 @@ func (c smokeCell) effectivePoints() []forecast.Point {
 	return []forecast.Point{c.centre, shift(c.centre, smokeTemperatureOffset), shift(c.centre, smokeWindOffset), shift(c.centre, smokeSnowLevelOffset)}
 }
 
+func (c smokeCell) effectiveByVariable() map[string]forecast.Point {
+	return map[string]forecast.Point{
+		"air_temperature":      shift(c.centre, smokeTemperatureOffset),
+		"hourly_precipitation": c.centre,
+		"wind_speed":           shift(c.centre, smokeWindOffset),
+		"wind_direction":       shift(c.centre, smokeWindOffset),
+		"snow_level":           shift(c.centre, smokeSnowLevelOffset),
+	}
+}
+
 func (c smokeCell) hasEffectivePoint(point forecast.Point) bool {
 	for _, anchor := range c.effectivePoints() {
 		if nearPoint(anchor, point, 1e-9) {

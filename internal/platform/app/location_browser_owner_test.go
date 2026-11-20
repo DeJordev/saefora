@@ -62,6 +62,7 @@ type smokeOwner struct {
 	weather  *smokeWeatherSource
 	names    *smokeNameSource
 	logs     *lockedBuffer
+	proxyLog *caddytest.Output
 	storage  smokeStorage
 	control  *smokeControl
 
@@ -118,6 +119,7 @@ func startInterruptibleSmokeOwner(ctx context.Context, t *testing.T, options smo
 		return nil, fmt.Errorf("readiness: proxy: %w", err)
 	}
 	owner.site = site.BaseURL
+	owner.proxyLog = site.Output
 	if err := owner.ready(ctx, options.publicRoot); err != nil {
 		return nil, fmt.Errorf("readiness: %w", err)
 	}
@@ -278,7 +280,7 @@ func (o *smokeOwner) begin(ctx context.Context, cell smokeCell) error {
 // checkpoint requires one cold fill and, after it, cache hits only: the
 // same generation and no further upstream request.
 func (o *smokeOwner) checkpoint(ctx context.Context, cell smokeCell, stage string) error {
-	rows, err := o.storage.cachedCell(ctx, cell)
+	rows, err := o.storage.cachedCell(ctx, cell, o.schedule)
 	if err != nil {
 		return err
 	}
@@ -287,7 +289,7 @@ func (o *smokeOwner) checkpoint(ctx context.Context, cell smokeCell, stage strin
 	}
 	if stage == "cold" {
 		o.cold = rows
-		return nil
+		return o.verifyPrivateCacheText(ctx, cell)
 	}
 	if changed := snapshotChanges(o.cold, rows, nil); len(changed) != 0 {
 		return fmt.Errorf("%s: cached generation changed in %v", stage, changed)
@@ -320,7 +322,7 @@ func (o *smokeOwner) recover(ctx context.Context, cell smokeCell) error {
 // finish requires the journey's final generation: the cold one, or after a
 // failure a new one refilled by exactly one more successful fetch of each kind.
 func (o *smokeOwner) finish(ctx context.Context, cell smokeCell, failure bool) error {
-	rows, err := o.storage.cachedCell(ctx, cell)
+	rows, err := o.storage.cachedCell(ctx, cell, o.schedule)
 	if err != nil {
 		return err
 	}
@@ -329,6 +331,9 @@ func (o *smokeOwner) finish(ctx context.Context, cell smokeCell, failure bool) e
 	}
 	if changed := snapshotChanges(o.cold, rows, nil); len(changed) == 0 {
 		return errors.New("refill kept the dropped generation")
+	}
+	if err := o.verifyPrivateCacheText(ctx, cell); err != nil {
+		return err
 	}
 	return o.requests(cell, smokeWeatherCount{Numeric: 2 + smokeFailureAttempts, Solar: 2, Failed: smokeFailureAttempts})
 }
@@ -390,6 +395,7 @@ func TestLocationExperienceBrowserSmoke(t *testing.T) {
 		if err := owner.control.verify(); err != nil {
 			t.Fatalf("control: %v", err)
 		}
+		owner.assertPrivateDiagnostics(t)
 	})
 	assertReleased(t, pool, before)
 }

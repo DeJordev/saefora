@@ -4,11 +4,11 @@ package app
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -52,6 +52,99 @@ func TestLocationExperienceBrowserOwnerReleasesPartialStartup(t *testing.T) {
 		}
 	})
 	assertReleased(t, pool, before)
+}
+
+// The cold checkpoint must reject even a single corrupted effective coordinate
+// or extra raw response among otherwise valid, owned cache rows.
+func TestLocationExperienceBrowserOwnerRejectsCorruptedColdCache(t *testing.T) {
+	pool := outsidePool(t)
+	before := takeSnapshot(t, pool)
+	t.Run("owned cache", func(t *testing.T) {
+		owner, err := startSmokeOwner(t, smokeOwnerOptions{publicRoot: generatedPublicRoot(t), journeys: smokeJourneys})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		journey := smokeJourneys[0]
+		cell := journey.point.cell
+		driver := newSmokeDriver(t, owner)
+		if err := owner.begin(ctx, cell); err != nil {
+			t.Fatal(err)
+		}
+		driver.consultReady(t, journey, journey.point.selected, 2)
+		assertCorruptedSmokeCache(t, ctx, owner, cell)
+		assertUnexpectedSmokeStorage(t, ctx, owner)
+	})
+	assertReleased(t, pool, before)
+}
+
+func assertUnexpectedSmokeStorage(t *testing.T, ctx context.Context, owner *smokeOwner) {
+	t.Helper()
+	storage := owner.storage
+	// Register exact-row cleanup before inserting a monitored raw response.
+	// Its table has no foreign key to the owned run.
+	marker := make([]byte, 16)
+	if _, err := rand.Read(marker); err != nil {
+		t.Fatal("generate monitored response marker")
+	}
+	t.Cleanup(func() {
+		cleanup, cancel := context.WithTimeout(context.Background(), smokeDatabaseBound)
+		defer cancel()
+		if _, err := storage.pool.Exec(cleanup, `DELETE FROM forecast_raw_responses
+			WHERE model = $1 AND grid = $2 AND model_run = $3 AND compressed_response = $4`,
+			smokeModel, smokeGrid, owner.schedule.modelRun, marker); err != nil {
+			t.Errorf("remove owned monitored raw response: %v", err)
+		}
+	})
+	if _, err := storage.pool.Exec(ctx, `INSERT INTO forecast_raw_responses
+		(model, grid, model_run, retrieved_at, compressed_response) VALUES ($1, $2, $3, $3, $4)`,
+		smokeModel, smokeGrid, owner.schedule.modelRun, marker); err != nil {
+		t.Fatalf("insert monitored response sentinel: %v", err)
+	}
+	if err := storage.onlyOwnedCacheChanged(ctx); err == nil || !strings.Contains(err.Error(), "forecast_raw_responses") {
+		t.Errorf("storage check did not detect monitored raw response: %v", err)
+	}
+	if _, err := storage.pool.Exec(ctx, `INSERT INTO forecast_point_generations (run_id, easting_index, northing_index)
+		VALUES ($1, 0, 0)`, storage.runID); err != nil {
+		t.Fatalf("insert extra cell sentinel: %v", err)
+	}
+	if err := storage.onlyOwnedCacheChanged(ctx); err == nil || !strings.Contains(err.Error(), "forecast_point_generations") {
+		t.Errorf("storage check did not detect an extra cell: %v", err)
+	}
+}
+
+func assertCorruptedSmokeCache(t *testing.T, ctx context.Context, owner *smokeOwner, cell smokeCell) {
+	t.Helper()
+	if err := owner.checkpoint(ctx, cell, "cold"); err != nil {
+		t.Fatalf("pristine checkpoint: %v", err)
+	}
+	const owned = `SELECT id FROM forecast_point_generations WHERE run_id = $1`
+	pool, runID := owner.storage.pool, owner.storage.runID
+	var extraID int64
+	err := pool.QueryRow(ctx, `INSERT INTO forecast_point_raw_responses (generation_id, retrieved_at, compressed_response)
+		SELECT generation_id, retrieved_at, compressed_response FROM forecast_point_raw_responses
+		WHERE generation_id IN (`+owned+`) RETURNING id`, runID).Scan(&extraID)
+	if err != nil {
+		t.Fatalf("duplicate owned raw response: %v", err)
+	}
+	if err := owner.checkpoint(ctx, cell, "cold"); err == nil {
+		t.Error("cold checkpoint accepted an extra raw response")
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM forecast_point_raw_responses WHERE id = $2 AND generation_id IN (`+owned+`)`, runID, extraID); err != nil {
+		t.Fatalf("remove duplicate owned raw response: %v", err)
+	}
+	if err := owner.checkpoint(ctx, cell, "cold"); err != nil {
+		t.Fatalf("restored checkpoint: %v", err)
+	}
+	result, err := pool.Exec(ctx, `UPDATE forecast_point_values SET effective_latitude = effective_latitude + 0.01 WHERE id =
+		(SELECT min(id) FROM forecast_point_values WHERE generation_id IN (`+owned+`))`, runID)
+	if err != nil || result.RowsAffected() != 1 {
+		t.Fatalf("alter one owned effective point: %v", err)
+	}
+	if err := owner.checkpoint(ctx, cell, "cold"); err == nil {
+		t.Error("cold checkpoint accepted a mismatched effective coordinate")
+	}
 }
 
 // Another active smoke holds the reservation: the owner refuses before any write.
@@ -238,13 +331,7 @@ func (a smokeAnswer) matchesProvenance(journey smokeJourney, point forecast.Poin
 // matchesEffectivePoints requires each canonical variable exactly once at its
 // reviewed anchor; wind speed and direction deliberately share an anchor.
 func (a smokeAnswer) matchesEffectivePoints(cell smokeCell) bool {
-	expected := map[string]forecast.Point{
-		"air_temperature":      shift(cell.centre, smokeTemperatureOffset),
-		"hourly_precipitation": cell.centre,
-		"wind_speed":           shift(cell.centre, smokeWindOffset),
-		"wind_direction":       shift(cell.centre, smokeWindOffset),
-		"snow_level":           shift(cell.centre, smokeSnowLevelOffset),
-	}
+	expected := cell.effectiveByVariable()
 	for _, effective := range a.Evaluation.Point.EffectivePoints {
 		point, known := expected[effective.Variable]
 		if !known || !nearPoint(effective.Coordinate.point(), point, 1e-9) {
@@ -279,20 +366,6 @@ func (d *smokeDriver) post(t *testing.T, path, body string) (int, string) {
 		t.Fatalf("POST %s: Cache-Control %q, %v; want a no-store answer", path, response.Header.Get("Cache-Control"), err)
 	}
 	return response.StatusCode, string(served)
-}
-
-// assertPrivateDiagnostics requires the captured logs to hold the expected
-// temporary failure, so the capture works, and none of the visitor's input,
-// the forecast key, the database address or the control token.
-func (o *smokeOwner) assertPrivateDiagnostics(t *testing.T) {
-	t.Helper()
-	logs := o.logs.String()
-	if !strings.Contains(logs, "location forecast evaluation temporarily failed") {
-		t.Fatal("log capture missed the expected temporary failure")
-	}
-	forbidden := append(coordinateForms(smokeCoordinateCase.selected, smokeNamedCase.selected),
-		smokeSearchText, smokeForecastKey, os.Getenv("DATABASE_URL"), o.control.token)
-	assertNoLeak(t, "logs", logs, forbidden)
 }
 
 // Every variable must retain its own reviewed anchor, even when two variables
