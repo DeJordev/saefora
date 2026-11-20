@@ -11,10 +11,12 @@ import { chromium } from '@playwright/test'
 import { readExecutionReport, requiredInventory, verifyFocusedRun, verifyScenarioReport } from './e2e-execution.mjs'
 import { startManagedScenario } from './e2e-harness.mjs'
 import { executeDetailSmokeOwner } from './detail-smoke-owner.mjs'
+import { executeLocationSmokeOwner } from './location-smoke-owner.mjs'
 import { runDetailReadyPass } from './run-detail-e2e.mjs'
 // run-location-e2e.mjs imports this module too; like the detail runner, the
 // cycle is safe because neither uses the other's bindings while loading.
 import { runLocationPass } from './run-location-e2e.mjs'
+import { locationSmokeInventory, locationSmokeScenario } from '../tests/support/location-smoke-inventory.mjs'
 
 const executeFile = promisify(execFile)
 const scriptDirectory = dirname(fileURLToPath(import.meta.url))
@@ -23,8 +25,9 @@ const defaultStaticDirectory = resolve(repositoryDirectory, 'web/.output/public'
 const playwrightCLI = resolve(repositoryDirectory, 'web/node_modules/@playwright/test/cli.js')
 const defaultDevelopmentDatabaseURL = 'postgres://saefora:development-only@127.0.0.1:55432/saefora?sslmode=disable'
 const readinessTimeoutMs = 10_000
-// The Go integration test owning each real browser smoke pass, and the line
-// its smoke-only runner prints once the pass is verified.
+// The Go integration test owning each real browser smoke pass, the line its
+// smoke-only runner prints once the pass is verified and, where the owner
+// cannot vary it, the exact count that line must report.
 const smokeOwners = {
   smoke: {
     testName: 'TestRouteExperienceCatalogueBrowserSmoke',
@@ -33,6 +36,11 @@ const smokeOwners = {
   'detail-smoke': {
     testName: 'TestRouteExperienceDetailBrowserSmoke',
     verifiedPattern: /Detail smoke browser run verified: detail-smoke (\d+) tests\./g,
+  },
+  [locationSmokeScenario]: {
+    testName: 'TestLocationExperienceBrowserSmoke',
+    verifiedPattern: /^[ \t]*Location smoke browser run verified: location-smoke (\d+) tests\.\r?$/gm,
+    requiredTests: locationSmokeInventory[locationSmokeScenario].length,
   },
 }
 const loopbackDatabaseHosts = new Set(['127.0.0.1', '::1', '[::1]', 'localhost'])
@@ -161,11 +169,11 @@ export async function runVerifiedPlaywright({ runPlaywright, scenario, mode, rep
 
 /**
  * Reads how many tests the Go owner of the `pass` smoke verified in its
- * browser run. A missing, skipped or repeated owner test is never accepted as
- * a smoke.
+ * browser run. A missing, skipped or repeated owner test, or a verified count
+ * other than the one the pass requires, is never accepted as a smoke.
  */
 export function verifyGoSmokeOutput(stdout, pass = 'smoke') {
-  const { testName, verifiedPattern } = smokeOwners[pass]
+  const { testName, verifiedPattern, requiredTests } = smokeOwners[pass]
   const passes = stdout.split('\n').filter((line) => line.startsWith(`--- PASS: ${testName} `))
   if (passes.length === 0) {
     throw new Error(`${testName} did not run and pass; the real browser smoke is unproven.`)
@@ -177,15 +185,32 @@ export function verifyGoSmokeOutput(stdout, pass = 'smoke') {
   if (passes.length !== 1 || verified.length !== 1) {
     throw new Error(`${testName} must run its browser smoke exactly once.`)
   }
-  return Number(verified[0][1])
+  const executed = Number(verified[0][1])
+  if (requiredTests !== undefined && executed !== requiredTests) {
+    throw new Error(`${testName} verified ${executed} browser tests; its inventory requires ${requiredTests}.`)
+  }
+  return executed
 }
 
 /**
- * Runs the Go test that owns the routes of the `pass` smoke; it publishes
- * them, runs its runner's smoke-only path while they stay published, and
- * cleans them up.
+ * Runs the Go test that owns the data of the `pass` smoke; it prepares them,
+ * runs its runner's smoke-only path while they stay prepared, and cleans them
+ * up. The detail and location owners run as compiled test binaries that
+ * resolve only after their own cleanup.
  */
-export async function runGoSmokeOwner({ pass = 'smoke', databaseURL, signal, execute = executeFile, executeDetail = executeDetailSmokeOwner, output = process.stdout }) {
+export async function runGoSmokeOwner({
+  pass = 'smoke',
+  databaseURL,
+  signal,
+  execute = executeFile,
+  executeDetail = executeDetailSmokeOwner,
+  executeLocation = executeLocationSmokeOwner,
+  output = process.stdout,
+}) {
+  if (pass === locationSmokeScenario) {
+    const { stdout } = await executeLocation({ execute, repository: repositoryDirectory, env: { ...process.env, DATABASE_URL: databaseURL }, signal, output })
+    return verifyGoSmokeOutput(stdout, pass)
+  }
   if (pass === 'detail-smoke') {
     const { stdout } = await executeDetail({ execute, cwd: resolve(repositoryDirectory, 'tests/integration'), env: { ...process.env, DATABASE_URL: databaseURL }, signal, output })
     return verifyGoSmokeOutput(stdout, pass)
@@ -267,9 +292,10 @@ async function preflightE2E({ staticDirectory, databaseURL, verifyBrowser }) {
  * deterministic detail pass and the database-free location pass, and returns
  * a summary of the verified execution. Without Playwright arguments the run is
  * full acceptance against the required route inventory and the location
- * inventory, and then dispatches the catalogue and detail Go smoke owners once
- * each; any argument makes it a focused run of every pass, that is never
- * reported as acceptance and dispatches no smoke. In a focused run each pass
+ * inventory, and then dispatches the catalogue, detail and location Go smoke
+ * owners once each, serially; any argument makes it a focused run of every
+ * pass, that is never reported as acceptance and dispatches no smoke. In a
+ * focused run each pass
  * may execute no test, but the run fails unless the passes together execute
  * at least one.
  *
@@ -291,6 +317,7 @@ export async function runE2E({
   runDetailReady = runDetailReadyPass,
   runLocation = runLocationPass,
   dispatchDetailSmoke = (options) => runGoSmokeOwner({ ...options, pass: 'detail-smoke' }),
+  dispatchLocationSmoke = (options) => runGoSmokeOwner({ ...options, pass: locationSmokeScenario }),
   signal,
   inventory = requiredInventory,
 } = {}) {
@@ -347,6 +374,7 @@ export async function runE2E({
     if (mode === 'full') {
       executedByScenario.smoke = await dispatchSmoke({ databaseURL, signal })
       executedByScenario['detail-smoke'] = await dispatchDetailSmoke({ databaseURL, signal })
+      executedByScenario[locationSmokeScenario] = await dispatchLocationSmoke({ databaseURL, signal })
     }
     return summarizeRun(mode, executedByScenario)
   } catch (error) {

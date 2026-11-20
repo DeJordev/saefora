@@ -77,6 +77,25 @@ test('keeps the prepared database a prerequisite of the default run, including i
   )
 })
 
+test('keeps every Go smoke owner of a default run, including location, behind the prepared database', async (t) => {
+  const staticDirectory = await createStaticArtifact()
+  t.after(() => rm(staticDirectory, { recursive: true, force: true }))
+  const noOwner = async () => assert.fail('no Go smoke owner may start without the database prerequisite')
+
+  await assert.rejects(
+    runE2E({
+      staticDirectory,
+      databaseURL: '',
+      playwrightArguments: [],
+      buildAPI: async () => assert.fail('the API must not build without the database prerequisite'),
+      dispatchSmoke: noOwner,
+      dispatchDetailSmoke: noOwner,
+      dispatchLocationSmoke: noOwner,
+    }),
+    /DATABASE_URL is required/,
+  )
+})
+
 test('rejects a non-loopback database before building or starting processes', async (t) => {
   const staticDirectory = await createStaticArtifact()
   t.after(() => rm(staticDirectory, { recursive: true, force: true }))

@@ -288,14 +288,19 @@ unha soa vez
 que publica as rutas propias e executa a proba real `smoke`, e unha soa vez
 `go test -c -tags=integration` para compilar un binario temporal e executalo
 directamente con `-test.run=^TestRouteExperienceDetailBrowserSmoke$`,
-que executa a proba real `detail-smoke`. De cada un esixe un único
+que executa a proba real `detail-smoke`, e por último compila do mesmo xeito
+`./internal/platform/app` e executa directamente
+`-test.run=^TestLocationExperienceBrowserSmoke$`, que executa a proba real
+`location-smoke`. De cada un esixe, xa rematada a súa limpeza, un único
 `--- PASS` dese test e a súa liña verificada,
-`Smoke browser run verified: smoke 2 tests.` ou
-`Detail smoke browser run verified: detail-smoke 2 tests.`, polo que un test
-omitido ou inexistente non pasa. Calquera fallo detén a execución antes do
-paso seguinte. Ao rematar imprime `Full browser run verified:` co número de
-probas de cada escenario, incluídos `detail-ready`, `location`, `smoke` e
-`detail-smoke`. Engadir, renomear ou retirar unha proba de navegador obriga a
+`Smoke browser run verified: smoke 2 tests.`,
+`Detail smoke browser run verified: detail-smoke 2 tests.` ou
+`Location smoke browser run verified: location-smoke 4 tests.`, polo que un
+test omitido ou inexistente non pasa; para `location-smoke` o número debe ser
+ademais o tamaño do seu inventario, catro. Calquera fallo detén a execución
+antes do paso seguinte. Ao rematar imprime `Full browser run verified:` co
+número de probas de cada escenario, incluídos `detail-ready`, `location`,
+`smoke`, `detail-smoke` e `location-smoke`. Engadir, renomear ou retirar unha proba de navegador obriga a
 actualizar ese inventario no mesmo cambio. Interromper o comando (Ctrl+C ou
 SIGTERM) detén o proceso en curso e os procesos xestionados antes de saír con
 erro.
@@ -630,7 +635,8 @@ execución que non remate con `Location smoke browser run verified: location-smo
 Ao rematar, tamén tras un fallo, restaura a base de datos. Precisa a saída
 xerada (`make build`), a base de datos local e Chromium, non se omite sen
 eles e non debe executarse en paralelo con outras probas que usen a base de
-datos. Aínda non forma parte de `test:e2e`; execútase así:
+datos. A execución completa de `test:e2e` lánzaa unha vez ao final, como se
+describe arriba; as execucións focalizadas non a lanzan. Para executala soa:
 
 ```sh
 make test-integration RUN='^TestLocationExperienceBrowserSmoke$' INTEGRATION_TIMEOUT=90m

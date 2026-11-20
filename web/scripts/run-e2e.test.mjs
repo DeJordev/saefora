@@ -57,6 +57,7 @@ const inventory = {
 const smokeOwnerPassed = async () => 1
 const detailPassed = async () => 1
 const locationPassed = async () => 4
+const locationSmokeOwnerPassed = async () => 4
 
 // Writes a minimal Playwright JSON report in which every identity passed once.
 async function writeReport(path, identities, result = { status: 'passed' }) {
@@ -201,6 +202,7 @@ test('runs Playwright separately against the ready and unavailable origins', asy
     runDetailReady: detailPassed,
     runLocation: locationPassed,
     dispatchDetailSmoke: smokeOwnerPassed,
+    dispatchLocationSmoke: locationSmokeOwnerPassed,
     inventory,
   })
 
@@ -229,6 +231,7 @@ test('uses the documented development database when no DATABASE_URL is exported'
     runDetailReady: detailPassed,
     runLocation: locationPassed,
     dispatchDetailSmoke: smokeOwnerPassed,
+    dispatchLocationSmoke: locationSmokeOwnerPassed,
     inventory,
   })
 
@@ -328,6 +331,7 @@ async function runWithFakeScenarios(t, overrides) {
     runDetailReady: detailPassed,
     runLocation: locationPassed,
     dispatchDetailSmoke: smokeOwnerPassed,
+    dispatchLocationSmoke: locationSmokeOwnerPassed,
     inventory,
     ...overrides,
   })
@@ -339,7 +343,7 @@ test('reports a verified full run with its executed counts per scenario', async 
 
   assert.equal(
     await run,
-    'Full browser run verified: ready 1 tests, unavailable 1 tests, detail-ready 1 tests, location 4 tests, smoke 1 tests, detail-smoke 1 tests.',
+    'Full browser run verified: ready 1 tests, unavailable 1 tests, detail-ready 1 tests, location 4 tests, smoke 1 tests, detail-smoke 1 tests, location-smoke 4 tests.',
   )
 })
 
@@ -444,11 +448,15 @@ test('runs the detail pass and then each Go smoke owner exactly once after both 
       events.push(`detail smoke owner ${options.databaseURL}`)
       return 2
     },
+    dispatchLocationSmoke: async (options) => {
+      events.push(`location smoke owner ${options.databaseURL}`)
+      return 4
+    },
   })
 
   assert.equal(
     await run,
-    'Full browser run verified: ready 1 tests, unavailable 1 tests, detail-ready 144 tests, location 4 tests, smoke 2 tests, detail-smoke 2 tests.',
+    'Full browser run verified: ready 1 tests, unavailable 1 tests, detail-ready 144 tests, location 4 tests, smoke 2 tests, detail-smoke 2 tests, location-smoke 4 tests.',
   )
   assert.deepEqual(events, [
     'ready',
@@ -457,6 +465,7 @@ test('runs the detail pass and then each Go smoke owner exactly once after both 
     'location []',
     `smoke owner ${databaseURL}`,
     `detail smoke owner ${databaseURL}`,
+    `location smoke owner ${databaseURL}`,
   ])
 })
 
@@ -468,6 +477,7 @@ test('fails a full run whose detail pass fails before any Go smoke owner runs', 
     },
     dispatchSmoke: async () => assert.fail('a failed detail pass must not dispatch a smoke owner'),
     dispatchDetailSmoke: async () => assert.fail('a failed detail pass must not dispatch a smoke owner'),
+    dispatchLocationSmoke: async () => assert.fail('a failed detail pass must not dispatch a smoke owner'),
   })
 
   await assert.rejects(run, /Scenario detail-ready did not satisfy/)
@@ -481,6 +491,7 @@ test('fails a full run whose location pass fails before any Go smoke owner runs'
     },
     dispatchSmoke: async () => assert.fail('a failed location pass must not dispatch a smoke owner'),
     dispatchDetailSmoke: async () => assert.fail('a failed location pass must not dispatch a smoke owner'),
+    dispatchLocationSmoke: async () => assert.fail('a failed location pass must not dispatch a smoke owner'),
   })
 
   await assert.rejects(run, /Scenario location did not satisfy/)
@@ -515,6 +526,7 @@ test('reports an interruption during the location pass without dispatching an ow
     },
     dispatchSmoke: async () => assert.fail('no smoke owner may run after the location pass aborted'),
     dispatchDetailSmoke: async () => assert.fail('no smoke owner may run after the location pass aborted'),
+    dispatchLocationSmoke: async () => assert.fail('no smoke owner may run after the location pass aborted'),
   })
 
   await assert.rejects(run, /interrupted/i)
@@ -543,6 +555,7 @@ test('fails a full run whose Go detail smoke owner fails', async (t) => {
     dispatchDetailSmoke: async () => {
       throw new Error('TestRouteExperienceDetailBrowserSmoke failed')
     },
+    dispatchLocationSmoke: async () => assert.fail('a failed detail smoke owner must not dispatch the location smoke owner'),
   })
 
   await assert.rejects(run, /TestRouteExperienceDetailBrowserSmoke failed/)
@@ -595,11 +608,41 @@ test('fails a full run whose Go smoke owner fails', async (t) => {
   await assert.rejects(run, /TestRouteExperienceCatalogueBrowserSmoke failed/)
 })
 
+test('fails a full run whose Go location smoke owner fails', async (t) => {
+  const { run } = await runWithFakeScenarios(t, {
+    runPlaywright: passingPlaywright,
+    dispatchLocationSmoke: async () => {
+      throw new Error('Location owner exited unsuccessfully (1)')
+    },
+  })
+
+  await assert.rejects(run, /Location owner exited unsuccessfully/)
+})
+
+test('passes the run signal to the location smoke owner and reports its interruption', async (t) => {
+  const controller = new AbortController()
+  const received = []
+  const { run } = await runWithFakeScenarios(t, {
+    signal: controller.signal,
+    runPlaywright: passingPlaywright,
+    dispatchLocationSmoke: async ({ signal }) => {
+      received.push(signal)
+      controller.abort()
+      throw new Error('Location owner interrupted; it exited after its own cleanup, inspect its diagnostics.')
+    },
+  })
+
+  await assert.rejects(run, /^Error: The browser run was interrupted\. Location owner interrupted/)
+  assert.deepEqual(received, [controller.signal])
+})
+
 test('does not dispatch the Go smoke owner in a focused run', async (t) => {
   const { run } = await runWithFakeScenarios(t, {
     playwrightArguments: ['--grep', 'one'],
     runPlaywright: async ({ scenario, reportPath }) => writeReport(reportPath, scenario === 'ready' ? inventory.ready : []),
     dispatchSmoke: async () => assert.fail('a focused run must not dispatch the smoke owner'),
+    dispatchDetailSmoke: async () => assert.fail('a focused run must not dispatch the detail smoke owner'),
+    dispatchLocationSmoke: async () => assert.fail('a focused run must not dispatch the location smoke owner'),
   })
 
   assert.match(await run, /^Focused browser run/)
@@ -623,6 +666,7 @@ test('runs only the smoke scenario with its manifest and never dispatches Go', a
     runDetailReady: async () => assert.fail('the smoke path must not run the detail pass'),
     runLocation: async () => assert.fail('the smoke path must not run the location pass'),
     dispatchDetailSmoke: async () => assert.fail('the smoke path must not dispatch Go again'),
+    dispatchLocationSmoke: async () => assert.fail('the smoke path must not dispatch Go again'),
   })
 
   assert.equal(await run, 'Smoke browser run verified: smoke 1 tests.')
@@ -708,6 +752,86 @@ test('reads the verified detail smoke count only from the detail owner output', 
   assert.throws(
     () => verifyGoSmokeOutput(passed.replace('Detail smoke browser run verified: detail-smoke', 'Smoke browser run verified: smoke'), 'detail-smoke'),
     /TestRouteExperienceDetailBrowserSmoke did not report a verified browser smoke/,
+  )
+})
+
+test('accepts only one anchored location owner pass with one verified four-case browser run', () => {
+  const passed = [
+    '=== RUN   TestLocationExperienceBrowserSmoke',
+    '    location_browser_owner_test.go:383: location smoke browser output:',
+    '        Location smoke browser run verified: location-smoke 4 tests.',
+    '--- PASS: TestLocationExperienceBrowserSmoke (61.2s)',
+  ].join('\n')
+
+  assert.equal(verifyGoSmokeOutput(passed, 'location-smoke'), 4)
+  assert.throws(() => verifyGoSmokeOutput(passed, 'detail-smoke'), /TestRouteExperienceDetailBrowserSmoke did not run/)
+  assert.throws(
+    () => verifyGoSmokeOutput(passed.replace('PASS: TestLocationExperienceBrowserSmoke ', 'PASS: TestLocationExperienceBrowserSmokeExtra '), 'location-smoke'),
+    /TestLocationExperienceBrowserSmoke did not run and pass/,
+  )
+  assert.throws(
+    () => verifyGoSmokeOutput('--- PASS: TestLocationExperienceBrowserSmoke (1s)', 'location-smoke'),
+    /TestLocationExperienceBrowserSmoke did not report a verified browser smoke/,
+  )
+  assert.throws(() => verifyGoSmokeOutput(`${passed}\n${passed}`, 'location-smoke'), /exactly once/)
+  assert.throws(
+    () => verifyGoSmokeOutput(passed.replace('location-smoke 4 tests', 'location-smoke 3 tests'), 'location-smoke'),
+    /TestLocationExperienceBrowserSmoke verified 3 browser tests; its inventory requires 4/,
+  )
+  assert.throws(
+    () => verifyGoSmokeOutput(passed.replace('--- PASS: TestLocationExperienceBrowserSmoke', '--- FAIL: TestLocationExperienceBrowserSmoke'), 'location-smoke'),
+    /did not run and pass/,
+  )
+})
+
+test('requires the location smoke summary on its own line', () => {
+  const summary = 'Location smoke browser run verified: location-smoke 4 tests.'
+  const pass = '--- PASS: TestLocationExperienceBrowserSmoke (1s)'
+
+  for (const diagnostic of [`    expected ${summary}`, `    ${summary} (expected)`]) {
+    assert.throws(
+      () => verifyGoSmokeOutput(`${diagnostic}\n${pass}`, 'location-smoke'),
+      /TestLocationExperienceBrowserSmoke did not report a verified browser smoke/,
+    )
+  }
+})
+
+test('runs the location smoke owner directly from the repository with the run database and signal', async () => {
+  const controller = new AbortController()
+  const output = [
+    '        Location smoke browser run verified: location-smoke 4 tests.',
+    '--- PASS: TestLocationExperienceBrowserSmoke (1s)',
+  ].join('\n')
+  const calls = []
+
+  const executed = await runGoSmokeOwner({
+    pass: 'location-smoke',
+    databaseURL: 'postgres://saefora:development-only@127.0.0.1:55432/saefora?sslmode=disable',
+    signal: controller.signal,
+    output: { write: () => {} },
+    executeLocation: async ({ repository, env, signal }) => {
+      calls.push({ repository, databaseURL: env.DATABASE_URL, signal })
+      return { stdout: output }
+    },
+  })
+
+  assert.equal(executed, 4)
+  assert.deepEqual(calls, [{
+    repository: resolve(webDirectory, '..'),
+    databaseURL: 'postgres://saefora:development-only@127.0.0.1:55432/saefora?sslmode=disable',
+    signal: controller.signal,
+  }])
+})
+
+test('rejects a location owner that exits cleanly without verifying its browser run', async () => {
+  await assert.rejects(
+    runGoSmokeOwner({
+      pass: 'location-smoke',
+      databaseURL: 'postgres://saefora:development-only@127.0.0.1:55432/saefora?sslmode=disable',
+      output: { write: () => {} },
+      executeLocation: async () => ({ stdout: 'ok  \tgithub.com/DeJordev/saefora/internal/platform/app\t0.1s [no tests to run]' }),
+    }),
+    /TestLocationExperienceBrowserSmoke did not run and pass/,
   )
 })
 
