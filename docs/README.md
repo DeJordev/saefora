@@ -41,6 +41,12 @@ persistencia.
 [consultar as xanelas dunha ruta](how-to/consult-route-windows.md), desde o
 catálogo ata as condicións de cada xanela candidata.
 
+**Queres consultar un punto.** Segue a guía para
+[consultar as xanelas dun punto](how-to/consult-location-windows.md), por nome,
+coordenadas ou mapa, e le [como funciona a consulta](explanation/location-consultation.md)
+e os seus límites. A [referencia da API](reference/http-api.md#valoración-dunha-localización)
+describe as operacións que usa.
+
 **Queres operar a predición.** Os comandos de predición están descritos nas
 [referencia da CLI](reference/cli.md).
 

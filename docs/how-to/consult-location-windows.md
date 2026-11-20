@@ -1,7 +1,8 @@
 # Consultar as xanelas dun punto
 
-Esta guía consulta as xanelas candidatas de sendeirismo dun punto de Galicia
-cuxas coordenadas xa coñeces, durante xanelas de dúas, catro ou seis horas.
+Esta guía consulta as xanelas candidatas de sendeirismo dun punto de Galicia,
+escrito como coordenadas, obtido dun nome ou preparado nun mapa, durante
+xanelas de dúas, catro ou seis horas.
 Non precisa conta. A entrada existe en galego e en castelán. Podes buscar un
 lugar polo nome e escoller un resultado para preparar o seu punto, pero o tempo
 só se consulta cando confirmas as coordenadas. Un mapa opcional mostra o punto
@@ -311,3 +312,37 @@ que haxa nos campos. Os campos, o nome e o resultado non cambian co fallo, e
 podes seguir confirmando coordenadas sen mapa. Un mapa fallado ou substituído
 xa non prepara puntos. Volver abrir a páxina ou cambiar de idioma deixa o mapa
 sen activar.
+
+## 11. Privacidade, fontes e límites
+
+- Na petición de valoración, as coordenadas envíanse ao servidor de Sae Fora
+  no corpo da petición. O servidor pide a predición para o centro da cela de
+  500 m que contén o punto. Sae Fora non rexistra a coordenada, non crea un
+  obxectivo monitorizado nin inclúe a consulta no arquivo meteorolóxico. Só queda
+  a caché técnica descrita en
+  [Caché puntual](../explanation/point-cache-and-privacy.md), sen un prazo
+  fixo de conservación.
+- O texto dunha busca chega a CartoCiudad a través do servidor. Ao NGBE só
+  chegan os identificadores dos resultados. O rexistro dunha busca completada
+  inclúe o estado, os contadores agregados e a duración, sen o texto nin os
+  resultados individuais.
+- As ligazóns levan as coordenadas no fragmento, que non chega ao servidor.
+  As páxinas non envían a dirección a servizos externos como `Referer`. Quen
+  reciba a ligazón ve as coordenadas.
+- O mapa só carga cando o pides. Desde ese momento, os servidores do IGN
+  reciben o teu enderezo IP e a zona que miras.
+- Nada disto impide que cada provedor trate tecnicamente as súas peticións, e
+  Sae Fora non garante a súa conservación nin a súa dispoñibilidade.
+- A predición procede do modelo WRF de MeteoGalicia (MeteoSIX). A busca mostra a atribución ligada
+  de CartoCiudad (CC BY 4.0, scne.es) e do NGBE Continua (CC BY 4.0, ign.es),
+  e o mapa a da cartografía do IGN (CC BY 4.0, scne.es).
+- A valoración corresponde a un único punto, non á zona dun nome nin a unha
+  ruta. O punto consultado na predición está, como moito, a uns 354 m do
+  confirmado, e cada variable pode vir dunha coordenada efectiva distinta. Non se usa
+  a altitude. Ningunha categoría garante o tempo nin a seguridade.
+- A busca e a consulta precisan JavaScript. Sen el, a páxina mantén a
+  explicación, a navegación e a metodoloxía cun aviso.
+
+O detalle de cada regra está en
+[Consulta dunha localización](../explanation/location-consultation.md) e na
+[Busca por nome xeográfico](../explanation/geographic-name-search.md).

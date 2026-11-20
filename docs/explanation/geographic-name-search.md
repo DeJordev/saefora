@@ -1,6 +1,6 @@
 # Busca por nome xeográfico
 
-A busca por nome xeográfico obterá candidatos transitorios de poboacións e
+A busca por nome xeográfico obtén candidatos transitorios de poboacións e
 de nomes do Nomenclátor Xeográfico Básico de España (NGBE) para que quen
 consulta escolla un punto. Un candidato non é unha localización confirmada:
 despois de escollelo hai que resolvelo a un punto e ese punto ten que pasar
@@ -23,8 +23,8 @@ A resolución ten a operación HTTP
 `POST /api/v1/geographic-name-resolutions` e o adaptador
 `publicapi.ResolutionHandler`, que une o caso de uso coa súa proxección
 pública. A aplicación constrúe os provedores oficiais e compón ambas por
-defecto, sen variables de ambiente; a interface web aínda non as emprega. Un
-punto resolto
+defecto, sen variables de ambiente, e a páxina de localizacións úsaas para
+buscar un nome e obter o punto do resultado escollido. Un punto resolto
 aínda non é unha localización confirmada: a confirmación posterior comproba
 a súa elixibilidade en Galicia.
 
@@ -115,12 +115,12 @@ petición, polo que nin rutas nin URL chegan ao camiño.
   distintas dun fallo da fonte (transporte, estado, tamaño ou JSON non
   válido), para que a resolución as poida diferenciar. A busca segue
   contando ambas como consultas fallidas.
-- O nome oficial é o único nome que mostrará un resultado do NGBE.
+- O nome oficial é o único nome que mostra un resultado do NGBE.
 
 Os datos do NGBE recoñécense como **NGBE Continua CC-BY 4.0 ign.es**
 (Instituto Geográfico Nacional), segundo a táboa de produtos do SCNE
-consultada o 2 de novembro de 2026. A atribución visible e ligada quedará na
-interface que mostre os resultados.
+consultada o 2 de novembro de 2026. A páxina de localizacións mostra esa
+atribución ligada xunto á de CartoCiudad (CC BY 4.0, scne.es).
 
 ## Admisión de candidatos
 

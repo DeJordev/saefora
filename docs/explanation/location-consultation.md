@@ -31,6 +31,11 @@ Só se conservan os datos técnicos da [caché puntual](point-cache-and-privacy.
 - Non se pide nin se obtén a altitude do punto, polo que non se compara a
   cota de neve con ela. Que non haxa aviso de neve non significa que non haxa
   neve.
+- A valoración corresponde só ao punto confirmado, non á zona dun nome. A
+  predición consúltase no centro da cela de 500 m que o contén, a uns 354 m
+  como moito, e cada variable pode vir dunha coordenada efectiva distinta
+  que se mostra tal como a dá a fonte
+  ([procedencia xeográfica](#procedencia-xeográfica)).
 
 ## Busca por nome
 

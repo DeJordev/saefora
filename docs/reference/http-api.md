@@ -20,8 +20,9 @@ maior responde o `400` documentado da operación, ou o `500` xenérico se non
 documenta ningún, sen ler o resto nin repetir o contido. As peticións a rutas
 ou métodos que o contrato non describe non se len.
 
-Todas as respostas definen `Cache-Control: no-store` e JSON. A predición só se
-expón dentro da valoración dunha ruta publicada. Para o significado da dispoñibilidade, véxase
+Todas as respostas documentadas definen `Cache-Control: no-store` e JSON. As
+valoracións de rutas publicadas e de coordenadas confirmadas achegan datos
+da predición. Para o significado da dispoñibilidade, véxase
 [vida e esquema](../explanation/readiness.md).
 
 As páxinas web teñen os seus propios parámetros de URL, descritos na
@@ -115,7 +116,9 @@ percorren o enrutador xerado real. As probas de integración executan o ciclo
 de vida real da API sobre HTTP, con PostgreSQL/PostGIS e un dobre local de
 MeteoSIX, sen rede externa. As peticións a MeteoSIX non reenvían ningunha
 cabeceira de quen consulta, como `Referer`, `Cookie` ou `X-Forwarded-For`.
-Esta operación non ten aínda interface web.
+As páxinas `/localizacions/` e `/es/localizaciones/` usan esta operación ao
+confirmar un punto; véxase
+[consultar as xanelas dun punto](../how-to/consult-location-windows.md).
 
 O adaptador volve validar o corpo antes de calquera efecto e admite como
 máximo dezaseis consultas simultáneas por instancia. Non hai cola nin espera: a decimoséptima responde
@@ -139,9 +142,9 @@ transporte non escribe nada, aínda que a operación xa rematase, e só rexistra
 un fallo que non sexa a propia cancelación; un prazo de quen chama esgotado,
 tamén no momento da entrega, responde o
 `500` xenérico cun único rexistro do transporte. Un defecto da consulta ou
-unha avaliación que non se pode proxectar responden o `500` xenérico. Só se
-rexistran, unha vez e cunha mensaxe fixa sen causa nin coordenada, a
-elixibilidade non dispoñible e o fallo temporal da predición.
+unha avaliación que non se pode proxectar responden o `500` xenérico. O
+adaptador rexistra a elixibilidade non dispoñible e o fallo temporal da
+predición, cada un cunha mensaxe fixa sen causa nin coordenada.
 
 A `200`
 `LocationEvaluationResponse` leva a coordenada seleccionada `selected`,
@@ -163,7 +166,7 @@ usan `LocationApiError`: `400 invalid_request`, `422 outside_galicia` se a
 coordenada queda fóra do límite oficial de Galicia, e `503
 eligibility_unavailable` ou `503 busy` cando non se pode comprobar a
 elixibilidade ou a capacidade de consultas ou de descargas numéricas está
-saturada; ningunha repite a coordenada nin se rexistra.
+saturada. Ningunha destas respostas repite a coordenada.
 
 ## Busca de nomes xeográficos
 
@@ -182,8 +185,9 @@ normaliza.
 **Estado.** A operación está rexistrada no contrato e no enrutador xerado.
 A aplicación compón a busca por defecto cos provedores oficiais, a través da
 opción `app.WithGeographicNameSearch`, ao redor do adaptador de busca de
-location-experience e dun límite de admisión compartido coa resolución. Unha
-composición sen esa opción responde a unha petición válida o
+location-experience e dun límite de catro operacións simultáneas compartido coa
+resolución, sen cola nin espera. A busca ten un prazo propio de cinco segundos.
+Unha composición sen esa opción responde a unha petición válida o
 `500 {"status":"error"}` xenérico, sen o texto no rexistro. A busca só delega
 a busca: non toca rutas, base de datos, predición nin elixibilidade, e a
 avaliación de localizacións segue a súa propia opción.
@@ -252,8 +256,9 @@ xenérico.
 
 **Estado.** A aplicación compón a resolución por defecto cos provedores
 oficiais, a través da opción `app.WithGeographicNameResolution`, ao redor do
-adaptador de resolución de location-experience e dun límite de admisión
-compartido coa busca. Unha composición sen esa opción responde a unha selección
+adaptador de resolución de location-experience e do mesmo límite de catro
+operacións simultáneas ca a busca. A resolución ten un prazo propio de tres
+segundos. Unha composición sen esa opción responde a unha selección
 válida o `500 {"status":"error"}` xenérico, sen o identificador no rexistro. A
 resolución só delega a resolución. Nin ela nin a busca consultan a base de datos
 nin o provedor meteorolóxico, polo que, unha vez iniciada a API, seguen

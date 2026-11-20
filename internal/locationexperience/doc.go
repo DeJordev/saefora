@@ -18,6 +18,6 @@
 // Geographic-name resolution contracts take only the selected source and
 // identifier and yield current source metadata with one representative
 // point. Resolution never checks eligibility: confirmation still validates
-// that point. The internal resolve use case composes these contracts; it is
-// not yet wired into the public API.
+// that point. The internal resolve use case composes these contracts; the
+// public API exposes it as a geographic-name resolution operation.
 package locationexperience

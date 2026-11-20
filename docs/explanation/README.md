@@ -26,5 +26,10 @@ deseñou así: contexto, alternativas descartadas e consecuencias.
 - [Cartografía das rutas](route-cartography.md): biblioteca e estilo dos
   mapas do detalle e do catálogo, marcadores aproximados, busca por zona,
   configuración, recoñecemento do IGN e privacidade.
+- [Consulta dunha localización](location-consultation.md): un punto
+  confirmado, duracións, días, condicións, ligazóns, historial, mapa opcional
+  e límites.
+- [Busca por nome xeográfico](geographic-name-search.md): fontes, admisión de
+  candidatos, resolución do punto e atribución.
 
 Volver á [documentación](../README.md).
