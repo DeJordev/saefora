@@ -263,6 +263,15 @@ onBeforeUnmount(() => session?.dispose())
   height: clamp(16rem, 60vh, 28rem);
 }
 
+/*
+ * MapLibre gives this container overflow: hidden, which clips the canvas's
+ * own focus outline; the container draws the site's focus ring instead.
+ */
+.location-map-canvas:has(:deep(.maplibregl-canvas:focus-visible)) {
+  outline: 0.1875rem solid currentColor;
+  outline-offset: 0.1875rem;
+}
+
 /* Map markers are created outside the template, hence :deep; legend swatches share them. */
 .location-map :deep(.location-map-marker) {
   display: inline-block;

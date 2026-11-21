@@ -384,14 +384,14 @@ O inventario explícito, en
 unha execución completa debe executar e pasar unha vez cada identidade
 rexistrada, sen ningunha omitida, duplicada ou allea, e remata con
 `Location browser run verified: location N tests.`, onde N é o tamaño do
-inventario. Agora ten sesenta identidades: oito dos percorridos de
+inventario. Agora ten sesenta e dúas identidades: oito dos percorridos de
 conexión e confirmación (galego e castelán en `desktop`, 1280 px, e `375 px`),
 seis de condicións e dispoñibilidade, tres de calendario local, catro de
 substitución e actualización, cinco de ligazóns e navegación, seis de
 teclado, Axe e HTML sen JavaScript, catro do percorrido esencial por nome,
 catro das súas alternativas e fallos, catro da propiedade das súas peticións,
-catro do percorrido esencial do mapa, oito das súas transicións e fallos e
-catro da consulta por nome só co teclado co mapa non dispoñible, coa
+catro do percorrido esencial do mapa, oito das súas transicións e fallos, dúas
+do foco do teclado no mapa e catro da consulta por nome só co teclado co mapa non dispoñible, coa
 distribución descrita máis abaixo.
 `web/tests/e2e/location-fixtures.spec.ts` proba a conexión dos fixtures
 (`gl: /localizacions/ confirms a scripted coordinate and loads only local cartography`
@@ -567,6 +567,12 @@ retira o mapa, que o foco só volve ao control se estaba dentro e que os
 borradores, o tempo e a confirmación seguen dispoñibles. As negativas son
 respostas guionizadas, cuxa admisión xeográfica proba o servidor, e os dous
 dedos son entrada táctil emulada de Chromium.
+`web/tests/e2e/location-map-focus.spec.ts` proba M10 (galego, `desktop`, e
+castelán, `375 px`): activa o mapa co teclado, pasa co tabulador ao lenzo e
+comproba que a franxa de píxeles arredor do mapa cambia mentres o lenzo ten o
+foco do teclado e volve ao estado inicial ao saír con Maiús+Tab; o anel
+queda dentro da xanela e contrasta polo menos 3:1 co fondo. Arrastrar o
+mapa co rato tamén lle dá o foco ao lenzo, pero non debuxa o anel.
 `web/tests/e2e/location-name-accessibility.spec.ts` proba K2 nos dous idiomas
 e anchos: a consulta por nome só co teclado mentres o mapa non está
 dispoñible. Pide o mapa desde o seu control, que falla co 500 do estilo, e
@@ -584,7 +590,7 @@ unha única vez. As negativas son respostas guionizadas, e estas
 comprobacións automáticas en Chromium emulado non substitúen unha revisión
 manual con lector de pantalla nin certifican a conformidade WCAG.
 A execución completa remata con
-`Location browser run verified: location 60 tests.`. Cada proba de
+`Location browser run verified: location 62 tests.`. Cada proba de
 localización que se engada rexístrase nese inventario no mesmo cambio e pasa
 a ser obrigatoria. Os argumentos pásanse a
 Playwright como filtros (por exemplo

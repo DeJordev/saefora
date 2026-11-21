@@ -518,7 +518,9 @@ completa co teclado.
 
 Arrastrar, xirar a roda, achegar ou usar o teclado no mapa só cambia a vista:
 non prepara puntos, non escribe a dirección nin pide buscas, resolucións ou
-predicións. Un fallo do mapa ofrece
+predicións. Mentres o mapa ten o foco do teclado, un anel arredor de todo o
+mapa mostra onde está o foco, xa que o contedor do MapLibre recorta o do
+propio lenzo; ao premer ou arrastrar co rato non aparece. Un fallo do mapa ofrece
 reintentar no mesmo botón, sen reintento automático; os campos, o nome e o
 resultado consérvanse e a consulta por nome ou coordenadas segue funcionando. A carga, os límites de cada sesión e a
 atribución descríbense en [Cartografía das rutas](route-cartography.md) e no
