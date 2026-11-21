@@ -8,15 +8,30 @@ explicables e comparacións con observacións históricas.
 
 ## Estado
 
-Esta base aínda non ofrece predicións nin recomendacións utilizables para as
-persoas usuarias. Xa descarga, normaliza e arquiva a predición WRF de 1 km de
-MeteoSIX, pero só desde a liña de comandos e para desenvolvemento: non hai
-API pública nin interface web de predición, catálogo real de obxectivos de
-predición, programador nin despregamento. Consulta as
-[operacións de predición](docs/contributing.md#operacións-de-predición).
+Sae Fora funciona hoxe en local, para desenvolvemento. Xa permite:
 
-Tampouco inclúe rutas ou estacións, valoración de condicións, contas,
-seguimento nin envío de contido por parte das persoas usuarias.
+- Descargar, normalizar e arquivar a predición WRF de 1 km de MeteoSIX desde
+  a liña de comandos. Consulta as
+  [operacións de predición](docs/contributing.md#operacións-de-predición).
+- Importar, revisar e publicar rutas de sendeirismo, e consultar o catálogo
+  de rutas publicadas.
+- Valorar as condicións das xanelas candidatas de sendeirismo coa política
+  `hiking-v1`. Nas rutas publicadas, a duración prevista redondéase á hora
+  superior e valóranse as rutas de ata 12 horas tras o redondeo. Para un punto
+  escollido por nome, coordenadas ou mapa, pódense elixir xanelas de 2, 4 ou 6
+  horas.
+- Ofrecer estas consultas mediante a API REST pública e o cliente web
+  estático, dispoñible en galego e en castelán.
+
+As valoracións son información para decidir, non unha garantía do tempo nin
+da seguridade dunha actividade. Para empezar, segue as guías para
+[consultar as xanelas dunha ruta](docs/how-to/consult-route-windows.md) ou
+[dun punto](docs/how-to/consult-location-windows.md).
+
+Aínda non hai despregamento nin servizo aberto ao público, nin programador
+que sincronice a predición de forma periódica. Tampouco inclúe estacións,
+observacións nin comparacións históricas, contas, seguimento, envío de
+contido por parte das persoas usuarias nin escalada.
 
 ## Principios
 

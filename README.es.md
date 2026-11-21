@@ -8,15 +8,30 @@ explicables y comparaciones con observaciones históricas.
 
 ## Estado
 
-Esta base todavía no ofrece predicciones ni recomendaciones utilizables para
-las personas usuarias. Ya descarga, normaliza y archiva la predicción WRF de
-1 km de MeteoSIX, pero solo desde la línea de comandos y para
-desarrollo: no hay API pública ni interfaz web de predicción, catálogo real de
-objetivos de pronóstico, programador ni despliegue. Consulta las
-[operaciones de predicción](docs/contributing.md#operaciones-de-predicción).
+Sae Fora funciona hoy en local, para desarrollo. Ya permite:
 
-Tampoco incluye rutas o estaciones, valoración de condiciones, cuentas,
-seguimiento ni envío de contenido por parte de las personas usuarias.
+- Descargar, normalizar y archivar la predicción WRF de 1 km de MeteoSIX
+  desde la línea de comandos. Consulta las
+  [operaciones de predicción](docs/contributing.md#operaciones-de-predicción).
+- Importar, revisar y publicar rutas de senderismo, y consultar el catálogo
+  de rutas publicadas.
+- Valorar las condiciones de las ventanas candidatas de senderismo con la
+  política `hiking-v1`. En las rutas publicadas, la duración prevista se
+  redondea a la hora superior y se valoran las rutas de hasta 12 horas tras el
+  redondeo. Para un punto elegido por nombre, coordenadas o mapa, se pueden
+  elegir ventanas de 2, 4 o 6 horas.
+- Ofrecer estas consultas mediante la API REST pública y el cliente web
+  estático, disponible en gallego y en castellano.
+
+Las valoraciones son información para decidir, no una garantía del tiempo ni
+de la seguridad de una actividad. Para empezar, sigue las guías (en gallego)
+para [consultar las ventanas de una ruta](docs/how-to/consult-route-windows.md)
+o [de un punto](docs/how-to/consult-location-windows.md).
+
+Todavía no hay despliegue ni servicio abierto al público, ni programador que
+sincronice la predicción de forma periódica. Tampoco incluye estaciones,
+observaciones ni comparaciones históricas, cuentas, seguimiento, envío de
+contenido por parte de las personas usuarias ni escalada.
 
 ## Principios
 
