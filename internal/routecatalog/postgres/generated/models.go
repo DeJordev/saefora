@@ -103,6 +103,7 @@ type RouteRevision struct {
 	DerivedFromRevisionID       pgtype.Int8
 	DuplicateResolutionID       pgtype.Int8
 	EditorialState              string
+	Origin                      string
 }
 
 type RouteRevisionDecision struct {
@@ -132,6 +133,41 @@ type RouteRevisionPoint struct {
 	EditorialAltitudeM      pgtype.Float8
 	EditorialAltitudeSource pgtype.Text
 	CreatedAt               pgtype.Timestamptz
+}
+
+type RouteRevisionSource struct {
+	RouteRevisionID      int64
+	RouteID              pgtype.UUID
+	Origin               string
+	NameText             string
+	NameLang             string
+	SourceUrl            string
+	License              string
+	LicenseUrl           string
+	Attribution          string
+	AttributionUrl       string
+	Author               string
+	ExtractedAt          pgtype.Timestamptz
+	SourceUpdatedOn      pgtype.Date
+	UpdatedOnKind        string
+	PortalUpdatedOn      pgtype.Date
+	SourceVersion        string
+	ContentSha256        string
+	RouteCharacter       pgtype.Text
+	DurationKind         string
+	ElevationModel       string
+	ElevationLicense     string
+	ElevationLicenseUrl  string
+	ElevationAttribution string
+	ElevationInputSha256 string
+	CreatedAt            pgtype.Timestamptz
+}
+
+type RouteSourceIdentity struct {
+	RouteID   pgtype.UUID
+	Provider  string
+	SourceKey string
+	CreatedAt pgtype.Timestamptz
 }
 
 type RouteTargetReference struct {

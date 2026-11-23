@@ -391,6 +391,24 @@ revisión e elimínase con ela. Reverter a migración elimina só estes metadato
 a súa secuencia: conserva caducidades e retiradas pendentes, pero perde a
 garantía de orde equitativa ata reaplicala.
 
+`route_revisions.origin` distingue a vía de cada revisión. Unha revisión
+`manual` segue o fluxo editorial con GPX. Unha revisión `synced` procede dunha
+fonte aberta admitida: non garda GPX nin os campos editoriais, de dereitos,
+permiso ou revisión de acceso da vía manual, admite só a descrición galega
+opcional da fonte e esixe unha duración de 1 a 720 minutos. O seu ascenso
+derivado vai en `calculated_ascent_m` e as altitudes dos puntos en
+`editorial_altitude_m`, co modelo de elevación como fonte; `gpx_index` indexa
+os vértices do trazado. `route_source_identities` vincula para sempre unha
+ruta á súa identidade de orixe (`osm` con `relation/{id}` ou `xunta` con
+`{conxunto}/{etapa}`), polo que unha retirada conserva o identificador público.
+`route_revision_sources` garda a procedencia inmutable de cada revisión
+sincronizada: nome da fonte co seu idioma, URL, licenza, atribución, autor,
+instante de extracción, data de actualización co seu tipo, data do portal da
+Xunta, versión e resumo do contido, carácter da ruta, tipo de duración e
+insumo de elevación identificado. O adaptador escribe a revisión e a súa
+procedencia na mesma transacción. Reverter a migración falla mentres exista
+algunha revisión sincronizada, porque `raw_gpx` volve ser obrigatorio.
+
 ```mermaid
 erDiagram
     routes ||--o{ route_revisions : "ten"
@@ -407,6 +425,9 @@ erDiagram
     route_publication_decisions ||--o| route_publication_decisions : "substitúe"
     route_publication_decisions ||--o| route_withdrawal_decisions : "retira"
     route_publication_decisions ||--o| route_permission_expiries : "caduca"
+    routes ||--o| route_source_identities : "identifica"
+    route_source_identities ||--o{ route_revision_sources : "orixina"
+    route_revisions ||--o| route_revision_sources : "procede"
     routes {
         uuid id PK
         timestamptz created_at
@@ -444,6 +465,7 @@ erDiagram
         bigint derived_from_revision_id FK
         bigint duplicate_resolution_id FK
         text editorial_state
+        text origin
         timestamptz created_at
     }
     route_revision_points {
@@ -560,6 +582,39 @@ erDiagram
         timestamptz recorded_at
         timestamptz created_at
     }
+    route_source_identities {
+        uuid route_id PK,FK
+        text provider UK
+        text source_key UK
+        timestamptz created_at
+    }
+    route_revision_sources {
+        bigint route_revision_id PK,FK
+        uuid route_id FK
+        text origin FK
+        text name_text
+        text name_lang
+        text source_url
+        text license
+        text license_url
+        text attribution
+        text attribution_url
+        text author
+        timestamptz extracted_at
+        date source_updated_on
+        text updated_on_kind
+        date portal_updated_on
+        text source_version
+        text content_sha256
+        text route_character
+        text duration_kind
+        text elevation_model
+        text elevation_license
+        text elevation_license_url
+        text elevation_attribution
+        text elevation_input_sha256
+        timestamptz created_at
+    }
 ```
 
 ## Valores controlados
@@ -587,6 +642,12 @@ tamén queda baleira cando o resultado non é un fallo.
 | `route_target_stagings.retirement_status` | `pending`, `retired` |
 | `route_target_references.retirement_outcome` | `deactivated`, `never_registered` |
 | `route_publication_decisions.outcome` | `published` |
+| `route_revisions.origin` | `manual`, `synced` |
+| `route_source_identities.provider` | `osm`, `xunta` |
+| `route_revision_sources.name_lang` | `gl`, `es`, `und` |
+| `route_revision_sources.updated_on_kind` | `source_record`, `source_file`, `extraction` |
+| `route_revision_sources.route_character` | `tourist_route` |
+| `route_revision_sources.duration_kind` | `declared`, `estimated` |
 
 `failed` esixe categoría; `canceled` esixe `canceled`; `complete`, `partial`
 e `no_targets` non levan categoría. `no_targets` non leva execución nin
