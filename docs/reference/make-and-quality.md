@@ -8,7 +8,7 @@ actual. Os máis usados son:
 | `bootstrap` | Descarga ferramentas Go (incluído Caddy fixado), dependencias npm e o navegador de proba. |
 | `dev-db`, `migrate` | Inicia PostgreSQL/PostGIS local e aplica as migracións. |
 | `generate` | Valida OpenAPI e rexenera código Go, cliente TypeScript e consultas sqlc. |
-| `test`, `test-integration` | Probas unitarias e de scripts; integración contra a base de desenvolvemento. |
+| `test`, `test-integration` | Probas unitarias e de scripts; integración contra a base de desenvolvemento, un paquete de cada vez. |
 | `lint`, `build` | Formato, análise, tipos e compilación/prerender. |
 | `check` | Xeración sen cambios, límite público, documentación, lint, probas e build. |
 | `check-generated`, `check-boundary`, `check-docs` | Comprobacións individuais incluídas en `check`. |

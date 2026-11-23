@@ -25,6 +25,10 @@ make migrate
 make test-integration
 ```
 
+O target executa os paquetes de integración un de cada vez (`go test -p 1`):
+todos comparten a mesma base e filas globais, como a execución observada da
+predición, e dous paquetes simultáneos romperían as fixtures un do outro.
+
 Para acoutar a suite, `RUN` recibe un patrón de `go test -run`. Aínda usa a
 mesma base e os mesmos argumentos fixos que a suite completa:
 
@@ -81,13 +85,17 @@ arranque unha clave sintética nova para ese proceso, que substitúe tanto a
 exportada na túa sesión como a que achegue un escenario; as súas probas
 comproban só a súa pegada, nunca a clave, e tampouco chaman a MeteoSIX.
 
-A suite completa ten un límite de 45 minutos, porque supera o límite de 10
-minutos que `go test` aplica por defecto; só as probas do catálogo de rutas
-levan uns 35 minutos co PostGIS emulado. Unha proba bloqueada segue fallando
-nese límite; `INTEGRATION_TIMEOUT` cámbiao cun valor de duración de Go:
+Cada paquete de integración ten un límite propio, `INTEGRATION_TIMEOUT`
+(45 minutos por defecto), porque supera os 10 minutos que `go test` aplica
+por defecto. O límite aplícase a cada paquete, non á suite: como os paquetes
+se executan un tras outro, a suite completa leva máis. O 23 de novembro de
+2026, `tests/integration` levou uns 63 minutos co PostGIS emulado, e a suite
+completa uns 65. Polo tanto, o valor por defecto non abonda para a suite
+completa. Unha proba bloqueada segue fallando nese límite, que se cambia cun
+valor de duración de Go:
 
 ```sh
-make test-integration INTEGRATION_TIMEOUT=60m
+make test-integration INTEGRATION_TIMEOUT=90m
 ```
 
 As probas HTTP da valoración dunha ruta percorren o enrutador xerado, a

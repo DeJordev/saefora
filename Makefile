@@ -25,10 +25,12 @@ GO_TEST_FLAGS ?=
 # The pattern is single-quoted in the recipe and must not contain `'`.
 RUN ?=
 
-# Whole-run bound for `test-integration`. The full suite imports and validates
-# many routes against emulated PostGIS and outgrows go test's 10-minute
-# default; the route-catalog subset alone took about 35 minutes on
-# 2026-10-01. A hung test still fails at this bound.
+# Per-package bound for `test-integration`: go test applies it to each test
+# binary, and the target runs the packages one after another, so it does not
+# bound the whole run. tests/integration imports and validates many routes
+# against emulated PostGIS and outgrows go test's 10-minute default; it took
+# about 63 minutes on 2026-11-23 (the full serial run about 65), so the full
+# suite needs a larger value such as 90m. A hung test still fails at this bound.
 INTEGRATION_TIMEOUT ?= 45m
 
 # Set to 0 to bootstrap without Playwright's Chromium. `check` never launches a
@@ -120,9 +122,11 @@ test:
 	@if [ -f web/package.json ]; then "$(NPM)" --prefix web test; fi
 
 # Integration tests live in tests/integration or, behind the `integration`
-# build tag, beside the internal use case they prove.
+# build tag, beside the internal use case they prove. `-p 1` runs one package
+# at a time: every package shares one database and global rows such as the
+# observed forecast run, so concurrent packages break each other's fixtures.
 test-integration:
-	DATABASE_URL="$(DATABASE_URL)" $(GO) test -count=1 -timeout $(INTEGRATION_TIMEOUT) -tags=integration $(if $(RUN),-run '$(RUN)') ./tests/integration/... ./internal/...
+	DATABASE_URL="$(DATABASE_URL)" $(GO) test -p 1 -count=1 -timeout $(INTEGRATION_TIMEOUT) -tags=integration $(if $(RUN),-run '$(RUN)') ./tests/integration/... ./internal/...
 
 lint: lint-go
 	@files="$$(git ls-files '*.go')"; \
