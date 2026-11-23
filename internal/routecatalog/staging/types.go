@@ -56,10 +56,12 @@ const (
 	RetiredNeverRegistered RetirementOutcome = "never_registered"
 )
 
-// StageInput identifies the approved revision to stage.
+// StageInput identifies the publishable revision to stage. Origin is the path
+// the caller publishes; a revision of another origin is ErrWrongState.
 type StageInput struct {
 	RouteID        uuid.UUID
 	RevisionNumber int
+	Origin         routecatalog.Origin
 }
 
 // CancelInput closes one approved, unpublished revision for publication with
@@ -97,11 +99,12 @@ type Target struct {
 }
 
 // Revision is the serialized view of one route revision that staging needs.
-// Track and Points are its frozen approved content.
+// Track and Points are its frozen content.
 type Revision struct {
 	ID                  int64
 	RouteID             uuid.UUID
 	Number              int
+	Origin              routecatalog.Origin
 	State               routecatalog.EditorialState
 	Published           bool
 	Consumed            bool

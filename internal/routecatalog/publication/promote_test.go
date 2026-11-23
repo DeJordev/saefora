@@ -137,6 +137,89 @@ func TestPromoteKeepsIneligibleRevisionsPrivate(t *testing.T) {
 	}
 }
 
+// TestPromoteKeepsOriginsApart proves that each origin publishes only through
+// its own path and state: a validated synced revision through the synced path,
+// and an approved manual revision through the manual one.
+func TestPromoteKeepsOriginsApart(t *testing.T) {
+	manual, synced := routecatalog.OriginManual, routecatalog.OriginSynced
+	cases := []struct {
+		name           string
+		stored, caller routecatalog.Origin
+		state          routecatalog.EditorialState
+		published      bool
+	}{
+		{"validated synced revision by sync", synced, synced, routecatalog.StateValidated, true},
+		{"validated synced revision by an editor", synced, manual, routecatalog.StateValidated, false},
+		{"approved manual revision by sync", manual, synced, routecatalog.StateApproved, false},
+		{"validated manual revision by sync", manual, synced, routecatalog.StateValidated, false},
+		{"approved synced revision by sync", synced, synced, routecatalog.StateApproved, false},
+		{"draft synced revision by sync", synced, synced, routecatalog.StateDraft, false},
+		{"rejected synced revision by sync", synced, synced, routecatalog.StateRejected, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			c := stagedCandidate(3)
+			c.Origin, c.State = tc.stored, tc.state
+			if c.Origin == synced {
+				c.SyncActor = "sync:osm"
+			}
+			store := newFakeStore(c)
+			in := promoteInput(c, "sync:osm")
+			in.Origin = tc.caller
+
+			_, err := publication.NewUseCase(store, &fakeRetirer{}, fixedClock(promoteTime)).Promote(context.Background(), in)
+
+			if tc.published && err != nil {
+				t.Fatalf("Promote: %v", err)
+			}
+			if !tc.published && !errors.Is(err, publication.ErrWrongState) {
+				t.Fatalf("Promote: %v, want ErrWrongState", err)
+			}
+			if store.public() != tc.published {
+				t.Fatalf("public = %v, want %v", store.public(), tc.published)
+			}
+		})
+	}
+}
+
+func TestPromoteConfirmsAPublicRevisionOnlyThroughItsOrigin(t *testing.T) {
+	c := stagedCandidate(3)
+	c.Published, c.Current = true, &publication.PublicRevision{ID: c.ID, Number: c.Number}
+	c.Decision = &publication.Decision{ID: 9, Actor: "editora", DecidedAt: promoteTime.Add(-time.Hour)}
+	in := promoteInput(c, "sync:osm")
+	in.Origin = routecatalog.OriginSynced
+
+	_, err := publication.NewUseCase(newFakeStore(c), &fakeRetirer{}, fixedClock(promoteTime)).Promote(context.Background(), in)
+	if !errors.Is(err, publication.ErrWrongState) {
+		t.Fatalf("Promote: %v, want ErrWrongState", err)
+	}
+}
+
+func TestPromoteRefusesAnActorFromAnotherProvider(t *testing.T) {
+	c := stagedCandidate(3)
+	c.Origin, c.State = routecatalog.OriginSynced, routecatalog.StateValidated
+	c.SyncActor = "sync:xunta"
+	store := newFakeStore(c)
+	in := promoteInput(c, "sync:osm")
+	in.Origin = routecatalog.OriginSynced
+
+	_, err := publication.NewUseCase(store, &fakeRetirer{}, fixedClock(promoteTime)).Promote(context.Background(), in)
+	if !errors.Is(err, publication.ErrWrongState) || store.public() {
+		t.Fatalf("Promote with an unrelated actor: %v, public = %v", err, store.public())
+	}
+}
+
+func TestPromoteRefusesAManualRevisionUnderASourceIdentity(t *testing.T) {
+	c := stagedCandidate(3)
+	c.SyncActor = "sync:xunta"
+	store := newFakeStore(c)
+
+	_, err := publication.NewUseCase(store, &fakeRetirer{}, fixedClock(promoteTime)).Promote(context.Background(), promoteInput(c, "editor"))
+	if !errors.Is(err, publication.ErrWrongState) || store.public() {
+		t.Fatalf("Promote a manual revision under a source identity: %v, public = %v", err, store.public())
+	}
+}
+
 func TestPromoteWrongStateKindsMatchTheCategory(t *testing.T) {
 	for _, err := range []error{publication.ErrNotStaged, publication.ErrStagingClosed, publication.ErrPermissionExpired} {
 		if !errors.Is(err, publication.ErrWrongState) {

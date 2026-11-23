@@ -14,7 +14,8 @@ import (
 	"github.com/DeJordev/saefora/internal/routecatalog/staging"
 )
 
-// UseCase publishes approved, fully staged route revisions.
+// UseCase publishes fully staged route revisions in their origin's
+// publishable state.
 type UseCase struct {
 	store   Store
 	retirer Retirer
@@ -41,10 +42,11 @@ func (uc *UseCase) Observe(ctx context.Context, routeID uuid.UUID) (RouteState, 
 	return state, nil
 }
 
-// Promote makes an approved revision whose forecast targets are all staged
-// the route's public revision, recording the actor's decision atomically
-// with the public pointer. It publishes a route for the first time, replaces
-// its public revision, or restores a withdrawn route under the same id.
+// Promote makes a revision in its origin's publishable state, whose forecast
+// targets are all staged, the route's public revision, recording the actor's
+// decision atomically with the public pointer. It publishes a route for the
+// first time, replaces its public revision, or restores a withdrawn route
+// under the same id.
 // Every failure before the commit leaves the prior public state, withdrawal,
 // decision history and references unchanged; a route state other than
 // in.Observed is ErrConflict.
@@ -65,6 +67,9 @@ func (uc *UseCase) Promote(ctx context.Context, in PromoteInput) (Result, error)
 		if err != nil {
 			return err
 		}
+		if c.Origin != in.Origin || !c.acceptsActor(in.Actor) {
+			return ErrWrongState
+		}
 		if c.Decision != nil {
 			result, err = confirmed(c)
 			return err
@@ -76,6 +81,13 @@ func (uc *UseCase) Promote(ctx context.Context, in PromoteInput) (Result, error)
 		return Result{}, categorized(err)
 	}
 	return uc.retireReplaced(ctx, result)
+}
+
+func (c Candidate) acceptsActor(actor string) bool {
+	if c.Origin == routecatalog.OriginSynced {
+		return c.SyncActor == actor
+	}
+	return c.SyncActor == ""
 }
 
 // publish switches the route to an eligible candidate that has no decision.
@@ -160,7 +172,7 @@ func eligibleTargets(c Candidate, at time.Time) ([]staging.Target, error) {
 	switch {
 	case c.Published:
 		return nil, Failure(ErrCorruptData, errors.New("public revision has no publication decision"))
-	case c.State != routecatalog.StateApproved || c.Consumed:
+	case c.State != c.Origin.PublishableState() || c.Consumed:
 		return nil, ErrWrongState
 	}
 	if err := requireReady(c.Staging); err != nil {

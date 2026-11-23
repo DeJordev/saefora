@@ -26,7 +26,7 @@ type stagingSession struct {
 }
 
 const loadStagingRevisionQuery = `
-SELECT r.revision_number, r.editorial_state, r.resolved_into_revision_id IS NOT NULL,
+SELECT r.revision_number, r.origin, r.editorial_state, r.resolved_into_revision_id IS NOT NULL,
        COALESCE(ro.current_public_revision_id = r.id, false), r.permission_expires_at,
        ST_AsBinary(r.track)::bytea
 FROM route_revisions r
@@ -44,11 +44,11 @@ func (s *stagingSession) Load(ctx context.Context) (staging.Revision, error) {
 
 	rev := staging.Revision{ID: s.revisionID, RouteID: s.routeID}
 	var number int32
-	var state string
+	var origin, state string
 	var expires pgtype.Timestamptz
 	var wkb []byte
 	err = tx.QueryRow(ctx, loadStagingRevisionQuery, s.revisionID).
-		Scan(&number, &state, &rev.Consumed, &rev.Published, &expires, &wkb)
+		Scan(&number, &origin, &state, &rev.Consumed, &rev.Published, &expires, &wkb)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return staging.Revision{}, staging.ErrNotFound
 	}
@@ -56,6 +56,9 @@ func (s *stagingSession) Load(ctx context.Context) (staging.Revision, error) {
 		return staging.Revision{}, fmt.Errorf("read staging revision: %w", err)
 	}
 	rev.Number, rev.State, rev.PermissionExpiresAt = int(number), routecatalog.EditorialState(state), pointerFromTimestamptz(expires)
+	if rev.Origin, err = routecatalog.ParseOrigin(origin); err != nil {
+		return staging.Revision{}, staging.Failure(staging.ErrCorruptData, err)
+	}
 	if rev.Track, err = WKBToCoordinates(wkb); err != nil {
 		return staging.Revision{}, staging.Failure(staging.ErrCorruptData, fmt.Errorf("decode track geometry: %w", err))
 	}

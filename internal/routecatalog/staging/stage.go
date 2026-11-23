@@ -9,7 +9,7 @@ import (
 	"github.com/DeJordev/saefora/internal/routecatalog"
 )
 
-// UseCase stages and retires the forecast targets of approved revisions.
+// UseCase stages and retires the forecast targets of publishable revisions.
 // No operation changes a route's public revision.
 type UseCase struct {
 	store    Store
@@ -23,8 +23,8 @@ func NewUseCase(store Store, registry Registry, now func() time.Time) *UseCase {
 	return &UseCase{store: store, registry: registry, now: now}
 }
 
-// Stage registers every unconfirmed reference of an approved, unpublished,
-// unexpired revision and marks its staging ready once all are confirmed.
+// Stage registers every unconfirmed reference of an unpublished, unexpired
+// revision in its origin's publishable state and marks its staging ready once all are confirmed.
 // Repeating it resumes an incomplete staging and confirms a ready one without
 // registry calls. A failure leaves durable, resumable progress and returns a
 // safe category; the revision remains private in every case.
@@ -38,7 +38,7 @@ func (uc *UseCase) Stage(ctx context.Context, in StageInput) (Result, error) {
 		if err != nil {
 			return err
 		}
-		refs, err := uc.openIntent(ctx, s, rev)
+		refs, err := uc.openIntent(ctx, s, rev, in.Origin)
 		if err != nil {
 			return err
 		}
@@ -58,9 +58,9 @@ func (uc *UseCase) Stage(ctx context.Context, in StageInput) (Result, error) {
 
 // openIntent checks eligibility and returns the revision's references in
 // editorial order, saving a new intent before any registry call.
-func (uc *UseCase) openIntent(ctx context.Context, s Session, rev Revision) ([]Reference, error) {
+func (uc *UseCase) openIntent(ctx context.Context, s Session, rev Revision, origin routecatalog.Origin) ([]Reference, error) {
 	now := uc.now()
-	if err := requireStageable(rev, now); err != nil {
+	if err := requireStageable(rev, origin, now); err != nil {
 		return nil, err
 	}
 	expected, err := expectedReferences(rev)
@@ -117,13 +117,13 @@ func (uc *UseCase) register(ctx context.Context, s Session, rev Revision, ref Re
 	return got.Revision, nil
 }
 
-func requireStageable(rev Revision, now time.Time) error {
+func requireStageable(rev Revision, origin routecatalog.Origin, now time.Time) error {
 	switch {
 	case rev.Published:
 		return ErrPublished
 	case rev.closed():
 		return ErrClosed
-	case rev.State != routecatalog.StateApproved || rev.Consumed:
+	case rev.Origin != origin || rev.State != rev.Origin.PublishableState() || rev.Consumed:
 		return ErrWrongState
 	case expired(rev, now):
 		return ErrPermissionExpired

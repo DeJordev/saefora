@@ -55,6 +55,9 @@ func (s *Store) ResolveDuplicate(ctx context.Context, input duplicates.Resolutio
 func (s *Store) applyResolution(ctx context.Context, tx pgx.Tx, input duplicates.ResolutionInput, src sourceRevisionRow, candRevIDs []int64) (duplicates.ResolutionResult, error) {
 	switch input.DecisionKind {
 	case duplicates.DecisionKindExistingRoute:
+		if err := requireManualDuplicateTarget(ctx, tx, *input.TargetRouteID); err != nil {
+			return duplicates.ResolutionResult{}, err
+		}
 		return s.resolveExistingRoute(ctx, tx, input, src, candRevIDs)
 	case duplicates.DecisionKindDistinctIdentity:
 		return s.resolveDistinctIdentity(ctx, tx, input, src, candRevIDs)
@@ -63,23 +66,42 @@ func (s *Store) applyResolution(ctx context.Context, tx pgx.Tx, input duplicates
 	}
 }
 
+// A source identity is assigned when its route is created and persists through
+// withdrawals. Checking it in the same snapshot avoids crossing origins.
+func requireManualDuplicateTarget(ctx context.Context, tx pgx.Tx, routeID uuid.UUID) error {
+	var synced bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM route_source_identities WHERE route_id = $1)`,
+		pgtype.UUID{Bytes: routeID, Valid: true}).Scan(&synced)
+	if err != nil {
+		return fmt.Errorf("%w: check target route origin: %w", duplicates.ErrStorageFailure, err)
+	}
+	if synced {
+		return duplicates.ErrInvalidInput
+	}
+	return nil
+}
+
 func (s *Store) lockSourceRevision(ctx context.Context, tx pgx.Tx, routeID uuid.UUID, revNum int) (sourceRevisionRow, error) {
 	query := `
-		SELECT r.id, r.route_id, r.resolved_into_revision_id, ro.current_public_revision_id
+		SELECT r.id, r.route_id, r.resolved_into_revision_id, ro.current_public_revision_id, r.origin = 'manual'
 		FROM route_revisions r
 		JOIN routes ro ON r.route_id = ro.id
 		WHERE r.route_id = $1 AND r.revision_number = $2
 		FOR UPDATE OF ro, r;`
 
 	var row sourceRevisionRow
+	var manual bool
 	err := tx.QueryRow(ctx, query, pgtype.UUID{Bytes: routeID, Valid: true}, int32(revNum)).Scan(
-		&row.id, &row.routeID, &row.resolvedIntoRevID, &row.currentPublicRevID,
+		&row.id, &row.routeID, &row.resolvedIntoRevID, &row.currentPublicRevID, &manual,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return sourceRevisionRow{}, duplicates.ErrNotFound
 		}
 		return sourceRevisionRow{}, fmt.Errorf("%w: query source revision: %w", duplicates.ErrStorageFailure, err)
+	}
+	if !manual {
+		return sourceRevisionRow{}, duplicates.ErrInvalidInput
 	}
 	return row, nil
 }

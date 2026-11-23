@@ -22,6 +22,12 @@ const (
 	// cancellation and retirement hold on the same key, and ends with the
 	// transaction.
 	lockPromotionRevisionQuery = `SELECT pg_advisory_xact_lock(hashtextextended('routecatalog.target_staging:' || $1::bigint::text, 0))`
+	// The revision's origin and its route's provider are immutable.
+	promotionRevisionQuery = `
+SELECT r.id, r.origin, COALESCE('sync:' || i.provider, '')
+FROM route_revisions r
+LEFT JOIN route_source_identities i ON i.route_id = r.route_id
+WHERE r.route_id = $1 AND r.revision_number = $2`
 )
 
 // WithPromotion implements publication.Store. It runs fn in one
@@ -49,12 +55,11 @@ func (s *Store) WithPromotion(
 		return publication.Failure(publication.ErrStorageFailure, fmt.Errorf("begin promotion: %w", err))
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-
-	revisionID, err := lockPromotion(ctx, tx, routeID, revisionNumber)
+	revision, err := lockPromotion(ctx, tx, routeID, revisionNumber)
 	if err != nil {
 		return err
 	}
-	if err := fn(ctx, &publicationSession{tx: tx, routeID: routeID, revisionID: revisionID}); err != nil {
+	if err := fn(ctx, &publicationSession{tx: tx, routeID: routeID, revision: revision}); err != nil {
 		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -63,45 +68,57 @@ func (s *Store) WithPromotion(
 	return nil
 }
 
-func lockPromotion(ctx context.Context, tx pgx.Tx, routeID uuid.UUID, revisionNumber int) (int64, error) {
-	var revisionID int64
-	err := tx.QueryRow(ctx, revisionIDQuery, pgtype.UUID{Bytes: routeID, Valid: true}, int32(revisionNumber)).Scan(&revisionID)
+type promotionRevision struct {
+	id        int64
+	origin    routecatalog.Origin
+	syncActor string
+}
+
+func lockPromotion(ctx context.Context, tx pgx.Tx, routeID uuid.UUID, revisionNumber int) (promotionRevision, error) {
+	var revision promotionRevision
+	var origin string
+	routeUUID := pgtype.UUID{Bytes: routeID, Valid: true}
+	err := tx.QueryRow(ctx, promotionRevisionQuery, routeUUID, int32(revisionNumber)).Scan(&revision.id, &origin, &revision.syncActor)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, publication.ErrNotFound
+		return promotionRevision{}, publication.ErrNotFound
 	}
 	if err != nil {
-		return 0, publication.Failure(publication.ErrStorageFailure, fmt.Errorf("resolve promotion revision: %w", err))
+		return promotionRevision{}, publication.Failure(publication.ErrStorageFailure, fmt.Errorf("resolve promotion revision: %w", err))
 	}
-	if _, err := tx.Exec(ctx, lockPromotionRevisionQuery, revisionID); err != nil {
-		return 0, publication.Failure(publication.ErrStorageFailure, fmt.Errorf("lock promotion revision: %w", err))
+	if revision.origin, err = routecatalog.ParseOrigin(origin); err != nil {
+		return promotionRevision{}, publication.Failure(publication.ErrCorruptData, err)
 	}
-	if _, err := generated.New(tx).LockPromotionRoute(ctx, pgtype.UUID{Bytes: routeID, Valid: true}); err != nil {
-		return 0, publication.Failure(publication.ErrStorageFailure, fmt.Errorf("lock promotion route: %w", err))
+	if _, err := tx.Exec(ctx, lockPromotionRevisionQuery, revision.id); err != nil {
+		return promotionRevision{}, publication.Failure(publication.ErrStorageFailure, fmt.Errorf("lock promotion revision: %w", err))
 	}
-	return revisionID, nil
+	if _, err := generated.New(tx).LockPromotionRoute(ctx, routeUUID); err != nil {
+		return promotionRevision{}, publication.Failure(publication.ErrStorageFailure, fmt.Errorf("lock promotion route: %w", err))
+	}
+	return revision, nil
 }
 
 // publicationSession implements publication.Session inside the promotion
 // transaction; nothing it writes is visible unless that transaction commits.
 type publicationSession struct {
-	tx         pgx.Tx
-	routeID    uuid.UUID
-	revisionID int64
+	tx       pgx.Tx
+	routeID  uuid.UUID
+	revision promotionRevision
 }
 
 // Load reads the locked revision, its points, staging and publication
 // decision, and the route's current public revision.
 func (s *publicationSession) Load(ctx context.Context) (publication.Candidate, error) {
 	c := publication.Candidate{}
-	c.ID, c.RouteID = s.revisionID, s.routeID
-	row, err := generated.New(s.tx).LoadPromotion(ctx, s.revisionID)
+	c.ID, c.RouteID = s.revision.id, s.routeID
+	c.Origin, c.SyncActor = s.revision.origin, s.revision.syncActor
+	row, err := generated.New(s.tx).LoadPromotion(ctx, c.ID)
 	if err != nil {
 		return publication.Candidate{}, fmt.Errorf("read promotion revision: %w", err)
 	}
 	c.Number = int(row.RevisionNumber)
 	c.State = routecatalog.EditorialState(row.EditorialState)
 	c.Consumed = row.ResolvedIntoRevisionID.Valid
-	c.Published = row.CurrentPublicRevisionID.Valid && row.CurrentPublicRevisionID.Int64 == s.revisionID
+	c.Published = row.CurrentPublicRevisionID.Valid && row.CurrentPublicRevisionID.Int64 == c.ID
 	c.Withdrawn = row.WithdrawnAt.Valid
 	c.Current = publicRevision(row.CurrentPublicRevisionID, row.CurrentRevisionNumber, row.CurrentRetirement)
 	c.PermissionExpiresAt = pointerFromTimestamptz(row.PermissionExpiresAt)
@@ -118,10 +135,10 @@ func (s *publicationSession) Load(ctx context.Context) (publication.Candidate, e
 	if c.Track, err = WKBToCoordinates(row.TrackWkb); err != nil {
 		return publication.Candidate{}, publication.Failure(publication.ErrCorruptData, fmt.Errorf("decode track geometry: %w", err))
 	}
-	if c.Points, err = stagingPoints(ctx, s.tx, s.revisionID); err != nil {
+	if c.Points, err = stagingPoints(ctx, s.tx, c.ID); err != nil {
 		return publication.Candidate{}, err
 	}
-	if c.Staging, err = loadStaging(ctx, s.tx, s.revisionID); err != nil {
+	if c.Staging, err = loadStaging(ctx, s.tx, c.ID); err != nil {
 		return publication.Candidate{}, err
 	}
 	return c, nil

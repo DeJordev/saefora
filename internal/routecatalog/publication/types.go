@@ -5,11 +5,14 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/DeJordev/saefora/internal/routecatalog"
 	"github.com/DeJordev/saefora/internal/routecatalog/staging"
 )
 
-// PromoteInput identifies the approved revision to publish and the nonblank
-// actor who decides it. Observed is the route state the caller saw before
+// PromoteInput identifies the revision to publish and the nonblank actor who
+// decides it. Origin is the path the caller publishes; a revision of another
+// origin is ErrWrongState. For synced revisions, Actor must match the stored
+// source identity. Observed is the route state the caller saw before
 // staging the revision; a publication that finds another state under its
 // locks is ErrConflict instead of silently replacing the winner of a
 // competing decision. The zero Observed is a route that was never public.
@@ -17,6 +20,7 @@ type PromoteInput struct {
 	RouteID        uuid.UUID
 	RevisionNumber int
 	Actor          string
+	Origin         routecatalog.Origin
 	Observed       RouteState
 }
 
@@ -110,6 +114,8 @@ type ExpiryOutcome struct {
 // decision replaced.
 type Candidate struct {
 	staging.Revision
+	// SyncActor is the actor of the route's source identity, when present.
+	SyncActor  string
 	Current    *PublicRevision
 	Withdrawn  bool
 	Decision   *Decision

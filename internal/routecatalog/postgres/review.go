@@ -66,7 +66,7 @@ func isSerializationFailure(err error) bool {
 }
 
 const lockReviewRevisionQuery = `
-SELECT r.id, r.editorial_state, r.resolved_into_revision_id IS NOT NULL,
+SELECT r.id, r.origin, r.editorial_state, r.resolved_into_revision_id IS NOT NULL,
        COALESCE(ro.current_public_revision_id = r.id, false), r.duplicate_resolution_id
 FROM route_revisions r
 JOIN routes ro ON ro.id = r.route_id
@@ -75,15 +75,22 @@ FOR UPDATE OF ro, r`
 
 func lockReviewRevision(ctx context.Context, tx pgx.Tx, routeID uuid.UUID, revisionNumber int) (review.Revision, error) {
 	rev := review.Revision{RouteID: routeID, Number: revisionNumber}
-	var state string
+	var origin, state string
 	var resolutionID pgtype.Int8
 	err := tx.QueryRow(ctx, lockReviewRevisionQuery, pgtype.UUID{Bytes: routeID, Valid: true}, int32(revisionNumber)).
-		Scan(&rev.ID, &state, &rev.Consumed, &rev.Published, &resolutionID)
+		Scan(&rev.ID, &origin, &state, &rev.Consumed, &rev.Published, &resolutionID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return review.Revision{}, review.ErrNotFound
 	}
 	if err != nil {
 		return review.Revision{}, review.Failure(review.ErrStorageFailure, fmt.Errorf("lock review revision: %w", err))
+	}
+	parsed, err := routecatalog.ParseOrigin(origin)
+	if err != nil {
+		return review.Revision{}, review.Failure(review.ErrCorruptData, err)
+	}
+	if parsed != routecatalog.OriginManual {
+		return review.Revision{}, review.ErrWrongState
 	}
 	rev.State = routecatalog.EditorialState(state)
 	if rev.Decisions, err = loadDecisions(ctx, tx, rev.ID); err != nil {

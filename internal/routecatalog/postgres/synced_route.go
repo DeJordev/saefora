@@ -1,0 +1,169 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/DeJordev/saefora/internal/routecatalog"
+	"github.com/DeJordev/saefora/internal/routecatalog/gpx"
+	"github.com/DeJordev/saefora/internal/routecatalog/postgres/generated"
+	"github.com/DeJordev/saefora/internal/routecatalog/review"
+	"github.com/DeJordev/saefora/internal/routecatalog/syncedroute"
+)
+
+// AdmitRevision implements syncedroute.Store. One repeatable-read transaction
+// inserts the admission, assesses its track and records its validation, so an
+// omission rolls back every row.
+func (s *Store) AdmitRevision(ctx context.Context, rev syncedroute.NewRevision, accept func(syncedroute.Assessment) error) error {
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead})
+	if err != nil {
+		return fmt.Errorf("begin synced admission: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	qtx := s.queries.WithTx(tx)
+	revisionID, err := insertSyncedRevision(ctx, tx, qtx, rev)
+	if err != nil {
+		return err
+	}
+	if err := insertSyncedPoints(ctx, qtx, revisionID, rev.Record); err != nil {
+		return err
+	}
+	if err := insertSyncedSource(ctx, tx, revisionID, rev); err != nil {
+		return err
+	}
+	if err := validateSynced(ctx, &reviewTx{tx: tx, queries: qtx}, revisionID, rev, accept); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit synced admission: %w", err)
+	}
+	return nil
+}
+
+const insertSourceIdentityQuery = `
+INSERT INTO route_source_identities (route_id, provider, source_key) VALUES ($1, $2, $3)`
+
+const insertSyncedRevisionQuery = `
+INSERT INTO route_revisions (
+	route_id, revision_number, origin, source, track, distance_m, calculated_ascent_m,
+	short_description_gl, intended_duration_minutes
+) VALUES ($1, $2, 'synced', $3, ST_SetSRID(ST_GeomFromWKB($4::bytea), 4326), $5, $6, $7, $8)
+RETURNING id`
+
+func insertSyncedRevision(ctx context.Context, tx pgx.Tx, qtx *generated.Queries, rev syncedroute.NewRevision) (int64, error) {
+	routeID, record := pgtype.UUID{Bytes: rev.RouteID, Valid: true}, rev.Record
+	if _, err := qtx.CreateRoute(ctx, routeID); err != nil {
+		return 0, fmt.Errorf("insert synced route: %w", err)
+	}
+	_, err := tx.Exec(ctx, insertSourceIdentityQuery, routeID, string(record.Identity.Provider), record.Identity.Key)
+	if isKnownIdentity(err) {
+		return 0, syncedroute.ErrIdentityExists
+	}
+	if err != nil {
+		return 0, fmt.Errorf("insert route source identity: %w", err)
+	}
+	var id int64
+	err = tx.QueryRow(ctx, insertSyncedRevisionQuery, routeID, rev.Number, record.Identity.String(),
+		CoordinatesToWKB(record.Track), record.DistanceMeters, record.AscentMeters,
+		textFromPointer(record.DescriptionGL), record.DurationMinutes).Scan(&id)
+	if err != nil {
+		return 0, fmt.Errorf("insert synced revision: %w", err)
+	}
+	return id, nil
+}
+
+func isKnownIdentity(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.ConstraintName == "route_source_identities_provider_source_key_key"
+}
+
+func insertSyncedPoints(ctx context.Context, qtx *generated.Queries, revisionID int64, record syncedroute.Record) error {
+	for ordinal, point := range record.Points {
+		_, err := qtx.CreateRouteRevisionPoint(ctx, generated.CreateRouteRevisionPointParams{
+			RouteRevisionID:         revisionID,
+			Ordinal:                 int32(ordinal),
+			GpxIndex:                int32(point.TrackIndex),
+			EditorialAltitudeM:      pgtype.Float8{Float64: point.AltitudeMeters, Valid: true},
+			EditorialAltitudeSource: nullText(record.Elevation.Model),
+		})
+		if err != nil {
+			return fmt.Errorf("insert synced point %d: %w", ordinal, err)
+		}
+	}
+	return nil
+}
+
+const insertRevisionSourceQuery = `
+INSERT INTO route_revision_sources (
+	route_revision_id, route_id, name_text, name_lang, source_url, license, license_url,
+	attribution, attribution_url, author, extracted_at, source_updated_on, updated_on_kind,
+	portal_updated_on, source_version, content_sha256, route_character, duration_kind,
+	elevation_model, elevation_license, elevation_license_url, elevation_attribution, elevation_input_sha256
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)`
+
+func insertSyncedSource(ctx context.Context, tx pgx.Tx, revisionID int64, rev syncedroute.NewRevision) error {
+	record := rev.Record
+	source, elevation := record.Source, record.Elevation
+	_, err := tx.Exec(ctx, insertRevisionSourceQuery,
+		revisionID, pgtype.UUID{Bytes: rev.RouteID, Valid: true}, record.Name.Text, record.Name.Language,
+		source.URL, source.License, source.LicenseURL, source.Attribution, source.AttributionURL, source.Author,
+		source.ExtractedAt, dateFromPointer(source.UpdatedOn), source.UpdatedOnKind, dateFromPointer(source.PortalUpdatedOn),
+		source.Version, source.ContentSHA256, nullText(record.Character), record.DurationKind,
+		elevation.Model, elevation.License, elevation.LicenseURL, elevation.Attribution, elevation.InputSHA256)
+	if err != nil {
+		return fmt.Errorf("insert route revision source: %w", err)
+	}
+	return nil
+}
+
+// validateSynced assesses the inserted track and, when accept allows it,
+// records the source's validation decision over the normalized content.
+func validateSynced(ctx context.Context, t *reviewTx, revisionID int64, rev syncedroute.NewRevision, accept func(syncedroute.Assessment) error) error {
+	var found syncedroute.Assessment
+	var err error
+	track, indices := syncedGeometry(rev.Record)
+	if found.Geography, err = t.Evaluate(ctx, track, indices, nil); err != nil {
+		return fmt.Errorf("assess synced track: %w", err)
+	}
+	if found.Duplicates, err = t.FindCandidates(ctx, rev.RouteID, rev.Number); err != nil {
+		return fmt.Errorf("search synced track duplicates: %w", err)
+	}
+	if err := accept(found); err != nil {
+		return err
+	}
+	_, err = t.RecordDecision(ctx, review.NewDecision{
+		RevisionID: revisionID, RouteID: rev.RouteID, Kind: review.DecisionValidate, Actor: rev.Actor, DecidedAt: rev.DecidedAt,
+		Previous: routecatalog.StateDraft, Resulting: routecatalog.StateValidated,
+		ContentDigest: rev.Record.Source.ContentSHA256, Geography: &found.Geography,
+	})
+	if err != nil {
+		return fmt.Errorf("record synced validation: %w", err)
+	}
+	return nil
+}
+
+func syncedGeometry(record syncedroute.Record) (gpx.Track, []int) {
+	track := gpx.Track{Points: make([]gpx.Point, len(record.Track))}
+	for i, c := range record.Track {
+		track.Points[i] = gpx.Point{Latitude: c.Latitude, Longitude: c.Longitude}
+	}
+	indices := make([]int, len(record.Points))
+	for i, p := range record.Points {
+		indices[i] = p.TrackIndex
+	}
+	return track, indices
+}
+
+func dateFromPointer(day *time.Time) pgtype.Date {
+	if day == nil {
+		return pgtype.Date{}
+	}
+	return pgtype.Date{Time: *day, Valid: true}
+}
