@@ -21,6 +21,10 @@ import (
 // does not prevent an explicit withdrawal. Every failure before the commit
 // leaves the publication and references unchanged.
 //
+// Withdraw is the manual path, so an actor named like a source is
+// ErrInvalidInput. Withdrawing a route with a source identity also blocks
+// publishing its synced revisions, in the same transaction.
+//
 // After the withdrawal commits, Withdraw attempts once to retire the
 // revision's references. When that stays incomplete it returns the committed
 // result together with an error in category ErrRetirementPending. Repeating
@@ -102,5 +106,12 @@ func requireLiveStaging(c Candidate) error {
 
 func validWithdrawal(in WithdrawInput) bool {
 	return in.RouteID != uuid.Nil && in.RevisionNumber > 0 && in.RevisionNumber <= math.MaxInt32 &&
-		strings.TrimSpace(in.Actor) != "" && strings.TrimSpace(in.Reason) != ""
+		manualActor(in.Actor) && strings.TrimSpace(in.Reason) != ""
+}
+
+// manualActor reports whether actor is nonblank and outside the namespace
+// reserved for sources, such as sync:osm.
+func manualActor(actor string) bool {
+	actor = strings.TrimSpace(actor)
+	return actor != "" && !strings.HasPrefix(actor, "sync:")
 }

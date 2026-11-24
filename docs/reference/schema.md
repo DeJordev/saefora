@@ -369,7 +369,8 @@ manual dunha ruta con identidade de orixe. A migración enche a táboa coas
 retiradas vixentes destas rutas. Cada ruta admite un único bloqueo activo.
 O levantamento rexistra data, actor, motivo privado e número máximo de revisión
 nunha soa operación. A migración só se pode desfacer coa táboa baleira.
-A migración prepara o esquema. O fluxo administrativo incorpórase por separado.
+`admin route withdraw` escribe o bloqueo na transacción da retirada e a
+publicación compróbao. Aínda non hai ningunha orde para levantalo.
 
 `route_withdrawal_decisions` garda a retirada administrativa dunha revisión
 publicada co actor, o motivo e o momento da decisión. Escríbese na mesma

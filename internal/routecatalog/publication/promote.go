@@ -30,7 +30,9 @@ func NewUseCase(store Store, retirer Retirer, now func() time.Time) *UseCase {
 }
 
 // Observe returns the route's committed publication state, which a caller
-// passes back as PromoteInput.Observed after staging the revision.
+// passes back as PromoteInput.Observed after staging the revision. It returns
+// ErrSyncBlocked while a manual withdrawal blocks the route, so that no
+// forecast target is staged for a publication that Promote would refuse.
 func (uc *UseCase) Observe(ctx context.Context, routeID uuid.UUID) (RouteState, error) {
 	if routeID == uuid.Nil {
 		return RouteState{}, ErrInvalidInput
@@ -49,7 +51,8 @@ func (uc *UseCase) Observe(ctx context.Context, routeID uuid.UUID) (RouteState, 
 // under the same id.
 // Every failure before the commit leaves the prior public state, withdrawal,
 // decision history and references unchanged; a route state other than
-// in.Observed is ErrConflict.
+// in.Observed is ErrConflict. A synced revision that a manual withdrawal of its
+// route blocks is ErrSyncBlocked, whatever its state.
 //
 // After a replacement or restoration commits, Promote attempts once to retire
 // the replaced revision's forecast target references. When that retirement
@@ -69,6 +72,9 @@ func (uc *UseCase) Promote(ctx context.Context, in PromoteInput) (Result, error)
 		}
 		if c.Origin != in.Origin || !c.acceptsActor(in.Actor) {
 			return ErrWrongState
+		}
+		if c.SyncBlocked {
+			return ErrSyncBlocked
 		}
 		if c.Decision != nil {
 			result, err = confirmed(c)

@@ -115,12 +115,15 @@ type ExpiryOutcome struct {
 type Candidate struct {
 	staging.Revision
 	// SyncActor is the actor of the route's source identity, when present.
-	SyncActor  string
-	Current    *PublicRevision
-	Withdrawn  bool
-	Decision   *Decision
-	Replaced   *PublicRevision
-	Withdrawal *Decision
+	SyncActor string
+	// SyncBlocked reports whether a manual withdrawal of the route blocks this
+	// revision: its block is active, or was lifted once the revision existed.
+	SyncBlocked bool
+	Current     *PublicRevision
+	Withdrawn   bool
+	Decision    *Decision
+	Replaced    *PublicRevision
+	Withdrawal  *Decision
 	// Expiry is the recorded automatic expiry of this revision, if any.
 	Expiry *Expiry
 }

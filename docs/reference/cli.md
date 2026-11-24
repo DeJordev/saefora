@@ -328,7 +328,8 @@ replaced_target_retirement: retired
 
 `admin route withdraw` retira unha ruta do catálogo público. A orde esixe
 `--route-id`, `--revision`, un `--actor` non baleiro e un `--reason` non
-baleiro. A revisión debe ser a pública actual da
+baleiro. O actor non pode comezar por `sync:`, prefixo reservado ás fontes; se o
+fai, remata con código 2 sen cambiar nada. A revisión debe ser a pública actual da
 ruta: se xa non o é, porque outra decisión a substituíu ou restaurou a ruta
 cunha revisión nova, remata con código 2 e non cambia nada. Unha revisión que
 nunca foi pública, ou unha ruta ou revisión inexistente, tamén devolven
@@ -351,6 +352,12 @@ referencias pendentes. Se a resposta da base de datos se perdeu, a repetición
 descobre a retirada xa confirmada. Para restaurar a ruta hai que publicar
 unha revisión nova, validada e aprobada, con `admin route publish`; a
 publicación retirada non se pode republicar.
+
+Se a ruta ten identidade de orixe, a mesma transacción garda un bloqueo de
+republicación. Mentres estea activo, ningunha revisión sincronizada da ruta se
+publica, aínda que xa estivese validada ou preparada: o intento falla sen
+cambiar o estado público, os obxectivos nin o historial. Repetir a retirada non
+crea outro bloqueo. As rutas manuais non se bloquean.
 
 No éxito escribe `route_id`, `revision_number`, `state: withdrawn`,
 `decision_id` e `target_retirement`, con valor `retired` ou `pending`. Non

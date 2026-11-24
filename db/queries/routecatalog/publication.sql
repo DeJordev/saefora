@@ -9,7 +9,11 @@ SELECT r.revision_number, r.editorial_state, r.resolved_into_revision_id,
        d.id AS decision_id, d.actor, d.decided_at, d.replaced_revision_id,
        rep.revision_number AS replaced_revision_number, rs.retirement_status AS replaced_retirement,
        w.id AS withdrawal_id, w.actor AS withdrawal_actor, w.decided_at AS withdrawal_decided_at,
-       x.id AS expiry_id, x.effective_at AS expiry_effective_at, x.recorded_at AS expiry_recorded_at
+       x.id AS expiry_id, x.effective_at AS expiry_effective_at, x.recorded_at AS expiry_recorded_at,
+       EXISTS (
+         SELECT 1 FROM route_sync_blocks b
+         WHERE b.route_id = r.route_id AND (b.lifted_at IS NULL OR r.revision_number <= b.lifted_through_revision)
+       ) AS sync_blocked
 FROM route_revisions r
 JOIN routes ro ON ro.id = r.route_id
 LEFT JOIN route_revisions cur ON cur.id = ro.current_public_revision_id
@@ -22,7 +26,8 @@ LEFT JOIN route_permission_expiries x ON x.route_revision_id = r.id
 WHERE r.id = $1;
 
 -- name: ObserveRoute :one
-SELECT cur.revision_number AS public_revision_number, ro.withdrawn_at
+SELECT cur.revision_number AS public_revision_number, ro.withdrawn_at,
+       EXISTS (SELECT 1 FROM route_sync_blocks b WHERE b.route_id = ro.id AND b.lifted_at IS NULL) AS sync_blocked
 FROM routes ro
 LEFT JOIN route_revisions cur ON cur.id = ro.current_public_revision_id
 WHERE ro.id = $1;
@@ -51,6 +56,12 @@ WHERE id = sqlc.arg(route_id)
 INSERT INTO route_withdrawal_decisions (route_id, route_revision_id, actor, reason, decided_at)
 VALUES ($1, $2, $3, $4, $5)
 RETURNING id, actor, decided_at;
+
+-- name: InsertSyncBlock :exec
+INSERT INTO route_sync_blocks (route_revision_id, route_id)
+SELECT sqlc.arg(route_revision_id)::bigint, i.route_id
+FROM route_source_identities i
+WHERE i.route_id = sqlc.arg(route_id);
 
 -- name: IsVisiblePublicRevision :one
 SELECT EXISTS (

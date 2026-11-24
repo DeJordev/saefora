@@ -18,7 +18,8 @@ import (
 type Store interface {
 	WithPromotion(ctx context.Context, routeID uuid.UUID, revisionNumber int, fn func(context.Context, Session) error) error
 	// ObserveRoute reads the route's committed publication state without
-	// locks. It returns ErrNotFound for a missing route.
+	// locks. It returns ErrNotFound for a missing route and ErrSyncBlocked for
+	// a route whose manual withdrawal actively blocks synced revisions.
 	ObserveRoute(ctx context.Context, routeID uuid.UUID) (RouteState, error)
 	// ListDueExpiries returns, without locks, at most limit visible public
 	// revisions whose permission expired at or before at and whose expiry is
@@ -42,8 +43,10 @@ type Session interface {
 	// Withdraw hides the route, keeping its public pointer, only while
 	// revisionID is still its visible public revision. It records the
 	// immutable withdrawal decision with the administrative reason and makes
-	// the revision's reference retirement pending. It returns ErrConflict when
-	// the route is no longer visibly public at revisionID.
+	// the revision's reference retirement pending. For a route with a source
+	// identity it also records an active block on publishing synced revisions.
+	// It returns ErrConflict when the route is no longer visibly public at
+	// revisionID.
 	Withdraw(ctx context.Context, revisionID int64, actor, reason string, at time.Time) (Decision, error)
 	// Expire records, once, that the visible public revisionID's permission
 	// expired at effectiveAt, found at recordedAt, and makes the revision's

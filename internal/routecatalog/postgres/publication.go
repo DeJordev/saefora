@@ -119,7 +119,7 @@ func (s *publicationSession) Load(ctx context.Context) (publication.Candidate, e
 	c.State = routecatalog.EditorialState(row.EditorialState)
 	c.Consumed = row.ResolvedIntoRevisionID.Valid
 	c.Published = row.CurrentPublicRevisionID.Valid && row.CurrentPublicRevisionID.Int64 == c.ID
-	c.Withdrawn = row.WithdrawnAt.Valid
+	c.Withdrawn, c.SyncBlocked = row.WithdrawnAt.Valid, row.SyncBlocked
 	c.Current = publicRevision(row.CurrentPublicRevisionID, row.CurrentRevisionNumber, row.CurrentRetirement)
 	c.PermissionExpiresAt = pointerFromTimestamptz(row.PermissionExpiresAt)
 	if row.DecisionID.Valid {
@@ -190,8 +190,9 @@ func (s *publicationSession) Publish(ctx context.Context, revisionID, replacing 
 }
 
 // Withdraw hides the route only while it is still visibly public at
-// revisionID, appends the withdrawal decision with its administrative reason
-// and releases the revision's staging for retirement. The decision carries the
+// revisionID, appends the withdrawal decision with its administrative reason,
+// blocks a route with a source identity and releases the revision's staging
+// for retirement. The decision carries the
 // stored, microsecond-precision instant. Nothing is visible unless the
 // transaction commits.
 func (s *publicationSession) Withdraw(ctx context.Context, revisionID int64, actor, reason string, at time.Time) (publication.Decision, error) {
@@ -218,6 +219,9 @@ func (s *publicationSession) Withdraw(ctx context.Context, revisionID int64, act
 	})
 	if err != nil {
 		return publication.Decision{}, fmt.Errorf("insert withdrawal decision: %w", err)
+	}
+	if err := q.InsertSyncBlock(ctx, generated.InsertSyncBlockParams{RouteRevisionID: revisionID, RouteID: routeID}); err != nil {
+		return publication.Decision{}, fmt.Errorf("insert sync block: %w", err)
 	}
 	if err := releaseStaging(ctx, q, revisionID); err != nil {
 		return publication.Decision{}, err
@@ -269,32 +273,4 @@ func releaseStaging(ctx context.Context, q *generated.Queries, revisionID int64)
 		return publication.Failure(publication.ErrCorruptData, errors.New("released public revision has no ready staging"))
 	}
 	return nil
-}
-
-// ObserveRoute implements publication.Store.
-func (s *Store) ObserveRoute(ctx context.Context, routeID uuid.UUID) (publication.RouteState, error) {
-	row, err := generated.New(s.pool).ObserveRoute(ctx, pgtype.UUID{Bytes: routeID, Valid: true})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return publication.RouteState{}, publication.ErrNotFound
-	}
-	if err != nil {
-		return publication.RouteState{}, publication.Failure(publication.ErrStorageFailure, fmt.Errorf("observe route: %w", err))
-	}
-	return publication.RouteState{PublicRevision: int(row.PublicRevisionNumber.Int32), Withdrawn: row.WithdrawnAt.Valid}, nil
-}
-
-// ListDueExpiries implements publication.Store.
-func (s *Store) ListDueExpiries(ctx context.Context, at time.Time, limit int) ([]staging.RevisionKey, error) {
-	rows, err := generated.New(s.pool).ListDueExpiries(ctx, generated.ListDueExpiriesParams{
-		At:       pgtype.Timestamptz{Time: at, Valid: true},
-		RowLimit: int32(limit),
-	})
-	if err != nil {
-		return nil, fmt.Errorf("list due expiries: %w", err)
-	}
-	keys := make([]staging.RevisionKey, len(rows))
-	for i, row := range rows {
-		keys[i] = staging.RevisionKey{RouteID: uuid.UUID(row.RouteID.Bytes), RevisionNumber: int(row.RevisionNumber)}
-	}
-	return keys, nil
 }
