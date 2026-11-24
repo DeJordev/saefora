@@ -200,18 +200,6 @@ func TestRouteCatalogSyncedPublication_StoresNothingForUnsuitableRecords(t *test
 	}
 }
 
-func TestRouteCatalogSyncedPublication_RefusesAKnownIdentity(t *testing.T) {
-	f := newStagingFixture(t)
-	record := syncedRecord(6)
-	adm := f.admit(t, record)
-	if _, err := f.synced(nil).Admit(context.Background(), record); !errors.Is(err, syncedroute.ErrIdentityExists) {
-		t.Fatalf("second admission: %v, want ErrIdentityExists", err)
-	}
-	if n := f.countRows(t, `SELECT count(*) FROM route_revisions WHERE source = 'xunta:9999/e06'`); n != 1 {
-		t.Fatalf("revisions of the identity = %d, want only %s", n, adm.RouteID)
-	}
-}
-
 func TestRouteCatalogSyncedPublication_KeepsOriginsApart(t *testing.T) {
 	f := newStagingFixture(t)
 	ctx := context.Background()

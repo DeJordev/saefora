@@ -7,6 +7,10 @@
 // the same path. Anything else is an omission that stores nothing. The
 // decision's actor is the source itself, such as sync:osm, so an admitted
 // revision is validated and never carries an editorial approval.
+//
+// A source identity keeps one route forever. Admitting it again is idempotent:
+// content equal to the public or the pending revision stores nothing, and any
+// other content is the route's next revision, private until it is published.
 package syncedroute
 
 import (
@@ -25,8 +29,12 @@ import (
 )
 
 var (
-	// ErrIdentityExists indicates a source identity that already has a route.
+	// ErrIdentityExists indicates a source identity that another admission
+	// stored meanwhile. Nothing was stored; admitting again resumes it.
 	ErrIdentityExists = errors.New("route source identity already exists")
+	// ErrWithdrawn indicates an identity whose route is withdrawn. Its records
+	// are not admitted, so nothing here can restore the route.
+	ErrWithdrawn = errors.New("synced route is withdrawn")
 	// ErrInvalidAdmission indicates an admission of no admitted provider.
 	ErrInvalidAdmission = errors.New("invalid synced route admission")
 	// ErrStorageFailure indicates that the revision could not be assessed or
@@ -82,8 +90,34 @@ type Assessment struct {
 	Duplicates []duplicates.Candidate
 }
 
-// NewRevision is the first revision of a new synced route with the automatic
-// validation decision to record with it.
+// StoredRevision is a stored synced revision. The zero value is none.
+type StoredRevision struct {
+	Number        int
+	ContentSHA256 string
+}
+
+// KnownRoute is the route that holds a source identity. Public is its current
+// public revision and Latest its last stored one.
+type KnownRoute struct {
+	RouteID        uuid.UUID
+	Public, Latest StoredRevision
+	Withdrawn      bool
+}
+
+// holding returns the number of the public or pending revision with content
+// digest. A replaced revision, or a pending one that a later revision
+// superseded, does not count: its content needs a new revision.
+func (k KnownRoute) holding(digest string) (int, bool) {
+	for _, rev := range []StoredRevision{k.Public, k.Latest} {
+		if rev.ContentSHA256 == digest {
+			return rev.Number, true
+		}
+	}
+	return 0, false
+}
+
+// NewRevision is the next revision of a synced route with the automatic
+// validation decision to record with it. Number 1 is a new route's.
 type NewRevision struct {
 	RouteID   uuid.UUID
 	Number    int
@@ -92,12 +126,16 @@ type NewRevision struct {
 	DecidedAt time.Time
 }
 
-// Store commits admissions. AdmitRevision inserts the route, its identity,
-// revision, points and provenance, assesses the track in the same
-// transaction and calls accept, then commits everything as a validated
-// revision only when accept returns nil. It returns accept's error unchanged
-// and ErrIdentityExists when the identity already has a route.
+// Store commits admissions.
 type Store interface {
+	// FindRoute returns the route that holds id, or nil. It takes no locks.
+	FindRoute(ctx context.Context, id Identity) (*KnownRoute, error)
+	// AdmitRevision inserts the revision, its points and provenance, and for
+	// revision 1 its route and identity first. It assesses the track in the
+	// same transaction and calls accept, then commits everything as a validated
+	// revision only when accept returns nil. It returns accept's error
+	// unchanged, ErrIdentityExists when revision 1's identity already has a
+	// route, and an error when the route already has that revision number.
 	AdmitRevision(ctx context.Context, rev NewRevision, accept func(Assessment) error) error
 }
 
@@ -133,20 +171,38 @@ type Admission struct {
 	RevisionNumber int
 }
 
-// Admit stores record as the first, validated revision of a new route. An
-// unsuitable record is an *OmissionError and stores nothing.
+// Admit stores record as a validated revision: the first of a new route, or
+// the next of the route that already holds its identity. A record equal to
+// that route's public or pending revision returns that revision and stores
+// nothing. An unsuitable record is an *OmissionError and stores nothing, so
+// the route keeps its public revision.
 func (uc *UseCase) Admit(ctx context.Context, record Record) (Admission, error) {
 	if omission := record.omission(); omission != nil {
 		return Admission{}, omission
 	}
+	known, err := uc.store.FindRoute(ctx, record.Identity)
+	if err != nil {
+		return Admission{}, categorized(err)
+	}
+	adm := Admission{Provider: record.Identity.Provider, RouteID: uuid.New(), RevisionNumber: 1}
+	if known != nil {
+		if known.Withdrawn {
+			return Admission{}, ErrWithdrawn
+		}
+		adm.RouteID, adm.RevisionNumber = known.RouteID, known.Latest.Number+1
+		if number, held := known.holding(record.Source.ContentSHA256); held {
+			adm.RevisionNumber = number
+			return adm, nil
+		}
+	}
 	rev := NewRevision{
-		RouteID: uuid.New(), Number: 1, Record: record,
-		Actor: record.Identity.Provider.actor(), DecidedAt: uc.now(),
+		RouteID: adm.RouteID, Number: adm.RevisionNumber, Record: record,
+		Actor: adm.Provider.actor(), DecidedAt: uc.now(),
 	}
 	if err := uc.store.AdmitRevision(ctx, rev, accept); err != nil {
 		return Admission{}, categorized(err)
 	}
-	return Admission{Provider: record.Identity.Provider, RouteID: rev.RouteID, RevisionNumber: rev.Number}, nil
+	return adm, nil
 }
 
 // Publish stages the admitted revision's forecast targets and makes it the

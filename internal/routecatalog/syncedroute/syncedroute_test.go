@@ -46,11 +46,18 @@ func validRecord() syncedroute.Record {
 	}
 }
 
-// fakeStore stores a revision only when the assessment is accepted.
+// fakeStore stores a revision only when the assessment is accepted. known is
+// the route that already holds every identity asked for, if any.
 type fakeStore struct {
 	assessment syncedroute.Assessment
+	known      *syncedroute.KnownRoute
+	findErr    error
 	err        error
 	stored     []syncedroute.NewRevision
+}
+
+func (s *fakeStore) FindRoute(context.Context, syncedroute.Identity) (*syncedroute.KnownRoute, error) {
+	return s.known, s.findErr
 }
 
 func (s *fakeStore) AdmitRevision(_ context.Context, rev syncedroute.NewRevision, accept func(syncedroute.Assessment) error) error {
