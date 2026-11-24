@@ -126,22 +126,24 @@ type NewRevision struct {
 	DecidedAt time.Time
 }
 
-// Store commits admissions.
+// Store commits admissions and closes superseded private revisions.
 type Store interface {
 	// FindRoute returns the route that holds id, or nil. It takes no locks.
 	FindRoute(ctx context.Context, id Identity) (*KnownRoute, error)
 	// AdmitRevision inserts the revision, its points and provenance, and for
 	// revision 1 its route and identity first. It assesses the track in the
 	// same transaction and calls accept, then commits everything as a validated
-	// revision only when accept returns nil. It returns accept's error
+	// revision only when accept returns nil, closing the preceding revision
+	// if it is still private and publishable. It returns accept's error
 	// unchanged, ErrIdentityExists when revision 1's identity already has a
 	// route, and an error when the route already has that revision number.
 	AdmitRevision(ctx context.Context, rev NewRevision, accept func(Assessment) error) error
 }
 
-// Stager prepares a revision's forecast targets. staging.UseCase satisfies it.
+// Stager prepares forecast targets and reconciles their retirement.
 type Stager interface {
 	Stage(ctx context.Context, in staging.StageInput) (staging.Result, error)
+	ReconcileOneAt(ctx context.Context, key staging.RevisionKey, now time.Time) staging.ReconcileOutcome
 }
 
 // Publisher observes and switches public revisions. publication.UseCase
@@ -175,7 +177,8 @@ type Admission struct {
 // the next of the route that already holds its identity. A record equal to
 // that route's public or pending revision returns that revision and stores
 // nothing. An unsuitable record is an *OmissionError and stores nothing, so
-// the route keeps its public revision.
+// the route keeps its public revision. When retirement fails after admission,
+// the committed admission accompanies the error. Readmission retries cleanup.
 func (uc *UseCase) Admit(ctx context.Context, record Record) (Admission, error) {
 	if omission := record.omission(); omission != nil {
 		return Admission{}, omission
@@ -192,7 +195,7 @@ func (uc *UseCase) Admit(ctx context.Context, record Record) (Admission, error) 
 		adm.RouteID, adm.RevisionNumber = known.RouteID, known.Latest.Number+1
 		if number, held := known.holding(record.Source.ContentSHA256); held {
 			adm.RevisionNumber = number
-			return adm, nil
+			return adm, uc.retirePredecessor(ctx, adm.RouteID, known.Latest.Number)
 		}
 	}
 	rev := NewRevision{
@@ -202,7 +205,17 @@ func (uc *UseCase) Admit(ctx context.Context, record Record) (Admission, error) 
 	if err := uc.store.AdmitRevision(ctx, rev, accept); err != nil {
 		return Admission{}, categorized(err)
 	}
-	return adm, nil
+	return adm, uc.retirePredecessor(ctx, adm.RouteID, adm.RevisionNumber)
+}
+
+// retirePredecessor resumes cleanup after the admission transaction closed
+// the previous private revision. Reconciliation leaves a public or open
+// predecessor alone.
+func (uc *UseCase) retirePredecessor(ctx context.Context, routeID uuid.UUID, latest int) error {
+	if latest < 2 {
+		return nil
+	}
+	return uc.stager.ReconcileOneAt(ctx, staging.RevisionKey{RouteID: routeID, RevisionNumber: latest - 1}, uc.now()).Err
 }
 
 // Publish stages the admitted revision's forecast targets and makes it the

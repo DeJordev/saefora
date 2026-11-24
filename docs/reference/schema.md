@@ -327,10 +327,12 @@ intención durable que se
 escribe antes da primeira chamada ao rexistro de `forecast-core`; pasa a
 `ready` só cando todas as súas referencias teñen un identificador de revisión
 de obxectivo confirmado. `ready` nunca significa pública: só
-`routes.current_public_revision_id` decide a publicación. A cancelación
-editorial (co actor e o motivo) ou o vencemento do permiso pechan a revisión
-para publicación unha soa vez e deixan pendente a retirada das súas
-referencias, cos intentos e o último intento rexistrados. Cando unha revisión
+`routes.current_public_revision_id` decide a publicación. A cancelación (co
+actor e o motivo) ou o vencemento do permiso pechan a revisión para publicación
+unha soa vez e deixan pendente a retirada das súas referencias, cos intentos e
+o último intento rexistrados. A cancelación é editorial ou, nunha revisión
+sincronizada aínda privada, a que rexistra a propia fonte (`sync:osm` ou
+`sync:xunta`) na mesma transacción que admite a revisión seguinte. Cando unha revisión
 publicada deixa de ser a pública, a súa preparación segue en `ready` cos
 obxectivos confirmados e pasa a ter a retirada das súas referencias
 pendente; unha preparación aberta nunca ten estado de retirada.

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -14,6 +15,7 @@ import (
 	"github.com/DeJordev/saefora/internal/routecatalog/gpx"
 	"github.com/DeJordev/saefora/internal/routecatalog/postgres/generated"
 	"github.com/DeJordev/saefora/internal/routecatalog/review"
+	"github.com/DeJordev/saefora/internal/routecatalog/staging"
 	"github.com/DeJordev/saefora/internal/routecatalog/syncedroute"
 )
 
@@ -58,13 +60,27 @@ func (s *Store) FindRoute(ctx context.Context, id syncedroute.Identity) (*synced
 // inserts the admission, assesses its track and records its validation, so an
 // omission rolls back every row.
 func (s *Store) AdmitRevision(ctx context.Context, rev syncedroute.NewRevision, accept func(syncedroute.Assessment) error) error {
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead})
+	conn, err := pgx.ConnectConfig(ctx, s.pool.Config().ConnConfig)
+	if err != nil {
+		return fmt.Errorf("connect synced admission: %w", err)
+	}
+	defer closeStagingConn(ctx, conn)
+
+	previous, err := lockSyncedPredecessor(ctx, conn, rev.RouteID, rev.Number)
+	if err != nil {
+		return err
+	}
+	return admitSyncedRevision(ctx, conn, rev, previous, accept)
+}
+
+func admitSyncedRevision(ctx context.Context, conn *pgx.Conn, rev syncedroute.NewRevision, previous int64, accept func(syncedroute.Assessment) error) error {
+	tx, err := conn.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead})
 	if err != nil {
 		return fmt.Errorf("begin synced admission: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	qtx := s.queries.WithTx(tx)
+	qtx := generated.New(tx)
 	revisionID, err := insertSyncedRevision(ctx, tx, qtx, rev)
 	if err != nil {
 		return err
@@ -78,8 +94,54 @@ func (s *Store) AdmitRevision(ctx context.Context, rev syncedroute.NewRevision, 
 	if err := validateSynced(ctx, &reviewTx{tx: tx, queries: qtx}, revisionID, rev, accept); err != nil {
 		return err
 	}
+	if err := closeSyncedPredecessor(ctx, tx, rev, previous); err != nil {
+		return err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit synced admission: %w", err)
+	}
+	return nil
+}
+
+// lockSyncedPredecessor waits for staging or promotion before the
+// repeatable-read snapshot is taken. The dedicated connection leaves the pool
+// available to a staging operation that is still registering targets.
+func lockSyncedPredecessor(ctx context.Context, conn *pgx.Conn, routeID uuid.UUID, number int) (int64, error) {
+	if number == 1 {
+		return 0, nil
+	}
+	var id int64
+	if err := conn.QueryRow(ctx, revisionIDQuery, pgtype.UUID{Bytes: routeID, Valid: true}, number-1).Scan(&id); err != nil {
+		return 0, fmt.Errorf("resolve preceding synced revision: %w", err)
+	}
+	if _, err := conn.Exec(ctx, lockStagingQuery, id); err != nil {
+		return 0, fmt.Errorf("lock preceding synced revision: %w", err)
+	}
+	return id, nil
+}
+
+const privateSyncedPredecessorQuery = `
+SELECT ro.current_public_revision_id IS DISTINCT FROM r.id AND
+       r.resolved_into_revision_id IS NULL AND r.origin = 'synced' AND r.editorial_state = 'validated'
+FROM route_revisions r JOIN routes ro ON ro.id = r.route_id
+WHERE r.id = $1`
+
+func closeSyncedPredecessor(ctx context.Context, tx pgx.Tx, rev syncedroute.NewRevision, previous int64) error {
+	if previous == 0 {
+		return nil
+	}
+	var private bool
+	if err := tx.QueryRow(ctx, privateSyncedPredecessorQuery, previous).Scan(&private); err != nil {
+		return fmt.Errorf("read preceding synced revision: %w", err)
+	}
+	if !private {
+		return nil
+	}
+	// An already closed or released staging keeps its first decision.
+	_, err := tx.Exec(ctx, closeStagingQuery, previous, pgtype.UUID{Bytes: rev.RouteID, Valid: true},
+		string(staging.ClosureCancelled), rev.DecidedAt, rev.DecidedAt, rev.Actor, "superseded by a newer synced revision")
+	if err != nil {
+		return fmt.Errorf("close superseded synced revision: %w", err)
 	}
 	return nil
 }

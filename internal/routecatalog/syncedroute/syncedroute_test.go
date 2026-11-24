@@ -78,6 +78,8 @@ func eligible() syncedroute.Assessment {
 // fakePublisher records the staging and promotion the use case requested.
 type fakePublisher struct {
 	observed   publication.RouteState
+	retireErr  error
+	reconciled []staging.RevisionKey
 	stageErr   error
 	promoteErr error
 	staged     []staging.StageInput
@@ -363,4 +365,9 @@ func TestPublishRejectsAnUnknownProvider(t *testing.T) {
 	if len(publisher.staged)+len(publisher.promoted) != 0 {
 		t.Fatal("published under an unknown provider")
 	}
+}
+
+func (p *fakePublisher) ReconcileOneAt(_ context.Context, key staging.RevisionKey, _ time.Time) staging.ReconcileOutcome {
+	p.reconciled = append(p.reconciled, key)
+	return staging.ReconcileOutcome{Err: p.retireErr}
 }

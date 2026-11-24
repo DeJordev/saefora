@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/DeJordev/saefora/internal/routecatalog/duplicates"
+	"github.com/DeJordev/saefora/internal/routecatalog/staging"
 	"github.com/DeJordev/saefora/internal/routecatalog/syncedroute"
 )
 
@@ -94,5 +95,30 @@ func TestAdmitStoresNothingWhenTheIdentityCannotBeRead(t *testing.T) {
 	_, err := newUseCase(store, &fakePublisher{}).Admit(context.Background(), validRecord())
 	if !errors.Is(err, syncedroute.ErrStorageFailure) || strings.Contains(err.Error(), "10.0.0.1") || len(store.stored) != 0 {
 		t.Fatalf("Admit: %v with %+v stored, want a safe ErrStorageFailure and nothing", err, store.stored)
+	}
+}
+
+func TestAdmitReturnsCommittedReplacementWhenRetirementIsPending(t *testing.T) {
+	record := validRecord()
+	routeID := uuid.New()
+	store := &fakeStore{assessment: eligible(), known: &syncedroute.KnownRoute{
+		RouteID: routeID, Latest: storedAs(1, digestA),
+	}}
+	publisher := &fakePublisher{retireErr: staging.ErrRetirementPending}
+	uc := newUseCase(store, publisher)
+	got, err := uc.Admit(context.Background(), record)
+	if got.RouteID != routeID || got.RevisionNumber != 2 || !errors.Is(err, staging.ErrRetirementPending) {
+		t.Fatalf("Admit = %+v, %v, want committed revision 2 with pending retirement", got, err)
+	}
+
+	store.known.Latest = storedAs(2, record.Source.ContentSHA256)
+	publisher.retireErr = nil
+	retried, err := uc.Admit(context.Background(), record)
+	if err != nil || retried != got || len(store.stored) != 1 {
+		t.Fatalf("retry = %+v, %v with %d stored revisions, want same revision and successful cleanup", retried, err, len(store.stored))
+	}
+	want := staging.RevisionKey{RouteID: routeID, RevisionNumber: 1}
+	if len(publisher.reconciled) != 2 || publisher.reconciled[0] != want || publisher.reconciled[1] != want {
+		t.Fatalf("reconciled %+v, want both attempts for %+v", publisher.reconciled, want)
 	}
 }
