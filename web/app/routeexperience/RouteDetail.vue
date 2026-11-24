@@ -1,8 +1,7 @@
 <script setup lang="ts">
 /**
- * One published route for one interface locale: its editorial facts (name,
- * description, exact duration, distance, ascent, recorded access-review date
- * and public attribution) followed by the summary of its live evaluation.
+ * One published route for one interface locale: its name and facts followed by
+ * the summary of its live evaluation.
  *
  * A static publication for the same route renders before JavaScript. Every
  * valid opening then makes one live consultation; a token other than the
@@ -32,9 +31,9 @@
  * unavailable answer removes the focused control does focus move to the
  * route status line, and only if the consultation is still current.
  *
- * With a configured style, the shown publication's map follows the access
- * note. A withdrawal that removes it while focused moves focus to the
- * unavailable status line, unless focus has since moved elsewhere.
+ * With a configured style, the shown publication's map follows the facts. A
+ * withdrawal that removes it while focused moves focus to the unavailable
+ * status line, unless focus has since moved elsewhere.
  *
  * The methodology disclosure comes last for as long as route facts are shown,
  * explaining the applied policy or, without one, the documented policy. It is
@@ -49,12 +48,13 @@ import { methodologyPolicy } from '../hikingevaluation/methodology-policy'
 import { messages, type Locale } from '../i18n/messages'
 import RouteEvaluationSummary from './RouteEvaluationSummary.vue'
 import RouteDetailMap from './RouteDetailMap.vue'
+import RouteFacts from './RouteFacts.vue'
 import RouteForecastContext, { type RefreshState } from './RouteForecastContext.vue'
 import RouteMethodology from './RouteMethodology.vue'
 import { forecastContext } from './forecast-context'
 import { cataloguePath, type DateRecognition } from './navigation-query'
 import { appliedPolicyVersion } from './route-evaluation'
-import { displayText, routeFactFormat } from './route-facts'
+import { displayText } from './route-facts'
 import type { RoutePublication } from './route-publication'
 import { followsInPlace, type CatalogueReturnNavigation } from './useCatalogueNavigation'
 import { useRouteDetailConsultation, type ConsultationOutcome } from './useRouteDetailConsultation'
@@ -88,14 +88,12 @@ const statusLine = ref<HTMLParagraphElement>()
 const retryButton = ref<HTMLButtonElement>()
 const summary = ref<InstanceType<typeof RouteEvaluationSummary>>()
 const contextPanel = ref<InstanceType<typeof RouteForecastContext>>()
+const routeFacts = ref<InstanceType<typeof RouteFacts>>()
 const routeMap = ref<InstanceType<typeof RouteDetailMap>>()
 
 const text = computed(() => messages[props.locale].detail)
-const factLabels = computed(() => messages[props.locale].routeFacts)
-const facts = computed(() => routeFactFormat(props.locale))
 const shownRoute = computed(() => shownPublication.value?.route)
 const name = computed(() => shownRoute.value && displayText(shownRoute.value.name, props.locale))
-const description = computed(() => shownRoute.value && displayText(shownRoute.value.shortDescription, props.locale))
 const context = computed(() => shownEvaluation.value && forecastContext(shownEvaluation.value))
 const policy = computed(() => methodologyPolicy(shownEvaluation.value && appliedPolicyVersion(shownEvaluation.value)))
 const methodologyOpen = ref(false)
@@ -192,9 +190,10 @@ onMounted(() => {
 })
 
 watch(shownPublication, (current) => emit('shown', current))
-// Runs before the render that removes the map, while its focus is still known.
+// Check focus before the render removes the source links or map.
 watch(shownPublication, async (current) => {
-  if (current !== undefined || routeMap.value?.containsFocus() !== true) {
+  const heldFocus = routeFacts.value?.containsFocus() || routeMap.value?.containsFocus()
+  if (current !== undefined || !heldFocus) {
     return
   }
   await nextTick()
@@ -236,27 +235,11 @@ watch([shownEvaluation, () => shownRoute.value?.id], ([evaluation, id], [, previ
       {{ text.retry }}
     </button>
     <template v-if="shownRoute">
-      <p
-        data-description
-        :lang="description?.lang"
-      >
-        {{ description?.text }}
-      </p>
-      <dl>
-        <dt>{{ factLabels.duration }}</dt>
-        <dd>{{ facts.duration(shownRoute.intendedDurationMinutes) }}</dd>
-        <dt>{{ factLabels.distance }}</dt>
-        <dd>{{ facts.distance(shownRoute.distanceMeters) }}</dd>
-        <dt>{{ factLabels.ascent }}</dt>
-        <dd>{{ facts.ascent(shownRoute.ascentMeters) }}</dd>
-        <dt>{{ text.accessReviewed }}</dt>
-        <dd>
-          <time :datetime="shownRoute.accessReviewedOn">{{ facts.calendarDay(shownRoute.accessReviewedOn) }}</time>
-        </dd>
-        <dt>{{ text.attribution }}</dt>
-        <dd>{{ shownRoute.rights.publicAttribution }}</dd>
-      </dl>
-      <p>{{ text.accessNote }}</p>
+      <RouteFacts
+        ref="routeFacts"
+        :locale="locale"
+        :route="shownRoute"
+      />
       <RouteDetailMap
         v-if="mapStyleUrl && shownPublication"
         ref="routeMap"
@@ -290,6 +273,7 @@ watch([shownEvaluation, () => shownRoute.value?.id], ([evaluation, id], [, previ
         :locale="locale"
         :policy="policy"
         :run="context?.run"
+        :origin="shownRoute.origin"
       />
     </template>
     <a

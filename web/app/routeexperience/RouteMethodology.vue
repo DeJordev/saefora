@@ -18,6 +18,7 @@
 import { computed, useId } from 'vue'
 
 import type { HikingCriteria, MethodologyPolicy } from '../hikingevaluation/methodology-policy'
+import type { RouteDetail } from '../../generated/types.gen'
 import { messages, type Locale } from '../i18n/messages'
 import { contextInstant, type RunContext } from './forecast-context'
 import { numberLocales } from './route-facts'
@@ -26,6 +27,8 @@ const props = defineProps<{
   locale: Locale
   policy: MethodologyPolicy
   run: RunContext | undefined
+  /** Origin of the shown route; nobody reviewed the access of a synced one. */
+  origin?: RouteDetail['origin']
 }>()
 
 const open = defineModel<boolean>('open', { default: false })
@@ -151,7 +154,7 @@ function onToggle(event: Event): void {
       <p>{{ text.notices }}</p>
     </template>
     <p>{{ text.uncertainty }}</p>
-    <p>{{ text.access }}</p>
+    <p>{{ origin === 'synced' ? messages[locale].routeSource.accessNote : text.access }}</p>
   </details>
 </template>
 

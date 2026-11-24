@@ -209,3 +209,42 @@ test('still rejects a publication token beside coincident generic editorial text
   const paths = await nuxtOutput(t, { 'nuxt/public/_nuxt/entry.js': JSON.stringify([messages.gl, TOKEN]) })
   await assert.rejects(arrange(paths, { publications: [colliding, publications[1]] }), /route data outside its guarded artifact/)
 })
+
+function syncedPublication(route = {}) {
+  return {
+    route: {
+      origin: 'synced',
+      id: ID,
+      name: { text: 'Ruta da Pedra', lang: 'gl' },
+      rights: { publicAttribution: '© Contribuidores da fonte' },
+      source: { url: 'https://source.example/relation/5434597' },
+      ...route,
+    },
+    publicationToken: TOKEN,
+  }
+}
+
+test('arranges a synced route without a description', async (t) => {
+  const paths = await nuxtOutput(t)
+
+  await arrange(paths, { publications: [syncedPublication(), publications[1]] })
+
+  assert.ok((await tree(join(paths.release, 'artifacts'))).includes(`routes/${ID}/${TOKEN}/index.html`))
+})
+
+for (const [name, text] of [
+  ['name', 'Ruta da Pedra'],
+  ['description', 'Descrición da fonte'],
+  ['attribution', '© Contribuidores da fonte'],
+  ['source address', 'https://source.example/relation/5434597'],
+]) {
+  test(`fails on a shared asset holding the ${name} of a synced route`, async (t) => {
+    const paths = await nuxtOutput(t, { 'nuxt/public/_nuxt/entry.js': `const n = "${text}"` })
+    const synced = syncedPublication({ shortDescription: { gl: 'Descrición da fonte' } })
+
+    await assert.rejects(
+      arrange(paths, { publications: [synced, publications[1]] }),
+      /route data outside its guarded artifact/,
+    )
+  })
+}

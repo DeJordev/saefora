@@ -269,6 +269,9 @@ onMounted(() => {
             @click="openRoute($event, route)"
           >{{ displayText(route.name, locale).text }}</a>
         </h2>
+        <p v-if="route.origin === 'synced'">
+          {{ text.syncedRoute }}
+        </p>
         <p v-if="route.id === selectedRouteId">
           {{ messages[locale].catalogueMap.selected }}
         </p>

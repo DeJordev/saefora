@@ -4,11 +4,13 @@
  * structural and only covers the fields the route detail presents, so an
  * unexpected body never renders partially.
  */
-import type { LocalizedText, ManualRouteDetail } from '../../generated/types.gen'
+import type {
+  ElevationSource, LocalizedText, ManualRouteDetail, RouteDetail, RouteSource, SourceName, SyncedRouteDetail,
+} from '../../generated/types.gen'
 
-/** A manual route detail and the token of the publication it belongs to, kept together. */
+/** A route detail and the token of the publication it belongs to, kept together. */
 export type RoutePublication = {
-  route: ManualRouteDetail
+  route: RouteDetail
   publicationToken: string
 }
 
@@ -16,6 +18,8 @@ export type RoutePublication = {
 const ROUTE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const PUBLICATION_TOKEN = /^[A-Za-z0-9_-]{43}$/
 const CALENDAR_DAY = /^\d{4}-\d{2}-\d{2}$/
+// The only addresses a source may link to; any other scheme is unsafe.
+const WEB_ADDRESS = /^https:\/\/\S+$/
 
 /** Reports whether a value has the canonical public route identifier (lowercase UUID) shape. */
 export function isRouteId(value: string): boolean {
@@ -34,20 +38,82 @@ function isMeasure(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0
 }
 
-// Only a manual route carries localized text and an access review.
-function isPresentedRoute(value: unknown): value is ManualRouteDetail {
-  return isObject(value)
-    && typeof value.id === 'string'
-    && isLocalizedText(value.name)
-    && isLocalizedText(value.shortDescription)
+function isText(value: unknown): value is string {
+  return typeof value === 'string' && value !== ''
+}
+
+function isCalendarDay(value: unknown): value is string {
+  return typeof value === 'string' && CALENDAR_DAY.test(value)
+}
+
+function isWebAddress(value: unknown): value is string {
+  return typeof value === 'string' && WEB_ADDRESS.test(value)
+}
+
+function isOneOf<Value>(value: unknown, values: readonly Value[]): value is Value {
+  return (values as readonly unknown[]).includes(value)
+}
+
+// The facts every route presents, whatever its origin.
+function hasRouteFacts(value: Record<string, unknown>): boolean {
+  return typeof value.id === 'string'
     && isMeasure(value.distanceMeters)
     && isMeasure(value.ascentMeters)
     && Number.isInteger(value.intendedDurationMinutes)
     && (value.intendedDurationMinutes as number) > 0
     && isObject(value.rights)
     && typeof value.rights.publicAttribution === 'string'
-    && typeof value.accessReviewedOn === 'string'
-    && CALENDAR_DAY.test(value.accessReviewedOn)
+}
+
+// Only a manual route carries localized text and an access review.
+function isManualRoute(value: unknown): value is ManualRouteDetail {
+  return isObject(value)
+    && value.origin !== 'synced'
+    && hasRouteFacts(value)
+    && isLocalizedText(value.name)
+    && isLocalizedText(value.shortDescription)
+    && isCalendarDay(value.accessReviewedOn)
+}
+
+function isSourceName(value: unknown): value is SourceName {
+  return isObject(value) && isText(value.text) && isOneOf(value.lang, ['gl', 'es', 'und'])
+}
+
+// Attribution terms that the route source and its elevation source share.
+function isLicensed(value: Record<string, unknown>): boolean {
+  return isText(value.license) && isWebAddress(value.licenseUrl) && isText(value.attribution)
+}
+
+function isDated(value: Record<string, unknown>): boolean {
+  return isCalendarDay(value.extractedOn)
+    && isCalendarDay(value.updatedOn)
+    && isOneOf(value.updatedOnKind, ['source_record', 'source_file', 'extraction'])
+}
+
+function isElevationSource(value: unknown): value is ElevationSource {
+  return isObject(value) && isText(value.model) && isLicensed(value)
+}
+
+function isRouteSource(value: unknown): value is RouteSource {
+  return isObject(value)
+    && isOneOf(value.provider, ['osm', 'xunta'])
+    && isWebAddress(value.url)
+    && isLicensed(value)
+    && isWebAddress(value.attributionUrl)
+    && isDated(value)
+    && isOneOf(value.durationKind, ['declared', 'estimated'])
+    && isOneOf(value.character, [undefined, 'tourist_route'])
+    && isElevationSource(value.elevationSource)
+}
+
+function isSyncedRoute(value: unknown): value is SyncedRouteDetail {
+  return isObject(value)
+    && value.origin === 'synced'
+    && hasRouteFacts(value)
+    && isSourceName(value.name)
+    && (value.shortDescription === undefined || isLocalizedText(value.shortDescription))
+    && isText((value.rights as Record<string, unknown>).author)
+    && isRouteSource(value.source)
 }
 
 /**
@@ -59,8 +125,9 @@ export function routePublication(body: unknown, routeId: string): RoutePublicati
   if (!isObject(body) || typeof body.publicationToken !== 'string' || !PUBLICATION_TOKEN.test(body.publicationToken)) {
     return undefined
   }
-  if (!isPresentedRoute(body.route) || body.route.id !== routeId) {
+  const { route } = body
+  if (!(isManualRoute(route) || isSyncedRoute(route)) || route.id !== routeId) {
     return undefined
   }
-  return { route: body.route, publicationToken: body.publicationToken }
+  return { route, publicationToken: body.publicationToken }
 }

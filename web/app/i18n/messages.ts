@@ -37,6 +37,8 @@ export const messages = {
       loadingMore: 'Cargando máis rutas.',
       moreError: 'Non foi posible cargar máis rutas. Téntao de novo.',
       noMore: 'Non hai máis rutas.',
+      /** Tells a synced route from one prepared by hand. */
+      syncedRoute: 'Ruta importada dunha fonte aberta',
       duration: {
         label: 'Duración máxima',
         any: 'Calquera duración',
@@ -95,6 +97,25 @@ export const messages = {
       accessReviewed: 'Última revisión do acceso',
       accessNote: 'É a data da última revisión rexistrada do acceso; non garante que hoxe se poida acceder nin que a ruta sexa segura.',
       attribution: 'Autoría e fonte',
+    },
+    /** Provenance and limits of a route imported from an open source. */
+    routeSource: {
+      title: 'Orixe dos datos',
+      provider: 'Fonte',
+      providers: { osm: 'OpenStreetMap', xunta: 'Xunta de Galicia (Abert@s)' },
+      author: 'Autoría',
+      attribution: 'Atribución',
+      license: 'Licenza',
+      updatedOn: {
+        source_record: 'Última actualización do rexistro na fonte',
+        source_file: 'Última actualización do ficheiro',
+      },
+      extractedOn: 'Data de extracción',
+      elevation: 'Modelo de elevacións',
+      durationKinds: { declared: 'indicada pola fonte', estimated: 'estimada por Sae Fora' },
+      communityNote: 'Os datos desta ruta proceden da comunidade de OpenStreetMap, incluída a súa referencia como ruta homologada.',
+      touristNote: 'A fonte describe este trazado como turístico, non como oficial.',
+      accessNote: 'Sae Fora non comprobou o estado da ruta nin o seu acceso.',
     },
     routeMap: {
       title: 'Mapa da ruta',
@@ -322,6 +343,7 @@ export const messages = {
       loadingMore: 'Cargando más rutas.',
       moreError: 'No ha sido posible cargar más rutas. Inténtalo de nuevo.',
       noMore: 'No hay más rutas.',
+      syncedRoute: 'Ruta importada de una fuente abierta',
       duration: {
         label: 'Duración máxima',
         any: 'Cualquier duración',
@@ -380,6 +402,24 @@ export const messages = {
       accessReviewed: 'Última revisión del acceso',
       accessNote: 'Es la fecha de la última revisión registrada del acceso; no garantiza que hoy se pueda acceder ni que la ruta sea segura.',
       attribution: 'Autoría y fuente',
+    },
+    routeSource: {
+      title: 'Origen de los datos',
+      provider: 'Fuente',
+      providers: { osm: 'OpenStreetMap', xunta: 'Xunta de Galicia (Abert@s)' },
+      author: 'Autoría',
+      attribution: 'Atribución',
+      license: 'Licencia',
+      updatedOn: {
+        source_record: 'Última actualización del registro en la fuente',
+        source_file: 'Última actualización del fichero',
+      },
+      extractedOn: 'Fecha de extracción',
+      elevation: 'Modelo de elevaciones',
+      durationKinds: { declared: 'indicada por la fuente', estimated: 'estimada por Sae Fora' },
+      communityNote: 'Los datos de esta ruta proceden de la comunidad de OpenStreetMap, incluida su referencia como ruta homologada.',
+      touristNote: 'La fuente describe este trazado como turístico, no como oficial.',
+      accessNote: 'Sae Fora no ha comprobado el estado de la ruta ni su acceso.',
     },
     routeMap: {
       title: 'Mapa de la ruta',

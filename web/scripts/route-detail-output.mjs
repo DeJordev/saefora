@@ -100,7 +100,12 @@ function sentinels(publications) {
   for (const { route, publicationToken } of publications) {
     values.add(route.id)
     values.add(publicationToken)
-    const texts = [route.name.gl, route.name.es, route.shortDescription.gl, route.shortDescription.es, route.rights.publicAttribution]
+    // A synced route has a source name and address and may have no description.
+    const texts = [
+      route.name.gl, route.name.es, route.name.text,
+      route.shortDescription?.gl, route.shortDescription?.es,
+      route.rights.publicAttribution, route.source?.url,
+    ]
     for (const text of texts) {
       if (typeof text === 'string' && text.length >= MIN_TEXT_LENGTH
         && !genericTexts.some((generic) => generic.includes(text))) {

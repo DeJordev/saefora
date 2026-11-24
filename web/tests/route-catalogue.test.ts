@@ -186,6 +186,21 @@ describe('RouteCatalogue', () => {
     expect(links.map((link) => link.attributes('lang'))).toEqual(languages)
   })
 
+  it.each([
+    ['gl', 'Ruta importada dunha fonte aberta'],
+    ['es', 'Ruta importada de una fuente abierta'],
+  ] as const)('distinguishes synced routes from manual ones in %s', async (locale, label) => {
+    const { settlements } = deferredRequests()
+    const catalogue = mountCatalogue(locale)
+
+    settlements[0]!(success({
+      items: [summary(), syncedSummary('route-b', { text: 'Ruta do Río', lang: 'gl' })],
+    }))
+    await flushPromises()
+
+    expect(catalogue.findAll('ul > li').map((card) => card.text().includes(label))).toEqual([false, true])
+  })
+
   it('keeps Galician numeric conventions when the runtime lacks Galician locale data', async () => {
     const RealNumberFormat = Intl.NumberFormat
     // Some browser builds ship no Galician ICU data and silently fall back to English.
