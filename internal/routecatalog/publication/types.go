@@ -145,3 +145,22 @@ func (c Candidate) state() RouteState {
 	}
 	return state
 }
+
+// LiftSyncBlockInput identifies the withdrawal revision and the operator
+// lifting its block. Reason is private audit data.
+type LiftSyncBlockInput struct {
+	RouteID        uuid.UUID
+	RevisionNumber int
+	Actor          string
+	Reason         string
+}
+
+// LiftSyncBlockResult reports the original lift. ThroughRevision is the
+// greatest revision number that existed when the operator lifted the block.
+type LiftSyncBlockResult struct {
+	RouteID         uuid.UUID
+	RevisionNumber  int
+	Actor           string
+	LiftedAt        time.Time
+	ThroughRevision int
+}

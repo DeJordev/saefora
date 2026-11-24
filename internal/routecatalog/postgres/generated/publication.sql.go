@@ -165,6 +165,55 @@ func (q *Queries) IsVisiblePublicRevision(ctx context.Context, arg IsVisiblePubl
 	return exists, err
 }
 
+const liftSyncBlock = `-- name: LiftSyncBlock :one
+WITH lifted AS (
+    UPDATE route_sync_blocks b
+    SET lifted_at = $1,
+        lifted_by = $2,
+        lift_reason = $3,
+        lifted_through_revision = (
+            SELECT max(r.revision_number) FROM route_revisions r WHERE r.route_id = $4
+        )
+    FROM route_revisions r
+    WHERE b.route_revision_id = r.id AND b.route_id = $4
+      AND r.revision_number = $5 AND b.lifted_at IS NULL
+    RETURNING b.lifted_at, b.lifted_by, b.lifted_through_revision
+)
+SELECT lifted_at, lifted_by, lifted_through_revision FROM lifted
+UNION ALL
+SELECT b.lifted_at, b.lifted_by, b.lifted_through_revision
+FROM route_sync_blocks b JOIN route_revisions r ON r.id = b.route_revision_id
+WHERE b.route_id = $4 AND r.revision_number = $5
+  AND b.lifted_at IS NOT NULL
+`
+
+type LiftSyncBlockParams struct {
+	LiftedAt       pgtype.Timestamptz
+	LiftedBy       pgtype.Text
+	LiftReason     pgtype.Text
+	RouteID        pgtype.UUID
+	RevisionNumber int32
+}
+
+type LiftSyncBlockRow struct {
+	LiftedAt              pgtype.Timestamptz
+	LiftedBy              pgtype.Text
+	LiftedThroughRevision pgtype.Int4
+}
+
+func (q *Queries) LiftSyncBlock(ctx context.Context, arg LiftSyncBlockParams) (LiftSyncBlockRow, error) {
+	row := q.db.QueryRow(ctx, liftSyncBlock,
+		arg.LiftedAt,
+		arg.LiftedBy,
+		arg.LiftReason,
+		arg.RouteID,
+		arg.RevisionNumber,
+	)
+	var i LiftSyncBlockRow
+	err := row.Scan(&i.LiftedAt, &i.LiftedBy, &i.LiftedThroughRevision)
+	return i, err
+}
+
 const listDueExpiries = `-- name: ListDueExpiries :many
 SELECT r.route_id, r.revision_number
 FROM routes ro

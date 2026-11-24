@@ -16,6 +16,10 @@ import (
 // inside fn observe the state as of the locks, and nothing fn writes is
 // visible to others unless the transaction commits.
 type Store interface {
+	// LiftSyncBlock records or returns the lift of the named withdrawal.
+	// It serializes with changes to the route and computes the highest
+	// existing revision under the route lock. A missing block is ErrNoSyncBlock.
+	LiftSyncBlock(ctx context.Context, in LiftSyncBlockInput, at time.Time) (LiftSyncBlockResult, error)
 	WithPromotion(ctx context.Context, routeID uuid.UUID, revisionNumber int, fn func(context.Context, Session) error) error
 	// ObserveRoute reads the route's committed publication state without
 	// locks. It returns ErrNotFound for a missing route and ErrSyncBlocked for

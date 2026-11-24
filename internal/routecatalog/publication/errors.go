@@ -11,8 +11,8 @@ var (
 	// ErrNotFound indicates that the route revision does not exist.
 	ErrNotFound = errors.New("route revision not found")
 	// ErrWrongState indicates a revision that cannot become public in its
-	// current state. ErrNotStaged, ErrStagingClosed, ErrPermissionExpired
-	// and ErrSyncBlocked are more specific kinds of it.
+	// current state. ErrNotStaged, ErrStagingClosed, ErrPermissionExpired,
+	// ErrNoSyncBlock and ErrSyncBlocked are more specific kinds of it.
 	ErrWrongState = errors.New("route revision cannot be published in its current state")
 	// ErrConflict indicates that the route's publication state changed after
 	// the caller observed it, such as a competing publication.
@@ -40,6 +40,8 @@ var (
 	// ErrPermissionExpired indicates that the publication permission has
 	// expired at the promotion instant.
 	ErrPermissionExpired error = wrongState("route publication permission has expired")
+	// ErrNoSyncBlock indicates a revision without a manual republication block.
+	ErrNoSyncBlock error = wrongState("route revision has no republication block")
 	// ErrSyncBlocked indicates a synced revision that a manual withdrawal of
 	// its route keeps from being published.
 	ErrSyncBlocked error = wrongState("route withdrawal blocks the publication of synced revisions")

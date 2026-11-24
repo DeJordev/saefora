@@ -91,3 +91,24 @@ JOIN route_revisions r ON r.id = ro.current_public_revision_id
 WHERE ro.id = $1
   AND ro.withdrawn_at IS NULL
   AND (r.permission_expires_at IS NULL OR r.permission_expires_at > sqlc.arg(at)::timestamptz);
+
+-- name: LiftSyncBlock :one
+WITH lifted AS (
+    UPDATE route_sync_blocks b
+    SET lifted_at = sqlc.arg(lifted_at),
+        lifted_by = sqlc.arg(lifted_by),
+        lift_reason = sqlc.arg(lift_reason),
+        lifted_through_revision = (
+            SELECT max(r.revision_number) FROM route_revisions r WHERE r.route_id = sqlc.arg(route_id)
+        )
+    FROM route_revisions r
+    WHERE b.route_revision_id = r.id AND b.route_id = sqlc.arg(route_id)
+      AND r.revision_number = sqlc.arg(revision_number) AND b.lifted_at IS NULL
+    RETURNING b.lifted_at, b.lifted_by, b.lifted_through_revision
+)
+SELECT lifted_at, lifted_by, lifted_through_revision FROM lifted
+UNION ALL
+SELECT b.lifted_at, b.lifted_by, b.lifted_through_revision
+FROM route_sync_blocks b JOIN route_revisions r ON r.id = b.route_revision_id
+WHERE b.route_id = sqlc.arg(route_id) AND r.revision_number = sqlc.arg(revision_number)
+  AND b.lifted_at IS NOT NULL;

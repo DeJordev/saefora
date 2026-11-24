@@ -86,8 +86,10 @@ type fakeStore struct {
 	expiries []publication.Expiry
 	// loseCommit commits the transaction but reports a failure, as a lost
 	// commit acknowledgement does.
-	loseCommit error
-	sessions   int
+	loseCommit     error
+	sessions       int
+	blockedThrough int
+	lift           publication.LiftSyncBlockResult
 }
 
 func newFakeStore(c publication.Candidate) *fakeStore {
@@ -283,4 +285,16 @@ func (r *fakeRetirer) RetireReleased(_ context.Context, key staging.RevisionKey)
 		return false, err
 	}
 	return true, nil
+}
+
+func (s *fakeStore) LiftSyncBlock(_ context.Context, in publication.LiftSyncBlockInput, at time.Time) (publication.LiftSyncBlockResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.blockedThrough == 0 || in.RouteID != s.candidate.RouteID || in.RevisionNumber != s.candidate.Number {
+		return publication.LiftSyncBlockResult{}, publication.ErrNoSyncBlock
+	}
+	if s.lift == (publication.LiftSyncBlockResult{}) {
+		s.lift = publication.LiftSyncBlockResult{RouteID: in.RouteID, RevisionNumber: in.RevisionNumber, Actor: in.Actor, LiftedAt: at, ThroughRevision: s.blockedThrough}
+	}
+	return s.lift, nil
 }
