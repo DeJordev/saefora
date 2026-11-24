@@ -11,8 +11,9 @@ import { type BrowserHTTPResponse } from '../support/network'
 import { type DetailSmokeCandidate, type DetailSmokeManifest, parseDetailSmokeManifest, scenarioTag } from '../support/scenario'
 
 // Real detail smoke: the owner TestRouteExperienceDetailBrowserSmoke serves
-// its published route, promoted run and fixed consultation clock through the
-// real API, release and Caddy. No API request is intercepted and the map is
+// its published routes, promoted run and fixed consultation clock through the
+// real API, release and Caddy. The manifest names the manual route; the synced
+// ones are the owner's, whose facts are repeated here by hand. No API request is intercepted and the map is
 // never activated; maps and revision races are deterministic detail cases.
 
 const smoke = { tag: scenarioTag('detail-smoke') }
@@ -26,6 +27,7 @@ const locales = [
     loaded: 'Valoración meteorolóxica cargada.',
     // The owner's 220-minute route, evaluated over four hours.
     durations: ['Duración prevista', '3 h 40 min', 'Duración valorada (redondeada á hora superior)', '4 h'],
+    synced: 'Ruta importada dunha fonte aberta',
     refresh: 'Actualizar predición',
     updated: 'Predición actualizada.',
     applied: (policy: string) => `Esta valoración aplicou a política ${policy}.`,
@@ -35,11 +37,82 @@ const locales = [
     language: 'es' as const,
     loaded: 'Valoración meteorológica cargada.',
     durations: ['Duración prevista', '3 h 40 min', 'Duración valorada (redondeada a la hora superior)', '4 h'],
+    synced: 'Ruta importada de una fuente abierta',
     refresh: 'Actualizar predicción',
     updated: 'Predicción actualizada.',
     applied: (policy: string) => `Esta valoración aplicó la política ${policy}.`,
   },
 ]
+
+const elevation = 'IGN MDT25: scne.es, CC BY 4.0'
+const elevationLink = ['https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0']
+
+type Localized<T> = { gl: T; es: T }
+type SyncedRoute = {
+  name: string
+  lang: Localized<string | null>
+  description: string[]
+  links: string[][]
+  facts: Localized<string[]>
+  source: Localized<string[]>
+  notices: Localized<string[]>
+}
+
+// A Xunta stage without description in an undetermined language, and a
+// Galician OSM route with its description, dated only by its extraction.
+const syncedStage: SyncedRoute = {
+  name: 'Etapa sintética',
+  lang: { gl: '', es: '' },
+  description: [],
+  links: [
+    ['https://abertos.xunta.gal/sintetico', 'Xunta de Galicia (Abert@s)'],
+    ['https://abertos.xunta.gal', 'Fonte dos datos: Xunta de Galicia'],
+    ['https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0'],
+    elevationLink,
+  ],
+  facts: {
+    gl: ['Duración prevista', '12 h (estimada por Sae Fora)', 'Distancia', '0,7 km', 'Desnivel positivo', '12 m'],
+    es: ['Duración prevista', '12 h (estimada por Sae Fora)', 'Distancia', '0,7 km', 'Desnivel positivo', '12 m'],
+  },
+  source: {
+    gl: ['Fonte', 'Xunta de Galicia (Abert@s)', 'Autoría', 'Turismo de Galicia', 'Atribución', 'Fonte dos datos: Xunta de Galicia', 'Licenza', 'CC BY-SA 4.0',
+      'Última actualización do ficheiro', '2/5/2025', 'Data de extracción', '1/7/2026', 'Modelo de elevacións', elevation],
+    es: ['Fuente', 'Xunta de Galicia (Abert@s)', 'Autoría', 'Turismo de Galicia', 'Atribución', 'Fonte dos datos: Xunta de Galicia', 'Licencia', 'CC BY-SA 4.0',
+      'Última actualización del fichero', '2/5/2025', 'Fecha de extracción', '1/7/2026', 'Modelo de elevaciones', elevation],
+  },
+  notices: {
+    gl: ['A fonte describe este trazado como turístico, non como oficial.', 'Sae Fora non comprobou o estado da ruta nin o seu acceso.'],
+    es: ['La fuente describe este trazado como turístico, no como oficial.', 'Sae Fora no ha comprobado el estado de la ruta ni su acceso.'],
+  },
+}
+const syncedRelation: SyncedRoute = {
+  name: 'Ruta sintética',
+  lang: { gl: null, es: 'gl' },
+  description: ['Descrición da fonte.'],
+  links: [
+    ['https://www.openstreetmap.org/relation/999999999001', 'OpenStreetMap'],
+    ['https://www.openstreetmap.org/copyright', '© Contribuidores de OpenStreetMap'],
+    ['https://opendatacommons.org/licenses/odbl/1-0/', 'ODbL 1.0'],
+    elevationLink,
+  ],
+  facts: {
+    gl: ['Duración prevista', '2 h (indicada pola fonte)', 'Distancia', '0,7 km', 'Desnivel positivo', '12 m'],
+    es: ['Duración prevista', '2 h (indicada por la fuente)', 'Distancia', '0,7 km', 'Desnivel positivo', '12 m'],
+  },
+  source: {
+    gl: ['Fonte', 'OpenStreetMap', 'Autoría', 'Contribuidores de OpenStreetMap', 'Atribución', '© Contribuidores de OpenStreetMap', 'Licenza', 'ODbL 1.0',
+      'Data de extracción', '1/7/2026', 'Modelo de elevacións', elevation],
+    es: ['Fuente', 'OpenStreetMap', 'Autoría', 'Contribuidores de OpenStreetMap', 'Atribución', '© Contribuidores de OpenStreetMap', 'Licencia', 'ODbL 1.0',
+      'Fecha de extracción', '1/7/2026', 'Modelo de elevaciones', elevation],
+  },
+  notices: {
+    gl: ['Os datos desta ruta proceden da comunidade de OpenStreetMap, incluída a súa referencia como ruta homologada.',
+      'Sae Fora non comprobou o estado da ruta nin o seu acceso.'],
+    es: ['Los datos de esta ruta proceden de la comunidad de OpenStreetMap, incluida su referencia como ruta homologada.',
+      'Sae Fora no ha comprobado el estado de la ruta ni su acceso.'],
+  },
+}
+const syncedRoutes: SyncedRoute[] = [syncedStage, syncedRelation]
 
 const madridDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' })
 
@@ -98,11 +171,30 @@ async function shownCandidates(page: Page): Promise<ShownCandidate[]> {
   }))
 }
 
+const provenance = (page: Page) => page.locator('[data-route-source]')
 const routeFacts = (page: Page) => page.locator('article > dl')
 const context = (page: Page) => page.locator('section[aria-labelledby="route-forecast-context-title"]')
 const methodology = (page: Page) => page.locator('article > details')
 const instants = async (scope: Locator) =>
   (await scope.locator('time').evaluateAll((times) => times.map((time) => time.getAttribute('datetime') ?? ''))).map(Date.parse)
+
+// The facts and provenance of a synced route, with nothing invented: the
+// exact terms also prove that no access review is shown.
+async function expectSyncedFacts(page: Page, language: 'gl' | 'es', route: SyncedRoute): Promise<void> {
+  const langs = (texts: Locator) => texts.evaluateAll((elements) => elements.map((element) => element.getAttribute('lang')))
+  const heading = page.locator('h1')
+  const description = page.locator('[data-description]')
+  await expect(heading).toHaveText(route.name)
+  expect(await langs(heading)).toEqual([route.lang[language]])
+  await expect(description).toHaveText(route.description)
+  expect(await langs(description)).toEqual(route.description.map(() => route.lang[language]))
+  await expect(routeFacts(page).locator(':scope > :is(dt, dd)')).toHaveText(route.facts[language])
+  await expect(provenance(page).locator('dl > :is(dt, dd)')).toHaveText(route.source[language])
+  await expect(provenance(page).locator(':scope > p')).toHaveText(route.notices[language])
+  expect(await provenance(page).getByRole('link').evaluateAll((links) => (
+    links.map((link) => [link.getAttribute('href'), link.textContent?.trim()])
+  ))).toEqual(route.links)
+}
 
 test.describe('desktop', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
@@ -166,6 +258,34 @@ test.describe('desktop', () => {
       expect(await routeFacts(page).innerText()).toBe(facts)
 
       expect(observation.listResponses).toEqual([{ search: `?limit=20&bbox=${manifest.area}`, status: 200 }])
+      expect(observation.pageErrors).toEqual([])
+      expect(observation.consoleErrors).toEqual([])
+      expect(observation.failedRequests).toEqual([])
+      expect(observation.unsuccessfulResponses).toEqual([])
+    })
+
+    test(`detail-smoke: ${locale.catalogue} reads the owned synced routes with their provenance and real evaluation`, smoke, async ({ page }, testInfo) => {
+      const manifest = await ownedManifest()
+      const observation = observe(page)
+
+      for (const route of syncedRoutes) {
+        await page.goto(`${locale.catalogue}?bbox=${manifest.area}`)
+        // The manual card carries no label of its origin.
+        const cards = page.getByRole('main').locator('li').filter({ hasText: locale.synced })
+        await expect(cards).toHaveCount(syncedRoutes.length)
+        await expect(page.getByRole('main').locator('li')).toHaveCount(syncedRoutes.length + 1)
+        const link = cards.getByRole('link', { name: route.name })
+        await tabTo(page, link)
+        await page.keyboard.press('Enter')
+
+        await expect(summary(page).getByRole('status').first()).toHaveText(locale.loaded)
+        await expectSyncedFacts(page, locale.language, route)
+        await expect(candidates(page).first()).toBeVisible()
+        expect(await evaluateAxeViolations(testInfo, (await new AxeBuilder({ page }).analyze()).violations)).toEqual([])
+      }
+
+      expect(observation.evaluationResponses).toEqual(syncedRoutes.map(() => 200))
+      expect(observation.listResponses.map(({ status }) => status)).toEqual(syncedRoutes.map(() => 200))
       expect(observation.pageErrors).toEqual([])
       expect(observation.consoleErrors).toEqual([])
       expect(observation.failedRequests).toEqual([])

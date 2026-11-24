@@ -190,7 +190,11 @@ ficha de ruta na banda 16 e coa execución WRF 1 km de 2097-06-01T00:00Z, que
 ningunha outra proba usa. Antes de escribir comproba que a banda non ten
 revisións de ruta nin obxectivos de predición e que esa execución non ten
 filas; se algo xa existe, falla nomeándoo sen borrar nada. Publica unha ruta
-propia bilingüe e revisada de 220 minutos e garda nos seus puntos reais
+propia bilingüe e revisada de 220 minutos e, polo camiño das fontes abertas,
+dúas rutas sincronizadas sintéticas: unha etapa da Xunta sen descrición, de
+idioma non determinado e duración estimada de 720 minutos, e unha ruta de
+OpenStreetMap con descrición galega, 120 minutos indicados e só data de
+extracción. Garda nos puntos reais das tres
 valores horarios de temperatura, vento e precipitación de 49 horas, coa
 información solar de cada día como a garda a inxestión, e promove esa
 execución despois de anotar a execución promovida anterior. Serve a API real
@@ -200,13 +204,16 @@ garda real e a API pública redirixida a esa mesma API. Comproba por HTTP real q
 valoración coinciden na publicación, a duración arredondada a catro horas, a
 execución, a política e as 40 xanelas horarias esperadas (23 favorables e 17
 desfavorables, derivadas dos valores e das horas solares fixas, sen copiar
-as categorías da resposta), e que Caddy serve
-a ficha en galego e en castelán sen datos de predición e a API pública.
+as categorías da resposta), que as rutas sincronizadas serven exactamente a
+súa procedencia, sen descrición nin revisión do acceso inventadas, cunha
+valoración sobre a súa duración, e que Caddy serve
+as fichas en galego e en castelán sen datos de predición nin valores privados
+da fonte, e a API pública.
 Despois escribe o manifesto da versión 1 cos valores públicos esperados, sen
 clave nin identificadores internos, e mentres todo segue servido executa a
 proba de navegador `detail-smoke` mediante
 `node web/scripts/run-detail-e2e.mjs --smoke-manifest <ruta>`; esixe a liña
-`Detail smoke browser run verified: detail-smoke 2 tests.`. Ao rematar, tamén tras un fallo, borra só as súas
+`Detail smoke browser run verified: detail-smoke 4 tests.`. Ao rematar, tamén tras un fallo, borra só as súas
 filas, restaura a execución promovida anterior só se aínda apunta á súa e,
 se outra execución a cambiou mentres tanto, falla informando do conflito sen
 sobrescribila; finalmente falla se queda algunha fila súa ou da banda. A aceptación completa executa o binario de probas directamente: SIGINT ou
@@ -302,7 +309,7 @@ que executa a proba real `detail-smoke`, e por último compila do mesmo xeito
 `location-smoke`. De cada un esixe, xa rematada a súa limpeza, un único
 `--- PASS` dese test e a súa liña verificada,
 `Smoke browser run verified: smoke 2 tests.`,
-`Detail smoke browser run verified: detail-smoke 2 tests.` ou
+`Detail smoke browser run verified: detail-smoke 4 tests.` ou
 `Location smoke browser run verified: location-smoke 4 tests.`, polo que un
 test omitido ou inexistente non pasa; para `location-smoke` o número debe ser
 ademais o tamaño do seu inventario, catro. Calquera fallo detén a execución
@@ -349,8 +356,9 @@ acepta argumentos de Playwright nin arrinca outra API, arnés ou proba de Go.
 Os dous escenarios comparan o seu informe co inventario de
 `web/scripts/e2e-execution.mjs`. Mentres ese inventario non rexistre probas
 dun escenario, o runner falla antes de arrincar nada en vez de declarar unha
-aceptación sen probas. `detail-smoke` rexistra exactamente dúas probas, unha
-por idioma en escritorio. `test:e2e` executa `detail-ready` e o
+aceptación sen probas. `detail-smoke` rexistra exactamente catro probas en
+escritorio: por idioma, unha da ruta manual e outra das sincronizadas.
+`test:e2e` executa `detail-ready` e o
 propietario de `detail-smoke`; para executar só a ficha, despois de
 `make build` e sen ningunha outra xeración en curso:
 
@@ -810,8 +818,13 @@ primeira xanela e a metodoloxía coa súa política e execución, analiza Axe e
 actualiza a predición co teclado: esixe unha segunda valoración real con
 resposta 200, a mesma consulta e execución baixo o reloxo fixo, o día e as
 xanelas escollidos e os mesmos feitos da ruta. A única petición á listaxe é
-a do catálogo e non pode haber erros de páxina, consola ou rede. As carreiras
-entre revisións e o mapa quedan nas probas deterministas da ficha.
+a do catálogo e non pode haber erros de páxina, consola ou rede. Outra proba
+por idioma abre co teclado, desde o mesmo catálogo, as dúas rutas sincronizadas
+que publicou o propietario: comproba que só as súas tarxetas levan o rótulo da
+orixe e, en cada ficha, o idioma do nome, a descrición ou a súa ausencia, os
+feitos, a procedencia con cada enlace, os avisos, a valoración real e Axe. Eses
+feitos están escritos a man na proba, porque o manifesto só leva a ruta manual.
+As carreiras entre revisións e o mapa quedan nas probas deterministas da ficha.
 
 Volver a «calquera duración» faise con `selectOption`: Chromium une nunha
 única busca as teclas escritas en menos dun segundo e en macOS as frechas e

@@ -322,7 +322,8 @@ evidencia privada. Reverter esta migración elimina o estado e o historial de
 decisións.
 
 `route_target_stagings` garda a preparación privada dos obxectivos de
-predición dunha revisión aprobada. A fila é a intención durable que se
+predición dunha revisión manual aprobada ou sincronizada validada. A fila é a
+intención durable que se
 escribe antes da primeira chamada ao rexistro de `forecast-core`; pasa a
 `ready` só cando todas as súas referencias teñen un identificador de revisión
 de obxectivo confirmado. `ready` nunca significa pública: só
@@ -349,8 +350,10 @@ pendente a retirada das referencias da revisión substituída, polo que todo
 iso confírmase ou desfaise xunto. `replaced_revision_id` identifica a
 revisión publicada anteriormente que esta substitúe ou, nunha restauración, a
 última revisión pública da ruta retirada; é nula na primeira publicación. A
-revisión debe estar aprobada, ter a preparación en `ready` e un permiso
-vixente no instante da decisión; os obxectivos publicados son as súas
+revisión debe estar aprobada ou, se é sincronizada, validada; ter a preparación
+en `ready` e, se é manual, un permiso vixente no instante da decisión. O actor
+dunha publicación sincronizada é a propia fonte (`sync:osm` ou `sync:xunta`);
+os obxectivos publicados son as súas
 referencias confirmadas. Cada revisión admite como máximo unha decisión de
 publicación, que pertence á súa ruta e á súa preparación; os intentos
 fallidos, non elixibles ou en conflito non se rexistran. Reverter esta
@@ -406,7 +409,10 @@ sincronizada: nome da fonte co seu idioma, URL, licenza, atribución, autor,
 instante de extracción, data de actualización co seu tipo, data do portal da
 Xunta, versión e resumo do contido, carácter da ruta, tipo de duración e
 insumo de elevación identificado. O adaptador escribe a revisión e a súa
-procedencia na mesma transacción. Reverter a migración falla mentres exista
+procedencia na mesma transacción, xunto cunha decisión `validate` automática da
+fonte, e nunca a pasa a `approved`. Un trazado fóra de Galicia, incerto
+respecto ao límite ou xa presente noutra ruta non garda ningunha fila. Reverter
+a migración falla mentres exista
 algunha revisión sincronizada, porque `raw_gpx` volve ser obrigatorio.
 
 ```mermaid

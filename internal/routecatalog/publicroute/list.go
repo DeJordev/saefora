@@ -39,7 +39,7 @@ func (a Area) valid() bool {
 // ListRequest is an untrusted request for one page of public routes. A nil
 // Limit means the default page size; a nil Area means no spatial filter; a
 // nil MaxDurationMinutes means no duration filter. A present maximum is the
-// largest editorial intended duration, in minutes, to include, from 1 to
+// largest intended duration, in minutes, to include, from 1 to
 // math.MaxInt32; it is never rounded to evaluation hours.
 type ListRequest struct {
 	Limit              *int

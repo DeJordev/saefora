@@ -15,6 +15,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -32,17 +33,17 @@ import (
 // browser smoke.
 const detailSmokeOwnerTimeout = 10 * time.Minute
 
-// TestRouteExperienceDetailBrowserSmoke owns one published bilingual route in
-// band 16 and a promoted WRF 1 km run over its points, then serves them as
-// production does: the real API with a fixed consultation clock and a
-// disposable signing key, a generated route release and Caddy with the real
-// guard. It proves over real HTTP that list, detail and evaluation agree on
-// the published revision, rounded duration, run, candidates and policy, and
-// that Caddy serves the route's pages in both locales without forecast data,
-// then writes the manifest and runs both locale walkthroughs of the browser
-// smoke while all of it stays live; it needs the generated web output and
-// Chromium, and fails without them. Cleanup restores the promoted run and
-// removes only owned rows, failing when any remain.
+// TestRouteExperienceDetailBrowserSmoke owns one published bilingual route and
+// two synced routes in band 16 and a promoted WRF 1 km run over their points,
+// then serves them as production does: the real API with a fixed consultation
+// clock and a disposable signing key, a generated route release and Caddy with
+// the real guard. It proves over real HTTP that list, detail and evaluation agree
+// on the published revision, rounded duration, run, candidates and policy, and
+// that Caddy serves the routes' pages in both locales without forecast data, then
+// writes the manifest and runs the manual and synced walkthroughs of the browser
+// smoke in both locales while all of it stays live; it needs the generated web
+// output and Chromium, and fails without them. Cleanup restores the promoted run
+// and removes only owned rows, failing when any remain.
 func TestRouteExperienceDetailBrowserSmoke(t *testing.T) {
 	interrupted, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -55,7 +56,8 @@ func TestRouteExperienceDetailBrowserSmoke(t *testing.T) {
 	t.Cleanup(func() { verifyDetailSmokeCleanup(t, f.pool, &routeID) })
 
 	routeID, targets := publishDetailSmokeRoute(t, f)
-	promoteDetailSmokeRun(t, f.pool, targets)
+	synced, syncedTargets := publishDetailSmokeSyncedRoutes(t, f)
+	promoteDetailSmokeRun(t, f.pool, append(targets, syncedTargets...))
 	key := signingKey(t)
 	now := time.Now()
 	var clock atomic.Pointer[time.Time]
@@ -63,7 +65,8 @@ func TestRouteExperienceDetailBrowserSmoke(t *testing.T) {
 	apiAddr := serveWithAvailability(t, evaluationOperations(f, func() time.Time { return detailSmokeConsultedAt }, key, silentLogger()), f.store, key, &clock)
 	apiBase := "http://" + apiAddr
 
-	route := assertDetailSmokeRoute(t, ctx, apiBase, routeID)
+	route := assertDetailSmokeRoute(t, ctx, apiBase, routeID, len(synced))
+	assertDetailSmokeSyncedRoutes(t, ctx, apiBase, synced)
 	evaluation := assertDetailSmokeEvaluation(t, ctx, apiBase, routeID, expectedToken(t, key, routeID, publicRevisionID(t, f.pool, routeID)))
 
 	output := filepath.Join(t.TempDir(), "route-pages")
@@ -81,6 +84,7 @@ func TestRouteExperienceDetailBrowserSmoke(t *testing.T) {
 			absent: []string{"2097-06-01"}},
 		"api list": {path: "/api/v1/routes?" + listQuery(20, detailBrowserSmokeBand), status: 200, present: []string{routeID.String()}},
 	})
+	assertDetailSmokeSyncedPages(t, origin, synced)
 
 	manifest := detailSmokeManifest{Version: 1, Origin: origin, Area: bandBBox(detailBrowserSmokeBand), Route: route, Evaluation: evaluation}
 	path := writeDetailSmokeManifest(t, manifest)
@@ -90,8 +94,8 @@ func TestRouteExperienceDetailBrowserSmoke(t *testing.T) {
 }
 
 // detailSmokeVerified is the summary of a detail smoke whose report proves
-// both locale walkthroughs executed.
-const detailSmokeVerified = "Detail smoke browser run verified: detail-smoke 2 tests."
+// the manual and synced walkthroughs executed in both locales.
+const detailSmokeVerified = "Detail smoke browser run verified: detail-smoke 4 tests."
 
 // detailSmokeManifest is version 1 of the manifest parsed by
 // parseDetailSmokeManifest in web/tests/support/scenario.ts. It carries only
@@ -131,10 +135,10 @@ type detailSmokeCandidate struct {
 	Category string    `json:"category"`
 }
 
-// assertDetailSmokeRoute requires the band list to serve exactly the owned
-// route with the same facts as its detail, and those facts to match the
-// fixture: reviewed names, 220 minutes and the track's 40 m ascent.
-func assertDetailSmokeRoute(t *testing.T, ctx context.Context, apiBase string, routeID uuid.UUID) detailSmokeRoute {
+// assertDetailSmokeRoute requires the band list to serve only the owned route
+// and others more, with the same facts as its detail, and those facts to match
+// the fixture: reviewed names, 220 minutes and the track's 40 m ascent.
+func assertDetailSmokeRoute(t *testing.T, ctx context.Context, apiBase string, routeID uuid.UUID, others int) detailSmokeRoute {
 	t.Helper()
 	var list struct {
 		Items      []detailSmokeRoute `json:"items"`
@@ -143,8 +147,8 @@ func assertDetailSmokeRoute(t *testing.T, ctx context.Context, apiBase string, r
 	getDetailSmokeJSON(t, ctx, apiBase+"/api/v1/routes?"+listQuery(20, detailBrowserSmokeBand), &list)
 	var detail detailSmokeRoute
 	getDetailSmokeJSON(t, ctx, apiBase+"/api/v1/routes/"+routeID.String(), &detail)
-	if len(list.Items) != 1 || list.NextCursor != nil || !reflect.DeepEqual(list.Items[0], detail) {
-		t.Fatalf("band list %+v (cursor %v) does not serve exactly the detail %+v", list.Items, list.NextCursor, detail)
+	if len(list.Items) != 1+others || list.NextCursor != nil || !slices.ContainsFunc(list.Items, func(item detailSmokeRoute) bool { return reflect.DeepEqual(item, detail) }) {
+		t.Fatalf("band list %+v (cursor %v) does not serve the detail %+v and %d routes more", list.Items, list.NextCursor, detail, others)
 	}
 	want := map[string]string{"gl": detailSmokeNameGL, "es": detailSmokeNameES}
 	if detail.ID != routeID || !reflect.DeepEqual(detail.Name, want) || detail.IntendedDurationMinutes != detailSmokeMinutes ||

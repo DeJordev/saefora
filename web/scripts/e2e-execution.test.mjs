@@ -235,11 +235,13 @@ test('every detail case runs in both locales at desktop and 320 px', () => {
   }
 })
 
-test('the real detail smoke is one desktop walkthrough per locale', () => {
+test('the real detail smoke is one desktop manual and synced walkthrough per locale', () => {
   const cells = requiredInventory['detail-smoke'].map((identity) => identity.split(' › '))
-  assert.deepEqual(cells.map(([, file, viewport]) => `${file} › ${viewport}`), [
-    'route-detail-smoke.spec.ts › desktop',
-    'route-detail-smoke.spec.ts › desktop',
+  assert.deepEqual(new Set(cells.map(([, file, viewport]) => `${file} › ${viewport}`)), new Set(['route-detail-smoke.spec.ts › desktop']))
+  assert.deepEqual(cells.map(([, , , title]) => /^detail-smoke: (\S+ \S+ the owned \S+)/.exec(title)?.[1]), [
+    '/rutas/ selects the owned route',
+    '/rutas/ reads the owned synced',
+    '/es/rutas/ selects the owned route',
+    '/es/rutas/ reads the owned synced',
   ])
-  assert.deepEqual(cells.map(([, , , title]) => /^detail-smoke: (\S+) /.exec(title)?.[1]), ['/rutas/', '/es/rutas/'])
 })

@@ -15,12 +15,13 @@ actividade sexan seguros.
 Abre `/rutas/` para a interface en galego ou `/es/rutas/` para a castelá; `/` e
 `/es/` levan a eles. Na interface castelá, cada ruta mostra o seu nome e a súa
 descrición revisados en castelán cando existen e, se non, os galegos marcados
-como tales. Non hai tradución automática.
+como tales. Non hai tradución automática. Unha ruta importada dunha fonte aberta
+leva ese rótulo e conserva o nome que lle dá a fonte.
 
 O catálogo mostra as 20 primeiras rutas nunha orde estable, co nome, a
 duración prevista, a distancia e o desnivel. Para limitar a duración, escolle
 unha opción en «Duración máxima»: «Calquera duración» («Cualquier duración»)
-ou de «Ata 2 h» a «Ata 8 h» («Hasta 2 h» a «Hasta 8 h»). O filtro compara a duración editorial exacta, sen redondear: «Ata
+ou de «Ata 2 h» a «Ata 8 h» («Hasta 2 h» a «Hasta 8 h»). O filtro compara a duración prevista exacta, sen redondear: «Ata
 4 h» inclúe unha ruta de 3 h 40 min e exclúe unha de 4 h 10 min.
 
 Se hai máis rutas, «Cargar máis» («Cargar más») engade a seguinte páxina de 20
@@ -56,6 +57,13 @@ Os feitos da ruta son a descrición, a «Duración prevista», a distancia, o
 desnivel, a autoría e a «Última revisión do acceso» («Última revisión del
 acceso»). Esa data indica a última
 revisión rexistrada, non que hoxe se poida acceder.
+
+Unha ruta importada dunha fonte aberta non ten revisión do acceso e pode non ter
+descrición. No seu lugar, «Orixe dos datos» («Origen de los datos») indica a
+fonte, a autoría, a atribución, a licenza e as datas, e a duración di se é a
+indicada pola fonte ou unha estimación. Sae Fora non comprobou o estado nin o
+acceso destas rutas: consúltaos na fonte e no lugar. Aínda non hai ningunha
+publicada.
 
 A «Duración valorada» é a prevista redondeada á hora superior: 3 h 40 min
 valóranse como 4 h. A valoración só cobre rutas de ata 12 h redondeadas. Unha

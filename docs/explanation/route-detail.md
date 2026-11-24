@@ -2,7 +2,7 @@
 
 As páxinas `/rutas/{id}/` (galego, canónica) e `/es/rutas/{id}/` montan
 `RouteDetailPage.vue`, que le a publicación estática, describe a cabeceira e
-mostra `RouteDetail.vue`; presentan os feitos editoriais da revisión publicada
+mostra `RouteDetail.vue`; presentan os feitos da revisión publicada
 vixente e, despois deles, o resumo da súa valoración meteorolóxica, que só
 chega en directo desde o navegador.
 
@@ -34,6 +34,24 @@ producir en silencio unha carcasa. Sen a variable, como na construción xeral
 do sitio, ningunha páxina de detalle contén datos de rutas. O navegador nunca
 le esa entrada: o código que a le só existe na construción do servidor.
 
+## Feitos segundo a orixe
+
+`RouteFacts.vue` mostra os feitos das dúas vías de publicación. Unha ruta
+manual presenta a súa descrición, a última revisión do acceso e a atribución
+editorial. Unha ruta importada dunha fonte aberta (`origin: synced`) presenta
+no seu lugar a sección «Orixe dos datos» («Origen de los datos»): a fonte co
+enlace ao rexistro, a autoría, a atribución, a licenza, a data de actualización
+rotulada segundo o que a fonte data, a data de extracción e o modelo de
+elevacións. Se a fonte só se pode datar pola extracción, só se mostra esa data.
+Á beira da duración indícase se é da fonte ou estimada.
+
+O nome conserva o idioma da fonte, sen traducir; se non se puido determinar, o
+elemento leva `lang=""`. A descrición só aparece se a fonte a ofrece. A sección
+avisa sempre de que Sae Fora non comprobou o estado nin o acceso e, cando
+corresponde, de que os datos son da comunidade de OpenStreetMap ou de que o
+trazado é turístico e non oficial. Unha
+ficha con algún enlace que non sexa `https` non se recoñece como publicación.
+
 ## Metadatos
 
 O título, a ligazón canónica e a alternativa `hreflang` do outro idioma só
@@ -63,7 +81,7 @@ baleiro, a valoración rexéitase e mantéñense os feitos cun erro que permite
 reintentar, en lugar de ocultar unha resposta contraditoria.
 
 A comprobación cobre o que presenta o resumo: estado e motivo coñecidos;
-duración en horas igual ao teito dos minutos editoriais da ruta, con
+duración en horas igual ao teito dos minutos previstos da ruta, con
 `unsupported_duration` exactamente cando supera as 12 horas; xanelas `ready`
 non baleiras e listas baleiras nos estados sen xanelas; inicios en hora UTC
 exacta, instantes UTC reais e lonxitude igual á duración; categorías
@@ -191,15 +209,15 @@ cancela a actualización pendente e fai inertes as súas respostas.
 
 ## Mapa
 
-Despois da nota sobre a revisión do acceso e antes das xanelas, a páxina
-ofrece o mapa do trazado da publicación mostrada. `RouteDetailPage.vue` pasa
+Despois da nota sobre o acceso ou da orixe dos datos, e antes das xanelas, a
+páxina ofrece o mapa do trazado da publicación mostrada. `RouteDetailPage.vue` pasa
 o estilo configurado en `runtimeConfig.public.routeMapStyleUrl`; sen estilo
 non hai bloque de mapa. O mapa nunca consulta a ruta de novo, nin sequera ao
 fallar. Unha actualización pendente ou fallida e unha aceptada co mesmo
 `publicationToken` conservan o mapa e a súa vista; outro token, outra ruta ou
-a retirada da ruta elimínano. Se a retirada elimina o mapa mentres ten o foco,
-o foco pasa á liña de estado de ruta non dispoñible, salvo que xa estea
-noutro control. A activación, a privacidade e o recoñecemento explícanse en
+a retirada da ruta elimínano. Se a retirada elimina o mapa, ou a orixe dos
+datos, mentres ten o foco, o foco pasa á liña de estado de ruta non dispoñible,
+salvo que xa estea noutro control. A activación, a privacidade e o recoñecemento explícanse en
 [cartografía do detalle](route-cartography.md).
 
 ## Metodoloxía
@@ -225,6 +243,7 @@ foco no seu título se mantén.
 
 Os feitos amosados son os validados na consulta actual. Unha páxina aberta
 non detecta unha retirada posterior sen outra consulta; a garda estática
-comproba a dispoñibilidade cando serve cada documento.
+comproba a dispoñibilidade cando serve cada documento. Aínda non hai ningunha
+orde que importe ou publique rutas sincronizadas.
 
 Volver ás [explicacións](README.md).

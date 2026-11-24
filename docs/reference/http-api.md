@@ -292,9 +292,14 @@ A lectura ten un límite de cinco segundos, incluída a espera por unha conexió
 de PostgreSQL. Se se esgota, responde o `500` xenérico con `no-store`; unha
 cancelación da petición tamén cancela a lectura.
 
+O campo obrigatorio `origin` distingue como chegou a ruta ao catálogo e, con
+el, a forma da resposta: `manual` para unha ruta do fluxo editorial e `synced`
+para unha importada dunha fonte aberta. Os campos dunha ruta manual son:
+
 | Campo | Contido |
 |---|---|
 | `id` | Identificador estable da ruta. |
+| `origin` | `manual`. |
 | `name`, `shortDescription` | Texto galego en `gl`; `es` só aparece se os dous textos españois existen e foron revisados. Nunca hai tradución automática. |
 | `distanceMeters` | Distancia calculada da pista. |
 | `ascentMeters` | Desnivel positivo calculado do GPX ou, se non existe, o desnivel editorial documentado. |
@@ -304,10 +309,37 @@ cancelación da petición tamén cancela a lectura.
 | `evaluationPoints` | De tres a cinco puntos en orde editorial (`order` desde 1), con `latitude`, `longitude` e `altitudeMeters` opcional: a altitude editorial ou, se falta, a elevación GPX. Cada punto é un vértice da pista. |
 | `track` | Xeometría GeoJSON `LineString` con todos os vértices da pista en WGS 84 e orde `[lonxitude, latitude]`, sen simplificar. |
 
+Unha ruta `synced` conserva `id`, `distanceMeters`, `evaluationPoints` e
+`track`, e cambia os demais:
+
+| Campo | Contido |
+|---|---|
+| `origin` | `synced`. |
+| `name` | `text`, o nome tal como o dá a fonte, e `lang`: `gl`, `es` ou `und` se non se puido determinar. |
+| `shortDescription` | Só aparece se a fonte ofrece unha descrición galega; nunca se enche nin se traduce. |
+| `accessReviewedOn` | Non existe: ninguén revisou o acceso. |
+| `ascentMeters` | Desnivel positivo derivado do trazado e do modelo de elevación identificado en `source`; as altitudes dos puntos proceden del. |
+| `intendedDurationMinutes` | De 1 a 720 minutos, indicada pola fonte ou estimada segundo `source.durationKind`. |
+| `rights` | `author`, `source` (o enderezo do rexistro), `rightsBasis` (sempre `open_license`) e `publicAttribution`. |
+| `source.provider`, `source.url` | `osm` ou `xunta`, e o enderezo do rexistro na fonte. |
+| `source.license`, `source.licenseUrl`, `source.attribution`, `source.attributionUrl` | Licenza e atribución que hai que conservar ao reutilizar os datos da ruta. |
+| `source.extractedOn` | Día natural, en `Europe/Madrid`, en que se leu a fonte. |
+| `source.updatedOn`, `source.updatedOnKind` | Día da última actualización e que o data: o rexistro (`source_record`), o ficheiro distribuído (`source_file`) ou só a extracción (`extraction`), caso en que coincide con `extractedOn`. |
+| `source.durationKind` | `declared` ou `estimated`. |
+| `source.character` | `tourist_route` se a fonte describe o trazado como turístico e non como oficial; noutro caso non aparece. |
+| `source.elevationSource` | `model`, `license`, `licenseUrl` e `attribution` do modelo de elevación. |
+
+Estes datos son os da fonte: Sae Fora non comprobou o estado nin o acceso
+dunha ruta sincronizada, e a referencia homologada dunha ruta de OpenStreetMap
+procede da súa comunidade. Aínda non existe ningunha orde que importe ou
+publique rutas sincronizadas, polo que o catálogo só serve hoxe rutas manuais.
+
 A resposta nunca inclúe o GPX orixinal, a descrición dos dereitos, a proba ou
 a caducidade do permiso, os estados de revisión, as decisións, os actores, os
 motivos, os números de revisión, o estado de preparación ou retirada, as
-referencias dos obxectivos de predición nin categorías meteorolóxicas. Non hai
+referencias dos obxectivos de predición nin categorías meteorolóxicas. Tampouco
+inclúe a clave interna da fonte, a data do portal, a versión nin os resumos
+criptográficos dunha ruta sincronizada. Non hai
 descarga pública do GPX.
 
 `Cache-Control: no-store` impide que unha caché sirva a ruta despois do
@@ -324,7 +356,7 @@ busca de texto, ordenación por relevancia nin categorías meteorolóxicas.
 |---|---|
 | `limit` | Tamaño da páxina, de 1 a 100; 20 se se omite. |
 | `bbox` | Área opcional `oeste,sur,leste,norte` en graos WGS 84. Só se listan as rutas cuxa pista real corta a área, bordo incluído; o punto de inicio pode quedar fóra. O oeste ha de ser menor ca o leste e o sur menor ca o norte; non se admiten caixas degradadas nin que crucen o antimeridiano. Unha área válida sen rutas devolve unha páxina baleira. |
-| `maxDurationMinutes` | Duración máxima opcional en minutos, de 1 a 2147483647. Só se listan as rutas cuxa duración editorial `intendedDurationMinutes`, sen redondear, é menor ou igual ca ela; con 240 entran 220 e 240 e quedan fóra 241 e 250. O filtro aplícase antes de paxinar, xunto coa `bbox` e a elixibilidade. Se se omite, non hai filtro de duración e entran tamén as rutas de máis de 12 horas. Admítese calquera enteiro do rango, non só valores de horas enteiras. Escríbese cunha ou máis cifras decimais ASCII, sen signo nin espazos; admítense ceros á esquerda, polo que `0240` e `240` son o mesmo máximo. |
+| `maxDurationMinutes` | Duración máxima opcional en minutos, de 1 a 2147483647. Só se listan as rutas cuxa duración prevista `intendedDurationMinutes`, sen redondear, é menor ou igual ca ela; con 240 entran 220 e 240 e quedan fóra 241 e 250. O filtro aplícase antes de paxinar, xunto coa `bbox` e a elixibilidade. Se se omite, non hai filtro de duración e entran tamén as rutas de máis de 12 horas. Admítese calquera enteiro do rango, non só valores de horas enteiras. Escríbese cunha ou máis cifras decimais ASCII, sen signo nin espazos; admítense ceros á esquerda, polo que `0240` e `240` son o mesmo máximo. |
 | `cursor` | Continuación opaca, como máximo de 1024 caracteres, tomada de `nextCursor`. A petición ha de repetir o mesmo `limit` efectivo, a mesma `bbox` e o mesmo `maxDurationMinutes`, ou omitilo se a páxina anterior non o tiña; omitir `limit` equivale a 20, e dúas `bbox` ou dous máximos numericamente iguais son o mesmo. Para cambiar o filtro hai que comezar de novo sen `cursor`. O formato pode cambiar; os cursores emitidos por versións anteriores da API seguen sendo válidos coas mesmas condicións. |
 
 Un parámetro repetido, un número non finito, unha coordenada fóra de rango,
@@ -341,6 +373,7 @@ Exemplo de resposta a `GET /api/v1/routes?limit=1` cando hai máis rutas:
 {
   "items": [
     {
+      "origin": "manual",
       "id": "6f1d2c1e-8a8c-4c47-9f61-5d1c8c2a6b10",
       "name": {"gl": "Ruta do Tambre", "es": "Ruta del Tambre"},
       "shortDescription": {"gl": "Ruta pola beira do río.", "es": "Ruta por la orilla del río."},
@@ -358,7 +391,7 @@ Exemplo de resposta a `GET /api/v1/routes?limit=1` cando hai máis rutas:
 |---|---|
 | `items` | Resumos da páxina; `[]` se non hai ningún. |
 | `nextCursor` | Continuación da seguinte páxina; non aparece na última. Non hai total, número de páxina nin cursor cara atrás. |
-| `id`, `name`, `shortDescription`, `distanceMeters`, `ascentMeters`, `intendedDurationMinutes` | Igual ca no detalle. |
+| `origin`, `id`, `name`, `shortDescription`, `distanceMeters`, `ascentMeters`, `intendedDurationMinutes` | Igual ca no detalle, coas mesmas formas para cada `origin`. |
 | `bbox` | Extensión da pista completa como `[oeste, sur, leste, norte]`; pode exceder a área pedida e é degradada nun eixe se a pista é recta. |
 
 Para continuar unha listaxe filtrada repítense todos os parámetros da
@@ -370,7 +403,8 @@ GET /api/v1/routes?limit=20&bbox=-9.3,41.8,-6.7,43.8&maxDurationMinutes=240&curs
 ```
 
 O resumo omite a pista, os puntos de avaliación, os dereitos e a atribución,
-a data de revisión do acceso e todo o que tampouco aparece no detalle.
+a data de revisión do acceso, a procedencia dunha ruta sincronizada e todo o
+que tampouco aparece no detalle.
 
 Cada páxina avalía a elixibilidade de novo e continúa despois do último
 identificador da anterior; non é unha instantánea do catálogo. Entre páxinas

@@ -224,7 +224,9 @@ export const requiredInventory = {
   ],
   'detail-smoke': [
     'chromium › route-detail-smoke.spec.ts › desktop › detail-smoke: /rutas/ selects the owned route by keyboard and reads, expands and refreshes its real evaluation',
+    'chromium › route-detail-smoke.spec.ts › desktop › detail-smoke: /rutas/ reads the owned synced routes with their provenance and real evaluation',
     'chromium › route-detail-smoke.spec.ts › desktop › detail-smoke: /es/rutas/ selects the owned route by keyboard and reads, expands and refreshes its real evaluation',
+    'chromium › route-detail-smoke.spec.ts › desktop › detail-smoke: /es/rutas/ reads the owned synced routes with their provenance and real evaluation',
   ],
 }
 
