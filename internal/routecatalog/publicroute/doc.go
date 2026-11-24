@@ -9,10 +9,14 @@
 // recorded. Absent, never-published, withdrawn and expired routes are all the
 // same ErrNotFound, so a caller cannot tell them apart.
 //
-// The public view carries only editorial content cleared for publication.
-// Spanish appears only when both Spanish fields exist and were reviewed. The
-// original GPX, rights description, permission evidence and expiry, review
-// states, decisions, actors and forecast references never enter it.
+// The public view of a manual route carries only editorial content cleared
+// for publication. Spanish appears only when both Spanish fields exist and
+// were reviewed. The view of a synced route carries instead its source's own
+// name and optional Galician description, and its detail the provenance; a
+// synced revision without provenance is ErrCorruptData. The original GPX,
+// rights description, permission evidence and expiry, review states,
+// decisions, actors, source identity keys, portal dates, content digests and
+// forecast references never enter it.
 //
 // Evaluation input pairs the public detail with the server-only identity of
 // its revision and the confirmed forecast target of every evaluation point,
@@ -23,7 +27,7 @@
 // revision is unchanged, replaced or unavailable at its own instant;
 // unavailability takes precedence and storage failures stay errors.
 //
-// A list page may be limited to an area and to a maximum editorial intended
+// A list page may be limited to an area and to a maximum intended
 // duration, both applied before the page limit. It continues by keyset over
 // ascending route id through an opaque cursor bound to the page size, area
 // and maximum duration of the request that produced it.

@@ -1,6 +1,7 @@
 -- name: GetEligiblePublicRevision :one
 -- Applies the same eligibility rule as EligiblePublicRevision: the route is
 -- not withdrawn and the public revision's permission has not expired at `at`.
+-- The joined provenance is null for a manual revision.
 SELECT
 	r.id,
 	r.source,
@@ -17,9 +18,29 @@ SELECT
 	r.rights_basis,
 	r.public_attribution,
 	(r.access_reviewed_at AT TIME ZONE 'Europe/Madrid')::date AS access_reviewed_on,
-	r.intended_duration_minutes
+	r.intended_duration_minutes,
+	i.provider,
+	s.name_text,
+	s.name_lang,
+	s.source_url,
+	s.license,
+	s.license_url,
+	s.attribution,
+	s.attribution_url,
+	s.author AS source_author,
+	(s.extracted_at AT TIME ZONE 'Europe/Madrid')::date AS extracted_on,
+	s.source_updated_on,
+	s.updated_on_kind,
+	s.route_character,
+	s.duration_kind,
+	s.elevation_model,
+	s.elevation_license,
+	s.elevation_license_url,
+	s.elevation_attribution
 FROM routes ro
 JOIN route_revisions r ON r.id = ro.current_public_revision_id
+LEFT JOIN route_revision_sources s ON s.route_revision_id = r.id
+LEFT JOIN route_source_identities i ON i.route_id = s.route_id
 WHERE ro.id = sqlc.arg(route_id)
   AND ro.withdrawn_at IS NULL
   AND (r.permission_expires_at IS NULL OR r.permission_expires_at > sqlc.arg(at)::timestamptz);
@@ -29,8 +50,9 @@ WHERE ro.id = sqlc.arg(route_id)
 -- statement reads one snapshot, so a concurrent replacement never mixes two
 -- revisions in a page. The area test is exact line/box intersection, boundary
 -- included; ST_Intersects uses the track index only as a prefilter. A present
--- maximum keeps editorial intended durations at or below it, unrounded. Every
--- predicate applies before LIMIT, so a filtered page never loses a match.
+-- maximum keeps intended durations at or below it, unrounded. Every predicate
+-- applies before LIMIT, so a filtered page never loses a match. The joined
+-- source name is null for a manual revision.
 SELECT
 	ro.id AS route_id,
 	r.distance_m,
@@ -42,12 +64,15 @@ SELECT
 	r.short_description_es,
 	r.spanish_review_status,
 	r.intended_duration_minutes,
+	s.name_text,
+	s.name_lang,
 	ST_XMin(r.track)::float8 AS extent_west,
 	ST_YMin(r.track)::float8 AS extent_south,
 	ST_XMax(r.track)::float8 AS extent_east,
 	ST_YMax(r.track)::float8 AS extent_north
 FROM routes ro
 JOIN route_revisions r ON r.id = ro.current_public_revision_id
+LEFT JOIN route_revision_sources s ON s.route_revision_id = r.id
 WHERE ro.withdrawn_at IS NULL
   AND (r.permission_expires_at IS NULL OR r.permission_expires_at > sqlc.arg(at)::timestamptz)
   AND (sqlc.narg(after)::uuid IS NULL OR ro.id > sqlc.narg(after)::uuid)

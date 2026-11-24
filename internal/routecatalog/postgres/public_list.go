@@ -44,10 +44,12 @@ func (s *Store) ListPublicRoutes(ctx context.Context, query publicroute.ListQuer
 }
 
 func summaryRecord(row generated.ListEligiblePublicSummariesRow) (publicroute.SummaryRecord, error) {
-	if !row.NameGl.Valid || !row.ShortDescriptionGl.Valid || !row.IntendedDurationMinutes.Valid {
-		return publicroute.SummaryRecord{}, fmt.Errorf("%w: public revision lacks required editorial data", publicroute.ErrCorruptData)
+	// Only a synced revision has a source name, and it has no manual name.
+	synced := row.NameText.Valid
+	if !synced && (!row.NameGl.Valid || !row.ShortDescriptionGl.Valid || !row.IntendedDurationMinutes.Valid) {
+		return publicroute.SummaryRecord{}, fmt.Errorf("%w: public revision lacks required data", publicroute.ErrCorruptData)
 	}
-	return publicroute.SummaryRecord{
+	record := publicroute.SummaryRecord{
 		RouteID:                 row.RouteID.Bytes,
 		NameGL:                  row.NameGl.String,
 		ShortDescriptionGL:      row.ShortDescriptionGl.String,
@@ -64,5 +66,12 @@ func summaryRecord(row generated.ListEligiblePublicSummariesRow) (publicroute.Su
 			East:  row.ExtentEast,
 			North: row.ExtentNorth,
 		},
-	}, nil
+	}
+	if synced {
+		record.Synced = &publicroute.SyncedText{
+			Name:          publicroute.SourceName{Text: row.NameText.String, Lang: row.NameLang.String},
+			DescriptionGL: pointerFromText(row.ShortDescriptionGl),
+		}
+	}
+	return record, nil
 }

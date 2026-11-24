@@ -46,9 +46,9 @@ func (s *Store) ReadPublicRoute(ctx context.Context, routeID uuid.UUID, at time.
 }
 
 func publicRecord(routeID uuid.UUID, row generated.GetEligiblePublicRevisionRow, pointRows []generated.RouteRevisionPoint) (publicroute.Record, error) {
-	if !row.NameGl.Valid || !row.ShortDescriptionGl.Valid || !row.Author.Valid || !row.RightsBasis.Valid ||
-		!row.PublicAttribution.Valid || !row.AccessReviewedOn.Valid || !row.IntendedDurationMinutes.Valid {
-		return publicroute.Record{}, fmt.Errorf("%w: public revision lacks required editorial data", publicroute.ErrCorruptData)
+	synced := syncedContent(row)
+	if synced == nil && !hasManualContent(row) {
+		return publicroute.Record{}, fmt.Errorf("%w: public revision lacks required data", publicroute.ErrCorruptData)
 	}
 	track, err := WKBToCoordinates(row.TrackWkb)
 	if err != nil {
@@ -79,7 +79,56 @@ func publicRecord(routeID uuid.UUID, row generated.GetEligiblePublicRevisionRow,
 		RightsBasis:             row.RightsBasis.String,
 		PublicAttribution:       row.PublicAttribution.String,
 		AccessReviewedOn:        row.AccessReviewedOn.Time,
+		Synced:                  synced,
 		Points:                  points,
 		Track:                   track,
 	}, nil
+}
+
+// hasManualContent reports whether row has everything a public manual
+// revision must have.
+func hasManualContent(row generated.GetEligiblePublicRevisionRow) bool {
+	return row.NameGl.Valid && row.ShortDescriptionGl.Valid && row.Author.Valid && row.RightsBasis.Valid &&
+		row.PublicAttribution.Valid && row.AccessReviewedOn.Valid && row.IntendedDurationMinutes.Valid
+}
+
+// syncedContent returns the content of a revision with provenance, which only
+// a synced revision can have, or nil. The schema makes the name mandatory
+// in that row and forbids manual content in a synced revision, so one without
+// provenance has neither and is corrupt. Only the extraction dates a source
+// without an update date.
+func syncedContent(row generated.GetEligiblePublicRevisionRow) *publicroute.SyncedContent {
+	if !row.NameText.Valid {
+		return nil
+	}
+	updatedOn := row.SourceUpdatedOn
+	if !updatedOn.Valid {
+		updatedOn = row.ExtractedOn
+	}
+	return &publicroute.SyncedContent{
+		SyncedText: publicroute.SyncedText{
+			Name:          publicroute.SourceName{Text: row.NameText.String, Lang: row.NameLang.String},
+			DescriptionGL: pointerFromText(row.ShortDescriptionGl),
+		},
+		Source: publicroute.Source{
+			Provider:       row.Provider.String,
+			URL:            row.SourceUrl.String,
+			License:        row.License.String,
+			LicenseURL:     row.LicenseUrl.String,
+			Attribution:    row.Attribution.String,
+			AttributionURL: row.AttributionUrl.String,
+			Author:         row.SourceAuthor.String,
+			ExtractedOn:    row.ExtractedOn.Time,
+			UpdatedOn:      updatedOn.Time,
+			UpdatedOnKind:  row.UpdatedOnKind.String,
+			DurationKind:   row.DurationKind.String,
+			Character:      row.RouteCharacter.String,
+			Elevation: publicroute.ElevationSource{
+				Model:       row.ElevationModel.String,
+				License:     row.ElevationLicense.String,
+				LicenseURL:  row.ElevationLicenseUrl.String,
+				Attribution: row.ElevationAttribution.String,
+			},
+		},
+	}
 }

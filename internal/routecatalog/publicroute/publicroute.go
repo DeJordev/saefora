@@ -28,6 +28,8 @@ const (
 	minPoints       = 3
 	maxPoints       = 5
 	spanishReviewed = "reviewed"
+	// openLicense is the rights basis of every synced route.
+	openLicense = "open_license"
 )
 
 // Reader reads the stored public revision of a route.
@@ -39,7 +41,8 @@ type Reader interface {
 }
 
 // Record is the stored public revision a Reader returns, before the public
-// presentation rules apply.
+// presentation rules apply. A synced revision has Synced and none of the
+// manual content: names, descriptions, rights and access review.
 type Record struct {
 	RouteID                 uuid.UUID
 	NameGL                  string
@@ -58,6 +61,8 @@ type Record struct {
 	// AccessReviewedOn is the Europe/Madrid calendar day of the access
 	// review, as midnight UTC of that day.
 	AccessReviewedOn time.Time
+	// Synced is nil for a manual revision.
+	Synced *SyncedContent
 	// Points are the evaluation points in editorial order.
 	Points []RecordPoint
 	Track  []routecatalog.Coordinate
@@ -71,7 +76,9 @@ type RecordPoint struct {
 	EditorialAltitudeMeters *float64
 }
 
-// Route is the public detail of a route.
+// Route is the public detail of a route. A synced route has Synced, its Rights
+// repeat that source, and Name, ShortDescription and AccessReviewedOn are zero:
+// it has no editorial text and nobody reviewed its access.
 type Route struct {
 	ID                      uuid.UUID
 	Name                    Text
@@ -82,14 +89,70 @@ type Route struct {
 	Rights                  Rights
 	// AccessReviewedOn is a calendar day, as midnight UTC of that day.
 	AccessReviewedOn time.Time
-	Points           []Point
-	Track            []routecatalog.Coordinate
+	// Synced is nil for a manual route.
+	Synced *SyncedContent
+	Points []Point
+	Track  []routecatalog.Coordinate
 }
 
 // Text is editorial text in Galician with an optional reviewed Spanish version.
 type Text struct {
 	GL string
 	ES *string
+}
+
+// SyncedContent is what a synced route has in place of manual content.
+type SyncedContent struct {
+	SyncedText
+	Source Source
+}
+
+// SyncedText is the source's own text of a synced route. DescriptionGL is nil
+// when the source has no Galician description.
+type SyncedText struct {
+	Name          SourceName
+	DescriptionGL *string
+}
+
+// SourceName is a name as its source gives it. Lang is gl, es or, when the
+// language could not be determined, und.
+type SourceName struct {
+	Text string
+	Lang string
+}
+
+// Source is the public provenance of a synced route. Its dates are calendar
+// days, as midnight UTC of that day: the Europe/Madrid day of the extraction
+// and the day the source was updated, as UpdatedOnKind dates it
+// (source_record or source_file). When the source has no date, UpdatedOnKind
+// is extraction and UpdatedOn equals ExtractedOn.
+type Source struct {
+	Provider       string
+	URL            string
+	License        string
+	LicenseURL     string
+	Attribution    string
+	AttributionURL string
+	Author         string
+	ExtractedOn    time.Time
+	UpdatedOn      time.Time
+	UpdatedOnKind  string
+	// DurationKind says whether the source declared the duration or it was
+	// estimated: declared or estimated.
+	DurationKind string
+	// Character is tourist_route for a track its source calls unofficial,
+	// otherwise empty.
+	Character string
+	Elevation ElevationSource
+}
+
+// ElevationSource attributes the model of a synced route's ascent and point
+// altitudes.
+type ElevationSource struct {
+	Model       string
+	License     string
+	LicenseURL  string
+	Attribution string
 }
 
 // Rights is the public attribution of a route.
@@ -141,24 +204,35 @@ func present(r Record) (Route, error) {
 	if err != nil {
 		return Route{}, err
 	}
-	name, description := spanishOf(r.NameES, r.ShortDescriptionES, r.SpanishReviewStatus)
-	return Route{
+	route := Route{
 		ID:                      r.RouteID,
-		Name:                    Text{GL: r.NameGL, ES: name},
-		ShortDescription:        Text{GL: r.ShortDescriptionGL, ES: description},
 		DistanceMeters:          r.DistanceMeters,
 		AscentMeters:            ascent,
 		IntendedDurationMinutes: r.IntendedDurationMinutes,
-		Rights: Rights{
-			Author:            r.Author,
-			Source:            r.Source,
-			Basis:             r.RightsBasis,
-			PublicAttribution: r.PublicAttribution,
-		},
-		AccessReviewedOn: r.AccessReviewedOn,
-		Points:           points,
-		Track:            r.Track,
-	}, nil
+		Points:                  points,
+		Track:                   r.Track,
+	}
+	if r.Synced != nil {
+		route.Synced = r.Synced
+		route.Rights = rightsOf(r.Synced.Source)
+		return route, nil
+	}
+	name, description := spanishOf(r.NameES, r.ShortDescriptionES, r.SpanishReviewStatus)
+	route.Name = Text{GL: r.NameGL, ES: name}
+	route.ShortDescription = Text{GL: r.ShortDescriptionGL, ES: description}
+	route.Rights = Rights{
+		Author:            r.Author,
+		Source:            r.Source,
+		Basis:             r.RightsBasis,
+		PublicAttribution: r.PublicAttribution,
+	}
+	route.AccessReviewedOn = r.AccessReviewedOn
+	return route, nil
+}
+
+// rightsOf attributes a synced route to its source.
+func rightsOf(s Source) Rights {
+	return Rights{Author: s.Author, Source: s.URL, Basis: openLicense, PublicAttribution: s.Attribution}
 }
 
 // spanishOf returns both Spanish texts only when both exist and were reviewed.

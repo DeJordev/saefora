@@ -28,9 +28,29 @@ SELECT
 	r.rights_basis,
 	r.public_attribution,
 	(r.access_reviewed_at AT TIME ZONE 'Europe/Madrid')::date AS access_reviewed_on,
-	r.intended_duration_minutes
+	r.intended_duration_minutes,
+	i.provider,
+	s.name_text,
+	s.name_lang,
+	s.source_url,
+	s.license,
+	s.license_url,
+	s.attribution,
+	s.attribution_url,
+	s.author AS source_author,
+	(s.extracted_at AT TIME ZONE 'Europe/Madrid')::date AS extracted_on,
+	s.source_updated_on,
+	s.updated_on_kind,
+	s.route_character,
+	s.duration_kind,
+	s.elevation_model,
+	s.elevation_license,
+	s.elevation_license_url,
+	s.elevation_attribution
 FROM routes ro
 JOIN route_revisions r ON r.id = ro.current_public_revision_id
+LEFT JOIN route_revision_sources s ON s.route_revision_id = r.id
+LEFT JOIN route_source_identities i ON i.route_id = s.route_id
 WHERE ro.id = $1
   AND ro.withdrawn_at IS NULL
   AND (r.permission_expires_at IS NULL OR r.permission_expires_at > $2::timestamptz)
@@ -58,10 +78,29 @@ type GetEligiblePublicRevisionRow struct {
 	PublicAttribution       pgtype.Text
 	AccessReviewedOn        pgtype.Date
 	IntendedDurationMinutes pgtype.Int4
+	Provider                pgtype.Text
+	NameText                pgtype.Text
+	NameLang                pgtype.Text
+	SourceUrl               pgtype.Text
+	License                 pgtype.Text
+	LicenseUrl              pgtype.Text
+	Attribution             pgtype.Text
+	AttributionUrl          pgtype.Text
+	SourceAuthor            pgtype.Text
+	ExtractedOn             pgtype.Date
+	SourceUpdatedOn         pgtype.Date
+	UpdatedOnKind           pgtype.Text
+	RouteCharacter          pgtype.Text
+	DurationKind            pgtype.Text
+	ElevationModel          pgtype.Text
+	ElevationLicense        pgtype.Text
+	ElevationLicenseUrl     pgtype.Text
+	ElevationAttribution    pgtype.Text
 }
 
 // Applies the same eligibility rule as EligiblePublicRevision: the route is
 // not withdrawn and the public revision's permission has not expired at `at`.
+// The joined provenance is null for a manual revision.
 func (q *Queries) GetEligiblePublicRevision(ctx context.Context, arg GetEligiblePublicRevisionParams) (GetEligiblePublicRevisionRow, error) {
 	row := q.db.QueryRow(ctx, getEligiblePublicRevision, arg.RouteID, arg.At)
 	var i GetEligiblePublicRevisionRow
@@ -82,6 +121,24 @@ func (q *Queries) GetEligiblePublicRevision(ctx context.Context, arg GetEligible
 		&i.PublicAttribution,
 		&i.AccessReviewedOn,
 		&i.IntendedDurationMinutes,
+		&i.Provider,
+		&i.NameText,
+		&i.NameLang,
+		&i.SourceUrl,
+		&i.License,
+		&i.LicenseUrl,
+		&i.Attribution,
+		&i.AttributionUrl,
+		&i.SourceAuthor,
+		&i.ExtractedOn,
+		&i.SourceUpdatedOn,
+		&i.UpdatedOnKind,
+		&i.RouteCharacter,
+		&i.DurationKind,
+		&i.ElevationModel,
+		&i.ElevationLicense,
+		&i.ElevationLicenseUrl,
+		&i.ElevationAttribution,
 	)
 	return i, err
 }
@@ -121,12 +178,15 @@ SELECT
 	r.short_description_es,
 	r.spanish_review_status,
 	r.intended_duration_minutes,
+	s.name_text,
+	s.name_lang,
 	ST_XMin(r.track)::float8 AS extent_west,
 	ST_YMin(r.track)::float8 AS extent_south,
 	ST_XMax(r.track)::float8 AS extent_east,
 	ST_YMax(r.track)::float8 AS extent_north
 FROM routes ro
 JOIN route_revisions r ON r.id = ro.current_public_revision_id
+LEFT JOIN route_revision_sources s ON s.route_revision_id = r.id
 WHERE ro.withdrawn_at IS NULL
   AND (r.permission_expires_at IS NULL OR r.permission_expires_at > $1::timestamptz)
   AND ($2::uuid IS NULL OR ro.id > $2::uuid)
@@ -167,6 +227,8 @@ type ListEligiblePublicSummariesRow struct {
 	ShortDescriptionEs      pgtype.Text
 	SpanishReviewStatus     pgtype.Text
 	IntendedDurationMinutes pgtype.Int4
+	NameText                pgtype.Text
+	NameLang                pgtype.Text
 	ExtentWest              float64
 	ExtentSouth             float64
 	ExtentEast              float64
@@ -177,8 +239,9 @@ type ListEligiblePublicSummariesRow struct {
 // statement reads one snapshot, so a concurrent replacement never mixes two
 // revisions in a page. The area test is exact line/box intersection, boundary
 // included; ST_Intersects uses the track index only as a prefilter. A present
-// maximum keeps editorial intended durations at or below it, unrounded. Every
-// predicate applies before LIMIT, so a filtered page never loses a match.
+// maximum keeps intended durations at or below it, unrounded. Every predicate
+// applies before LIMIT, so a filtered page never loses a match. The joined
+// source name is null for a manual revision.
 func (q *Queries) ListEligiblePublicSummaries(ctx context.Context, arg ListEligiblePublicSummariesParams) ([]ListEligiblePublicSummariesRow, error) {
 	rows, err := q.db.Query(ctx, listEligiblePublicSummaries,
 		arg.At,
@@ -209,6 +272,8 @@ func (q *Queries) ListEligiblePublicSummaries(ctx context.Context, arg ListEligi
 			&i.ShortDescriptionEs,
 			&i.SpanishReviewStatus,
 			&i.IntendedDurationMinutes,
+			&i.NameText,
+			&i.NameLang,
 			&i.ExtentWest,
 			&i.ExtentSouth,
 			&i.ExtentEast,

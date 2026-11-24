@@ -68,7 +68,8 @@ type Lister interface {
 }
 
 // SummaryRecord is a stored public revision summary a Lister returns, before
-// the public presentation rules apply.
+// the public presentation rules apply. A synced revision has Synced and none
+// of the manual names and descriptions.
 type SummaryRecord struct {
 	RouteID                 uuid.UUID
 	NameGL                  string
@@ -80,11 +81,14 @@ type SummaryRecord struct {
 	CalculatedAscentMeters  *float64
 	EditorialAscentMeters   *float64
 	IntendedDurationMinutes int
+	// Synced is nil for a manual revision.
+	Synced *SyncedText
 	// Extent is the bounding box of the stored track.
 	Extent Area
 }
 
-// Summary is the public list view of a route.
+// Summary is the public list view of a route. A synced route has Synced, and
+// its Name and ShortDescription are zero.
 type Summary struct {
 	ID                      uuid.UUID
 	Name                    Text
@@ -92,6 +96,8 @@ type Summary struct {
 	DistanceMeters          float64
 	AscentMeters            float64
 	IntendedDurationMinutes int
+	// Synced is nil for a manual route.
+	Synced *SyncedText
 	// Extent is the bounding box of the whole track; it may extend beyond
 	// the requested area and is degenerate on one axis for a straight track.
 	Extent Area
@@ -210,16 +216,21 @@ func summaryOf(r SummaryRecord) (Summary, error) {
 	if err != nil {
 		return Summary{}, err
 	}
-	name, description := spanishOf(r.NameES, r.ShortDescriptionES, r.SpanishReviewStatus)
-	return Summary{
+	summary := Summary{
 		ID:                      r.RouteID,
-		Name:                    Text{GL: r.NameGL, ES: name},
-		ShortDescription:        Text{GL: r.ShortDescriptionGL, ES: description},
 		DistanceMeters:          r.DistanceMeters,
 		AscentMeters:            ascent,
 		IntendedDurationMinutes: r.IntendedDurationMinutes,
+		Synced:                  r.Synced,
 		Extent:                  r.Extent,
-	}, nil
+	}
+	if r.Synced != nil {
+		return summary, nil
+	}
+	name, description := spanishOf(r.NameES, r.ShortDescriptionES, r.SpanishReviewStatus)
+	summary.Name = Text{GL: r.NameGL, ES: name}
+	summary.ShortDescription = Text{GL: r.ShortDescriptionGL, ES: description}
+	return summary, nil
 }
 
 // sameArea compares areas numerically, so -0 and 0 are the same boundary.
