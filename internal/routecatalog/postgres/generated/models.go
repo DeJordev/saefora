@@ -170,6 +170,16 @@ type RouteSourceIdentity struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+type RouteSyncBlock struct {
+	RouteRevisionID       int64
+	RouteID               pgtype.UUID
+	LiftedAt              pgtype.Timestamptz
+	LiftedBy              pgtype.Text
+	LiftReason            pgtype.Text
+	LiftedThroughRevision pgtype.Int4
+	CreatedAt             pgtype.Timestamptz
+}
+
 type RouteTargetReference struct {
 	RouteRevisionID   int64
 	Ordinal           int32

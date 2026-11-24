@@ -364,6 +364,13 @@ vixente de cada ruta. Reverter a migración de substitución elimina a marca de
 ruta retirada e a revisión substituída de cada decisión; as preparacións con
 retirada pendente conservan ese estado.
 
+`route_sync_blocks` garda o bloqueo de republicación asociado á retirada
+manual dunha ruta con identidade de orixe. A migración enche a táboa coas
+retiradas vixentes destas rutas. Cada ruta admite un único bloqueo activo.
+O levantamento rexistra data, actor, motivo privado e número máximo de revisión
+nunha soa operación. A migración só se pode desfacer coa táboa baleira.
+A migración prepara o esquema. O fluxo administrativo incorpórase por separado.
+
 `route_withdrawal_decisions` garda a retirada administrativa dunha revisión
 publicada co actor, o motivo e o momento da decisión. Escríbese na mesma
 transacción que fixa `routes.withdrawn_at` e deixa pendente a retirada das
@@ -435,6 +442,9 @@ erDiagram
     route_publication_decisions ||--o| route_permission_expiries : "caduca"
     routes ||--o| route_source_identities : "identifica"
     route_source_identities ||--o{ route_revision_sources : "orixina"
+    route_source_identities ||--o{ route_sync_blocks : "limita"
+    route_withdrawal_decisions ||--o| route_sync_blocks : "xustifica"
+    route_revisions ||--o| route_sync_blocks : "vincula"
     route_revisions ||--o| route_revision_sources : "procede"
     routes {
         uuid id PK
@@ -590,6 +600,16 @@ erDiagram
         timestamptz recorded_at
         timestamptz created_at
     }
+    route_sync_blocks {
+        bigint route_revision_id PK,FK
+        uuid route_id FK
+        timestamptz lifted_at
+        text lifted_by
+        text lift_reason
+        integer lifted_through_revision
+        timestamptz created_at
+    }
+
     route_source_identities {
         uuid route_id PK,FK
         text provider UK

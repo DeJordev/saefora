@@ -45,6 +45,7 @@ sql:
       - "db/migrations/00021_route_permission_expiries.sql"
       - "db/migrations/00022_route_reconciliation_attempts.sql"
       - "db/migrations/00023_route_synced_revisions.sql"
+      - "db/migrations/00024_route_sync_blocks.sql"
     queries:
       - "db/queries/routecatalog/drafts.sql"
       - "db/queries/routecatalog/publication.sql"
