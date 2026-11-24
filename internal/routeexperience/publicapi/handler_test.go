@@ -6,12 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 
+	routeapi "github.com/DeJordev/saefora/internal/routecatalog/publicapi"
 	"github.com/DeJordev/saefora/internal/routeexperience"
 	"github.com/DeJordev/saefora/internal/routeexperience/publicapi"
 	"github.com/DeJordev/saefora/internal/routeexperience/publicationtoken"
@@ -61,7 +63,7 @@ func TestHandlerAnswersAProjectedSignedEvaluation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if body.PublicationToken != token || body.Route.Id != want.Route.Id || body.ConsultedAt != want.ConsultedAt {
+	if body.PublicationToken != token || !reflect.DeepEqual(body.Route, want.Route) || body.ConsultedAt != want.ConsultedAt {
 		t.Fatalf("body = %#v, want projection with token %s", body, token)
 	}
 	if logLines(logs) != 0 {
@@ -104,7 +106,7 @@ func TestHandlerMapsWholeOperationOutcomes(t *testing.T) {
 			if test.wantErr != (err != nil) || (!test.wantErr && outcome != test.want) {
 				t.Fatalf("Evaluate = %v, %v; want outcome %v, error %v", outcome, err, test.want, test.wantErr)
 			}
-			if body.PublicationToken != "" || body.Route.Id != uuid.Nil {
+			if body.PublicationToken != "" || !reflect.ValueOf(body.Route).IsZero() {
 				t.Fatalf("a whole-operation outcome returned route data: %#v", body)
 			}
 			if logLines(logs) != test.wantLogs || strings.Contains(logs.String(), privateCause) {
@@ -127,7 +129,7 @@ func TestHandlerFailsWithoutRouteFactsWhenProjectionOrSigningFails(t *testing.T)
 			if err == nil {
 				t.Fatal("expected an error for the transport's generic 500")
 			}
-			if body.Route.Id != uuid.Nil || body.PublicationToken != "" {
+			if !reflect.ValueOf(body.Route).IsZero() || body.PublicationToken != "" {
 				t.Fatalf("failure returned route data: %#v", body)
 			}
 			if logLines(logs) != 0 {
@@ -145,7 +147,11 @@ func TestHandlerLogsATemporaryFailureSafelyAndStillAnswers(t *testing.T) {
 	if err != nil || outcome != publicapi.Evaluated {
 		t.Fatalf("Evaluate = %v, %v; want Evaluated", outcome, err)
 	}
-	if _, err := body.Evaluation.AsTemporaryFailureEvaluation(); err != nil || body.Route.Id != evaluation.Route.ID {
+	want, err := routeapi.RouteDetail(evaluation.Route)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := body.Evaluation.AsTemporaryFailureEvaluation(); err != nil || !reflect.DeepEqual(body.Route, want) {
 		t.Fatalf("body = %#v, want the verified route with a temporary failure", body)
 	}
 	if logLines(logs) != 1 || strings.Contains(logs.String(), privateCause) || strings.Contains(logs.String(), routeID.String()) {
@@ -208,7 +214,7 @@ func TestHandlerRechecksInterruptionBeforeAnswering(t *testing.T) {
 			}))
 
 			outcome, body, err := handler.Evaluate(ctx, routeID)
-			if !errors.Is(err, want) || outcome != 0 || body.Route.Id != uuid.Nil {
+			if !errors.Is(err, want) || outcome != 0 || !reflect.ValueOf(body.Route).IsZero() {
 				t.Fatalf("Evaluate = %v, %#v, %v; want %v without a response", outcome, body, err, want)
 			}
 			if want == context.DeadlineExceeded && errors.Is(err, context.Canceled) {

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import RouteCatalogue from '../app/routeexperience/RouteCatalogue.vue'
 import { listRoutes } from '../generated'
-import type { RouteList, RouteSummary } from '../generated/types.gen'
+import type { ManualRouteSummary, RouteList, SourceName, SyncedRouteSummary } from '../generated/types.gen'
 
 vi.mock('../generated', () => ({
   listRoutes: vi.fn(),
@@ -33,9 +33,10 @@ function failure(error: unknown): ListResult {
   return { data: undefined, error } as ListResult
 }
 
-function summary(overrides: Partial<RouteSummary> = {}): RouteSummary {
+function summary(overrides: Partial<ManualRouteSummary> = {}): ManualRouteSummary {
   return {
     id: 'route-a',
+    origin: 'manual',
     name: { gl: 'Fervenza do Toxa', es: 'Cascada del Toxa' },
     shortDescription: { gl: 'Descrición privada da tarxeta', es: 'Descripción de la tarjeta' },
     distanceMeters: 12345,
@@ -44,6 +45,11 @@ function summary(overrides: Partial<RouteSummary> = {}): RouteSummary {
     bbox: [-8.2, 42.6, -8.1, 42.7],
     ...overrides,
   }
+}
+
+function syncedSummary(id: string, name: SourceName): SyncedRouteSummary {
+  const { distanceMeters, ascentMeters, intendedDurationMinutes, bbox } = summary()
+  return { id, origin: 'synced', name, distanceMeters, ascentMeters, intendedDurationMinutes, bbox }
 }
 
 const text = {
@@ -155,6 +161,29 @@ describe('RouteCatalogue', () => {
     expect(links[1]!.attributes('lang')).toBe('gl')
     expect(catalogue.findAll('ul > li')[1]!.findAll('dd').map((value) => value.text()))
       .toEqual(['3 h 40 min', '8 km', '120 m'])
+  })
+
+  // An empty language marks text of undetermined language, so a name is never
+  // announced as if it were in the interface's own.
+  it.each([
+    ['gl', [undefined, 'es', '']],
+    ['es', ['gl', undefined, '']],
+  ] as const)('shows source names in their own language in %s', async (locale, languages) => {
+    const { settlements } = deferredRequests()
+    const catalogue = mountCatalogue(locale)
+
+    settlements[0]!(success({
+      items: [
+        syncedSummary('route-a', { text: 'Ruta da Pedra e da Auga', lang: 'gl' }),
+        syncedSummary('route-b', { text: 'Ruta del Río', lang: 'es' }),
+        syncedSummary('route-c', { text: 'Sigüeiro-Santiago', lang: 'und' }),
+      ],
+    }))
+    await flushPromises()
+
+    const links = catalogue.findAll('ul > li h2 a')
+    expect(links.map((link) => link.text())).toEqual(['Ruta da Pedra e da Auga', 'Ruta del Río', 'Sigüeiro-Santiago'])
+    expect(links.map((link) => link.attributes('lang'))).toEqual(languages)
   })
 
   it('keeps Galician numeric conventions when the runtime lacks Galician locale data', async () => {

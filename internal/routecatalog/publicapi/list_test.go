@@ -58,8 +58,7 @@ func summaryRecord(id uuid.UUID) publicroute.SummaryRecord {
 }
 
 func TestListRoutesMapsAPageToTheContract(t *testing.T) {
-	second := uuid.MustParse("7f1d2c1e-8a8c-4c47-9f61-5d1c8c2a6b10")
-	lister := stubLister{records: []publicroute.SummaryRecord{summaryRecord(routeID), summaryRecord(second)}}
+	lister := stubLister{records: []publicroute.SummaryRecord{summaryRecord(routeID), summaryRecord(secondID)}}
 
 	response, err := listHandlerFor(lister).ListRoutes(context.Background(), api.ListRoutesRequestObject{Params: api.ListRoutesParams{Limit: ptr(1)}})
 	if err != nil {
@@ -69,17 +68,62 @@ func TestListRoutesMapsAPageToTheContract(t *testing.T) {
 	if !ok || page.Headers.CacheControl != "no-store" || page.Body.NextCursor == nil {
 		t.Fatalf("response = %+v, want a no-store 200 with a continuation", response)
 	}
-	want := []api.RouteSummary{{
+	want := api.ManualRouteSummary{
 		Id:                      routeID,
+		Origin:                  api.ManualRouteSummaryOriginManual,
 		Name:                    api.LocalizedText{Gl: "Ruta do Tambre", Es: ptr("Ruta del Tambre")},
 		ShortDescription:        api.LocalizedText{Gl: "Ruta pola beira do río.", Es: ptr("Ruta por la orilla del río.")},
 		DistanceMeters:          1234.5,
 		AscentMeters:            80,
 		IntendedDurationMinutes: 185,
 		Bbox:                    []float64{-8.23, 42.60, -8.20, 42.63},
+	}
+	if len(page.Body.Items) != 1 {
+		t.Fatalf("%d items, want 1", len(page.Body.Items))
+	}
+	got, err := page.Body.Items[0].AsManualRouteSummary()
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("item =\n%+v, %v\nwant\n%+v", got, err, want)
+	}
+}
+
+var secondID = uuid.MustParse("7f1d2c1e-8a8c-4c47-9f61-5d1c8c2a6b10")
+
+// syncedSummaryRecord is summaryRecord with a source's text in place of the
+// manual one.
+func syncedSummaryRecord(id uuid.UUID, text publicroute.SyncedText) publicroute.SummaryRecord {
+	r := summaryRecord(id)
+	r.NameGL, r.ShortDescriptionGL = "", ""
+	r.NameES, r.ShortDescriptionES, r.SpanishReviewStatus = nil, nil, nil
+	r.Synced = &text
+	return r
+}
+
+func TestListRoutesMapsSyncedSummariesToTheContract(t *testing.T) {
+	lister := stubLister{records: []publicroute.SummaryRecord{
+		syncedSummaryRecord(routeID, publicroute.SyncedText{Name: publicroute.SourceName{Text: "Sigüeiro-Santiago", Lang: "und"}}),
+		syncedSummaryRecord(secondID, publicroute.SyncedText{
+			Name: publicroute.SourceName{Text: "Ruta da Pedra", Lang: "gl"}, DescriptionGL: ptr("Ruta por muíños."),
+		}),
 	}}
-	if !reflect.DeepEqual(page.Body.Items, want) {
-		t.Fatalf("items =\n%+v\nwant\n%+v", page.Body.Items, want)
+
+	response, err := listHandlerFor(lister).ListRoutes(context.Background(), api.ListRoutesRequestObject{})
+	page, ok := response.(api.ListRoutes200JSONResponse)
+	if err != nil || !ok || len(page.Body.Items) != 2 {
+		t.Fatalf("response = %+v, %v; want two items", response, err)
+	}
+	want := []api.SyncedRouteSummary{
+		{Id: routeID, Name: api.SourceName{Text: "Sigüeiro-Santiago", Lang: api.Und}},
+		{Id: secondID, Name: api.SourceName{Text: "Ruta da Pedra", Lang: api.Gl}, ShortDescription: &api.LocalizedText{Gl: "Ruta por muíños."}},
+	}
+	for i, item := range page.Body.Items {
+		want[i].Origin = api.SyncedRouteSummaryOriginSynced
+		want[i].DistanceMeters, want[i].AscentMeters, want[i].IntendedDurationMinutes = 1234.5, 80, 185
+		want[i].Bbox = []float64{-8.23, 42.60, -8.20, 42.63}
+		got, err := item.AsSyncedRouteSummary()
+		if err != nil || !reflect.DeepEqual(got, want[i]) {
+			t.Fatalf("item %d =\n%+v, %v\nwant\n%+v", i, got, err, want[i])
+		}
 	}
 }
 
@@ -129,9 +173,12 @@ func TestListRoutesAnswersTheDocumentedInvalidRequest(t *testing.T) {
 func TestListRoutesReturnsOtherFailuresToTheTransport(t *testing.T) {
 	broken := summaryRecord(routeID)
 	broken.EditorialAscentMeters = nil
+	unencodable := summaryRecord(routeID)
+	unencodable.DistanceMeters = math.NaN()
 	for name, lister := range map[string]stubLister{
 		"storage failure": {err: errors.New("connection reset")},
 		"corrupt data":    {records: []publicroute.SummaryRecord{broken}},
+		"unencodable":     {records: []publicroute.SummaryRecord{unencodable}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			response, err := listHandlerFor(lister).ListRoutes(context.Background(), api.ListRoutesRequestObject{})

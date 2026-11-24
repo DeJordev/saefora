@@ -24,7 +24,20 @@ export type ApiError = {
     code: 'invalid_request' | 'not_found';
 };
 
-export type RouteDetail = {
+/**
+ * Public detail of a published route, distinguished by how it reached the catalogue.
+ */
+export type RouteDetail = ({
+    origin: 'manual';
+} & ManualRouteDetail) | ({
+    origin: 'synced';
+} & SyncedRouteDetail);
+
+/**
+ * A route with editorial content, approved by an operator.
+ */
+export type ManualRouteDetail = {
+    origin: 'manual';
     id: string;
     name: LocalizedText;
     shortDescription: LocalizedText;
@@ -46,6 +59,29 @@ export type RouteDetail = {
     track: LineString;
 };
 
+/**
+ * A route imported from an open source. Nobody reviewed its access, so it has no access review day, and it has a description only when its source gives one in Galician.
+ */
+export type SyncedRouteDetail = {
+    origin: 'synced';
+    id: string;
+    name: SourceName;
+    shortDescription?: LocalizedText;
+    distanceMeters: number;
+    /**
+     * Ascent derived from the track and an identified elevation model.
+     */
+    ascentMeters: number;
+    /**
+     * Unrounded declared or estimated duration; consumers take the ceiling in hours.
+     */
+    intendedDurationMinutes: number;
+    rights: SyncedRouteRights;
+    source: RouteSource;
+    evaluationPoints: Array<EvaluationPoint>;
+    track: LineString;
+};
+
 export type RouteList = {
     items: Array<RouteSummary>;
     /**
@@ -54,7 +90,20 @@ export type RouteList = {
     nextCursor?: string;
 };
 
-export type RouteSummary = {
+/**
+ * List view of a published route, distinguished by how it reached the catalogue.
+ */
+export type RouteSummary = ({
+    origin: 'manual';
+} & ManualRouteSummary) | ({
+    origin: 'synced';
+} & SyncedRouteSummary);
+
+/**
+ * A route with editorial content, approved by an operator.
+ */
+export type ManualRouteSummary = {
+    origin: 'manual';
     id: string;
     name: LocalizedText;
     shortDescription: LocalizedText;
@@ -79,6 +128,34 @@ export type RouteSummary = {
 };
 
 /**
+ * A route imported from an open source, with a description only when its source gives one in Galician.
+ */
+export type SyncedRouteSummary = {
+    origin: 'synced';
+    id: string;
+    name: SourceName;
+    shortDescription?: LocalizedText;
+    distanceMeters: number;
+    /**
+     * Ascent derived from the track and an identified elevation model.
+     */
+    ascentMeters: number;
+    /**
+     * Unrounded declared or estimated duration; consumers take the ceiling in hours.
+     */
+    intendedDurationMinutes: number;
+    /**
+     * Extent of the whole track as [west, south, east, north] WGS 84 degrees. It may extend beyond the requested area and is degenerate on one axis for a straight track.
+     */
+    bbox: [
+        number,
+        number,
+        number,
+        number
+    ];
+};
+
+/**
  * Galician text with an optional editorially reviewed Spanish version.
  */
 export type LocalizedText = {
@@ -86,11 +163,75 @@ export type LocalizedText = {
     es?: string;
 };
 
+/**
+ * A name as its source gives it. Its language is und when it could not be determined.
+ */
+export type SourceName = {
+    text: string;
+    lang: 'gl' | 'es' | 'und';
+};
+
 export type RouteRights = {
     author: string;
     source: string;
     rightsBasis: 'license' | 'express_permission';
     publicAttribution: string;
+};
+
+/**
+ * Attribution of a synced route, taken from the same record as its source.
+ */
+export type SyncedRouteRights = {
+    author: string;
+    source: string;
+    rightsBasis: 'open_license';
+    publicAttribution: string;
+};
+
+/**
+ * Public provenance of a synced route.
+ */
+export type RouteSource = {
+    provider: 'osm' | 'xunta';
+    /**
+     * Address of the source record.
+     */
+    url: string;
+    license: string;
+    licenseUrl: string;
+    attribution: string;
+    attributionUrl: string;
+    /**
+     * Europe/Madrid calendar day on which the source was read.
+     */
+    extractedOn: string;
+    /**
+     * Day the source was updated, as updatedOnKind dates it. It equals extractedOn when the source has no date.
+     */
+    updatedOn: string;
+    /**
+     * What dates updatedOn: the source record, the distributed source file, or only the extraction.
+     */
+    updatedOnKind: 'source_record' | 'source_file' | 'extraction';
+    /**
+     * Whether the source declared intendedDurationMinutes or it was estimated.
+     */
+    durationKind: 'declared' | 'estimated';
+    /**
+     * Present when the source calls the track a tourist route rather than an official one.
+     */
+    character?: 'tourist_route';
+    elevationSource: ElevationSource;
+};
+
+/**
+ * Attribution of the elevation model behind a synced route's ascent and point altitudes.
+ */
+export type ElevationSource = {
+    model: string;
+    license: string;
+    licenseUrl: string;
+    attribution: string;
 };
 
 /**
@@ -104,7 +245,7 @@ export type EvaluationPoint = {
     latitude: number;
     longitude: number;
     /**
-     * Editorial altitude when present, otherwise the GPX elevation.
+     * Editorial altitude when present, otherwise the GPX elevation; on a synced route, the altitude of its elevation model.
      */
     altitudeMeters?: number;
 };
@@ -768,7 +909,7 @@ export type ListRoutesData = {
             number
         ];
         /**
-         * Inclusive maximum editorial duration in minutes; no duration filter when absent. Routes are compared by their unrounded intendedDurationMinutes before paging, alongside bbox and eligibility. The value must appear at most once and be one or more ASCII decimal digits without sign or whitespace; leading zeros are accepted.
+         * Inclusive maximum intended duration in minutes; no duration filter when absent. Routes are compared by their unrounded intendedDurationMinutes before paging, alongside bbox and eligibility. The value must appear at most once and be one or more ASCII decimal digits without sign or whitespace; leading zeros are accepted.
          */
         maxDurationMinutes?: number;
         /**

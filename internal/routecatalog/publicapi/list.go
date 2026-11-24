@@ -25,8 +25,12 @@ func (h Handler) ListRoutes(ctx context.Context, request api.ListRoutesRequestOb
 	if err != nil {
 		return nil, err
 	}
+	body, err := routeList(page)
+	if err != nil {
+		return nil, err
+	}
 	return api.ListRoutes200JSONResponse{
-		Body:    routeList(page),
+		Body:    body,
 		Headers: api.ListRoutes200ResponseHeaders{CacheControl: cacheControlNoStore},
 	}, nil
 }
@@ -58,18 +62,44 @@ func invalidListRequest() api.ListRoutes400JSONResponse {
 	}}
 }
 
-func routeList(page publicroute.Page) api.RouteList {
+func routeList(page publicroute.Page) (api.RouteList, error) {
 	items := make([]api.RouteSummary, len(page.Items))
-	for i, s := range page.Items {
-		items[i] = api.RouteSummary{
+	for i, summary := range page.Items {
+		item, err := routeSummary(summary)
+		if err != nil {
+			return api.RouteList{}, err
+		}
+		items[i] = item
+	}
+	return api.RouteList{Items: items, NextCursor: page.NextCursor}, nil
+}
+
+// routeSummary is the list view of a route in the variant its origin names.
+func routeSummary(s publicroute.Summary) (api.RouteSummary, error) {
+	var summary api.RouteSummary
+	bbox := []float64{s.Extent.West, s.Extent.South, s.Extent.East, s.Extent.North}
+	if s.Synced != nil {
+		err := summary.FromSyncedRouteSummary(api.SyncedRouteSummary{
 			Id:                      s.ID,
-			Name:                    api.LocalizedText{Gl: s.Name.GL, Es: s.Name.ES},
-			ShortDescription:        api.LocalizedText{Gl: s.ShortDescription.GL, Es: s.ShortDescription.ES},
+			Origin:                  api.SyncedRouteSummaryOriginSynced,
+			Name:                    sourceName(s.Synced.Name),
+			ShortDescription:        sourceDescription(s.Synced.DescriptionGL),
 			DistanceMeters:          s.DistanceMeters,
 			AscentMeters:            s.AscentMeters,
 			IntendedDurationMinutes: s.IntendedDurationMinutes,
-			Bbox:                    []float64{s.Extent.West, s.Extent.South, s.Extent.East, s.Extent.North},
-		}
+			Bbox:                    bbox,
+		})
+		return summary, encoded(err)
 	}
-	return api.RouteList{Items: items, NextCursor: page.NextCursor}
+	err := summary.FromManualRouteSummary(api.ManualRouteSummary{
+		Id:                      s.ID,
+		Origin:                  api.ManualRouteSummaryOriginManual,
+		Name:                    localizedText(s.Name),
+		ShortDescription:        localizedText(s.ShortDescription),
+		DistanceMeters:          s.DistanceMeters,
+		AscentMeters:            s.AscentMeters,
+		IntendedDurationMinutes: s.IntendedDurationMinutes,
+		Bbox:                    bbox,
+	})
+	return summary, encoded(err)
 }

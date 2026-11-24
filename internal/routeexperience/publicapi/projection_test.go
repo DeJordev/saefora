@@ -3,6 +3,7 @@ package publicapi_test
 import (
 	"encoding/json"
 	"errors"
+	"math"
 	"reflect"
 	"strings"
 	"testing"
@@ -238,13 +239,32 @@ func TestResponseKeepsUnsupportedRouteMinutesAndHours(t *testing.T) {
 }
 
 func TestResponseReusesProviderRouteDetail(t *testing.T) {
-	evaluation := ready(5, favorableWindow(9))
-	response, err := publicapi.Response(evaluation, testToken)
-	if err != nil {
-		t.Fatalf("project: %v", err)
+	manual, synced := ready(5, favorableWindow(9)), ready(5, favorableWindow(9))
+	synced.Route.Synced = &publicroute.SyncedContent{
+		SyncedText: publicroute.SyncedText{Name: publicroute.SourceName{Text: "Sigüeiro-Santiago", Lang: "und"}},
 	}
-	if want := routeapi.RouteDetail(evaluation.Route); !reflect.DeepEqual(response.Route, want) {
-		t.Fatalf("route = %#v, want provider detail %#v", response.Route, want)
+	for origin, evaluation := range map[string]routeexperience.RouteEvaluation{"manual": manual, "synced": synced} {
+		t.Run(origin, func(t *testing.T) {
+			response, err := publicapi.Response(evaluation, testToken)
+			if err != nil {
+				t.Fatalf("project: %v", err)
+			}
+			want, err := routeapi.RouteDetail(evaluation.Route)
+			if err != nil || !reflect.DeepEqual(response.Route, want) {
+				t.Fatalf("route = %#v, want provider detail %#v, %v", response.Route, want, err)
+			}
+			if got, err := response.Route.Discriminator(); err != nil || got != origin {
+				t.Fatalf("origin = %q, %v", got, err)
+			}
+		})
+	}
+}
+
+func TestResponseRefusesAnUnencodableRoute(t *testing.T) {
+	evaluation := ready(3, favorableWindow(9))
+	evaluation.Route.DistanceMeters = math.NaN()
+	if _, err := publicapi.Response(evaluation, testToken); !errors.Is(err, publicapi.ErrProjection) {
+		t.Fatalf("error = %v, want ErrProjection", err)
 	}
 }
 

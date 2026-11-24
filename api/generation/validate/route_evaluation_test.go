@@ -20,6 +20,7 @@ import (
 const readyResponse = `{
   "route": {
     "id": "6f1d2c1e-8a8c-4c47-9f61-5d1c8c2a6b10",
+    "origin": "manual",
     "name": {"gl": "Ruta do Pindo", "es": "Ruta del Pindo"},
     "shortDescription": {"gl": "Subida ao miradoiro."},
     "distanceMeters": 11250.5,

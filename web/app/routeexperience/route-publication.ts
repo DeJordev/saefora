@@ -4,11 +4,11 @@
  * structural and only covers the fields the route detail presents, so an
  * unexpected body never renders partially.
  */
-import type { LocalizedText, RouteDetail } from '../../generated/types.gen'
+import type { LocalizedText, ManualRouteDetail } from '../../generated/types.gen'
 
-/** A route detail and the token of the publication it belongs to, kept together. */
+/** A manual route detail and the token of the publication it belongs to, kept together. */
 export type RoutePublication = {
-  route: RouteDetail
+  route: ManualRouteDetail
   publicationToken: string
 }
 
@@ -34,7 +34,8 @@ function isMeasure(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0
 }
 
-function isPresentedRoute(value: unknown): value is RouteDetail {
+// Only a manual route carries localized text and an access review.
+function isPresentedRoute(value: unknown): value is ManualRouteDetail {
   return isObject(value)
     && typeof value.id === 'string'
     && isLocalizedText(value.name)

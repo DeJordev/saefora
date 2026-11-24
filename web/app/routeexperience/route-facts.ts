@@ -3,14 +3,17 @@
  * and the route detail: exact editorial duration, distance, ascent and the
  * reviewed-Spanish-or-Galician choice of editorial text.
  */
-import type { LocalizedText } from '../../generated/types.gen'
+import type { LocalizedText, SourceName } from '../../generated/types.gen'
 import { messages, type Locale } from '../i18n/messages'
 import { formatCalendarDay, numberLocales } from '../i18n/numeric-format'
 
 export { numberLocales }
 
-/** Editorial text to render with the language it is actually written in. */
-export type DisplayText = { text: string; lang?: 'gl' }
+/**
+ * Route text to render with the language it is actually written in: absent
+ * when it is the interface's own, empty when it is undetermined.
+ */
+export type DisplayText = { text: string; lang?: Locale | '' }
 
 /** Formatters for one interface locale. */
 export type RouteFactFormat = {
@@ -24,9 +27,13 @@ export type RouteFactFormat = {
 
 /**
  * Chooses the reviewed Spanish text in the Spanish interface, otherwise the
- * Galician text marked as Galician. There is no automatic translation.
+ * Galician text marked as Galician. A source name keeps its own language.
+ * There is no automatic translation.
  */
-export function displayText(text: LocalizedText, locale: Locale): DisplayText {
+export function displayText(text: LocalizedText | SourceName, locale: Locale): DisplayText {
+  if ('lang' in text) {
+    return text.lang === locale ? { text: text.text } : { text: text.text, lang: text.lang === 'und' ? '' : text.lang }
+  }
   if (locale === 'gl') {
     return { text: text.gl }
   }

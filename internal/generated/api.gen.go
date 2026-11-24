@@ -441,6 +441,36 @@ func (e LocationReadyEvaluationStatus) Valid() bool {
 	}
 }
 
+// Defines values for ManualRouteDetailOrigin.
+const (
+	ManualRouteDetailOriginManual ManualRouteDetailOrigin = "manual"
+)
+
+// Valid indicates whether the value is a known member of the ManualRouteDetailOrigin enum.
+func (e ManualRouteDetailOrigin) Valid() bool {
+	switch e {
+	case ManualRouteDetailOriginManual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ManualRouteSummaryOrigin.
+const (
+	ManualRouteSummaryOriginManual ManualRouteSummaryOrigin = "manual"
+)
+
+// Valid indicates whether the value is a known member of the ManualRouteSummaryOrigin enum.
+func (e ManualRouteSummaryOrigin) Valid() bool {
+	switch e {
+	case ManualRouteSummaryOriginManual:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NGBEGeographicNameCandidateSource.
 const (
 	NGBEGeographicNameCandidateSourceNgbe NGBEGeographicNameCandidateSource = "ngbe"
@@ -699,6 +729,78 @@ func (e RouteRightsRightsBasis) Valid() bool {
 	}
 }
 
+// Defines values for RouteSourceCharacter.
+const (
+	TouristRoute RouteSourceCharacter = "tourist_route"
+)
+
+// Valid indicates whether the value is a known member of the RouteSourceCharacter enum.
+func (e RouteSourceCharacter) Valid() bool {
+	switch e {
+	case TouristRoute:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RouteSourceDurationKind.
+const (
+	Declared  RouteSourceDurationKind = "declared"
+	Estimated RouteSourceDurationKind = "estimated"
+)
+
+// Valid indicates whether the value is a known member of the RouteSourceDurationKind enum.
+func (e RouteSourceDurationKind) Valid() bool {
+	switch e {
+	case Declared:
+		return true
+	case Estimated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RouteSourceProvider.
+const (
+	Osm   RouteSourceProvider = "osm"
+	Xunta RouteSourceProvider = "xunta"
+)
+
+// Valid indicates whether the value is a known member of the RouteSourceProvider enum.
+func (e RouteSourceProvider) Valid() bool {
+	switch e {
+	case Osm:
+		return true
+	case Xunta:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RouteSourceUpdatedOnKind.
+const (
+	Extraction   RouteSourceUpdatedOnKind = "extraction"
+	SourceFile   RouteSourceUpdatedOnKind = "source_file"
+	SourceRecord RouteSourceUpdatedOnKind = "source_record"
+)
+
+// Valid indicates whether the value is a known member of the RouteSourceUpdatedOnKind enum.
+func (e RouteSourceUpdatedOnKind) Valid() bool {
+	switch e {
+	case Extraction:
+		return true
+	case SourceFile:
+		return true
+	case SourceRecord:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RunWarningCode.
 const (
 	StaleRun RunWarningCode = "stale_run"
@@ -723,6 +825,72 @@ const (
 func (e SnowLevelAbsenceIndicator) Valid() bool {
 	switch e {
 	case SnowLevelAbsenceIndicatorSnowLevel:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SourceNameLang.
+const (
+	Es  SourceNameLang = "es"
+	Gl  SourceNameLang = "gl"
+	Und SourceNameLang = "und"
+)
+
+// Valid indicates whether the value is a known member of the SourceNameLang enum.
+func (e SourceNameLang) Valid() bool {
+	switch e {
+	case Es:
+		return true
+	case Gl:
+		return true
+	case Und:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SyncedRouteDetailOrigin.
+const (
+	SyncedRouteDetailOriginSynced SyncedRouteDetailOrigin = "synced"
+)
+
+// Valid indicates whether the value is a known member of the SyncedRouteDetailOrigin enum.
+func (e SyncedRouteDetailOrigin) Valid() bool {
+	switch e {
+	case SyncedRouteDetailOriginSynced:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SyncedRouteRightsRightsBasis.
+const (
+	OpenLicense SyncedRouteRightsRightsBasis = "open_license"
+)
+
+// Valid indicates whether the value is a known member of the SyncedRouteRightsRightsBasis enum.
+func (e SyncedRouteRightsRightsBasis) Valid() bool {
+	switch e {
+	case OpenLicense:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SyncedRouteSummaryOrigin.
+const (
+	SyncedRouteSummaryOriginSynced SyncedRouteSummaryOrigin = "synced"
+)
+
+// Valid indicates whether the value is a known member of the SyncedRouteSummaryOrigin enum.
+func (e SyncedRouteSummaryOrigin) Valid() bool {
+	switch e {
+	case SyncedRouteSummaryOriginSynced:
 		return true
 	default:
 		return false
@@ -986,6 +1154,14 @@ type EffectiveForecastPoint struct {
 // EffectiveForecastPointVariable defines model for EffectiveForecastPoint.Variable.
 type EffectiveForecastPointVariable string
 
+// ElevationSource Attribution of the elevation model behind a synced route's ascent and point altitudes.
+type ElevationSource struct {
+	Attribution string `json:"attribution"`
+	License     string `json:"license"`
+	LicenseUrl  string `json:"licenseUrl"`
+	Model       string `json:"model"`
+}
+
 // ErrorHealth defines model for ErrorHealth.
 type ErrorHealth struct {
 	Status ErrorHealthStatus `json:"status"`
@@ -996,7 +1172,7 @@ type ErrorHealthStatus string
 
 // EvaluationPoint A vertex of the track whose forecast conditions are evaluated.
 type EvaluationPoint struct {
-	// AltitudeMeters Editorial altitude when present, otherwise the GPX elevation.
+	// AltitudeMeters Editorial altitude when present, otherwise the GPX elevation; on a synced route, the altitude of its elevation model.
 	AltitudeMeters *float64 `json:"altitudeMeters,omitempty"`
 	Latitude       float64  `json:"latitude"`
 	Longitude      float64  `json:"longitude"`
@@ -1241,6 +1417,59 @@ type LocationReadyEvaluationStatus string
 // Longitude defines model for Longitude.
 type Longitude = float64
 
+// ManualRouteDetail A route with editorial content, approved by an operator.
+type ManualRouteDetail struct {
+	// AccessReviewedOn Europe/Madrid calendar day of the latest access review.
+	AccessReviewedOn openapi_types.Date `json:"accessReviewedOn"`
+
+	// AscentMeters GPX-calculated ascent when present, otherwise the documented editorial ascent.
+	AscentMeters     float64            `json:"ascentMeters"`
+	DistanceMeters   float64            `json:"distanceMeters"`
+	EvaluationPoints []EvaluationPoint  `json:"evaluationPoints"`
+	Id               openapi_types.UUID `json:"id"`
+
+	// IntendedDurationMinutes Unrounded intended duration; consumers take the ceiling in hours.
+	IntendedDurationMinutes int `json:"intendedDurationMinutes"`
+
+	// Name Galician text with an optional editorially reviewed Spanish version.
+	Name   LocalizedText           `json:"name"`
+	Origin ManualRouteDetailOrigin `json:"origin"`
+	Rights RouteRights             `json:"rights"`
+
+	// ShortDescription Galician text with an optional editorially reviewed Spanish version.
+	ShortDescription LocalizedText `json:"shortDescription"`
+
+	// Track GeoJSON LineString geometry with WGS 84 [longitude, latitude] positions.
+	Track LineString `json:"track"`
+}
+
+// ManualRouteDetailOrigin defines model for ManualRouteDetail.Origin.
+type ManualRouteDetailOrigin string
+
+// ManualRouteSummary A route with editorial content, approved by an operator.
+type ManualRouteSummary struct {
+	// AscentMeters GPX-calculated ascent when present, otherwise the documented editorial ascent.
+	AscentMeters float64 `json:"ascentMeters"`
+
+	// Bbox Extent of the whole track as [west, south, east, north] WGS 84 degrees. It may extend beyond the requested area and is degenerate on one axis for a straight track.
+	Bbox           []float64          `json:"bbox"`
+	DistanceMeters float64            `json:"distanceMeters"`
+	Id             openapi_types.UUID `json:"id"`
+
+	// IntendedDurationMinutes Unrounded intended duration; consumers take the ceiling in hours.
+	IntendedDurationMinutes int `json:"intendedDurationMinutes"`
+
+	// Name Galician text with an optional editorially reviewed Spanish version.
+	Name   LocalizedText            `json:"name"`
+	Origin ManualRouteSummaryOrigin `json:"origin"`
+
+	// ShortDescription Galician text with an optional editorially reviewed Spanish version.
+	ShortDescription LocalizedText `json:"shortDescription"`
+}
+
+// ManualRouteSummaryOrigin defines model for ManualRouteSummary.Origin.
+type ManualRouteSummaryOrigin string
+
 // NGBEGeographicNameCandidate An admitted NGBE geographic feature with its official name, class code and verified point.
 type NGBEGeographicNameCandidate struct {
 	// Coordinate WGS 84 coordinate.
@@ -1481,29 +1710,9 @@ type ResolvedPopulationGeographicName struct {
 // ResolvedPopulationGeographicNameSource defines model for ResolvedPopulationGeographicName.Source.
 type ResolvedPopulationGeographicNameSource string
 
-// RouteDetail defines model for RouteDetail.
+// RouteDetail Public detail of a published route, distinguished by how it reached the catalogue.
 type RouteDetail struct {
-	// AccessReviewedOn Europe/Madrid calendar day of the latest access review.
-	AccessReviewedOn openapi_types.Date `json:"accessReviewedOn"`
-
-	// AscentMeters GPX-calculated ascent when present, otherwise the documented editorial ascent.
-	AscentMeters     float64            `json:"ascentMeters"`
-	DistanceMeters   float64            `json:"distanceMeters"`
-	EvaluationPoints []EvaluationPoint  `json:"evaluationPoints"`
-	Id               openapi_types.UUID `json:"id"`
-
-	// IntendedDurationMinutes Unrounded intended duration; consumers take the ceiling in hours.
-	IntendedDurationMinutes int `json:"intendedDurationMinutes"`
-
-	// Name Galician text with an optional editorially reviewed Spanish version.
-	Name   LocalizedText `json:"name"`
-	Rights RouteRights   `json:"rights"`
-
-	// ShortDescription Galician text with an optional editorially reviewed Spanish version.
-	ShortDescription LocalizedText `json:"shortDescription"`
-
-	// Track GeoJSON LineString geometry with WGS 84 [longitude, latitude] positions.
-	Track LineString `json:"track"`
+	union json.RawMessage
 }
 
 // RouteEvaluationOutcome defines model for RouteEvaluationOutcome.
@@ -1521,8 +1730,10 @@ type RouteEvaluationResponse struct {
 	EvaluationDurationHours int `json:"evaluationDurationHours"`
 
 	// PublicationToken Stable identifier of the evaluated publication. It changes when the route's published revision is replaced or the signing key rotates; it is not an authorization credential.
-	PublicationToken string      `json:"publicationToken"`
-	Route            RouteDetail `json:"route"`
+	PublicationToken string `json:"publicationToken"`
+
+	// Route Public detail of a published route, distinguished by how it reached the catalogue.
+	Route RouteDetail `json:"route"`
 }
 
 // RouteForecastPoint One route evaluation point with its registered forecast coordinate, distinct from the variable-specific effective coordinates.
@@ -1564,24 +1775,51 @@ type RouteRights struct {
 // RouteRightsRightsBasis defines model for RouteRights.RightsBasis.
 type RouteRightsRightsBasis string
 
-// RouteSummary defines model for RouteSummary.
+// RouteSource Public provenance of a synced route.
+type RouteSource struct {
+	Attribution    string `json:"attribution"`
+	AttributionUrl string `json:"attributionUrl"`
+
+	// Character Present when the source calls the track a tourist route rather than an official one.
+	Character *RouteSourceCharacter `json:"character,omitempty"`
+
+	// DurationKind Whether the source declared intendedDurationMinutes or it was estimated.
+	DurationKind RouteSourceDurationKind `json:"durationKind"`
+
+	// ElevationSource Attribution of the elevation model behind a synced route's ascent and point altitudes.
+	ElevationSource ElevationSource `json:"elevationSource"`
+
+	// ExtractedOn Europe/Madrid calendar day on which the source was read.
+	ExtractedOn openapi_types.Date  `json:"extractedOn"`
+	License     string              `json:"license"`
+	LicenseUrl  string              `json:"licenseUrl"`
+	Provider    RouteSourceProvider `json:"provider"`
+
+	// UpdatedOn Day the source was updated, as updatedOnKind dates it. It equals extractedOn when the source has no date.
+	UpdatedOn openapi_types.Date `json:"updatedOn"`
+
+	// UpdatedOnKind What dates updatedOn: the source record, the distributed source file, or only the extraction.
+	UpdatedOnKind RouteSourceUpdatedOnKind `json:"updatedOnKind"`
+
+	// Url Address of the source record.
+	Url string `json:"url"`
+}
+
+// RouteSourceCharacter Present when the source calls the track a tourist route rather than an official one.
+type RouteSourceCharacter string
+
+// RouteSourceDurationKind Whether the source declared intendedDurationMinutes or it was estimated.
+type RouteSourceDurationKind string
+
+// RouteSourceProvider defines model for RouteSource.Provider.
+type RouteSourceProvider string
+
+// RouteSourceUpdatedOnKind What dates updatedOn: the source record, the distributed source file, or only the extraction.
+type RouteSourceUpdatedOnKind string
+
+// RouteSummary List view of a published route, distinguished by how it reached the catalogue.
 type RouteSummary struct {
-	// AscentMeters GPX-calculated ascent when present, otherwise the documented editorial ascent.
-	AscentMeters float64 `json:"ascentMeters"`
-
-	// Bbox Extent of the whole track as [west, south, east, north] WGS 84 degrees. It may extend beyond the requested area and is degenerate on one axis for a straight track.
-	Bbox           []float64          `json:"bbox"`
-	DistanceMeters float64            `json:"distanceMeters"`
-	Id             openapi_types.UUID `json:"id"`
-
-	// IntendedDurationMinutes Unrounded intended duration; consumers take the ceiling in hours.
-	IntendedDurationMinutes int `json:"intendedDurationMinutes"`
-
-	// Name Galician text with an optional editorially reviewed Spanish version.
-	Name LocalizedText `json:"name"`
-
-	// ShortDescription Galician text with an optional editorially reviewed Spanish version.
-	ShortDescription LocalizedText `json:"shortDescription"`
+	union json.RawMessage
 }
 
 // RunWarning defines model for RunWarning.
@@ -1614,6 +1852,81 @@ type SnowReading struct {
 	// PointOrder 1-based order of an evaluation point: the editorial order of a route point, and always 1 for a location.
 	PointOrder PointOrder `json:"pointOrder"`
 }
+
+// SourceName A name as its source gives it. Its language is und when it could not be determined.
+type SourceName struct {
+	Lang SourceNameLang `json:"lang"`
+	Text string         `json:"text"`
+}
+
+// SourceNameLang defines model for SourceName.Lang.
+type SourceNameLang string
+
+// SyncedRouteDetail A route imported from an open source. Nobody reviewed its access, so it has no access review day, and it has a description only when its source gives one in Galician.
+type SyncedRouteDetail struct {
+	// AscentMeters Ascent derived from the track and an identified elevation model.
+	AscentMeters     float64            `json:"ascentMeters"`
+	DistanceMeters   float64            `json:"distanceMeters"`
+	EvaluationPoints []EvaluationPoint  `json:"evaluationPoints"`
+	Id               openapi_types.UUID `json:"id"`
+
+	// IntendedDurationMinutes Unrounded declared or estimated duration; consumers take the ceiling in hours.
+	IntendedDurationMinutes int `json:"intendedDurationMinutes"`
+
+	// Name A name as its source gives it. Its language is und when it could not be determined.
+	Name   SourceName              `json:"name"`
+	Origin SyncedRouteDetailOrigin `json:"origin"`
+
+	// Rights Attribution of a synced route, taken from the same record as its source.
+	Rights SyncedRouteRights `json:"rights"`
+
+	// ShortDescription Galician text with an optional editorially reviewed Spanish version.
+	ShortDescription *LocalizedText `json:"shortDescription,omitempty"`
+
+	// Source Public provenance of a synced route.
+	Source RouteSource `json:"source"`
+
+	// Track GeoJSON LineString geometry with WGS 84 [longitude, latitude] positions.
+	Track LineString `json:"track"`
+}
+
+// SyncedRouteDetailOrigin defines model for SyncedRouteDetail.Origin.
+type SyncedRouteDetailOrigin string
+
+// SyncedRouteRights Attribution of a synced route, taken from the same record as its source.
+type SyncedRouteRights struct {
+	Author            string                       `json:"author"`
+	PublicAttribution string                       `json:"publicAttribution"`
+	RightsBasis       SyncedRouteRightsRightsBasis `json:"rightsBasis"`
+	Source            string                       `json:"source"`
+}
+
+// SyncedRouteRightsRightsBasis defines model for SyncedRouteRights.RightsBasis.
+type SyncedRouteRightsRightsBasis string
+
+// SyncedRouteSummary A route imported from an open source, with a description only when its source gives one in Galician.
+type SyncedRouteSummary struct {
+	// AscentMeters Ascent derived from the track and an identified elevation model.
+	AscentMeters float64 `json:"ascentMeters"`
+
+	// Bbox Extent of the whole track as [west, south, east, north] WGS 84 degrees. It may extend beyond the requested area and is degenerate on one axis for a straight track.
+	Bbox           []float64          `json:"bbox"`
+	DistanceMeters float64            `json:"distanceMeters"`
+	Id             openapi_types.UUID `json:"id"`
+
+	// IntendedDurationMinutes Unrounded declared or estimated duration; consumers take the ceiling in hours.
+	IntendedDurationMinutes int `json:"intendedDurationMinutes"`
+
+	// Name A name as its source gives it. Its language is und when it could not be determined.
+	Name   SourceName               `json:"name"`
+	Origin SyncedRouteSummaryOrigin `json:"origin"`
+
+	// ShortDescription Galician text with an optional editorially reviewed Spanish version.
+	ShortDescription *LocalizedText `json:"shortDescription,omitempty"`
+}
+
+// SyncedRouteSummaryOrigin defines model for SyncedRouteSummary.Origin.
+type SyncedRouteSummaryOrigin string
 
 // TemperatureAbsence defines model for TemperatureAbsence.
 type TemperatureAbsence struct {
@@ -1739,7 +2052,7 @@ type ListRoutesParams struct {
 	// Bbox WGS 84 area as west,south,east,north degrees. Only routes whose track intersects it, boundary included, are listed. West must be less than east and south less than north; boxes crossing the antimeridian are invalid.
 	Bbox *[]float64 `form:"bbox,omitempty" json:"bbox,omitempty"`
 
-	// MaxDurationMinutes Inclusive maximum editorial duration in minutes; no duration filter when absent. Routes are compared by their unrounded intendedDurationMinutes before paging, alongside bbox and eligibility. The value must appear at most once and be one or more ASCII decimal digits without sign or whitespace; leading zeros are accepted.
+	// MaxDurationMinutes Inclusive maximum intended duration in minutes; no duration filter when absent. Routes are compared by their unrounded intendedDurationMinutes before paging, alongside bbox and eligibility. The value must appear at most once and be one or more ASCII decimal digits without sign or whitespace; leading zeros are accepted.
 	MaxDurationMinutes *int32 `form:"maxDurationMinutes,omitempty" json:"maxDurationMinutes,omitempty"`
 
 	// Cursor Opaque continuation from a previous page's nextCursor. The request must repeat that page's limit, bbox and maxDurationMinutes.
@@ -2815,6 +3128,107 @@ func (t *ResolvedGeographicName) UnmarshalJSON(b []byte) error {
 	return err
 }
 
+// AsManualRouteDetail returns the union data inside the RouteDetail as a ManualRouteDetail
+func (t RouteDetail) AsManualRouteDetail() (ManualRouteDetail, error) {
+	var body ManualRouteDetail
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromManualRouteDetail overwrites any union data inside the RouteDetail as the provided ManualRouteDetail
+func (t *RouteDetail) FromManualRouteDetail(v ManualRouteDetail) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"origin":"manual"}`))
+	t.union = b
+	return err
+}
+
+// MergeManualRouteDetail performs a merge with any union data inside the RouteDetail, using the provided ManualRouteDetail
+func (t *RouteDetail) MergeManualRouteDetail(v ManualRouteDetail) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"origin":"manual"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsSyncedRouteDetail returns the union data inside the RouteDetail as a SyncedRouteDetail
+func (t RouteDetail) AsSyncedRouteDetail() (SyncedRouteDetail, error) {
+	var body SyncedRouteDetail
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromSyncedRouteDetail overwrites any union data inside the RouteDetail as the provided SyncedRouteDetail
+func (t *RouteDetail) FromSyncedRouteDetail(v SyncedRouteDetail) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"origin":"synced"}`))
+	t.union = b
+	return err
+}
+
+// MergeSyncedRouteDetail performs a merge with any union data inside the RouteDetail, using the provided SyncedRouteDetail
+func (t *RouteDetail) MergeSyncedRouteDetail(v SyncedRouteDetail) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"origin":"synced"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t RouteDetail) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"origin"`
+	}
+	err := json.Unmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t RouteDetail) ValueByDiscriminator() (interface{}, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "manual":
+		return t.AsManualRouteDetail()
+	case "synced":
+		return t.AsSyncedRouteDetail()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t RouteDetail) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *RouteDetail) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsReadyEvaluation returns the union data inside the RouteEvaluationOutcome as a ReadyEvaluation
 func (t RouteEvaluationOutcome) AsReadyEvaluation() (ReadyEvaluation, error) {
 	var body ReadyEvaluation
@@ -3020,6 +3434,107 @@ func (t RouteEvaluationOutcome) MarshalJSON() ([]byte, error) {
 }
 
 func (t *RouteEvaluationOutcome) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsManualRouteSummary returns the union data inside the RouteSummary as a ManualRouteSummary
+func (t RouteSummary) AsManualRouteSummary() (ManualRouteSummary, error) {
+	var body ManualRouteSummary
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromManualRouteSummary overwrites any union data inside the RouteSummary as the provided ManualRouteSummary
+func (t *RouteSummary) FromManualRouteSummary(v ManualRouteSummary) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"origin":"manual"}`))
+	t.union = b
+	return err
+}
+
+// MergeManualRouteSummary performs a merge with any union data inside the RouteSummary, using the provided ManualRouteSummary
+func (t *RouteSummary) MergeManualRouteSummary(v ManualRouteSummary) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"origin":"manual"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsSyncedRouteSummary returns the union data inside the RouteSummary as a SyncedRouteSummary
+func (t RouteSummary) AsSyncedRouteSummary() (SyncedRouteSummary, error) {
+	var body SyncedRouteSummary
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromSyncedRouteSummary overwrites any union data inside the RouteSummary as the provided SyncedRouteSummary
+func (t *RouteSummary) FromSyncedRouteSummary(v SyncedRouteSummary) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"origin":"synced"}`))
+	t.union = b
+	return err
+}
+
+// MergeSyncedRouteSummary performs a merge with any union data inside the RouteSummary, using the provided SyncedRouteSummary
+func (t *RouteSummary) MergeSyncedRouteSummary(v SyncedRouteSummary) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"origin":"synced"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t RouteSummary) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"origin"`
+	}
+	err := json.Unmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t RouteSummary) ValueByDiscriminator() (interface{}, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "manual":
+		return t.AsManualRouteSummary()
+	case "synced":
+		return t.AsSyncedRouteSummary()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t RouteSummary) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *RouteSummary) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }

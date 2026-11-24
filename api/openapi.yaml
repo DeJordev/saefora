@@ -91,7 +91,7 @@ paths:
           in: query
           required: false
           description: >-
-            Inclusive maximum editorial duration in minutes; no duration
+            Inclusive maximum intended duration in minutes; no duration
             filter when absent. Routes are compared by their unrounded
             intendedDurationMinutes before paging, alongside bbox and
             eligibility. The value must appear at most once and be one or
@@ -455,9 +455,23 @@ components:
           type: string
           enum: [invalid_request, not_found]
     RouteDetail:
+      description: >-
+        Public detail of a published route, distinguished by how it reached the
+        catalogue.
+      oneOf:
+        - $ref: "#/components/schemas/ManualRouteDetail"
+        - $ref: "#/components/schemas/SyncedRouteDetail"
+      discriminator:
+        propertyName: origin
+        mapping:
+          manual: "#/components/schemas/ManualRouteDetail"
+          synced: "#/components/schemas/SyncedRouteDetail"
+    ManualRouteDetail:
+      description: A route with editorial content, approved by an operator.
       type: object
       additionalProperties: false
       required:
+        - origin
         - id
         - name
         - shortDescription
@@ -469,6 +483,9 @@ components:
         - evaluationPoints
         - track
       properties:
+        origin:
+          type: string
+          enum: [manual]
         id:
           type: string
           format: uuid
@@ -503,6 +520,61 @@ components:
             $ref: "#/components/schemas/EvaluationPoint"
         track:
           $ref: "#/components/schemas/LineString"
+    SyncedRouteDetail:
+      description: >-
+        A route imported from an open source. Nobody reviewed its access, so it
+        has no access review day, and it has a description only when its source
+        gives one in Galician.
+      type: object
+      additionalProperties: false
+      required:
+        - origin
+        - id
+        - name
+        - distanceMeters
+        - ascentMeters
+        - intendedDurationMinutes
+        - rights
+        - source
+        - evaluationPoints
+        - track
+      properties:
+        origin:
+          type: string
+          enum: [synced]
+        id:
+          type: string
+          format: uuid
+        name:
+          $ref: "#/components/schemas/SourceName"
+        shortDescription:
+          $ref: "#/components/schemas/LocalizedText"
+        distanceMeters:
+          type: number
+          format: double
+          minimum: 0
+        ascentMeters:
+          description: Ascent derived from the track and an identified elevation model.
+          type: number
+          format: double
+          minimum: 0
+        intendedDurationMinutes:
+          description: Unrounded declared or estimated duration; consumers take the ceiling in hours.
+          type: integer
+          minimum: 1
+          maximum: 720
+        rights:
+          $ref: "#/components/schemas/SyncedRouteRights"
+        source:
+          $ref: "#/components/schemas/RouteSource"
+        evaluationPoints:
+          type: array
+          minItems: 3
+          maxItems: 5
+          items:
+            $ref: "#/components/schemas/EvaluationPoint"
+        track:
+          $ref: "#/components/schemas/LineString"
     RouteList:
       type: object
       additionalProperties: false
@@ -519,9 +591,23 @@ components:
           minLength: 1
           maxLength: 1024
     RouteSummary:
+      description: >-
+        List view of a published route, distinguished by how it reached the
+        catalogue.
+      oneOf:
+        - $ref: "#/components/schemas/ManualRouteSummary"
+        - $ref: "#/components/schemas/SyncedRouteSummary"
+      discriminator:
+        propertyName: origin
+        mapping:
+          manual: "#/components/schemas/ManualRouteSummary"
+          synced: "#/components/schemas/SyncedRouteSummary"
+    ManualRouteSummary:
+      description: A route with editorial content, approved by an operator.
       type: object
       additionalProperties: false
       required:
+        - origin
         - id
         - name
         - shortDescription
@@ -530,6 +616,9 @@ components:
         - intendedDurationMinutes
         - bbox
       properties:
+        origin:
+          type: string
+          enum: [manual]
         id:
           type: string
           format: uuid
@@ -561,6 +650,56 @@ components:
           items:
             type: number
             format: double
+    SyncedRouteSummary:
+      description: >-
+        A route imported from an open source, with a description only when its
+        source gives one in Galician.
+      type: object
+      additionalProperties: false
+      required:
+        - origin
+        - id
+        - name
+        - distanceMeters
+        - ascentMeters
+        - intendedDurationMinutes
+        - bbox
+      properties:
+        origin:
+          type: string
+          enum: [synced]
+        id:
+          type: string
+          format: uuid
+        name:
+          $ref: "#/components/schemas/SourceName"
+        shortDescription:
+          $ref: "#/components/schemas/LocalizedText"
+        distanceMeters:
+          type: number
+          format: double
+          minimum: 0
+        ascentMeters:
+          description: Ascent derived from the track and an identified elevation model.
+          type: number
+          format: double
+          minimum: 0
+        intendedDurationMinutes:
+          description: Unrounded declared or estimated duration; consumers take the ceiling in hours.
+          type: integer
+          minimum: 1
+          maximum: 720
+        bbox:
+          description: >-
+            Extent of the whole track as [west, south, east, north] WGS 84
+            degrees. It may extend beyond the requested area and is
+            degenerate on one axis for a straight track.
+          type: array
+          minItems: 4
+          maxItems: 4
+          items:
+            type: number
+            format: double
     LocalizedText:
       description: Galician text with an optional editorially reviewed Spanish version.
       type: object
@@ -573,6 +712,20 @@ components:
         es:
           type: string
           minLength: 1
+    SourceName:
+      description: >-
+        A name as its source gives it. Its language is und when it could not be
+        determined.
+      type: object
+      additionalProperties: false
+      required: [text, lang]
+      properties:
+        text:
+          type: string
+          minLength: 1
+        lang:
+          type: string
+          enum: [gl, es, und]
     RouteRights:
       type: object
       additionalProperties: false
@@ -588,6 +741,104 @@ components:
           type: string
           enum: [license, express_permission]
         publicAttribution:
+          type: string
+          minLength: 1
+    SyncedRouteRights:
+      description: Attribution of a synced route, taken from the same record as its source.
+      type: object
+      additionalProperties: false
+      required: [author, source, rightsBasis, publicAttribution]
+      properties:
+        author:
+          type: string
+          minLength: 1
+        source:
+          type: string
+          minLength: 1
+        rightsBasis:
+          type: string
+          enum: [open_license]
+        publicAttribution:
+          type: string
+          minLength: 1
+    RouteSource:
+      description: Public provenance of a synced route.
+      type: object
+      additionalProperties: false
+      required:
+        - provider
+        - url
+        - license
+        - licenseUrl
+        - attribution
+        - attributionUrl
+        - extractedOn
+        - updatedOn
+        - updatedOnKind
+        - durationKind
+        - elevationSource
+      properties:
+        provider:
+          type: string
+          enum: [osm, xunta]
+        url:
+          description: Address of the source record.
+          type: string
+          pattern: "^https://[^\\s]+$"
+        license:
+          type: string
+          minLength: 1
+        licenseUrl:
+          type: string
+          pattern: "^https://[^\\s]+$"
+        attribution:
+          type: string
+          minLength: 1
+        attributionUrl:
+          type: string
+          pattern: "^https://[^\\s]+$"
+        extractedOn:
+          description: Europe/Madrid calendar day on which the source was read.
+          type: string
+          format: date
+        updatedOn:
+          description: >-
+            Day the source was updated, as updatedOnKind dates it. It equals
+            extractedOn when the source has no date.
+          type: string
+          format: date
+        updatedOnKind:
+          description: >-
+            What dates updatedOn: the source record, the distributed source
+            file, or only the extraction.
+          type: string
+          enum: [source_record, source_file, extraction]
+        durationKind:
+          description: Whether the source declared intendedDurationMinutes or it was estimated.
+          type: string
+          enum: [declared, estimated]
+        character:
+          description: Present when the source calls the track a tourist route rather than an official one.
+          type: string
+          enum: [tourist_route]
+        elevationSource:
+          $ref: "#/components/schemas/ElevationSource"
+    ElevationSource:
+      description: Attribution of the elevation model behind a synced route's ascent and point altitudes.
+      type: object
+      additionalProperties: false
+      required: [model, license, licenseUrl, attribution]
+      properties:
+        model:
+          type: string
+          minLength: 1
+        license:
+          type: string
+          minLength: 1
+        licenseUrl:
+          type: string
+          pattern: "^https://[^\\s]+$"
+        attribution:
           type: string
           minLength: 1
     EvaluationPoint:
@@ -612,7 +863,9 @@ components:
           minimum: -180
           maximum: 180
         altitudeMeters:
-          description: Editorial altitude when present, otherwise the GPX elevation.
+          description: >-
+            Editorial altitude when present, otherwise the GPX elevation; on a
+            synced route, the altitude of its elevation model.
           type: number
           format: double
     LineString:

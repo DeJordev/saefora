@@ -11,16 +11,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
-
 	"github.com/DeJordev/saefora/internal/routecatalog/publicroute"
 )
 
 // brokenListWest is the west edge of the one area routeTable fails to list.
 const brokenListWest = -1
 
-// ListPublicRoutes answers the summaries of two routes, in ascending id order
-// and after query.After, failing for an
+// ListPublicRoutes answers the summaries of a synced and a manual route, in
+// ascending id order and after query.After, failing for an
 // area whose west edge is brokenListWest and answering none for any other
 // area that misses the summaries' extent.
 func (routeTable) ListPublicRoutes(_ context.Context, query publicroute.ListQuery, _ time.Time) ([]publicroute.SummaryRecord, error) {
@@ -34,24 +32,26 @@ func (routeTable) ListPublicRoutes(_ context.Context, query publicroute.ListQuer
 		}
 	}
 	var records []publicroute.SummaryRecord
-	for _, id := range []uuid.UUID{unpublishedRouteID, publishedRouteID} {
-		if query.After != nil && id.String() <= query.After.String() {
+	for _, route := range []publicroute.Record{syncedRecord(), publishedRecord()} {
+		if query.After != nil && route.RouteID.String() <= query.After.String() {
 			continue
 		}
-		record := summaryRecordFor(publishedRecord(), extent)
-		record.RouteID = id
-		records = append(records, record)
+		records = append(records, summaryRecordFor(route, extent))
 	}
 	return records[:min(len(records), query.Limit)], nil
 }
 
 func summaryRecordFor(r publicroute.Record, extent publicroute.Area) publicroute.SummaryRecord {
-	return publicroute.SummaryRecord{
+	summary := publicroute.SummaryRecord{
 		RouteID: r.RouteID, NameGL: r.NameGL, ShortDescriptionGL: r.ShortDescriptionGL,
 		NameES: r.NameES, ShortDescriptionES: r.ShortDescriptionES, SpanishReviewStatus: r.SpanishReviewStatus,
 		DistanceMeters: r.DistanceMeters, CalculatedAscentMeters: r.CalculatedAscentMeters,
 		IntendedDurationMinutes: r.IntendedDurationMinutes, Extent: extent,
 	}
+	if r.Synced != nil {
+		summary.Synced = &r.Synced.SyncedText
+	}
+	return summary
 }
 
 func TestRouteListResponsesSatisfyTheContract(t *testing.T) {
@@ -162,7 +162,7 @@ func listPage(t *testing.T, query string) listBody {
 }
 
 func TestRouteSummaryWithAPrivateFieldFailsValidation(t *testing.T) {
-	valid := `{"items":[{"id":"` + publishedRouteID.String() + `","name":{"gl":"Ruta"},"shortDescription":{"gl":"Ruta."},` +
+	valid := `{"items":[{"id":"` + publishedRouteID.String() + `","origin":"manual","name":{"gl":"Ruta"},"shortDescription":{"gl":"Ruta."},` +
 		`"distanceMeters":1234.5,"ascentMeters":40,"intendedDurationMinutes":185,"bbox":[-8.22,42.6,-8.2,42.62]}]}`
 	request := httptest.NewRequest(http.MethodGet, "/api/v1/routes", nil)
 	if err := validateResponse(t, request, http.StatusOK, contractualHeaders(), []byte(valid)); err != nil {

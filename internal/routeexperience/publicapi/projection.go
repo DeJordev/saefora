@@ -49,8 +49,12 @@ func Response(evaluation routeexperience.RouteEvaluation, token string) (api.Rou
 	if err != nil {
 		return api.RouteEvaluationResponse{}, err
 	}
+	route, err := routeapi.RouteDetail(evaluation.Route)
+	if err != nil {
+		return api.RouteEvaluationResponse{}, encoded(err)
+	}
 	return api.RouteEvaluationResponse{
-		Route:                   routeapi.RouteDetail(evaluation.Route),
+		Route:                   route,
 		PublicationToken:        token,
 		ConsultedAt:             evaluation.ConsultedAt.UTC(),
 		EvaluationDurationHours: hours,
