@@ -43,6 +43,14 @@ type fakePublisher struct {
 	withdrawCalls  int
 	withdrawResult publication.WithdrawResult
 	withdrawErr    error
+	liftInput      publication.LiftSyncBlockInput
+	liftResult     publication.LiftSyncBlockResult
+	liftErr        error
+}
+
+func (f *fakePublisher) LiftSyncBlock(_ context.Context, in publication.LiftSyncBlockInput) (publication.LiftSyncBlockResult, error) {
+	f.liftInput = in
+	return f.liftResult, f.liftErr
 }
 
 func (f *fakePublisher) Withdraw(_ context.Context, in publication.WithdrawInput) (publication.WithdrawResult, error) {

@@ -38,6 +38,7 @@ type publicationService interface {
 	Observe(ctx context.Context, routeID uuid.UUID) (publication.RouteState, error)
 	Promote(ctx context.Context, input publication.PromoteInput) (publication.Result, error)
 	Withdraw(ctx context.Context, input publication.WithdrawInput) (publication.WithdrawResult, error)
+	LiftSyncBlock(ctx context.Context, input publication.LiftSyncBlockInput) (publication.LiftSyncBlockResult, error)
 }
 
 type reconcileService interface {

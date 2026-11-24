@@ -22,6 +22,7 @@ var routeCommands = map[string]commandFunc{
 	"correct":           runCorrect,
 	"publish":           runPublish,
 	"withdraw":          runWithdraw,
+	"lift-sync-block":   runLiftSyncBlock,
 	"reconcile":         runReconcile,
 }
 

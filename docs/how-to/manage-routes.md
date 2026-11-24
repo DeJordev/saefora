@@ -88,6 +88,19 @@ peches privados e reintentos; consulta cada resultado e o resumo. Unha pasada
 limitada non asegura que non quede traballo. Código 1 ou contadores `pending` ou `failed` non nulos requiren
 corrixir a causa e executar outra pasada. Non elimines historial mediante SQL.
 
+## Levantar un bloqueo de republicación
+
+Se a retirada manual dunha ruta con identidade de orixe creou un bloqueo,
+usa o número da revisión que motivou esa retirada:
+
+```sh
+go run ./cmd/admin route lift-sync-block --route-id "$ROUTE_ID" --revision "$WITHDRAWN_REVISION" --actor "$EDITOR_ACTOR" --reason "$LIFT_REASON"
+```
+
+A ruta segue retirada. O levantamento conserva o historial e esixe unha
+revisión sincronizada admitida despois do levantamento para volver publicar.
+Se precisas confirmar o resultado, repite a orde coa mesma ruta e revisión.
+
 ## Comprobar a visibilidade
 
 Coa API local en execución e `API_BASE_URL` definido, por exemplo

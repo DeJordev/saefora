@@ -26,6 +26,7 @@ datos. Os argumentos seguintes son os que anuncian esas axudas.
 | `admin route correct` | `--route-id <UUID> --revision <number>` | `DATABASE_URL` |
 | `admin route publish` | `--route-id <UUID> --revision <number> --actor <name>` | `DATABASE_URL` |
 | `admin route withdraw` | `--route-id <UUID> --revision <number> --actor <name> --reason <text>` | `DATABASE_URL` |
+| `admin route lift-sync-block` | `--route-id <UUID> --revision <number> --actor <name> --reason <text>` | `DATABASE_URL` |
 | `admin route reconcile` | `[--limit <number>]` | `DATABASE_URL` |
 | `worker forecast sync` | Sen argumentos | `DATABASE_URL`, `METEOSIX_API_KEY` |
 | `worker forecast prune` | Sen argumentos | `DATABASE_URL` |
@@ -375,6 +376,22 @@ state: withdrawn
 decision_id: <id>
 target_retirement: retired
 ```
+
+### Levantar un bloqueo de republicación
+
+`admin route lift-sync-block` esixe o UUID da ruta, o número da revisión que
+motivou o bloqueo, un actor sen o prefixo reservado `sync:` e un motivo.
+Garda o actor, o motivo e o instante do levantamento na auditoría. A orde
+conserva a visibilidade da ruta. Repetila devolve o levantamento orixinal,
+mesmo con outro actor ou motivo. Unha revisión sincronizada admitida antes
+do levantamento segue sen poder publicarse.
+
+O código 0 confirma o levantamento. A saída inclúe `route_id`,
+`revision_number`, `sync_block: lifted`, `lifted_at` en UTC e
+`lifted_through_revision` (o maior número de revisión no momento do
+levantamento). O actor e o motivo quedan na auditoría. A ausencia de bloqueo,
+unha revisión equivocada ou argumentos inválidos devolven código 2.
+Un fallo operativo devolve código 1. A axuda está dispoñible sen conexión.
 
 ### Reconciliación
 

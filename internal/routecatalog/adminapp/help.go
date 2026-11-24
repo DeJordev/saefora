@@ -21,6 +21,7 @@ Commands:
   correct            --route-id <UUID> --revision <number>
   publish            --route-id <UUID> --revision <number> --actor <name>
   withdraw           --route-id <UUID> --revision <number> --actor <name> --reason <text>
+  lift-sync-block    --route-id <UUID> --revision <number> --actor <name> --reason <text>
   reconcile          [--limit <number>]
 
 Approval never publishes a route. Run 'admin route <command> --help' for a
@@ -61,6 +62,22 @@ Flags:
   --revision int      public revision number (positive integer)
   --actor string      editor recorded with the decision
   --reason string     administrative reason recorded with the decision
+`)
+}
+
+func printLiftSyncBlockHelp(w io.Writer) {
+	fmt.Fprint(w, `Usage: admin route lift-sync-block --route-id <UUID> --revision <number> --actor <name> --reason <text>
+
+Lifts the manual republication block on the named withdrawal. The command
+leaves route visibility unchanged. A repeat confirms the original lift.
+Sync revisions already admitted at the time of the lift cannot be published.
+The actor and reason are recorded privately. Requires DATABASE_URL.
+
+Flags:
+  --route-id string   route UUID
+  --revision int      blocked withdrawal's revision number (positive integer)
+  --actor string      editor recorded with the lift (the sync: prefix is reserved)
+  --reason string     administrative reason recorded with the lift
 `)
 }
 
