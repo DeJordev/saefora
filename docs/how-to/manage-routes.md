@@ -101,6 +101,15 @@ A ruta segue retirada. O levantamento conserva o historial e esixe unha
 revisión sincronizada admitida despois do levantamento para volver publicar.
 Se precisas confirmar o resultado, repite a orde coa mesma ruta e revisión.
 
+## Conflitos na admisión sincronizada
+
+Se a admisión sincronizada detecta que o percorrido completo coincide co
+doutra ruta, omite a entrada e devolve o identificador da ruta en conflito,
+as revisións coincidentes e o tipo de coincidencia (exacta ou probable).
+Unha coincidencia coa revisión pública vixente ten prioridade, tamén se é
+unha ficha manual. A omisión conserva as fichas e os datos de orixe de cada
+ruta.
+
 ## Comprobar a visibilidade
 
 Coa API local en execución e `API_BASE_URL` definido, por exemplo

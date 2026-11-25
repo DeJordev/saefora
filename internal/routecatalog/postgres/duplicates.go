@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -53,6 +54,9 @@ candidate_revisions AS (
         r.route_id,
         r.revision_number,
         ro.current_public_revision_id,
+        ($5::timestamptz IS NOT NULL AND r.id IS NOT DISTINCT FROM ro.current_public_revision_id
+            AND ro.withdrawn_at IS NULL
+            AND (r.permission_expires_at IS NULL OR r.permission_expires_at > $5)) AS is_current_public,
         COALESCE(public_rev.name_gl, '') AS title,
         (
             ST_OrderingEquals(r.track, s.track) OR
@@ -86,6 +90,7 @@ classified_revisions AS (
         cr.route_id,
         cr.revision_number,
         cr.current_public_revision_id,
+        cr.is_current_public,
         cr.title,
         CASE
             WHEN cr.is_exact THEN 'exact'
@@ -117,6 +122,11 @@ classified_revisions AS (
             ELSE 'none'
         END AS match_kind
     FROM candidate_revisions cr
+),
+matching_revisions AS (
+    SELECT *, bool_or(is_current_public) OVER (PARTITION BY route_id) AS has_public_match
+    FROM classified_revisions
+    WHERE match_kind != 'none'
 )
 SELECT
     route_id,
@@ -127,11 +137,12 @@ SELECT
         ELSE 'likely'
     END AS match_kind,
     NULLIF(max(title), '') AS title,
-    bool_or(current_public_revision_id IS NOT NULL) AS is_published
-FROM classified_revisions
-WHERE match_kind != 'none'
+    CASE WHEN $5::timestamptz IS NOT NULL THEN bool_or(is_current_public)
+         ELSE bool_or(current_public_revision_id IS NOT NULL) END AS is_published
+FROM matching_revisions
+WHERE NOT has_public_match OR is_current_public
 GROUP BY route_id
-ORDER BY match_kind ASC, route_id ASC
+ORDER BY bool_or(is_current_public) DESC, match_kind ASC, route_id ASC
 LIMIT $3;
 `
 
@@ -146,6 +157,12 @@ func (s *Store) FindCandidates(ctx context.Context, routeID uuid.UUID, revNum in
 }
 
 func findCandidatesInTx(ctx context.Context, tx pgx.Tx, routeID uuid.UUID, revNum int) ([]duplicates.Candidate, error) {
+	return findCandidatesForTrack(ctx, tx, routeID, revNum, nil)
+}
+
+// A publication instant prioritizes matches against revisions visible at that
+// instant. Editorial searches omit it and report every matching revision.
+func findCandidatesForTrack(ctx context.Context, tx pgx.Tx, routeID uuid.UUID, revNum int, publicAt *time.Time) ([]duplicates.Candidate, error) {
 	routeUUID := pgtype.UUID{Bytes: routeID, Valid: true}
 	var exists int
 	err := tx.QueryRow(ctx, checkSubjectExistsQuery, routeUUID, int32(revNum)).Scan(&exists)
@@ -166,7 +183,7 @@ func findCandidatesInTx(ctx context.Context, tx pgx.Tx, routeID uuid.UUID, revNu
 		return nil, nil
 	}
 
-	rows, err := tx.Query(ctx, findDuplicateCandidatesQuery, routeUUID, int32(revNum), maxCandidateLimit+1, nearbyIDs)
+	rows, err := tx.Query(ctx, findDuplicateCandidatesQuery, routeUUID, int32(revNum), maxCandidateLimit+1, nearbyIDs, publicAt)
 	if err != nil {
 		return nil, fmt.Errorf("%w: query duplicate candidates: %w", duplicates.ErrStorageFailure, err)
 	}

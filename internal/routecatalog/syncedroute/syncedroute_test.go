@@ -104,6 +104,29 @@ func newUseCase(store *fakeStore, publisher *fakePublisher) *syncedroute.UseCase
 	return syncedroute.NewUseCase(store, publisher, publisher, func() time.Time { return admitTime })
 }
 
+func TestAdmitReportsTheDuplicateConflictWithoutStoringTheRecord(t *testing.T) {
+	assessment := eligible()
+	routeID := uuid.MustParse("2cbec132-0d3e-4d0f-9262-a1105932f18d")
+	assessment.Duplicates = []duplicates.Candidate{{
+		RouteID: routeID, MatchKind: duplicates.MatchKindLikely, MatchedRevisionNumbers: []int{2}, IsPublished: true,
+	}}
+	store := &fakeStore{assessment: assessment}
+
+	_, err := newUseCase(store, &fakePublisher{}).Admit(context.Background(), validRecord())
+	assertOmitted(t, store, err, syncedroute.ReasonDuplicate)
+	if !strings.Contains(err.Error(), routeID.String()) {
+		t.Fatalf("omission %q does not identify the conflicting route %s", err, routeID)
+	}
+	var omission *syncedroute.OmissionError
+	if !errors.As(err, &omission) || omission.Conflict == nil {
+		t.Fatalf("omission lacks a structured conflict: %v", err)
+	}
+	conflict := omission.Conflict
+	if conflict.RouteID != routeID || conflict.MatchKind != duplicates.MatchKindLikely || !conflict.IsPublished {
+		t.Fatalf("conflict = %+v, want likely public match with route %s", conflict, routeID)
+	}
+}
+
 func TestAdmitStoresAnEligibleRecordUnderTheSourceActor(t *testing.T) {
 	store := &fakeStore{assessment: eligible()}
 

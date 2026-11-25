@@ -209,7 +209,7 @@ func validateSynced(ctx context.Context, t *reviewTx, revisionID int64, rev sync
 	if found.Geography, err = t.Evaluate(ctx, track, indices, nil); err != nil {
 		return fmt.Errorf("assess synced track: %w", err)
 	}
-	if found.Duplicates, err = t.FindCandidates(ctx, rev.RouteID, rev.Number); err != nil {
+	if found.Duplicates, err = findCandidatesForTrack(ctx, t.tx, rev.RouteID, rev.Number, &rev.DecidedAt); err != nil {
 		return fmt.Errorf("search synced track duplicates: %w", err)
 	}
 	if err := accept(found); err != nil {

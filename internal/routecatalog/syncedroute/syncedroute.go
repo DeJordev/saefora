@@ -65,12 +65,17 @@ const (
 
 // OmissionError reports a record that was not stored because it is not
 // suitable. Field names the first unsuitable datum of an invalid record.
+// Conflict identifies the preferred duplicate match when Reason is duplicate.
 type OmissionError struct {
-	Reason Reason
-	Field  string
+	Reason   Reason
+	Field    string
+	Conflict *duplicates.Candidate
 }
 
 func (err *OmissionError) Error() string {
+	if err.Conflict != nil {
+		return fmt.Sprintf("synced route omitted: %s: %s match with route %s", err.Reason, err.Conflict.MatchKind, err.Conflict.RouteID)
+	}
 	if err.Field == "" {
 		return fmt.Sprintf("synced route omitted: %s", err.Reason)
 	}
@@ -88,7 +93,8 @@ func (err failure) Is(target error) bool { return target == err.category }
 
 // Assessment is what the store found about a record's track.
 type Assessment struct {
-	Geography  geography.Result
+	Geography geography.Result
+	// Duplicates lists matches in conflict priority order, with current public matches first.
 	Duplicates []duplicates.Candidate
 }
 
@@ -267,7 +273,7 @@ func accept(found Assessment) error {
 	case found.Geography.Status != geography.Eligible:
 		return &OmissionError{Reason: ReasonBoundaryUncertain}
 	case len(found.Duplicates) > 0:
-		return &OmissionError{Reason: ReasonDuplicate}
+		return &OmissionError{Reason: ReasonDuplicate, Conflict: &found.Duplicates[0]}
 	}
 	return nil
 }
