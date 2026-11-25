@@ -19,43 +19,6 @@ import (
 	"github.com/DeJordev/saefora/internal/routecatalog/syncedroute"
 )
 
-const findSyncedRouteQuery = `
-SELECT i.route_id, ro.withdrawn_at IS NOT NULL,
-       COALESCE(pub.revision_number, 0), COALESCE(pubs.content_sha256, ''),
-       latest.revision_number, latest.content_sha256
-FROM route_source_identities i
-JOIN routes ro ON ro.id = i.route_id
-LEFT JOIN route_revisions pub ON pub.id = ro.current_public_revision_id
-LEFT JOIN route_revision_sources pubs ON pubs.route_revision_id = pub.id
-CROSS JOIN LATERAL (
-	SELECT r.revision_number, s.content_sha256
-	FROM route_revisions r
-	JOIN route_revision_sources s ON s.route_revision_id = r.id
-	WHERE r.route_id = i.route_id
-	ORDER BY r.revision_number DESC
-	LIMIT 1
-) latest
-WHERE i.provider = $1 AND i.source_key = $2`
-
-// FindRoute implements syncedroute.Store. One statement reads one coherent
-// state of the route.
-func (s *Store) FindRoute(ctx context.Context, id syncedroute.Identity) (*syncedroute.KnownRoute, error) {
-	var known syncedroute.KnownRoute
-	var routeID pgtype.UUID
-	err := s.pool.QueryRow(ctx, findSyncedRouteQuery, string(id.Provider), id.Key).Scan(
-		&routeID, &known.Withdrawn,
-		&known.Public.Number, &known.Public.ContentSHA256,
-		&known.Latest.Number, &known.Latest.ContentSHA256)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("find synced route: %w", err)
-	}
-	known.RouteID = routeID.Bytes
-	return &known, nil
-}
-
 // AdmitRevision implements syncedroute.Store. One repeatable-read transaction
 // inserts the admission, assesses its track and records its validation, so an
 // omission rolls back every row.
@@ -81,6 +44,11 @@ func admitSyncedRevision(ctx context.Context, conn *pgx.Conn, rev syncedroute.Ne
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	qtx := generated.New(tx)
+	if previous != 0 {
+		if err := checkSourceWithdrawal(ctx, tx, qtx, rev); err != nil {
+			return err
+		}
+	}
 	revisionID, err := insertSyncedRevision(ctx, tx, qtx, rev)
 	if err != nil {
 		return err

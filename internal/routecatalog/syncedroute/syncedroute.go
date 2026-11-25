@@ -11,6 +11,8 @@
 // A source identity keeps one route forever. Admitting it again is idempotent:
 // content equal to the public or the pending revision stores nothing, and any
 // other content is the route's next revision, private until it is published.
+// After withdrawal, only revisions admitted past the withdrawal or lift
+// limit qualify as pending content.
 package syncedroute
 
 import (
@@ -32,8 +34,8 @@ var (
 	// ErrIdentityExists indicates a source identity that another admission
 	// stored meanwhile. Nothing was stored; admitting again resumes it.
 	ErrIdentityExists = errors.New("route source identity already exists")
-	// ErrWithdrawn indicates an identity whose route is withdrawn. Its records
-	// are not admitted, so nothing here can restore the route.
+	// ErrWithdrawn indicates a manual withdrawal whose republication block
+	// is still active.
 	ErrWithdrawn = errors.New("synced route is withdrawn")
 	// ErrInvalidAdmission indicates an admission of no admitted provider.
 	ErrInvalidAdmission = errors.New("invalid synced route admission")
@@ -102,12 +104,20 @@ type KnownRoute struct {
 	RouteID        uuid.UUID
 	Public, Latest StoredRevision
 	Withdrawn      bool
+	SyncBlocked    bool
+	// RestoreAfter is the newest revision that cannot restore a withdrawn route.
+	RestoreAfter int
+	// SourceWithdrawnThrough identifies the source withdrawal observed at admission.
+	SourceWithdrawnThrough int
 }
 
 // holding returns the number of the public or pending revision with content
 // digest. A replaced revision, or a pending one that a later revision
 // superseded, does not count: its content needs a new revision.
 func (k KnownRoute) holding(digest string) (int, bool) {
+	if k.Withdrawn {
+		return k.Latest.Number, k.Latest.Number > max(k.Public.Number, k.RestoreAfter) && k.Latest.ContentSHA256 == digest
+	}
 	for _, rev := range []StoredRevision{k.Public, k.Latest} {
 		if rev.ContentSHA256 == digest {
 			return rev.Number, true
@@ -124,6 +134,9 @@ type NewRevision struct {
 	Record    Record
 	Actor     string
 	DecidedAt time.Time
+	// SourceWithdrawnThrough is the withdrawal limit from FindRoute, or zero
+	// when the route was not withdrawn by its source.
+	SourceWithdrawnThrough int
 }
 
 // Store commits admissions and closes superseded private revisions.
@@ -176,7 +189,7 @@ type Admission struct {
 // Admit stores record as a validated revision: the first of a new route, or
 // the next of the route that already holds its identity. A record equal to
 // that route's public or pending revision returns that revision and stores
-// nothing. An unsuitable record is an *OmissionError and stores nothing, so
+// nothing, unless it predates a withdrawal or lift. An unsuitable record is an *OmissionError and stores nothing, so
 // the route keeps its public revision. When retirement fails after admission,
 // the committed admission accompanies the error. Readmission retries cleanup.
 func (uc *UseCase) Admit(ctx context.Context, record Record) (Admission, error) {
@@ -188,10 +201,12 @@ func (uc *UseCase) Admit(ctx context.Context, record Record) (Admission, error) 
 		return Admission{}, categorized(err)
 	}
 	adm := Admission{Provider: record.Identity.Provider, RouteID: uuid.New(), RevisionNumber: 1}
+	var sourceWithdrawnThrough int
 	if known != nil {
-		if known.Withdrawn {
+		if known.SyncBlocked {
 			return Admission{}, ErrWithdrawn
 		}
+		sourceWithdrawnThrough = known.SourceWithdrawnThrough
 		adm.RouteID, adm.RevisionNumber = known.RouteID, known.Latest.Number+1
 		if number, held := known.holding(record.Source.ContentSHA256); held {
 			adm.RevisionNumber = number
@@ -200,7 +215,7 @@ func (uc *UseCase) Admit(ctx context.Context, record Record) (Admission, error) 
 	}
 	rev := NewRevision{
 		RouteID: adm.RouteID, Number: adm.RevisionNumber, Record: record,
-		Actor: adm.Provider.actor(), DecidedAt: uc.now(),
+		Actor: adm.Provider.actor(), DecidedAt: uc.now(), SourceWithdrawnThrough: sourceWithdrawnThrough,
 	}
 	if err := uc.store.AdmitRevision(ctx, rev, accept); err != nil {
 		return Admission{}, categorized(err)

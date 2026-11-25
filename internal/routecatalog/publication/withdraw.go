@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/DeJordev/saefora/internal/routecatalog"
 	"github.com/DeJordev/saefora/internal/routecatalog/staging"
 )
 
@@ -28,10 +29,28 @@ import (
 // After the withdrawal commits, Withdraw attempts once to retire the
 // revision's references. When that stays incomplete it returns the committed
 // result together with an error in category ErrRetirementPending. Repeating
-// Withdraw for a revision that is already withdrawn returns the original
-// decision, whatever the actor, reason or instant, and resumes only pending
-// retirement.
+// Withdraw for a manually withdrawn revision returns the original decision
+// and resumes pending retirement. A revision already withdrawn by its source
+// is ErrWrongState.
 func (uc *UseCase) Withdraw(ctx context.Context, in WithdrawInput) (WithdrawResult, error) {
+	if !manualActor(in.Actor) {
+		return WithdrawResult{}, ErrInvalidInput
+	}
+	return uc.withdrawRevision(ctx, in, ManualWithdrawal)
+}
+
+// WithdrawSource hides the named public revision after its source confirmed
+// ineligibility. The caller verifies the evidence before calling. Actor must
+// match the revision's source. Retrying returns the original source decision
+// and resumes pending retirement. It does not create an operator block.
+func (uc *UseCase) WithdrawSource(ctx context.Context, in WithdrawInput) (WithdrawResult, error) {
+	if !strings.HasPrefix(in.Actor, "sync:") {
+		return WithdrawResult{}, ErrInvalidInput
+	}
+	return uc.withdrawRevision(ctx, in, SourceWithdrawal)
+}
+
+func (uc *UseCase) withdrawRevision(ctx context.Context, in WithdrawInput, kind WithdrawalKind) (WithdrawResult, error) {
 	if !validWithdrawal(in) {
 		return WithdrawResult{}, ErrInvalidInput
 	}
@@ -41,7 +60,10 @@ func (uc *UseCase) Withdraw(ctx context.Context, in WithdrawInput) (WithdrawResu
 		if err != nil {
 			return err
 		}
-		result, err = uc.withdraw(ctx, s, c, in)
+		if kind == SourceWithdrawal && (c.Origin != routecatalog.OriginSynced || !c.acceptsActor(in.Actor)) {
+			return ErrWrongState
+		}
+		result, err = uc.withdraw(ctx, s, c, in, kind)
 		return err
 	})
 	if err != nil {
@@ -56,7 +78,7 @@ func (uc *UseCase) Withdraw(ctx context.Context, in WithdrawInput) (WithdrawResu
 
 // withdraw withdraws a visible public revision or confirms an existing
 // withdrawal of it.
-func (uc *UseCase) withdraw(ctx context.Context, s Session, c Candidate, in WithdrawInput) (WithdrawResult, error) {
+func (uc *UseCase) withdraw(ctx context.Context, s Session, c Candidate, in WithdrawInput, kind WithdrawalKind) (WithdrawResult, error) {
 	switch {
 	case !c.Published && c.Decision == nil:
 		return WithdrawResult{}, ErrWrongState
@@ -65,7 +87,7 @@ func (uc *UseCase) withdraw(ctx context.Context, s Session, c Candidate, in With
 	case c.Decision == nil || c.Current == nil:
 		return WithdrawResult{}, Failure(ErrCorruptData, errors.New("public revision has no publication decision"))
 	case c.Withdrawn:
-		return confirmedWithdrawal(c)
+		return confirmedWithdrawal(c, kind)
 	}
 	if err := requireLiveStaging(c); err != nil {
 		return WithdrawResult{}, err
@@ -74,7 +96,7 @@ func (uc *UseCase) withdraw(ctx context.Context, s Session, c Candidate, in With
 	if at.IsZero() {
 		return WithdrawResult{}, ErrInvalidInput
 	}
-	decision, err := s.Withdraw(ctx, c.ID, in.Actor, in.Reason, at)
+	decision, err := s.Withdraw(ctx, c.ID, in.Actor, in.Reason, at, kind)
 	if err != nil {
 		return WithdrawResult{}, err
 	}
@@ -83,9 +105,15 @@ func (uc *UseCase) withdraw(ctx context.Context, s Session, c Candidate, in With
 
 // confirmedWithdrawal returns the committed withdrawal of a revision that is
 // already withdrawn.
-func confirmedWithdrawal(c Candidate) (WithdrawResult, error) {
+func confirmedWithdrawal(c Candidate, kind WithdrawalKind) (WithdrawResult, error) {
 	if c.Withdrawal == nil {
 		return WithdrawResult{}, Failure(ErrCorruptData, errors.New("withdrawn route has no withdrawal decision"))
+	}
+	if kind == SourceWithdrawal && c.SyncBlocked {
+		return WithdrawResult{}, ErrSyncBlocked
+	}
+	if kind == ManualWithdrawal && c.SourceStale {
+		return WithdrawResult{}, ErrWrongState
 	}
 	return WithdrawResult{
 		RouteID: c.RouteID, RevisionNumber: c.Number, Decision: *c.Withdrawal,
@@ -106,7 +134,7 @@ func requireLiveStaging(c Candidate) error {
 
 func validWithdrawal(in WithdrawInput) bool {
 	return in.RouteID != uuid.Nil && in.RevisionNumber > 0 && in.RevisionNumber <= math.MaxInt32 &&
-		manualActor(in.Actor) && strings.TrimSpace(in.Reason) != ""
+		strings.TrimSpace(in.Reason) != ""
 }
 
 // manualActor reports whether actor is nonblank and outside the namespace

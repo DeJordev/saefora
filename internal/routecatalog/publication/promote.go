@@ -76,6 +76,9 @@ func (uc *UseCase) Promote(ctx context.Context, in PromoteInput) (Result, error)
 		if c.SyncBlocked {
 			return ErrSyncBlocked
 		}
+		if c.SourceStale {
+			return ErrWrongState
+		}
 		if c.Decision != nil {
 			result, err = confirmed(c)
 			return err

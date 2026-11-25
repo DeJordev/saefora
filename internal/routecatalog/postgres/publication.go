@@ -119,7 +119,7 @@ func (s *publicationSession) Load(ctx context.Context) (publication.Candidate, e
 	c.State = routecatalog.EditorialState(row.EditorialState)
 	c.Consumed = row.ResolvedIntoRevisionID.Valid
 	c.Published = row.CurrentPublicRevisionID.Valid && row.CurrentPublicRevisionID.Int64 == c.ID
-	c.Withdrawn, c.SyncBlocked = row.WithdrawnAt.Valid, row.SyncBlocked
+	c.Withdrawn, c.SyncBlocked, c.SourceStale = row.WithdrawnAt.Valid, row.SyncBlocked, row.SourceStale
 	c.Current = publicRevision(row.CurrentPublicRevisionID, row.CurrentRevisionNumber, row.CurrentRetirement)
 	c.PermissionExpiresAt = pointerFromTimestamptz(row.PermissionExpiresAt)
 	if row.DecisionID.Valid {
@@ -191,11 +191,11 @@ func (s *publicationSession) Publish(ctx context.Context, revisionID, replacing 
 
 // Withdraw hides the route only while it is still visibly public at
 // revisionID, appends the withdrawal decision with its administrative reason,
-// blocks a route with a source identity and releases the revision's staging
-// for retirement. The decision carries the
+// records the path's republication restriction and releases the revision's
+// staging for retirement. The decision carries the
 // stored, microsecond-precision instant. Nothing is visible unless the
 // transaction commits.
-func (s *publicationSession) Withdraw(ctx context.Context, revisionID int64, actor, reason string, at time.Time) (publication.Decision, error) {
+func (s *publicationSession) Withdraw(ctx context.Context, revisionID int64, actor, reason string, at time.Time, kind publication.WithdrawalKind) (publication.Decision, error) {
 	routeID := pgtype.UUID{Bytes: s.routeID, Valid: true}
 	decidedAt := pgtype.Timestamptz{Time: at, Valid: true}
 	q := generated.New(s.tx)
@@ -216,12 +216,15 @@ func (s *publicationSession) Withdraw(ctx context.Context, revisionID int64, act
 		Actor:           actor,
 		Reason:          reason,
 		DecidedAt:       decidedAt,
+		FromSource:      kind == publication.SourceWithdrawal,
 	})
 	if err != nil {
 		return publication.Decision{}, fmt.Errorf("insert withdrawal decision: %w", err)
 	}
-	if err := q.InsertSyncBlock(ctx, generated.InsertSyncBlockParams{RouteRevisionID: revisionID, RouteID: routeID}); err != nil {
-		return publication.Decision{}, fmt.Errorf("insert sync block: %w", err)
+	if kind == publication.ManualWithdrawal {
+		if err := q.InsertSyncBlock(ctx, generated.InsertSyncBlockParams{RouteRevisionID: revisionID, RouteID: routeID}); err != nil {
+			return publication.Decision{}, fmt.Errorf("insert sync block: %w", err)
+		}
 	}
 	if err := releaseStaging(ctx, q, revisionID); err != nil {
 		return publication.Decision{}, err

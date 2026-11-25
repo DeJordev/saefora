@@ -347,7 +347,7 @@ a mesma coordenada ou o mesmo obxectivo. Se algunha retirada falla, a
 retirada da ruta mantense, a orde remata con código 0, indica
 `target_retirement: pending` e escribe un aviso en stderr.
 
-Repetir a orde, mesmo con outro actor ou motivo, devolve a decisión orixinal
+Repetir unha retirada manual, mesmo con outro actor ou motivo, devolve a decisión orixinal
 sen crear outra nin substituír o seu actor, motivo ou momento, e retoma só as
 referencias pendentes. Se a resposta da base de datos se perdeu, a repetición
 descobre a retirada xa confirmada. Para restaurar a ruta hai que publicar
@@ -358,7 +358,9 @@ Se a ruta ten identidade de orixe, a mesma transacción garda un bloqueo de
 republicación. Mentres estea activo, ningunha revisión sincronizada da ruta se
 publica, aínda que xa estivese validada ou preparada: o intento falla sen
 cambiar o estado público, os obxectivos nin o historial. Repetir a retirada non
-crea outro bloqueo. As rutas manuais non se bloquean.
+crea outro bloqueo. As rutas manuais non se bloquean. Se a fonte xa retirou
+a revisión, a orde devolve código 2. Esa retirada de fonte permite a
+restauración cunha revisión sincronizada posterior.
 
 No éxito escribe `route_id`, `revision_number`, `state: withdrawn`,
 `decision_id` e `target_retirement`, con valor `retired` ou `pending`. Non

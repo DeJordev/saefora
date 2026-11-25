@@ -114,8 +114,11 @@ func (q *Queries) InsertSyncBlock(ctx context.Context, arg InsertSyncBlockParams
 }
 
 const insertWithdrawalDecision = `-- name: InsertWithdrawalDecision :one
-INSERT INTO route_withdrawal_decisions (route_id, route_revision_id, actor, reason, decided_at)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO route_withdrawal_decisions (route_id, route_revision_id, actor, reason, decided_at, source_withdrawn_through_revision)
+VALUES ($1, $2, $3, $4, $5,
+        CASE WHEN $6::boolean THEN (
+            SELECT max(revision_number) FROM route_revisions WHERE route_id = $1
+        ) END)
 RETURNING id, actor, decided_at
 `
 
@@ -125,6 +128,7 @@ type InsertWithdrawalDecisionParams struct {
 	Actor           string
 	Reason          string
 	DecidedAt       pgtype.Timestamptz
+	FromSource      bool
 }
 
 type InsertWithdrawalDecisionRow struct {
@@ -140,6 +144,7 @@ func (q *Queries) InsertWithdrawalDecision(ctx context.Context, arg InsertWithdr
 		arg.Actor,
 		arg.Reason,
 		arg.DecidedAt,
+		arg.FromSource,
 	)
 	var i InsertWithdrawalDecisionRow
 	err := row.Scan(&i.ID, &i.Actor, &i.DecidedAt)
@@ -267,7 +272,13 @@ SELECT r.revision_number, r.editorial_state, r.resolved_into_revision_id,
        EXISTS (
          SELECT 1 FROM route_sync_blocks b
          WHERE b.route_id = r.route_id AND (b.lifted_at IS NULL OR r.revision_number <= b.lifted_through_revision)
-       ) AS sync_blocked
+       ) AS sync_blocked,
+       EXISTS (
+         SELECT 1 FROM route_revisions earlier
+         JOIN route_withdrawal_decisions sw ON sw.route_revision_id = earlier.id
+         WHERE earlier.route_id = r.route_id
+           AND r.revision_number <= sw.source_withdrawn_through_revision
+       ) AS source_stale
 FROM route_revisions r
 JOIN routes ro ON ro.id = r.route_id
 LEFT JOIN route_revisions cur ON cur.id = ro.current_public_revision_id
@@ -303,6 +314,7 @@ type LoadPromotionRow struct {
 	ExpiryEffectiveAt       pgtype.Timestamptz
 	ExpiryRecordedAt        pgtype.Timestamptz
 	SyncBlocked             bool
+	SourceStale             bool
 }
 
 func (q *Queries) LoadPromotion(ctx context.Context, id int64) (LoadPromotionRow, error) {
@@ -331,6 +343,7 @@ func (q *Queries) LoadPromotion(ctx context.Context, id int64) (LoadPromotionRow
 		&i.ExpiryEffectiveAt,
 		&i.ExpiryRecordedAt,
 		&i.SyncBlocked,
+		&i.SourceStale,
 	)
 	return i, err
 }

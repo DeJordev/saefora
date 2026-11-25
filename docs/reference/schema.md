@@ -372,7 +372,7 @@ nunha soa operación. A migración só se pode desfacer coa táboa baleira.
 `admin route withdraw` escribe o bloqueo na transacción da retirada e a
 publicación compróbao. `admin route lift-sync-block` rexistra o levantamento.
 
-`route_withdrawal_decisions` garda a retirada administrativa dunha revisión
+`route_withdrawal_decisions` garda a retirada manual ou de fonte dunha revisión
 publicada co actor, o motivo e o momento da decisión. Escríbese na mesma
 transacción que fixa `routes.withdrawn_at` e deixa pendente a retirada das
 referencias da revisión, polo que todo iso confírmase ou desfaise xunto. O
@@ -381,6 +381,15 @@ nin en erros. Cada revisión admite como máximo unha retirada, que pertence á
 súa ruta e á súa decisión de publicación; restaurar a ruta esixe unha
 revisión nova e deixa esta fila como historial. Reverter esta migración
 elimina ese historial de retiradas, pero non a marca de ruta retirada.
+
+Nunha retirada de fonte, o actor coincide coa identidade de orixe
+(`sync:osm` ou `sync:xunta`) e `source_withdrawn_through_revision` garda a
+última revisión admitida baixo o bloqueo da fila da ruta. O catálogo só
+restaura a ruta cunha revisión posterior, incluso cando a fonte volve
+publicar o mesmo contido. Unha retirada de fonte non crea un bloqueo do
+operador. `admin route withdraw` require unha revisión visible ou unha
+retirada manual xa rexistrada. Só se pode eliminar a columna se ningunha
+decisión garda un límite de retirada de fonte.
 
 `route_permission_expiries` garda o rexistro automático de que caducou o
 permiso dunha revisión publicada: `effective_at` é o instante de caducidade
@@ -587,6 +596,7 @@ erDiagram
         text reason
         timestamptz decided_at
         timestamptz created_at
+        int source_withdrawn_through_revision
     }
     route_reconciliation_attempts {
         bigint route_revision_id PK,FK

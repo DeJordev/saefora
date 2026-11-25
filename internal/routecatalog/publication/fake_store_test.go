@@ -238,7 +238,7 @@ func (s *fakeSession) Publish(_ context.Context, revisionID, replacing int64, ac
 
 // Withdraw hides the route only while revisionID is still its visible public
 // revision, and releases that revision's staging as the SQL session does.
-func (s *fakeSession) Withdraw(_ context.Context, revisionID int64, actor, reason string, at time.Time) (publication.Decision, error) {
+func (s *fakeSession) Withdraw(_ context.Context, revisionID int64, actor, reason string, at time.Time, kind publication.WithdrawalKind) (publication.Decision, error) {
 	if s.store.failWithdraw != nil {
 		return publication.Decision{}, s.store.failWithdraw
 	}
@@ -250,6 +250,8 @@ func (s *fakeSession) Withdraw(_ context.Context, revisionID int64, actor, reaso
 		s.candidate.Current.Retirement = staging.RetirementPending
 	}
 	s.candidate.Withdrawn, s.candidate.Withdrawal = true, &d
+	s.candidate.SourceStale = kind == publication.SourceWithdrawal
+	s.candidate.SyncBlocked = kind == publication.ManualWithdrawal && s.candidate.SyncActor != ""
 	s.withdrawn, s.reasons = append(s.withdrawn, d), append(s.reasons, reason)
 	return d, nil
 }

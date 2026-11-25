@@ -76,7 +76,7 @@ func TestAdmitRefusesAWithdrawnRoute(t *testing.T) {
 	published := storedAs(1, digestA)
 	for name, digest := range map[string]string{"same content": digestA, "changed content": digestB} {
 		t.Run(name, func(t *testing.T) {
-			known := &syncedroute.KnownRoute{RouteID: uuid.New(), Public: published, Latest: published, Withdrawn: true}
+			known := &syncedroute.KnownRoute{RouteID: uuid.New(), Public: published, Latest: published, Withdrawn: true, SyncBlocked: true}
 			store := &fakeStore{assessment: eligible(), known: known}
 			rec := validRecord()
 			rec.Source.ContentSHA256 = digest
@@ -120,5 +120,19 @@ func TestAdmitReturnsCommittedReplacementWhenRetirementIsPending(t *testing.T) {
 	want := staging.RevisionKey{RouteID: routeID, RevisionNumber: 1}
 	if len(publisher.reconciled) != 2 || publisher.reconciled[0] != want || publisher.reconciled[1] != want {
 		t.Fatalf("reconciled %+v, want both attempts for %+v", publisher.reconciled, want)
+	}
+}
+
+func TestAdmitRestoresAWithdrawnIdentityWithIdenticalContent(t *testing.T) {
+	published := storedAs(1, digestA)
+	routeID := uuid.New()
+	store := &fakeStore{assessment: eligible(), known: &syncedroute.KnownRoute{
+		RouteID: routeID, Public: published, Latest: published, Withdrawn: true,
+	}}
+	record := validRecord()
+	record.Source.ContentSHA256 = digestA
+	got, err := newUseCase(store, &fakePublisher{}).Admit(context.Background(), record)
+	if err != nil || got.RouteID != routeID || got.RevisionNumber != 2 || len(store.stored) != 1 {
+		t.Fatalf("Admit = %+v, %v, stored %+v, want a new revision 2 under %s", got, err, store.stored, routeID)
 	}
 }

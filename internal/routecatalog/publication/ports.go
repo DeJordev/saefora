@@ -48,10 +48,11 @@ type Session interface {
 	// revisionID is still its visible public revision. It records the
 	// immutable withdrawal decision with the administrative reason and makes
 	// the revision's reference retirement pending. For a route with a source
-	// identity it also records an active block on publishing synced revisions.
+	// identity it also records an active block for a manual withdrawal, or
+	// the highest existing revision for a source withdrawal.
 	// It returns ErrConflict when the route is no longer visibly public at
 	// revisionID.
-	Withdraw(ctx context.Context, revisionID int64, actor, reason string, at time.Time) (Decision, error)
+	Withdraw(ctx context.Context, revisionID int64, actor, reason string, at time.Time, kind WithdrawalKind) (Decision, error)
 	// Expire records, once, that the visible public revisionID's permission
 	// expired at effectiveAt, found at recordedAt, and makes the revision's
 	// reference retirement pending. It leaves the public pointer and any

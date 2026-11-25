@@ -71,6 +71,16 @@ type WithdrawInput struct {
 	Reason         string
 }
 
+// WithdrawalKind identifies the path that owns a withdrawal decision.
+type WithdrawalKind int
+
+const (
+	// ManualWithdrawal records a republication block for a synced route.
+	ManualWithdrawal WithdrawalKind = iota
+	// SourceWithdrawal requires a fresh revision without an operator lift.
+	SourceWithdrawal
+)
+
 // WithdrawResult reports a route's committed withdrawal. Decision is the
 // original withdrawal decision, even when a later request confirmed it.
 // Retired is true once every forecast target reference of the withdrawn
@@ -119,6 +129,9 @@ type Candidate struct {
 	// SyncBlocked reports whether a manual withdrawal of the route blocks this
 	// revision: its block is active, or was lifted once the revision existed.
 	SyncBlocked bool
+	// SourceStale reports that the revision already existed when a source
+	// withdrew the route and therefore cannot restore it.
+	SourceStale bool
 	Current     *PublicRevision
 	Withdrawn   bool
 	Decision    *Decision

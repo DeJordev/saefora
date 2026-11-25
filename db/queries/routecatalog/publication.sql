@@ -13,7 +13,13 @@ SELECT r.revision_number, r.editorial_state, r.resolved_into_revision_id,
        EXISTS (
          SELECT 1 FROM route_sync_blocks b
          WHERE b.route_id = r.route_id AND (b.lifted_at IS NULL OR r.revision_number <= b.lifted_through_revision)
-       ) AS sync_blocked
+       ) AS sync_blocked,
+       EXISTS (
+         SELECT 1 FROM route_revisions earlier
+         JOIN route_withdrawal_decisions sw ON sw.route_revision_id = earlier.id
+         WHERE earlier.route_id = r.route_id
+           AND r.revision_number <= sw.source_withdrawn_through_revision
+       ) AS source_stale
 FROM route_revisions r
 JOIN routes ro ON ro.id = r.route_id
 LEFT JOIN route_revisions cur ON cur.id = ro.current_public_revision_id
@@ -53,8 +59,11 @@ WHERE id = sqlc.arg(route_id)
   AND withdrawn_at IS NULL;
 
 -- name: InsertWithdrawalDecision :one
-INSERT INTO route_withdrawal_decisions (route_id, route_revision_id, actor, reason, decided_at)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO route_withdrawal_decisions (route_id, route_revision_id, actor, reason, decided_at, source_withdrawn_through_revision)
+VALUES (sqlc.arg(route_id), sqlc.arg(route_revision_id), sqlc.arg(actor), sqlc.arg(reason), sqlc.arg(decided_at),
+        CASE WHEN sqlc.arg(from_source)::boolean THEN (
+            SELECT max(revision_number) FROM route_revisions WHERE route_id = sqlc.arg(route_id)
+        ) END)
 RETURNING id, actor, decided_at;
 
 -- name: InsertSyncBlock :exec

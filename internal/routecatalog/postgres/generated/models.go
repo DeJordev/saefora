@@ -210,11 +210,12 @@ type RouteTargetStaging struct {
 }
 
 type RouteWithdrawalDecision struct {
-	ID              int64
-	RouteID         pgtype.UUID
-	RouteRevisionID int64
-	Actor           string
-	Reason          string
-	DecidedAt       pgtype.Timestamptz
-	CreatedAt       pgtype.Timestamptz
+	ID                             int64
+	RouteID                        pgtype.UUID
+	RouteRevisionID                int64
+	Actor                          string
+	Reason                         string
+	DecidedAt                      pgtype.Timestamptz
+	CreatedAt                      pgtype.Timestamptz
+	SourceWithdrawnThroughRevision pgtype.Int4
 }
