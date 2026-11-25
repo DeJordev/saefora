@@ -46,6 +46,12 @@ type Identity struct {
 // String returns the identity as provider:key.
 func (id Identity) String() string { return string(id.Provider) + ":" + id.Key }
 
+// Valid reports whether the provider recognizes the form of this identity.
+func (id Identity) Valid() bool {
+	key := identityKeys[id.Provider]
+	return key != nil && key.MatchString(id.Key)
+}
+
 // Name is the source's name of the route. Language is gl, es or und.
 type Name struct {
 	Text     string
@@ -134,9 +140,8 @@ type fieldCheck struct {
 }
 
 func (r Record) checks() []fieldCheck {
-	key := identityKeys[r.Identity.Provider]
 	return append([]fieldCheck{
-		{"identity", key != nil && key.MatchString(r.Identity.Key)},
+		{"identity", r.Identity.Valid()},
 		{"name", present(r.Name.Text) && slices.Contains([]string{"gl", "es", "und"}, r.Name.Language)},
 		{"description", r.DescriptionGL == nil || present(*r.DescriptionGL)},
 		{"distance", r.DistanceMeters > 0 && !math.IsInf(r.DistanceMeters, 1)},

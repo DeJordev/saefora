@@ -110,6 +110,22 @@ Unha coincidencia coa revisión pública vixente ten prioridade, tamén se é
 unha ficha manual. A omisión conserva as fichas e os datos de orixe de cada
 ruta.
 
+## Resultados dunha captura sincronizada
+
+O coordinador procesa primeiro a Xunta e despois OpenStreetMap, por
+identidade dentro de cada ámbito. Unha captura pode dar de alta, actualizar
+ou retirar rutas. Tamén distingue as entradas omitidas con motivo dos fallos
+que requiren un novo intento. Se falla a retirada das referencias de predición
+despois de confirmar unha publicación ou retirada, o informe recolle tanto a
+decisión confirmada como o erro pendente.
+
+A retirada por ausencia require un inventario completo e verificado do
+ámbito, unha proba individual de ausencia e a mesma revisión pública que se
+observou ao obter a proba. Unha entrada identificada conta como presente
+aínda que resulte omitida ou falle a súa lectura. Unha identidade repetida ou
+allea ao ámbito impide dar por completo o inventario. A perda acreditada de
+homologación ou dereitos tamén permite retirar a revisión observada.
+
 ## Comprobar a visibilidade
 
 Coa API local en execución e `API_BASE_URL` definido, por exemplo
