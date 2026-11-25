@@ -126,6 +126,18 @@ aínda que resulte omitida ou falle a súa lectura. Unha identidade repetida ou
 allea ao ámbito impide dar por completo o inventario. A perda acreditada de
 homologación ou dereitos tamén permite retirar a revisión observada.
 
+Para verificar este percorrido, usa unha base local de probas migrada con
+PostgreSQL/PostGIS e indica a súa conexión en `DATABASE_URL`:
+
+```sh
+make test-integration RUN=TestRouteSourcingCapture
+```
+
+As probas usan capturas sintéticas e o rexistro real de obxectivos de
+predición. Comproban a ausencia verificada, a restauración co mesmo
+identificador, o bloqueo manual, a prioridade entre fontes e o reintento
+dunha substitución cando falla un obxectivo. Non consultan as fontes reais.
+
 ## Comprobar a visibilidade
 
 Coa API local en execución e `API_BASE_URL` definido, por exemplo
