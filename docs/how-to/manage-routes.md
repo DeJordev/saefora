@@ -110,6 +110,11 @@ Unha coincidencia coa revisión pública vixente ten prioridade, tamén se é
 unha ficha manual. A omisión conserva as fichas e os datos de orixe de cada
 ruta.
 
+O catálogo serializa as admisións que escriben, mesmo cando proceden de
+fontes distintas. Cada admisión comproba os duplicados despois de que a
+anterior confirme ou reverta os seus cambios. Se se cancela a espera,
+pódese reintentar a admisión sen que a tentativa cancelada garde cambios.
+
 ## Resultados dunha captura sincronizada
 
 O coordinador procesa primeiro a Xunta e despois OpenStreetMap, por

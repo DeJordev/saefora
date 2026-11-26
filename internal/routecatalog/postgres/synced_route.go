@@ -19,9 +19,11 @@ import (
 	"github.com/DeJordev/saefora/internal/routecatalog/syncedroute"
 )
 
-// AdmitRevision implements syncedroute.Store. One repeatable-read transaction
-// inserts the admission, assesses its track and records its validation, so an
-// omission rolls back every row.
+// The two-key advisory lock space is separate from the single-key staging locks.
+const lockSyncedAdmissionQuery = `SELECT pg_advisory_lock(hashtext('routecatalog'), hashtext('synced_admission'))`
+
+// AdmitRevision implements syncedroute.Store. Its dedicated session holds the
+// predecessor and admission locks until after the transaction commits or rolls back.
 func (s *Store) AdmitRevision(ctx context.Context, rev syncedroute.NewRevision, accept func(syncedroute.Assessment) error) error {
 	conn, err := pgx.ConnectConfig(ctx, s.pool.Config().ConnConfig)
 	if err != nil {
@@ -32,6 +34,11 @@ func (s *Store) AdmitRevision(ctx context.Context, rev syncedroute.NewRevision, 
 	previous, err := lockSyncedPredecessor(ctx, conn, rev.RouteID, rev.Number)
 	if err != nil {
 		return err
+	}
+	// Wait before taking the repeatable-read snapshot so duplicate assessment
+	// can see the preceding admission's committed rows.
+	if _, err := conn.Exec(ctx, lockSyncedAdmissionQuery); err != nil {
+		return fmt.Errorf("lock synced admission: %w", err)
 	}
 	return admitSyncedRevision(ctx, conn, rev, previous, accept)
 }

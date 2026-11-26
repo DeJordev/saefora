@@ -156,6 +156,8 @@ type Store interface {
 	// if it is still private and publishable. It returns accept's error
 	// unchanged, ErrIdentityExists when revision 1's identity already has a
 	// route, and an error when the route already has that revision number.
+	// Admissions across all sources serialize before assessment so each sees
+	// the previous admission's committed changes. Cancelling the wait writes nothing.
 	AdmitRevision(ctx context.Context, rev NewRevision, accept func(Assessment) error) error
 }
 
