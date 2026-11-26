@@ -112,9 +112,6 @@ func TestRouteCatalogSyncedReadmission_ReplacesOnlyOnceEveryTargetIsReady(t *tes
 	assertPublicRevisionNumber(t, f.pool, adm.RouteID, 1)
 	assertKeysRegistered(t, f.pool, adm.RouteID, 1, 3)
 
-	// While the replacement is pending the source may restore the public content.
-	assertReadmitted(t, f, original, adm.RouteID, 1, 2)
-
 	resumed, err := f.synced(nil).Publish(ctx, assertReadmitted(t, f, changed, adm.RouteID, 2, 2))
 	if err != nil || resumed.Replaced == nil || resumed.Replaced.RevisionNumber != 1 || !resumed.Replaced.Retired {
 		t.Fatalf("resumed publish = %+v, %v, want revision 1 replaced and retired", resumed, err)

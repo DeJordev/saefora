@@ -78,6 +78,12 @@ unha revisión pechada non pode publicarse. A cancelación é unha operación
 interna, sen orde administrativa propia. Crear outro borrador non cancela por
 si só a preparación anterior.
 
+Se unha fonte sincronizada volve ao contido público, a revisión publicada
+mantense e péchase a substituta pendente, incluso antes de preparar os seus
+obxectivos. Se a substituta xa se publicou, a sincronización informa dun
+conflito que se pode reintentar. Se máis adiante reaparece o contido da
+revisión pechada, valídase como unha revisión nova.
+
 A retirada de referencias ocorre despois do peche ou cambio público. Se falla,
 o estado público correcto mantense e a retirada queda pendente. `admin route
 reconcile` executa unha pasada limitada que rexistra caducidades públicas,

@@ -18,6 +18,19 @@ import (
 // result together with an error in category ErrRetirementPending; the closure
 // stands and a later Cancel or reconciliation resumes the retirement.
 func (uc *UseCase) Cancel(ctx context.Context, in CancelInput) (ClosureResult, error) {
+	return uc.closeCancelled(ctx, in, cancellation)
+}
+
+// CloseSynced closes a validated synced revision that has never been public
+// and retires its references. It shares the revision lock with publication.
+// Like Cancel, it preserves a saved closure and retries incomplete retirement.
+func (uc *UseCase) CloseSynced(ctx context.Context, in CancelInput) (ClosureResult, error) {
+	return uc.closeCancelled(ctx, in, syncedCancellation)
+}
+
+func (uc *UseCase) closeCancelled(ctx context.Context, in CancelInput,
+	decide func(Revision, CancelInput, time.Time) (Closure, bool, error),
+) (ClosureResult, error) {
 	if !validRevision(in.RouteID, in.RevisionNumber) || strings.TrimSpace(in.Actor) == "" || strings.TrimSpace(in.Reason) == "" {
 		return ClosureResult{}, ErrInvalidInput
 	}
@@ -27,7 +40,7 @@ func (uc *UseCase) Cancel(ctx context.Context, in CancelInput) (ClosureResult, e
 		if err != nil {
 			return err
 		}
-		closure, recorded, err := cancellation(rev, in, uc.now())
+		closure, recorded, err := decide(rev, in, uc.now())
 		if err != nil {
 			return err
 		}
@@ -49,6 +62,20 @@ func (uc *UseCase) Cancel(ctx context.Context, in CancelInput) (ClosureResult, e
 // cancellation returns the closure to record, or the already recorded
 // cancellation when recorded is true.
 func cancellation(rev Revision, in CancelInput, now time.Time) (closure Closure, recorded bool, err error) {
+	return cancellableRevision(rev, in, now, routecatalog.StateApproved)
+}
+
+func syncedCancellation(rev Revision, in CancelInput, now time.Time) (Closure, bool, error) {
+	if rev.Origin != routecatalog.OriginSynced || rev.State != routecatalog.StateValidated || rev.Consumed {
+		return Closure{}, false, ErrWrongState
+	}
+	if rev.Published {
+		return Closure{}, false, ErrPublished
+	}
+	return cancellableRevision(rev, in, now, routecatalog.StateValidated)
+}
+
+func cancellableRevision(rev Revision, in CancelInput, now time.Time, state routecatalog.EditorialState) (Closure, bool, error) {
 	if rev.closed() {
 		if st := rev.Staging; st.Closure != nil && st.Closure.Kind == ClosureCancelled {
 			return *st.Closure, true, nil
@@ -58,7 +85,7 @@ func cancellation(rev Revision, in CancelInput, now time.Time) (closure Closure,
 	switch {
 	case rev.Published:
 		return Closure{}, false, ErrPublished
-	case rev.State != routecatalog.StateApproved || rev.Consumed:
+	case rev.State != state || rev.Consumed:
 		return Closure{}, false, ErrWrongState
 	}
 	return Closure{Kind: ClosureCancelled, ClosedAt: now, RecordedAt: now, Actor: in.Actor, Reason: in.Reason}, false, nil

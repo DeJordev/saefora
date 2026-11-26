@@ -29,7 +29,7 @@ const (
 type ClosureKind string
 
 const (
-	// ClosureCancelled is an explicit editorial cancellation.
+	// ClosureCancelled is an editorial cancellation or closure by a synced source.
 	ClosureCancelled ClosureKind = "cancelled"
 	// ClosurePermissionExpired is a publication permission that expired.
 	ClosurePermissionExpired ClosureKind = "permission_expired"
@@ -64,8 +64,8 @@ type StageInput struct {
 	Origin         routecatalog.Origin
 }
 
-// CancelInput closes one approved, unpublished revision for publication with
-// a nonblank actor and actionable reason.
+// CancelInput identifies the revision to close, with a nonblank actor and
+// actionable reason.
 type CancelInput struct {
 	RouteID        uuid.UUID
 	RevisionNumber int

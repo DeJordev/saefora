@@ -9,8 +9,9 @@
 // revision is validated and never carries an editorial approval.
 //
 // A source identity keeps one route forever. Admitting it again is idempotent:
-// content equal to the public or the pending revision stores nothing, and any
-// other content is the route's next revision, private until it is published.
+// content equal to the public or open pending revision adds no revision.
+// Returning to the public content closes a pending replacement. Other
+// content is the route's next revision, private until it is published.
 // After withdrawal, only revisions admitted past the withdrawal or lift
 // limit qualify as pending content.
 package syncedroute
@@ -109,27 +110,14 @@ type StoredRevision struct {
 type KnownRoute struct {
 	RouteID        uuid.UUID
 	Public, Latest StoredRevision
-	Withdrawn      bool
-	SyncBlocked    bool
+	// LatestClosed reports a terminal closure on Latest.
+	LatestClosed bool
+	Withdrawn    bool
+	SyncBlocked  bool
 	// RestoreAfter is the newest revision that cannot restore a withdrawn route.
 	RestoreAfter int
 	// SourceWithdrawnThrough identifies the source withdrawal observed at admission.
 	SourceWithdrawnThrough int
-}
-
-// holding returns the number of the public or pending revision with content
-// digest. A replaced revision, or a pending one that a later revision
-// superseded, does not count: its content needs a new revision.
-func (k KnownRoute) holding(digest string) (int, bool) {
-	if k.Withdrawn {
-		return k.Latest.Number, k.Latest.Number > max(k.Public.Number, k.RestoreAfter) && k.Latest.ContentSHA256 == digest
-	}
-	for _, rev := range []StoredRevision{k.Public, k.Latest} {
-		if rev.ContentSHA256 == digest {
-			return rev.Number, true
-		}
-	}
-	return 0, false
 }
 
 // NewRevision is the next revision of a synced route with the automatic
@@ -161,9 +149,11 @@ type Store interface {
 	AdmitRevision(ctx context.Context, rev NewRevision, accept func(Assessment) error) error
 }
 
-// Stager prepares forecast targets and reconciles their retirement.
+// Stager prepares forecast targets, closes private synced revisions and
+// reconciles reference retirement.
 type Stager interface {
 	Stage(ctx context.Context, in staging.StageInput) (staging.Result, error)
+	CloseSynced(ctx context.Context, in staging.CancelInput) (staging.ClosureResult, error)
 	ReconcileOneAt(ctx context.Context, key staging.RevisionKey, now time.Time) staging.ReconcileOutcome
 }
 
@@ -195,11 +185,12 @@ type Admission struct {
 }
 
 // Admit stores record as a validated revision: the first of a new route, or
-// the next of the route that already holds its identity. A record equal to
-// that route's public or pending revision returns that revision and stores
-// nothing, unless it predates a withdrawal or lift. An unsuitable record is an *OmissionError and stores nothing, so
-// the route keeps its public revision. When retirement fails after admission,
-// the committed admission accompanies the error. Readmission retries cleanup.
+// the next of the route that already holds its identity. An equivalent public
+// or open pending revision is reused if eligible after any withdrawal or lift.
+// Reusing the public revision closes a pending replacement. An unsuitable
+// record returns an *OmissionError without changing the route. When retirement
+// fails after saving an admission or closure, the admission accompanies the
+// error. Readmission retries cleanup.
 func (uc *UseCase) Admit(ctx context.Context, record Record) (Admission, error) {
 	if omission := record.omission(); omission != nil {
 		return Admission{}, omission
@@ -218,7 +209,7 @@ func (uc *UseCase) Admit(ctx context.Context, record Record) (Admission, error) 
 		adm.RouteID, adm.RevisionNumber = known.RouteID, known.Latest.Number+1
 		if number, held := known.holding(record.Source.ContentSHA256); held {
 			adm.RevisionNumber = number
-			return adm, uc.retirePredecessor(ctx, adm.RouteID, known.Latest.Number)
+			return uc.readmitHeld(ctx, adm, *known)
 		}
 	}
 	rev := NewRevision{

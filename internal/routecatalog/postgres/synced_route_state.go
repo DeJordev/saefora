@@ -16,7 +16,7 @@ import (
 const findSyncedRouteQuery = `
 SELECT i.route_id, ro.withdrawn_at IS NOT NULL,
        COALESCE(pub.revision_number, 0), COALESCE(pubs.content_sha256, ''),
-       latest.revision_number, latest.content_sha256,
+       latest.revision_number, latest.content_sha256, latest.closed,
        COALESCE(w.source_withdrawn_through_revision, 0),
        GREATEST(w.source_withdrawn_through_revision, b.lifted_through_revision, 0),
        b.route_id IS NOT NULL AND b.lifted_at IS NULL
@@ -27,9 +27,10 @@ LEFT JOIN route_revision_sources pubs ON pubs.route_revision_id = pub.id
 LEFT JOIN route_withdrawal_decisions w ON w.route_revision_id = ro.current_public_revision_id AND ro.withdrawn_at IS NOT NULL
 LEFT JOIN route_sync_blocks b ON b.route_revision_id = w.route_revision_id
 CROSS JOIN LATERAL (
-	SELECT r.revision_number, s.content_sha256
+	SELECT r.revision_number, s.content_sha256, COALESCE(st.status = 'closed', false) AS closed
 	FROM route_revisions r
 	JOIN route_revision_sources s ON s.route_revision_id = r.id
+	LEFT JOIN route_target_stagings st ON st.route_revision_id = r.id
 	WHERE r.route_id = i.route_id
 	ORDER BY r.revision_number DESC
 	LIMIT 1
@@ -44,7 +45,7 @@ func (s *Store) FindRoute(ctx context.Context, id syncedroute.Identity) (*synced
 	err := s.pool.QueryRow(ctx, findSyncedRouteQuery, string(id.Provider), id.Key).Scan(
 		&routeID, &known.Withdrawn,
 		&known.Public.Number, &known.Public.ContentSHA256,
-		&known.Latest.Number, &known.Latest.ContentSHA256,
+		&known.Latest.Number, &known.Latest.ContentSHA256, &known.LatestClosed,
 		&known.SourceWithdrawnThrough, &known.RestoreAfter, &known.SyncBlocked)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -20,6 +21,23 @@ func storedAs(number int, digest string) syncedroute.StoredRevision {
 	return syncedroute.StoredRevision{Number: number, ContentSHA256: digest}
 }
 
+func (p *fakePublisher) CloseSynced(context.Context, staging.CancelInput) (staging.ClosureResult, error) {
+	return staging.ClosureResult{}, errors.New("unexpected synced closure")
+}
+
+type closingStager struct {
+	fakePublisher
+	known *syncedroute.KnownRoute
+}
+
+func (s *closingStager) CloseSynced(_ context.Context, in staging.CancelInput) (staging.ClosureResult, error) {
+	if in.RouteID != s.known.RouteID || in.RevisionNumber != s.known.Latest.Number {
+		return staging.ClosureResult{}, staging.ErrNotFound
+	}
+	s.known.LatestClosed = true
+	return staging.ClosureResult{Closure: staging.Closure{Kind: staging.ClosureCancelled}}, nil
+}
+
 func TestAdmitReadmitsAKnownIdentity(t *testing.T) {
 	published, pending := storedAs(1, digestA), storedAs(2, digestB)
 	cases := map[string]struct {
@@ -27,15 +45,16 @@ func TestAdmitReadmitsAKnownIdentity(t *testing.T) {
 		digest         string
 		want           int
 		stores         bool
+		closesPending  bool
 	}{
-		"public content":                      {published, published, digestA, 1, false},
-		"public content over a pending one":   {published, pending, digestA, 1, false},
-		"pending replacement content":         {published, pending, digestB, 2, false},
-		"pending first content":               {syncedroute.StoredRevision{}, published, digestA, 1, false},
-		"changed public content":              {published, published, digestB, 2, true},
-		"changed pending replacement content": {published, pending, digestC, 3, true},
-		"changed pending first content":       {syncedroute.StoredRevision{}, published, digestB, 2, true},
-		"content replaced earlier":            {pending, pending, digestA, 3, true},
+		"public content":                      {published, published, digestA, 1, false, false},
+		"public content over a pending one":   {published, pending, digestA, 1, false, true},
+		"pending replacement content":         {published, pending, digestB, 2, false, false},
+		"pending first content":               {syncedroute.StoredRevision{}, published, digestA, 1, false, false},
+		"changed public content":              {published, published, digestB, 2, true, false},
+		"changed pending replacement content": {published, pending, digestC, 3, true, false},
+		"changed pending first content":       {syncedroute.StoredRevision{}, published, digestB, 2, true, false},
+		"content replaced earlier":            {pending, pending, digestA, 3, true, false},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -44,17 +63,49 @@ func TestAdmitReadmitsAKnownIdentity(t *testing.T) {
 			rec := validRecord()
 			rec.Source.ContentSHA256 = tc.digest
 
-			got, err := newUseCase(store, &fakePublisher{}).Admit(context.Background(), rec)
+			stager := &closingStager{known: known}
+			uc := syncedroute.NewUseCase(store, stager, &fakePublisher{}, func() time.Time { return admitTime })
+			got, err := uc.Admit(context.Background(), rec)
 
 			want := syncedroute.Admission{Provider: syncedroute.ProviderOSM, RouteID: known.RouteID, RevisionNumber: tc.want}
 			if err != nil || got != want {
 				t.Fatalf("Admit = %+v, %v, want %+v", got, err, want)
+			}
+			if known.LatestClosed != tc.closesPending {
+				t.Fatalf("pending revision closed = %t, want %t", known.LatestClosed, tc.closesPending)
 			}
 			if (len(store.stored) == 1) != tc.stores {
 				t.Fatalf("stored %+v, want a stored revision: %t", store.stored, tc.stores)
 			}
 			if tc.stores && (store.stored[0].RouteID != known.RouteID || store.stored[0].Number != tc.want || store.stored[0].Actor != "sync:osm") {
 				t.Fatalf("stored %+v, want revision %d of the known route", store.stored[0], tc.want)
+			}
+		})
+	}
+}
+
+func TestAdmitReassessesContentFromAClosedRevision(t *testing.T) {
+	for name, tc := range map[string]struct {
+		public    syncedroute.StoredRevision
+		withdrawn bool
+	}{
+		"no public revision": {},
+		"public revision":    {public: storedAs(1, digestA)},
+		"withdrawn route":    {public: storedAs(1, digestA), withdrawn: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			routeID := uuid.New()
+			store := &fakeStore{assessment: eligible(), known: &syncedroute.KnownRoute{
+				RouteID: routeID, Public: tc.public, Latest: storedAs(2, digestB),
+				LatestClosed: true, Withdrawn: tc.withdrawn,
+			}}
+			record := validRecord()
+			record.Source.ContentSHA256 = digestB
+
+			got, err := newUseCase(store, &fakePublisher{}).Admit(context.Background(), record)
+
+			if err != nil || got.RouteID != routeID || got.RevisionNumber != 3 || len(store.stored) != 1 {
+				t.Fatalf("Admit = %+v, %v, stored %+v, want new revision 3", got, err, store.stored)
 			}
 		})
 	}

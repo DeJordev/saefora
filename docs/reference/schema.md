@@ -332,7 +332,8 @@ actor e o motivo) ou o vencemento do permiso pechan a revisión para publicació
 unha soa vez e deixan pendente a retirada das súas referencias, cos intentos e
 o último intento rexistrados. A cancelación é editorial ou, nunha revisión
 sincronizada aínda privada, a que rexistra a propia fonte (`sync:osm` ou
-`sync:xunta`) na mesma transacción que admite a revisión seguinte. Cando unha revisión
+`sync:xunta`). A fonte pecha a revisión pendente ao admitir a seguinte ou ao
+volver ao contido da revisión pública. Cando unha revisión
 publicada deixa de ser a pública, a súa preparación segue en `ready` cos
 obxectivos confirmados e pasa a ter a retirada das súas referencias
 pendente; unha preparación aberta nunca ten estado de retirada.

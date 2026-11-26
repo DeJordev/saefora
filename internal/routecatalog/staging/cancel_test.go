@@ -3,6 +3,7 @@ package staging_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -241,6 +242,40 @@ func TestCancelValidatesInputBeforeStorage(t *testing.T) {
 
 			if !errors.Is(err, staging.ErrInvalidInput) || store.sessions != 0 {
 				t.Fatalf("Cancel error = %v after %d sessions, want invalid input before storage", err, store.sessions)
+			}
+		})
+	}
+}
+
+func TestCloseSyncedRefusesRevisionsOutsideThePrivateSyncedPath(t *testing.T) {
+	cases := map[string]struct {
+		change func(*staging.Revision)
+		want   error
+	}{
+		"manual":    {func(r *staging.Revision) { r.Origin = routecatalog.OriginManual }, staging.ErrWrongState},
+		"draft":     {func(r *staging.Revision) { r.State = routecatalog.StateDraft }, staging.ErrWrongState},
+		"consumed":  {func(r *staging.Revision) { r.Consumed = true }, staging.ErrWrongState},
+		"published": {func(r *staging.Revision) { r.Published = true }, staging.ErrPublished},
+		"released": {func(r *staging.Revision) {
+			r.Staging = &staging.Staging{Status: staging.StatusReady, Retirement: staging.RetirementPending}
+		}, staging.ErrClosed},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			rev := approvedRevision(3)
+			rev.Origin, rev.State = routecatalog.OriginSynced, routecatalog.StateValidated
+			tc.change(&rev)
+			store, registry := newFakeStore(rev), newFakeRegistry()
+			uc := staging.NewUseCase(store, registry, fixedClock(cancelTime))
+
+			result, err := uc.CloseSynced(context.Background(), cancelInput(rev))
+
+			got := store.snapshot().Staging
+			if !errors.Is(err, tc.want) || result.Closure.Kind != "" || len(registry.calls) != 0 {
+				t.Fatalf("CloseSynced = %+v, %v, calls %v, want %v", result, err, registry.calls, tc.want)
+			}
+			if !reflect.DeepEqual(got, rev.Staging) {
+				t.Fatalf("refused close changed staging from %+v to %+v", rev.Staging, got)
 			}
 		})
 	}
