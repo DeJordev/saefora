@@ -19,10 +19,12 @@ type Inventory interface {
 	FindRoute(context.Context, syncedroute.Identity) (*syncedroute.KnownRoute, error)
 }
 
-// Admissions validates and publishes the recorded revision through the catalog.
+// Admissions validates, publishes and closes synced revisions through the catalog.
 type Admissions interface {
 	Admit(context.Context, syncedroute.Record) (syncedroute.Admission, error)
 	Publish(context.Context, syncedroute.Admission) (publication.Result, error)
+	Discard(ctx context.Context, id syncedroute.Identity, pending int) (syncedroute.Admission, error)
+	CloseVetoed(context.Context, syncedroute.Identity) (syncedroute.Admission, error)
 }
 
 // Withdrawals applies a source withdrawal through the catalog.
@@ -50,6 +52,8 @@ const (
 	Unchanged Outcome = "unchanged"
 	// Withdrawn confirms the source withdrawal of a route.
 	Withdrawn Outcome = "withdrawn"
+	// Discarded confirms the closure of a revision that was never public.
+	Discarded Outcome = "discarded"
 	// Omitted is an expected exclusion, with the reason in Omission.
 	Omitted Outcome = "omitted"
 	// Failed identifies work incomplete due to an operational error.

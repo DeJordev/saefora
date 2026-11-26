@@ -108,7 +108,9 @@ doutra ruta, omite a entrada e devolve o identificador da ruta en conflito,
 as revisións coincidentes e o tipo de coincidencia (exacta ou probable).
 Unha coincidencia coa revisión pública vixente ten prioridade, tamén se é
 unha ficha manual. A omisión conserva as fichas e os datos de orixe de cada
-ruta.
+ruta. Unha revisión sincronizada pechada que nunca se publicou non conta como
+duplicado para outra admisión sincronizada, pero a busca editorial segue
+mostrándoa. Unha ruta retirada segue contando.
 
 O catálogo serializa as admisións que escriben, mesmo cando proceden de
 fontes distintas. Cada admisión comproba os duplicados despois de que a
@@ -118,18 +120,28 @@ pódese reintentar a admisión sen que a tentativa cancelada garde cambios.
 ## Resultados dunha captura sincronizada
 
 O coordinador procesa primeiro a Xunta e despois OpenStreetMap, por
-identidade dentro de cada ámbito. Unha captura pode dar de alta, actualizar
-ou retirar rutas. Tamén distingue as entradas omitidas con motivo dos fallos
+identidade dentro de cada ámbito. Unha captura pode dar de alta, actualizar,
+retirar rutas ou descartar revisións que nunca foron públicas. Tamén distingue as entradas omitidas con motivo dos fallos
 que requiren un novo intento. Se falla a retirada das referencias de predición
-despois de confirmar unha publicación ou retirada, o informe recolle tanto a
-decisión confirmada como o erro pendente.
+despois de confirmar unha publicación, retirada ou descarte, o informe recolle
+tanto a decisión confirmada como o erro pendente.
 
 A retirada por ausencia require un inventario completo e verificado do
 ámbito, unha proba individual de ausencia e a mesma revisión pública que se
 observou ao obter a proba. Unha entrada identificada conta como presente
 aínda que resulte omitida ou falle a súa lectura. Unha identidade repetida ou
 allea ao ámbito impide dar por completo o inventario. A perda acreditada de
-homologación ou dereitos tamén permite retirar a revisión observada.
+homologación ou dereitos tamén permite retirar a revisión observada. Tras
+confirmar a retirada, péchase a revisión substituta pendente que xa non pode
+publicarse.
+
+Se a ruta nunca foi pública, a mesma proba nomea a súa revisión pendente en
+lugar da pública. O descarte pecha esa revisión e retira as súas referencias
+de predición, sen decisión de retirada nin bloqueo. Se a revisión xa non é a
+pendente observada, ou a ruta ten revisión pública, o informe dá un conflito
+sen cambios. Repetir a proba confirma o descarte e reintenta a retirada
+pendente. Se o rexistro reaparece, valídase como unha revisión nova da mesma
+ruta.
 
 Para verificar este percorrido, usa unha base local de probas migrada con
 PostgreSQL/PostGIS e indica a súa conexión en `DATABASE_URL`:
@@ -140,8 +152,9 @@ make test-integration RUN=TestRouteSourcingCapture
 
 As probas usan capturas sintéticas e o rexistro real de obxectivos de
 predición. Comproban a ausencia verificada, a restauración co mesmo
-identificador, o bloqueo manual, a prioridade entre fontes e o reintento
-dunha substitución cando falla un obxectivo. Non consultan as fontes reais.
+identificador, o bloqueo manual, a prioridade entre fontes, o reintento
+dunha substitución cando falla un obxectivo e o descarte dunha revisión que
+nunca foi pública. Non consultan as fontes reais.
 
 ## Comprobar a visibilidade
 

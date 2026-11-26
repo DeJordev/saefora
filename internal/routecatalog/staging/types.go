@@ -1,6 +1,7 @@
 package staging
 
 import (
+	"context"
 	"time"
 
 	"github.com/google/uuid"
@@ -71,6 +72,10 @@ type CancelInput struct {
 	RevisionNumber int
 	Actor          string
 	Reason         string
+	// VerifySynced optionally rechecks caller evidence under CloseSynced's
+	// revision lock, before any writes or retirement. It must only read and
+	// must not acquire the revision lock. Cancel does not use it.
+	VerifySynced func(context.Context) error
 }
 
 // ClosureResult reports a closed staging. Retired is true once every

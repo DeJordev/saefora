@@ -83,12 +83,19 @@ const (
 	ConfirmedIneligible WithdrawalCause = "confirmed_ineligible"
 )
 
-// WithdrawalEvidence identifies the public revision observed when collecting
-// evidence. It cannot authorize withdrawing a subsequently published revision.
+// WithdrawalEvidence names exactly one revision observed when collecting
+// evidence: the public revision to withdraw, or the pending revision of a
+// route that was never public, to discard. It cannot authorize acting on a
+// revision published or admitted afterwards.
 type WithdrawalEvidence struct {
-	Identity       syncedroute.Identity
-	PublicRevision int
-	Cause          WithdrawalCause
+	Identity        syncedroute.Identity
+	PublicRevision  int
+	PendingRevision int
+	Cause           WithdrawalCause
+}
+
+func (e WithdrawalEvidence) namesOneRevision() bool {
+	return e.PublicRevision >= 0 && e.PendingRevision >= 0 && (e.PublicRevision > 0) != (e.PendingRevision > 0)
 }
 
 var (

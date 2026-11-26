@@ -19,6 +19,9 @@ const checkSubjectExistsQuery = `
 SELECT 1 FROM route_revisions WHERE route_id = $1 AND revision_number = $2;
 `
 
+// nearbyRevisionIDsQuery preselects every revision the comparison may see.
+// With a publication instant ($4), a closed synced revision that was never
+// published is left out: it can no longer become public.
 const nearbyRevisionIDsQuery = `
 WITH subject AS (
     SELECT route_id, track FROM route_revisions
@@ -27,6 +30,9 @@ WITH subject AS (
 SELECT r.id FROM route_revisions r CROSS JOIN subject s
 WHERE r.route_id != s.route_id
   AND r.track && ST_Expand(s.track, 0.005)
+  AND NOT ($4::timestamptz IS NOT NULL AND r.origin = 'synced'
+       AND EXISTS (SELECT 1 FROM route_target_stagings st WHERE st.route_revision_id = r.id AND st.status = 'closed')
+       AND NOT EXISTS (SELECT 1 FROM route_publication_decisions d WHERE d.route_revision_id = r.id))
 LIMIT $3;
 `
 
@@ -161,7 +167,8 @@ func findCandidatesInTx(ctx context.Context, tx pgx.Tx, routeID uuid.UUID, revNu
 }
 
 // A publication instant prioritizes matches against revisions visible at that
-// instant. Editorial searches omit it and report every matching revision.
+// instant and ignores closed synced revisions that were never published.
+// Editorial searches omit it and report every matching revision.
 func findCandidatesForTrack(ctx context.Context, tx pgx.Tx, routeID uuid.UUID, revNum int, publicAt *time.Time) ([]duplicates.Candidate, error) {
 	routeUUID := pgtype.UUID{Bytes: routeID, Valid: true}
 	var exists int
@@ -172,7 +179,7 @@ func findCandidatesForTrack(ctx context.Context, tx pgx.Tx, routeID uuid.UUID, r
 		}
 		return nil, fmt.Errorf("%w: check subject revision: %w", duplicates.ErrStorageFailure, err)
 	}
-	nearbyIDs, err := findNearbyRevisionIDs(ctx, tx, routeUUID, revNum)
+	nearbyIDs, err := findNearbyRevisionIDs(ctx, tx, routeUUID, revNum, publicAt)
 	if err != nil {
 		return nil, err
 	}
@@ -199,8 +206,8 @@ func findCandidatesForTrack(ctx context.Context, tx pgx.Tx, routeID uuid.UUID, r
 	return candidates, nil
 }
 
-func findNearbyRevisionIDs(ctx context.Context, tx pgx.Tx, routeUUID pgtype.UUID, revNum int) ([]int64, error) {
-	rows, err := tx.Query(ctx, nearbyRevisionIDsQuery, routeUUID, int32(revNum), maxCandidateLimit+1)
+func findNearbyRevisionIDs(ctx context.Context, tx pgx.Tx, routeUUID pgtype.UUID, revNum int, publicAt *time.Time) ([]int64, error) {
+	rows, err := tx.Query(ctx, nearbyRevisionIDsQuery, routeUUID, int32(revNum), maxCandidateLimit+1, publicAt)
 	if err != nil {
 		return nil, fmt.Errorf("%w: prefilter nearby revisions: %w", duplicates.ErrStorageFailure, err)
 	}

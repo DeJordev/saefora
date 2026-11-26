@@ -18,24 +18,30 @@ import (
 // result together with an error in category ErrRetirementPending; the closure
 // stands and a later Cancel or reconciliation resumes the retirement.
 func (uc *UseCase) Cancel(ctx context.Context, in CancelInput) (ClosureResult, error) {
-	return uc.closeCancelled(ctx, in, cancellation)
+	return uc.closeCancelled(ctx, in, cancellation, nil)
 }
 
 // CloseSynced closes a validated synced revision that has never been public
 // and retires its references. It shares the revision lock with publication.
 // Like Cancel, it preserves a saved closure and retries incomplete retirement.
 func (uc *UseCase) CloseSynced(ctx context.Context, in CancelInput) (ClosureResult, error) {
-	return uc.closeCancelled(ctx, in, syncedCancellation)
+	return uc.closeCancelled(ctx, in, syncedCancellation, in.VerifySynced)
 }
 
 func (uc *UseCase) closeCancelled(ctx context.Context, in CancelInput,
 	decide func(Revision, CancelInput, time.Time) (Closure, bool, error),
+	verify func(context.Context) error,
 ) (ClosureResult, error) {
-	if !validRevision(in.RouteID, in.RevisionNumber) || strings.TrimSpace(in.Actor) == "" || strings.TrimSpace(in.Reason) == "" {
+	if !validCancellation(in) {
 		return ClosureResult{}, ErrInvalidInput
 	}
 	var result ClosureResult
 	err := uc.store.WithRevision(ctx, in.RouteID, in.RevisionNumber, func(ctx context.Context, s Session) error {
+		if verify != nil {
+			if err := verify(ctx); err != nil {
+				return err
+			}
+		}
 		rev, err := s.Load(ctx)
 		if err != nil {
 			return err
@@ -57,6 +63,10 @@ func (uc *UseCase) closeCancelled(ctx context.Context, in CancelInput,
 		return ClosureResult{}, categorized(err, ErrStorageFailure)
 	}
 	return result, err
+}
+
+func validCancellation(in CancelInput) bool {
+	return validRevision(in.RouteID, in.RevisionNumber) && strings.TrimSpace(in.Actor) != "" && strings.TrimSpace(in.Reason) != ""
 }
 
 // cancellation returns the closure to record, or the already recorded

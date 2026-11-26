@@ -10,6 +10,7 @@ import (
 
 	"github.com/DeJordev/saefora/internal/routecatalog/duplicates"
 	"github.com/DeJordev/saefora/internal/routecatalog/publication"
+	"github.com/DeJordev/saefora/internal/routecatalog/staging"
 	"github.com/DeJordev/saefora/internal/routecatalog/syncedroute"
 )
 
@@ -269,6 +270,9 @@ func TestRunRejectsUnusableWithdrawalEvidence(t *testing.T) {
 		{"repeated", []WithdrawalEvidence{usable, usable}, nil, nil, Failed, errInvalidEvidence},
 		{"no public revision", []WithdrawalEvidence{{Identity: unpublished, Cause: ConfirmedIneligible}}, nil, nil, Failed, errInvalidEvidence},
 		{"unknown cause", []WithdrawalEvidence{{Identity: id, PublicRevision: 1}}, nil, nil, Failed, errInvalidEvidence},
+		{"both revisions", []WithdrawalEvidence{{Identity: id, PublicRevision: 1, PendingRevision: 2, Cause: ConfirmedIneligible}}, nil, nil, Failed, errInvalidEvidence},
+		{"negative pending revision", []WithdrawalEvidence{{Identity: id, PublicRevision: 1, PendingRevision: -1, Cause: ConfirmedIneligible}}, nil, nil, Failed, errInvalidEvidence},
+		{"pending revision of a public route", []WithdrawalEvidence{{Identity: id, PendingRevision: 1, Cause: ConfirmedIneligible}}, nil, nil, Failed, publication.ErrConflict},
 		{"unknown route", []WithdrawalEvidence{{Identity: unknown, PublicRevision: 1, Cause: ConfirmedIneligible}}, nil, nil, Failed, publication.ErrConflict},
 		{"superseded revision", []WithdrawalEvidence{{Identity: id, PublicRevision: 2, Cause: ConfirmedIneligible}}, nil, nil, Failed, publication.ErrConflict},
 		{"unreadable catalog", []WithdrawalEvidence{usable}, nil, errUnavailable, Failed, errUnavailable},
@@ -286,7 +290,8 @@ func TestRunRejectsUnusableWithdrawalEvidence(t *testing.T) {
 					t.Fatalf("unusable evidence = %+v, want %s: %v", result, tt.want, tt.err)
 				}
 			}
-			if len(report.Records) != len(tt.evidence) || catalog.known[id].Withdrawn || catalog.known[unpublished].Withdrawn {
+			if len(report.Records) != len(tt.evidence) || catalog.known[id].Withdrawn || catalog.known[unpublished].Withdrawn ||
+				catalog.known[id].LatestClosed || catalog.known[unpublished].LatestClosed {
 				t.Fatalf("unusable evidence lost or applied: %+v", report)
 			}
 		})
@@ -301,6 +306,91 @@ func TestRunKeepsReportingARepeatedRecordWithConfirmedLoss(t *testing.T) {
 		Withdrawals: []WithdrawalEvidence{{Identity: id, PublicRevision: 1, Cause: ConfirmedIneligible}},
 	}}
 	assertOutcomes(t, catalog.syncer().Run(context.Background(), input)[0], Failed, Failed, Withdrawn)
+}
+
+func TestRunDiscardsAPendingRevisionOnlyWithVerifiedEvidence(t *testing.T) {
+	for _, tt := range []struct {
+		name     string
+		complete bool
+		failure  error
+		cause    WithdrawalCause
+		outcome  Outcome
+	}{
+		{"partial absence", false, nil, ConfirmedAbsent, Omitted},
+		{"failed capture", true, errUnavailable, ConfirmedAbsent, Omitted},
+		{"complete absence", true, nil, ConfirmedAbsent, Discarded},
+		{"accredited loss in a partial capture", false, nil, ConfirmedIneligible, Discarded},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			id := osm("relation/1")
+			catalog := newCatalog()
+			route := catalog.seed(id, 0)
+			route.Latest.Number = 1
+			input := []Capture{{Scope: osmScope(), Complete: tt.complete, Err: tt.failure,
+				Withdrawals: []WithdrawalEvidence{{Identity: id, PendingRevision: 1, Cause: tt.cause}},
+			}}
+			report := catalog.syncer().Run(context.Background(), input)[0]
+			assertOutcomes(t, report, tt.outcome)
+			discarded := tt.outcome == Discarded
+			if route.LatestClosed != discarded || route.Withdrawn {
+				t.Fatalf("catalog route = %+v, want closed %t and never withdrawn", route, discarded)
+			}
+			if result := report.Records[0]; discarded && (result.RouteID != route.RouteID || result.Revision != 1 || result.Err != nil) {
+				t.Fatalf("discard result = %+v, want revision 1 of %s", result, route.RouteID)
+			}
+		})
+	}
+}
+
+func TestRunRepeatsADiscardAndReportsItsPendingRetirement(t *testing.T) {
+	id := osm("relation/1")
+	catalog := newCatalog()
+	route := catalog.seed(id, 0)
+	route.Latest.Number = 1
+	catalog.closeErr = staging.ErrRetirementPending
+	input := []Capture{{Scope: osmScope(), Records: []CapturedRecord{record(id)},
+		Withdrawals: []WithdrawalEvidence{{Identity: id, PendingRevision: 1, Cause: ConfirmedIneligible}},
+	}}
+	report := catalog.syncer().Run(context.Background(), input)[0]
+	assertOutcomes(t, report, Discarded)
+	if !errors.Is(report.Records[0].Err, staging.ErrRetirementPending) || route.Latest.Number != 1 {
+		t.Fatalf("committed discard lost its pending cleanup or admitted the record: %+v", report)
+	}
+	catalog.closeErr = nil
+	report = catalog.syncer().Run(context.Background(), input)[0]
+	assertOutcomes(t, report, Discarded)
+	if report.Records[0].Err != nil || len(catalog.closed) != 2 {
+		t.Fatalf("repeated discard = %+v after %d closures, want a clean retry", report, len(catalog.closed))
+	}
+}
+
+func TestRunClosesTheReplacementThatASourceWithdrawalBlocks(t *testing.T) {
+	for _, tt := range []struct {
+		name     string
+		latest   int
+		closeErr error
+		closes   int
+	}{
+		{"without replacement", 1, nil, 0},
+		{"with replacement", 2, nil, 1},
+		{"failed closure", 2, staging.ErrStorageFailure, 1},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			id := osm("relation/1")
+			catalog := newCatalog()
+			route := catalog.seed(id, 1)
+			route.Latest.Number = tt.latest
+			catalog.closeErr = tt.closeErr
+			input := []Capture{{Scope: osmScope(), Complete: true,
+				Withdrawals: []WithdrawalEvidence{{Identity: id, PublicRevision: 1, Cause: ConfirmedAbsent}},
+			}}
+			report := catalog.syncer().Run(context.Background(), input)[0]
+			assertOutcomes(t, report, Withdrawn)
+			if !route.Withdrawn || len(catalog.closed) != tt.closes || !errors.Is(report.Records[0].Err, tt.closeErr) {
+				t.Fatalf("withdrawal = %+v after %d closures, want %d and error %v", report, len(catalog.closed), tt.closes, tt.closeErr)
+			}
+		})
+	}
 }
 
 func TestRunDoesNotAdmitWhenTheCatalogCannotBeRead(t *testing.T) {
@@ -372,6 +462,8 @@ type fixtureCatalog struct {
 	findErr     error
 	publishErr  error
 	withdrawErr error
+	closeErr    error
+	closed      []syncedroute.Identity
 }
 
 func newCatalog() *fixtureCatalog {
@@ -438,4 +530,30 @@ func (c *fixtureCatalog) WithdrawSource(_ context.Context, in publication.Withdr
 	}
 	route.Withdrawn = true
 	return publication.WithdrawResult{RouteID: in.RouteID, RevisionNumber: in.RevisionNumber, Retired: c.withdrawErr == nil}, c.withdrawErr
+}
+
+func (c *fixtureCatalog) Discard(_ context.Context, id syncedroute.Identity, pending int) (syncedroute.Admission, error) {
+	route := c.known[id]
+	if route == nil || route.Public.Number != 0 || route.Latest.Number != pending {
+		return syncedroute.Admission{}, publication.ErrConflict
+	}
+	return c.close(id, route)
+}
+
+func (c *fixtureCatalog) CloseVetoed(_ context.Context, id syncedroute.Identity) (syncedroute.Admission, error) {
+	route := c.known[id]
+	if route == nil || !route.Withdrawn || route.Latest.Number <= route.Public.Number {
+		return syncedroute.Admission{}, nil
+	}
+	return c.close(id, route)
+}
+
+// close saves the closure unless closeErr is a storage failure.
+func (c *fixtureCatalog) close(id syncedroute.Identity, route *syncedroute.KnownRoute) (syncedroute.Admission, error) {
+	c.closed = append(c.closed, id)
+	if errors.Is(c.closeErr, staging.ErrStorageFailure) {
+		return syncedroute.Admission{}, c.closeErr
+	}
+	route.LatestClosed = true
+	return syncedroute.Admission{Provider: id.Provider, RouteID: route.RouteID, RevisionNumber: route.Latest.Number}, c.closeErr
 }

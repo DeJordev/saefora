@@ -3,6 +3,7 @@ package routesourcing
 import (
 	"cmp"
 	"context"
+	"errors"
 	"slices"
 
 	"github.com/google/uuid"
@@ -47,12 +48,14 @@ func (s Synchronizer) applyWithdrawal(ctx context.Context, report *ScopeReport, 
 ) RecordResult {
 	id := proof.Identity
 	switch {
-	case !report.Scope.includes(id) || count != 1 || proof.PublicRevision < 1 || !proof.Cause.valid():
+	case !report.Scope.includes(id) || count != 1 || !proof.namesOneRevision() || !proof.Cause.valid():
 		return RecordResult{Identity: id, Outcome: Failed, Err: errInvalidEvidence}
 	case proof.Cause == ConfirmedAbsent && (!report.Complete || present):
 		return RecordResult{Identity: id, Outcome: Omitted, Omission: errUnverifiedAbsence}
 	case report.Err != nil:
 		return RecordResult{Identity: id, Outcome: Omitted, Omission: errFailedCapture}
+	case proof.PendingRevision > 0:
+		return s.discard(ctx, proof)
 	}
 	return s.withdraw(ctx, proof)
 }
@@ -77,5 +80,19 @@ func (s Synchronizer) withdraw(ctx context.Context, proof WithdrawalEvidence) Re
 	if result.RouteID == uuid.Nil {
 		return catalogFailure(id, known.RouteID, proof.PublicRevision, err)
 	}
-	return RecordResult{Identity: id, RouteID: result.RouteID, Revision: result.RevisionNumber, Outcome: Withdrawn, Err: err}
+	// The committed withdrawal limit can include admissions after the first read.
+	_, closeErr := s.Admissions.CloseVetoed(ctx, id)
+	return RecordResult{Identity: id, RouteID: result.RouteID, Revision: result.RevisionNumber, Outcome: Withdrawn, Err: errors.Join(err, closeErr)}
+}
+
+// discard closes a pending revision that was never public. The catalog
+// re-reads the route, so evidence about a revision published or admitted
+// since it was collected is a publication.ErrConflict.
+func (s Synchronizer) discard(ctx context.Context, proof WithdrawalEvidence) RecordResult {
+	id := proof.Identity
+	adm, err := s.Admissions.Discard(ctx, id, proof.PendingRevision)
+	if adm.RouteID == uuid.Nil {
+		return catalogFailure(id, uuid.Nil, proof.PendingRevision, err)
+	}
+	return RecordResult{Identity: id, RouteID: adm.RouteID, Revision: adm.RevisionNumber, Outcome: Discarded, Err: err}
 }

@@ -14,6 +14,8 @@ import (
 	"github.com/DeJordev/saefora/internal/routecatalog"
 	"github.com/DeJordev/saefora/internal/routecatalog/duplicates"
 	"github.com/DeJordev/saefora/internal/routecatalog/gpx"
+	"github.com/DeJordev/saefora/internal/routecatalog/publication"
+	"github.com/DeJordev/saefora/internal/routecatalog/staging"
 	"github.com/DeJordev/saefora/internal/routecatalog/syncedroute"
 )
 
@@ -101,6 +103,64 @@ func TestRouteCatalogSyncedDuplicate_TheEditorialSearchKeepsEveryMatchingRevisio
 	if err != nil || len(got) != 1 || got[0].RouteID != routeID || got[0].MatchKind != duplicates.MatchKindExact ||
 		!got[0].IsPublished || !slices.Equal(got[0].MatchedRevisionNumbers, []int{1, 2}) {
 		t.Fatalf("editorial candidates = %+v, %v, want the exact match with revisions 1 and 2 of %s", got, err, routeID)
+	}
+}
+
+func TestRouteCatalogSyncedDuplicate_IgnoresAClosedRevisionThatWasNeverPublic(t *testing.T) {
+	f := newStagingFixture(t)
+	ctx := context.Background()
+	original := syncedRecord(5)
+	closed := f.admit(t, original)
+	stager := staging.NewUseCase(f.store, f.registry, func() time.Time { return reviewTime })
+	if _, err := stager.CloseSynced(ctx, staging.CancelInput{
+		RouteID: closed.RouteID, RevisionNumber: 1, Actor: "sync:xunta", Reason: "source discarded the unpublished revision",
+	}); err != nil {
+		t.Fatalf("close never-public revision: %v", err)
+	}
+	record := original
+	record.Identity.Key = "9999/e09"
+
+	other, err := f.synced(nil).Admit(ctx, record)
+	if err != nil {
+		t.Fatalf("admission over a closed never-public revision: %v", err)
+	}
+	t.Cleanup(func() { deleteRouteAndRevisions(t, f.pool, other.RouteID) })
+
+	got, err := f.store.FindCandidates(ctx, other.RouteID, 1)
+	if err != nil || len(got) != 1 || got[0].RouteID != closed.RouteID || got[0].MatchKind != duplicates.MatchKindExact || got[0].IsPublished {
+		t.Fatalf("editorial candidates = %+v, %v, want the closed revision of %s", got, err, closed.RouteID)
+	}
+}
+
+func TestRouteCatalogSyncedDuplicate_ACancelledManualRevisionStillBlocks(t *testing.T) {
+	f := newStagingFixture(t)
+	const slot = 34
+	manual := f.importApproved(t, slot)
+	if _, err := f.useCase(reviewTime).Cancel(context.Background(), cancelRevision(manual, 1)); err != nil {
+		t.Fatalf("cancel manual revision: %v", err)
+	}
+
+	conflict := f.syncedDuplicate(t, f.synced(nil), syncedDuplicateRecord(t, reviewInteriorGPX(slot)))
+	if conflict.RouteID != manual || conflict.MatchKind != duplicates.MatchKindExact || conflict.IsPublished {
+		t.Fatalf("conflict = %+v, want the exact match with cancelled manual route %s", conflict, manual)
+	}
+}
+
+func TestRouteCatalogSyncedDuplicate_ARouteWithdrawnByItsSourceStillBlocks(t *testing.T) {
+	f := newStagingFixture(t)
+	original := syncedRecord(5)
+	routeID := f.admitPublished(t, original).RouteID
+	if _, err := f.publisher(reviewTime).WithdrawSource(context.Background(), publication.WithdrawInput{
+		RouteID: routeID, RevisionNumber: 1, Actor: "sync:xunta", Reason: "confirmed_absent",
+	}); err != nil {
+		t.Fatalf("withdraw source route: %v", err)
+	}
+	record := original
+	record.Identity.Key = "9999/e09"
+
+	conflict := f.syncedDuplicate(t, f.synced(nil), record)
+	if conflict.RouteID != routeID || conflict.MatchKind != duplicates.MatchKindExact || conflict.IsPublished {
+		t.Fatalf("conflict = %+v, want the exact match with withdrawn route %s", conflict, routeID)
 	}
 }
 
