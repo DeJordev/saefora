@@ -23,6 +23,7 @@ Commands:
   withdraw           --route-id <UUID> --revision <number> --actor <name> --reason <text>
   lift-sync-block    --route-id <UUID> --revision <number> --actor <name> --reason <text>
   reconcile          [--limit <number>]
+  sync-routes        --source osm
 
 Approval never publishes a route. Run 'admin route <command> --help' for a
 command's flags.

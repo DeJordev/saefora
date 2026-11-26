@@ -28,6 +28,7 @@ datos. Os argumentos seguintes son os que anuncian esas axudas.
 | `admin route withdraw` | `--route-id <UUID> --revision <number> --actor <name> --reason <text>` | `DATABASE_URL` |
 | `admin route lift-sync-block` | `--route-id <UUID> --revision <number> --actor <name> --reason <text>` | `DATABASE_URL` |
 | `admin route reconcile` | `[--limit <number>]` | `DATABASE_URL` |
+| `admin route sync-routes` | `--source osm` | `DATABASE_URL`, acceso á API de OSM e ao WCS do IGN |
 | `worker forecast sync` | Sen argumentos | `DATABASE_URL`, `METEOSIX_API_KEY` |
 | `worker forecast prune` | Sen argumentos | `DATABASE_URL` |
 
@@ -458,6 +459,57 @@ retirada segue pendente (stderr indica cantas), ou unha lectura da base de
 datos falla ou se cancela; o que xa se gardou consérvase no resultado e
 repetir a orde retoma o traballo sen duplicar decisións. Non mostra
 evidencias de permiso, GPX, coordenadas, motivos nin referencias do rexistro.
+
+### Sincronización de rutas
+
+`admin route sync-routes --source osm` sincroniza a lista revisada de
+relacións de sendeirismo de OpenStreetMap, que hoxe só contén PR-G 170
+(`osm:relation/5434597`). Descarga cada relación da API oficial de OSM e a
+xanela de elevación MDT25 do WCS do IGN, e aplica a captura ao catálogo.
+`--source xunta`, con ou sen `--dataset NNNN`, e a orde sen `--source`
+rematan con código 2 antes de abrir a base de datos, ata que exista a
+sincronización da Xunta. `--dataset` require `--source xunta`.
+
+Só se executa unha sincronización por fonte de cada vez: se outra está en
+curso, a orde remata con código 1 sen consultar as fontes. Unha lista fixa
+nunca acredita unha ausencia. Unha relación eliminada (`410`) ou
+descoñecida (`404`) conserva a súa revisión e figura como fallo. Unha
+relación que perde a referencia admitida retírase, ou descártase a súa
+revisión pendente se nunca foi pública.
+
+Escribe o ámbito, unha liña por identidade, as notas da captura e os totais:
+
+```text
+$ admin route sync-routes --source osm
+source: osm
+complete: false
+record: identity=osm:relation/5434597 outcome=added route_id=<UUID> revision_number=1
+note: identity=osm:relation/5434597 text="pruned dangling way 1474358700 (6.7 m)"
+added: 1
+changed: 0
+unchanged: 0
+withdrawn: 0
+discarded: 0
+omitted: 0
+failed: 0
+```
+
+`outcome` é `added`, `changed`, `unchanged`, `withdrawn`, `discarded`,
+`omitted` ou `failed`. `omission` dá o motivo dunha omisión, como
+`ref_not_admitted`, `missing_name`, `elevation_unavailable`, `duplicate` (con
+`conflict_route_id`), `withdrawn` ou `sync_blocked`. `problem` só nomea
+categorías seguras: `relation_gone`, `relation_not_found`,
+`osm_unavailable`, `elevation_service_unavailable`, `retirement_pending`,
+`conflict`, `canceled`, `storage_failure`, `target_registry_failure` ou
+`error`. As notas recollen os axustes da captura, como cada ramal podado.
+`scope_error` aparece se a captura ou a sincronización do ámbito falla.
+
+Código 0: ningún fallo nin traballo pendente; as omisións non son erros.
+Código 1: algunha entrada fallou ou ten retirada de referencias pendente, o
+ámbito fallou, outra sincronización da fonte está en curso ou falla a
+conexión á base de datos. Repetir a orde reintenta sen duplicar rutas; sen
+cambios nas fontes, informa `unchanged`. Código 2: argumentos non válidos ou
+`DATABASE_URL` ausente ou non válido.
 
 ### Exemplo: fronteira e duplicado
 

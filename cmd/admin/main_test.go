@@ -178,3 +178,21 @@ func TestRunDelegatesRouteHelpWithoutConfiguration(t *testing.T) {
 		}
 	}
 }
+
+func TestRunRoutesSyncRoutesToRouteSourcing(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	if status := run(context.Background(), []string{"route", "sync-routes", "--help"}, &stdout, &stderr); status != 0 ||
+		!strings.HasPrefix(stdout.String(), "Usage: admin route sync-routes --source osm") {
+		t.Fatalf("status %d, stdout %q, stderr %q", status, stdout.String(), stderr.String())
+	}
+	stdout.Reset()
+	if status := run(context.Background(), []string{"route", "sync-routes", "--source", "xunta"}, &stdout, &stderr); status != 2 ||
+		!strings.Contains(stderr.String(), "synchronization of Xunta stages is not available yet") {
+		t.Fatalf("status %d, stderr %q", status, stderr.String())
+	}
+	stdout.Reset()
+	if status := run(context.Background(), []string{"route", "--help"}, &stdout, &stderr); status != 0 ||
+		!strings.Contains(stdout.String(), "sync-routes        --source osm") {
+		t.Fatalf("route help lacks sync-routes: %q", stdout.String())
+	}
+}

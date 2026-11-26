@@ -156,6 +156,23 @@ identificador, o bloqueo manual, a prioridade entre fontes, o reintento
 dunha substitución cando falla un obxectivo e o descarte dunha revisión que
 nunca foi pública. Non consultan as fontes reais.
 
+## Sincronizar rutas de OpenStreetMap
+
+A orde sincroniza a lista revisada de relacións de OpenStreetMap, hoxe só
+PR-G 170, e precisa acceso á API de OSM e ao WCS do IGN:
+
+```sh
+go run ./cmd/admin route sync-routes --source osm
+```
+
+O informe mostra o resultado de cada relación, as podas de ramais e os
+totais. Unha relación que perde a referencia admitida retírase. Se a orde
+remata con código 1, revisa as liñas `problem` e repítea: o reintento non
+duplica rutas e, sen cambios nas fontes, informa `unchanged`. Non se
+executan dúas sincronizacións da mesma fonte á vez. A sincronización da
+Xunta aínda non está dispoñible. Os detalles están na
+[referencia da CLI](../reference/cli.md#sincronización-de-rutas).
+
 ## Comprobar a visibilidade
 
 Coa API local en execución e `API_BASE_URL` definido, por exemplo
