@@ -66,11 +66,13 @@ func (c Capture) inventory() (present map[syncedroute.Identity]int, unambiguous 
 
 // CapturedRecord keeps a stable identity even when fetching or normalizing its
 // content fails. Err is operational and takes precedence over Omission, an
-// expected exclusion established by the source adapter.
+// expected exclusion established by the source adapter. Notes are adjustments
+// the adapter made to the source data, for the operator's report.
 type CapturedRecord struct {
 	Record   syncedroute.Record
 	Err      error
 	Omission error
+	Notes    []string
 }
 
 // WithdrawalCause is the loss of eligibility individually verified at source.
