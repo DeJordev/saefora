@@ -1,8 +1,8 @@
-// Package osm normalizes an OpenStreetMap hiking relation, as returned by the
-// API's relation/{id}/full call, into its source identity, admitted
-// reference, name, declared duration and a single continuous track.
+// Package osm fetches an OpenStreetMap hiking relation through a bounded
+// Client and normalizes the relation/{id}/full document into its identity,
+// admitted reference, name, declared duration and a single continuous track.
 //
-// Normalization is pure: it neither fetches data nor derives elevation. An
+// Normalize is pure: it neither fetches data nor derives elevation. An
 // expected exclusion is an *Omission; any other error is a malformed response.
 package osm
 
