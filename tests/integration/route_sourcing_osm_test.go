@@ -85,7 +85,7 @@ func (s *osmSources) sync(t *testing.T, f stagingFixture) routesourcing.RecordRe
 // and losing the admitted reference withdraws it and retires its targets.
 func TestRouteSourcingOSM_PublishesTheSeedAndWithdrawsItOnLostReference(t *testing.T) {
 	f := newStagingFixture(t)
-	holdOSMSourceLock(t, f)
+	holdSourceLock(t, f, "sync:osm")
 	if known, err := f.store.FindRoute(context.Background(), seedIdentity); err != nil {
 		t.Fatalf("check for a pre-existing seed: %v", err)
 	} else if known != nil {
@@ -153,7 +153,7 @@ func TestRouteSourcingOSM_SyncRoutesRunsOncePerSource(t *testing.T) {
 		"NO_PROXY":    "",
 		"no_proxy":    "",
 	})
-	holdOSMSourceLock(t, newStagingFixture(t))
+	holdSourceLock(t, newStagingFixture(t), "sync:osm")
 
 	stdout, stderr, status := runAdminCommand(t, admin, env, "route", "sync-routes", "--source", "osm")
 	if status != 1 || stdout != "" ||
@@ -162,28 +162,29 @@ func TestRouteSourcingOSM_SyncRoutesRunsOncePerSource(t *testing.T) {
 	}
 }
 
-// Hold the same lock as the command until cleanup finishes, so a real
-// synchronization cannot create the seed between the absence check and cleanup.
-func holdOSMSourceLock(t *testing.T, f stagingFixture) {
+// holdSourceLock holds a scope's run lock, as sync-routes takes it, until
+// cleanup finishes, so a real synchronization cannot touch the scope's routes
+// between the test's checks and its cleanup.
+func holdSourceLock(t *testing.T, f stagingFixture, key string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), guardTimeout)
 	defer cancel()
 	holder, err := f.pool.Acquire(ctx)
 	if err != nil {
-		t.Fatalf("acquire OSM lock session: %v", err)
+		t.Fatalf("acquire %s lock session: %v", key, err)
 	}
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), guardTimeout)
 		defer cancel()
 		if err := holder.Hijack().Close(ctx); err != nil {
-			t.Errorf("close OSM lock session: %v", err)
+			t.Errorf("close %s lock session: %v", key, err)
 		}
 	})
 	var locked bool
-	if err := holder.QueryRow(ctx, `SELECT pg_try_advisory_lock(hashtext('routesourcing'), hashtext('sync:osm'))`).Scan(&locked); err != nil {
-		t.Fatalf("acquire OSM source lock: %v", err)
+	if err := holder.QueryRow(ctx, `SELECT pg_try_advisory_lock(hashtext('routesourcing'), hashtext($1))`, key).Scan(&locked); err != nil {
+		t.Fatalf("acquire %s lock: %v", key, err)
 	}
 	if !locked {
-		t.Fatal("another OSM synchronization is running; use a dedicated test database")
+		t.Fatalf("another %s synchronization is running; use a dedicated test database", key)
 	}
 }

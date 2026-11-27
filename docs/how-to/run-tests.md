@@ -48,6 +48,20 @@ Comproban o reintento tras fallar o WCS, a publicación cos tres obxectivos
 de predición, a repetición sen cambios, a retirada ao perder a referencia
 e o rexeitamento dunha segunda sincronización da mesma fonte.
 
+Para probar o ciclo da etapa Sigüeiro–Santiago da Xunta, usa unha base
+nas mesmas condicións e sen esa ruta:
+
+```sh
+make test-integration RUN=TestRouteSourcingXunta
+```
+
+As probas serven a ficha e o KMZ fixados do conxunto 0049 e a xanela MDT25
+desde un servidor local. Comproban que un fallo do WCS non garda nada, a
+publicación coa procedencia e os obxectivos de predición, a repetición sen
+cambios, que un fallo da ficha conserva a ruta, a retirada cando o inventario
+verificado omite a etapa, a reaparición co mesmo identificador e que cada
+fonte ten o seu propio bloqueo na orde `sync-routes`.
+
 As probas `TestLocationExperienceHTTP` executan a consulta dunha localización
 coa API real, PostgreSQL/PostGIS e un dobre local de MeteoSIX. Comproban as
 xanelas completas de 2, 4 e 6 horas ata o último instante da fixture, as
