@@ -13,7 +13,6 @@ import (
 const (
 	dataset0049 = "0049"
 	portalBase  = "https://abertos.xunta.gal/catalogo/cultura-ocio-deporte/-/dataset/" + dataset0049 + "/"
-	portalURL   = portalBase + "ruta-del-camino-ingles"
 	portalAlias = portalBase + "ruta-camino-ingles"
 	downloadURL = portalAlias + "/001/descarga-directa-ficheiro.kmz"
 	fileURL     = "https://www.caminodesantiago.gal/documents/17639/872309/CIN.kmz"
@@ -23,6 +22,9 @@ const (
 	retryDelay     = time.Second
 	maxRedirects   = 3
 )
+
+// Dataset0049URL is the canonical source page for this dataset.
+const Dataset0049URL = portalBase + "ruta-del-camino-ingles"
 
 var errRedirect = errors.New("Xunta redirect refused")
 
@@ -52,7 +54,7 @@ func NewClient(transport http.RoundTripper) *Client {
 // Fetch0049 accepts a snapshot only when the portal explicitly enumerates
 // the same unique stage identities as the complete KMZ distribution.
 func (c *Client) Fetch0049(ctx context.Context) (Dataset, error) {
-	page, err := c.fetch(ctx, portalURL, maxPortalBytes)
+	page, err := c.fetch(ctx, Dataset0049URL, maxPortalBytes)
 	if err != nil {
 		return Dataset{}, fmt.Errorf("read Xunta portal: %w", err)
 	}
@@ -83,7 +85,7 @@ func checkRedirect(req *http.Request, via []*http.Request) error {
 	// client to a different dataset, service, port or protocol.
 	if len(via) <= maxRedirects {
 		target := req.URL.String()
-		if via[0].URL.String() == portalURL && (target == portalURL || target == portalAlias) {
+		if via[0].URL.String() == Dataset0049URL && (target == Dataset0049URL || target == portalAlias) {
 			return nil
 		}
 		if via[0].URL.String() == downloadURL && (target == downloadURL || target == fileURL) {
