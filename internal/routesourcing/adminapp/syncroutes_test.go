@@ -74,6 +74,7 @@ type harness struct {
 	sync     *syncFake
 	err      error
 	lockErrs map[string]error
+	onUnlock func(routesourcing.Scope)
 	events   []string
 	connects int
 	released int
@@ -91,7 +92,12 @@ func (h *harness) connect(context.Context) (session, func(), error) {
 			return nil, err
 		}
 		h.events = append(h.events, "lock "+key)
-		return func() { h.events = append(h.events, "unlock "+key) }, nil
+		return func() {
+			h.events = append(h.events, "unlock "+key)
+			if h.onUnlock != nil {
+				h.onUnlock(scope)
+			}
+		}, nil
 	}
 	return session{osm: h.capture, xunta: h.xunta, sync: h.sync, lock: lock}, func() { h.released++ }, nil
 }
@@ -394,7 +400,27 @@ func TestSyncRoutesStopsAfterTheCurrentScopeWhenCanceled(t *testing.T) {
 
 	want := []string{"lock sync:xunta:0049", "capture xunta", "sync sync:xunta:0049", "unlock sync:xunta:0049"}
 	if status != 1 || !slices.Equal(h.events, want) || !strings.HasSuffix(stdout, "scope_error: canceled\n") ||
-		stderr != "error: 1 records failed or have pending forecast target retirement; repeat the command to retry\n" {
+		stderr != "error: sync-routes canceled before source osm\n"+
+			"error: 1 records failed or have pending forecast target retirement; repeat the command to retry\n" {
 		t.Fatalf("status %d, events %v, stdout %q, stderr %q", status, h.events, stdout, stderr)
+	}
+}
+
+func TestSyncRoutesReportsCancellationBetweenScopes(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	h := newHarness()
+	h.onUnlock = func(scope routesourcing.Scope) {
+		if scope == xuntaScope {
+			cancel()
+		}
+	}
+
+	status, stdout, stderr := h.runContext(ctx)
+
+	if status != 1 || !strings.Contains(stderr, "canceled before source osm") ||
+		!strings.HasPrefix(stdout, "source: xunta\ndataset: 0049\ncomplete: true\n") ||
+		strings.Contains(stdout, "source: osm\n") {
+		t.Fatalf("status %d, stdout %q, stderr %q", status, stdout, stderr)
 	}
 }

@@ -523,9 +523,10 @@ falla; os erros da Xunta figuran como `error`.
 Código 0: ningún fallo nin traballo pendente; as omisións non son erros.
 Código 1: algunha entrada fallou ou ten retirada de referencias pendente, o
 ámbito fallou, outra sincronización dalgún ámbito seleccionado está en curso
-ou falla a conexión á base de datos. Ese código mantense aínda que a outra
-fonte complete o seu traballo. Repetir a orde reintenta sen duplicar rutas; sen
-cambios nas fontes, informa `unchanged`. Código 2: argumentos non válidos ou
+ou falla a conexión á base de datos. Se unha cancelación deixa unha fonte sen
+iniciar, indícaa en stderr e devolve tamén código 1. Ese código mantense aínda
+que a outra fonte complete o seu traballo. Repetir a orde reintenta sen
+duplicar rutas; sen cambios nas fontes, informa `unchanged`. Código 2: argumentos non válidos ou
 `DATABASE_URL` ausente ou non válido.
 
 ### Exemplo: fronteira e duplicado

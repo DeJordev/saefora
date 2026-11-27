@@ -61,8 +61,8 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 // run validates the selection before connecting, then synchronizes each
 // selected scope in order, Xunta before OSM, and prints its report. A failed
 // scope does not stop the next one; cancellation does. Failed records,
-// pending forecast target retirement, a scope failure or a busy scope exit 1
-// so that the operator can repeat it.
+// pending forecast target retirement, a scope failure, a busy scope or a
+// cancellation that skips a selected scope exit 1 so the operator can retry.
 func run(ctx context.Context, args []string, stdout, stderr io.Writer, connect connectFunc) int {
 	scopes, err := parseArgs(args)
 	if errors.Is(err, flag.ErrHelp) {
@@ -82,6 +82,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, connect c
 	for _, scope := range scopes {
 		// A cancelled run reports the scope it interrupted and starts no other.
 		if ctx.Err() != nil {
+			fmt.Fprintf(stderr, "error: sync-routes canceled before %s\n", scopeName(scope))
+			status = 1
 			break
 		}
 		pending, err := sources.synchronize(ctx, scope, stdout)
