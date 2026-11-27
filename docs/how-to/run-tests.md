@@ -36,6 +36,18 @@ mesma base e os mesmos argumentos fixos que a suite completa:
 make test-integration RUN='TestForecastRead(Current|Exact)'
 ```
 
+Para probar o ciclo de PR-G 170, define `DATABASE_URL` cunha base
+PostgreSQL/PostGIS desbotable, xa migrada e sen esa ruta:
+
+```sh
+make test-integration RUN=TestRouteSourcingOSM
+```
+
+As probas usan mostras fixadas de OSM e do MDT25 en servidores locais.
+Comproban o reintento tras fallar o WCS, a publicación cos tres obxectivos
+de predición, a repetición sen cambios, a retirada ao perder a referencia
+e o rexeitamento dunha segunda sincronización da mesma fonte.
+
 As probas `TestLocationExperienceHTTP` executan a consulta dunha localización
 coa API real, PostgreSQL/PostGIS e un dobre local de MeteoSIX. Comproban as
 xanelas completas de 2, 4 e 6 horas ata o último instante da fixture, as
