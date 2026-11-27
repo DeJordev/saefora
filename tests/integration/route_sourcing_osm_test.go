@@ -157,7 +157,7 @@ func TestRouteSourcingOSM_SyncRoutesRunsOncePerSource(t *testing.T) {
 
 	stdout, stderr, status := runAdminCommand(t, admin, env, "route", "sync-routes", "--source", "osm")
 	if status != 1 || stdout != "" ||
-		stderr != "error: another sync-routes run for this source is in progress; retry when it finishes\n" {
+		stderr != "error: another sync-routes run for source osm is in progress; retry when it finishes\n" {
 		t.Fatalf("status %d, stdout %q, stderr %q", status, stdout, stderr)
 	}
 }

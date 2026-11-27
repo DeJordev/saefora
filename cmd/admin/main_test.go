@@ -182,17 +182,17 @@ func TestRunDelegatesRouteHelpWithoutConfiguration(t *testing.T) {
 func TestRunRoutesSyncRoutesToRouteSourcing(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if status := run(context.Background(), []string{"route", "sync-routes", "--help"}, &stdout, &stderr); status != 0 ||
-		!strings.HasPrefix(stdout.String(), "Usage: admin route sync-routes --source osm") {
+		!strings.HasPrefix(stdout.String(), "Usage: admin route sync-routes [--source osm|xunta]") {
 		t.Fatalf("status %d, stdout %q, stderr %q", status, stdout.String(), stderr.String())
 	}
 	stdout.Reset()
-	if status := run(context.Background(), []string{"route", "sync-routes", "--source", "xunta"}, &stdout, &stderr); status != 2 ||
-		!strings.Contains(stderr.String(), "synchronization of Xunta stages is not available yet") {
+	if status := run(context.Background(), []string{"route", "sync-routes", "--source", "xunta", "--dataset", "0048"}, &stdout, &stderr); status != 2 ||
+		!strings.Contains(stderr.String(), "--dataset must be 0049") {
 		t.Fatalf("status %d, stderr %q", status, stderr.String())
 	}
 	stdout.Reset()
 	if status := run(context.Background(), []string{"route", "--help"}, &stdout, &stderr); status != 0 ||
-		!strings.Contains(stdout.String(), "sync-routes        --source osm") {
+		!strings.Contains(stdout.String(), "sync-routes        [--source osm|xunta] [--dataset 0049]") {
 		t.Fatalf("route help lacks sync-routes: %q", stdout.String())
 	}
 }

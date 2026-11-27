@@ -17,6 +17,7 @@ import (
 	"github.com/DeJordev/saefora/internal/routesourcing"
 	"github.com/DeJordev/saefora/internal/routesourcing/mdt25"
 	osmapi "github.com/DeJordev/saefora/internal/routesourcing/osm"
+	xuntaapi "github.com/DeJordev/saefora/internal/routesourcing/xunta"
 )
 
 var (
@@ -30,10 +31,19 @@ var (
 // source scope, in the two-key space under its own namespace.
 const lockSourceQuery = `SELECT pg_try_advisory_lock(hashtext('routesourcing'), hashtext($1))`
 
-// connectOSM opens the catalog database, takes the OSM run lock on a
-// dedicated connection and composes the official OSM and MDT25 clients.
-// Releasing closes that connection, which frees the lock, then the pool.
-func connectOSM(ctx context.Context) (session, func(), error) {
+// lockKey names a scope's run lock: sync:osm, or sync:xunta:NNNN for a dataset.
+func lockKey(scope routesourcing.Scope) string {
+	key := "sync:" + string(scope.Provider)
+	if scope.Dataset != "" {
+		key += ":" + scope.Dataset
+	}
+	return key
+}
+
+// connect opens the catalog database and composes the official OSM, Xunta
+// and MDT25 clients. Each scope's lock is taken later, on its own dedicated
+// connection. Releasing closes the pool.
+func connect(ctx context.Context) (session, func(), error) {
 	relations, relationsErr := osmapi.NewClient(osmapi.OfficialAPIEndpoint, nil)
 	elevation, elevationErr := mdt25.NewClient(mdt25.OfficialEndpoint, nil)
 	if err := errors.Join(relationsErr, elevationErr); err != nil {
@@ -51,19 +61,19 @@ func connectOSM(ctx context.Context) (session, func(), error) {
 	if err != nil {
 		return session{}, nil, errDatabaseConnection
 	}
-	unlock, err := lockSource(ctx, pool, "sync:"+string(syncedroute.ProviderOSM))
-	if err != nil {
-		pool.Close()
-		return session{}, nil, err
-	}
 	store := postgres.NewStore(pool)
 	targets := staging.NewUseCase(store, forecastpostgres.NewTargetRegistry(pool), time.Now)
 	published := publication.NewUseCase(store, targets, time.Now)
 	return session{
 		osm: routesourcing.OSMCapture{Relations: relations, Elevation: elevation, Inventory: store, Now: time.Now},
+		xunta: routesourcing.XuntaCapture{Dataset: xuntaapi.NewClient(nil), Elevation: elevation, Inventory: store,
+			Now: time.Now},
 		sync: routesourcing.Synchronizer{Inventory: store, Withdrawals: published,
 			Admissions: syncedroute.NewUseCase(store, targets, published, time.Now)},
-	}, func() { unlock(); pool.Close() }, nil
+		lock: func(ctx context.Context, scope routesourcing.Scope) (func(), error) {
+			return lockSource(ctx, pool, lockKey(scope))
+		},
+	}, pool.Close, nil
 }
 
 func lockSource(ctx context.Context, pool *pgxpool.Pool, scope string) (func(), error) {

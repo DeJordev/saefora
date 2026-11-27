@@ -462,20 +462,33 @@ evidencias de permiso, GPX, coordenadas, motivos nin referencias do rexistro.
 
 ### Sincronización de rutas
 
-`admin route sync-routes --source osm` sincroniza a lista revisada de
-relacións de sendeirismo de OpenStreetMap, que hoxe só contén PR-G 170
-(`osm:relation/5434597`). Descarga cada relación da API oficial de OSM e a
-xanela de elevación MDT25 do WCS do IGN, e aplica a captura ao catálogo.
-`--source xunta`, con ou sen `--dataset NNNN`, e a orde sen `--source`
-rematan con código 2 antes de abrir a base de datos, ata que exista a
-sincronización da Xunta. `--dataset` require `--source xunta`.
+`admin route sync-routes [--source osm|xunta] [--dataset 0049]` sincroniza
+as fontes abertas e aplica cada captura ao catálogo coa xanela de elevación
+MDT25 do WCS do IGN. Sen `--source` procesa primeiro a Xunta e despois OSM;
+un fallo nunha fonte infórmase e non impide procesar a outra.
 
-Só se executa unha sincronización por fonte de cada vez: se outra está en
-curso, a orde remata con código 1 sen consultar as fontes. Unha lista fixa
-nunca acredita unha ausencia. Unha relación eliminada (`410`) ou
-descoñecida (`404`) conserva a súa revisión e figura como fallo. Unha
-relación que perde a referencia admitida retírase, ou descártase a súa
-revisión pendente se nunca foi pública.
+- `--source xunta` descarga a ficha e o KMZ do conxunto 0049 (Camiño Inglés)
+  do portal de datos abertos da Xunta. Só admite a etapa Sigüeiro–Santiago
+  (`xunta:0049/e05`); as demais etapas do inventario figuran como omitidas
+  (`outside_seed`). Cando a ficha e o KMZ coinciden nun inventario que omite
+  precisamente esa etapa, retírase a súa revisión pública, ou descártase a
+  pendente se nunca foi pública. Unha captura fallida ou unha xeometría non
+  válida conserva a revisión vixente.
+- `--source osm` descarga da API oficial de OSM a lista revisada de
+  relacións de sendeirismo, que hoxe só contén PR-G 170
+  (`osm:relation/5434597`). Unha lista fixa nunca acredita unha ausencia.
+  Unha relación eliminada (`410`) ou descoñecida (`404`) conserva a súa
+  revisión e figura como fallo. Unha relación que perde a referencia
+  admitida retírase, ou descártase a súa revisión pendente se nunca foi
+  pública.
+
+`--dataset` require `--source xunta` e só admite `0049`. Unha selección non
+válida remata con código 2 antes de abrir a base de datos.
+
+Só se executa unha sincronización por fonte e conxunto de cada vez. Cada
+ámbito mantén o seu bloqueo durante a captura e a aplicación; se outra
+execución o ten, a orde non consulta esa fonte, indícao en stderr e
+continúa coa seguinte.
 
 Escribe o ámbito, unha liña por identidade, as notas da captura e os totais:
 
@@ -496,18 +509,22 @@ failed: 0
 
 `outcome` é `added`, `changed`, `unchanged`, `withdrawn`, `discarded`,
 `omitted` ou `failed`. `omission` dá o motivo dunha omisión, como
-`ref_not_admitted`, `missing_name`, `elevation_unavailable`, `duplicate` (con
-`conflict_route_id`), `withdrawn` ou `sync_blocked`. `problem` só nomea
+`ref_not_admitted`, `missing_name`, `outside_seed`, `invalid_track`,
+`discontinuous_track`, `unverified_endpoints`, `elevation_unavailable`,
+`duplicate` (con `conflict_route_id`), `withdrawn` ou `sync_blocked`. `problem` só nomea
 categorías seguras: `relation_gone`, `relation_not_found`,
 `osm_unavailable`, `elevation_service_unavailable`, `retirement_pending`,
 `conflict`, `canceled`, `storage_failure`, `target_registry_failure` ou
-`error`. As notas recollen os axustes da captura, como cada ramal podado.
-`scope_error` aparece se a captura ou a sincronización do ámbito falla.
+`error`. As notas recollen os axustes da captura, como cada ramal podado ou
+a unión de dous tramos consecutivos. Cada ámbito da Xunta engade a liña
+`dataset`. `scope_error` aparece se a captura ou a sincronización do ámbito
+falla; os erros da Xunta figuran como `error`.
 
 Código 0: ningún fallo nin traballo pendente; as omisións non son erros.
 Código 1: algunha entrada fallou ou ten retirada de referencias pendente, o
-ámbito fallou, outra sincronización da fonte está en curso ou falla a
-conexión á base de datos. Repetir a orde reintenta sen duplicar rutas; sen
+ámbito fallou, outra sincronización dalgún ámbito seleccionado está en curso
+ou falla a conexión á base de datos. Ese código mantense aínda que a outra
+fonte complete o seu traballo. Repetir a orde reintenta sen duplicar rutas; sen
 cambios nas fontes, informa `unchanged`. Código 2: argumentos non válidos ou
 `DATABASE_URL` ausente ou non válido.
 

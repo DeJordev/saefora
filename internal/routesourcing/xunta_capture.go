@@ -15,7 +15,9 @@ import (
 
 const xuntaSeedKey = "0049/e05"
 
-var errOutsideXuntaSeed = errors.New("stage outside the admitted Xunta seed")
+// ErrOutsideXuntaSeed is the omission of a verified 0049 stage that this
+// synchronization does not admit: only the Sigüeiro–Santiago seed is.
+var ErrOutsideXuntaSeed = errors.New("stage outside the admitted Xunta seed")
 
 // XuntaSource provides a 0049 dataset whose portal and KMZ inventories agree.
 type XuntaSource interface {
@@ -47,7 +49,7 @@ func (c XuntaCapture) Capture(ctx context.Context) Capture {
 	seed := syncedroute.Identity{Provider: syncedroute.ProviderXunta, Key: xuntaSeedKey}
 	present := false
 	for _, stage := range dataset.Stages {
-		entry := CapturedRecord{Record: syncedroute.Record{Identity: stage.Identity}, Omission: errOutsideXuntaSeed}
+		entry := CapturedRecord{Record: syncedroute.Record{Identity: stage.Identity}, Omission: ErrOutsideXuntaSeed}
 		if stage.Identity == seed {
 			present = true
 			entry = c.captureSeed(ctx, stage, dataset, c.Now())

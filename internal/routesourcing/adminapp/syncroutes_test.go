@@ -19,32 +19,62 @@ import (
 	"github.com/DeJordev/saefora/internal/routesourcing/derive"
 	"github.com/DeJordev/saefora/internal/routesourcing/mdt25"
 	osmapi "github.com/DeJordev/saefora/internal/routesourcing/osm"
+	xuntaapi "github.com/DeJordev/saefora/internal/routesourcing/xunta"
 )
 
 type captureFake struct {
 	capture   routesourcing.Capture
 	requested []int64
+	events    *[]string
 }
 
 func (f *captureFake) Capture(_ context.Context, ids []int64) routesourcing.Capture {
+	*f.events = append(*f.events, "capture osm")
 	f.requested = append(f.requested, ids...)
 	return f.capture
 }
 
+type xuntaFake struct {
+	capture routesourcing.Capture
+	events  *[]string
+	cancel  context.CancelFunc
+}
+
+func (f *xuntaFake) Capture(context.Context) routesourcing.Capture {
+	*f.events = append(*f.events, "capture xunta")
+	if f.cancel != nil {
+		f.cancel()
+	}
+	return f.capture
+}
+
 type syncFake struct {
-	reports []routesourcing.ScopeReport
+	reports map[routesourcing.Scope]routesourcing.ScopeReport
 	got     []routesourcing.Capture
+	events  *[]string
 }
 
 func (f *syncFake) Run(_ context.Context, captures []routesourcing.Capture) []routesourcing.ScopeReport {
+	var reports []routesourcing.ScopeReport
+	for _, capture := range captures {
+		*f.events = append(*f.events, "sync "+lockKey(capture.Scope))
+		report, ok := f.reports[capture.Scope]
+		if !ok {
+			report = routesourcing.ScopeReport{Scope: capture.Scope, Complete: capture.Complete}
+		}
+		reports = append(reports, report)
+	}
 	f.got = append(f.got, captures...)
-	return f.reports
+	return reports
 }
 
 type harness struct {
 	capture  *captureFake
+	xunta    *xuntaFake
 	sync     *syncFake
 	err      error
+	lockErrs map[string]error
+	events   []string
 	connects int
 	released int
 }
@@ -54,17 +84,40 @@ func (h *harness) connect(context.Context) (session, func(), error) {
 	if h.err != nil {
 		return session{}, nil, h.err
 	}
-	return session{osm: h.capture, sync: h.sync}, func() { h.released++ }, nil
+	lock := func(_ context.Context, scope routesourcing.Scope) (func(), error) {
+		key := lockKey(scope)
+		if err := h.lockErrs[key]; err != nil {
+			h.events = append(h.events, "busy "+key)
+			return nil, err
+		}
+		h.events = append(h.events, "lock "+key)
+		return func() { h.events = append(h.events, "unlock "+key) }, nil
+	}
+	return session{osm: h.capture, xunta: h.xunta, sync: h.sync, lock: lock}, func() { h.released++ }, nil
 }
 
 func (h *harness) run(args ...string) (status int, stdout, stderr string) {
+	return h.runContext(context.Background(), args...)
+}
+
+func (h *harness) runContext(ctx context.Context, args ...string) (status int, stdout, stderr string) {
 	var out, errOut bytes.Buffer
-	status = run(context.Background(), args, &out, &errOut, h.connect)
+	status = run(ctx, args, &out, &errOut, h.connect)
 	return status, out.String(), errOut.String()
 }
 
+var osmScope = routesourcing.Scope{Provider: syncedroute.ProviderOSM}
+
 func newHarness(reports ...routesourcing.ScopeReport) *harness {
-	return &harness{capture: &captureFake{}, sync: &syncFake{reports: reports}}
+	h := &harness{}
+	byScope := make(map[routesourcing.Scope]routesourcing.ScopeReport, len(reports))
+	for _, report := range reports {
+		byScope[report.Scope] = report
+	}
+	h.capture = &captureFake{capture: routesourcing.Capture{Scope: osmScope}, events: &h.events}
+	h.xunta = &xuntaFake{capture: routesourcing.Capture{Scope: xuntaScope, Complete: true}, events: &h.events}
+	h.sync = &syncFake{reports: byScope, events: &h.events}
+	return h
 }
 
 func TestSyncRoutesValidatesArgumentsBeforeConnecting(t *testing.T) {
@@ -73,10 +126,11 @@ func TestSyncRoutesValidatesArgumentsBeforeConnecting(t *testing.T) {
 		status int
 		want   string
 	}{
-		{[]string{"--help"}, 0, "Usage: admin route sync-routes --source osm"},
-		{nil, 2, "error: --source is required; use --source osm until synchronization of Xunta stages is available\n"},
-		{[]string{"--source", "xunta"}, 2, "error: synchronization of Xunta stages is not available yet; use --source osm"},
-		{[]string{"--source", "xunta", "--dataset", "0048"}, 2, "error: synchronization of Xunta stages is not available yet"},
+		{[]string{"--help"}, 0, "Usage: admin route sync-routes [--source osm|xunta] [--dataset 0049]"},
+		{[]string{"--source", "xunta", "--dataset", "0048"}, 2, "error: --dataset must be 0049, the only synchronized Xunta dataset"},
+		{[]string{"--source", "xunta", "--dataset", "49"}, 2, "error: --dataset must be 0049"},
+		{[]string{"--source", "xunta", "--dataset", ""}, 2, "error: --dataset must be 0049"},
+		{[]string{"--source", ""}, 2, "error: --source must be osm or xunta"},
 		{[]string{"--source", "osm", "--dataset", "0048"}, 2, "error: --dataset requires --source xunta"},
 		{[]string{"--source", "wikiloc"}, 2, "error: --source must be osm or xunta"},
 		{[]string{"--source", "osm", "extra"}, 2, "error: unexpected positional arguments"},
@@ -107,7 +161,6 @@ func TestSyncRoutesReportsConnectionFailures(t *testing.T) {
 	}{
 		{errMissingDatabaseURL, 2, "error: DATABASE_URL is required and must not be blank"},
 		{errInvalidDatabaseURL, 2, "error: invalid DATABASE_URL"},
-		{errSyncInProgress, 1, "error: another sync-routes run for this source is in progress; retry when it finishes"},
 		{errors.New("dial tcp: secret detail"), 1, "error: could not connect to database"},
 	} {
 		h := newHarness()
@@ -193,6 +246,10 @@ func TestSyncRoutesClassifiesProblems(t *testing.T) {
 		derive.ErrDurationOutOfRange:           "duration_out_of_range",
 		syncedroute.ErrWithdrawn:               "withdrawn",
 		publication.ErrSyncBlocked:             "sync_blocked",
+		routesourcing.ErrOutsideXuntaSeed:      "outside_seed",
+		xuntaapi.ErrInvalidTrack:               "invalid_track",
+		xuntaapi.ErrDiscontinuousTrack:         "discontinuous_track",
+		xuntaapi.ErrUnverifiedEndpoints:        "unverified_endpoints",
 		errors.New("absence is not verified"):  "unclassified",
 	} {
 		if got := omissionReason(fmt.Errorf("wrapped: %w", err)); got != want {
@@ -224,5 +281,120 @@ func TestSyncRoutesSucceedsWithoutUnresolvedWork(t *testing.T) {
 	if status != 1 || !strings.HasSuffix(stdout, "failed: 0\nscope_error: canceled\n") ||
 		stderr != "error: 1 records failed or have pending forecast target retirement; repeat the command to retry\n" {
 		t.Fatalf("status %d, stdout %q, stderr %q", status, stdout, stderr)
+	}
+}
+
+func TestSyncRoutesLocksEachSelectedScopeInOrder(t *testing.T) {
+	xunta := []string{"lock sync:xunta:0049", "capture xunta", "sync sync:xunta:0049", "unlock sync:xunta:0049"}
+	osm := []string{"lock sync:osm", "capture osm", "sync sync:osm", "unlock sync:osm"}
+	for _, tc := range []struct {
+		args []string
+		want []string
+	}{
+		{nil, append(slices.Clone(xunta), osm...)},
+		{[]string{"--source", "xunta"}, xunta},
+		{[]string{"--source", "xunta", "--dataset", "0049"}, xunta},
+		{[]string{"--source", "osm"}, osm},
+	} {
+		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
+			h := newHarness()
+			status, _, stderr := h.run(tc.args...)
+			if status != 0 || stderr != "" || !slices.Equal(h.events, tc.want) || h.connects != 1 || h.released != 1 {
+				t.Fatalf("status %d, stderr %q, events %v, connects %d, released %d", status, stderr, h.events, h.connects, h.released)
+			}
+		})
+	}
+}
+
+func TestSyncRoutesReportsEachSourceAndDataset(t *testing.T) {
+	seed := syncedroute.Identity{Provider: syncedroute.ProviderXunta, Key: "0049/e05"}
+	other := syncedroute.Identity{Provider: syncedroute.ProviderXunta, Key: "0049/e01"}
+	h := newHarness(routesourcing.ScopeReport{Scope: xuntaScope, Complete: true, Records: []routesourcing.RecordResult{
+		{Identity: other, Outcome: routesourcing.Omitted, Omission: fmt.Errorf("stage: %w", routesourcing.ErrOutsideXuntaSeed)},
+		{Identity: seed, RouteID: uuid.MustParse("44444444-4444-4444-8444-444444444444"), Revision: 1, Outcome: routesourcing.Added},
+	}})
+	h.xunta.capture.Records = []routesourcing.CapturedRecord{{Record: syncedroute.Record{Identity: seed}, Notes: []string{"joined consecutive segments (1.19 m)"}}}
+
+	status, stdout, stderr := h.run()
+
+	want := `source: xunta
+dataset: 0049
+complete: true
+record: identity=xunta:0049/e01 outcome=omitted omission=outside_seed
+record: identity=xunta:0049/e05 outcome=added route_id=44444444-4444-4444-8444-444444444444 revision_number=1
+note: identity=xunta:0049/e05 text="joined consecutive segments (1.19 m)"
+added: 1
+changed: 0
+unchanged: 0
+withdrawn: 0
+discarded: 0
+omitted: 1
+failed: 0
+source: osm
+complete: false
+`
+	if status != 0 || stderr != "" || !strings.HasPrefix(stdout, want) || !strings.HasSuffix(stdout, "failed: 0\n") {
+		t.Fatalf("status %d, stderr %q, stdout:\n%s", status, stderr, stdout)
+	}
+}
+
+func TestSyncRoutesProcessesOSMAfterAXuntaFailure(t *testing.T) {
+	h := newHarness(routesourcing.ScopeReport{Scope: xuntaScope, Err: errors.New("Xunta portal and KMZ stage inventories disagree")})
+	h.xunta.capture = routesourcing.Capture{Scope: xuntaScope, Err: errors.New("disagree")}
+
+	status, stdout, stderr := h.run()
+
+	if status != 1 || !strings.Contains(stdout, "dataset: 0049\ncomplete: false\n") || !strings.Contains(stdout, "scope_error: error\nsource: osm\n") ||
+		stderr != "error: 1 records failed or have pending forecast target retirement; repeat the command to retry\n" {
+		t.Fatalf("status %d, stderr %q, stdout:\n%s", status, stderr, stdout)
+	}
+	if !slices.Contains(h.events, "sync sync:osm") || !slices.Contains(h.events, "unlock sync:xunta:0049") {
+		t.Fatalf("OSM not processed after the Xunta failure: %v", h.events)
+	}
+}
+
+func TestSyncRoutesSkipsABusyScopeAndProcessesTheOther(t *testing.T) {
+	h := newHarness()
+	h.lockErrs = map[string]error{"sync:xunta:0049": errSyncInProgress}
+
+	status, stdout, stderr := h.run()
+
+	want := []string{"busy sync:xunta:0049", "lock sync:osm", "capture osm", "sync sync:osm", "unlock sync:osm"}
+	if status != 1 || !slices.Equal(h.events, want) || !strings.HasPrefix(stdout, "source: osm\n") ||
+		stderr != "error: another sync-routes run for source xunta dataset 0049 is in progress; retry when it finishes\n" {
+		t.Fatalf("status %d, events %v, stdout %q, stderr %q", status, h.events, stdout, stderr)
+	}
+	h = newHarness()
+	h.lockErrs = map[string]error{"sync:osm": errSyncInProgress}
+	if status, stdout, stderr := h.run("--source", "osm"); status != 1 || stdout != "" ||
+		stderr != "error: another sync-routes run for source osm is in progress; retry when it finishes\n" {
+		t.Fatalf("status %d, stdout %q, stderr %q", status, stdout, stderr)
+	}
+}
+
+func TestSyncRoutesStopsWhenTheLockCannotBeQueried(t *testing.T) {
+	h := newHarness()
+	h.lockErrs = map[string]error{"sync:xunta:0049": errDatabaseConnection}
+
+	status, stdout, stderr := h.run()
+
+	if status != 1 || stdout != "" || stderr != "error: could not connect to database\n" ||
+		!slices.Equal(h.events, []string{"busy sync:xunta:0049"}) || h.released != 1 {
+		t.Fatalf("status %d, events %v, released %d, stdout %q, stderr %q", status, h.events, h.released, stdout, stderr)
+	}
+}
+
+func TestSyncRoutesStopsAfterTheCurrentScopeWhenCanceled(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	h := newHarness(routesourcing.ScopeReport{Scope: xuntaScope, Err: context.Canceled})
+	h.xunta.cancel = cancel
+
+	status, stdout, stderr := h.runContext(ctx)
+
+	want := []string{"lock sync:xunta:0049", "capture xunta", "sync sync:xunta:0049", "unlock sync:xunta:0049"}
+	if status != 1 || !slices.Equal(h.events, want) || !strings.HasSuffix(stdout, "scope_error: canceled\n") ||
+		stderr != "error: 1 records failed or have pending forecast target retirement; repeat the command to retry\n" {
+		t.Fatalf("status %d, events %v, stdout %q, stderr %q", status, h.events, stdout, stderr)
 	}
 }
