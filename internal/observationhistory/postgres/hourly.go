@@ -10,14 +10,19 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// LoadHours validates the station day and distinguishes empty from unfetched windows.
+// LoadHours validates the station day and distinguishes empty from unfetched
+// windows. A day without any daily measurement is refused unless a window was
+// already archived for it.
 func (a Archive) LoadHours(ctx context.Context, station int32, date time.Time) ([]history.HourlyMeasurement, bool, error) {
 	var through *time.Time
+	var daily bool
 	var measurements []history.HourlyMeasurement
-	err := a.pool.QueryRow(ctx, `SELECT s.synced_through, h.measurements
+	err := a.pool.QueryRow(ctx, `SELECT s.synced_through,
+  EXISTS (SELECT 1 FROM observation_daily d WHERE d.station_id = s.id AND d.day = $2::date),
+  h.measurements
 FROM observation_stations s
 LEFT JOIN observation_hourly_windows h ON h.station_id = s.id AND h.day = $2::date
-WHERE s.id = $1`, station, date).Scan(&through, &measurements)
+WHERE s.id = $1`, station, date).Scan(&through, &daily, &measurements)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return nil, false, history.ErrUnknownStation
@@ -25,8 +30,12 @@ WHERE s.id = $1`, station, date).Scan(&through, &measurements)
 		return nil, false, fmt.Errorf("read hourly observation window: %w", err)
 	case through == nil || date.After(*through):
 		return nil, false, history.ErrDateNotArchived
+	case measurements != nil:
+		return measurements, true, nil
+	case !daily:
+		return nil, false, history.ErrDayWithoutRecords
 	default:
-		return measurements, measurements != nil, nil
+		return nil, false, nil
 	}
 }
 

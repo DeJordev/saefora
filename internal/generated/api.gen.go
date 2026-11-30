@@ -576,6 +576,24 @@ func (e NoPromotedRunEvaluationStatus) Valid() bool {
 	}
 }
 
+// Defines values for ObservationHoursApiErrorCode.
+const (
+	ObservationHoursApiErrorCodeBusy              ObservationHoursApiErrorCode = "busy"
+	ObservationHoursApiErrorCodeSourceUnavailable ObservationHoursApiErrorCode = "source_unavailable"
+)
+
+// Valid indicates whether the value is a known member of the ObservationHoursApiErrorCode enum.
+func (e ObservationHoursApiErrorCode) Valid() bool {
+	switch e {
+	case ObservationHoursApiErrorCodeBusy:
+		return true
+	case ObservationHoursApiErrorCodeSourceUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PopulationGeographicNameCandidateSource.
 const (
 	CartociudadPopulation PopulationGeographicNameCandidateSource = "cartociudad_population"
@@ -1600,6 +1618,14 @@ type ObservationHours struct {
 	Measurements []ObservationHourlyMeasurement `json:"measurements"`
 	SourceUrl    string                         `json:"sourceUrl"`
 }
+
+// ObservationHoursApiError A temporary refusal of an hourly window that is not archived yet.
+type ObservationHoursApiError struct {
+	Code ObservationHoursApiErrorCode `json:"code"`
+}
+
+// ObservationHoursApiErrorCode defines model for ObservationHoursApiError.Code.
+type ObservationHoursApiErrorCode string
 
 // ObservationMeasurement defines model for ObservationMeasurement.
 type ObservationMeasurement struct {
@@ -4654,7 +4680,7 @@ type GetObservationHours503ResponseHeaders struct {
 }
 
 type GetObservationHours503JSONResponse struct {
-	Body    UnavailableHealth
+	Body    ObservationHoursApiError
 	Headers GetObservationHours503ResponseHeaders
 }
 

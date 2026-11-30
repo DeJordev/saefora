@@ -44,10 +44,11 @@ func TestObservationHoursRetriesAndReusesArchive(t *testing.T) {
 	hours := stationPath + "2024-10-27/hours"
 	assertHourlyResponse(t, handler, stationPath+"2024-10-28/hours", http.StatusBadRequest)
 	assertHourlyResponse(t, handler, "/api/v1/observation-stations/2147482999/days/2024-10-27/hours", http.StatusBadRequest)
+	assertHourlyResponse(t, handler, stationPath+"2024-10-25/hours", http.StatusBadRequest)
 	if source.requests != 0 {
 		t.Fatalf("invalid archive queries reached the source: %d", source.requests)
 	}
-	assertHourlyResponse(t, handler, hours, http.StatusServiceUnavailable)
+	assertUnavailableCode(t, assertHourlyResponse(t, handler, hours, http.StatusServiceUnavailable), "source_unavailable")
 	assertObservationDayValue(t, handler, stationPath+"2024-10-27")
 	source.failure = false
 	expected := assertHourlyResponse(t, handler, hours, http.StatusOK)
@@ -57,7 +58,28 @@ func TestObservationHoursRetriesAndReusesArchive(t *testing.T) {
 	if source.requests != 4 {
 		t.Fatalf("provider called %d times, want two blocks for each attempt", source.requests)
 	}
+	saveObservation(t, ctx, archive, history.Measurement{
+		StationID: testStationID, Day: day.AddDate(0, 0, -1), Parameter: "PP_SUM_1.5m", Unit: "L/m2", Quality: 9,
+	})
 	assertEmptyHoursAreArchived(t, handler, source)
+	assertDayWithoutRecordsIsNotStored(t, ctx, pool, day.AddDate(0, 0, -2))
+}
+
+func assertUnavailableCode(t *testing.T, body []byte, code string) {
+	t.Helper()
+	var result api.ObservationHoursApiError
+	if err := json.Unmarshal(body, &result); err != nil || string(result.Code) != code {
+		t.Fatalf("expected code %s, got %s", code, body)
+	}
+}
+
+func assertDayWithoutRecordsIsNotStored(t *testing.T, ctx context.Context, pool *pgxpool.Pool, day time.Time) {
+	t.Helper()
+	var windows int
+	if err := pool.QueryRow(ctx, "SELECT count(*) FROM observation_hourly_windows WHERE station_id = $1 AND day = $2",
+		testStationID, day).Scan(&windows); err != nil || windows != 0 {
+		t.Fatalf("day without daily records stored %d windows: %v", windows, err)
+	}
 }
 
 func assertEmptyHoursAreArchived(t *testing.T, handler http.Handler, source *hourlySource) {

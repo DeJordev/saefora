@@ -442,9 +442,13 @@ dependen da serie horaria da estación.
 
 A primeira consulta válida recupera dous bloques de ata 12 horas de MeteoGalicia.
 O arquivo reutiliza a primeira xanela recuperada con éxito, tamén se está baleira.
-Un `200` pode conter unha lista parcial ou baleira. Unha estación descoñecida ou
-unha data posterior á última arquivada devolve `400`. Un fallo da fonte devolve
-`503` e permite reintentar. O resumo diario sérvese de forma independente.
+Un `200` pode conter unha lista parcial ou baleira. Unha estación descoñecida,
+unha data posterior á última arquivada ou un día sen ningunha medida diaria
+arquivada devolve `400` sen consultar a fonte. Un proceso recupera ata catro
+xanelas novas á vez; as arquivadas sérvense sempre. Un `503` con código
+`source_unavailable` indica un fallo da fonte, e `busy`, que a capacidade está
+ocupada. En ambos casos pódese reintentar. O resumo diario sérvese de forma
+independente.
 
 O selector web está dispoñible en `/observacions/` e `/es/observaciones/`.
 Ao abrir un día, o detalle mostra a hora en Galicia co desfase UTC para

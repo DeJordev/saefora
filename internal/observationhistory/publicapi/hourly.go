@@ -35,20 +35,27 @@ func (h Handler) GetObservationHours(ctx context.Context, req api.GetObservation
 	}
 	measures, err := h.hours.Hours(ctx, req.StationId, req.Date.Time)
 	switch {
-	case errors.Is(err, history.ErrUnknownStation), errors.Is(err, history.ErrDateNotArchived):
+	case errors.Is(err, history.ErrUnknownStation), errors.Is(err, history.ErrDateNotArchived),
+		errors.Is(err, history.ErrDayWithoutRecords):
 		return invalidHourlyRequest(), nil
+	case errors.Is(err, readhourly.ErrBusy):
+		return unavailableHours(api.ObservationHoursApiErrorCodeBusy), nil
 	case errors.Is(err, readhourly.ErrSourceUnavailable):
 		slog.WarnContext(ctx, "hourly observation source unavailable", "error", err)
-		return api.GetObservationHours503JSONResponse{
-			Body:    api.UnavailableHealth{Status: api.Unavailable},
-			Headers: api.GetObservationHours503ResponseHeaders{CacheControl: "no-store"},
-		}, nil
+		return unavailableHours(api.ObservationHoursApiErrorCodeSourceUnavailable), nil
 	case err != nil:
 		return nil, fmt.Errorf("read hourly observations: %w", err)
 	default:
 		return api.GetObservationHours200JSONResponse{
 			Measurements: projectHours(measures), SourceUrl: hourlySourceURL, LicenseUrl: licenseURL,
 		}, nil
+	}
+}
+
+func unavailableHours(code api.ObservationHoursApiErrorCode) api.GetObservationHours503JSONResponse {
+	return api.GetObservationHours503JSONResponse{
+		Body:    api.ObservationHoursApiError{Code: code},
+		Headers: api.GetObservationHours503ResponseHeaders{CacheControl: "no-store"},
 	}
 }
 

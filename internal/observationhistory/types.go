@@ -33,6 +33,10 @@ var ErrUnknownStation = errors.New("unknown observation station")
 // empty provider day.
 var ErrDateNotArchived = errors.New("observation date not archived")
 
+// ErrDayWithoutRecords identifies an archived date holding no daily
+// measurement for the station; its hourly detail is never retrieved.
+var ErrDayWithoutRecords = errors.New("observation day without daily records")
+
 // Day contains the recorded parameters of one station on the provider's date.
 type Day struct {
 	StationID    int32

@@ -27,6 +27,13 @@ export type ObservationHours = {
     licenseUrl: string;
 };
 
+/**
+ * A temporary refusal of an hourly window that is not archived yet.
+ */
+export type ObservationHoursApiError = {
+    code: 'source_unavailable' | 'busy';
+};
+
 export type ObservationHourlyMeasurement = ObservationMeasurement & {
     /**
      * Original MeteoGalicia reading label, expressed in UTC.
@@ -1247,7 +1254,7 @@ export type GetObservationHoursData = {
     path: {
         stationId: number;
         /**
-         * Calendar date of an archived station day (UTC).
+         * Calendar date (UTC) of an archived station day holding at least one daily measurement; other dates are rejected before the provider is contacted.
          */
         date: string;
     };
@@ -1265,9 +1272,9 @@ export type GetObservationHoursErrors = {
      */
     500: ErrorHealth;
     /**
-     * The hourly provider is temporarily unavailable. A later request may succeed.
+     * A window not yet archived could not be retrieved, either because the hourly provider failed (code source_unavailable) or because the retrieval capacity is saturated (code busy). Archived windows are served regardless; retrying later may succeed.
      */
-    503: UnavailableHealth;
+    503: ObservationHoursApiError;
 };
 
 export type GetObservationHoursError = GetObservationHoursErrors[keyof GetObservationHoursErrors];

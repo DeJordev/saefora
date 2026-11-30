@@ -442,7 +442,10 @@ paths:
         - in: path
           name: date
           required: true
-          description: Calendar date of an archived station day (UTC).
+          description: >-
+            Calendar date (UTC) of an archived station day holding at least one
+            daily measurement; other dates are rejected before the provider is
+            contacted.
           schema:
             type: string
             format: date
@@ -460,14 +463,18 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
         "503":
-          description: The hourly provider is temporarily unavailable. A later request may succeed.
+          description: >-
+            A window not yet archived could not be retrieved, either because
+            the hourly provider failed (code source_unavailable) or because the
+            retrieval capacity is saturated (code busy). Archived windows are
+            served regardless; retrying later may succeed.
           headers:
             Cache-Control:
               $ref: "#/components/headers/NoStoreCacheControl"
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/UnavailableHealth"
+                $ref: "#/components/schemas/ObservationHoursApiError"
 components:
   headers:
     NoStoreCacheControl:
@@ -548,6 +555,15 @@ components:
           type: string
         licenseUrl:
           type: string
+    ObservationHoursApiError:
+      description: A temporary refusal of an hourly window that is not archived yet.
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code:
+          type: string
+          enum: [source_unavailable, busy]
     ObservationHourlyMeasurement:
       allOf:
         - $ref: "#/components/schemas/ObservationMeasurement"

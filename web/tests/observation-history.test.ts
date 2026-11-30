@@ -68,7 +68,7 @@ it.each([
   expect(view.text()).toContain(loading)
   expect(view.text()).toContain('7 ºC')
   expect(fetch.mock.calls[2]?.[0].url).toContain('/api/v1/observation-stations/10124/days/2026-10-25/hours')
-  hourly.resolve(Response.json({ status: 'unavailable' }, { status: 503 }))
+  hourly.resolve(Response.json({ code: 'busy' }, { status: 503 }))
   await flushPromises()
   expect(view.text()).toContain(failure)
   expect(view.text()).toContain('7 ºC')
