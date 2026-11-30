@@ -1559,6 +1559,44 @@ type NoPromotedRunEvaluationReason string
 // NoPromotedRunEvaluationStatus defines model for NoPromotedRunEvaluation.Status.
 type NoPromotedRunEvaluationStatus string
 
+// ObservationCoverage defines model for ObservationCoverage.
+type ObservationCoverage struct {
+	Days      int                `json:"days"`
+	FirstDate openapi_types.Date `json:"firstDate"`
+	LastDate  openapi_types.Date `json:"lastDate"`
+	Parameter string             `json:"parameter"`
+}
+
+// ObservationDay defines model for ObservationDay.
+type ObservationDay struct {
+	// Coverage Bounds and counts for archived original or interpolated values; gaps may occur inside the range.
+	Coverage     []ObservationCoverage    `json:"coverage"`
+	Date         openapi_types.Date       `json:"date"`
+	LicenseUrl   string                   `json:"licenseUrl"`
+	Measurements []ObservationMeasurement `json:"measurements"`
+	SourceUrl    string                   `json:"sourceUrl"`
+	Station      ObservationStation       `json:"station"`
+}
+
+// ObservationMeasurement defines model for ObservationMeasurement.
+type ObservationMeasurement struct {
+	// Parameter Parameter code as published by MeteoGalicia.
+	Parameter string `json:"parameter"`
+
+	// Quality Original MeteoGalicia quality code.
+	Quality int    `json:"quality"`
+	Unit    string `json:"unit"`
+
+	// Value Present only for valid original or interpolated observations with a value.
+	Value *float64 `json:"value,omitempty"`
+}
+
+// ObservationStation defines model for ObservationStation.
+type ObservationStation struct {
+	Id   int32  `json:"id"`
+	Name string `json:"name"`
+}
+
 // PointOrder 1-based order of an evaluation point: the editorial order of a route point, and always 1 for a location.
 type PointOrder = int
 
@@ -3556,6 +3594,12 @@ type ServerInterface interface {
 	// EvaluateLocation Evaluate the forecast at a selected coordinate
 	// (POST /api/v1/location-evaluations)
 	EvaluateLocation(w http.ResponseWriter, r *http.Request)
+	// ListObservationStations List observation stations in the daily archive
+	// (GET /api/v1/observation-stations)
+	ListObservationStations(w http.ResponseWriter, r *http.Request)
+	// GetObservationDay Read a station's daily observations from the archive
+	// (GET /api/v1/observation-stations/{stationId}/days/{date})
+	GetObservationDay(w http.ResponseWriter, r *http.Request, stationId int32, date openapi_types.Date)
 	// ListRoutes List published routes for the catalogue and map
 	// (GET /api/v1/routes)
 	ListRoutes(w http.ResponseWriter, r *http.Request, params ListRoutesParams)
@@ -3637,6 +3681,55 @@ func (siw *ServerInterfaceWrapper) EvaluateLocation(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.EvaluateLocation(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListObservationStations operation middleware
+func (siw *ServerInterfaceWrapper) ListObservationStations(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListObservationStations(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetObservationDay operation middleware
+func (siw *ServerInterfaceWrapper) GetObservationDay(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "stationId" -------------
+	var stationId int32
+
+	err = runtime.BindStyledParameterWithOptions("simple", "stationId", r.PathValue("stationId"), &stationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int32", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "stationId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "date" -------------
+	var date openapi_types.Date
+
+	err = runtime.BindStyledParameterWithOptions("simple", "date", r.PathValue("date"), &date, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "date", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetObservationDay(w, r, stationId, date)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3898,6 +3991,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/location-evaluations", wrapper.EvaluateLocation)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/geographic-name-searches", wrapper.SearchGeographicNames)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/geographic-name-resolutions", wrapper.ResolveGeographicName)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/observation-stations", wrapper.ListObservationStations)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/observation-stations/{stationId}/days/{date}", wrapper.GetObservationDay)
 
 	return m
 }
@@ -4350,6 +4445,95 @@ func (response EvaluateLocation503JSONResponse) VisitEvaluateLocationResponse(w 
 	return err
 }
 
+type ListObservationStationsRequestObject struct {
+}
+
+type ListObservationStationsResponseObject interface {
+	VisitListObservationStationsResponse(w http.ResponseWriter) error
+}
+
+type ListObservationStations200JSONResponse []ObservationStation
+
+func (response ListObservationStations200JSONResponse) VisitListObservationStationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListObservationStations500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response ListObservationStations500JSONResponse) VisitListObservationStationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetObservationDayRequestObject struct {
+	StationId int32              `json:"stationId"`
+	Date      openapi_types.Date `json:"date"`
+}
+
+type GetObservationDayResponseObject interface {
+	VisitGetObservationDayResponse(w http.ResponseWriter) error
+}
+
+type GetObservationDay200JSONResponse ObservationDay
+
+func (response GetObservationDay200JSONResponse) VisitGetObservationDayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetObservationDay400JSONResponse struct{ InvalidRequestJSONResponse }
+
+func (response GetObservationDay400JSONResponse) VisitGetObservationDayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetObservationDay500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response GetObservationDay500JSONResponse) VisitGetObservationDayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListRoutesRequestObject struct {
 	Params ListRoutesParams
 }
@@ -4599,6 +4783,12 @@ type StrictServerInterface interface {
 	// EvaluateLocation Evaluate the forecast at a selected coordinate
 	// (POST /api/v1/location-evaluations)
 	EvaluateLocation(ctx context.Context, request EvaluateLocationRequestObject) (EvaluateLocationResponseObject, error)
+	// ListObservationStations List observation stations in the daily archive
+	// (GET /api/v1/observation-stations)
+	ListObservationStations(ctx context.Context, request ListObservationStationsRequestObject) (ListObservationStationsResponseObject, error)
+	// GetObservationDay Read a station's daily observations from the archive
+	// (GET /api/v1/observation-stations/{stationId}/days/{date})
+	GetObservationDay(ctx context.Context, request GetObservationDayRequestObject) (GetObservationDayResponseObject, error)
 	// ListRoutes List published routes for the catalogue and map
 	// (GET /api/v1/routes)
 	ListRoutes(ctx context.Context, request ListRoutesRequestObject) (ListRoutesResponseObject, error)
@@ -4783,6 +4973,57 @@ func (sh *strictHandler) EvaluateLocation(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(EvaluateLocationResponseObject); ok {
 		if err := validResponse.VisitEvaluateLocationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListObservationStations operation middleware
+func (sh *strictHandler) ListObservationStations(w http.ResponseWriter, r *http.Request) {
+	var request ListObservationStationsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListObservationStations(ctx, request.(ListObservationStationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListObservationStations")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListObservationStationsResponseObject); ok {
+		if err := validResponse.VisitListObservationStationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetObservationDay operation middleware
+func (sh *strictHandler) GetObservationDay(w http.ResponseWriter, r *http.Request, stationId int32, date openapi_types.Date) {
+	var request GetObservationDayRequestObject
+
+	request.StationId = stationId
+	request.Date = date
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetObservationDay(ctx, request.(GetObservationDayRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetObservationDay")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetObservationDayResponseObject); ok {
+		if err := validResponse.VisitGetObservationDayResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

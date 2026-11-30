@@ -21,6 +21,8 @@ import (
 	"github.com/DeJordev/saefora/internal/hiking"
 	"github.com/DeJordev/saefora/internal/hiking/targeteval"
 	locationapi "github.com/DeJordev/saefora/internal/locationexperience/publicapi"
+	observationpostgres "github.com/DeJordev/saefora/internal/observationhistory/postgres"
+	observationapi "github.com/DeJordev/saefora/internal/observationhistory/publicapi"
 	"github.com/DeJordev/saefora/internal/platform/config"
 	"github.com/DeJordev/saefora/internal/platform/database"
 	"github.com/DeJordev/saefora/internal/platform/httpserver"
@@ -50,6 +52,7 @@ type dependencies interface {
 	RouteAvailability() availability.Reader
 	LocationEvaluations(forecastconfig.APIKey) (locationapi.Evaluator, error)
 	GeographicNames() geographicNames
+	ObservationArchive() observationapi.Reader
 	Close()
 }
 
@@ -79,6 +82,11 @@ func (d postgresDependencies) Close() {
 // neither the pool nor the forecast provider.
 func (d postgresDependencies) GeographicNames() geographicNames {
 	return d.names
+}
+
+// ObservationArchive reads station days from the shared database.
+func (d postgresDependencies) ObservationArchive() observationapi.Reader {
+	return observationpostgres.New(d.pool)
 }
 
 func (d postgresDependencies) Routes() *publicroute.UseCase {
@@ -251,6 +259,7 @@ func newAPIServer(configuration config.Config, deps dependencies, logger *slog.L
 func assembleHandler(deps dependencies, signer publicationtoken.Signer, locations locationapi.Evaluator, logger *slog.Logger) api.StrictServerInterface {
 	evaluations := evaluationapi.NewHandler(deps.RouteEvaluations(), signer, logger)
 	options := append(deps.GeographicNames().options(logger), WithLocationEvaluation(locationapi.NewHandler(locations, logger)))
+	options = append(options, WithObservationArchive(deps.ObservationArchive()))
 	return NewHandlerWithEvaluation(deps, deps.Routes(), deps.RouteList(), evaluations, options...)
 }
 

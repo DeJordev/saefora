@@ -573,3 +573,13 @@ do informe e engade a revisión humana:
 {"kind": "distinct_identity", "candidate_route_ids": ["9d0e..."],
  "candidate_revision_ids": [41], "reason": "<xustificación>"}
 ```
+
+## Arquivo de observacións
+
+`worker observations sync` usa `DATABASE_URL` e non require credenciais de
+MeteoGalicia. Despois de aplicar as migracións, prográmao unha vez ao día co
+planificador do despregamento. A primeira execución solicita o ano en curso e
+os dez anteriores ata onte en UTC. As seguintes retoman dende o último día
+consultado con éxito por estación, cun solapamento de 30 días para actualizar revisións.
+Un único proceso sincroniza a base á vez. Un fallo devólvese como erro, e o
+seguinte intento conserva os lotes que xa remataron.

@@ -377,6 +377,55 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GeographicNameResolutionApiError"
+  /api/v1/observation-stations:
+    get:
+      operationId: listObservationStations
+      summary: List observation stations in the daily archive
+      tags: [observations]
+      responses:
+        "200":
+          description: Station inventory, possibly empty
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ObservationStation"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /api/v1/observation-stations/{stationId}/days/{date}:
+    get:
+      operationId: getObservationDay
+      summary: Read a station's daily observations from the archive
+      tags: [observations]
+      parameters:
+        - in: path
+          name: stationId
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+        - in: path
+          name: date
+          required: true
+          description: >-
+            Calendar date of the provider's daily record (UTC). A date after
+            the station's last fully fetched day is an invalid request.
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Archived station day, with an empty measurements array when no records exist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ObservationDay"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "500":
+          $ref: "#/components/responses/InternalError"
 components:
   headers:
     NoStoreCacheControl:
@@ -414,6 +463,68 @@ components:
           schema:
             $ref: "#/components/schemas/ErrorHealth"
   schemas:
+    ObservationStation:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: integer
+          format: int32
+        name:
+          type: string
+    ObservationDay:
+      type: object
+      required: [station, date, measurements, coverage, sourceUrl, licenseUrl]
+      properties:
+        station:
+          $ref: "#/components/schemas/ObservationStation"
+        date:
+          type: string
+          format: date
+        measurements:
+          type: array
+          items:
+            $ref: "#/components/schemas/ObservationMeasurement"
+        coverage:
+          type: array
+          description: Bounds and counts for archived original or interpolated values; gaps may occur inside the range.
+          items:
+            $ref: "#/components/schemas/ObservationCoverage"
+        sourceUrl:
+          type: string
+        licenseUrl:
+          type: string
+    ObservationCoverage:
+      type: object
+      required: [parameter, firstDate, lastDate, days]
+      properties:
+        parameter:
+          type: string
+        firstDate:
+          type: string
+          format: date
+        lastDate:
+          type: string
+          format: date
+        days:
+          type: integer
+          minimum: 1
+    ObservationMeasurement:
+      type: object
+      required: [parameter, unit, quality]
+      properties:
+        parameter:
+          type: string
+          description: Parameter code as published by MeteoGalicia.
+        unit:
+          type: string
+        quality:
+          type: integer
+          description: Original MeteoGalicia quality code.
+        value:
+          type: number
+          format: double
+          description: Present only for valid original or interpolated observations with a value.
     LiveHealth:
       type: object
       additionalProperties: false

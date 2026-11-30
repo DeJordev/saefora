@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { observationMessages, observationPaths } from '../../../observationhistory/messages'
 import { messages } from '../../../i18n/messages'
 import RouteCatalogue from '../../../routeexperience/RouteCatalogue.vue'
 import { useRouterCatalogueLocation } from '../../../routeexperience/useCatalogueNavigation'
@@ -26,6 +27,7 @@ const mapStyleUrl = useRuntimeConfig().public.routeMapStyleUrl
       :location="location"
       :style-url="mapStyleUrl"
     />
+    <p><a :href="observationPaths.es">{{ observationMessages.es.title }}</a></p>
   </main>
   <footer />
 </template>

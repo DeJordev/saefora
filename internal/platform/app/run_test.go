@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	observationapi "github.com/DeJordev/saefora/internal/observationhistory/publicapi"
 	"io"
 	"log/slog"
 	"net/http"
@@ -360,6 +361,8 @@ func (c *fakeChecker) RouteAvailability() availability.Reader {
 func (c *fakeChecker) LocationEvaluations(forecastconfig.APIKey) (locationapi.Evaluator, error) {
 	return nil, nil
 }
+
+func (c *fakeChecker) ObservationArchive() observationapi.Reader { return nil }
 
 func (c *fakeChecker) GeographicNames() geographicNames {
 	return geographicNames{}

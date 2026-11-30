@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	observationapi "github.com/DeJordev/saefora/internal/observationhistory/publicapi"
 	"io"
 	"log/slog"
 	"maps"
@@ -247,7 +248,7 @@ func TestNewLeavesUndocumentedRequestsToTheGeneratedRouter(t *testing.T) {
 	}
 }
 
-type healthyHandler struct{}
+type healthyHandler struct{ observationapi.Handler }
 
 func (healthyHandler) GetLiveness(context.Context, api.GetLivenessRequestObject) (api.GetLivenessResponseObject, error) {
 	return api.GetLiveness200JSONResponse{

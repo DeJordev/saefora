@@ -1,4 +1,4 @@
-// Command worker exposes one-shot forecast ingestion commands.
+// Command worker exposes one-shot meteorological ingestion commands.
 package main
 
 import (
@@ -10,6 +10,7 @@ import (
 	"syscall"
 
 	"github.com/DeJordev/saefora/internal/forecast/workerapp"
+	observationworker "github.com/DeJordev/saefora/internal/observationhistory/workerapp"
 )
 
 func main() {
@@ -28,8 +29,11 @@ func runWithContext(ctx context.Context, args []string, stdout, stderr io.Writer
 		printHelp(stdout)
 		return 0
 	}
-	if args[0] == "forecast" {
+	switch args[0] {
+	case "forecast":
 		return workerapp.Run(ctx, args[1:], stdout, stderr)
+	case "observations":
+		return observationworker.Run(ctx, args[1:], stdout, stderr)
 	}
 
 	fmt.Fprintln(stderr, "error: unsupported command")
@@ -38,5 +42,5 @@ func runWithContext(ctx context.Context, args []string, stdout, stderr io.Writer
 }
 
 func printHelp(writer io.Writer) {
-	fmt.Fprint(writer, "Usage: worker [--help] <command>\n\nCommands:\n  forecast   Forecast operations (see 'worker forecast --help')\n")
+	fmt.Fprint(writer, "Usage: worker [--help] <command>\n\nCommands:\n  forecast       Forecast operations (see 'worker forecast --help')\n  observations   Observation archive (see 'worker observations --help')\n")
 }

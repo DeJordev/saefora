@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	observationapi "github.com/DeJordev/saefora/internal/observationhistory/publicapi"
 	"io"
 	"log/slog"
 	"maps"
@@ -74,7 +75,7 @@ func TestNewLogsStrictHandlerFailureOnceAndReturnsSafeResponse(t *testing.T) {
 	}
 }
 
-type strictFailureHandler struct{}
+type strictFailureHandler struct{ observationapi.Handler }
 
 func (strictFailureHandler) GetLiveness(context.Context, api.GetLivenessRequestObject) (api.GetLivenessResponseObject, error) {
 	return nil, errors.New("private strict handler failure")
@@ -159,7 +160,7 @@ func TestNewHidesInvalidStrictResponse(t *testing.T) {
 	}
 }
 
-type invalidResponseHandler struct{}
+type invalidResponseHandler struct{ observationapi.Handler }
 
 func (invalidResponseHandler) GetLiveness(context.Context, api.GetLivenessRequestObject) (api.GetLivenessResponseObject, error) {
 	return invalidLivenessResponse{}, nil

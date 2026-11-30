@@ -7,6 +7,7 @@ import (
 	api "github.com/DeJordev/saefora/internal/generated"
 	"github.com/DeJordev/saefora/internal/health"
 	locationapi "github.com/DeJordev/saefora/internal/locationexperience/publicapi"
+	observationapi "github.com/DeJordev/saefora/internal/observationhistory/publicapi"
 	"github.com/DeJordev/saefora/internal/routecatalog/publicapi"
 	"github.com/DeJordev/saefora/internal/routecatalog/publicroute"
 	evaluationapi "github.com/DeJordev/saefora/internal/routeexperience/publicapi"
@@ -16,7 +17,8 @@ import (
 // owns it, so health and route-catalog never learn about each other.
 type apiHandler struct {
 	health.Handler
-	routes publicapi.Handler
+	observations observationapi.Handler
+	routes       publicapi.Handler
 	// evaluations is nil when composed without route evaluation, which must
 	// then fail closed.
 	evaluations *evaluationapi.Handler

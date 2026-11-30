@@ -1,0 +1,57 @@
+package publicapi
+
+import (
+	"context"
+	"errors"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	api "github.com/DeJordev/saefora/internal/generated"
+	history "github.com/DeJordev/saefora/internal/observationhistory"
+	types "github.com/oapi-codegen/runtime/types"
+)
+
+type reader struct{ err error }
+
+func (reader) Stations(context.Context) ([]history.Station, error) { return nil, nil }
+func (r reader) Day(_ context.Context, id int32, date time.Time) (history.Day, error) {
+	return history.Day{StationID: id, Date: date, StationName: "Santiago-EOAS"}, r.err
+}
+
+func TestStationDayDistinguishesEmptyInvalidAndReadFailure(t *testing.T) {
+	request := api.GetObservationDayRequestObject{StationId: 10124, Date: types.Date{Time: time.Date(2024, 2, 29, 0, 0, 0, 0, time.UTC)}}
+	for _, tc := range []struct {
+		name   string
+		err    error
+		status int
+	}{
+		{"empty", nil, 200},
+		{"unknown", history.ErrUnknownStation, 400},
+		{"not archived", history.ErrDateNotArchived, 400},
+		{"read failure", errors.New("database unavailable"), 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			result, err := New(reader{tc.err}).GetObservationDay(context.Background(), request)
+			if tc.status == 0 {
+				if !errors.Is(err, tc.err) {
+					t.Fatalf("got %v, want %v", err, tc.err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			w := httptest.NewRecorder()
+			if err := result.VisitGetObservationDayResponse(w); err != nil {
+				t.Fatal(err)
+			}
+			if w.Code != tc.status {
+				t.Fatalf("status %d, want %d", w.Code, tc.status)
+			}
+			if result, ok := result.(api.GetObservationDay200JSONResponse); ok && result.Measurements == nil {
+				t.Fatal("empty day should have an empty array")
+			}
+		})
+	}
+}

@@ -697,3 +697,38 @@ contadores. En `prune`, só `complete` pode ter contadores de eliminación
 positivos. As migracións seguen sendo a fonte exacta destas regras.
 
 Volver á [referencia](README.md).
+
+## Arquivo de observacións diarias
+
+```mermaid
+erDiagram
+    observation_stations ||--o{ observation_daily : "rexistra"
+    observation_stations {
+        integer id PK
+        text name
+        geometry position
+        double altitude_m
+        date synced_through
+    }
+    observation_daily {
+        integer station_id PK,FK
+        date day PK
+        text parameter PK
+        text unit
+        smallint quality
+        double value
+    }
+    observation_source_responses {
+        bigint id PK
+        timestamptz received_at
+        text request_url
+        bytea gzip_body
+    }
+```
+
+O identificador e os códigos de parámetro e calidade proceden de
+MeteoGalicia. Cada revisión substitúe a medida do mesmo día UTC, estación e
+parámetro. Un rexistro ausente da resposta non elimina medidas arquivadas.
+
+Os corpos JSON orixinais comprímense e gárdanse coa URL de consulta durante
+90 días. As medidas normalizadas consérvanse indefinidamente.

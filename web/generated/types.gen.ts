@@ -4,6 +4,46 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}` | (string & {});
 };
 
+export type ObservationStation = {
+    id: number;
+    name: string;
+};
+
+export type ObservationDay = {
+    station: ObservationStation;
+    date: string;
+    measurements: Array<ObservationMeasurement>;
+    /**
+     * Bounds and counts for archived original or interpolated values; gaps may occur inside the range.
+     */
+    coverage: Array<ObservationCoverage>;
+    sourceUrl: string;
+    licenseUrl: string;
+};
+
+export type ObservationCoverage = {
+    parameter: string;
+    firstDate: string;
+    lastDate: string;
+    days: number;
+};
+
+export type ObservationMeasurement = {
+    /**
+     * Parameter code as published by MeteoGalicia.
+     */
+    parameter: string;
+    unit: string;
+    /**
+     * Original MeteoGalicia quality code.
+     */
+    quality: number;
+    /**
+     * Present only for valid original or interpolated observations with a value.
+     */
+    value?: number;
+};
+
 export type LiveHealth = {
     status: 'live';
 };
@@ -1128,3 +1168,63 @@ export type ResolveGeographicNameResponses = {
 };
 
 export type ResolveGeographicNameResponse = ResolveGeographicNameResponses[keyof ResolveGeographicNameResponses];
+
+export type ListObservationStationsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/observation-stations';
+};
+
+export type ListObservationStationsErrors = {
+    /**
+     * An internal contract or handler failure occurred.
+     */
+    500: ErrorHealth;
+};
+
+export type ListObservationStationsError = ListObservationStationsErrors[keyof ListObservationStationsErrors];
+
+export type ListObservationStationsResponses = {
+    /**
+     * Station inventory, possibly empty
+     */
+    200: Array<ObservationStation>;
+};
+
+export type ListObservationStationsResponse = ListObservationStationsResponses[keyof ListObservationStationsResponses];
+
+export type GetObservationDayData = {
+    body?: never;
+    path: {
+        stationId: number;
+        /**
+         * Calendar date of the provider's daily record (UTC). A date after the station's last fully fetched day is an invalid request.
+         */
+        date: string;
+    };
+    query?: never;
+    url: '/api/v1/observation-stations/{stationId}/days/{date}';
+};
+
+export type GetObservationDayErrors = {
+    /**
+     * The request does not satisfy the contract.
+     */
+    400: ApiError;
+    /**
+     * An internal contract or handler failure occurred.
+     */
+    500: ErrorHealth;
+};
+
+export type GetObservationDayError = GetObservationDayErrors[keyof GetObservationDayErrors];
+
+export type GetObservationDayResponses = {
+    /**
+     * Archived station day, with an empty measurements array when no records exist
+     */
+    200: ObservationDay;
+};
+
+export type GetObservationDayResponse = GetObservationDayResponses[keyof GetObservationDayResponses];

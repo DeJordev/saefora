@@ -418,3 +418,21 @@ ningún acceso.
 
 A lectura ten o mesmo límite de cinco segundos ca o detalle e as respostas
 definen `Cache-Control: no-store`.
+
+## Observacións diarias
+
+`GET /api/v1/observation-stations` lista as estacións do arquivo.
+`GET /api/v1/observation-stations/{stationId}/days/{date}` consulta o día UTC
+`AAAA-MM-DD` da estación. Unha estación coñecida sen rexistros nun día xa
+arquivado devolve `200` cunha lista baleira. Unha estación descoñecida, unha
+data inválida ou unha data posterior ao último día arquivado da estación
+devolve `400`, porque a ausencia de rexistros aínda non se comprobou. Un fallo de lectura devolve `500`. A API le PostgreSQL,
+polo que unha interrupción de MeteoGalicia non impide ler o arquivo.
+O resultado conserva as unidades e códigos de calidade da fonte e inclúe
+ligazóns á fonte e á licenza. A medida pode faltar para algún parámetro.
+A cobertura indica o primeiro e o último día con valor e cantos días
+contribúen por parámetro. Pode haber ocos entre esas datas.
+
+O selector web está dispoñible en `/observacions/` e `/es/observaciones/`.
+Os parámetros `station` e `date` do enderezo permiten volver abrir a mesma
+consulta.
