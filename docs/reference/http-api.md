@@ -331,8 +331,9 @@ Unha ruta `synced` conserva `id`, `distanceMeters`, `evaluationPoints` e
 
 Estes datos son os da fonte: Sae Fora non comprobou o estado nin o acceso
 dunha ruta sincronizada, e a referencia homologada dunha ruta de OpenStreetMap
-procede da súa comunidade. Aínda non existe ningunha orde que importe ou
-publique rutas sincronizadas, polo que o catálogo só serve hoxe rutas manuais.
+procede da súa comunidade. As rutas que publica a
+[sincronización administrativa](cli.md#sincronización-de-rutas)
+aparecen no mesmo catálogo ca as rutas manuais mentres sigan elixibles.
 
 A resposta nunca inclúe o GPX orixinal, a descrición dos dereitos, a proba ou
 a caducidade do permiso, os estados de revisión, as decisións, os actores, os

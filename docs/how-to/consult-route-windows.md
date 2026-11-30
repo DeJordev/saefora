@@ -62,8 +62,7 @@ Unha ruta importada dunha fonte aberta non ten revisión do acceso e pode non te
 descrición. No seu lugar, «Orixe dos datos» («Origen de los datos») indica a
 fonte, a autoría, a atribución, a licenza e as datas, e a duración di se é a
 indicada pola fonte ou unha estimación. Sae Fora non comprobou o estado nin o
-acceso destas rutas: consúltaos na fonte e no lugar. Aínda non hai ningunha
-publicada.
+acceso destas rutas: consúltaos na fonte e no lugar.
 
 A «Duración valorada» é a prevista redondeada á hora superior: 3 h 40 min
 valóranse como 4 h. A valoración só cobre rutas de ata 12 h redondeadas. Unha

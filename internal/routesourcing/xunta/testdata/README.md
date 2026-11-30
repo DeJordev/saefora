@@ -1,7 +1,7 @@
 # Datos de proba da Xunta de Galicia
 
 `xunta-0049.kmz` é o ficheiro distribuído por [Abert@s para o conxunto
-0049, Ruta do Camiño Inglés](https://abertos.xunta.gal/catalogo/cultura-ocio-deporte/-/dataset/0049/ruta-camino-ingles).
+0049, Ruta do Camiño Inglés](https://abertos.xunta.gal/catalogo/cultura-ocio-deporte/-/dataset/0049/ruta-del-camino-ingles).
 O ficheiro recuperouse o 23/11/2026 e conserva os bytes orixinais.
 O provedor describe a ruta como non oficial. A etapa clasifícase como
 turística.

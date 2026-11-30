@@ -52,6 +52,15 @@ corresponde, de que os datos son da comunidade de OpenStreetMap ou de que o
 trazado é turístico e non oficial. Unha
 ficha con algún enlace que non sexa `https` non se recoñece como publicación.
 
+Para estimar a duración cando a fonte non a indica, Sae Fora aplica a regra
+DIN 33466. O tempo horizontal é a distancia a 4 km/h. O tempo vertical é a
+suma do ascenso a 300 m/h e do descenso a 500 m/h. A estimación suma o maior
+dos dous tempos e a metade do menor, e redondea ao minuto superior. O ascenso
+e o descenso calcúlanse sobre o trazado normalizado con mostras do IGN MDT25
+a 25 m como máximo e interpolación bilinear. Acumúlanse os cambios de 5 m ou
+máis respecto da última cota aceptada. Esta duración prevista é a que se
+redondea á hora superior para a valoración meteorolóxica.
+
 ## Metadatos
 
 O título, a ligazón canónica e a alternativa `hreflang` do outro idioma só
@@ -243,7 +252,6 @@ foco no seu título se mantén.
 
 Os feitos amosados son os validados na consulta actual. Unha páxina aberta
 non detecta unha retirada posterior sen outra consulta; a garda estática
-comproba a dispoñibilidade cando serve cada documento. Aínda non hai ningunha
-orde que importe ou publique rutas sincronizadas.
+comproba a dispoñibilidade cando serve cada documento.
 
 Volver ás [explicacións](README.md).
