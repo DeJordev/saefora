@@ -49,3 +49,12 @@ type Coverage struct {
 	Last      time.Time
 	Days      int
 }
+
+// HourlyMeasurement preserves a published UTC instant and its parameter quality.
+type HourlyMeasurement struct {
+	Instant   time.Time
+	Parameter string
+	Unit      string
+	Quality   int16
+	Value     *float64
+}

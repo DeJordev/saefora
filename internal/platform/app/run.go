@@ -21,7 +21,6 @@ import (
 	"github.com/DeJordev/saefora/internal/hiking"
 	"github.com/DeJordev/saefora/internal/hiking/targeteval"
 	locationapi "github.com/DeJordev/saefora/internal/locationexperience/publicapi"
-	observationpostgres "github.com/DeJordev/saefora/internal/observationhistory/postgres"
 	observationapi "github.com/DeJordev/saefora/internal/observationhistory/publicapi"
 	"github.com/DeJordev/saefora/internal/platform/config"
 	"github.com/DeJordev/saefora/internal/platform/database"
@@ -42,8 +41,7 @@ const (
 )
 
 // dependencies are the API's long-lived collaborators. Close releases the one
-// PostgreSQL pool they share and the idle connections of the forecast client
-// and the geographic-name providers, after the server has stopped.
+// PostgreSQL pool and the providers' idle connections after the server stops.
 type dependencies interface {
 	health.DependencyChecker
 	Routes() *publicroute.UseCase
@@ -53,40 +51,37 @@ type dependencies interface {
 	LocationEvaluations(forecastconfig.APIKey) (locationapi.Evaluator, error)
 	GeographicNames() geographicNames
 	ObservationArchive() observationapi.Reader
+	ObservationHours() observationapi.HourlyReader
 	Close()
 }
 
 // postgresDependencies shares one pool between readiness, public routes,
-// route evaluation, route availability and location consultation; the
-// embedded Checker owns the pool and closes it.
+// route evaluation, route availability, location consultation and observations.
+// The embedded Checker owns the pool and closes it.
 type postgresDependencies struct {
 	*database.Checker
-	pool        *pgxpool.Pool
-	forecast    forecastProvider
-	store       *routepostgres.Store
-	routes      *publicroute.UseCase
-	list        *publicroute.ListUseCase
-	evaluations *evaluate.UseCase
-	names       geographicNames
+	pool              *pgxpool.Pool
+	forecast          forecastProvider
+	store             *routepostgres.Store
+	routes            *publicroute.UseCase
+	list              *publicroute.ListUseCase
+	evaluations       *evaluate.UseCase
+	names             geographicNames
+	observationClient *http.Client
 }
 
-// Close releases the pool, then the idle connections of the forecast client
-// and the geographic-name providers.
+// Close releases the pool and the providers' idle connections.
 func (d postgresDependencies) Close() {
 	d.Checker.Close()
 	d.forecast.client.CloseIdleConnections()
 	d.names.Close()
+	d.observationClient.CloseIdleConnections()
 }
 
 // GeographicNames returns the search and resolution collaborators, which need
 // neither the pool nor the forecast provider.
 func (d postgresDependencies) GeographicNames() geographicNames {
 	return d.names
-}
-
-// ObservationArchive reads station days from the shared database.
-func (d postgresDependencies) ObservationArchive() observationapi.Reader {
-	return observationpostgres.New(d.pool)
 }
 
 func (d postgresDependencies) Routes() *publicroute.UseCase {
@@ -143,14 +138,15 @@ func openPostgresWithProviders(ctx context.Context, databaseURL string, expected
 	}
 	store := routepostgres.NewStore(pool)
 	return postgresDependencies{
-		Checker:     database.NewForPool(pool, expectedVersion),
-		pool:        pool,
-		forecast:    provider,
-		store:       store,
-		routes:      publicroute.NewUseCase(store, time.Now),
-		list:        publicroute.NewListUseCase(store, time.Now),
-		evaluations: newRouteEvaluations(store, forecastpostgres.NewSeriesReader(pool)),
-		names:       names,
+		Checker:           database.NewForPool(pool, expectedVersion),
+		pool:              pool,
+		forecast:          provider,
+		store:             store,
+		routes:            publicroute.NewUseCase(store, time.Now),
+		list:              publicroute.NewListUseCase(store, time.Now),
+		evaluations:       newRouteEvaluations(store, forecastpostgres.NewSeriesReader(pool)),
+		names:             names,
+		observationClient: newObservationClient(),
 	}, nil
 }
 
@@ -259,7 +255,7 @@ func newAPIServer(configuration config.Config, deps dependencies, logger *slog.L
 func assembleHandler(deps dependencies, signer publicationtoken.Signer, locations locationapi.Evaluator, logger *slog.Logger) api.StrictServerInterface {
 	evaluations := evaluationapi.NewHandler(deps.RouteEvaluations(), signer, logger)
 	options := append(deps.GeographicNames().options(logger), WithLocationEvaluation(locationapi.NewHandler(locations, logger)))
-	options = append(options, WithObservationArchive(deps.ObservationArchive()))
+	options = append(options, WithObservationArchive(deps.ObservationArchive()), WithObservationHours(deps.ObservationHours()))
 	return NewHandlerWithEvaluation(deps, deps.Routes(), deps.RouteList(), evaluations, options...)
 }
 

@@ -1,4 +1,4 @@
-// Package meteogalicia reads the public MeteoGalicia station and daily feeds.
+// Package meteogalicia reads the public MeteoGalicia station observation feeds.
 package meteogalicia
 
 import (
@@ -67,12 +67,12 @@ func validateStation(station history.Station) error {
 type dailyDay struct {
 	Date     string `json:"data"`
 	Stations []struct {
-		ID       int32          `json:"idEstacion"`
-		Measures []dailyMeasure `json:"listaMedidas"`
+		ID       int32           `json:"idEstacion"`
+		Measures []sourceMeasure `json:"listaMedidas"`
 	} `json:"listaEstacions"`
 }
 
-type dailyMeasure struct {
+type sourceMeasure struct {
 	Parameter string   `json:"codigoParametro"`
 	Quality   *int16   `json:"lnCodigoValidacion"`
 	Unit      string   `json:"unidade"`
@@ -142,7 +142,7 @@ func containsStation(ids []int32, id int32) bool {
 	return false
 }
 
-func containsParameter(parameter string) bool {
+func containsDailyParameter(parameter string) bool {
 	switch parameter {
 	case "TA_MIN_1.5m", "TA_MAX_1.5m", "PP_SUM_1.5m", "VV_MAX_10m":
 		return true
@@ -151,15 +151,18 @@ func containsParameter(parameter string) bool {
 	}
 }
 
-func (m dailyMeasure) normalized(station int32, day time.Time) (history.Measurement, error) {
-	if !containsParameter(m.Parameter) || m.Unit == "" || m.Quality == nil {
+func (m sourceMeasure) normalized(station int32, day time.Time) (history.Measurement, error) {
+	if !containsDailyParameter(m.Parameter) || m.Unit == "" || m.Quality == nil {
 		return history.Measurement{}, errors.New("invalid MeteoGalicia daily measurement")
 	}
-	value := m.Value
-	if *m.Quality == 9 || (value != nil && *value == -9999) {
-		value = nil
+	return history.Measurement{StationID: station, Day: day, Parameter: m.Parameter, Unit: m.Unit, Quality: *m.Quality, Value: m.recordedValue()}, nil
+}
+
+func (m sourceMeasure) recordedValue() *float64 {
+	if *m.Quality == 9 || (m.Value != nil && *m.Value == -9999) {
+		return nil
 	}
-	return history.Measurement{StationID: station, Day: day, Parameter: m.Parameter, Unit: m.Unit, Quality: *m.Quality, Value: value}, nil
+	return m.Value
 }
 
 func (c Client) get(ctx context.Context, endpoint string, query url.Values, result any) error {

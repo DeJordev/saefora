@@ -698,11 +698,12 @@ positivos. As migracións seguen sendo a fonte exacta destas regras.
 
 Volver á [referencia](README.md).
 
-## Arquivo de observacións diarias
+## Arquivo de observacións
 
 ```mermaid
 erDiagram
     observation_stations ||--o{ observation_daily : "rexistra"
+    observation_stations ||--o{ observation_hourly_windows : "rexistra"
     observation_stations {
         integer id PK
         text name
@@ -718,6 +719,11 @@ erDiagram
         smallint quality
         double value
     }
+    observation_hourly_windows {
+        integer station_id PK,FK
+        date day PK
+        jsonb measurements
+    }
     observation_source_responses {
         bigint id PK
         timestamptz received_at
@@ -732,3 +738,11 @@ parámetro. Un rexistro ausente da resposta non elimina medidas arquivadas.
 
 Os corpos JSON orixinais comprímense e gárdanse coa URL de consulta durante
 90 días. As medidas normalizadas consérvanse indefinidamente.
+
+A migración 27 engade unha xanela horaria normalizada por estación e data. A
+lista conserva os instantes UTC, parámetros, unidades e códigos de calidade.
+Unha lista baleira identifica unha recuperación completada sen medidas. As
+dúas metades deben recuperarse antes de gravar a xanela. Se coinciden dúas
+primeiras consultas, ambas usan a primeira xanela gravada. A reversión da
+migración elimina as xanelas horarias. O diario e os orixinais conservan as
+súas táboas.

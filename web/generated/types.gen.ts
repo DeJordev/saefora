@@ -21,6 +21,19 @@ export type ObservationDay = {
     licenseUrl: string;
 };
 
+export type ObservationHours = {
+    measurements: Array<ObservationHourlyMeasurement>;
+    sourceUrl: string;
+    licenseUrl: string;
+};
+
+export type ObservationHourlyMeasurement = ObservationMeasurement & {
+    /**
+     * Original MeteoGalicia reading label, expressed in UTC.
+     */
+    instant: string;
+};
+
 export type ObservationCoverage = {
     parameter: string;
     firstDate: string;
@@ -1228,3 +1241,42 @@ export type GetObservationDayResponses = {
 };
 
 export type GetObservationDayResponse = GetObservationDayResponses[keyof GetObservationDayResponses];
+
+export type GetObservationHoursData = {
+    body?: never;
+    path: {
+        stationId: number;
+        /**
+         * Calendar date of an archived station day (UTC).
+         */
+        date: string;
+    };
+    query?: never;
+    url: '/api/v1/observation-stations/{stationId}/days/{date}/hours';
+};
+
+export type GetObservationHoursErrors = {
+    /**
+     * The request does not satisfy the contract.
+     */
+    400: ApiError;
+    /**
+     * An internal contract or handler failure occurred.
+     */
+    500: ErrorHealth;
+    /**
+     * The hourly provider is temporarily unavailable. A later request may succeed.
+     */
+    503: UnavailableHealth;
+};
+
+export type GetObservationHoursError = GetObservationHoursErrors[keyof GetObservationHoursErrors];
+
+export type GetObservationHoursResponses = {
+    /**
+     * Readings labelled from 01:00 UTC on the requested date through 00:00 UTC the next day, inclusive. The list can be partial or empty.
+     */
+    200: ObservationHours;
+};
+
+export type GetObservationHoursResponse = GetObservationHoursResponses[keyof GetObservationHoursResponses];

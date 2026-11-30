@@ -419,7 +419,7 @@ ningún acceso.
 A lectura ten o mesmo límite de cinco segundos ca o detalle e as respostas
 definen `Cache-Control: no-store`.
 
-## Observacións diarias
+## Observacións históricas
 
 `GET /api/v1/observation-stations` lista as estacións do arquivo.
 `GET /api/v1/observation-stations/{stationId}/days/{date}` consulta o día UTC
@@ -433,6 +433,21 @@ ligazóns á fonte e á licenza. A medida pode faltar para algún parámetro.
 A cobertura indica o primeiro e o último día con valor e cantos días
 contribúen por parámetro. Pode haber ocos entre esas datas.
 
+`GET /api/v1/observation-stations/{stationId}/days/{date}/hours` consulta o
+detalle horario, con lecturas etiquetadas desde as 01:00 UTC da data ata as
+00:00 UTC do día seguinte, ambas incluídas. Cada medida conserva a marca UTC,
+o parámetro, a unidade e o código de calidade da fonte. As calidades 1 e 5
+inclúen o valor cando está dispoñible. As magnitudes e os instantes dispoñibles
+dependen da serie horaria da estación.
+
+A primeira consulta válida recupera dous bloques de ata 12 horas de MeteoGalicia.
+O arquivo reutiliza a primeira xanela recuperada con éxito, tamén se está baleira.
+Un `200` pode conter unha lista parcial ou baleira. Unha estación descoñecida ou
+unha data posterior á última arquivada devolve `400`. Un fallo da fonte devolve
+`503` e permite reintentar. O resumo diario sérvese de forma independente.
+
 O selector web está dispoñible en `/observacions/` e `/es/observaciones/`.
+Ao abrir un día, o detalle mostra a hora en Galicia co desfase UTC para
+identificar cada lectura tamén no cambio de hora.
 Os parámetros `station` e `date` do enderezo permiten volver abrir a mesma
 consulta.

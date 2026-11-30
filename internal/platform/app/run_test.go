@@ -364,6 +364,8 @@ func (c *fakeChecker) LocationEvaluations(forecastconfig.APIKey) (locationapi.Ev
 
 func (c *fakeChecker) ObservationArchive() observationapi.Reader { return nil }
 
+func (c *fakeChecker) ObservationHours() observationapi.HourlyReader { return nil }
+
 func (c *fakeChecker) GeographicNames() geographicNames {
 	return geographicNames{}
 }

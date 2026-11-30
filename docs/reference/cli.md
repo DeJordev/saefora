@@ -583,3 +583,8 @@ os dez anteriores ata onte en UTC. As seguintes retoman dende o último día
 consultado con éxito por estación, cun solapamento de 30 días para actualizar revisións.
 Un único proceso sincroniza a base á vez. Un fallo devólvese como erro, e o
 seguinte intento conserva os lotes que xa remataron.
+
+O detalle horario cárgase automaticamente cando se abre un día no explorador.
+A API necesita acceso de saída ao servizo horario público de MeteoGalicia para
+consultar xanelas que aínda non están no arquivo. A carga diaria mantén a
+retención de 90 días das respostas orixinais, incluídas as horarias.

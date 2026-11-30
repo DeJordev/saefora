@@ -1,4 +1,4 @@
-// Package publicapi projects archived observations into the public HTTP contract.
+// Package publicapi projects station observations into the public HTTP contract.
 package publicapi
 
 import (
@@ -21,11 +21,20 @@ type Reader interface {
 	Day(context.Context, int32, time.Time) (history.Day, error)
 }
 
-// Handler serves daily observation operations. The zero value fails closed.
-type Handler struct{ archive Reader }
+// Handler serves station observation operations. The zero value fails closed.
+type Handler struct {
+	archive Reader
+	hours   HourlyReader
+}
 
 // New constructs the public archive adapter.
 func New(archive Reader) Handler { return Handler{archive: archive} }
+
+// WithArchive enables the station inventory and daily reads.
+func (h Handler) WithArchive(archive Reader) Handler {
+	h.archive = archive
+	return h
+}
 
 // ListObservationStations returns the archived inventory, including stations without data.
 func (h Handler) ListObservationStations(ctx context.Context, _ api.ListObservationStationsRequestObject) (api.ListObservationStationsResponseObject, error) {

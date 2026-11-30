@@ -6,7 +6,7 @@ export const observationPaths: Record<Locale, string> = {
   es: '/es/observaciones/',
 }
 
-/** Labels for the daily archive in the two public languages. */
+/** Labels for the observation archive in the two public languages. */
 export const observationMessages = {
   gl: {
     title: 'Observacións históricas',
@@ -26,6 +26,23 @@ export const observationMessages = {
     interpolated: 'Interpolada',
     source: 'Fonte: MeteoGalicia (Xunta de Galicia)',
     noScript: 'Activa JavaScript para consultar o arquivo.',
+    hours: {
+      title: 'Detalle horario',
+      interval: 'Lecturas das 01:00 UTC ás 00:00 UTC do día seguinte, ambas incluídas.',
+      localTime: 'Hora en Galicia',
+      loading: 'Cargando as horas…',
+      unavailable: 'Non se puideron consultar as horas.',
+      empty: 'Non hai lecturas horarias para esta estación e data.',
+      ready: 'Detalle horario dispoñible.',
+      retry: 'Reintentar',
+      quality: {
+        0: 'Sen validar',
+        2: 'Sospeitosa',
+        3: 'Errónea',
+        9: 'Non rexistrada',
+      },
+      qualityCode: 'Código de calidade',
+    },
     fields: {
       'TA_MIN_1.5m': 'Temperatura mínima',
       'TA_MAX_1.5m': 'Temperatura máxima',
@@ -51,6 +68,23 @@ export const observationMessages = {
     interpolated: 'Interpolada',
     source: 'Fuente: MeteoGalicia (Xunta de Galicia)',
     noScript: 'Activa JavaScript para consultar el archivo.',
+    hours: {
+      title: 'Detalle horario',
+      interval: 'Lecturas de las 01:00 UTC a las 00:00 UTC del día siguiente, ambas incluidas.',
+      localTime: 'Hora en Galicia',
+      loading: 'Cargando las horas…',
+      unavailable: 'No se pudieron consultar las horas.',
+      empty: 'No hay lecturas horarias para esta estación y fecha.',
+      ready: 'Detalle horario disponible.',
+      retry: 'Reintentar',
+      quality: {
+        0: 'Sin validar',
+        2: 'Sospechosa',
+        3: 'Errónea',
+        9: 'No registrada',
+      },
+      qualityCode: 'Código de calidad',
+    },
     fields: {
       'TA_MIN_1.5m': 'Temperatura mínima',
       'TA_MAX_1.5m': 'Temperatura máxima',

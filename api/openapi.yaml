@@ -426,6 +426,48 @@ paths:
           $ref: "#/components/responses/InvalidRequest"
         "500":
           $ref: "#/components/responses/InternalError"
+  /api/v1/observation-stations/{stationId}/days/{date}/hours:
+    get:
+      operationId: getObservationHours
+      summary: Read a station day's hourly observations
+      tags: [observations]
+      parameters:
+        - in: path
+          name: stationId
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+        - in: path
+          name: date
+          required: true
+          description: Calendar date of an archived station day (UTC).
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: >-
+            Readings labelled from 01:00 UTC on the requested date through
+            00:00 UTC the next day, inclusive. The list can be partial or empty.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ObservationHours"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          description: The hourly provider is temporarily unavailable. A later request may succeed.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnavailableHealth"
 components:
   headers:
     NoStoreCacheControl:
@@ -494,6 +536,28 @@ components:
           type: string
         licenseUrl:
           type: string
+    ObservationHours:
+      type: object
+      required: [measurements, sourceUrl, licenseUrl]
+      properties:
+        measurements:
+          type: array
+          items:
+            $ref: "#/components/schemas/ObservationHourlyMeasurement"
+        sourceUrl:
+          type: string
+        licenseUrl:
+          type: string
+    ObservationHourlyMeasurement:
+      allOf:
+        - $ref: "#/components/schemas/ObservationMeasurement"
+        - type: object
+          required: [instant]
+          properties:
+            instant:
+              type: string
+              format: date-time
+              description: Original MeteoGalicia reading label, expressed in UTC.
     ObservationCoverage:
       type: object
       required: [parameter, firstDate, lastDate, days]
