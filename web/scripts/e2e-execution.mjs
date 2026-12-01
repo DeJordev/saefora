@@ -19,6 +19,10 @@ const separator = ' › '
  */
 export const requiredInventory = {
   ready: [
+    'chromium › trust-and-methodology.spec.ts › at 320 px without JavaScript › gl: reads and switches language across the four editorial pages by keyboard',
+    'chromium › trust-and-methodology.spec.ts › at 320 px without JavaScript › es: reads and switches language across the four editorial pages by keyboard',
+    'chromium › trust-and-methodology.spec.ts › gl: editorial pages and live service status pass automated accessibility checks',
+    'chromium › trust-and-methodology.spec.ts › es: editorial pages and live service status pass automated accessibility checks',
     'chromium › foundation.spec.ts › without JavaScript › ready: / offers an ordinary link to the catalogue shell',
     'chromium › foundation.spec.ts › without JavaScript › ready: /es/ offers an ordinary link to the catalogue shell',
     'chromium › route-catalogue.spec.ts › ready: / opens its accessible localized catalogue',

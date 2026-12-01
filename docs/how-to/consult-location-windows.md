@@ -28,8 +28,13 @@ procedencia, os usos e as condicións publicadas para cada conxunto de datos.
 se envían ao buscar, consultar, activar o mapa ou compartir unha ligazón.
 «Estado do servizo» («Estado del servicio») comproba por separado a
 dispoñibilidade da API e a data de referencia da execución promovida de WRF
-1 km no arquivo monitorizado. A explicación está dispoñible sen JavaScript.
-Os datos en vivo quedan pendentes ata que se poidan comprobar.
+1 km no arquivo monitorizado. O aviso de antigüidade aparece cando a
+referencia do modelo supera as 36 horas.
+
+As catro páxinas pódense ler sen JavaScript. Usa «Castellano» ou «Galego»
+dentro de cada páxina para abrir a mesma explicación no outro idioma.
+En «Estado do servizo», as dúas lecturas quedan pendentes ata que a web
+poida consultalas con JavaScript.
 
 Antes das coordenadas está «Buscar un lugar polo nome». Mentres escribes non
 se envía nada; ao premer «Buscar» ou Intro nese campo, o texto chega a

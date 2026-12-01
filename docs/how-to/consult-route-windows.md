@@ -106,7 +106,7 @@ versión da política aplicada, os seus límites e a fonte, MeteoGalicia
 (MeteoSIX). Os criterios explícanse en
 [valoración das condicións para o sendeirismo](../explanation/hiking-evaluation.md#criterios-da-política-hiking-v1).
 
-Na navegación da ficha, «Metodoloxía» («Metodología») abre exemplos da
+Na navegación do catálogo e da ficha, «Metodoloxía» («Metodología») abre exemplos da
 valoración dunha xanela e explica que se pode comparar no histórico dunha
 estación. A explicación xeral permite cambiar entre galego e castelán.
 Na mesma navegación, «Fontes e licenzas» («Fuentes y licencias») reúne a
@@ -115,8 +115,13 @@ procedencia, os usos e as condicións publicadas para cada conxunto de datos.
 que recibe a cartografía ao activar o mapa e os límites do servizo.
 «Estado do servizo» («Estado del servicio») comproba por separado a
 dispoñibilidade da API e a data de referencia da execución promovida de WRF
-1 km no arquivo monitorizado. A explicación está dispoñible sen JavaScript.
-Os datos en vivo quedan pendentes ata que se poidan comprobar.
+1 km no arquivo monitorizado. O aviso de antigüidade aparece cando a
+referencia do modelo supera as 36 horas.
+
+As catro páxinas pódense ler sen JavaScript. Usa «Castellano» ou «Galego»
+dentro de cada páxina para abrir a mesma explicación no outro idioma.
+En «Estado do servizo», as dúas lecturas quedan pendentes ata que a web
+poida consultalas con JavaScript.
 
 ## 6. Revisar a predición e actualizala
 
