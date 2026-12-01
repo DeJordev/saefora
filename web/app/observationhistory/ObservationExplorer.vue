@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { getObservationDay, listObservationStations, type ObservationDay, type ObservationStation } from '../../generated'
 import type { Locale } from '../i18n/messages'
 import { observationMessages } from './messages'
+import ObservationComparisons from './ObservationComparisons.vue'
 import ObservationHours from './ObservationHours.vue'
 
 /** Reads the URL's station and date from the archive and renders the daily summary. */
@@ -141,6 +142,12 @@ const rows = computed(() => Object.entries(text.value.fields).map(([parameter, l
     <p><a :href="day.sourceUrl">{{ text.source }}</a> · <a :href="day.licenseUrl">CC BY-SA 4.0</a></p>
     <ObservationHours
       :key="day.station.id + ':' + day.date"
+      :station-id="day.station.id"
+      :date="day.date"
+      :locale="locale"
+    />
+    <ObservationComparisons
+      :key="'comparisons:' + day.station.id + ':' + day.date"
       :station-id="day.station.id"
       :date="day.date"
       :locale="locale"

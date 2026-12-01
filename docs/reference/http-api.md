@@ -450,8 +450,26 @@ xanelas novas á vez; as arquivadas sérvense sempre. Un `503` con código
 ocupada. En ambos casos pódese reintentar. O resumo diario sérvese de forma
 independente.
 
+`GET /api/v1/observation-stations/{stationId}/days/{date}/comparisons` le o
+arquivo diario sen contactar con MeteoGalicia. Unha estación descoñecida,
+unha data inválida ou posterior ao último día arquivado devolve `400`. Un
+fallo de lectura devolve `500`. Unha data xa arquivada pode ter comparacións
+aínda que ese día non teña medidas. Se ningunha serie pode contribuír, a
+resposta é `200` con `series: []`.
+
+Cada serie agrupa un parámetro e a súa unidade de orixe. Só contan valores
+orixinais válidos (código 1), incluído o cero. Para cada ano do arquivo da
+estación no que esa data xa está arquivada, a resposta indica a medida na
+mesma data cando existe e cantos
+días válidos achega a xanela inclusiva de ±15 días. Para o 29 de febreiro, as
+datas exactas só existen en anos bisestos. Nos demais, a xanela céntrase no
+28 de febreiro. A xanela pode cruzar de ano e a referencia exclúe o ano
+consultado. Cada ano con datos achega a mediana da súa xanela. Cando
+contribúen polo menos tres anos, a resposta inclúe a mediana desas medianas.
+
 O selector web está dispoñible en `/observacions/` e `/es/observaciones/`.
 Ao abrir un día, o detalle mostra a hora en Galicia co desfase UTC para
-identificar cada lectura tamén no cambio de hora.
+identificar cada lectura tamén no cambio de hora. Se falla a carga das horas
+ou das comparacións, o resto do día mantense dispoñible.
 Os parámetros `station` e `date` do enderezo permiten volver abrir a mesma
 consulta.

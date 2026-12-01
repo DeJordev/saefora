@@ -27,6 +27,11 @@ func (h apiHandler) GetObservationDay(ctx context.Context, request api.GetObserv
 	return h.observations.GetObservationDay(ctx, request)
 }
 
+// GetObservationComparisons delegates to the daily station archive.
+func (h apiHandler) GetObservationComparisons(ctx context.Context, request api.GetObservationComparisonsRequestObject) (api.GetObservationComparisonsResponseObject, error) {
+	return h.observations.GetObservationComparisons(ctx, request)
+}
+
 // WithObservationHours enables the separate hourly observation operation.
 func WithObservationHours(reader observationapi.HourlyReader) Option {
 	return func(h *apiHandler) { h.observations = h.observations.WithHours(reader) }

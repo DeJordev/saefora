@@ -475,6 +475,40 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ObservationHoursApiError"
+  /api/v1/observation-stations/{stationId}/days/{date}/comparisons:
+    get:
+      operationId: getObservationComparisons
+      summary: Compare a station day's original daily observations across years
+      tags: [observations]
+      parameters:
+        - in: path
+          name: stationId
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+        - in: path
+          name: date
+          required: true
+          description: UTC calendar date, at or before the station's last fully fetched day.
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: >-
+            Same-date readings and seasonal medians from the daily archive.
+            Only valid original measurements are eligible; the requested
+            calendar year is excluded. Series can be empty.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ObservationComparisons"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "500":
+          $ref: "#/components/responses/InternalError"
 components:
   headers:
     NoStoreCacheControl:
@@ -574,6 +608,64 @@ components:
               type: string
               format: date-time
               description: Original MeteoGalicia reading label, expressed in UTC.
+    ObservationComparisons:
+      type: object
+      required: [series]
+      properties:
+        series:
+          type: array
+          description: Series are separated by parameter and original unit.
+          items:
+            $ref: "#/components/schemas/ObservationComparisonSeries"
+    ObservationComparisonSeries:
+      type: object
+      required: [parameter, unit, contributingYears, years]
+      properties:
+        parameter:
+          type: string
+        unit:
+          type: string
+        contributingYears:
+          type: integer
+          minimum: 1
+        seasonalMedian:
+          type: number
+          format: double
+          description: Median of annual seasonal medians, present with at least three contributing years.
+        years:
+          type: array
+          description: >-
+            Archive years whose equivalent date (February 28 in non-leap
+            years for February 29) is already archived, in ascending order,
+            including years with zero eligible days.
+          items:
+            $ref: "#/components/schemas/ObservationComparisonYear"
+    ObservationComparisonYear:
+      type: object
+      required: [year, validDays]
+      properties:
+        year:
+          type: integer
+          minimum: 1
+        exactDate:
+          type: string
+          format: date
+          description: Equivalent calendar date, absent for February 29 in non-leap years.
+        exactValue:
+          type: number
+          format: double
+          description: Original valid value on the equivalent date, when available.
+        validDays:
+          type: integer
+          minimum: 0
+          maximum: 31
+          description: >-
+            Eligible days in the inclusive 15-day window on either side of
+            the equivalent date (February 28 in non-leap years for February 29).
+        seasonalMedian:
+          type: number
+          format: double
+          description: Median of eligible days in this year's window, absent with zero eligible days.
     ObservationCoverage:
       type: object
       required: [parameter, firstDate, lastDate, days]

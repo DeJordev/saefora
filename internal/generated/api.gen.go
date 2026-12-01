@@ -1577,6 +1577,41 @@ type NoPromotedRunEvaluationReason string
 // NoPromotedRunEvaluationStatus defines model for NoPromotedRunEvaluation.Status.
 type NoPromotedRunEvaluationStatus string
 
+// ObservationComparisonSeries defines model for ObservationComparisonSeries.
+type ObservationComparisonSeries struct {
+	ContributingYears int    `json:"contributingYears"`
+	Parameter         string `json:"parameter"`
+
+	// SeasonalMedian Median of annual seasonal medians, present with at least three contributing years.
+	SeasonalMedian *float64 `json:"seasonalMedian,omitempty"`
+	Unit           string   `json:"unit"`
+
+	// Years Archive years whose equivalent date (February 28 in non-leap years for February 29) is already archived, in ascending order, including years with zero eligible days.
+	Years []ObservationComparisonYear `json:"years"`
+}
+
+// ObservationComparisonYear defines model for ObservationComparisonYear.
+type ObservationComparisonYear struct {
+	// ExactDate Equivalent calendar date, absent for February 29 in non-leap years.
+	ExactDate *openapi_types.Date `json:"exactDate,omitempty"`
+
+	// ExactValue Original valid value on the equivalent date, when available.
+	ExactValue *float64 `json:"exactValue,omitempty"`
+
+	// SeasonalMedian Median of eligible days in this year's window, absent with zero eligible days.
+	SeasonalMedian *float64 `json:"seasonalMedian,omitempty"`
+
+	// ValidDays Eligible days in the inclusive 15-day window on either side of the equivalent date (February 28 in non-leap years for February 29).
+	ValidDays int `json:"validDays"`
+	Year      int `json:"year"`
+}
+
+// ObservationComparisons defines model for ObservationComparisons.
+type ObservationComparisons struct {
+	// Series Series are separated by parameter and original unit.
+	Series []ObservationComparisonSeries `json:"series"`
+}
+
 // ObservationCoverage defines model for ObservationCoverage.
 type ObservationCoverage struct {
 	Days      int                `json:"days"`
@@ -3649,6 +3684,9 @@ type ServerInterface interface {
 	// GetObservationDay Read a station's daily observations from the archive
 	// (GET /api/v1/observation-stations/{stationId}/days/{date})
 	GetObservationDay(w http.ResponseWriter, r *http.Request, stationId int32, date openapi_types.Date)
+	// GetObservationComparisons Compare a station day's original daily observations across years
+	// (GET /api/v1/observation-stations/{stationId}/days/{date}/comparisons)
+	GetObservationComparisons(w http.ResponseWriter, r *http.Request, stationId int32, date openapi_types.Date)
 	// GetObservationHours Read a station day's hourly observations
 	// (GET /api/v1/observation-stations/{stationId}/days/{date}/hours)
 	GetObservationHours(w http.ResponseWriter, r *http.Request, stationId int32, date openapi_types.Date)
@@ -3782,6 +3820,41 @@ func (siw *ServerInterfaceWrapper) GetObservationDay(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetObservationDay(w, r, stationId, date)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetObservationComparisons operation middleware
+func (siw *ServerInterfaceWrapper) GetObservationComparisons(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "stationId" -------------
+	var stationId int32
+
+	err = runtime.BindStyledParameterWithOptions("simple", "stationId", r.PathValue("stationId"), &stationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int32", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "stationId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "date" -------------
+	var date openapi_types.Date
+
+	err = runtime.BindStyledParameterWithOptions("simple", "date", r.PathValue("date"), &date, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "date", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetObservationComparisons(w, r, stationId, date)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4081,6 +4154,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/observation-stations", wrapper.ListObservationStations)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/observation-stations/{stationId}/days/{date}", wrapper.GetObservationDay)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/observation-stations/{stationId}/days/{date}/hours", wrapper.GetObservationHours)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/observation-stations/{stationId}/days/{date}/comparisons", wrapper.GetObservationComparisons)
 
 	return m
 }
@@ -4622,6 +4696,59 @@ func (response GetObservationDay500JSONResponse) VisitGetObservationDayResponse(
 	return err
 }
 
+type GetObservationComparisonsRequestObject struct {
+	StationId int32              `json:"stationId"`
+	Date      openapi_types.Date `json:"date"`
+}
+
+type GetObservationComparisonsResponseObject interface {
+	VisitGetObservationComparisonsResponse(w http.ResponseWriter) error
+}
+
+type GetObservationComparisons200JSONResponse ObservationComparisons
+
+func (response GetObservationComparisons200JSONResponse) VisitGetObservationComparisonsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetObservationComparisons400JSONResponse struct{ InvalidRequestJSONResponse }
+
+func (response GetObservationComparisons400JSONResponse) VisitGetObservationComparisonsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetObservationComparisons500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response GetObservationComparisons500JSONResponse) VisitGetObservationComparisonsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetObservationHoursRequestObject struct {
 	StationId int32              `json:"stationId"`
 	Date      openapi_types.Date `json:"date"`
@@ -4952,6 +5079,9 @@ type StrictServerInterface interface {
 	// GetObservationDay Read a station's daily observations from the archive
 	// (GET /api/v1/observation-stations/{stationId}/days/{date})
 	GetObservationDay(ctx context.Context, request GetObservationDayRequestObject) (GetObservationDayResponseObject, error)
+	// GetObservationComparisons Compare a station day's original daily observations across years
+	// (GET /api/v1/observation-stations/{stationId}/days/{date}/comparisons)
+	GetObservationComparisons(ctx context.Context, request GetObservationComparisonsRequestObject) (GetObservationComparisonsResponseObject, error)
 	// GetObservationHours Read a station day's hourly observations
 	// (GET /api/v1/observation-stations/{stationId}/days/{date}/hours)
 	GetObservationHours(ctx context.Context, request GetObservationHoursRequestObject) (GetObservationHoursResponseObject, error)
@@ -5190,6 +5320,33 @@ func (sh *strictHandler) GetObservationDay(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetObservationDayResponseObject); ok {
 		if err := validResponse.VisitGetObservationDayResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetObservationComparisons operation middleware
+func (sh *strictHandler) GetObservationComparisons(w http.ResponseWriter, r *http.Request, stationId int32, date openapi_types.Date) {
+	var request GetObservationComparisonsRequestObject
+
+	request.StationId = stationId
+	request.Date = date
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetObservationComparisons(ctx, request.(GetObservationComparisonsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetObservationComparisons")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetObservationComparisonsResponseObject); ok {
+		if err := validResponse.VisitGetObservationComparisonsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

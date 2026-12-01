@@ -18,6 +18,9 @@ func (reader) Stations(context.Context) ([]history.Station, error) { return nil,
 func (r reader) Day(_ context.Context, id int32, date time.Time) (history.Day, error) {
 	return history.Day{StationID: id, Date: date, StationName: "Santiago-EOAS"}, r.err
 }
+func (r reader) Comparisons(context.Context, int32, time.Time) ([]history.ComparisonSeries, error) {
+	return nil, r.err
+}
 
 func TestStationDayDistinguishesEmptyInvalidAndReadFailure(t *testing.T) {
 	request := api.GetObservationDayRequestObject{StationId: 10124, Date: types.Date{Time: time.Date(2024, 2, 29, 0, 0, 0, 0, time.UTC)}}

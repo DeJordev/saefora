@@ -15,10 +15,11 @@ import (
 const sourceURL = "https://abertos.xunta.gal/catalogo/medio-ambiente/-/dataset/0114/estacions-meteoroloxicas"
 const licenseURL = "https://creativecommons.org/licenses/by-sa/4.0/"
 
-// Reader reads station days from the archive.
+// Reader reads the daily station archive.
 type Reader interface {
 	Stations(context.Context) ([]history.Station, error)
 	Day(context.Context, int32, time.Time) (history.Day, error)
+	Comparisons(context.Context, int32, time.Time) ([]history.ComparisonSeries, error)
 }
 
 // Handler serves station observation operations. The zero value fails closed.
@@ -30,7 +31,7 @@ type Handler struct {
 // New constructs the public archive adapter.
 func New(archive Reader) Handler { return Handler{archive: archive} }
 
-// WithArchive enables the station inventory and daily reads.
+// WithArchive enables station inventory, daily summaries and comparisons.
 func (h Handler) WithArchive(archive Reader) Handler {
 	h.archive = archive
 	return h

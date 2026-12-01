@@ -58,6 +58,7 @@ it.each([
       measurements: [{ parameter: 'TA_MIN_1.5m', value: 7, unit: 'ºC', quality: 1 }],
     }))
     .mockReturnValueOnce(hourly.promise)
+    .mockResolvedValueOnce(Response.json({ series: [] }))
     .mockResolvedValueOnce(Response.json({
       ...links,
       measurements: [{ instant: '2026-10-25T01:00:00Z', parameter: 'PP_SUM_1.5m', value: 0, unit: 'L/m2', quality: 5 }],
@@ -82,4 +83,56 @@ it.each([
   expect(table.find('time[datetime="2026-10-25T01:00:00Z"]').exists()).toBe(true)
   expect(view.text()).toContain('7 ºC')
   view.unmount()
+})
+
+it.each([
+  ['gl', '/observacions/', 'Comparación interanual e contexto estacional', 'Non se puideron consultar as comparacións.', 'Comparacións dispoñibles.', 'Sen equivalente'],
+  ['es', '/es/observaciones/', 'Comparación interanual y contexto estacional', 'No se pudieron consultar las comparaciones.', 'Comparaciones disponibles.', 'Sin equivalente'],
+] as const)('loads comparisons automatically and retries independently in %s', async (locale, path, title, failure, ready, noEquivalent) => {
+  history.replaceState({}, '', `${path}?station=10124&date=2024-02-29`)
+  const station = { id: 10124, name: 'Santiago-EOAS' }
+  const links = { sourceUrl: 'https://abertos.xunta.gal/', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/' }
+  const hourly = Promise.withResolvers<Response>()
+  const comparison = Promise.withResolvers<Response>()
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(Response.json([station]))
+    .mockResolvedValueOnce(Response.json({
+      ...links, station, date: '2024-02-29', coverage: [],
+      measurements: [{ parameter: 'PP_SUM_1.5m', value: 7, unit: 'L/m2', quality: 1 }],
+    }))
+    .mockReturnValueOnce(hourly.promise)
+    .mockReturnValueOnce(comparison.promise)
+    .mockResolvedValueOnce(Response.json({
+      series: [{
+        parameter: 'PP_SUM_1.5m', unit: 'L/m2', contributingYears: 2,
+        years: [
+          { year: 2020, exactDate: '2020-02-29', exactValue: 0, validDays: 2, seasonalMedian: 2 },
+          { year: 2021, validDays: 1, seasonalMedian: 8 },
+        ],
+      }],
+    }))
+  vi.stubGlobal('fetch', fetch)
+  const view = mount(ObservationExplorer, { props: { locale, path } })
+  try {
+    await flushPromises()
+    expect(fetch.mock.calls[3]?.[0].url).toContain('/days/2024-02-29/comparisons')
+    const heading = view.findAll('h3').find(item => item.text() === title)
+    expect(heading).toBeDefined()
+    const section = view.get(`section[aria-labelledby="${heading?.attributes('id')}"]`)
+    hourly.resolve(Response.json({ code: 'busy' }, { status: 503 }))
+    comparison.resolve(Response.json({}, { status: 500 }))
+    await flushPromises()
+    expect(section.get('[role="status"]').text()).toBe(failure)
+    expect(view.text()).toContain('7 L/m2')
+    await section.get('button').trigger('click')
+    await flushPromises()
+    expect(section.get('[role="status"]').text()).toBe(ready)
+    expect(section.get('table').text()).toContain('0 L/m2')
+    expect(section.get('table').text()).toContain(noEquivalent)
+    expect(section.get('table').text()).toContain('8 L/m2')
+    expect(section.find('button').exists()).toBe(false)
+    expect(fetch).toHaveBeenCalledTimes(5)
+  } finally {
+    view.unmount()
+  }
 })

@@ -41,6 +41,47 @@ export type ObservationHourlyMeasurement = ObservationMeasurement & {
     instant: string;
 };
 
+export type ObservationComparisons = {
+    /**
+     * Series are separated by parameter and original unit.
+     */
+    series: Array<ObservationComparisonSeries>;
+};
+
+export type ObservationComparisonSeries = {
+    parameter: string;
+    unit: string;
+    contributingYears: number;
+    /**
+     * Median of annual seasonal medians, present with at least three contributing years.
+     */
+    seasonalMedian?: number;
+    /**
+     * Archive years whose equivalent date (February 28 in non-leap years for February 29) is already archived, in ascending order, including years with zero eligible days.
+     */
+    years: Array<ObservationComparisonYear>;
+};
+
+export type ObservationComparisonYear = {
+    year: number;
+    /**
+     * Equivalent calendar date, absent for February 29 in non-leap years.
+     */
+    exactDate?: string;
+    /**
+     * Original valid value on the equivalent date, when available.
+     */
+    exactValue?: number;
+    /**
+     * Eligible days in the inclusive 15-day window on either side of the equivalent date (February 28 in non-leap years for February 29).
+     */
+    validDays: number;
+    /**
+     * Median of eligible days in this year's window, absent with zero eligible days.
+     */
+    seasonalMedian?: number;
+};
+
 export type ObservationCoverage = {
     parameter: string;
     firstDate: string;
@@ -1287,3 +1328,38 @@ export type GetObservationHoursResponses = {
 };
 
 export type GetObservationHoursResponse = GetObservationHoursResponses[keyof GetObservationHoursResponses];
+
+export type GetObservationComparisonsData = {
+    body?: never;
+    path: {
+        stationId: number;
+        /**
+         * UTC calendar date, at or before the station's last fully fetched day.
+         */
+        date: string;
+    };
+    query?: never;
+    url: '/api/v1/observation-stations/{stationId}/days/{date}/comparisons';
+};
+
+export type GetObservationComparisonsErrors = {
+    /**
+     * The request does not satisfy the contract.
+     */
+    400: ApiError;
+    /**
+     * An internal contract or handler failure occurred.
+     */
+    500: ErrorHealth;
+};
+
+export type GetObservationComparisonsError = GetObservationComparisonsErrors[keyof GetObservationComparisonsErrors];
+
+export type GetObservationComparisonsResponses = {
+    /**
+     * Same-date readings and seasonal medians from the daily archive. Only valid original measurements are eligible; the requested calendar year is excluded. Series can be empty.
+     */
+    200: ObservationComparisons;
+};
+
+export type GetObservationComparisonsResponse = GetObservationComparisonsResponses[keyof GetObservationComparisonsResponses];

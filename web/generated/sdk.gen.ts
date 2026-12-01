@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { EvaluateLocationData, EvaluateLocationErrors, EvaluateLocationResponses, GetLivenessData, GetLivenessErrors, GetLivenessResponses, GetObservationDayData, GetObservationDayErrors, GetObservationDayResponses, GetObservationHoursData, GetObservationHoursErrors, GetObservationHoursResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetRouteData, GetRouteErrors, GetRouteEvaluationData, GetRouteEvaluationErrors, GetRouteEvaluationResponses, GetRouteResponses, ListObservationStationsData, ListObservationStationsErrors, ListObservationStationsResponses, ListRoutesData, ListRoutesErrors, ListRoutesResponses, ResolveGeographicNameData, ResolveGeographicNameErrors, ResolveGeographicNameResponses, SearchGeographicNamesData, SearchGeographicNamesErrors, SearchGeographicNamesResponses } from './types.gen';
+import type { EvaluateLocationData, EvaluateLocationErrors, EvaluateLocationResponses, GetLivenessData, GetLivenessErrors, GetLivenessResponses, GetObservationComparisonsData, GetObservationComparisonsErrors, GetObservationComparisonsResponses, GetObservationDayData, GetObservationDayErrors, GetObservationDayResponses, GetObservationHoursData, GetObservationHoursErrors, GetObservationHoursResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetRouteData, GetRouteErrors, GetRouteEvaluationData, GetRouteEvaluationErrors, GetRouteEvaluationResponses, GetRouteResponses, ListObservationStationsData, ListObservationStationsErrors, ListObservationStationsResponses, ListRoutesData, ListRoutesErrors, ListRoutesResponses, ResolveGeographicNameData, ResolveGeographicNameErrors, ResolveGeographicNameResponses, SearchGeographicNamesData, SearchGeographicNamesErrors, SearchGeographicNamesResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -109,3 +109,8 @@ export const getObservationDay = <ThrowOnError extends boolean = false>(options:
  * Read a station day's hourly observations
  */
 export const getObservationHours = <ThrowOnError extends boolean = false>(options: Options<GetObservationHoursData, ThrowOnError>): RequestResult<GetObservationHoursResponses, GetObservationHoursErrors, ThrowOnError> => (options.client ?? client).get<GetObservationHoursResponses, GetObservationHoursErrors, ThrowOnError>({ url: '/api/v1/observation-stations/{stationId}/days/{date}/hours', ...options });
+
+/**
+ * Compare a station day's original daily observations across years
+ */
+export const getObservationComparisons = <ThrowOnError extends boolean = false>(options: Options<GetObservationComparisonsData, ThrowOnError>): RequestResult<GetObservationComparisonsResponses, GetObservationComparisonsErrors, ThrowOnError> => (options.client ?? client).get<GetObservationComparisonsResponses, GetObservationComparisonsErrors, ThrowOnError>({ url: '/api/v1/observation-stations/{stationId}/days/{date}/comparisons', ...options });
