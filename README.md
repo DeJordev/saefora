@@ -20,18 +20,23 @@ Sae Fora funciona hoxe en local, para desenvolvemento. Xa permite:
   superior e valóranse as rutas de ata 12 horas tras o redondeo. Para un punto
   escollido por nome, coordenadas ou mapa, pódense elixir xanelas de 2, 4 ou 6
   horas.
+- Arquivar as observacións diarias das estacións de MeteoGalicia cunha
+  [carga desde a liña de comandos](docs/reference/cli.md#arquivo-de-observacións)
+  e consultar, por estación e data, o resumo, as horas e a comparación con
+  outros anos.
 - Ofrecer estas consultas mediante a API REST pública e o cliente web
   estático, dispoñible en galego e en castelán.
 
 As valoracións son información para decidir, non unha garantía do tempo nin
 da seguridade dunha actividade. Para empezar, segue as guías para
-[consultar as xanelas dunha ruta](docs/how-to/consult-route-windows.md) ou
-[dun punto](docs/how-to/consult-location-windows.md).
+[consultar as xanelas dunha ruta](docs/how-to/consult-route-windows.md),
+[dun punto](docs/how-to/consult-location-windows.md) ou
+[as observacións históricas](docs/how-to/consult-observations.md).
 
 Aínda non hai despregamento nin servizo aberto ao público, nin programador
-que sincronice a predición de forma periódica. Tampouco inclúe estacións,
-observacións nin comparacións históricas, contas, seguimento, envío de
-contido por parte das persoas usuarias nin escalada.
+que sincronice a predición ou as observacións de forma periódica. Tampouco
+inclúe contas, seguimento, envío de contido por parte das persoas usuarias
+nin escalada.
 
 ## Principios
 

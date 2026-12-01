@@ -67,11 +67,15 @@ async function load() {
       path: { stationId: props.stationId, date: props.date },
       signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12_000)]),
     })
-    if (!Array.isArray(result.data?.measurements)) throw new Error('Hourly observations unavailable')
+    // The parent has already opened a valid station day. A 400 here means the
+    // archive has no daily measurements or existing hourly window to serve.
+    if (result.response?.status !== 400 && !Array.isArray(result.data?.measurements)) {
+      throw new Error('Hourly observations unavailable')
+    }
     if (controller.signal.aborted) return
     if (retryButton.value && document.activeElement === retryButton.value) title.value?.focus()
     detail.value = result.data
-    status.value = result.data.measurements.length ? 'ready' : 'empty'
+    status.value = result.data?.measurements.length ? 'ready' : 'empty'
   } catch {
     if (!controller.signal.aborted) status.value = 'unavailable'
   } finally {

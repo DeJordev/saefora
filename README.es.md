@@ -20,18 +20,23 @@ Sae Fora funciona hoy en local, para desarrollo. Ya permite:
   redondea a la hora superior y se valoran las rutas de hasta 12 horas tras el
   redondeo. Para un punto elegido por nombre, coordenadas o mapa, se pueden
   elegir ventanas de 2, 4 o 6 horas.
+- Archivar las observaciones diarias de las estaciones de MeteoGalicia con una
+  [carga desde la línea de comandos](docs/reference/cli.md#arquivo-de-observacións)
+  y consultar, por estación y fecha, el resumen, las horas y la comparación con
+  otros años.
 - Ofrecer estas consultas mediante la API REST pública y el cliente web
   estático, disponible en gallego y en castellano.
 
 Las valoraciones son información para decidir, no una garantía del tiempo ni
 de la seguridad de una actividad. Para empezar, sigue las guías (en gallego)
-para [consultar las ventanas de una ruta](docs/how-to/consult-route-windows.md)
-o [de un punto](docs/how-to/consult-location-windows.md).
+para [consultar las ventanas de una ruta](docs/how-to/consult-route-windows.md),
+[de un punto](docs/how-to/consult-location-windows.md) o
+[las observaciones históricas](docs/how-to/consult-observations.md).
 
 Todavía no hay despliegue ni servicio abierto al público, ni programador que
-sincronice la predicción de forma periódica. Tampoco incluye estaciones,
-observaciones ni comparaciones históricas, cuentas, seguimiento, envío de
-contenido por parte de las personas usuarias ni escalada.
+sincronice la predicción o las observaciones de forma periódica. Tampoco
+incluye cuentas, seguimiento, envío de contenido por parte de las personas
+usuarias ni escalada.
 
 ## Principios
 

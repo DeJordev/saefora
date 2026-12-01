@@ -319,6 +319,8 @@ Tras confirmar o punto, «Observacións históricas» dá acceso ao selector do
 arquivo. A consulta dunha localización non dispón da altitude do punto, así
 que podes escoller a estación e a data directamente. O arquivo consulta o
 rexistro da estación e da data, e a ligazón non inclúe as coordenadas do punto.
+Consulta a [guía do histórico](consult-observations.md) para ler o resumo,
+as horas e as comparacións.
 
 ## 11. Privacidade, fontes e límites
 

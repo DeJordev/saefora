@@ -136,3 +136,31 @@ it.each([
     view.unmount()
   }
 })
+
+it('shows no hourly readings for a valid archived day without daily measurements', async () => {
+  history.replaceState({}, '', '/observacions/?station=10124&date=2024-02-29')
+  const station = { id: 10124, name: 'Santiago-EOAS' }
+  const fetch = vi.fn(async (request: Request) => {
+    const path = new URL(request.url).pathname
+    if (path.endsWith('/hours')) return Response.json({ code: 'invalid_request' }, { status: 400 })
+    if (path.endsWith('/comparisons')) return Response.json({ series: [] })
+    if (path.endsWith('/2024-02-29')) {
+      return Response.json({
+        station, date: '2024-02-29', measurements: [], coverage: [],
+        sourceUrl: 'https://abertos.xunta.gal/', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+      })
+    }
+    return Response.json([station])
+  })
+  vi.stubGlobal('fetch', fetch)
+  const view = mount(ObservationExplorer, { props: { locale: 'gl', path: '/observacions/' } })
+  try {
+    await flushPromises()
+    expect(view.text()).toContain('Non hai rexistros para esta estación e data.')
+    expect(view.text()).toContain('Non hai lecturas horarias para esta estación e data.')
+    expect(view.text()).toContain('Non hai medidas orixinais válidas para a comparación.')
+    expect(view.find('section button').exists()).toBe(false)
+  } finally {
+    view.unmount()
+  }
+})

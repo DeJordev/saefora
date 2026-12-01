@@ -162,6 +162,8 @@ antes de consultar. Son observacións da estación que elixas.
 Se falta a altitude do punto ou non hai estacións que cumpran ambos os
 límites, usa «Escoller unha estación directamente». Para a mesma estación e
 data, as dúas entradas abren o mesmo rexistro do arquivo.
+Consulta a [guía do histórico](consult-observations.md) para ler o resumo,
+as horas e as comparacións.
 
 ## Cando non hai xanelas
 
