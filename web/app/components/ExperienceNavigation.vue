@@ -1,6 +1,6 @@
 <script lang="ts">
 /** A public section reachable from the section navigation. */
-export type Experience = 'routes' | 'locations' | 'methodology'
+export type Experience = 'routes' | 'locations' | 'methodology' | 'sources'
 
 /**
  * How the visited page relates to the current experience, as its
@@ -13,9 +13,10 @@ export type ExperiencePosition = 'page' | 'location'
 <script setup lang="ts">
 import { messages, type Locale } from '../i18n/messages'
 import { methodologyMessages, methodologyPaths } from '../trustandmethodology/messages'
+import { sourceMessages, sourcePaths } from '../trustandmethodology/source-messages'
 
 /**
- * Section navigation for the public experiences and methodology. Plain
+ * Section navigation for the public experiences and editorial pages. Plain
  * same-locale links open each section's entry without carrying any
  * selection, and work without scripting.
  */
@@ -52,6 +53,12 @@ const entries = {
           :href="methodologyPaths[locale]"
           :aria-current="current === 'methodology' ? position : undefined"
         >{{ methodologyMessages[locale].title }}</a>
+      </li>
+      <li>
+        <a
+          :href="sourcePaths[locale]"
+          :aria-current="current === 'sources' ? position : undefined"
+        >{{ sourceMessages[locale].title }}</a>
       </li>
     </ul>
   </nav>

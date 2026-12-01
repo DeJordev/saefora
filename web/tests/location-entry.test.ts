@@ -70,6 +70,7 @@ const locationsCurrent: NavigationLink[] = [
   { text: 'Rutas', href: '/rutas/', current: undefined },
   { text: 'Localizacións', href: '/localizacions/', current: 'page' },
   { text: 'Metodoloxía', href: '/metodoloxia/', current: undefined },
+  { text: 'Fontes e licenzas', href: '/fontes-e-licenzas/', current: undefined },
 ]
 
 describe('Galician location entry', () => {
@@ -172,7 +173,7 @@ describe('Galician location entry composed by the app', () => {
 
     expect(wrapper.findAll('form, input, select, textarea, button')).toHaveLength(0)
     const hrefs = wrapper.findAll('a').map((link) => link.attributes('href'))
-    expect(hrefs).toEqual(['/rutas/', '/localizacions/', '/metodoloxia/'])
+    expect(hrefs).toEqual(['/rutas/', '/localizacions/', '/metodoloxia/', '/fontes-e-licenzas/'])
   })
 
   it('recognizes the entry without its trailing slash', () => {
@@ -215,6 +216,7 @@ describe('Galician location entry composed by the app', () => {
       { text: 'Rutas', href: '/rutas/', current: 'page' },
       { text: 'Localizacións', href: '/localizacions/', current: undefined },
       { text: 'Metodoloxía', href: '/metodoloxia/', current: undefined },
+      { text: 'Fontes e licenzas', href: '/fontes-e-licenzas/', current: undefined },
     ])
 
     visit('/localizacions/')
@@ -241,7 +243,8 @@ describe('Galician location entry composed by the app', () => {
     expect(html).toContain('<nav aria-label="Seccións"><ul>'
       + '<li><a href="/rutas/">Rutas</a></li>'
       + '<li><a href="/localizacions/" aria-current="page">Localizacións</a></li>'
-      + '<li><a href="/metodoloxia/">Metodoloxía</a></li></ul></nav>'
+      + '<li><a href="/metodoloxia/">Metodoloxía</a></li>'
+      + '<li><a href="/fontes-e-licenzas/">Fontes e licenzas</a></li></ul></nav>'
       + '<!--[--><header>Sae Fora</header>')
   })
 })

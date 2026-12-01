@@ -120,12 +120,13 @@ function requireLandmarks(document, documentPath) {
 
 // The exact section navigation is the only list and route link a catalogue
 // shell may carry. A component scope attribute is the only variation allowed.
-function catalogueNavigation({ label, routesHref, locationsHref, locations, methodologyHref, methodology }) {
+function catalogueNavigation({ label, routesHref, locationsHref, locations, methodologyHref, methodology, sourcesHref, sources }) {
   const scope = '(?: data-v-[0-9a-f]{8})*'
   return new RegExp(`<nav aria-label="${label}"${scope}><ul${scope}>`
     + `<li${scope}><a href="${routesHref}" aria-current="page"${scope}>Rutas</a></li>`
     + `<li${scope}><a href="${locationsHref}"${scope}>${locations}</a></li>`
-    + `<li${scope}><a href="${methodologyHref}"${scope}>${methodology}</a></li></ul></nav>`)
+    + `<li${scope}><a href="${methodologyHref}"${scope}>${methodology}</a></li>`
+    + `<li${scope}><a href="${sourcesHref}"${scope}>${sources}</a></li></ul></nav>`)
 }
 
 // Removes the recognized navigation so the shell's leak checks still apply to
@@ -221,6 +222,8 @@ const pages = [
       locations: 'Localizacións',
       methodologyHref: '/metodoloxia/',
       methodology: 'Metodoloxía',
+      sourcesHref: '/fontes-e-licenzas/',
+      sources: 'Fontes e licenzas',
     }),
     forbidden: catalogueShellForbidden,
   },
@@ -243,6 +246,8 @@ const pages = [
       locations: 'Localizaciones',
       methodologyHref: '/es/metodologia/',
       methodology: 'Metodología',
+      sourcesHref: '/es/fuentes-y-licencias/',
+      sources: 'Fuentes y licencias',
     }),
     forbidden: catalogueShellForbidden,
   },
@@ -263,6 +268,7 @@ const pages = [
       'href="/rutas/"',
       'href="/localizacions/" aria-current="page"',
       'href="/metodoloxia/"',
+      'href="/fontes-e-licenzas/"',
       '<section aria-labelledby="methodology-heading">',
       'Como valoramos as condicións',
       'MeteoGalicia (MeteoSIX)',
@@ -287,6 +293,7 @@ const pages = [
       'href="/es/rutas/"',
       'href="/es/localizaciones/" aria-current="page"',
       'href="/es/metodologia/"',
+      'href="/es/fuentes-y-licencias/"',
       '<section aria-labelledby="methodology-heading">',
       'Cómo valoramos las condiciones',
       'MeteoGalicia (MeteoSIX)',

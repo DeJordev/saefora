@@ -22,6 +22,8 @@ JavaScript; sen el, un aviso indica que a consulta o necesita.
 A ligazón «Metodoloxía» («Metodología») na navegación abre a explicación
 xeral da valoración e do histórico de estacións. Está dispoñible sen
 JavaScript e permite cambiar de idioma sen saír da explicación.
+Na mesma navegación, «Fontes e licenzas» («Fuentes y licencias») reúne a
+procedencia, os usos e as condicións publicadas para cada conxunto de datos.
 
 Antes das coordenadas está «Buscar un lugar polo nome». Mentres escribes non
 se envía nada; ao premer «Buscar» ou Intro nese campo, o texto chega a
