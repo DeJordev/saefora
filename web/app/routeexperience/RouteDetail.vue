@@ -32,8 +32,8 @@
  * route status line, and only if the consultation is still current.
  *
  * With a configured style, the shown publication's map follows the facts. A
- * withdrawal that removes it while focused moves focus to the unavailable
- * status line, unless focus has since moved elsewhere.
+ * withdrawal that removes a focused route control moves focus to the
+ * unavailable status line, unless focus has since moved elsewhere.
  *
  * The methodology disclosure comes last for as long as route facts are shown,
  * explaining the applied policy or, without one, the documented policy. It is
@@ -46,6 +46,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
 import { methodologyPolicy } from '../hikingevaluation/methodology-policy'
 import { messages, type Locale } from '../i18n/messages'
+import ObservationContext from '../observationhistory/ObservationContext.vue'
 import RouteEvaluationSummary from './RouteEvaluationSummary.vue'
 import RouteDetailMap from './RouteDetailMap.vue'
 import RouteFacts from './RouteFacts.vue'
@@ -90,6 +91,7 @@ const summary = ref<InstanceType<typeof RouteEvaluationSummary>>()
 const contextPanel = ref<InstanceType<typeof RouteForecastContext>>()
 const routeFacts = ref<InstanceType<typeof RouteFacts>>()
 const routeMap = ref<InstanceType<typeof RouteDetailMap>>()
+const observationContext = ref<InstanceType<typeof ObservationContext>>()
 
 const text = computed(() => messages[props.locale].detail)
 const shownRoute = computed(() => shownPublication.value?.route)
@@ -190,9 +192,9 @@ onMounted(() => {
 })
 
 watch(shownPublication, (current) => emit('shown', current))
-// Check focus before the render removes the source links or map.
+// Check focus before the render removes the route controls.
 watch(shownPublication, async (current) => {
-  const heldFocus = routeFacts.value?.containsFocus() || routeMap.value?.containsFocus()
+  const heldFocus = routeFacts.value?.containsFocus() || routeMap.value?.containsFocus() || observationContext.value?.containsFocus()
   if (current !== undefined || !heldFocus) {
     return
   }
@@ -266,6 +268,13 @@ watch([shownEvaluation, () => shownRoute.value?.id], ([evaluation, id], [, previ
         :context="context"
         :refresh="refresh"
         @refresh="refreshEvaluation"
+      />
+      <ObservationContext
+        v-if="shownRoute.evaluationPoints?.length"
+        :key="shownRoute.id"
+        ref="observationContext"
+        :locale="locale"
+        :points="shownRoute.evaluationPoints"
       />
       <RouteMethodology
         :key="routeId"

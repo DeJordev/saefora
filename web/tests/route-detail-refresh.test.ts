@@ -372,13 +372,26 @@ describe('RouteDetail manual refresh', () => {
   it('does not take focus to the unavailable message after focus moved elsewhere', async () => {
     const { detail, settlements } = await opened()
     await refresh(detail)
-    ;(detail.get('a').element as HTMLAnchorElement).focus()
+    const catalogueLink = detail.get<HTMLAnchorElement>('a[href="/rutas/"]').element
+    catalogueLink.focus()
 
     settlements[1]!(failure(404))
     await flushPromises()
 
     expect(routeStatus(detail)).toBe(UNAVAILABLE)
-    expect(document.activeElement).toBe(detail.get('a').element)
+    expect(document.activeElement).toBe(catalogueLink)
+  })
+
+  it('moves focus to the unavailable message when withdrawal removes the historical entry', async () => {
+    const { detail, settlements } = await opened()
+    await refresh(detail)
+    detail.get<HTMLAnchorElement>('a[href="/observacions/"]').element.focus()
+
+    settlements[1]!(failure(404))
+    await flushPromises()
+
+    expect(routeStatus(detail)).toBe(UNAVAILABLE)
+    expect(document.activeElement).toBe(detail.get('article > [role="status"]').element)
   })
 
   it('aborts a pending refresh on route change and ignores its late answers', async () => {

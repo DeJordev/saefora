@@ -384,13 +384,13 @@ paths:
       tags: [observations]
       responses:
         "200":
-          description: Station inventory, possibly empty
+          description: Station inventory with public positions and available station altitudes, possibly empty
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/ObservationStation"
+                  $ref: "#/components/schemas/ObservationStationInventoryItem"
         "500":
           $ref: "#/components/responses/InternalError"
   /api/v1/observation-stations/{stationId}/days/{date}:
@@ -555,6 +555,20 @@ components:
           format: int32
         name:
           type: string
+    ObservationStationInventoryItem:
+      allOf:
+        - $ref: "#/components/schemas/ObservationStation"
+        - type: object
+          required: [latitude, longitude]
+          properties:
+            latitude:
+              $ref: "#/components/schemas/Latitude"
+            longitude:
+              $ref: "#/components/schemas/Longitude"
+            altitudeMeters:
+              description: Published station altitude in metres, when known.
+              type: number
+              format: double
     ObservationDay:
       type: object
       required: [station, date, measurements, coverage, sourceUrl, licenseUrl]

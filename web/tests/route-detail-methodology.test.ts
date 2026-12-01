@@ -119,9 +119,9 @@ function identity(detail: VueWrapper) {
   return methodology(detail).get('p').text()
 }
 
-// Element ids or tags of the article's sections and disclosure, in order.
+// Relative order of forecast sections and their methodology disclosure.
 function order(detail: VueWrapper) {
-  return detail.findAll('article > section, article > details')
+  return detail.findAll('article > section[aria-labelledby^="route-"], article > details')
     .map((element) => element.attributes('aria-labelledby') ?? element.element.tagName.toLowerCase())
 }
 

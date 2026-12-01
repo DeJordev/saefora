@@ -421,7 +421,9 @@ definen `Cache-Control: no-store`.
 
 ## Observacións históricas
 
-`GET /api/v1/observation-stations` lista as estacións do arquivo.
+`GET /api/v1/observation-stations` lista as estacións do arquivo con
+identificador, nome, latitude e lonxitude WGS 84, e `altitudeMeters` cando
+a fonte ofrece a altitude da estación.
 `GET /api/v1/observation-stations/{stationId}/days/{date}` consulta o día UTC
 `AAAA-MM-DD` da estación. Unha estación coñecida sen rexistros nun día xa
 arquivado devolve `200` cunha lista baleira. Unha estación descoñecida, unha

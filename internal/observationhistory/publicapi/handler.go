@@ -48,7 +48,13 @@ func (h Handler) ListObservationStations(ctx context.Context, _ api.ListObservat
 	}
 	items := make(api.ListObservationStations200JSONResponse, 0, len(stations))
 	for _, station := range stations {
-		items = append(items, api.ObservationStation{Id: station.ID, Name: station.Name})
+		if station.Latitude == nil || station.Longitude == nil {
+			return nil, fmt.Errorf("observation station %d has no position", station.ID)
+		}
+		items = append(items, api.ObservationStationInventoryItem{
+			Id: station.ID, Name: station.Name, Latitude: *station.Latitude, Longitude: *station.Longitude,
+			AltitudeMeters: station.Altitude,
+		})
 	}
 	return items, nil
 }

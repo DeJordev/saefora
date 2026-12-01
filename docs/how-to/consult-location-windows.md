@@ -313,6 +313,13 @@ podes seguir confirmando coordenadas sen mapa. Un mapa fallado ou substituído
 xa non prepara puntos. Volver abrir a páxina ou cambiar de idioma deixa o mapa
 sen activar.
 
+## Consultar observacións históricas
+
+Tras confirmar o punto, «Observacións históricas» dá acceso ao selector do
+arquivo. A consulta dunha localización non dispón da altitude do punto, así
+que podes escoller a estación e a data directamente. O arquivo consulta o
+rexistro da estación e da data, e a ligazón non inclúe as coordenadas do punto.
+
 ## 11. Privacidade, fontes e límites
 
 - Na petición de valoración, as coordenadas envíanse ao servidor de Sae Fora

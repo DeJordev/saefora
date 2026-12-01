@@ -1681,6 +1681,16 @@ type ObservationStation struct {
 	Name string `json:"name"`
 }
 
+// ObservationStationInventoryItem defines model for ObservationStationInventoryItem.
+type ObservationStationInventoryItem struct {
+	// AltitudeMeters Published station altitude in metres, when known.
+	AltitudeMeters *float64  `json:"altitudeMeters,omitempty"`
+	Id             int32     `json:"id"`
+	Latitude       Latitude  `json:"latitude"`
+	Longitude      Longitude `json:"longitude"`
+	Name           string    `json:"name"`
+}
+
 // PointOrder 1-based order of an evaluation point: the editorial order of a route point, and always 1 for a location.
 type PointOrder = int
 
@@ -4614,7 +4624,7 @@ type ListObservationStationsResponseObject interface {
 	VisitListObservationStationsResponse(w http.ResponseWriter) error
 }
 
-type ListObservationStations200JSONResponse []ObservationStation
+type ListObservationStations200JSONResponse []ObservationStationInventoryItem
 
 func (response ListObservationStations200JSONResponse) VisitListObservationStationsResponse(w http.ResponseWriter) error {
 

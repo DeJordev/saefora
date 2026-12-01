@@ -44,6 +44,7 @@ func TestObservationArchiveRevisesMeasuresAndServesStationDays(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	assertObservationInventoryPosition(t, server.Handler)
 	assertObservationDay(t, server.Handler, stationPath+"2024-02-29", 1, 0)
 	row.Quality = 5
 	*row.Value = 3
@@ -51,6 +52,25 @@ func TestObservationArchiveRevisesMeasuresAndServesStationDays(t *testing.T) {
 	assertObservationDay(t, server.Handler, stationPath+"2024-02-29", 5, 3)
 	assertObservationStatuses(t, server.Handler)
 	assertObservationProgress(t, ctx, archive, day)
+}
+
+func assertObservationInventoryPosition(t *testing.T, handler http.Handler) {
+	t.Helper()
+	res := httptest.NewRecorder()
+	handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/api/v1/observation-stations", nil))
+	var inventory []api.ObservationStationInventoryItem
+	if err := json.Unmarshal(res.Body.Bytes(), &inventory); res.Code != http.StatusOK || err != nil {
+		t.Fatalf("got HTTP %d: %s (%v)", res.Code, res.Body, err)
+	}
+	for _, station := range inventory {
+		if station.Id == testStationID {
+			if station.Name != "Example station" || station.Latitude != 42.88 || station.Longitude != -8.55 || station.AltitudeMeters != nil {
+				t.Fatalf("incorrect station metadata: %+v", station)
+			}
+			return
+		}
+	}
+	t.Fatal("station missing from the public inventory")
 }
 
 func createObservationStation(t *testing.T, ctx context.Context, archive postgres.Archive, pool *pgxpool.Pool) {

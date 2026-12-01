@@ -2,6 +2,7 @@ package publicapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http/httptest"
 	"testing"
@@ -20,6 +21,41 @@ func (r reader) Day(_ context.Context, id int32, date time.Time) (history.Day, e
 }
 func (r reader) Comparisons(context.Context, int32, time.Time) ([]history.ComparisonSeries, error) {
 	return nil, r.err
+}
+
+type inventoryReader struct {
+	reader
+	stations []history.Station
+}
+
+func (r inventoryReader) Stations(context.Context) ([]history.Station, error) {
+	return r.stations, nil
+}
+
+func TestStationInventoryIncludesPositionAndAvailableAltitude(t *testing.T) {
+	lat, lon, seaLevel := 42.88, -8.55, 0.0
+	handler := New(inventoryReader{stations: []history.Station{
+		{ID: 1, Name: "Coast", Latitude: &lat, Longitude: &lon, Altitude: &seaLevel},
+		{ID: 2, Name: "Inland", Latitude: &lat, Longitude: &lon},
+	}})
+	result, err := handler.ListObservationStations(t.Context(), api.ListObservationStationsRequestObject{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	if err := result.VisitListObservationStationsResponse(w); err != nil {
+		t.Fatal(err)
+	}
+	var stations []map[string]any
+	if err := json.Unmarshal(w.Body.Bytes(), &stations); err != nil || len(stations) != 2 {
+		t.Fatalf("invalid inventory: %s (%v)", w.Body, err)
+	}
+	if stations[0]["latitude"] != lat || stations[0]["longitude"] != lon || stations[0]["altitudeMeters"] != seaLevel {
+		t.Fatalf("missing public position or sea-level altitude: %v", stations[0])
+	}
+	if _, ok := stations[1]["altitudeMeters"]; ok {
+		t.Fatalf("unknown altitude must be omitted: %v", stations[1])
+	}
 }
 
 func TestStationDayDistinguishesEmptyInvalidAndReadFailure(t *testing.T) {

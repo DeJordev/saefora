@@ -9,6 +9,15 @@ export type ObservationStation = {
     name: string;
 };
 
+export type ObservationStationInventoryItem = ObservationStation & {
+    latitude: Latitude;
+    longitude: Longitude;
+    /**
+     * Published station altitude in metres, when known.
+     */
+    altitudeMeters?: number;
+};
+
 export type ObservationDay = {
     station: ObservationStation;
     date: string;
@@ -1248,9 +1257,9 @@ export type ListObservationStationsError = ListObservationStationsErrors[keyof L
 
 export type ListObservationStationsResponses = {
     /**
-     * Station inventory, possibly empty
+     * Station inventory with public positions and available station altitudes, possibly empty
      */
-    200: Array<ObservationStation>;
+    200: Array<ObservationStationInventoryItem>;
 };
 
 export type ListObservationStationsResponse = ListObservationStationsResponses[keyof ListObservationStationsResponses];

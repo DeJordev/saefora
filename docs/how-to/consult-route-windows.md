@@ -151,6 +151,18 @@ reciben os metadatos normais dunha conexión e a zona mirada; a cartografía
 mostra o recoñecemento «© Instituto Geográfico Nacional, CC BY 4.0 scne.es».
 Consulta [privacidade e rede](../explanation/route-cartography.md#privacidade-e-rede).
 
+## Consultar observacións históricas
+
+Na ficha da ruta, escolle un punto representativo e a data do rexistro.
+Suxírese a estación máis próxima entre as que están a 10 km ou menos e teñen
+unha diferenza de altitude de 200 m ou menos. Podes escoller outra estación
+que cumpra ambos os límites e ver a súa distancia e diferenza de altitude
+antes de consultar. Son observacións da estación que elixas.
+
+Se falta a altitude do punto ou non hai estacións que cumpran ambos os
+límites, usa «Escoller unha estación directamente». Para a mesma estación e
+data, as dúas entradas abren o mesmo rexistro do arquivo.
+
 ## Cando non hai xanelas
 
 | Mensaxe ou situación | Que significa | Que podes facer |

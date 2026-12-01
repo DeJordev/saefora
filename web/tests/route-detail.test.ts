@@ -227,7 +227,7 @@ describe('RouteDetail facts', () => {
 
     expect(detail.find('img').exists()).toBe(false)
     expect(detail.find('script').exists()).toBe(false)
-    expect(detail.findAll('a').map((link) => link.attributes('href'))).toEqual(['/rutas/'])
+    expect(detail.findAll('a').map((link) => link.attributes('href'))).toEqual(['/observacions/', '/rutas/'])
     expect(detail.get('h1').text()).toBe('<img src=x onerror="alert(1)">Ruta')
   })
 

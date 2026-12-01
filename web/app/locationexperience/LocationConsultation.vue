@@ -18,6 +18,7 @@ import { computed, ref } from 'vue'
 
 import type { LocationDurationHours, LocationEvaluationOutcome } from '../../generated/types.gen'
 import type { Locale } from '../i18n/messages'
+import ObservationContext from '../observationhistory/ObservationContext.vue'
 import type { DayReport } from './LocationCandidateDays.vue'
 import LocationConsultationResult from './LocationConsultationResult.vue'
 import LocationMap from './LocationMap.vue'
@@ -298,6 +299,11 @@ function refresh() {
         :date="displayedDate"
       />
     </LocationConsultationResult>
+    <ObservationContext
+      v-if="confirmed"
+      :locale="locale"
+      :location="confirmed"
+    />
     <LocationMap
       :locale="locale"
       :point="confirmed"
