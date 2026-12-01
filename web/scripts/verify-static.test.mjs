@@ -21,6 +21,7 @@ function staticDocument({ lang, canonical, alternateLanguage, alternate, head = 
 const locationBody = '<header>Sae Fora <nav aria-label="Seccións"><ul>'
   + '<li><a href="/rutas/">Rutas</a></li>'
   + '<li><a href="/localizacions/" aria-current="page">Localizacións</a></li>'
+  + '<li><a href="/metodoloxia/">Metodoloxía</a></li>'
   + '</ul></nav></header><main><h1>Consultar o tempo nunha localización</h1>'
   + '<p>Valóranse as condicións para o sendeirismo nun único punto de Galicia, durante xanelas.</p>'
   + '<p>Unha categoría favorable non garante o tempo futuro nin certifica que a actividade sexa segura.</p>'
@@ -32,6 +33,7 @@ const locationBody = '<header>Sae Fora <nav aria-label="Seccións"><ul>'
 const spanishLocationBody = '<header>Sae Fora <nav aria-label="Secciones"><ul>'
   + '<li><a href="/es/rutas/">Rutas</a></li>'
   + '<li><a href="/es/localizaciones/" aria-current="page">Localizaciones</a></li>'
+  + '<li><a href="/es/metodologia/">Metodología</a></li>'
   + '</ul></nav></header><main><h1>Consultar el tiempo en una localización</h1>'
   + '<p>Se valoran las condiciones para el senderismo en un único punto de Galicia, durante ventanas.</p>'
   + '<p>Una categoría favorable no garantiza el tiempo futuro ni certifica que la actividad sea segura.</p>'
@@ -139,10 +141,12 @@ const replaceInSpanishCatalogue = (search, replacement) => replaceIn('es/rutas/i
 
 const catalogueNavigation = '<nav aria-label="Seccións"><ul>'
   + '<li><a href="/rutas/" aria-current="page">Rutas</a></li>'
-  + '<li><a href="/localizacions/">Localizacións</a></li></ul></nav>'
+  + '<li><a href="/localizacions/">Localizacións</a></li>'
+  + '<li><a href="/metodoloxia/">Metodoloxía</a></li></ul></nav>'
 const spanishCatalogueNavigation = '<nav aria-label="Secciones"><ul>'
   + '<li><a href="/es/rutas/" aria-current="page">Rutas</a></li>'
-  + '<li><a href="/es/localizaciones/">Localizaciones</a></li></ul></nav>'
+  + '<li><a href="/es/localizaciones/">Localizaciones</a></li>'
+  + '<li><a href="/es/metodologia/">Metodología</a></li></ul></nav>'
 
 // The shared navigation renders before the page's own landmarks.
 function withCatalogueNavigation(files) {

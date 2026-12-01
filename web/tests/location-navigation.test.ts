@@ -72,11 +72,13 @@ function navigationLinks(wrapper: VueWrapper): NavigationLink[] {
 const galician = (current: string): NavigationLink[] => [
   { text: 'Rutas', href: '/rutas/', current },
   { text: 'Localizacións', href: '/localizacions/', current: undefined },
+  { text: 'Metodoloxía', href: '/metodoloxia/', current: undefined },
 ]
 
 const spanish = (current: string): NavigationLink[] => [
   { text: 'Rutas', href: '/es/rutas/', current },
   { text: 'Localizaciones', href: '/es/localizaciones/', current: undefined },
+  { text: 'Metodología', href: '/es/metodologia/', current: undefined },
 ]
 
 describe('route experience navigation', () => {
@@ -181,7 +183,22 @@ describe('route experience navigation', () => {
 
     expect(html).toContain('<nav aria-label="Secciones"><ul>'
       + '<li><a href="/es/rutas/" aria-current="page">Rutas</a></li>'
-      + '<li><a href="/es/localizaciones/">Localizaciones</a></li></ul></nav>')
+      + '<li><a href="/es/localizaciones/">Localizaciones</a></li>'
+      + '<li><a href="/es/metodologia/">Metodología</a></li></ul></nav>')
+  })
+})
+
+describe('methodology navigation', () => {
+  it.each([
+    ['/metodoloxia/', 'Metodoloxía'],
+    ['/es/metodologia/', 'Metodología'],
+  ])('marks %s as the current page', (path, text) => {
+    visit(path)
+    const wrapper = mountApp()
+
+    expect(wrapper.findAll('nav [aria-current]')).toHaveLength(1)
+    expect(wrapper.get('nav [aria-current="page"]').text()).toBe(text)
+    expect(wrapper.get('nav [aria-current="page"]').attributes('href')).toBe(path)
   })
 })
 

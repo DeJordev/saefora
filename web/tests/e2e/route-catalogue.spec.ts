@@ -52,7 +52,9 @@ for (const entry of catalogueLocales) {
 
     // Section navigation comes first, then the duration control; the inactive
     // map block sits between that control and the cards.
-    const [sectionsLabel, locationsName] = entry.language === 'gl' ? ['Seccións', 'Localizacións'] : ['Secciones', 'Localizaciones']
+    const [sectionsLabel, locationsName, methodologyName, methodologyPath] = entry.language === 'gl'
+      ? ['Seccións', 'Localizacións', 'Metodoloxía', '/metodoloxia/']
+      : ['Secciones', 'Localizaciones', 'Metodología', '/es/metodologia/']
     const sections = page.getByRole('navigation', { name: sectionsLabel })
     const routesLink = sections.getByRole('link', { name: 'Rutas', exact: true })
     await page.keyboard.press('Tab')
@@ -60,6 +62,10 @@ for (const entry of catalogueLocales) {
     await expect(routesLink).toHaveAttribute('aria-current', 'page')
     await page.keyboard.press('Tab')
     await expect(sections.getByRole('link', { name: locationsName, exact: true })).toBeFocused()
+    await page.keyboard.press('Tab')
+    const methodology = sections.getByRole('link', { name: methodologyName, exact: true })
+    await expect(methodology).toBeFocused()
+    await expect(methodology).toHaveAttribute('href', methodologyPath)
     await page.keyboard.press('Tab')
     await expect(page.getByLabel(entry.durationLabel)).toBeFocused()
     await page.keyboard.press('Tab')

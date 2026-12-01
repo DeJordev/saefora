@@ -3,22 +3,26 @@ import { computed } from 'vue'
 
 import ExperienceNavigation, { type Experience, type ExperiencePosition } from './components/ExperienceNavigation.vue'
 import type { Locale } from './i18n/messages'
+import { methodologyPaths } from './trustandmethodology/messages'
 
 type ExperienceSection = { locale: Locale, current: Experience, position: ExperiencePosition }
 
-const locationEntries = new Map<string, Locale>([['localizacions', 'gl'], ['es/localizaciones', 'es']])
+const sectionEntries = new Map<string, ExperienceSection>([
+  ['localizacions', { locale: 'gl', current: 'locations', position: 'page' }],
+  ['es/localizaciones', { locale: 'es', current: 'locations', position: 'page' }],
+  [methodologyPaths.gl.slice(1, -1), { locale: 'gl', current: 'methodology', position: 'page' }],
+  [methodologyPaths.es.slice(1, -1), { locale: 'es', current: 'methodology', position: 'page' }],
+])
 
 const route = useRoute()
 const experienceSection = computed(() => experienceSectionOf(route.path))
 
-// Recognizes the catalogue, detail and location entry paths by whole segments,
+// Recognizes public section entries and route detail paths by whole segments,
 // with or without a trailing slash; any other path gets no navigation.
 function experienceSectionOf(path: string): ExperienceSection | undefined {
   const segments = path.replace(/\/$/, '').split('/').slice(1)
-  const locationLocale = locationEntries.get(segments.join('/'))
-  if (locationLocale) {
-    return { locale: locationLocale, current: 'locations', position: 'page' }
-  }
+  const entry = sectionEntries.get(segments.join('/'))
+  if (entry) return entry
   const locale: Locale = segments[0] === 'es' ? 'es' : 'gl'
   const [section, routeId, ...rest] = locale === 'es' ? segments.slice(1) : segments
   if (section !== 'rutas' || routeId === '' || rest.length > 0) {

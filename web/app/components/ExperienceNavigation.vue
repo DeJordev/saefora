@@ -1,6 +1,6 @@
 <script lang="ts">
-/** A public experience reachable from the section navigation. */
-export type Experience = 'routes' | 'locations'
+/** A public section reachable from the section navigation. */
+export type Experience = 'routes' | 'locations' | 'methodology'
 
 /**
  * How the visited page relates to the current experience, as its
@@ -12,10 +12,11 @@ export type ExperiencePosition = 'page' | 'location'
 
 <script setup lang="ts">
 import { messages, type Locale } from '../i18n/messages'
+import { methodologyMessages, methodologyPaths } from '../trustandmethodology/messages'
 
 /**
- * Section navigation between the route and location experiences. Plain
- * same-locale links open each experience's entry without carrying any
+ * Section navigation for the public experiences and methodology. Plain
+ * same-locale links open each section's entry without carrying any
  * selection, and work without scripting.
  */
 defineProps<{
@@ -24,7 +25,7 @@ defineProps<{
   position: ExperiencePosition
 }>()
 
-const entries: Record<Locale, Record<Experience, string>> = {
+const entries = {
   gl: { routes: '/rutas/', locations: '/localizacions/' },
   es: { routes: '/es/rutas/', locations: '/es/localizaciones/' },
 }
@@ -46,6 +47,12 @@ const entries: Record<Locale, Record<Experience, string>> = {
           :aria-current="current === 'locations' ? position : undefined"
         >{{ messages[locale].navigation.locations }}</a>
       </li>
+      <li>
+        <a
+          :href="methodologyPaths[locale]"
+          :aria-current="current === 'methodology' ? position : undefined"
+        >{{ methodologyMessages[locale].title }}</a>
+      </li>
     </ul>
   </nav>
 </template>
@@ -62,5 +69,9 @@ nav > ul > li > a {
   min-block-size: 1.5rem;
   min-inline-size: 1.5rem;
   line-height: 1.5rem;
+}
+
+nav > ul > li > a[aria-current="page"] {
+  font-weight: bold;
 }
 </style>

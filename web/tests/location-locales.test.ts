@@ -384,6 +384,7 @@ describe('Spanish location entry', () => {
     const locationsCurrent = [
       ['Rutas', '/es/rutas/', undefined],
       ['Localizaciones', '/es/localizaciones/', 'page'],
+      ['Metodología', '/es/metodologia/', undefined],
     ]
 
     const visit = (path: string, extra: Partial<typeof route> = {}) => Object.assign(route, { path, fullPath: path, query: {}, hash: '' }, extra)
@@ -431,6 +432,7 @@ describe('Spanish location entry', () => {
       expect(links(view)).toEqual([
         ['Rutas', '/es/rutas/', 'page'],
         ['Localizaciones', '/es/localizaciones/', undefined],
+        ['Metodología', '/es/metodologia/', undefined],
       ])
 
       visit('/es/localizaciones/')
@@ -450,7 +452,8 @@ describe('Spanish location entry', () => {
       expect(html.match(/<nav\b/g)).toHaveLength(1)
       expect(html).toContain('<nav aria-label="Secciones"><ul>'
         + '<li><a href="/es/rutas/">Rutas</a></li>'
-        + '<li><a href="/es/localizaciones/" aria-current="page">Localizaciones</a></li></ul></nav>'
+        + '<li><a href="/es/localizaciones/" aria-current="page">Localizaciones</a></li>'
+        + '<li><a href="/es/metodologia/">Metodología</a></li></ul></nav>'
         + '<!--[--><header>Sae Fora</header>')
     })
   })

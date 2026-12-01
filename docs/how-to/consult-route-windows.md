@@ -106,6 +106,10 @@ versión da política aplicada, os seus límites e a fonte, MeteoGalicia
 (MeteoSIX). Os criterios explícanse en
 [valoración das condicións para o sendeirismo](../explanation/hiking-evaluation.md#criterios-da-política-hiking-v1).
 
+Na navegación da ficha, «Metodoloxía» («Metodología») abre exemplos da
+valoración dunha xanela e explica que se pode comparar no histórico dunha
+estación. A explicación xeral permite cambiar entre galego e castelán.
+
 ## 6. Revisar a predición e actualizala
 
 O bloque «Predición consultada» («Predicción consultada») mostra cando se consultou e, se houbo

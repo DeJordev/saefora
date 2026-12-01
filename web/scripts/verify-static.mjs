@@ -120,11 +120,12 @@ function requireLandmarks(document, documentPath) {
 
 // The exact section navigation is the only list and route link a catalogue
 // shell may carry. A component scope attribute is the only variation allowed.
-function catalogueNavigation({ label, routesHref, locationsHref, locations }) {
+function catalogueNavigation({ label, routesHref, locationsHref, locations, methodologyHref, methodology }) {
   const scope = '(?: data-v-[0-9a-f]{8})*'
   return new RegExp(`<nav aria-label="${label}"${scope}><ul${scope}>`
     + `<li${scope}><a href="${routesHref}" aria-current="page"${scope}>Rutas</a></li>`
-    + `<li${scope}><a href="${locationsHref}"${scope}>${locations}</a></li></ul></nav>`)
+    + `<li${scope}><a href="${locationsHref}"${scope}>${locations}</a></li>`
+    + `<li${scope}><a href="${methodologyHref}"${scope}>${methodology}</a></li></ul></nav>`)
 }
 
 // Removes the recognized navigation so the shell's leak checks still apply to
@@ -218,6 +219,8 @@ const pages = [
       routesHref: '/rutas/',
       locationsHref: '/localizacions/',
       locations: 'Localizacións',
+      methodologyHref: '/metodoloxia/',
+      methodology: 'Metodoloxía',
     }),
     forbidden: catalogueShellForbidden,
   },
@@ -238,6 +241,8 @@ const pages = [
       routesHref: '/es/rutas/',
       locationsHref: '/es/localizaciones/',
       locations: 'Localizaciones',
+      methodologyHref: '/es/metodologia/',
+      methodology: 'Metodología',
     }),
     forbidden: catalogueShellForbidden,
   },
@@ -257,6 +262,7 @@ const pages = [
       '<nav aria-label="Seccións">',
       'href="/rutas/"',
       'href="/localizacions/" aria-current="page"',
+      'href="/metodoloxia/"',
       '<section aria-labelledby="methodology-heading">',
       'Como valoramos as condicións',
       'MeteoGalicia (MeteoSIX)',
@@ -280,6 +286,7 @@ const pages = [
       '<nav aria-label="Secciones">',
       'href="/es/rutas/"',
       'href="/es/localizaciones/" aria-current="page"',
+      'href="/es/metodologia/"',
       '<section aria-labelledby="methodology-heading">',
       'Cómo valoramos las condiciones',
       'MeteoGalicia (MeteoSIX)',

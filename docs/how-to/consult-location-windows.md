@@ -19,6 +19,10 @@ Abre `/localizacions/`, ou `/es/localizaciones/` para usala en castelán. A
 páxina explica a valoración e a metodoloxía. O formulario só aparece con
 JavaScript; sen el, un aviso indica que a consulta o necesita.
 
+A ligazón «Metodoloxía» («Metodología») na navegación abre a explicación
+xeral da valoración e do histórico de estacións. Está dispoñible sen
+JavaScript e permite cambiar de idioma sen saír da explicación.
+
 Antes das coordenadas está «Buscar un lugar polo nome». Mentres escribes non
 se envía nada; ao premer «Buscar» ou Intro nese campo, o texto chega a
 CartoCiudad a través do servidor de Sae Fora. A lista mostra como moito dez
