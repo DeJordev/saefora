@@ -72,6 +72,7 @@ const locationsCurrent: NavigationLink[] = [
   { text: 'Metodoloxía', href: '/metodoloxia/', current: undefined },
   { text: 'Fontes e licenzas', href: '/fontes-e-licenzas/', current: undefined },
   { text: 'Privacidade e condicións', href: '/privacidade-e-condicions/', current: undefined },
+  { text: 'Estado do servizo', href: '/estado-do-servizo/', current: undefined },
 ]
 
 describe('Galician location entry', () => {
@@ -174,7 +175,7 @@ describe('Galician location entry composed by the app', () => {
 
     expect(wrapper.findAll('form, input, select, textarea, button')).toHaveLength(0)
     const hrefs = wrapper.findAll('a').map((link) => link.attributes('href'))
-    expect(hrefs).toEqual(['/rutas/', '/localizacions/', '/metodoloxia/', '/fontes-e-licenzas/', '/privacidade-e-condicions/'])
+    expect(hrefs).toEqual(['/rutas/', '/localizacions/', '/metodoloxia/', '/fontes-e-licenzas/', '/privacidade-e-condicions/', '/estado-do-servizo/'])
   })
 
   it('recognizes the entry without its trailing slash', () => {
@@ -219,6 +220,7 @@ describe('Galician location entry composed by the app', () => {
       { text: 'Metodoloxía', href: '/metodoloxia/', current: undefined },
       { text: 'Fontes e licenzas', href: '/fontes-e-licenzas/', current: undefined },
       { text: 'Privacidade e condicións', href: '/privacidade-e-condicions/', current: undefined },
+      { text: 'Estado do servizo', href: '/estado-do-servizo/', current: undefined },
     ])
 
     visit('/localizacions/')
@@ -247,7 +249,7 @@ describe('Galician location entry composed by the app', () => {
       + '<li><a href="/localizacions/" aria-current="page">Localizacións</a></li>'
       + '<li><a href="/metodoloxia/">Metodoloxía</a></li>'
       + '<li><a href="/fontes-e-licenzas/">Fontes e licenzas</a></li>'
-      + '<li><a href="/privacidade-e-condicions/">Privacidade e condicións</a></li></ul></nav>'
+      + '<li><a href="/privacidade-e-condicions/">Privacidade e condicións</a></li><li><a href="/estado-do-servizo/">Estado do servizo</a></li></ul></nav>'
       + '<!--[--><header>Sae Fora</header>')
   })
 })

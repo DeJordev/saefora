@@ -17,6 +17,7 @@ import (
 	"time"
 
 	api "github.com/DeJordev/saefora/internal/generated"
+	statusapi "github.com/DeJordev/saefora/internal/trustandmethodology/publicapi"
 )
 
 func TestNewConfiguresBoundedHTTPServer(t *testing.T) {
@@ -75,7 +76,10 @@ func TestNewLogsStrictHandlerFailureOnceAndReturnsSafeResponse(t *testing.T) {
 	}
 }
 
-type strictFailureHandler struct{ observationapi.Handler }
+type strictFailureHandler struct {
+	observationapi.Handler
+	statusapi.ForecastStatusHandler
+}
 
 func (strictFailureHandler) GetLiveness(context.Context, api.GetLivenessRequestObject) (api.GetLivenessResponseObject, error) {
 	return nil, errors.New("private strict handler failure")
@@ -160,7 +164,10 @@ func TestNewHidesInvalidStrictResponse(t *testing.T) {
 	}
 }
 
-type invalidResponseHandler struct{ observationapi.Handler }
+type invalidResponseHandler struct {
+	observationapi.Handler
+	statusapi.ForecastStatusHandler
+}
 
 func (invalidResponseHandler) GetLiveness(context.Context, api.GetLivenessRequestObject) (api.GetLivenessResponseObject, error) {
 	return invalidLivenessResponse{}, nil

@@ -11,12 +11,14 @@ import (
 	"github.com/DeJordev/saefora/internal/routecatalog/publicapi"
 	"github.com/DeJordev/saefora/internal/routecatalog/publicroute"
 	evaluationapi "github.com/DeJordev/saefora/internal/routeexperience/publicapi"
+	statusapi "github.com/DeJordev/saefora/internal/trustandmethodology/publicapi"
 )
 
 // apiHandler serves every API operation by delegating to the capability that
 // owns it, so health and route-catalog never learn about each other.
 type apiHandler struct {
 	health.Handler
+	statusapi.ForecastStatusHandler
 	observations observationapi.Handler
 	routes       publicapi.Handler
 	// evaluations is nil when composed without route evaluation, which must

@@ -75,6 +75,7 @@ const galician = (current: string): NavigationLink[] => [
   { text: 'Metodoloxía', href: '/metodoloxia/', current: undefined },
   { text: 'Fontes e licenzas', href: '/fontes-e-licenzas/', current: undefined },
   { text: 'Privacidade e condicións', href: '/privacidade-e-condicions/', current: undefined },
+  { text: 'Estado do servizo', href: '/estado-do-servizo/', current: undefined },
 ]
 
 const spanish = (current: string): NavigationLink[] => [
@@ -83,6 +84,7 @@ const spanish = (current: string): NavigationLink[] => [
   { text: 'Metodología', href: '/es/metodologia/', current: undefined },
   { text: 'Fuentes y licencias', href: '/es/fuentes-y-licencias/', current: undefined },
   { text: 'Privacidad y condiciones', href: '/es/privacidad-y-condiciones/', current: undefined },
+  { text: 'Estado del servicio', href: '/es/estado-del-servicio/', current: undefined },
 ]
 
 describe('route experience navigation', () => {
@@ -190,7 +192,7 @@ describe('route experience navigation', () => {
       + '<li><a href="/es/localizaciones/">Localizaciones</a></li>'
       + '<li><a href="/es/metodologia/">Metodología</a></li>'
       + '<li><a href="/es/fuentes-y-licencias/">Fuentes y licencias</a></li>'
-      + '<li><a href="/es/privacidad-y-condiciones/">Privacidad y condiciones</a></li></ul></nav>')
+      + '<li><a href="/es/privacidad-y-condiciones/">Privacidad y condiciones</a></li><li><a href="/es/estado-del-servicio/">Estado del servicio</a></li></ul></nav>')
   })
 })
 
@@ -199,6 +201,8 @@ describe('editorial navigation', () => {
     ['/metodoloxia/', 'Metodoloxía'],
     ['/fontes-e-licenzas/', 'Fontes e licenzas'],
     ['/privacidade-e-condicions/', 'Privacidade e condicións'],
+    ['/estado-do-servizo/', 'Estado do servizo'],
+    ['/es/estado-del-servicio/', 'Estado del servicio'],
     ['/es/metodologia/', 'Metodología'],
     ['/es/fuentes-y-licencias/', 'Fuentes y licencias'],
     ['/es/privacidad-y-condiciones/', 'Privacidad y condiciones'],

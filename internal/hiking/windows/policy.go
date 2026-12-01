@@ -26,6 +26,11 @@ const (
 	staleRunThreshold          = 36 * time.Hour // HE-05
 )
 
+// IsStaleRunAge reports whether a run exceeds the hiking policy age limit.
+func IsStaleRunAge(age time.Duration) bool {
+	return age > staleRunThreshold
+}
+
 func classifyPrecipitation(mm float64) hiking.Category {
 	if mm >= precipitationUnfavorable {
 		return hiking.CategoryUnfavorable

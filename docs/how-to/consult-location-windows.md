@@ -26,6 +26,10 @@ Na mesma navegación, «Fontes e licenzas» («Fuentes y licencias») reúne a
 procedencia, os usos e as condicións publicadas para cada conxunto de datos.
 «Privacidade e condicións» («Privacidad y condiciones») explica que datos
 se envían ao buscar, consultar, activar o mapa ou compartir unha ligazón.
+«Estado do servizo» («Estado del servicio») comproba por separado a
+dispoñibilidade da API e a data de referencia da execución promovida de WRF
+1 km no arquivo monitorizado. A explicación está dispoñible sen JavaScript.
+Os datos en vivo quedan pendentes ata que se poidan comprobar.
 
 Antes das coordenadas está «Buscar un lugar polo nome». Mentres escribes non
 se envía nada; ao premer «Buscar» ou Intro nese campo, o texto chega a

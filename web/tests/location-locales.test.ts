@@ -387,6 +387,7 @@ describe('Spanish location entry', () => {
       ['Metodología', '/es/metodologia/', undefined],
       ['Fuentes y licencias', '/es/fuentes-y-licencias/', undefined],
       ['Privacidad y condiciones', '/es/privacidad-y-condiciones/', undefined],
+      ['Estado del servicio', '/es/estado-del-servicio/', undefined],
     ]
 
     const visit = (path: string, extra: Partial<typeof route> = {}) => Object.assign(route, { path, fullPath: path, query: {}, hash: '' }, extra)
@@ -437,6 +438,7 @@ describe('Spanish location entry', () => {
         ['Metodología', '/es/metodologia/', undefined],
         ['Fuentes y licencias', '/es/fuentes-y-licencias/', undefined],
         ['Privacidad y condiciones', '/es/privacidad-y-condiciones/', undefined],
+        ['Estado del servicio', '/es/estado-del-servicio/', undefined],
       ])
 
       visit('/es/localizaciones/')
@@ -459,7 +461,7 @@ describe('Spanish location entry', () => {
         + '<li><a href="/es/localizaciones/" aria-current="page">Localizaciones</a></li>'
         + '<li><a href="/es/metodologia/">Metodología</a></li>'
         + '<li><a href="/es/fuentes-y-licencias/">Fuentes y licencias</a></li>'
-        + '<li><a href="/es/privacidad-y-condiciones/">Privacidad y condiciones</a></li></ul></nav>'
+        + '<li><a href="/es/privacidad-y-condiciones/">Privacidad y condiciones</a></li><li><a href="/es/estado-del-servicio/">Estado del servicio</a></li></ul></nav>'
         + '<!--[--><header>Sae Fora</header>')
     })
   })

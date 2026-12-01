@@ -13,3 +13,7 @@ versións nin detalles internos. Ambos os extremos devolven
 O proceso valida as migracións incrustadas antes de iniciar e crea o pool sen
 probar a conexión. Así pode ofrecer a comprobación de vida cando PostgreSQL
 cae. A [referencia HTTP](../reference/http-api.md) enumera respostas e corpos.
+
+A páxina Estado do servizo consulta readiness e o [resumo da execución
+promovida](../reference/http-api.md#estado-do-arquivo-de-prognósticos) por
+separado. A antigüidade do modelo non forma parte de readiness.

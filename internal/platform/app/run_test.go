@@ -24,6 +24,7 @@ import (
 	"github.com/DeJordev/saefora/internal/routeexperience/availability"
 	evaluationapi "github.com/DeJordev/saefora/internal/routeexperience/publicapi"
 	"github.com/DeJordev/saefora/internal/routeexperience/publicationtoken"
+	statusapi "github.com/DeJordev/saefora/internal/trustandmethodology/publicapi"
 )
 
 // syntheticForecastKey is disposable test material; the API never sends it.
@@ -361,6 +362,8 @@ func (c *fakeChecker) RouteAvailability() availability.Reader {
 func (c *fakeChecker) LocationEvaluations(forecastconfig.APIKey) (locationapi.Evaluator, error) {
 	return nil, nil
 }
+
+func (c *fakeChecker) ForecastStatusArchive() statusapi.PromotedRunReader { return nil }
 
 func (c *fakeChecker) ObservationArchive() observationapi.Reader { return nil }
 

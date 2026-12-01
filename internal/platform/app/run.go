@@ -31,6 +31,7 @@ import (
 	"github.com/DeJordev/saefora/internal/routeexperience/evaluate"
 	evaluationapi "github.com/DeJordev/saefora/internal/routeexperience/publicapi"
 	"github.com/DeJordev/saefora/internal/routeexperience/publicationtoken"
+	statusapi "github.com/DeJordev/saefora/internal/trustandmethodology/publicapi"
 )
 
 const (
@@ -51,6 +52,7 @@ type dependencies interface {
 	LocationEvaluations(forecastconfig.APIKey) (locationapi.Evaluator, error)
 	GeographicNames() geographicNames
 	ObservationArchive() observationapi.Reader
+	ForecastStatusArchive() statusapi.PromotedRunReader
 	ObservationHours() observationapi.HourlyReader
 	Close()
 }
@@ -256,6 +258,7 @@ func assembleHandler(deps dependencies, signer publicationtoken.Signer, location
 	evaluations := evaluationapi.NewHandler(deps.RouteEvaluations(), signer, logger)
 	options := append(deps.GeographicNames().options(logger), WithLocationEvaluation(locationapi.NewHandler(locations, logger)))
 	options = append(options, WithObservationArchive(deps.ObservationArchive()), WithObservationHours(deps.ObservationHours()))
+	options = append(options, WithForecastStatus(deps.ForecastStatusArchive(), time.Now))
 	return NewHandlerWithEvaluation(deps, deps.Routes(), deps.RouteList(), evaluations, options...)
 }
 

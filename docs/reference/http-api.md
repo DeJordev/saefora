@@ -7,6 +7,7 @@ actual expón estes extremos públicos, sen autenticación:
 |---|---|
 | `GET /api/v1/health/live` | `200 {"status":"live"}`; `500 {"status":"error"}` ante fallo interno. |
 | `GET /api/v1/health/ready` | `200 {"status":"ready"}`; `503 {"status":"unavailable"}` se a dependencia non está lista; `500 {"status":"error"}` ante fallo interno. |
+| `GET /api/v1/forecast-status` | `200` co resumo da execución promovida de WRF 1 km. `500 {"status":"error"}` se falla a lectura. Véxase [estado do arquivo](#estado-do-arquivo-de-prognósticos). |
 | `GET /api/v1/routes` | `200` cunha páxina de resumos de rutas; `400 {"code":"invalid_request"}` se `limit`, `bbox`, `maxDurationMinutes` ou `cursor` non son válidos; `500 {"status":"error"}` ante fallo interno. |
 | `GET /api/v1/routes/{routeId}` | `200` co detalle público da ruta; `400 {"code":"invalid_request"}` se `routeId` non é un UUID; `404 {"code":"not_found"}` se a ruta non está publicada; `500 {"status":"error"}` ante fallo interno. |
 | `GET /api/v1/routes/{routeId}/evaluation` | `200` co detalle público da ruta e a valoración dos seus puntos; `400 {"code":"invalid_request"}` se `routeId` non é un UUID ou hai calquera query string; `404 {"code":"not_found"}` se a ruta non está publicada; `503 {"status":"unavailable"}` se a publicación cambia de novo mentres se valora; `500 {"status":"error"}` ante fallo interno ou prazo esgotado. |
@@ -31,6 +32,19 @@ non amplían a API. O catálogo web só ofrece 120, 240, 360 ou 480 minutos,
 aínda que `maxDurationMinutes` admite calquera enteiro do seu rango, e o día
 `date` do detalle nunca se envía á API: a valoración rexeita calquera query
 string.
+
+## Estado do arquivo de prognósticos
+
+`GET /api/v1/forecast-status` le só o arquivo local monitorizado. Se aínda
+non hai unha execución promovida, responde `{"promotedRun":null}`. Cando
+a hai, responde cun obxecto `promotedRun` con `referenceTime` (data e hora
+de referencia do modelo en UTC) e `stale` (verdadeiro cando a referencia
+ten máis de 36 horas). A lectura inclúe execucións promovidas parciais.
+Unha execución só observada non substitúe a promovida.
+
+Un erro da lectura responde un `500` xenérico. O extremo non contacta con
+MeteoSIX, non inicia traballos e non mide a cobertura do arquivo. O resultado
+da [comprobación de dispoñibilidade](../explanation/readiness.md) é independente.
 
 ## Valoración dunha ruta
 

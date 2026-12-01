@@ -20,7 +20,7 @@ func Evaluate(forecast hiking.Forecast, duration hiking.Hours, now time.Time) hi
 		Points:        pointResults(forecast.Points),
 		Windows:       []hiking.Window{},
 	}
-	if result.RunAge > staleRunThreshold {
+	if IsStaleRunAge(result.RunAge) {
 		result.Warnings = []hiking.ResultWarning{{Code: hiking.WarningStaleRun, Age: result.RunAge}}
 	}
 	start := firstStart(now)

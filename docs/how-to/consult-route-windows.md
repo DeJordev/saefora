@@ -113,6 +113,10 @@ Na mesma navegación, «Fontes e licenzas» («Fuentes y licencias») reúne a
 procedencia, os usos e as condicións publicadas para cada conxunto de datos.
 «Privacidade e condicións» («Privacidad y condiciones») explica os datos
 que recibe a cartografía ao activar o mapa e os límites do servizo.
+«Estado do servizo» («Estado del servicio») comproba por separado a
+dispoñibilidade da API e a data de referencia da execución promovida de WRF
+1 km no arquivo monitorizado. A explicación está dispoñible sen JavaScript.
+Os datos en vivo quedan pendentes ata que se poidan comprobar.
 
 ## 6. Revisar a predición e actualizala
 

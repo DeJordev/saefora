@@ -3,6 +3,7 @@ import { readdirSync } from 'node:fs'
 import { methodologyPaths } from './app/trustandmethodology/messages'
 import { privacyPaths } from './app/trustandmethodology/privacy-messages'
 import { sourcePaths } from './app/trustandmethodology/source-messages'
+import { serviceStatusPaths } from './app/trustandmethodology/status-messages'
 import { SHELL_ROUTE_ID } from './scripts/route-detail-output.mjs'
 
 // Route page generation (scripts/build-routes.mjs) sets both variables: the
@@ -49,6 +50,7 @@ export default defineNuxtConfig({
         ...Object.values(methodologyPaths),
         ...Object.values(sourcePaths),
         ...Object.values(privacyPaths),
+        ...Object.values(serviceStatusPaths),
         ...(routeDetailInput ? routeDetailPaths(routeDetailInput) : []),
       ],
     },

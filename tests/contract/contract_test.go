@@ -182,12 +182,12 @@ func TestUndocumentedResponsesFailValidation(t *testing.T) {
 	}
 }
 
-func serve(t *testing.T, checker health.DependencyChecker, request *http.Request) *httptest.ResponseRecorder {
+func serve(t *testing.T, checker health.DependencyChecker, request *http.Request, options ...app.Option) *httptest.ResponseRecorder {
 	t.Helper()
 
 	routes := publicroute.NewUseCase(routeTable{}, time.Now)
 	list := publicroute.NewListUseCase(routeTable{}, time.Now)
-	server, err := httpserver.New("", app.NewHandler(checker, routes, list), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	server, err := httpserver.New("", app.NewHandler(checker, routes, list, options...), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatalf("create server: %v", err)
 	}

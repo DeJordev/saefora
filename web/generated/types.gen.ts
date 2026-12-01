@@ -114,6 +114,24 @@ export type ObservationMeasurement = {
     value?: number;
 };
 
+export type ForecastStatus = {
+    promotedRun: PromotedForecastRun;
+};
+
+/**
+ * The promoted run, or null when the archive has none.
+ */
+export type PromotedForecastRun = {
+    /**
+     * Model reference time in UTC.
+     */
+    referenceTime: string;
+    /**
+     * True when the reference time is more than 36 hours old.
+     */
+    stale: boolean;
+} | null;
+
 export type LiveHealth = {
     status: 'live';
 };
@@ -1000,6 +1018,31 @@ export type GetReadinessResponses = {
 };
 
 export type GetReadinessResponse = GetReadinessResponses[keyof GetReadinessResponses];
+
+export type GetForecastStatusData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/forecast-status';
+};
+
+export type GetForecastStatusErrors = {
+    /**
+     * An internal contract or handler failure occurred.
+     */
+    500: ErrorHealth;
+};
+
+export type GetForecastStatusError = GetForecastStatusErrors[keyof GetForecastStatusErrors];
+
+export type GetForecastStatusResponses = {
+    /**
+     * The local archive was read, including when no run is promoted.
+     */
+    200: ForecastStatus;
+};
+
+export type GetForecastStatusResponse = GetForecastStatusResponses[keyof GetForecastStatusResponses];
 
 export type ListRoutesData = {
     body?: never;

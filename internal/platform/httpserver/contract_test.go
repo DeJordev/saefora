@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	api "github.com/DeJordev/saefora/internal/generated"
+	statusapi "github.com/DeJordev/saefora/internal/trustandmethodology/publicapi"
 	"github.com/getkin/kin-openapi/openapi3filter"
 )
 
@@ -248,7 +249,10 @@ func TestNewLeavesUndocumentedRequestsToTheGeneratedRouter(t *testing.T) {
 	}
 }
 
-type healthyHandler struct{ observationapi.Handler }
+type healthyHandler struct {
+	observationapi.Handler
+	statusapi.ForecastStatusHandler
+}
 
 func (healthyHandler) GetLiveness(context.Context, api.GetLivenessRequestObject) (api.GetLivenessResponseObject, error) {
 	return api.GetLiveness200JSONResponse{

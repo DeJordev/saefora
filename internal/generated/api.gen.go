@@ -1212,6 +1212,12 @@ type ForecastRun struct {
 	Warnings      []RunWarning `json:"warnings"`
 }
 
+// ForecastStatus defines model for ForecastStatus.
+type ForecastStatus struct {
+	// PromotedRun The promoted run, or null when the archive has none.
+	PromotedRun *PromotedForecastRun `json:"promotedRun"`
+}
+
 // GeographicNameCandidate defines model for GeographicNameCandidate.
 type GeographicNameCandidate struct {
 	union json.RawMessage
@@ -1764,6 +1770,15 @@ type PrecipitationObservation struct {
 
 // PrecipitationObservationIndicator defines model for PrecipitationObservation.Indicator.
 type PrecipitationObservationIndicator string
+
+// PromotedForecastRun The promoted run, or null when the archive has none.
+type PromotedForecastRun struct {
+	// ReferenceTime Model reference time in UTC.
+	ReferenceTime time.Time `json:"referenceTime"`
+
+	// Stale True when the reference time is more than 36 hours old.
+	Stale bool `json:"stale"`
+}
 
 // ReadyEvaluation At least one candidate window, whatever its category; no favourable window is still ready.
 type ReadyEvaluation struct {
@@ -3673,6 +3688,9 @@ func (t *RouteSummary) UnmarshalJSON(b []byte) error {
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// GetForecastStatus Report the promoted WRF 1 km run of the monitored archive
+	// (GET /api/v1/forecast-status)
+	GetForecastStatus(w http.ResponseWriter, r *http.Request)
 	// ResolveGeographicName Resolve a selected geographic name into its representative point
 	// (POST /api/v1/geographic-name-resolutions)
 	ResolveGeographicName(w http.ResponseWriter, r *http.Request)
@@ -3719,6 +3737,20 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// GetForecastStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetForecastStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetForecastStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // ResolveGeographicName operation middleware
 func (siw *ServerInterfaceWrapper) ResolveGeographicName(w http.ResponseWriter, r *http.Request) {
@@ -4155,6 +4187,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/health/live", wrapper.GetLiveness)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/health/ready", wrapper.GetReadiness)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/forecast-status", wrapper.GetForecastStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/routes", wrapper.ListRoutes)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/routes/{routeId}", wrapper.GetRoute)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/routes/{routeId}/evaluation", wrapper.GetRouteEvaluation)
@@ -4194,6 +4227,50 @@ type NotFoundJSONResponse struct {
 	Body ApiError
 
 	Headers NotFoundResponseHeaders
+}
+
+type GetForecastStatusRequestObject struct {
+}
+
+type GetForecastStatusResponseObject interface {
+	VisitGetForecastStatusResponse(w http.ResponseWriter) error
+}
+
+type GetForecastStatus200ResponseHeaders struct {
+	CacheControl string
+}
+
+type GetForecastStatus200JSONResponse struct {
+	Body    ForecastStatus
+	Headers GetForecastStatus200ResponseHeaders
+}
+
+func (response GetForecastStatus200JSONResponse) VisitGetForecastStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetForecastStatus500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response GetForecastStatus500JSONResponse) VisitGetForecastStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type ResolveGeographicNameRequestObject struct {
@@ -5068,6 +5145,9 @@ func (response GetRouteEvaluation503JSONResponse) VisitGetRouteEvaluationRespons
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// GetForecastStatus Report the promoted WRF 1 km run of the monitored archive
+	// (GET /api/v1/forecast-status)
+	GetForecastStatus(ctx context.Context, request GetForecastStatusRequestObject) (GetForecastStatusResponseObject, error)
 	// ResolveGeographicName Resolve a selected geographic name into its representative point
 	// (POST /api/v1/geographic-name-resolutions)
 	ResolveGeographicName(ctx context.Context, request ResolveGeographicNameRequestObject) (ResolveGeographicNameResponseObject, error)
@@ -5143,6 +5223,30 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// GetForecastStatus operation middleware
+func (sh *strictHandler) GetForecastStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetForecastStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetForecastStatus(ctx, request.(GetForecastStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetForecastStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetForecastStatusResponseObject); ok {
+		if err := validResponse.VisitGetForecastStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // ResolveGeographicName operation middleware

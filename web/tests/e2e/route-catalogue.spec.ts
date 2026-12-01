@@ -57,11 +57,13 @@ for (const entry of catalogueLocales) {
           ['Metodoloxía', '/metodoloxia/'],
           ['Fontes e licenzas', '/fontes-e-licenzas/'],
           ['Privacidade e condicións', '/privacidade-e-condicions/'],
+          ['Estado do servizo', '/estado-do-servizo/'],
         ]]
       : ['Secciones', 'Localizaciones', [
           ['Metodología', '/es/metodologia/'],
           ['Fuentes y licencias', '/es/fuentes-y-licencias/'],
           ['Privacidad y condiciones', '/es/privacidad-y-condiciones/'],
+          ['Estado del servicio', '/es/estado-del-servicio/'],
         ]]
     const sections = page.getByRole('navigation', { name: sectionsLabel })
     const routesLink = sections.getByRole('link', { name: 'Rutas', exact: true })

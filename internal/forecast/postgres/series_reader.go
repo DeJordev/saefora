@@ -28,6 +28,21 @@ func NewSeriesReader(pool *pgxpool.Pool) *SeriesReader {
 
 var _ reads.SeriesReader = (*SeriesReader)(nil)
 
+// PromotedRunTime reads the model reference time with a single local query.
+func (r *SeriesReader) PromotedRunTime(ctx context.Context, model, grid string) (*time.Time, error) {
+	row, err := generated.New(r.pool).GetPromotedForecastReadRun(ctx, generated.GetPromotedForecastReadRunParams{
+		Model: model, Grid: grid,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read promoted forecast run time: %w", err)
+	}
+	referenceTime := fromReadInstant(row.ModelRun)
+	return &referenceTime, nil
+}
+
 // ReadCurrent implements reads.SeriesReader. The promoted pointer and every
 // row are read in one read snapshot, so a promotion committing meanwhile
 // yields either the old run or the new one.

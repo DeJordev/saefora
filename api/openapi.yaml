@@ -49,6 +49,23 @@ paths:
                 $ref: "#/components/schemas/UnavailableHealth"
         "500":
           $ref: "#/components/responses/InternalError"
+  /api/v1/forecast-status:
+    get:
+      operationId: getForecastStatus
+      summary: Report the promoted WRF 1 km run of the monitored archive
+      tags: [forecast-status]
+      responses:
+        "200":
+          description: The local archive was read, including when no run is promoted.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForecastStatus"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /api/v1/routes:
     get:
       operationId: listRoutes
@@ -711,6 +728,27 @@ components:
           type: number
           format: double
           description: Present only for valid original or interpolated observations with a value.
+    ForecastStatus:
+      type: object
+      additionalProperties: false
+      required: [promotedRun]
+      properties:
+        promotedRun:
+          $ref: "#/components/schemas/PromotedForecastRun"
+    PromotedForecastRun:
+      type: object
+      nullable: true
+      additionalProperties: false
+      description: The promoted run, or null when the archive has none.
+      required: [referenceTime, stale]
+      properties:
+        referenceTime:
+          type: string
+          format: date-time
+          description: Model reference time in UTC.
+        stale:
+          type: boolean
+          description: True when the reference time is more than 36 hours old.
     LiveHealth:
       type: object
       additionalProperties: false

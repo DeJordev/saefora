@@ -187,7 +187,7 @@ test.describe('desktop', () => {
 
     await page.goto(`/es/localizaciones/${linkA}&durationHours=2`)
     await expect(status(page)).toHaveText('Valoración cargada: 5 ventanas candidatas en total.')
-    await expect(sections.getByRole('link')).toHaveText(['Rutas', 'Localizaciones', 'Metodología', 'Fuentes y licencias', 'Privacidad y condiciones'])
+    await expect(sections.getByRole('link')).toHaveText(['Rutas', 'Localizaciones', 'Metodología', 'Fuentes y licencias', 'Privacidad y condiciones', 'Estado del servicio'])
     await expect(sections.getByRole('link', { name: 'Rutas', exact: true })).toHaveAttribute('href', '/es/rutas/')
     const locations = sections.getByRole('link', { name: 'Localizaciones', exact: true })
     await expect(locations).toHaveAttribute('href', '/es/localizaciones/')
