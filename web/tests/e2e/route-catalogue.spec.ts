@@ -52,9 +52,17 @@ for (const entry of catalogueLocales) {
 
     // Section navigation comes first, then the duration control; the inactive
     // map block sits between that control and the cards.
-    const [sectionsLabel, locationsName, methodologyName, methodologyPath, sourcesName, sourcesPath] = entry.language === 'gl'
-      ? ['Seccións', 'Localizacións', 'Metodoloxía', '/metodoloxia/', 'Fontes e licenzas', '/fontes-e-licenzas/']
-      : ['Secciones', 'Localizaciones', 'Metodología', '/es/metodologia/', 'Fuentes y licencias', '/es/fuentes-y-licencias/']
+    const [sectionsLabel, locationsName, editorialLinks] = entry.language === 'gl'
+      ? ['Seccións', 'Localizacións', [
+          ['Metodoloxía', '/metodoloxia/'],
+          ['Fontes e licenzas', '/fontes-e-licenzas/'],
+          ['Privacidade e condicións', '/privacidade-e-condicions/'],
+        ]]
+      : ['Secciones', 'Localizaciones', [
+          ['Metodología', '/es/metodologia/'],
+          ['Fuentes y licencias', '/es/fuentes-y-licencias/'],
+          ['Privacidad y condiciones', '/es/privacidad-y-condiciones/'],
+        ]]
     const sections = page.getByRole('navigation', { name: sectionsLabel })
     const routesLink = sections.getByRole('link', { name: 'Rutas', exact: true })
     await page.keyboard.press('Tab')
@@ -62,14 +70,12 @@ for (const entry of catalogueLocales) {
     await expect(routesLink).toHaveAttribute('aria-current', 'page')
     await page.keyboard.press('Tab')
     await expect(sections.getByRole('link', { name: locationsName, exact: true })).toBeFocused()
-    await page.keyboard.press('Tab')
-    const methodology = sections.getByRole('link', { name: methodologyName, exact: true })
-    await expect(methodology).toBeFocused()
-    await expect(methodology).toHaveAttribute('href', methodologyPath)
-    await page.keyboard.press('Tab')
-    const sources = sections.getByRole('link', { name: sourcesName, exact: true })
-    await expect(sources).toBeFocused()
-    await expect(sources).toHaveAttribute('href', sourcesPath)
+    for (const [name, path] of editorialLinks) {
+      await page.keyboard.press('Tab')
+      const link = sections.getByRole('link', { name, exact: true })
+      await expect(link).toBeFocused()
+      await expect(link).toHaveAttribute('href', path)
+    }
     await page.keyboard.press('Tab')
     await expect(page.getByLabel(entry.durationLabel)).toBeFocused()
     await page.keyboard.press('Tab')

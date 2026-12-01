@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import ExperienceNavigation, { type Experience, type ExperiencePosition } from './components/ExperienceNavigation.vue'
 import type { Locale } from './i18n/messages'
 import { methodologyPaths } from './trustandmethodology/messages'
+import { privacyPaths } from './trustandmethodology/privacy-messages'
 import { sourcePaths } from './trustandmethodology/source-messages'
 
 type ExperienceSection = { locale: Locale, current: Experience, position: ExperiencePosition }
@@ -15,6 +16,8 @@ const sectionEntries = new Map<string, ExperienceSection>([
   [methodologyPaths.es.slice(1, -1), { locale: 'es', current: 'methodology', position: 'page' }],
   [sourcePaths.gl.slice(1, -1), { locale: 'gl', current: 'sources', position: 'page' }],
   [sourcePaths.es.slice(1, -1), { locale: 'es', current: 'sources', position: 'page' }],
+  [privacyPaths.gl.slice(1, -1), { locale: 'gl', current: 'privacy', position: 'page' }],
+  [privacyPaths.es.slice(1, -1), { locale: 'es', current: 'privacy', position: 'page' }],
 ])
 
 const route = useRoute()

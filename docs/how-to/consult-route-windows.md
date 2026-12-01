@@ -111,6 +111,8 @@ valoración dunha xanela e explica que se pode comparar no histórico dunha
 estación. A explicación xeral permite cambiar entre galego e castelán.
 Na mesma navegación, «Fontes e licenzas» («Fuentes y licencias») reúne a
 procedencia, os usos e as condicións publicadas para cada conxunto de datos.
+«Privacidade e condicións» («Privacidad y condiciones») explica os datos
+que recibe a cartografía ao activar o mapa e os límites do servizo.
 
 ## 6. Revisar a predición e actualizala
 

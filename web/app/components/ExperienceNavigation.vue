@@ -1,6 +1,6 @@
 <script lang="ts">
 /** A public section reachable from the section navigation. */
-export type Experience = 'routes' | 'locations' | 'methodology' | 'sources'
+export type Experience = 'routes' | 'locations' | 'methodology' | 'sources' | 'privacy'
 
 /**
  * How the visited page relates to the current experience, as its
@@ -13,6 +13,7 @@ export type ExperiencePosition = 'page' | 'location'
 <script setup lang="ts">
 import { messages, type Locale } from '../i18n/messages'
 import { methodologyMessages, methodologyPaths } from '../trustandmethodology/messages'
+import { privacyMessages, privacyPaths } from '../trustandmethodology/privacy-messages'
 import { sourceMessages, sourcePaths } from '../trustandmethodology/source-messages'
 
 /**
@@ -59,6 +60,12 @@ const entries = {
           :href="sourcePaths[locale]"
           :aria-current="current === 'sources' ? position : undefined"
         >{{ sourceMessages[locale].title }}</a>
+      </li>
+      <li>
+        <a
+          :href="privacyPaths[locale]"
+          :aria-current="current === 'privacy' ? position : undefined"
+        >{{ privacyMessages[locale].title }}</a>
       </li>
     </ul>
   </nav>

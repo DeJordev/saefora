@@ -120,13 +120,14 @@ function requireLandmarks(document, documentPath) {
 
 // The exact section navigation is the only list and route link a catalogue
 // shell may carry. A component scope attribute is the only variation allowed.
-function catalogueNavigation({ label, routesHref, locationsHref, locations, methodologyHref, methodology, sourcesHref, sources }) {
+function catalogueNavigation({ label, routesHref, locationsHref, locations, methodologyHref, methodology, sourcesHref, sources, privacyHref, privacy }) {
   const scope = '(?: data-v-[0-9a-f]{8})*'
   return new RegExp(`<nav aria-label="${label}"${scope}><ul${scope}>`
     + `<li${scope}><a href="${routesHref}" aria-current="page"${scope}>Rutas</a></li>`
     + `<li${scope}><a href="${locationsHref}"${scope}>${locations}</a></li>`
     + `<li${scope}><a href="${methodologyHref}"${scope}>${methodology}</a></li>`
-    + `<li${scope}><a href="${sourcesHref}"${scope}>${sources}</a></li></ul></nav>`)
+    + `<li${scope}><a href="${sourcesHref}"${scope}>${sources}</a></li>`
+    + `<li${scope}><a href="${privacyHref}"${scope}>${privacy}</a></li></ul></nav>`)
 }
 
 // Removes the recognized navigation so the shell's leak checks still apply to
@@ -224,6 +225,8 @@ const pages = [
       methodology: 'Metodoloxía',
       sourcesHref: '/fontes-e-licenzas/',
       sources: 'Fontes e licenzas',
+      privacyHref: '/privacidade-e-condicions/',
+      privacy: 'Privacidade e condicións',
     }),
     forbidden: catalogueShellForbidden,
   },
@@ -248,6 +251,8 @@ const pages = [
       methodology: 'Metodología',
       sourcesHref: '/es/fuentes-y-licencias/',
       sources: 'Fuentes y licencias',
+      privacyHref: '/es/privacidad-y-condiciones/',
+      privacy: 'Privacidad y condiciones',
     }),
     forbidden: catalogueShellForbidden,
   },
@@ -269,6 +274,7 @@ const pages = [
       'href="/localizacions/" aria-current="page"',
       'href="/metodoloxia/"',
       'href="/fontes-e-licenzas/"',
+      'href="/privacidade-e-condicions/"',
       '<section aria-labelledby="methodology-heading">',
       'Como valoramos as condicións',
       'MeteoGalicia (MeteoSIX)',
@@ -294,6 +300,7 @@ const pages = [
       'href="/es/localizaciones/" aria-current="page"',
       'href="/es/metodologia/"',
       'href="/es/fuentes-y-licencias/"',
+      'href="/es/privacidad-y-condiciones/"',
       '<section aria-labelledby="methodology-heading">',
       'Cómo valoramos las condiciones',
       'MeteoGalicia (MeteoSIX)',

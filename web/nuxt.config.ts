@@ -1,6 +1,7 @@
 import { readdirSync } from 'node:fs'
 
 import { methodologyPaths } from './app/trustandmethodology/messages'
+import { privacyPaths } from './app/trustandmethodology/privacy-messages'
 import { sourcePaths } from './app/trustandmethodology/source-messages'
 import { SHELL_ROUTE_ID } from './scripts/route-detail-output.mjs'
 
@@ -43,7 +44,13 @@ export default defineNuxtConfig({
       // Catalogue shells and the location entry are generated explicitly
       // rather than discovered through crawled entry links; they carry no
       // route facts or coordinates.
-      routes: ['/rutas/', '/es/rutas/', '/localizacions/', '/es/localizaciones/', '/observacions/', '/es/observaciones/', ...Object.values(methodologyPaths), ...Object.values(sourcePaths), ...(routeDetailInput ? routeDetailPaths(routeDetailInput) : [])],
+      routes: [
+        '/rutas/', '/es/rutas/', '/localizacions/', '/es/localizaciones/', '/observacions/', '/es/observaciones/',
+        ...Object.values(methodologyPaths),
+        ...Object.values(sourcePaths),
+        ...Object.values(privacyPaths),
+        ...(routeDetailInput ? routeDetailPaths(routeDetailInput) : []),
+      ],
     },
   },
 })
