@@ -914,6 +914,19 @@ executala soa:
 go test -count=1 ./deploy/caddy/
 ```
 
+`make test` comproba tamén a configuración do servidor de produción en
+`deploy/`. [`deploy/host-config.test.sh`](../../deploy/host-config.test.sh)
+verifica o contrato das unidades e temporizadores `systemd`, da política
+`nftables` e das plantillas de ambiente sen segredos;
+[`deploy/systemd/notify-failure.test.sh`](../../deploy/systemd/notify-failure.test.sh)
+proba o aviso a Telegram con dobres de `systemctl` e `curl`, sen rede nin
+segredos expostos. Os validadores de Linux precisan a release instalada e
+permisos de root, polo que só se executan cando se piden nese servidor:
+
+```sh
+SAEFORA_HOST_VERIFY=1 deploy/host-config.test.sh
+```
+
 As probas `TestRouteExperienceAvailability` usan PostgreSQL real e o mesmo
 Caddy fixado, mediante o paquete de probas
 [`deploy/caddy/caddytest`](../../deploy/caddy/caddytest). Comproban a

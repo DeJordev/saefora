@@ -1,0 +1,52 @@
+# Sae Fora HTTP edge: the Caddy binary pinned in tools/caddy/go.mod running
+# deploy/caddy/Caddyfile from the active release. It runs as its own user and
+# never reads the application environment; optional overrides of the
+# Caddyfile variables live in /etc/saefora/caddy.env. The Caddyfile disables
+# the admin endpoint, so a configuration change is applied with a restart
+# after `caddy validate`, not a reload. Certificates persist in StateDirectory.
+[Unit]
+Description=Sae Fora Caddy edge
+Wants=network-online.target
+After=network-online.target saefora-api.service
+StartLimitIntervalSec=10min
+StartLimitBurst=5
+OnFailure=saefora-notify-failure@%n.service
+
+[Service]
+Type=exec
+User=saefora-caddy
+Group=saefora-caddy
+EnvironmentFile=-/etc/saefora/caddy.env
+Environment=XDG_DATA_HOME=/var/lib/saefora-caddy XDG_CONFIG_HOME=/var/lib/saefora-caddy
+StateDirectory=saefora-caddy
+ExecStart=/opt/saefora/current/bin/caddy run --config /opt/saefora/current/deploy/caddy/Caddyfile --adapter caddyfile
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=30s
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+LimitNOFILE=1048576
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,84 @@
+#!/usr/sbin/nft -f
+# Inbound edge policy for the Sae Fora VPS.
+#
+# Accepts loopback, established traffic, ICMP, SSH (left to sshd's own
+# MaxStartups) and HTTP(S), and drops the rest. New HTTP(S) connections are
+# limited per client address in rate (20 per second, burst 40) and in
+# concurrency (64 open connections), complementing the API's own bounded
+# admission. The limits live only in kernel memory: dynamic sets expire their
+# entries, no rule logs, and nothing records client addresses on disk.
+#
+# Load with `nft -f` (for example from /etc/nftables.conf); it replaces only the
+# `inet saefora_edge` table, so reloading is idempotent. Check before loading
+# with `nft -c -f saefora.nft`, and keep a second SSH session open when
+# changing ssh_port.
+
+define ssh_port = 22
+
+table inet saefora_edge
+delete table inet saefora_edge
+
+table inet saefora_edge {
+	# Per-address meters for new HTTP(S) connections; entries expire.
+	set http_rate_v4 {
+		type ipv4_addr
+		size 65535
+		flags dynamic,timeout
+		timeout 1m
+	}
+
+	set http_rate_v6 {
+		type ipv6_addr
+		size 65535
+		flags dynamic,timeout
+		timeout 1m
+	}
+
+	# Concurrent-connection counters; conntrack drops members as connections end.
+	set http_conn_v4 {
+		type ipv4_addr
+		size 65535
+		flags dynamic
+	}
+
+	set http_conn_v6 {
+		type ipv6_addr
+		size 65535
+		flags dynamic
+	}
+
+	chain input {
+		type filter hook input priority filter; policy drop;
+
+		iif "lo" accept
+		ct state established,related accept
+		ct state invalid drop
+
+		meta l4proto icmp accept
+		meta l4proto icmpv6 accept
+
+		tcp dport $ssh_port accept
+
+		tcp dport { 80, 443 } ct state new jump http_new
+		udp dport 443 ct state new jump http3
+	}
+
+	chain http_new {
+		update @http_rate_v4 { ip saddr limit rate over 20/second burst 40 packets } drop
+		update @http_rate_v6 { ip6 saddr limit rate over 20/second burst 40 packets } drop
+		add @http_conn_v4 { ip saddr ct count over 64 } reject with tcp reset
+		add @http_conn_v6 { ip6 saddr ct count over 64 } reject with tcp reset
+		accept
+	}
+
+	# HTTP/3 runs over QUIC, which has no TCP reset; new flows share the rate meters.
+	chain http3 {
+		update @http_rate_v4 { ip saddr limit rate over 20/second burst 40 packets } drop
+		update @http_rate_v6 { ip6 saddr limit rate over 20/second burst 40 packets } drop
+		accept
+	}
+
+	chain forward {
+		type filter hook forward priority filter; policy drop;
+	}
+}

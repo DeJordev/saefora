@@ -1,0 +1,38 @@
+# daily forecast retention pruning.
+# Started only by saefora-forecast-prune.timer; systemd never runs two instances at once,
+# and the bounded timeout ends a stuck run before the next scheduled start.
+[Unit]
+Description=Sae Fora daily forecast retention pruning
+Wants=network-online.target
+After=network-online.target postgresql.service
+OnFailure=saefora-notify-failure@%n.service
+
+[Service]
+Type=oneshot
+User=saefora
+Group=saefora
+EnvironmentFile=/etc/saefora/saefora.env
+ExecStart=/opt/saefora/current/bin/worker forecast prune
+TimeoutStartSec=1h
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+UMask=0077

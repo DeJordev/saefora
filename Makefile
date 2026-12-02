@@ -119,6 +119,8 @@ test:
 	sh ./scripts/check-private-planning-content.test.sh
 	./scripts/check-doc-links.test.sh
 	./scripts/check-schema-diagrams.test.sh
+	./deploy/host-config.test.sh
+	./deploy/systemd/notify-failure.test.sh
 	@if [ -f web/package.json ]; then "$(NPM)" --prefix web test; fi
 
 # Integration tests live in tests/integration or, behind the `integration`

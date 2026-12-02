@@ -1,0 +1,11 @@
+# Schedule for saefora-forecast-prune.service. Persistent= runs a start missed while the
+# host was down once at boot.
+[Unit]
+Description=Sae Fora daily forecast retention pruning schedule
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

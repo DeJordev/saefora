@@ -1,0 +1,12 @@
+# Schedule for saefora-route-reconcile.service. Persistent= runs a start missed while the
+# host was down once at boot.
+[Unit]
+Description=Sae Fora hourly route forecast target reconciliation schedule
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,46 @@
+# Sae Fora public API, listening on loopback behind Caddy (HTTP_ADDR).
+# Exit status 2 is a configuration error: it is not retried, so the unit fails
+# at once and OnFailure= alerts. Other failures restart until the start limit.
+[Unit]
+Description=Sae Fora API
+Wants=network-online.target
+After=network-online.target postgresql.service
+StartLimitIntervalSec=10min
+StartLimitBurst=5
+OnFailure=saefora-notify-failure@%n.service
+
+[Service]
+Type=exec
+User=saefora
+Group=saefora
+EnvironmentFile=/etc/saefora/saefora.env
+ExecStart=/opt/saefora/current/bin/api
+Restart=on-failure
+RestartSec=5s
+RestartPreventExitStatus=2
+TimeoutStopSec=30s
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

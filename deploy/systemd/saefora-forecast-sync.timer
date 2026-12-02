@@ -1,0 +1,12 @@
+# Schedule for saefora-forecast-sync.service. Persistent= runs a start missed while the
+# host was down once at boot.
+[Unit]
+Description=Sae Fora hourly MeteoSIX forecast synchronization schedule
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

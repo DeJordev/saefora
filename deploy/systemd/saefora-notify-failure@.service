@@ -1,0 +1,37 @@
+# Telegram alert for a failed Sae Fora unit (%i), the OnFailure= target of every
+# other unit here. It loads only the bot credentials, never the application
+# environment, and has no OnFailure= of its own so an alert failure cannot loop;
+# its failure stays in the journal.
+[Unit]
+Description=Sae Fora failure alert for %i
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+EnvironmentFile=/etc/saefora/telegram.env
+ExecStart=/opt/saefora/current/deploy/systemd/notify-failure.sh %i
+TimeoutStartSec=90s
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+UMask=0077
