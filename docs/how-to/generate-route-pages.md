@@ -15,7 +15,13 @@ repositorio:
 npm --prefix web run build:routes -- --api-base http://127.0.0.1:8080 --output "$ROUTE_PAGES_DIR"
 ```
 
-`ROUTE_PAGES_DIR` é un directorio absoluto fóra de `web`. A orde le a entrada,
+`ROUTE_PAGES_DIR` é un directorio absoluto fóra de `web`. A variable opcional
+`SAEFORA_SITE_ORIGIN` fixa a orixe pública de `robots.txt` e `sitemap.xml`
+(por defecto `https://saefora.com`); debe ser unha orixe `http` ou `https` sen
+ruta, barra final, credenciais, consulta nin fragmento, e un valor inválido
+fai fallar a orde antes de ler a entrada ou tocar o directorio de saída. Só
+cambia eses dous ficheiros: as ligazóns canónicas e alternativas das páxinas
+seguen apuntando a `https://saefora.com`. A orde le a entrada,
 executa `nuxt generate` con todas as páxinas de ruta, ordena a saída e activa a
 versión; remata con `activated <versión> with <n> routes`. Ctrl+C cancela e
 conserva a versión anterior. A limpeza agarda a que remate o proceso de
@@ -67,6 +73,7 @@ anteriores consérvanse; borralas é unha decisión de operación.
 
 ```text
 public/                                  sitio xeral, sen datos de rutas
+                                         agás os URL de sitemap.xml
 artifacts/routes/[es/]<id>/<token>/      index.html e _payload.json da ruta
 artifacts/shell/[es/]index.html          carcasa de carga de cada idioma
 ```
@@ -83,6 +90,16 @@ Nuxt (`experimental.appManifest`) está desactivado: listaría os identificadore
 das rutas xeradas. A carcasa sae de prerenderizar
 `/rutas/00000000-0000-0000-0000-000000000000/` sen entrada e non contén datos
 de ningunha ruta.
+
+Só despois desa comprobación escríbense `public/robots.txt` e
+`public/sitemap.xml` para a orixe configurada, substituíndo os xenéricos de
+`web/public/`. O mapa lista as dezaseis páxinas de sección e, ordenadas por
+identificador, `/rutas/<id>/` e `/es/rutas/<id>/` de cada ruta da entrada, con
+alternativas `gl`, `es` e `x-default`; nunca leva tokens nin consultas. É o
+único ficheiro público que pode nomear unha ruta. Os ficheiros xenéricos de
+`web/public/` coinciden byte a byte co que xera
+[`web/scripts/sitemap.mjs`](../../web/scripts/sitemap.mjs) para a orixe por
+defecto e sen rutas, e unha proba fállao se diverxen.
 
 Cada versión leva tamén `errors/404.html`, `errors/error.html` e as súas
 versións en `errors/es/`, xerados desde os textos da interface: unha páxina

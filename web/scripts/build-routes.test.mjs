@@ -63,6 +63,33 @@ test('generates from public input in owned staging and activates the complete re
   assert.deepEqual((await readdir(paths.outputRoot)).sort(), ['.saefora-route-pages', 'current', 'releases'])
 })
 
+test('passes the configured site origin to generation, defaulting to production', async (t) => {
+  const paths = await workspace(t)
+  const origins = []
+  const generate = async (input) => {
+    origins.push(input.siteOrigin)
+    await fakeGenerate()(input)
+  }
+
+  await buildRoutes(options(paths, { generate }))
+  await buildRoutes(options(paths, { generate, siteOrigin: 'https://staging.example.org', releaseName: () => 'release-2' }))
+
+  assert.deepEqual(origins, ['https://saefora.com', 'https://staging.example.org'])
+})
+
+test('rejects an invalid site origin before collecting or touching the output', async (t) => {
+  const paths = await workspace(t)
+  let collected = false
+
+  await assert.rejects(
+    buildRoutes(options(paths, { siteOrigin: 'https://saefora.com/es', collect: async () => { collected = true; return [] } })),
+    /SAEFORA_SITE_ORIGIN/,
+  )
+
+  assert.equal(collected, false)
+  await assert.rejects(readdir(paths.outputRoot), { code: 'ENOENT' })
+})
+
 test('passes the requested API base and cancellation signal to collection', async (t) => {
   const paths = await workspace(t)
   const controller = new AbortController()

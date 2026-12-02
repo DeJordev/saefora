@@ -97,9 +97,49 @@ test('confines every route page to token-addressed artifacts and shells outside 
   assert.equal(await readFile(join(paths.release, 'artifacts/shell/es/index.html'), 'utf8'), 'shell es/')
   assert.deepEqual(await tree(join(paths.release, 'public')), [
     '200.html', '404.html', '_nuxt/entry.js', '_payload.json', 'es/index.html',
-    'es/rutas/_payload.json', 'es/rutas/index.html', 'index.html', 'rutas/_payload.json', 'rutas/index.html',
+    'es/rutas/_payload.json', 'es/rutas/index.html', 'index.html', 'robots.txt', 'rutas/_payload.json', 'rutas/index.html',
+    'sitemap.xml',
   ])
   assert.deepEqual((await readdir(paths.release)).sort(), ['artifacts', 'errors', 'public'])
+})
+
+test('writes crawl files that list exactly the published routes under the release origin', async (t) => {
+  const paths = await nuxtOutput(t, { 'nuxt/public/sitemap.xml': 'generic sitemap', 'nuxt/public/robots.txt': 'generic robots' })
+
+  await arrange(paths, { siteOrigin: 'https://staging.example.org' })
+
+  const sitemap = await readFile(join(paths.release, 'public/sitemap.xml'), 'utf8')
+  const routeLocs = [...sitemap.matchAll(/<loc>([^<]*\/rutas\/[^<]+)<\/loc>/g)].map((match) => match[1])
+  assert.deepEqual(routeLocs, [ID, OTHER].flatMap((id) => [
+    `https://staging.example.org/rutas/${id}/`,
+    `https://staging.example.org/es/rutas/${id}/`,
+  ]))
+  assert.doesNotMatch(sitemap, new RegExp(`${TOKEN}|${OTHER_TOKEN}|Toxa|Outra|saefora\\.com`))
+  assert.equal(await readFile(join(paths.release, 'public/robots.txt'), 'utf8'),
+    'User-agent: *\nAllow: /\n\nSitemap: https://staging.example.org/sitemap.xml\n')
+})
+
+test('defaults the crawl files to the production origin', async (t) => {
+  const paths = await nuxtOutput(t)
+
+  await arrange(paths)
+
+  assert.match(await readFile(join(paths.release, 'public/sitemap.xml'), 'utf8'), new RegExp(`<loc>https://saefora\\.com/rutas/${ID}/</loc>`))
+  assert.match(await readFile(join(paths.release, 'public/robots.txt'), 'utf8'), /^Sitemap: https:\/\/saefora\.com\/sitemap\.xml$/m)
+})
+
+test('rejects an invalid origin before moving any route page', async (t) => {
+  const paths = await nuxtOutput(t)
+
+  await assert.rejects(arrange(paths, { siteOrigin: 'https://saefora.com/' }), /SAEFORA_SITE_ORIGIN/)
+
+  assert.ok((await tree(paths.nuxt)).includes(`public/rutas/${ID}/index.html`))
+})
+
+test('still rejects a route id left in the generic sitemap before writing its own', async (t) => {
+  const paths = await nuxtOutput(t, { 'nuxt/public/sitemap.xml': `<loc>https://saefora.com/rutas/${ID}/</loc>` })
+
+  await assert.rejects(arrange(paths), /route data outside its guarded artifact: sitemap\.xml/)
 })
 
 test('adds localized route error documents with catalogue and retry links', async (t) => {

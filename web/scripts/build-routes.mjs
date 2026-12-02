@@ -20,6 +20,7 @@ import { parseArgs } from 'node:util'
 
 import { collectRouteDetailInput, writeRouteDetailInput } from './route-detail-input.mjs'
 import { arrangeRouteRelease } from './route-detail-output.mjs'
+import { siteOrigin as validSiteOrigin } from './sitemap.mjs'
 
 const MARKER = '.saefora-route-pages'
 const defaultWebRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -119,20 +120,22 @@ async function runNuxtGenerate({ webRoot, inputDirectory, outputDirectory, signa
  * Generates the whole site with the route pages in `workDirectory` and
  * arranges it into the guarded release layout.
  */
-export async function generateRoutePages({ webRoot = defaultWebRoot, inputDirectory, releaseDirectory, workDirectory, signal }) {
+export async function generateRoutePages({ webRoot = defaultWebRoot, inputDirectory, releaseDirectory, workDirectory, siteOrigin, signal }) {
   const outputDirectory = join(workDirectory, 'nuxt')
   await runNuxtGenerate({ webRoot, inputDirectory, outputDirectory, signal })
   const publications = []
   for (const file of (await readdir(inputDirectory)).sort()) {
     publications.push(JSON.parse(await readFile(join(inputDirectory, file), 'utf8')))
   }
-  await arrangeRouteRelease({ nuxtOutput: outputDirectory, releaseDirectory, publications })
+  await arrangeRouteRelease({ nuxtOutput: outputDirectory, releaseDirectory, publications, siteOrigin })
 }
 
 /**
  * Builds and activates one complete local release of route pages. `generate`
- * receives the public input directory, the sorted route ids and a private
- * work directory, and must write the whole release into `releaseDirectory`.
+ * receives the public input directory, the sorted route ids, the validated
+ * public site origin and a private work directory, and must write the whole
+ * release into `releaseDirectory`. An invalid `siteOrigin` (empty means the
+ * production default) fails before anything is collected or written.
  * Resolves with the active release path and the number of generated routes.
  */
 export async function buildRoutes({
@@ -143,7 +146,9 @@ export async function buildRoutes({
   webRoot = defaultWebRoot,
   collect = collectRouteDetailInput,
   releaseName = defaultReleaseName,
+  siteOrigin,
 }) {
+  const origin = validSiteOrigin(siteOrigin)
   const root = await claimOutputRoot(outputRoot, webRoot)
   const staging = await mkdtemp(join(root, 'staging-'))
   try {
@@ -154,7 +159,7 @@ export async function buildRoutes({
     const routeIds = publications.map((publication) => publication.route.id).sort()
     const stagedRelease = join(staging, 'release')
     await mkdir(stagedRelease)
-    await generate({ inputDirectory, routeIds, releaseDirectory: stagedRelease, workDirectory: staging, signal })
+    await generate({ inputDirectory, routeIds, releaseDirectory: stagedRelease, workDirectory: staging, siteOrigin: origin, signal })
     signal?.throwIfAborted()
 
     await mkdir(join(root, 'releases'), { recursive: true })
@@ -184,7 +189,12 @@ async function main() {
   for (const name of ['SIGINT', 'SIGTERM']) {
     process.once(name, () => controller.abort())
   }
-  const { release, routes } = await buildRoutes({ apiBase: values['api-base'], outputRoot: values.output, signal: controller.signal })
+  const { release, routes } = await buildRoutes({
+    apiBase: values['api-base'],
+    outputRoot: values.output,
+    siteOrigin: process.env.SAEFORA_SITE_ORIGIN,
+    signal: controller.signal,
+  })
   console.log(`activated ${release} with ${routes} routes`)
 }
 

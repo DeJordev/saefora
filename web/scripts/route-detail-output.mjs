@@ -2,6 +2,7 @@
 // data is reachable only through the static route guard:
 //
 //   public/                                  generic site, no route data
+//                                            except sitemap.xml route URLs
 //   artifacts/routes/[es/]<id>/<token>/      index.html and _payload.json
 //   artifacts/shell/[es/]index.html          generic locale loading shells
 //   errors/[es/]{404,error}.html             route error documents
@@ -9,12 +10,16 @@
 // Nuxt writes each route page under the public site, so the pages are moved
 // out and the whole public site and both shells are then scanned for every
 // route's identity and text. Anything unexpected fails the release instead of
-// being copied or left reachable.
+// being copied or left reachable. Only after that scan are robots.txt and
+// sitemap.xml written for the release origin, so the sitemap's route URLs are
+// the single admitted exception.
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
 
 import { messages } from '../app/i18n/messages.ts'
 import { isRouteId } from '../app/routeexperience/route-publication.ts'
+
+import { DEFAULT_SITE_ORIGIN, robotsTxt, siteOrigin, sitemapXml } from './sitemap.mjs'
 
 /** Route id prerendered without input to produce the generic loading shell. */
 export const SHELL_ROUTE_ID = '00000000-0000-0000-0000-000000000000'
@@ -172,12 +177,19 @@ async function writeErrorDocuments(directory) {
   }
 }
 
+async function writeCrawlFiles(publicDirectory, origin, publications) {
+  await writeFile(join(publicDirectory, 'robots.txt'), robotsTxt(origin))
+  await writeFile(join(publicDirectory, 'sitemap.xml'), sitemapXml(origin, publications.map(({ route }) => route.id)))
+}
+
 /**
  * Moves a route page Nuxt output into `releaseDirectory` and validates that
  * no route identity or text from `publications` remains in the public site
- * or the loading shells. The Nuxt output is consumed.
+ * or the loading shells, then writes robots.txt and a sitemap of
+ * `publications` for `siteOrigin`. The Nuxt output is consumed.
  */
-export async function arrangeRouteRelease({ nuxtOutput, releaseDirectory, publications }) {
+export async function arrangeRouteRelease({ nuxtOutput, releaseDirectory, publications, siteOrigin: configuredOrigin = DEFAULT_SITE_ORIGIN }) {
+  const origin = siteOrigin(configuredOrigin)
   const publicDirectory = join(nuxtOutput, 'public')
   const artifacts = join(releaseDirectory, 'artifacts')
   const ordered = [...publications].sort((a, b) => a.route.id.localeCompare(b.route.id))
@@ -193,6 +205,7 @@ export async function arrangeRouteRelease({ nuxtOutput, releaseDirectory, public
   }
   await assertNoRouteDirectories(publicDirectory)
   await assertNoRouteData([publicDirectory, join(artifacts, 'shell')], ordered)
+  await writeCrawlFiles(publicDirectory, origin, ordered)
   await rename(publicDirectory, join(releaseDirectory, 'public'))
   await writeErrorDocuments(join(releaseDirectory, 'errors'))
 }

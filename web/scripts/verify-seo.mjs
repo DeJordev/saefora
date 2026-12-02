@@ -6,19 +6,11 @@ import { access, readdir, readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
 import { duplicateProblems, pageReport, robotsProblems, sitemapProblems, uncheckedPageProblems } from './seo-rules.mjs'
+import { SECTION_PATHS } from './sitemap.mjs'
 
 const staticDirectory = resolve('.output/public')
 
-const sections = {
-  home: { gl: '/', es: '/es/' },
-  routes: { gl: '/rutas/', es: '/es/rutas/' },
-  locations: { gl: '/localizacions/', es: '/es/localizaciones/' },
-  observations: { gl: '/observacions/', es: '/es/observaciones/' },
-  methodology: { gl: '/metodoloxia/', es: '/es/metodologia/' },
-  sources: { gl: '/fontes-e-licenzas/', es: '/es/fuentes-y-licencias/' },
-  privacy: { gl: '/privacidade-e-condicions/', es: '/es/privacidad-y-condiciones/' },
-  status: { gl: '/estado-do-servizo/', es: '/es/estado-del-servicio/' },
-}
+const sections = SECTION_PATHS
 
 // Every section page follows the head conventions. Generated route pages
 // are checked by the detail static proof (tests/e2e/route-detail-static.mjs),
