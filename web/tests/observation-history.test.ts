@@ -80,6 +80,8 @@ it.each([
   const table = view.get('table')
   expect(table.text()).toContain('0 L/m2')
   expect(table.text()).toContain('Interpolada')
+  // The quality reads on its own line yet keeps its spoken separator.
+  expect(table.findAll('td').find(cell => cell.text().includes('L/m2'))?.text()).toBe('0 L/m2 · Interpolada')
   expect(table.find('time[datetime="2026-10-25T01:00:00Z"]').exists()).toBe(true)
   expect(view.text()).toContain('7 ºC')
   view.unmount()

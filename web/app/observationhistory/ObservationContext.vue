@@ -84,7 +84,10 @@ async function loadInventory(): Promise<void> {
     <h2 :id="id + '-title'">
       {{ text.title }}
     </h2>
-    <div v-if="points?.length">
+    <div
+      v-if="points?.length"
+      class="field"
+    >
       <label :for="id + '-point'">{{ context.routePoint }}</label>
       <select
         :id="id + '-point'"
@@ -110,12 +113,13 @@ async function loadInventory(): Promise<void> {
     </p>
     <form
       v-if="selected"
+      class="stacked-form"
       :action="path"
       :aria-labelledby="id + '-title'"
       role="search"
       method="get"
     >
-      <div>
+      <div class="field">
         <label :for="id + '-station'">{{ text.station }}</label>
         <select
           :id="id + '-station'"
@@ -140,7 +144,7 @@ async function loadInventory(): Promise<void> {
           {{ context.altitudeDifference }} {{ number.format(selected.differenceMeters) }} m
         </p>
       </div>
-      <div>
+      <div class="field">
         <label :for="id + '-date'">{{ text.date }}</label>
         <input
           :id="id + '-date'"
@@ -154,26 +158,12 @@ async function loadInventory(): Promise<void> {
         {{ text.submit }}
       </button>
     </form>
-    <p><a :href="path">{{ context.direct }}</a></p>
+    <p>
+      <a
+        class="standalone-link"
+        :href="path"
+      >{{ context.direct }}</a>
+    </p>
   </section>
 </template>
 
-<style scoped>
-label {
-  display: block;
-}
-
-form {
-  display: grid;
-  justify-items: start;
-  gap: 0.75rem;
-}
-
-input,
-select,
-button {
-  font: inherit;
-  min-block-size: 3rem;
-  max-inline-size: 100%;
-}
-</style>

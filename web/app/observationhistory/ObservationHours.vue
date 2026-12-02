@@ -113,7 +113,7 @@ onBeforeUnmount(() => controller.abort())
     </button>
     <div
       v-if="rows.length"
-      class="hourly-table"
+      class="data-table"
       role="region"
       :aria-labelledby="titleId"
       tabindex="0"
@@ -146,7 +146,10 @@ onBeforeUnmount(() => controller.abort())
               v-for="(cell, index) in row.cells"
               :key="index"
             >
-              {{ cell.value }}<span v-if="cell.quality"> · {{ cell.quality }}</span>
+              {{ cell.value }}<span
+                v-if="cell.quality"
+                class="measure-quality"
+              ><span class="visually-hidden"> · </span>{{ cell.quality }}</span>
             </td>
           </tr>
         </tbody>
@@ -158,43 +161,3 @@ onBeforeUnmount(() => controller.abort())
   </section>
 </template>
 
-<style scoped>
-.visually-hidden {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.hourly-table {
-  overflow-x: auto;
-}
-
-table {
-  inline-size: 100%;
-  border-collapse: collapse;
-  text-align: start;
-}
-
-caption {
-  text-align: start;
-}
-
-th, td {
-  border-bottom: 1px solid currentColor;
-  padding: 0.5rem;
-  text-align: start;
-}
-
-:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 2px;
-}
-
-button {
-  font: inherit;
-  min-block-size: 3rem;
-}
-</style>

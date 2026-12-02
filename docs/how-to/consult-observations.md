@@ -35,6 +35,8 @@ etiquetadas de 01:00 UTC a 00:00 UTC do día seguinte, ambas incluídas.
 Se faltan as medidas diarias, o arquivo só amosa as horas que xa gardara.
 As comparacións poden estar dispoñibles aínda que o día consultado estea
 baleiro. Se falla a carga das horas, podes reintentar mantendo o resumo.
+Nunha pantalla estreita, cada táboa desprázase dentro do seu propio
+recadro e a calidade de cada lectura aparece baixo o seu valor.
 Un día arquivado sen rexistros, unha estación ou data inválida e un fallo
 do arquivo teñen avisos distintos.
 

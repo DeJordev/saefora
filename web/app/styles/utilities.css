@@ -1,0 +1,14 @@
+/*
+ * Single-purpose helpers any component may apply. Visually hidden text stays
+ * in the accessibility tree, as status messages and spoken separators need.
+ */
+@layer utilities {
+  .visually-hidden {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

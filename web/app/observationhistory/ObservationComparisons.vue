@@ -80,10 +80,9 @@ onBeforeUnmount(() => controller.abort())
     <div
       v-for="(item, index) in series"
       :key="JSON.stringify([item.parameter, item.unit])"
-      class="comparison-series"
     >
       <div
-        class="comparison-table"
+        class="data-table"
         role="region"
         :aria-labelledby="`${titleId}-${index}`"
         tabindex="0"
@@ -133,44 +132,3 @@ onBeforeUnmount(() => controller.abort())
   </section>
 </template>
 
-<style scoped>
-.visually-hidden {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.comparison-series {
-  margin-block: 1rem;
-}
-
-.comparison-table {
-  overflow-x: auto;
-}
-
-table {
-  inline-size: 100%;
-  border-collapse: collapse;
-}
-
-caption, th, td {
-  padding: 0.5rem;
-  text-align: start;
-}
-
-caption {
-  font-weight: 600;
-}
-
-th, td {
-  border-bottom: 1px solid currentColor;
-}
-
-:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 2px;
-}
-</style>

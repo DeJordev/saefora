@@ -71,38 +71,43 @@ const rows = computed(() => Object.entries(text.value.fields).map(([parameter, l
 <template>
   <search v-if="stations.length">
     <form
+      class="stacked-form"
       :action="path"
       method="get"
     >
-      <label for="observation-station">{{ text.station }}</label>
-      <select
-        id="observation-station"
-        v-model="station"
-        name="station"
-        required
-      >
-        <option
-          disabled
-          value=""
+      <div class="field">
+        <label for="observation-station">{{ text.station }}</label>
+        <select
+          id="observation-station"
+          v-model="station"
+          name="station"
+          required
         >
-          {{ text.select }}
-        </option>
-        <option
-          v-for="item in stations"
-          :key="item.id"
-          :value="String(item.id)"
+          <option
+            disabled
+            value=""
+          >
+            {{ text.select }}
+          </option>
+          <option
+            v-for="item in stations"
+            :key="item.id"
+            :value="String(item.id)"
+          >
+            {{ item.name }}
+          </option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="observation-date">{{ text.date }}</label>
+        <input
+          id="observation-date"
+          v-model="date"
+          name="date"
+          type="date"
+          required
         >
-          {{ item.name }}
-        </option>
-      </select>
-      <label for="observation-date">{{ text.date }}</label>
-      <input
-        id="observation-date"
-        v-model="date"
-        name="date"
-        type="date"
-        required
-      >
+      </div>
       <button type="submit">
         {{ text.submit }}
       </button>
@@ -118,7 +123,10 @@ const rows = computed(() => Object.entries(text.value.fields).map(([parameter, l
     <h2 id="observation-result">
       {{ day.station.name }} · <time :datetime="day.date">{{ day.date }}</time>
     </h2>
-    <dl v-if="day.measurements.length">
+    <dl
+      v-if="day.measurements.length"
+      class="fact-list"
+    >
       <template
         v-for="row in rows"
         :key="row.parameter"
@@ -155,20 +163,3 @@ const rows = computed(() => Object.entries(text.value.fields).map(([parameter, l
   </section>
 </template>
 
-<style scoped>
-form {
-  display: grid;
-  gap: 0.5rem;
-  max-inline-size: 26rem;
-}
-
-select, input, button {
-  font: inherit;
-  min-block-size: 3rem;
-}
-
-:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 2px;
-}
-</style>

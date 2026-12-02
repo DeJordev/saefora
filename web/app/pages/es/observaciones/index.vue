@@ -1,20 +1,14 @@
 <script setup lang="ts">
 import ObservationExplorer from '../../../observationhistory/ObservationExplorer.vue'
 import { observationMessages, observationPaths } from '../../../observationhistory/messages'
+import { siteHead } from '../../../sitechrome/site-head'
 
 defineOptions({ name: 'SpanishObservationArchivePage' })
 
 const text = observationMessages.es
 const path = observationPaths.es
 
-useHead({
-  title: text.title,
-  htmlAttrs: { lang: 'es' },
-  link: [
-    { rel: 'canonical', href: `https://saefora.com${path}` },
-    { rel: 'alternate', hreflang: 'gl', href: `https://saefora.com${observationPaths.gl}` },
-  ],
-})
+useHead(siteHead({ locale: 'es', title: text.title, description: text.description, paths: observationPaths }))
 </script>
 
 <template>

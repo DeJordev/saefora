@@ -1,7 +1,8 @@
 /*
  * Presentation patterns that more than one experience component renders:
- * a list of labelled facts, a labelled field, a link standing alone and the
- * candidate windows of a shown day, which routes and locations both list. Experiences opt in by class,
+ * a list of labelled facts, a labelled field, a form of stacked fields, a
+ * link standing alone, a scrollable data table and the candidate windows of a
+ * shown day, which routes and locations both list. Experiences opt in by class,
  * so markup without the class keeps the base element styles.
  */
 @layer components {
@@ -32,6 +33,62 @@
 
   .field > select {
     max-inline-size: 100%;
+  }
+
+  /* Fields one above another, each keeping its own width; the action follows. */
+  .stacked-form {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-m);
+    margin-block-end: var(--space-m);
+  }
+
+  /*
+   * A focusable region around a wide table: the table scrolls inside it, so
+   * the page itself never overflows at 320 px or 200 % zoom. Rows are ruled,
+   * row headers such as hours never wrap and a measurement's quality reads
+   * on its own line beneath the value. The region is positioned so visually
+   * hidden text inside the table stays within its scroll clip instead of
+   * widening the page.
+   */
+  .data-table {
+    position: relative;
+    overflow-x: auto;
+    margin-block-end: var(--space-m);
+  }
+
+  .data-table > table {
+    inline-size: 100%;
+    margin-block-end: 0;
+  }
+
+  /* The caption spans the table; it stays anchored to the visible region. */
+  .data-table caption {
+    position: sticky;
+    inset-inline-start: 0;
+    max-inline-size: min(var(--measure), calc(100vw - 2 * var(--page-gutter)));
+    padding-block-end: var(--space-xs);
+    font-weight: 700;
+    text-align: start;
+  }
+
+  .data-table :is(th, td) {
+    border-block-end: var(--border-thin) solid var(--color-rule);
+  }
+
+  .data-table thead th {
+    border-block-end-width: var(--focus-width);
+    border-block-end-color: var(--color-ink);
+    vertical-align: bottom;
+  }
+
+  .data-table th[scope='row'] {
+    white-space: nowrap;
+  }
+
+  .measure-quality {
+    display: block;
+    color: var(--color-ink-muted);
   }
 
   /* A link standing alone on its line, enlarged to a 44 px high target. */

@@ -10,6 +10,7 @@ export const observationPaths: Record<Locale, string> = {
 export const observationMessages = {
   gl: {
     title: 'Observacións históricas',
+    description: 'Arquivo de observacións das estacións de MeteoGalicia: resumo diario, detalle horario e comparación coa mesma data doutros anos.',
     station: 'Estación',
     date: 'Data do rexistro (UTC)',
     select: 'Escolle unha estación',
@@ -82,6 +83,7 @@ export const observationMessages = {
   },
   es: {
     title: 'Observaciones históricas',
+    description: 'Archivo de observaciones de las estaciones de MeteoGalicia: resumen diario, detalle horario y comparación con la misma fecha de otros años.',
     station: 'Estación',
     date: 'Fecha del registro (UTC)',
     select: 'Elige una estación',

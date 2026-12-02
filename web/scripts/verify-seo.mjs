@@ -20,11 +20,10 @@ const sections = {
   status: { gl: '/estado-do-servizo/', es: '/es/estado-del-servicio/' },
 }
 
-// Pages whose presentation already follows the head conventions; each later
-// presentation phase adds the experiences it restyles. Generated route pages
+// Every section page follows the head conventions. Generated route pages
 // are checked by the detail static proof (tests/e2e/route-detail-static.mjs),
 // because the generic artifact never contains one.
-const checkedSections = ['home', 'routes', 'locations', 'methodology', 'sources', 'privacy', 'status']
+const checkedSections = Object.keys(sections)
 
 async function exists(path) {
   try {
