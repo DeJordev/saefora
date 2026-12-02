@@ -14,7 +14,10 @@
  * day is kept for that later evaluation, but no day or row is shown. Choosing a
  * day only filters the current candidates and announces the day and its count.
  *
- * After its summary, each row expands into its condition evidence through an
+ * A heading names the shown day, so a printed page that drops the selector
+ * still states it. Each row leads with its times, its category mark and the
+ * principal limit. After that summary, each row expands into its condition
+ * evidence through an
  * independent native disclosure (CandidateConditions.vue), named by its window.
  * Disclosures start closed whenever their rows are rendered again: choosing a
  * day, including one shown before, replaces every row, and a new duration or
@@ -41,6 +44,7 @@ import { computed, ref, watch } from 'vue'
 import type { CandidateWindow, Coordinate } from '../../generated/types.gen'
 import { messages, type Locale } from '../i18n/messages'
 import CandidateConditions from '../hikingevaluation/CandidateConditions.vue'
+import CategoryMark from '../hikingevaluation/CategoryMark.vue'
 import { candidateDays, reconcileDay, type CandidateDay, type DaySelection } from '../hikingevaluation/candidate-day'
 import { candidateTime, localDateLabel, type LocalInstant } from '../hikingevaluation/candidate-time'
 import { locationMessages } from './messages'
@@ -88,7 +92,8 @@ function candidateRow(window: CandidateWindow) {
     start: startLabel,
     end: endLabel,
     label: `${startLabel} – ${endLabel}`,
-    summary: `: ${evaluationText.value.categories[window.category]}.${limit}`,
+    category: evaluationText.value.categories[window.category],
+    limit,
   }
 }
 
@@ -181,26 +186,39 @@ export type LinkedDayResolution = { date: string, outcome: 'shown' | 'unavailabl
     <h3 id="candidates-heading">
       {{ text.candidates.replace('{hours}', String(durationHours)) }}
     </h3>
-    <label for="location-day">{{ evaluationText.day }}</label>
-    <select
-      id="location-day"
-      :value="selectedDate"
-      @change="onDayChange"
-    >
-      <option
-        v-for="day in days"
-        :key="day.date"
-        :value="day.date"
+    <div class="field">
+      <label for="location-day">{{ evaluationText.day }}</label>
+      <select
+        id="location-day"
+        :value="selectedDate"
+        @change="onDayChange"
       >
-        {{ dayLabel(day) }}
-      </option>
-    </select>
-    <ol>
+        <option
+          v-for="day in days"
+          :key="day.date"
+          :value="day.date"
+        >
+          {{ dayLabel(day) }}
+        </option>
+      </select>
+    </div>
+    <h4
+      v-if="selectedDay"
+      class="candidate-day-heading"
+    >
+      {{ dayLabel(selectedDay) }}
+    </h4>
+    <ol class="candidate-windows">
       <li
         v-for="row in rows"
         :key="row.window.start"
+        class="candidate-window candidate-window--inline"
+        :data-category="row.window.category"
       >
-        <time :datetime="row.window.start">{{ row.start }}</time> – <time :datetime="row.window.end">{{ row.end }}</time>{{ row.summary }}
+        <time :datetime="row.window.start">{{ row.start }}</time> – <time :datetime="row.window.end">{{ row.end }}</time>: <CategoryMark
+          :category="row.window.category"
+          :label="row.category"
+        />.{{ row.limit }}
         <CandidateConditions
           :locale="locale"
           :candidate="row.window"

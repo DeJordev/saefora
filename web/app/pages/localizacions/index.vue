@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { messages } from '../../i18n/messages'
 import LocationConsultation from '../../locationexperience/LocationConsultation.vue'
 import { locationMessages } from '../../locationexperience/messages'
+import { siteHead } from '../../sitechrome/site-head'
+import { sectionPaths } from '../../sitechrome/site-pages'
 
 defineOptions({ name: 'GalicianLocationEntryPage' })
 
@@ -14,16 +15,9 @@ if (import.meta.server) {
   useNuxtApp().payload.path = undefined
 }
 
-useHead({
-  title: `${text.title} · ${messages.gl.brand}`,
-  htmlAttrs: { lang: 'gl' },
-  link: [
-    { rel: 'canonical', href: 'https://saefora.com/localizacions/' },
-    { rel: 'alternate', hreflang: 'es', href: 'https://saefora.com/es/localizaciones/' },
-  ],
-  // Later consultations carry coordinates; no path reaches other origins.
-  meta: [{ name: 'referrer', content: 'same-origin' }],
-})
+const head = siteHead({ locale: 'gl', title: text.title, description: text.description, paths: sectionPaths.locations })
+// Later consultations carry coordinates; no path reaches other origins.
+useHead({ ...head, meta: [...head.meta, { name: 'referrer', content: 'same-origin' }] })
 </script>
 
 <template>

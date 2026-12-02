@@ -116,6 +116,25 @@ describe('Location candidate days', () => {
     expect(times).toEqual(['2026-10-21T10:00:00Z', '2026-10-21T12:00:00Z'])
   })
 
+  it('names the shown day in a heading and marks each category by shape as well as text', async () => {
+    fetchSpy.mockResolvedValue(evaluated(TWO_DAYS))
+    const view = mountConsultation()
+    await confirm(view)
+
+    expect(view.get('#candidates-heading ~ h4').text()).toBe('mércores, 21/10/2026')
+    const marks = view.findAll(`${candidateRow} > .category-mark`)
+    expect(marks.map((mark) => [mark.get('svg').attributes('data-shape'), mark.text()])).toEqual([
+      ['circle', 'Favorable'],
+      ['crossed-square', 'Desfavorable'],
+      ['dashed-outline', 'Valoración incompleta: faltan datos necesarios e non se asigna categoría'],
+    ])
+
+    await chooseDay(view, '2026-10-22')
+
+    expect(view.get('#candidates-heading ~ h4').text()).toBe('xoves, 22/10/2026')
+    expect(view.get(`${candidateRow} > .category-mark svg`).attributes('data-shape')).toBe('diamond')
+  })
+
   it('counts the whole evaluation in the status, apart from the chosen day', async () => {
     fetchSpy.mockResolvedValue(evaluated(TWO_DAYS))
     const view = mountConsultation()

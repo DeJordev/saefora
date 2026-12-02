@@ -8,6 +8,7 @@ import type { Locale } from '../i18n/messages'
 export const locationMessages = {
   gl: {
     title: 'Localizacións',
+    description: 'Valoración das condicións para o sendeirismo nun punto de Galicia, en xanelas de dúas, catro ou seis horas coa predición meteorolóxica.',
     heading: 'Consultar o tempo nunha localización',
     explanation: 'Valóranse as condicións para o sendeirismo nun único punto de Galicia, durante xanelas de dúas, catro ou seis horas dentro do horizonte da predición. O punto non se engade ao arquivo meteorolóxico nin se asocia a quen o consulta.',
     uncertainty: 'A predición é unha estimación con incerteza, non unha observación. Unha categoría favorable non garante o tempo futuro nin certifica que a actividade sexa segura nin que o lugar sexa practicable. Tampouco indica ningunha ruta nin garante que se poida acceder ao lugar.',
@@ -122,6 +123,7 @@ export const locationMessages = {
   },
   es: {
     title: 'Localizaciones',
+    description: 'Valoración de las condiciones para el senderismo en un punto de Galicia, en ventanas de dos, cuatro o seis horas con la predicción meteorológica.',
     heading: 'Consultar el tiempo en una localización',
     explanation: 'Se valoran las condiciones para el senderismo en un único punto de Galicia, durante ventanas de dos, cuatro o seis horas dentro del horizonte de la predicción. El punto no se añade al archivo meteorológico ni se asocia a quien lo consulta.',
     uncertainty: 'La predicción es una estimación con incertidumbre, no una observación. Una categoría favorable no garantiza el tiempo futuro ni certifica que la actividad sea segura ni que el lugar sea practicable. Tampoco indica ninguna ruta ni garantiza que se pueda acceder al lugar.',

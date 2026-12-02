@@ -24,7 +24,7 @@ import { messages, type Locale } from '../i18n/messages'
 import { loadMapLibrary } from '../cartography/map-library'
 import { openRouteMap, type MapLibraryPort, type RouteMapSession } from './route-map'
 import { recognizeRouteMapTrack } from './route-map-track'
-import { useMapFocus } from './useMapFocus'
+import { useMapFocus } from '../cartography/useMapFocus'
 
 const IGN_LICENSOR_URL = 'https://www.scne.es/'
 const IGN_DATA_POLICY_URL = 'https://www.ign.es/web/ign/portal/politica-datos'

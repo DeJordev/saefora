@@ -341,6 +341,12 @@ día elixido amosa todas as súas xanelas por separado e en orde cronolóxica,
 con todas as categorías; non se filtra por categoría, non se ordena por
 valoración nin se fusionan xanelas.
 
+Un encabezado nomea o día amosado, de xeito que unha páxina impresa sen o
+selector segue dicindo a que día pertencen as xanelas. Cada fila empeza polas
+súas horas, a marca de categoría de `hikingevaluation/CategoryMark.vue`
+(icona, texto e forma, como nas rutas) e a condición limitante principal; os
+estilos das filas son os compartidos con rutas en `styles/components.css`.
+
 Cambiar de día só cambia a presentación: non envía ningunha petición nin move
 o foco, e unha liña de estado anuncia a data e o número de xanelas, xunto cun
 aviso se ningunha dese día é favorable. A liña de estado principal conta as
@@ -537,6 +543,13 @@ entrada. Unha visita sen punto enlazado non pide ningunha predición; unha
 ligazón cun punto válido inicia unha única consulta ao montar. Os datos de
 hidratación das dúas entradas conservan a consulta e o fragmento iniciais
 para que esa apertura funcione tamén sobre o resultado estático xerado.
+
+Cada entrada declara a cabeceira HTML común de `sitechrome/site-head.ts`: título,
+descrición traducida, canónica, alternativas `gl`, `es` e `x-default` e Open
+Graph sen imaxe, máis a política de referente `same-origin`. Ao imprimir,
+`styles/print.css` retira a busca de lugares, os campos, os botóns, o bloque
+de compartir e o mapa, e conserva o punto confirmado, o contexto da consulta,
+o día amosado, as xanelas e a súa valoración.
 
 `app/sitechrome/site-pages.ts` recoñece as dúas entradas, `/localizacions/` e
 `/es/localizaciones/`, con ou sen barra final e só como segmentos completos, e

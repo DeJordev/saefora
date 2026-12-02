@@ -89,7 +89,7 @@ function retry() {
       v-if="resolved"
       data-resolution-review
     >
-      <dl>
+      <dl class="fact-list">
         <dt>{{ text.name }}</dt>
         <dd>{{ resolved.name }}</dd>
         <template v-if="resolved.municipality !== undefined">
@@ -107,9 +107,3 @@ function retry() {
   </div>
 </template>
 
-<style scoped>
-/* The retry can sit directly above the latitude field: at least 24 CSS px tall (WCAG 2.2 SC 2.5.8), growing with the text size. */
-[data-resolution-retry] {
-  min-block-size: 1.5rem;
-}
-</style>

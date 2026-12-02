@@ -1,6 +1,7 @@
 /*
  * Presentation patterns that more than one experience component renders:
- * a list of labelled facts, a labelled field and a link standing alone. Experiences opt in by class,
+ * a list of labelled facts, a labelled field, a link standing alone and the
+ * candidate windows of a shown day, which routes and locations both list. Experiences opt in by class,
  * so markup without the class keeps the base element styles.
  */
 @layer components {
@@ -38,5 +39,44 @@
     display: inline-flex;
     align-items: center;
     min-block-size: var(--target-min);
+  }
+
+  /* The shown day of an evaluation, ruled off from the selector above it. */
+  .candidate-day-heading {
+    padding-block-start: var(--space-s);
+    border-block-start: var(--border-thin) solid var(--color-rule);
+  }
+
+  .candidate-windows {
+    padding: 0;
+    list-style: none;
+  }
+
+  .candidate-window {
+    padding-block: var(--space-s);
+    border-block-end: var(--border-thin) solid var(--color-rule);
+  }
+
+  /* Times, category and principal limit lead each window before its evidence. */
+  .candidate-window-summary {
+    margin-block-end: var(--space-2xs);
+    font-size: var(--font-size-h3);
+    line-height: var(--line-height-heading);
+  }
+
+  .candidate-window .candidate-conditions {
+    margin-block-end: 0;
+  }
+
+  /* A window whose summary is the item's own text; its evidence returns to body size. */
+  .candidate-window--inline {
+    font-size: var(--font-size-h3);
+    line-height: var(--line-height-heading);
+  }
+
+  .candidate-window--inline > .candidate-conditions {
+    margin-block-start: var(--space-2xs);
+    font-size: var(--font-size-body);
+    line-height: var(--line-height-body);
   }
 }

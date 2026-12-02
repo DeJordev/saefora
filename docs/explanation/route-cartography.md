@@ -168,8 +168,11 @@ Comparte con estes mapas a fronteira `web/app/cartography/map-library.ts`, o
 estilo, o aviso previo de conexión co IGN, a activación explícita, o reintento
 no mesmo botón, o límite de 15 segundos, a tolerancia ao relevo e o
 recoñecemento en HTML. A súa sesión, `web/app/locationexperience/location-map.ts`,
-é propia da localización: non usa o trazado, os marcadores nin o foco das
-rutas. Distingue polo contorno o marcador do punto confirmado e o do punto
+é propia da localización: non usa o trazado nin os marcadores das rutas. O
+retorno do foco ao botón compárteo cos mapas das rutas en
+`web/app/cartography/useMapFocus.ts`, que agarda ao final da tarefa actual
+antes de esquecer un foco que o navegador dá por saído sen destino mentres o
+mapa retira o control enfocado. Distingue polo contorno o marcador do punto confirmado e o do punto
 preparado nos campos; ambos son decorativos e non se poden arrastrar. Recentra
 sen animación só cando cambia o punto confirmado; o preparado nunca move a
 vista. Un clic ou toque no mapa listo prepara un punto nos campos sen

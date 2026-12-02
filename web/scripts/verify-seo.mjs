@@ -24,7 +24,7 @@ const sections = {
 // presentation phase adds the experiences it restyles. Generated route pages
 // are checked by the detail static proof (tests/e2e/route-detail-static.mjs),
 // because the generic artifact never contains one.
-const checkedSections = ['home', 'routes', 'methodology', 'sources', 'privacy', 'status']
+const checkedSections = ['home', 'routes', 'locations', 'methodology', 'sources', 'privacy', 'status']
 
 async function exists(path) {
   try {

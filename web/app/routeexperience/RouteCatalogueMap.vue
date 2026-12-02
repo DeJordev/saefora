@@ -32,7 +32,7 @@ import { openCatalogueMap, type CatalogueMapSession, type CatalogueMarker, type 
 import { approximatePosition } from './catalogue-map-geometry'
 import type { Bbox } from './navigation-query'
 import { displayText } from './route-facts'
-import { useMapFocus } from './useMapFocus'
+import { useMapFocus } from '../cartography/useMapFocus'
 
 const IGN_LICENSOR_URL = 'https://www.scne.es/'
 const IGN_DATA_POLICY_URL = 'https://www.ign.es/web/ign/portal/politica-datos'

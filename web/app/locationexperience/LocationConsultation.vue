@@ -12,11 +12,12 @@
  * superseding the opened link even for the same point, and only an invalid one moves focus. Sharing
  * receives only the confirmed selection and visible day, never drafts, names or remembered days.
  * The map shows the confirmed point and the valid draft; a point prepared on it replaces the drafts
- * through the named point's restore, withdrawing any name, and consults nothing.
+ * through the named point's restore, withdrawing any name, and consults nothing. The status sentence
+ * belongs to consultation-status.
  */
 import { computed, ref } from 'vue'
 
-import type { LocationDurationHours, LocationEvaluationOutcome } from '../../generated/types.gen'
+import type { LocationDurationHours } from '../../generated/types.gen'
 import type { Locale } from '../i18n/messages'
 import ObservationContext from '../observationhistory/ObservationContext.vue'
 import type { DayReport } from './LocationCandidateDays.vue'
@@ -25,10 +26,11 @@ import LocationMap from './LocationMap.vue'
 import LocationNameSelection from './LocationNameSelection.vue'
 import LocationSearch from './LocationSearch.vue'
 import LocationShare from './LocationShare.vue'
+import { consultationStatus, fill } from './consultation-status'
 import { locationMessages } from './messages'
 import { plainDecimal, type LocationLinkRecognition } from './navigation-query'
 import { COORDINATE_AXES, useLocationCoordinateEntry } from './useLocationCoordinateEntry'
-import { useLocationConsultation, type SettledOutcome } from './useLocationConsultation'
+import { useLocationConsultation } from './useLocationConsultation'
 import { useLocationLink } from './useLocationLink'
 import { useLocationNamedPoint } from './useLocationNamedPoint'
 
@@ -75,55 +77,12 @@ function openLink({ coordinate, durationHours: linkedHours }: LocationLinkRecogn
   consult({ coordinate, durationHours: linkedHours })
 }
 
-const statusMessage = computed(() => {
-  if (invalidSubmit.value) {
-    return text.value.status.invalidFields
-  }
-  switch (view.value.kind) {
-    case 'idle':
-      return ''
-    case 'loading':
-      return accepted.value === undefined ? text.value.status.loading : text.value.status.updating
-    default:
-      return outcomeMessage(view.value.outcome)
-  }
-})
-
-function outcomeMessage(outcome: SettledOutcome): string {
-  switch (outcome.kind) {
-    case 'evaluated':
-      return evaluationMessage(outcome.response.evaluation)
-    case 'refused':
-      return text.value.status[outcome.code]
-    default:
-      return text.value.status[outcome.cause]
-  }
-}
-
-function evaluationMessage(outcome: LocationEvaluationOutcome): string {
-  switch (outcome.status) {
-    case 'ready': {
-      const count = outcome.candidates.length
-      if (!outcome.candidates.some((window) => window.category === 'favorable')) {
-        return text.value.status.noFavorable
-      }
-      return count === 1 ? text.value.status.loadedOne : fill(text.value.status.loaded, { count: String(count) })
-    }
-    case 'no_forecast':
-      return outcome.reason === 'no_usable_run' ? text.value.status.noUsableRun : text.value.status.noHorizon
-    case 'insufficient_horizon':
-      return fill(text.value.status.insufficientHorizon, { hours: String(durationHours.value) })
-    case 'temporary_failure':
-      return text.value.status.temporaryFailure
-    default:
-      return outcome satisfies never
-  }
-}
-
-// A function replacement keeps response text literal, whatever `$` patterns it holds.
-function fill(template: string, values: Record<string, string>): string {
-  return template.replace(/\{(\w+)\}/g, (placeholder, key: string) => values[key] ?? placeholder)
-}
+const statusMessage = computed(() => consultationStatus(text.value.status, {
+  view: view.value,
+  hasAccepted: accepted.value !== undefined,
+  invalidSubmit: invalidSubmit.value,
+  durationHours: durationHours.value,
+}))
 
 const confirmedText = computed(() => (confirmed.value === undefined
   ? ''
@@ -204,6 +163,7 @@ function refresh() {
       <div
         v-for="axis in COORDINATE_AXES"
         :key="axis"
+        class="field"
       >
         <label :for="`location-${axis}`">{{ text[axis].label }}</label>
         <input
@@ -228,20 +188,22 @@ function refresh() {
           {{ text.fieldErrors[axis][fieldErrors[axis]!] }}
         </p>
       </div>
-      <label for="location-duration">{{ text.duration.label }}</label>
-      <select
-        id="location-duration"
-        :value="durationHours"
-        @change="changeDuration"
-      >
-        <option
-          v-for="offered in DURATIONS"
-          :key="offered"
-          :value="offered"
+      <div class="field">
+        <label for="location-duration">{{ text.duration.label }}</label>
+        <select
+          id="location-duration"
+          :value="durationHours"
+          @change="changeDuration"
         >
-          {{ fill(text.duration.option, { hours: String(offered) }) }}
-        </option>
-      </select>
+          <option
+            v-for="offered in DURATIONS"
+            :key="offered"
+            :value="offered"
+          >
+            {{ fill(text.duration.option, { hours: String(offered) }) }}
+          </option>
+        </select>
+      </div>
       <button type="submit">
         {{ text.confirm }}
       </button>

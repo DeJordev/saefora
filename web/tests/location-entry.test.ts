@@ -62,7 +62,7 @@ const navigationLinks = (wrapper: VueWrapper) => linksOf(wrapper, navigationLabe
 const locationsCurrent = expectedSectionLinks('gl', 'locations')
 
 describe('Galician location entry', () => {
-  it('declares Galician, its canonical URL, the Spanish alternate and a same-origin referrer', () => {
+  it('declares Galician, its canonical URL, gl/es/x-default alternates, a description and a same-origin referrer', () => {
     mountEntry()
 
     expect(heads).toHaveLength(1)
@@ -71,9 +71,17 @@ describe('Galician location entry', () => {
     expect(head.htmlAttrs).toEqual({ lang: 'gl' })
     expect(head.link).toEqual([
       { rel: 'canonical', href: 'https://saefora.com/localizacions/' },
+      { rel: 'alternate', hreflang: 'gl', href: 'https://saefora.com/localizacions/' },
       { rel: 'alternate', hreflang: 'es', href: 'https://saefora.com/es/localizaciones/' },
+      { rel: 'alternate', hreflang: 'x-default', href: 'https://saefora.com/localizacions/' },
     ])
-    expect(head.meta).toEqual([{ name: 'referrer', content: 'same-origin' }])
+    expect(head.meta).toContainEqual({ name: 'referrer', content: 'same-origin' })
+    expect(head.meta).toContainEqual({
+      name: 'description',
+      content: 'Valoración das condicións para o sendeirismo nun punto de Galicia, en xanelas de dúas, catro ou seis horas coa predición meteorolóxica.',
+    })
+    expect(head.meta).toContainEqual({ property: 'og:url', content: 'https://saefora.com/localizacions/' })
+    expect(head.script).toEqual([])
   })
 
   it('has one meaningful heading inside the main content', () => {

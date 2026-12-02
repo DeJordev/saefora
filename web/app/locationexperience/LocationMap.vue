@@ -15,10 +15,11 @@
  * While a session runs it follows the `point` prop, which must be the
  * confirmed coordinate, never a draft. Another style returns to explicit
  * activation; unmounting disposes the session. When a failure or replacement
- * removes a map descendant that held focus, focus returns to the control,
- * also when the browser reports that focus leaving during the removal, and
- * never when it has since moved elsewhere. The marker is decorative: the HTML
- * consultation states the point. The IGN credit is HTML outside the map.
+ * removes a map descendant that held focus, focus returns to the control
+ * (useMapFocus), also when the browser reports that focus leaving during the
+ * removal, and never when it has since moved elsewhere. The marker is
+ * decorative: the HTML consultation states the point. The IGN credit is HTML
+ * outside the map.
  *
  * Only with a `prepare` listener, a click or tap on the ready map emits the
  * admitted coordinate and politely announces it, never moving focus; it
@@ -32,6 +33,7 @@ import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import type { Coordinate } from '../../generated/types.gen'
 import type { Locale } from '../i18n/messages'
 import { loadMapLibrary } from '../cartography/map-library'
+import { useMapFocus } from '../cartography/useMapFocus'
 import { openLocationMap, type LocationMapLibraryPort, type LocationMapSession } from './location-map'
 import { IGN_LINKS, mapMessages } from './map-messages'
 
@@ -74,58 +76,15 @@ const statusMessage = computed(() => {
 const control = ref<HTMLButtonElement>()
 const canvas = ref<HTMLDivElement>()
 let session: LocationMapSession | undefined
-// Focus inside the canvas is remembered until it moves elsewhere, as removing
-// the focused element leaves no active element to ask.
-let focusInCanvas = false
-// Bumped whenever focus enters or leaves, so a deferred forgetting is dropped once outdated.
-let focusChanges = 0
+const mapFocus = useMapFocus(canvas, control)
 
-function focusEntered(): void {
-  focusChanges += 1
-  focusInCanvas = true
-}
-
-/**
- * Focus moving to another element is settled at once. Focus leaving for no
- * element is forgotten only after the current task: some browsers report it
- * on a focused descendant while the map removes it, just before the failure
- * that must still reclaim that focus.
- */
-function focusLeft(event: FocusEvent): void {
-  const change = ++focusChanges
-  if (event.relatedTarget instanceof Node) {
-    focusInCanvas = canvas.value?.contains(event.relatedTarget) === true
-    return
-  }
-  queueMicrotask(() => {
-    if (change === focusChanges) {
-      focusInCanvas = false
-    }
+function close(next: MapState): Promise<void> {
+  return mapFocus.removing(() => {
+    session?.dispose()
+    session = undefined
+    announcement.value = undefined
+    state.value = next
   })
-}
-
-function canvasOwnsFocus(): boolean {
-  const active = document.activeElement
-  if (active !== null && active !== document.body) {
-    return canvas.value?.contains(active) === true
-  }
-  return focusInCanvas
-}
-
-async function close(next: MapState): Promise<void> {
-  const reclaim = canvasOwnsFocus()
-  session?.dispose()
-  session = undefined
-  focusInCanvas = false
-  announcement.value = undefined
-  state.value = next
-  if (!reclaim) {
-    return
-  }
-  await nextTick()
-  if (document.activeElement === null || document.activeElement === document.body) {
-    control.value?.focus()
-  }
 }
 
 function markerElement(role: 'confirmed' | 'draft'): HTMLElement {
@@ -240,8 +199,8 @@ onBeforeUnmount(() => session?.dispose())
       ref="canvas"
       data-map-canvas
       class="location-map-canvas"
-      @focusin="focusEntered"
-      @focusout="focusLeft"
+      @focusin="mapFocus.entered"
+      @focusout="mapFocus.left"
     />
     <p data-map-credit>
       {{ text.creditLabel }} {{ text.credit }}, {{ text.licence }}
@@ -258,9 +217,11 @@ onBeforeUnmount(() => session?.dispose())
 </template>
 
 <style scoped>
+/* A bounded, predictable height; the page keeps scrolling over it. */
 .location-map-canvas {
   width: 100%;
   height: clamp(16rem, 60vh, 28rem);
+  border: var(--border-thin) solid var(--color-rule);
 }
 
 /*

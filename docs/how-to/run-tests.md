@@ -280,7 +280,7 @@ feitos de rutas e que as carcasas do catálogo non conteñen feitos nin ligazón
 de rutas. Tamén comproba que `/localizacions/` leva o seu idioma, canónica,
 alternativa, política de referente, explicación, metodoloxía e aviso
 `<noscript>`, sen controis de consulta na saída xerada. A continuación
-`web/scripts/verify-seo.mjs` revisa na portada, no catálogo de rutas e nas páxinas de confianza o
+`web/scripts/verify-seo.mjs` revisa na portada, no catálogo de rutas, nas entradas de Localizacións e nas páxinas de confianza o
 título e a descrición únicos, a canónica, as alternativas `gl`, `es` e
 `x-default`, o Open Graph básico sen imaxe, un único `h1` sen saltos de
 encabezado e os datos `WebSite` só na portada; ademais, que `robots.txt`

@@ -169,7 +169,10 @@ function retry() {
 </script>
 
 <template>
-  <section aria-labelledby="location-search-heading">
+  <section
+    aria-labelledby="location-search-heading"
+    data-location-search
+  >
     <h2 id="location-search-heading">
       {{ text.heading }}
     </h2>
@@ -195,18 +198,20 @@ function retry() {
       data-search-form
       @submit.prevent="submit"
     >
-      <label for="location-search-text">{{ text.label }}</label>
-      <input
-        id="location-search-text"
-        v-model="searchText"
-        type="search"
-        autocomplete="off"
-        spellcheck="false"
-        aria-describedby="location-search-hint"
-      >
-      <p id="location-search-hint">
-        {{ text.hint }}
-      </p>
+      <div class="field">
+        <label for="location-search-text">{{ text.label }}</label>
+        <input
+          id="location-search-text"
+          v-model="searchText"
+          type="search"
+          autocomplete="off"
+          spellcheck="false"
+          aria-describedby="location-search-hint"
+        >
+        <p id="location-search-hint">
+          {{ text.hint }}
+        </p>
+      </div>
       <button type="submit">
         {{ text.submit }}
       </button>

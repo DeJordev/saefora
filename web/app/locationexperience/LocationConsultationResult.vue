@@ -12,6 +12,7 @@ import { computed } from 'vue'
 import type { Coordinate, LocationEvaluationResponse } from '../../generated/types.gen'
 import type { Locale } from '../i18n/messages'
 import { localDateLabel, localInstant } from '../hikingevaluation/candidate-time'
+import { fill } from './consultation-status'
 import LocationCandidateDays, { type CandidateAvailability, type DayReport, type LinkedDayResolution } from './LocationCandidateDays.vue'
 import LocationMethodology from './LocationMethodology.vue'
 import LocationProvenance from './LocationProvenance.vue'
@@ -52,11 +53,6 @@ const candidates = computed(() => (evaluation.value?.status === 'ready' ? evalua
 const availability = computed<CandidateAvailability>(() => (
   evaluation.value === undefined || evaluation.value.status === 'temporary_failure' ? 'unresolved' : 'accepted'
 ))
-
-// A function replacement keeps response text literal, whatever `$` patterns it holds.
-function fill(template: string, values: Record<string, string>): string {
-  return template.replace(/\{(\w+)\}/g, (placeholder, key: string) => values[key] ?? placeholder)
-}
 
 function localTime(instant: string): string {
   const local = localInstant(instant)

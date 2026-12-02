@@ -329,18 +329,25 @@ describe('Spanish location entry', () => {
   const mountEntry = () => mount(SpanishLocationEntryPage, { global: { stubs: { ClientOnly: true } } })
   const hydrated = { template: '<div><slot /></div>' }
 
-  it('declares Spanish, its canonical URL, the reciprocal Galician alternate and a same-origin referrer', () => {
+  it('declares Spanish, its canonical URL, gl/es/x-default alternates, a description and a same-origin referrer', () => {
     mountEntry()
 
-    expect(heads).toEqual([{
-      title: 'Localizaciones · Sae Fora',
-      htmlAttrs: { lang: 'es' },
-      link: [
-        { rel: 'canonical', href: 'https://saefora.com/es/localizaciones/' },
-        { rel: 'alternate', hreflang: 'gl', href: 'https://saefora.com/localizacions/' },
-      ],
-      meta: [{ name: 'referrer', content: 'same-origin' }],
-    }])
+    expect(heads).toHaveLength(1)
+    const head = heads[0]!
+    expect(head.title).toBe('Localizaciones · Sae Fora')
+    expect(head.htmlAttrs).toEqual({ lang: 'es' })
+    expect(head.link).toEqual([
+      { rel: 'canonical', href: 'https://saefora.com/es/localizaciones/' },
+      { rel: 'alternate', hreflang: 'gl', href: 'https://saefora.com/localizacions/' },
+      { rel: 'alternate', hreflang: 'es', href: 'https://saefora.com/es/localizaciones/' },
+      { rel: 'alternate', hreflang: 'x-default', href: 'https://saefora.com/localizacions/' },
+    ])
+    expect(head.meta).toContainEqual({ name: 'referrer', content: 'same-origin' })
+    expect(head.meta).toContainEqual({
+      name: 'description',
+      content: 'Valoración de las condiciones para el senderismo en un punto de Galicia, en ventanas de dos, cuatro o seis horas con la predicción meteorológica.',
+    })
+    expect(head.meta).toContainEqual({ property: 'og:locale', content: 'es_ES' })
   })
 
   it('leaves the section navigation to the app', () => {

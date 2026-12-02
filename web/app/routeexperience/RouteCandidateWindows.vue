@@ -70,31 +70,3 @@ const text = computed(() => messages[props.locale].evaluation)
   </ol>
 </template>
 
-<style>
-@layer components {
-  .candidate-day-heading {
-    padding-block-start: var(--space-s);
-    border-block-start: var(--border-thin) solid var(--color-rule);
-  }
-
-  .candidate-windows {
-    padding: 0;
-    list-style: none;
-  }
-
-  .candidate-window {
-    padding-block: var(--space-s);
-    border-block-end: var(--border-thin) solid var(--color-rule);
-  }
-
-  .candidate-window-summary {
-    margin-block-end: var(--space-2xs);
-    font-size: var(--font-size-h3);
-    line-height: var(--line-height-heading);
-  }
-
-  .candidate-window .candidate-conditions {
-    margin-block-end: 0;
-  }
-}
-</style>
