@@ -1,11 +1,11 @@
 // Checks the bilingual SEO conventions of the generic static artifact: head
-// metadata and headings of the pages that already follow them, robots.txt,
-// the section sitemap and the absence of the build manifest that would list
-// every prerendered path. Run after `npm run build`.
-import { access, readFile } from 'node:fs/promises'
+// metadata and headings of every section page, that no other HTML page escapes
+// that check, robots.txt, the section sitemap and the absence of the build
+// manifest that would list every prerendered path. Run after `npm run build`.
+import { access, readdir, readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
-import { duplicateProblems, pageReport, robotsProblems, sitemapProblems } from './seo-rules.mjs'
+import { duplicateProblems, pageReport, robotsProblems, sitemapProblems, uncheckedPageProblems } from './seo-rules.mjs'
 
 const staticDirectory = resolve('.output/public')
 
@@ -55,6 +55,11 @@ async function missingPages(paths) {
   return missing
 }
 
+async function htmlFiles() {
+  const files = await readdir(staticDirectory, { recursive: true })
+  return files.filter((file) => file.endsWith('.html')).sort()
+}
+
 async function verifySeo() {
   const reports = []
   for (const section of checkedSections) {
@@ -69,6 +74,7 @@ async function verifySeo() {
   return [
     ...reports.flatMap(({ page, problems }) => problems.map((problem) => `${page} ${problem}`)),
     ...duplicateProblems(reports),
+    ...uncheckedPageProblems(await htmlFiles(), sitemapPaths),
     ...sitemapProblems(await readOutput('/sitemap.xml'), sitemapPaths),
     ...await missingPages(sitemapPaths),
     ...robotsProblems(await readOutput('/robots.txt')),

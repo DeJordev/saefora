@@ -232,3 +232,26 @@ test('serves the self-hosted fonts with their font type', async (t) => {
   assert.equal(response.headers.get('content-type'), 'font/woff2')
   assert.equal(await response.text(), 'wOF2')
 })
+
+test('serves the crawler files with their text and XML types', async (t) => {
+  const staticDirectory = await createStaticArtifact()
+  await writeFile(join(staticDirectory, 'robots.txt'), 'User-agent: *\n')
+  await writeFile(join(staticDirectory, 'sitemap.xml'), '<urlset/>')
+  const api = await startAPI()
+  const proxy = await startStaticProxyServer({ staticDirectory, apiOrigin: api.origin })
+  t.after(async () => {
+    await proxy.close()
+    await api.close()
+    await rm(staticDirectory, { recursive: true, force: true })
+  })
+
+  const robots = await fetch(`${proxy.origin}/robots.txt`)
+  const sitemap = await fetch(`${proxy.origin}/sitemap.xml`)
+
+  assert.equal(robots.status, 200)
+  assert.equal(robots.headers.get('content-type'), 'text/plain; charset=utf-8')
+  assert.equal(await robots.text(), 'User-agent: *\n')
+  assert.equal(sitemap.status, 200)
+  assert.equal(sitemap.headers.get('content-type'), 'application/xml; charset=utf-8')
+  assert.equal(await sitemap.text(), '<urlset/>')
+})

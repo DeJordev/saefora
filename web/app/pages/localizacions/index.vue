@@ -29,6 +29,9 @@ useHead({ ...head, meta: [...head.meta, { name: 'referrer', content: 'same-origi
     <noscript>{{ text.noScript }}</noscript>
     <ClientOnly>
       <LocationConsultation :style-url="mapStyleUrl" />
+      <template #fallback>
+        <div class="consultation-placeholder" />
+      </template>
     </ClientOnly>
     <section aria-labelledby="methodology-heading">
       <h2 id="methodology-heading">

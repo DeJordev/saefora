@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { duplicateProblems, pageReport, robotsProblems, sitemapProblems } from './seo-rules.mjs'
+import { duplicateProblems, pageReport, robotsProblems, sitemapProblems, uncheckedPageProblems } from './seo-rules.mjs'
 
 const paths = { gl: '/metodoloxia/', es: '/es/metodologia/' }
 const homePaths = { gl: '/', es: '/es/' }
@@ -119,5 +119,20 @@ test('reports a robots.txt that blocks the site or omits the sitemap', () => {
   assert.deepEqual(robotsProblems('User-agent: *\nDisallow: /\n'), [
     'robots.txt: disallows the whole site',
     'robots.txt: does not name the sitemap',
+  ])
+})
+
+test('accepts an artifact whose pages are all checked, besides the app fallbacks', () => {
+  const files = ['200.html', '404.html', 'index.html', 'es/index.html', 'metodoloxia/index.html']
+
+  assert.deepEqual(uncheckedPageProblems(files, ['/', '/es/', '/metodoloxia/']), [])
+})
+
+test('reports an HTML page of the artifact that no SEO check covers', () => {
+  const files = ['200.html', 'index.html', 'rutas/ruta-toxa/index.html', 'es/legacy.html']
+
+  assert.deepEqual(uncheckedPageProblems(files, ['/']), [
+    '/rutas/ruta-toxa/: page is not covered by the SEO check',
+    '/es/legacy.html: page is not covered by the SEO check',
   ])
 })

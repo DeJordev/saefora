@@ -165,3 +165,21 @@ export function robotsProblems(robots) {
   if (!robots.includes(`Sitemap: ${origin}/sitemap.xml`)) problems.push('robots.txt: does not name the sitemap')
   return problems
 }
+
+// Nuxt's client-side fallbacks for paths without a prerendered page. They carry
+// no page content of their own, so the page conventions do not apply to them.
+const appFallbacks = new Set(['200.html', '404.html'])
+
+/**
+ * Returns one problem per HTML file of the artifact, given relative to its
+ * root, that is neither an app fallback nor the page of a checked path. It
+ * keeps a newly prerendered page from leaving the SEO check unnoticed.
+ */
+export function uncheckedPageProblems(htmlFiles, checkedPaths) {
+  const checked = new Set(checkedPaths)
+  return htmlFiles
+    .filter((file) => !appFallbacks.has(file))
+    .map((file) => `/${file}`.replace(/(^|\/)index\.html$/, '$1'))
+    .filter((path) => !checked.has(path))
+    .map((path) => `${path}: page is not covered by the SEO check`)
+}

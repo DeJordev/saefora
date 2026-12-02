@@ -2,7 +2,8 @@
  * Presentation patterns that more than one experience component renders:
  * a list of labelled facts, a labelled field, a form of stacked fields, a
  * link standing alone, a scrollable data table and the candidate windows of a
- * shown day, which routes and locations both list. Experiences opt in by class,
+ * shown day, which routes and locations both list, plus the space both location
+ * entries reserve for their consultation. Experiences opt in by class,
  * so markup without the class keeps the base element styles.
  */
 @layer components {
@@ -135,5 +136,17 @@
     margin-block-start: var(--space-2xs);
     font-size: var(--font-size-body);
     line-height: var(--line-height-body);
+  }
+
+  /*
+   * Stands in for the location consultation until it mounts. Its first state
+   * is taller than any viewport, so reserving one viewport keeps the content
+   * below from shifting into view. Without scripting nothing mounts, so
+   * nothing is reserved.
+   */
+  @media (scripting: enabled) {
+    .consultation-placeholder {
+      min-block-size: 100svh;
+    }
   }
 }

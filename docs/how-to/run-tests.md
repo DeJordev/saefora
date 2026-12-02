@@ -285,7 +285,9 @@ título e a descrición únicos, a canónica, as alternativas `gl`, `es` e
 `x-default`, o Open Graph básico sen imaxe, un único `h1` sen saltos de
 encabezado e os datos `WebSite` só na portada; ademais, que `robots.txt`
 permite rastrexar e nomea o sitemap, que `sitemap.xml` lista exactamente as
-dezaseis páxinas de sección xeradas e que non existe o manifesto `_nuxt/builds`.
+dezaseis páxinas de sección xeradas, que ningunha outra páxina HTML do
+artefacto queda fóra desta revisión (agás `200.html` e `404.html`, as reservas
+de cliente de Nuxt) e que non existe o manifesto `_nuxt/builds`.
 Debe executarse despois de `make check`, porque esa orde executa as probas
 antes da compilación final. As súas propias probas,
 `web/scripts/verify-static.test.mjs` e `web/scripts/seo-rules.test.mjs`,
@@ -300,14 +302,18 @@ node --test web/scripts/verify-static.test.mjs web/scripts/seo-rules.test.mjs
 ### Auditoría Lighthouse
 
 `npm --prefix web run audit:lighthouse` audita coa saída de `npm --prefix web
-run build` a portada e as catro páxinas de confianza en galego e castelán, en
-móbil e escritorio, e imprime as puntuacións de rendemento, accesibilidade,
-boas prácticas e SEO. Serve `web/.output/public` en loopback, reenvía `/api/`
-a `SAEFORA_AUDIT_API_ORIGIN` (por defecto `http://127.0.0.1:8080`, o enderezo
-predeterminado da API) e usa o Chromium de Playwright. Sen API en marcha, a
-páxina de estado mostra o servizo como non dispoñible e a súa puntuación
-reflíteo. As puntuacións varían entre execucións, así que a auditoría queda
-fóra de `make check` e só falla cando non pode executarse:
+run build` a portada, as entradas de Rutas, Localizacións e Observacións e as
+catro páxinas de confianza en galego e castelán, en móbil e escritorio. Imprime
+as puntuacións de rendemento, accesibilidade, boas prácticas e SEO e, debaixo,
+as auditorías con peso que deixaron unha categoría por baixo de 100. Serve
+`web/.output/public` en loopback e usa o Chromium de Playwright. Reenvía `/api/`
+a unha API de fixtures en loopback (`web/scripts/audit-fixture-api.mjs`) que
+responde só ás peticións que esas páxinas fan ao cargar: dispoñibilidade, estado
+da predición, a primeira páxina do catálogo e o inventario de estacións. Así o
+catálogo, Observacións e o estado do servizo audítanse xa cargados, sen base de
+datos nin provedor. `SAEFORA_AUDIT_API_ORIGIN` envía `/api/` a outra API, por
+exemplo unha local. As puntuacións varían entre execucións, así que a auditoría
+queda fóra de `make check` e só falla cando non pode executarse:
 
 ```sh
 npm --prefix web run build
