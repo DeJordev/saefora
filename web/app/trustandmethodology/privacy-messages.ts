@@ -8,7 +8,7 @@ export const privacyPaths = {
 export const privacyMessages = {
   gl: {
     title: 'Privacidade e condicións',
-    language: 'Galego',
+    description: 'Como trata Sae Fora os datos das túas consultas e en que condicións se ofrece o servizo.',
     sections: [
       {
         heading: 'Buscar unha localización',
@@ -52,7 +52,7 @@ export const privacyMessages = {
   },
   es: {
     title: 'Privacidad y condiciones',
-    language: 'Castellano',
+    description: 'Cómo trata Sae Fora los datos de tus consultas y en qué condiciones se ofrece el servicio.',
     sections: [
       {
         heading: 'Buscar una localización',

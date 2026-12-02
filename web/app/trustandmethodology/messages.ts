@@ -7,7 +7,7 @@ export const methodologyPaths = {
 export const methodologyMessages = {
   gl: {
     title: 'Metodoloxía',
-    language: 'Galego',
+    description: 'Como valora Sae Fora as condicións para o sendeirismo: indicadores, condición limitante, valoración incompleta e alcance do histórico de observacións.',
     introduction: 'Sae Fora interpreta a predición de MeteoGalicia (MeteoSIX) para axudarche a escoller cando saír. Unha valoración favorable non garante o tempo futuro nin a seguridade da actividade.',
     evaluation: 'Como valoramos unha xanela',
     policy: 'Versión da política de sendeirismo',
@@ -24,7 +24,7 @@ export const methodologyMessages = {
   },
   es: {
     title: 'Metodología',
-    language: 'Castellano',
+    description: 'Cómo valora Sae Fora las condiciones para el senderismo: indicadores, condición limitante, valoración incompleta y alcance del histórico de observaciones.',
     introduction: 'Sae Fora interpreta la predicción de MeteoGalicia (MeteoSIX) para ayudarte a elegir cuándo salir. Una valoración favorable no garantiza el tiempo futuro ni la seguridad de la actividad.',
     evaluation: 'Cómo valoramos una ventana',
     policy: 'Versión de la política de senderismo',

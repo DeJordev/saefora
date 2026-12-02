@@ -8,7 +8,7 @@ export const serviceStatusPaths = {
 export const serviceStatusMessages = {
   gl: {
     title: 'Estado do servizo',
-    language: 'Galego',
+    description: 'Dispoñibilidade da API de Sae Fora e predición de MeteoGalicia (WRF 1 km) que usa agora o servizo.',
     intro: 'Estas comprobacións corresponden ao arquivo de prognósticos monitorizados de Sae Fora.',
     apiHeading: 'Dispoñibilidade da API',
     forecastHeading: 'Execución promovida de WRF 1 km',
@@ -24,7 +24,7 @@ export const serviceStatusMessages = {
   },
   es: {
     title: 'Estado del servicio',
-    language: 'Castellano',
+    description: 'Disponibilidad de la API de Sae Fora y predicción de MeteoGalicia (WRF 1 km) que usa ahora el servicio.',
     intro: 'Estas comprobaciones corresponden al archivo de pronósticos monitorizados de Sae Fora.',
     apiHeading: 'Disponibilidad de la API',
     forecastHeading: 'Ejecución promovida de WRF 1 km',

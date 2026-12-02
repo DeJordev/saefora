@@ -28,6 +28,12 @@ export default defineNuxtConfig({
   css: ['~/styles/main.css'],
   app: {
     head: {
+      // Inline component styles precede the global stylesheet in the
+      // document, so the layer order must be declared before any of them;
+      // otherwise @layer components is created first and loses to base.
+      style: [
+        { innerHTML: '@layer reset, tokens, base, layout, components, utilities;', tagPriority: 'critical' },
+      ],
       // Only the body font is preloaded: it paints most of every page, while
       // headings may swap in later without shifting layout.
       link: [

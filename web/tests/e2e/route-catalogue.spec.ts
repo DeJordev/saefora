@@ -27,6 +27,7 @@ for (const entry of catalogueLocales) {
     catalogue.answerList({ query: listQuery(), body: firstPage })
 
     await page.goto(entry.path)
+    await page.getByRole('main').getByRole('link', { name: entry.homeLink }).click()
 
     await expect(page).toHaveURL(new URL(entry.catalogue, page.url()).toString())
     await expect(page.locator('html')).toHaveAttribute('lang', entry.language)
@@ -50,36 +51,32 @@ for (const entry of catalogueLocales) {
     await expect(page.getByRole('combobox')).toHaveCount(1)
     await expect(page.getByLabel(entry.durationLabel).locator('option')).toHaveText(entry.durationOptions)
 
-    // The skip link comes first, then section navigation and the duration
-    // control; the inactive map block sits between that control and the cards.
-    const [sectionsLabel, locationsName, editorialLinks] = entry.language === 'gl'
-      ? ['Seccións', 'Localizacións', [
-          ['Metodoloxía', '/metodoloxia/'],
-          ['Fontes e licenzas', '/fontes-e-licenzas/'],
-          ['Privacidade e condicións', '/privacidade-e-condicions/'],
-          ['Estado do servizo', '/estado-do-servizo/'],
-        ]]
-      : ['Secciones', 'Localizaciones', [
-          ['Metodología', '/es/metodologia/'],
-          ['Fuentes y licencias', '/es/fuentes-y-licencias/'],
-          ['Privacidad y condiciones', '/es/privacidad-y-condiciones/'],
-          ['Estado del servicio', '/es/estado-del-servicio/'],
-        ]]
+    // The skip link comes first, then the banner (brand, section navigation
+    // and language switch) and the duration control; the inactive map block
+    // sits between that control and the cards. The service navigation
+    // follows the cards in the footer.
+    const [sectionsLabel, sectionLinks, otherLanguage] = entry.language === 'gl'
+      ? ['Seccións', [['Localizacións', '/localizacions/'], ['Observacións', '/observacions/']], ['Español', '/es/rutas/']]
+      : ['Secciones', [['Localizaciones', '/es/localizaciones/'], ['Observaciones', '/es/observaciones/']], ['Galego', '/rutas/']]
     const sections = page.getByRole('navigation', { name: sectionsLabel })
     const routesLink = sections.getByRole('link', { name: 'Rutas', exact: true })
     await page.keyboard.press('Tab')
     await expect(page.getByRole('link', { name: entry.language === 'gl' ? 'Saltar ao contido' : 'Saltar al contenido' })).toBeFocused()
     await page.keyboard.press('Tab')
+    await expect(page.getByRole('banner').getByRole('link', { name: 'Sae Fora', exact: true })).toBeFocused()
+    await page.keyboard.press('Tab')
     await expect(routesLink).toBeFocused()
     await expect(routesLink).toHaveAttribute('aria-current', 'page')
-    await page.keyboard.press('Tab')
-    await expect(sections.getByRole('link', { name: locationsName, exact: true })).toBeFocused()
-    for (const [name, path] of editorialLinks) {
+    for (const [name, path] of sectionLinks) {
       await page.keyboard.press('Tab')
       const link = sections.getByRole('link', { name, exact: true })
       await expect(link).toBeFocused()
       await expect(link).toHaveAttribute('href', path)
     }
+    await page.keyboard.press('Tab')
+    const languageLink = page.getByRole('banner').getByRole('link', { name: otherLanguage[0], exact: true })
+    await expect(languageLink).toBeFocused()
+    await expect(languageLink).toHaveAttribute('href', otherLanguage[1])
     await page.keyboard.press('Tab')
     await expect(page.getByLabel(entry.durationLabel)).toBeFocused()
     await page.keyboard.press('Tab')

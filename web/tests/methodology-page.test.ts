@@ -33,7 +33,6 @@ const locales = [
     title: 'Metodoloxía · Sae Fora',
     canonical: 'https://saefora.com/metodoloxia/',
     alternate: { hreflang: 'es', href: 'https://saefora.com/es/metodologia/' },
-    language: { text: 'Castellano', href: '/es/metodologia/', lang: 'es' },
     archive: { text: 'Consultar observacións históricas', href: '/observacions/' },
     content: [/precipitación.*vento medio.*temperatura do aire.*luz diúrna/s, /3 mm.*desfavorable/s, /incompleta/, /informativos/, /interpolado/, /distancia.*altitude/s, /calidade.*cobertura/s],
   },
@@ -43,7 +42,6 @@ const locales = [
     title: 'Metodología · Sae Fora',
     canonical: 'https://saefora.com/es/metodologia/',
     alternate: { hreflang: 'gl', href: 'https://saefora.com/metodoloxia/' },
-    language: { text: 'Galego', href: '/metodoloxia/', lang: 'gl' },
     archive: { text: 'Consultar observaciones históricas', href: '/es/observaciones/' },
     content: [/precipitación.*viento medio.*temperatura del aire.*luz diurna/s, /3 mm.*desfavorable/s, /incompleta/, /informativos/, /interpolado/, /distancia.*altitud/s, /calidad.*cobertura/s],
   },
@@ -53,22 +51,22 @@ describe.each(locales)('$code methodology page', (locale) => {
   it('declares its language, canonical URL and equivalent alternate', () => {
     mount(locale.page)
 
-    expect(heads).toEqual([{
+    expect(heads).toEqual([expect.objectContaining({
       title: locale.title,
       htmlAttrs: { lang: locale.code },
-      link: [
+      link: expect.arrayContaining([
         { rel: 'canonical', href: locale.canonical },
         { rel: 'alternate', ...locale.alternate },
-      ],
-    }])
+      ]),
+      meta: expect.arrayContaining([{ name: 'description', content: expect.stringMatching(/\S/) }]),
+    })])
   })
 
-  it('links to the equivalent page in the other language and to the station archive', () => {
+  it('leaves the language switch to the site chrome and links to the station archive', () => {
     const wrapper = mount(locale.page)
 
-    const language = wrapper.get(`main a[hreflang="${locale.language.lang}"]`)
-    expect(language.text()).toBe(locale.language.text)
-    expect(language.attributes()).toMatchObject({ href: locale.language.href, lang: locale.language.lang })
+    // The language switch lives in the site header (tests/language-switch.test.ts).
+    expect(wrapper.find('main a[hreflang]').exists()).toBe(false)
     const archive = wrapper.get(`main a[href="${locale.archive.href}"]`)
     expect(archive.text()).toBe(locale.archive.text)
   })

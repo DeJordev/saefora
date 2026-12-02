@@ -11,7 +11,7 @@ const locales = [
     page: GalicianPrivacyPage,
     title: 'Privacidade e condicións',
     path: '/privacidade-e-condicions/',
-    alternate: { code: 'es', path: '/es/privacidad-y-condiciones/', name: 'Castellano' },
+    alternate: { code: 'es', path: '/es/privacidad-y-condiciones/' },
     sources: '/fontes-e-licenzas/',
     disclosures: [
       /texto da busca.*CartoCiudad.*NGBE.*identificador.*non garda/s,
@@ -27,7 +27,7 @@ const locales = [
     page: SpanishPrivacyPage,
     title: 'Privacidad y condiciones',
     path: '/es/privacidad-y-condiciones/',
-    alternate: { code: 'gl', path: '/privacidade-e-condicions/', name: 'Galego' },
+    alternate: { code: 'gl', path: '/privacidade-e-condicions/' },
     sources: '/es/fuentes-y-licencias/',
     disclosures: [
       /texto de la búsqueda.*CartoCiudad.*NGBE.*identificador.*no guarda/s,
@@ -52,19 +52,17 @@ describe.each(locales)('$code privacy and terms', ({ code, page, title, path, al
     const document = new DOMParser().parseFromString(html, 'text/html')
 
     expect(document.querySelector('main h1')?.textContent).toBe(title)
-    expect(useHead).toHaveBeenCalledWith({
+    expect(useHead).toHaveBeenCalledWith(expect.objectContaining({
       title: `${title} · Sae Fora`,
       htmlAttrs: { lang: code },
-      link: [
+      link: expect.arrayContaining([
         { rel: 'canonical', href: `https://saefora.com${path}` },
         { rel: 'alternate', hreflang: alternate.code, href: `https://saefora.com${alternate.path}` },
-      ],
-    })
-    const language = document.querySelector('main a[hreflang]')
-    expect(language?.getAttribute('href')).toBe(alternate.path)
-    expect(language?.getAttribute('lang')).toBe(alternate.code)
-    expect(language?.getAttribute('hreflang')).toBe(alternate.code)
-    expect(language?.textContent).toBe(alternate.name)
+      ]),
+      meta: expect.arrayContaining([{ name: 'description', content: expect.stringMatching(/\S/) }]),
+    }))
+    // The language switch lives in the site header (tests/language-switch.test.ts).
+    expect(document.querySelector('main a[hreflang]')).toBeNull()
     expect(document.querySelector(`main a[href="${sources}"]`)).toBeTruthy()
   })
 

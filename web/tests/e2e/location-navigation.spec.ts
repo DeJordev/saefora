@@ -181,18 +181,18 @@ test.describe('desktop', () => {
     await expectClean(page, location)
   })
 
-  test('N5 es: section links keep the locale and no selection, beside canonical, hreflang and the route catalogue home', async ({ page, location }) => {
+  test('N5 es: section links keep the locale and no selection, beside canonical, hreflang and a home that links to the route catalogue', async ({ page, location }) => {
     answerA(location, 2)
     const sections = page.getByRole('navigation', { name: 'Secciones', exact: true })
 
     await page.goto(`/es/localizaciones/${linkA}&durationHours=2`)
     await expect(status(page)).toHaveText('Valoración cargada: 5 ventanas candidatas en total.')
-    await expect(sections.getByRole('link')).toHaveText(['Rutas', 'Localizaciones', 'Metodología', 'Fuentes y licencias', 'Privacidad y condiciones', 'Estado del servicio'])
+    await expect(sections.getByRole('link')).toHaveText(['Rutas', 'Localizaciones', 'Observaciones'])
     await expect(sections.getByRole('link', { name: 'Rutas', exact: true })).toHaveAttribute('href', '/es/rutas/')
     const locations = sections.getByRole('link', { name: 'Localizaciones', exact: true })
     await expect(locations).toHaveAttribute('href', '/es/localizaciones/')
     await expect(locations).toHaveAttribute('aria-current', 'page')
-    await expect(sections.getByRole('link', { name: 'Metodología', exact: true })).toHaveAttribute('href', '/es/metodologia/')
+    await expect(page.getByRole('navigation', { name: 'Sobre el servicio', exact: true }).getByRole('link', { name: 'Metodología', exact: true })).toHaveAttribute('href', '/es/metodologia/')
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://saefora.com/es/localizaciones/')
     await expect(page.locator('link[rel="alternate"][hreflang="gl"]')).toHaveAttribute('href', 'https://saefora.com/localizacions/')
 
@@ -206,7 +206,7 @@ test.describe('desktop', () => {
     const sectionsGl = page.getByRole('navigation', { name: 'Seccións', exact: true })
     await expect(sectionsGl.getByRole('link', { name: 'Rutas', exact: true })).toHaveAttribute('href', '/rutas/')
     await expect(sectionsGl.getByRole('link', { name: 'Localizacións', exact: true })).toHaveAttribute('href', '/localizacions/')
-    await expect(sectionsGl.getByRole('link', { name: 'Metodoloxía', exact: true })).toHaveAttribute('href', '/metodoloxia/')
+    await expect(page.getByRole('navigation', { name: 'Sobre o servizo', exact: true }).getByRole('link', { name: 'Metodoloxía', exact: true })).toHaveAttribute('href', '/metodoloxia/')
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://saefora.com/localizacions/')
     await expect(page.locator('link[rel="alternate"][hreflang="es"]')).toHaveAttribute('href', 'https://saefora.com/es/localizaciones/')
 
@@ -214,7 +214,7 @@ test.describe('desktop', () => {
       const home = await page.request.get(path)
       expect(home.status()).toBe(200)
       const html = await home.text()
-      expect(html).toContain(`<link rel="canonical" href="https://saefora.com${catalogue}">`)
+      expect(html).toContain(`<link rel="canonical" href="https://saefora.com${path}">`)
       expect(html).toMatch(new RegExp(`<a href="${catalogue}"`))
     }
     await expectClean(page, location)

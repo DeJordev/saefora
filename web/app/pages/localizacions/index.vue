@@ -27,7 +27,6 @@ useHead({
 </script>
 
 <template>
-  <header>{{ messages.gl.brand }}</header>
   <main id="main-content">
     <h1>{{ text.heading }}</h1>
     <p>{{ text.explanation }}</p>
@@ -45,5 +44,4 @@ useHead({
       <p>{{ text.methodology.precedence }}</p>
     </section>
   </main>
-  <footer />
 </template>

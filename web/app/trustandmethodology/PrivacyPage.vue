@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { messages, type Locale } from '../i18n/messages'
+import type { Locale } from '../i18n/messages'
+import { siteHead } from '../sitechrome/site-head'
 import { privacyMessages, privacyPaths } from './privacy-messages'
 import { sourceMessages, sourcePaths } from './source-messages'
 
@@ -7,28 +8,16 @@ import { sourceMessages, sourcePaths } from './source-messages'
 const { locale } = defineProps<{ locale: Locale }>()
 
 const text = privacyMessages[locale]
-const alternate = locale === 'gl' ? 'es' : 'gl'
 
-useHead({
-  title: `${text.title} · ${messages[locale].brand}`,
-  htmlAttrs: { lang: locale },
-  link: [
-    { rel: 'canonical', href: `https://saefora.com${privacyPaths[locale]}` },
-    { rel: 'alternate', hreflang: alternate, href: `https://saefora.com${privacyPaths[alternate]}` },
-  ],
-})
+useHead(siteHead({ locale, title: text.title, description: text.description, paths: privacyPaths }))
 </script>
 
 <template>
-  <main id="main-content">
+  <main
+    id="main-content"
+    class="editorial"
+  >
     <h1>{{ text.title }}</h1>
-    <p>
-      <a
-        :href="privacyPaths[alternate]"
-        :hreflang="alternate"
-        :lang="alternate"
-      >{{ privacyMessages[alternate].language }}</a>
-    </p>
     <section
       v-for="{ heading, paragraphs } in text.sections"
       :key="heading"
@@ -47,17 +36,3 @@ useHead({
   </main>
 </template>
 
-<style scoped>
-main {
-  box-sizing: border-box;
-  margin-inline: auto;
-  max-inline-size: 70ch;
-  padding-inline: 1rem;
-  line-height: 1.5;
-}
-
-a {
-  display: inline-block;
-  min-block-size: 1.5rem;
-}
-</style>

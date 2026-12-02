@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { methodologyPolicy } from '../hikingevaluation/methodology-policy'
-import { messages, type Locale } from '../i18n/messages'
+import type { Locale } from '../i18n/messages'
+import { siteHead } from '../sitechrome/site-head'
 import { observationPaths } from '../observationhistory/messages'
 import { methodologyMessages, methodologyPaths } from './messages'
 
@@ -8,29 +9,17 @@ import { methodologyMessages, methodologyPaths } from './messages'
 const { locale } = defineProps<{ locale: Locale }>()
 
 const text = methodologyMessages[locale]
-const alternate = locale === 'gl' ? 'es' : 'gl'
 const version = methodologyPolicy(undefined).version
 
-useHead({
-  title: `${text.title} · ${messages[locale].brand}`,
-  htmlAttrs: { lang: locale },
-  link: [
-    { rel: 'canonical', href: `https://saefora.com${methodologyPaths[locale]}` },
-    { rel: 'alternate', hreflang: alternate, href: `https://saefora.com${methodologyPaths[alternate]}` },
-  ],
-})
+useHead(siteHead({ locale, title: text.title, description: text.description, paths: methodologyPaths }))
 </script>
 
 <template>
-  <main id="main-content">
+  <main
+    id="main-content"
+    class="editorial"
+  >
     <h1>{{ text.title }}</h1>
-    <p>
-      <a
-        :href="methodologyPaths[alternate]"
-        :hreflang="alternate"
-        :lang="alternate"
-      >{{ methodologyMessages[alternate].language }}</a>
-    </p>
     <p>{{ text.introduction }}</p>
     <section>
       <h2>{{ text.evaluation }}</h2>
@@ -51,17 +40,3 @@ useHead({
   </main>
 </template>
 
-<style scoped>
-main {
-  box-sizing: border-box;
-  margin-inline: auto;
-  max-inline-size: 70ch;
-  padding-inline: 1rem;
-  line-height: 1.5;
-}
-
-a {
-  display: inline-block;
-  min-block-size: 1.5rem;
-}
-</style>

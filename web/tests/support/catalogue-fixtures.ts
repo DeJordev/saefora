@@ -23,6 +23,7 @@ export const catalogueLocales = [
   {
     path: '/',
     catalogue: '/rutas/',
+    homeLink: 'Escoller unha ruta',
     language: 'gl',
     title: 'Rutas de sendeirismo',
     durationLabel: 'Duración máxima',
@@ -51,6 +52,7 @@ export const catalogueLocales = [
   {
     path: '/es/',
     catalogue: '/es/rutas/',
+    homeLink: 'Elegir una ruta',
     language: 'es',
     title: 'Rutas de senderismo',
     durationLabel: 'Duración máxima',

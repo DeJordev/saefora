@@ -4,10 +4,12 @@ import { createSSRApp, nextTick, reactive } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 
 import App from '../app/app.vue'
+import DefaultLayout from '../app/layouts/default.vue'
 import type { Locale } from '../app/i18n/messages'
 import LocationConsultation from '../app/locationexperience/LocationConsultation.vue'
 import { locationMessages } from '../app/locationexperience/messages'
 import SpanishLocationEntryPage from '../app/pages/es/localizaciones/index.vue'
+import { expectedSectionLinks, expectedServiceLinks, layoutStubs, navigationLabels, navigationLinks } from './support/site-chrome'
 
 const SELECTED = { latitude: 42.8806, longitude: -8.5457 }
 const RUN = { model: 'WRF', grid: '1km', referenceTime: '2026-10-21T00:00:00Z', runAgeSeconds: 40_320, warnings: [] }
@@ -368,7 +370,8 @@ describe('Spanish location entry', () => {
 
     expect(page.get('noscript').text()).toBe('La consulta de una localización necesita JavaScript. Esta página explica igualmente cómo se valoran las condiciones.')
     expect(page.findAll('form, input, select, textarea, button')).toHaveLength(0)
-    expect(page.findAll('header, main, footer').map((landmark) => landmark.element.tagName)).toEqual(['HEADER', 'MAIN', 'FOOTER'])
+    // The header and footer belong to the layout's site chrome, checked below.
+    expect(page.findAll('header, main, footer').map((landmark) => landmark.element.tagName)).toEqual(['MAIN'])
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 
@@ -381,31 +384,23 @@ describe('Spanish location entry', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
   })
   describe('composed by the app', () => {
-    const locationsCurrent = [
-      ['Rutas', '/es/rutas/', undefined],
-      ['Localizaciones', '/es/localizaciones/', 'page'],
-      ['Metodología', '/es/metodologia/', undefined],
-      ['Fuentes y licencias', '/es/fuentes-y-licencias/', undefined],
-      ['Privacidad y condiciones', '/es/privacidad-y-condiciones/', undefined],
-      ['Estado del servicio', '/es/estado-del-servicio/', undefined],
-    ]
+    const locationsCurrent = expectedSectionLinks('es', 'locations')
 
     const visit = (path: string, extra: Partial<typeof route> = {}) => Object.assign(route, { path, fullPath: path, query: {}, hash: '' }, extra)
-    const mountComposed = (clientOnly: object | boolean = true) => mount(App, { global: { stubs: { NuxtPage: SpanishLocationEntryPage, ClientOnly: clientOnly } } })
-    const links = (view: VueWrapper) => view.get('nav').findAll('a').map((link) => [link.text(), link.attributes('href'), link.attributes('aria-current')])
+    const mountComposed = (clientOnly: object | boolean = true) => mount(App, { global: { stubs: { ...layoutStubs, NuxtPage: SpanishLocationEntryPage, ClientOnly: clientOnly } } })
+    const links = (view: VueWrapper) => navigationLinks(view, navigationLabels.es.sections)
 
     it.each([
       ['before hydration', true],
       ['after hydration', hydrated],
-    ])('renders one Spanish section navigation %s before the page landmarks', (_, clientOnly) => {
+    ])('renders the Spanish site navigations %s around the page landmark', (_, clientOnly) => {
       const view = mountComposed(clientOnly)
 
-      expect(view.findAll('nav')).toHaveLength(1)
-      expect(view.get('nav').attributes('aria-label')).toBe('Secciones')
+      expect(view.findAll('nav')).toHaveLength(2)
       expect(links(view)).toEqual(locationsCurrent)
-      expect(view.get('nav').element.nextElementSibling?.tagName).toBe('HEADER')
+      expect(navigationLinks(view, navigationLabels.es.service)).toEqual(expectedServiceLinks('es'))
       expect(view.findAll('header, main, footer').map((landmark) => landmark.element.tagName)).toEqual(['HEADER', 'MAIN', 'FOOTER'])
-      expect(view.get('header').text()).toBe('Sae Fora')
+      expect(view.get('header .site-brand').text()).toBe('Sae Fora')
     })
 
     it('recognizes the entry without its trailing slash and ignores query, hash and coordinates', () => {
@@ -420,10 +415,10 @@ describe('Spanish location entry', () => {
       '/es/localizaciones/extra/',
       '/localizaciones/',
       '/es/es/localizaciones/',
-    ])('adds no navigation on the lookalike %s', (path) => {
+    ])('marks no section as current on the lookalike %s', (path) => {
       visit(path)
 
-      expect(mountComposed().find('nav').exists()).toBe(false)
+      expect(mountComposed().find('[aria-current]').exists()).toBe(false)
     })
 
     it('follows navigation to the Spanish routes and back without remounting the consultation', async () => {
@@ -432,14 +427,7 @@ describe('Spanish location entry', () => {
 
       visit('/es/rutas/')
       await nextTick()
-      expect(links(view)).toEqual([
-        ['Rutas', '/es/rutas/', 'page'],
-        ['Localizaciones', '/es/localizaciones/', undefined],
-        ['Metodología', '/es/metodologia/', undefined],
-        ['Fuentes y licencias', '/es/fuentes-y-licencias/', undefined],
-        ['Privacidad y condiciones', '/es/privacidad-y-condiciones/', undefined],
-        ['Estado del servicio', '/es/estado-del-servicio/', undefined],
-      ])
+      expect(links(view)).toEqual(expectedSectionLinks('es', 'routes'))
 
       visit('/es/localizaciones/')
       await nextTick()
@@ -450,19 +438,19 @@ describe('Spanish location entry', () => {
 
     it('renders the working Spanish navigation in server output for visitors without scripting', async () => {
       const app = createSSRApp(App)
+      app.component('NuxtLayout', DefaultLayout)
       app.component('NuxtPage', SpanishLocationEntryPage)
       app.component('ClientOnly', { render: () => null })
 
       const html = await renderToString(app)
 
-      expect(html.match(/<nav\b/g)).toHaveLength(1)
+      expect(html.match(/<nav\b/g)).toHaveLength(2)
       expect(html).toContain('<nav aria-label="Secciones"><ul>'
         + '<li><a href="/es/rutas/">Rutas</a></li>'
         + '<li><a href="/es/localizaciones/" aria-current="page">Localizaciones</a></li>'
-        + '<li><a href="/es/metodologia/">Metodología</a></li>'
-        + '<li><a href="/es/fuentes-y-licencias/">Fuentes y licencias</a></li>'
-        + '<li><a href="/es/privacidad-y-condiciones/">Privacidad y condiciones</a></li><li><a href="/es/estado-del-servicio/">Estado del servicio</a></li></ul></nav>'
-        + '<!--[--><header>Sae Fora</header>')
+        + '<li><a href="/es/observaciones/">Observaciones</a></li></ul></nav>'
+        + '<p class="language-switch"><a href="/localizacions/" hreflang="gl" lang="gl">Galego</a>'
+        + '<span aria-hidden="true"> · </span><strong lang="es">Español</strong></p></header><!--[--><main id="main-content">')
     })
   })
 })

@@ -12,7 +12,7 @@ const locales = [
     page: GalicianSourcesPage,
     title: 'Fontes e licenzas',
     path: '/fontes-e-licenzas/',
-    alternate: { code: 'es', path: '/es/fuentes-y-licencias/', name: 'Castellano' },
+    alternate: { code: 'es', path: '/es/fuentes-y-licencias/' },
     routeDistinction: /ruta sincronizada.*ruta revisada manualmente.*sen documentar/s,
   },
   {
@@ -20,7 +20,7 @@ const locales = [
     page: SpanishSourcesPage,
     title: 'Fuentes y licencias',
     path: '/es/fuentes-y-licencias/',
-    alternate: { code: 'gl', path: '/fontes-e-licenzas/', name: 'Galego' },
+    alternate: { code: 'gl', path: '/fontes-e-licenzas/' },
     routeDistinction: /ruta sincronizada.*ruta revisada manualmente.*sin documentar/s,
   },
 ]
@@ -30,23 +30,23 @@ afterEach(() => {
 })
 
 describe.each(locales)('$code sources page', ({ code, page, title, path, alternate, routeDistinction }) => {
-  it('identifies the page and links to the equivalent translation', () => {
+  it('identifies the page and declares its equivalent translation, which the site chrome links to', () => {
     const useHead = vi.fn()
     vi.stubGlobal('useHead', useHead)
     const wrapper = mount(page)
 
     expect(wrapper.get('h1').text()).toBe(title)
-    expect(useHead).toHaveBeenCalledWith({
+    expect(useHead).toHaveBeenCalledWith(expect.objectContaining({
       title: `${title} · Sae Fora`,
       htmlAttrs: { lang: code },
-      link: [
+      link: expect.arrayContaining([
         { rel: 'canonical', href: `https://saefora.com${path}` },
         { rel: 'alternate', hreflang: alternate.code, href: `https://saefora.com${alternate.path}` },
-      ],
-    })
-    const language = wrapper.get('main a[hreflang]')
-    expect(language.attributes()).toMatchObject({ href: alternate.path, lang: alternate.code, hreflang: alternate.code })
-    expect(language.text()).toBe(alternate.name)
+      ]),
+      meta: expect.arrayContaining([{ name: 'description', content: expect.stringMatching(/\S/) }]),
+    }))
+    // The language switch lives in the site header (tests/language-switch.test.ts).
+    expect(wrapper.find('main a[hreflang]').exists()).toBe(false)
   })
 
   it('prerenders the uses, licence references and route limits in the relevant sections', async () => {

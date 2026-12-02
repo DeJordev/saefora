@@ -33,7 +33,7 @@ const locales = {
     pending: 'Pendente de comprobar.', ready: 'A API está dispoñible.',
   },
   es: {
-    catalogue: '/es/rutas/', location: '/es/localizaciones/', language: 'Castellano',
+    catalogue: '/es/rutas/', location: '/es/localizaciones/', language: 'Español',
     pending: 'Pendiente de comprobar.', ready: 'La API está disponible.',
   },
 }
@@ -78,7 +78,7 @@ test.describe('at 320 px without JavaScript', () => {
             await followByKeyboard(page, link)
             await expectEditorialPage(page, section, locale)
           }
-          const toggle = page.getByRole('main').getByRole('link', { name: locales[alternate].language, exact: true })
+          const toggle = page.getByRole('banner').getByRole('link', { name: locales[alternate].language, exact: true })
           await expect(toggle).toHaveAttribute('lang', alternate)
           await expect(toggle).toHaveAttribute('hreflang', alternate)
           await followByKeyboard(page, toggle)

@@ -2,6 +2,8 @@ import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { extname, resolve } from 'node:path'
 
+import { pages } from './static-pages.mjs'
+
 const staticDirectory = resolve('.output/public')
 const verificationTimeoutMs = 5_000
 const contentTypes = {
@@ -110,6 +112,18 @@ function rejectDocumentContent(document, forbidden, documentPath) {
   }
 }
 
+// Component styles are inlined before the global stylesheet, so the layer
+// order must be the first layer rule of the document or @layer components
+// would be created first and lose to the base layer.
+const layerOrder = '@layer reset, tokens, base, layout, components, utilities;'
+
+function requireLayerOrder(document, documentPath) {
+  const firstLayer = document.match(/@layer [^{;]*[{;]/)?.[0]
+  if (firstLayer !== layerOrder) {
+    throw new Error(`Static document ${documentPath} must declare ${JSON.stringify(layerOrder)} before any other layer.`)
+  }
+}
+
 function requireLandmarks(document, documentPath) {
   for (const landmark of ['header', 'main', 'footer']) {
     if ((document.match(new RegExp(`<${landmark}(?:\\s[^>]*)?>`, 'g')) ?? []).length !== 1) {
@@ -118,204 +132,23 @@ function requireLandmarks(document, documentPath) {
   }
 }
 
-// The exact section navigation is the only list and route link a catalogue
-// shell may carry. A component scope attribute is the only variation allowed.
-function catalogueNavigation({ label, routesHref, locationsHref, locations, methodologyHref, methodology, sourcesHref, sources, privacyHref, privacy, statusHref, status }) {
-  const scope = '(?: data-v-[0-9a-f]{8})*'
-  return new RegExp(`<nav aria-label="${label}"${scope}><ul${scope}>`
-    + `<li${scope}><a href="${routesHref}" aria-current="page"${scope}>Rutas</a></li>`
-    + `<li${scope}><a href="${locationsHref}"${scope}>${locations}</a></li>`
-    + `<li${scope}><a href="${methodologyHref}"${scope}>${methodology}</a></li>`
-    + `<li${scope}><a href="${sourcesHref}"${scope}>${sources}</a></li>`
-    + `<li${scope}><a href="${privacyHref}"${scope}>${privacy}</a></li>`
-    + `<li${scope}><a href="${statusHref}"${scope}>${status}</a></li></ul></nav>`)
-}
-
-// Removes the recognized navigation so the shell's leak checks still apply to
-// everything else; any other navigation fails closed rather than being trusted.
-function withoutCatalogueNavigation(document, page) {
-  const navigationCount = (document.match(/<nav\b/g) ?? []).length
-  if (navigationCount === 0) {
-    return document
+// Removes the exact header and footer so the leak checks still apply to
+// everything else. Their two navigations are the only ones allowed; any
+// other navigation fails closed rather than being trusted.
+function withoutSiteChrome(document, page) {
+  let remaining = document
+  for (const part of page.chrome) {
+    const matches = remaining.match(new RegExp(part.source, 'g')) ?? []
+    if (matches.length !== 1) {
+      throw new Error(`Static document ${page.path} does not contain its exact site header and footer once.`)
+    }
+    remaining = remaining.replace(part, '')
   }
-  if (navigationCount > 1 || !page.navigation.test(document)) {
-    throw new Error(`Static document ${page.path} contains navigation other than its exact section navigation.`)
+  if (/<nav\b/.test(remaining)) {
+    throw new Error(`Static document ${page.path} contains navigation other than its exact site navigation.`)
   }
-  return document.replace(page.navigation, '')
+  return remaining
 }
-
-// A prerendered catalogue is a generic loading shell: live route facts,
-// detail links and outcome states must never enter unguarded static output.
-const catalogueShellForbidden = [
-  '<ul',
-  '<dl',
-  /<a\b[^>]*\bhref="\/(?:es\/)?rutas\//,
-  'Reintentar',
-  'Rutas cargadas.',
-  'intendedDurationMinutes',
-  'distanceMeters',
-]
-
-// An entry page only points to its catalogue: no readiness check, safety
-// promise or route facts.
-const entryForbidden = [
-  'Comprobando',
-  'seguridade',
-  'seguridad',
-  'intendedDurationMinutes',
-]
-
-// The location entry must stay meaningful without JavaScript: consultation
-// controls exist only after hydration and never in prerendered output.
-const locationEntryForbidden = [
-  // Devalue encodes an undefined payload.path as -1. A concrete rendered path
-  // makes Nuxt temporarily discard the query/fragment before ClientOnly mounts.
-  /"path":(?!-1(?:[,}]))/,
-  /<(?:form|input|button|select|textarea)\b/,
-]
-
-const pages = [
-  {
-    path: '/index.html',
-    requestPath: '/',
-    lang: 'gl',
-    canonical: 'https://saefora.com/rutas/',
-    alternateLanguage: 'es',
-    alternate: 'https://saefora.com/es/rutas/',
-    content: [
-      'Sae Fora',
-      'Información meteorolóxica para escoller rutas de sendeirismo e entender as condicións previstas.',
-      'href="/rutas/"',
-      'Ir ao catálogo de rutas',
-    ],
-    forbidden: entryForbidden,
-  },
-  {
-    path: '/es/index.html',
-    requestPath: '/es/',
-    lang: 'es',
-    canonical: 'https://saefora.com/es/rutas/',
-    alternateLanguage: 'gl',
-    alternate: 'https://saefora.com/rutas/',
-    content: [
-      'Sae Fora',
-      'Información meteorológica para elegir rutas de senderismo y entender las condiciones previstas.',
-      'href="/es/rutas/"',
-      'Ir al catálogo de rutas',
-    ],
-    forbidden: entryForbidden,
-  },
-  {
-    path: '/rutas/index.html',
-    requestPath: '/rutas/',
-    lang: 'gl',
-    canonical: 'https://saefora.com/rutas/',
-    alternateLanguage: 'es',
-    alternate: 'https://saefora.com/es/rutas/',
-    content: [
-      'Sae Fora',
-      'Rutas de sendeirismo',
-      'Cargando as rutas.',
-    ],
-    navigation: catalogueNavigation({
-      label: 'Seccións',
-      routesHref: '/rutas/',
-      locationsHref: '/localizacions/',
-      locations: 'Localizacións',
-      methodologyHref: '/metodoloxia/',
-      methodology: 'Metodoloxía',
-      sourcesHref: '/fontes-e-licenzas/',
-      sources: 'Fontes e licenzas',
-      privacyHref: '/privacidade-e-condicions/',
-      privacy: 'Privacidade e condicións',
-      statusHref: '/estado-do-servizo/',
-      status: 'Estado do servizo',
-    }),
-    forbidden: catalogueShellForbidden,
-  },
-  {
-    path: '/es/rutas/index.html',
-    requestPath: '/es/rutas/',
-    lang: 'es',
-    canonical: 'https://saefora.com/es/rutas/',
-    alternateLanguage: 'gl',
-    alternate: 'https://saefora.com/rutas/',
-    content: [
-      'Sae Fora',
-      'Rutas de senderismo',
-      'Cargando las rutas.',
-    ],
-    navigation: catalogueNavigation({
-      label: 'Secciones',
-      routesHref: '/es/rutas/',
-      locationsHref: '/es/localizaciones/',
-      locations: 'Localizaciones',
-      methodologyHref: '/es/metodologia/',
-      methodology: 'Metodología',
-      sourcesHref: '/es/fuentes-y-licencias/',
-      sources: 'Fuentes y licencias',
-      privacyHref: '/es/privacidad-y-condiciones/',
-      privacy: 'Privacidad y condiciones',
-      statusHref: '/es/estado-del-servicio/',
-      status: 'Estado del servicio',
-    }),
-    forbidden: catalogueShellForbidden,
-  },
-  {
-    path: '/localizacions/index.html',
-    requestPath: '/localizacions/',
-    lang: 'gl',
-    canonical: 'https://saefora.com/localizacions/',
-    alternateLanguage: 'es',
-    alternate: 'https://saefora.com/es/localizaciones/',
-    content: [
-      '<meta name="referrer" content="same-origin">',
-      'Consultar o tempo nunha localización',
-      'Valóranse as condicións para o sendeirismo nun único punto de Galicia',
-      'Unha categoría favorable non garante o tempo futuro',
-      'Que non haxa aviso de neve non significa que non haxa neve.',
-      '<nav aria-label="Seccións">',
-      'href="/rutas/"',
-      'href="/localizacions/" aria-current="page"',
-      'href="/metodoloxia/"',
-      'href="/fontes-e-licenzas/"',
-      'href="/privacidade-e-condicions/"',
-      'href="/estado-do-servizo/"',
-      '<section aria-labelledby="methodology-heading">',
-      'Como valoramos as condicións',
-      'MeteoGalicia (MeteoSIX)',
-      '<noscript>A consulta dunha localización necesita JavaScript.',
-    ],
-    forbidden: locationEntryForbidden,
-  },
-  {
-    path: '/es/localizaciones/index.html',
-    requestPath: '/es/localizaciones/',
-    lang: 'es',
-    canonical: 'https://saefora.com/es/localizaciones/',
-    alternateLanguage: 'gl',
-    alternate: 'https://saefora.com/localizacions/',
-    content: [
-      '<meta name="referrer" content="same-origin">',
-      'Consultar el tiempo en una localización',
-      'Se valoran las condiciones para el senderismo en un único punto de Galicia',
-      'Una categoría favorable no garantiza el tiempo futuro',
-      'Que no haya aviso de nieve no significa que no haya nieve.',
-      '<nav aria-label="Secciones">',
-      'href="/es/rutas/"',
-      'href="/es/localizaciones/" aria-current="page"',
-      'href="/es/metodologia/"',
-      'href="/es/fuentes-y-licencias/"',
-      'href="/es/privacidad-y-condiciones/"',
-      'href="/es/estado-del-servicio/"',
-      '<section aria-labelledby="methodology-heading">',
-      'Cómo valoramos las condiciones',
-      'MeteoGalicia (MeteoSIX)',
-      '<noscript>La consulta de una localización necesita JavaScript.',
-    ],
-    forbidden: locationEntryForbidden,
-  },
-]
 
 async function verifyStaticArtifact() {
   for (const page of pages) {
@@ -323,9 +156,10 @@ async function verifyStaticArtifact() {
     try {
       const document = await readFile(documentPath, 'utf8')
       requireMetadata(document, page)
+      requireLayerOrder(document, page.path)
       requireLandmarks(document, page.path)
       requireDocumentContent(document, page.content, page.path)
-      const checkedDocument = page.navigation ? withoutCatalogueNavigation(document, page) : document
+      const checkedDocument = withoutSiteChrome(document, page)
       rejectDocumentContent(checkedDocument, page.forbidden, page.path)
       const payloadPath = page.path.replace(/index\.html$/, '_payload.json')
       const payload = await readFile(resolve(staticDirectory, `.${payloadPath}`), 'utf8')

@@ -84,16 +84,18 @@ configurado, así que antes da lista aparece o mapa opcional
 busca explícita por zona ([cartografía](../explanation/route-cartography.md)).
 
 O catálogo e o detalle dunha ruta, incluída a carcasa de carga xenérica,
-levan antes da cabeceira da páxina unha navegación de seccións («Seccións»,
-«Secciones») con ligazóns ordinarias a Rutas e Localizacións no mesmo idioma.
-`app.vue` recoñece pola ruta, con segmentos completos, o catálogo e o detalle
-de cada idioma e compón `ExperienceNavigation.vue` unha soa vez; Rutas leva
+levan o armazón común do sitio que compón `layouts/default.vue`: unha cabeceira
+coa marca enlazada á portada, a navegación «Seccións» («Secciones») con
+ligazóns ordinarias a Rutas, Localizacións e Observacións no mesmo idioma e o
+selector de idioma, e un pé coa navegación «Sobre o servizo» («Sobre el
+servicio»). `app/sitechrome/site-pages.ts` recoñece pola ruta, con segmentos
+completos, o catálogo e o detalle de cada idioma; Rutas leva
 `aria-current="page"` no catálogo e `aria-current="location"` no detalle, que
-non é a páxina do catálogo. As ligazóns abren a entrada de cada experiencia sen
-copiar consulta, fragmento nin ruta, funcionan sen JavaScript e non substitúen
-a ligazón de volta ao catálogo do detalle. As portadas `/` e `/es/` seguen sen
-navegación. As entradas galega e castelá de localizacións comparten a mesma
-navegación composta por `app.vue`.
+non é a páxina do catálogo. As ligazóns das navegacións abren a entrada de cada
+sección sen copiar consulta, fragmento nin ruta, funcionan sen JavaScript e non
+substitúen a ligazón de volta ao catálogo do detalle. O selector de idioma do
+detalle leva á mesma ruta no outro idioma; no catálogo, despois da hidratación,
+conserva tamén a consulta e o fragmento do enderezo actual.
 
 Os filtros aplicados compártense na URL do catálogo con `bbox` e
 `maxDurationMinutes` ([parámetros](../explanation/route-navigation.md)). Despois
@@ -112,14 +114,16 @@ continuación e a posición sen pedir nada
 ([volver ao catálogo](../explanation/route-navigation.md#volver-ao-catálogo)).
 `npm --prefix web run verify-static` comproba os metadatos de idioma e que a
 carcasa non contén feitos nin ligazóns de rutas. A única excepción admitida é
-unha navegación de seccións exacta no idioma do catálogo: as ligazóns a Rutas,
-marcada como páxina actual, e a Localizacións. Calquera outra navegación, unha
-segunda, outra lingua ou unha ligazón engadida fai fallar a comprobación, e o
-resto do documento segue sen poder levar listas, feitos nin ligazóns de detalle.
+o armazón exacto do sitio no idioma do catálogo: a cabeceira, con Rutas
+marcada como páxina actual e o selector cara ao catálogo do outro idioma, e o
+pé. As súas dúas navegacións son as únicas permitidas: calquera outra, outra
+lingua ou unha ligazón engadida fai fallar a comprobación, e o resto do
+documento segue sen poder levar listas, feitos nin ligazóns de detalle.
 
-As entradas `/` e `/es/` levan ao catálogo do seu idioma despois da
-hidratación e ofrecen unha ligazón HTML ordinaria se non hai JavaScript; a
-súa canónica é o catálogo. Non son redireccións HTTP do servidor estático.
+As portadas `/` e `/es/` son páxinas propias con canónica propia: presentan o
+servizo, ofrecen «Escoller unha ruta» e «Consultar un punto», un acceso
+secundario a Observacións e unha nota enlazada á metodoloxía. Non redirixen nin
+consultan a API.
 
 `RouteDetail.vue` amosa os feitos editoriais dunha ruta: nome, descrición,
 duración exacta (845 minutos son 14 h 5 min, sen redondear nin substituír as

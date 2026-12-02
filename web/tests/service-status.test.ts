@@ -28,10 +28,14 @@ describe('service status', () => {
     const html = await renderToString(createSSRApp(page))
     const document = new DOMParser().parseFromString(html, 'text/html')
     expect(document.querySelector('h1')?.textContent).toBe(title)
-    expect(document.querySelector('a[hreflang]')?.getAttribute('href')).toBe(alternate)
+    // The language switch lives in the site header (tests/language-switch.test.ts).
+    expect(document.querySelector('a[hreflang]')).toBeNull()
     expect(useHead).toHaveBeenCalledWith(expect.objectContaining({
       htmlAttrs: { lang: locale },
-      link: expect.arrayContaining([{ rel: 'canonical', href: `https://saefora.com${path}` }]),
+      link: expect.arrayContaining([
+        { rel: 'canonical', href: `https://saefora.com${path}` },
+        { rel: 'alternate', hreflang: locale === 'gl' ? 'es' : 'gl', href: `https://saefora.com${alternate}` },
+      ]),
     }))
     expect([...document.querySelectorAll('[role="status"]')].map(element => element.textContent?.trim())).toEqual([awaiting, awaiting])
     expect(document.querySelector('time')).toBeNull()

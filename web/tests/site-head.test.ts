@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest'
+
+import { siteHead } from '../app/sitechrome/site-head'
+
+const paths = { gl: '/fontes-e-licenzas/', es: '/es/fuentes-y-licencias/' }
+
+describe('site head conventions', () => {
+  it('declares language, branded title, canonical and the gl, es and x-default alternates', () => {
+    const head = siteHead({ locale: 'es', title: 'Fuentes y licencias', description: 'Fuentes de datos.', paths })
+
+    expect(head.title).toBe('Fuentes y licencias · Sae Fora')
+    expect(head.htmlAttrs).toEqual({ lang: 'es' })
+    expect(head.link).toEqual([
+      { rel: 'canonical', href: 'https://saefora.com/es/fuentes-y-licencias/' },
+      { rel: 'alternate', hreflang: 'gl', href: 'https://saefora.com/fontes-e-licenzas/' },
+      { rel: 'alternate', hreflang: 'es', href: 'https://saefora.com/es/fuentes-y-licencias/' },
+      { rel: 'alternate', hreflang: 'x-default', href: 'https://saefora.com/fontes-e-licenzas/' },
+    ])
+  })
+
+  it('describes the page and repeats it as basic Open Graph without an image', () => {
+    const head = siteHead({ locale: 'gl', title: 'Fontes e licenzas', description: 'Fontes de datos.', paths })
+
+    expect(head.meta).toEqual([
+      { name: 'description', content: 'Fontes de datos.' },
+      { property: 'og:type', content: 'website' },
+      { property: 'og:site_name', content: 'Sae Fora' },
+      { property: 'og:title', content: 'Fontes e licenzas · Sae Fora' },
+      { property: 'og:description', content: 'Fontes de datos.' },
+      { property: 'og:url', content: 'https://saefora.com/fontes-e-licenzas/' },
+      { property: 'og:locale', content: 'gl_ES' },
+      { property: 'og:locale:alternate', content: 'es_ES' },
+    ])
+  })
+
+  it('adds WebSite structured data only when asked for by the home page', () => {
+    const page = siteHead({ locale: 'gl', title: 'Fontes e licenzas', description: 'Fontes de datos.', paths })
+    const home = siteHead({ locale: 'gl', title: 'Inicio', description: 'Portada.', paths: { gl: '/', es: '/es/' }, website: true })
+
+    expect(page.script).toEqual([])
+    expect(home.script).toHaveLength(1)
+    expect(home.script[0]?.type).toBe('application/ld+json')
+    expect(JSON.parse(home.script[0]?.innerHTML ?? '')).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      'name': 'Sae Fora',
+      'url': 'https://saefora.com/',
+      'inLanguage': 'gl',
+    })
+  })
+})

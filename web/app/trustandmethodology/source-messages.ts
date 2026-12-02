@@ -21,7 +21,7 @@ export const sourceReferences = {
 
 type SourceCopy = {
   title: string
-  language: string
+  description: string
   sections: readonly {
     heading: string
     entries: readonly {
@@ -35,7 +35,7 @@ type SourceCopy = {
 export const sourceMessages: Record<'gl' | 'es', SourceCopy> = {
   gl: {
     title: 'Fontes e licenzas',
-    language: 'Galego',
+    description: 'Fontes de datos, licenzas e atribucións de Sae Fora: MeteoGalicia, IGN, CartoCiudad, OpenStreetMap e datos abertos da Xunta de Galicia.',
     sections: [
       {
         heading: 'Predición e observacións',
@@ -102,7 +102,7 @@ export const sourceMessages: Record<'gl' | 'es', SourceCopy> = {
   },
   es: {
     title: 'Fuentes y licencias',
-    language: 'Castellano',
+    description: 'Fuentes de datos, licencias y atribuciones de Sae Fora: MeteoGalicia, IGN, CartoCiudad, OpenStreetMap y datos abiertos de la Xunta de Galicia.',
     sections: [
       {
         heading: 'Predicción y observaciones',

@@ -3,6 +3,7 @@ import { createSSRApp, type Component } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 
 import App from '../app/app.vue'
+import DefaultLayout from '../app/layouts/default.vue'
 import GalicianLocationEntryPage from '../app/pages/localizacions/index.vue'
 import SpanishLocationEntryPage from '../app/pages/es/localizaciones/index.vue'
 
@@ -32,6 +33,7 @@ afterEach(() => {
 async function prerender(page: Component, path: string): Promise<string> {
   vi.stubGlobal('useRoute', () => ({ path, fullPath: path, query: {}, hash: '' }))
   const app = createSSRApp(App)
+  app.component('NuxtLayout', DefaultLayout)
   app.component('NuxtPage', page)
   app.component('ClientOnly', { render: () => null })
   return renderToString(app)
@@ -102,7 +104,7 @@ describe.each([
   it('keeps its navigation, metadata and noscript explanation', async () => {
     const html = await prerender(page, path)
 
-    expect(html.match(/<nav\b/g)).toHaveLength(1)
+    expect(html.match(/<nav\b/g)).toHaveLength(2)
     expect(html).toContain(navigation)
     expect(html).toContain(noScript)
     expect(heads.map((head) => [head.title, head.htmlAttrs?.lang])).toEqual([[title, locale]])

@@ -1,11 +1,45 @@
 import type { Locale } from '../i18n/messages'
 
 /** Site chrome texts, with Galician as the canonical source. */
-export const siteChromeMessages: Record<Locale, { skipToContent: string }> = {
+export const siteChromeMessages = {
   gl: {
     skipToContent: 'Saltar ao contido',
+    sections: {
+      label: 'Seccións',
+      routes: 'Rutas',
+      locations: 'Localizacións',
+      observations: 'Observacións',
+    },
+    service: {
+      label: 'Sobre o servizo',
+      methodology: 'Metodoloxía',
+      sources: 'Fontes e licenzas',
+      privacy: 'Privacidade e condicións',
+      status: 'Estado do servizo',
+    },
+    attribution: 'Predición: MeteoSIX (MeteoGalicia) · Observacións: MeteoGalicia · Cartografía: IGN',
   },
   es: {
     skipToContent: 'Saltar al contenido',
+    sections: {
+      label: 'Secciones',
+      routes: 'Rutas',
+      locations: 'Localizaciones',
+      observations: 'Observaciones',
+    },
+    service: {
+      label: 'Sobre el servicio',
+      methodology: 'Metodología',
+      sources: 'Fuentes y licencias',
+      privacy: 'Privacidad y condiciones',
+      status: 'Estado del servicio',
+    },
+    attribution: 'Predicción: MeteoSIX (MeteoGalicia) · Observaciones: MeteoGalicia · Cartografía: IGN',
   },
+} satisfies Record<Locale, unknown>
+
+/** Each locale's own name, written in that locale, as the language switch shows it. */
+export const languageNames: Record<Locale, string> = {
+  gl: 'Galego',
+  es: 'Español',
 }

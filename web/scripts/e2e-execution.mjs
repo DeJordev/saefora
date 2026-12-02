@@ -77,8 +77,8 @@ export const requiredInventory = {
     'chromium › route-catalogue-map.spec.ts › 320 px › ready: /es/rutas/ keeps the HTML catalogue usable when the map fails and retries it',
   ],
   unavailable: [
-    'chromium › foundation.spec.ts › unavailable: / shows safe catalogue feedback without diagnostics',
-    'chromium › foundation.spec.ts › unavailable: /es/ shows safe catalogue feedback without diagnostics',
+    'chromium › foundation.spec.ts › unavailable: / stays home without the API and its catalogue entry shows safe feedback without diagnostics',
+    'chromium › foundation.spec.ts › unavailable: /es/ stays home without the API and its catalogue entry shows safe feedback without diagnostics',
   ],
   smoke: [
     'chromium › route-catalogue-smoke.spec.ts › smoke: /rutas/ lists the owned routes of a linked area and filters four hours by keyboard',

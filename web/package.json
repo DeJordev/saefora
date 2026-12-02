@@ -14,7 +14,7 @@
     "test:detail-static": "node tests/e2e/route-detail-static.mjs",
     "test:e2e": "node scripts/run-e2e.mjs",
     "typecheck": "nuxt typecheck",
-    "verify-static": "node scripts/verify-static.mjs"
+    "verify-static": "node scripts/verify-static.mjs && node scripts/verify-seo.mjs"
   },
   "dependencies": {
     "maplibre-gl": "6.12.0",

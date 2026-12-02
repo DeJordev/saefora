@@ -12,97 +12,118 @@ const runFile = promisify(execFile)
 
 function staticDocument({ lang, canonical, alternateLanguage, alternate, head = '', body }) {
   return `<!DOCTYPE html><html  lang="${lang}"><head><title>Sae Fora</title>`
+    + '<style>@layer reset, tokens, base, layout, components, utilities;</style><style>@layer components{.site-brand{color:inherit}}</style>'
     + '<script type="module" src="/_nuxt/entry.js" crossorigin></script>'
     + `<link rel="canonical" href="${canonical}">`
     + `<link rel="alternate" hreflang="${alternateLanguage}" href="${alternate}">`
     + `${head}</head><body><div id="__nuxt">${body}</div></body></html>`
 }
 
-const locationBody = '<header>Sae Fora <nav aria-label="Seccións"><ul>'
-  + '<li><a href="/rutas/">Rutas</a></li>'
-  + '<li><a href="/localizacions/" aria-current="page">Localizacións</a></li>'
-  + '<li><a href="/metodoloxia/">Metodoloxía</a></li>'
-  + '<li><a href="/fontes-e-licenzas/">Fontes e licenzas</a></li>'
-  + '<li><a href="/privacidade-e-condicions/">Privacidade e condicións</a></li><li><a href="/estado-do-servizo/">Estado do servizo</a></li>'
-  + '</ul></nav></header><main><h1>Consultar o tempo nunha localización</h1>'
-  + '<p>Valóranse as condicións para o sendeirismo nun único punto de Galicia, durante xanelas.</p>'
-  + '<p>Unha categoría favorable non garante o tempo futuro nin certifica que a actividade sexa segura.</p>'
-  + '<p>Que non haxa aviso de neve non significa que non haxa neve.</p>'
-  + '<noscript>A consulta dunha localización necesita JavaScript. Esta páxina explica igualmente.</noscript>'
-  + '<section aria-labelledby="methodology-heading"><h2 id="methodology-heading">Como valoramos as condicións</h2>'
-  + '<p>Os datos proceden de MeteoGalicia (MeteoSIX).</p></section></main><footer></footer>'
+// The fixtures spell the chrome out literally, independently of the
+// verifier's own expectation builder.
+const sections = {
+  home: { gl: '/', es: '/es/' },
+  routes: { gl: '/rutas/', es: '/es/rutas/' },
+  locations: { gl: '/localizacions/', es: '/es/localizaciones/' },
+  methodology: { gl: '/metodoloxia/', es: '/es/metodologia/' },
+  sources: { gl: '/fontes-e-licenzas/', es: '/es/fuentes-y-licencias/' },
+  privacy: { gl: '/privacidade-e-condicions/', es: '/es/privacidad-y-condiciones/' },
+  status: { gl: '/estado-do-servizo/', es: '/es/estado-del-servicio/' },
+}
 
-const spanishLocationBody = '<header>Sae Fora <nav aria-label="Secciones"><ul>'
-  + '<li><a href="/es/rutas/">Rutas</a></li>'
-  + '<li><a href="/es/localizaciones/" aria-current="page">Localizaciones</a></li>'
-  + '<li><a href="/es/metodologia/">Metodología</a></li>'
-  + '<li><a href="/es/fuentes-y-licencias/">Fuentes y licencias</a></li>'
-  + '<li><a href="/es/privacidad-y-condiciones/">Privacidad y condiciones</a></li><li><a href="/es/estado-del-servicio/">Estado del servicio</a></li>'
-  + '</ul></nav></header><main><h1>Consultar el tiempo en una localización</h1>'
-  + '<p>Se valoran las condiciones para el senderismo en un único punto de Galicia, durante ventanas.</p>'
-  + '<p>Una categoría favorable no garantiza el tiempo futuro ni certifica que la actividad sea segura.</p>'
-  + '<p>Que no haya aviso de nieve no significa que no haya nieve.</p>'
-  + '<noscript>La consulta de una localización necesita JavaScript. Esta página explica igualmente.</noscript>'
-  + '<section aria-labelledby="methodology-heading"><h2 id="methodology-heading">Cómo valoramos las condiciones</h2>'
-  + '<p>Los datos proceden de MeteoGalicia (MeteoSIX).</p></section></main><footer></footer>'
+const current = (section, link) => (section === link ? ' aria-current="page"' : '')
+
+function header(locale, section) {
+  const switcher = locale === 'gl'
+    ? `<strong lang="gl">Galego</strong><span aria-hidden="true"> · </span><a href="${sections[section].es}" hreflang="es" lang="es">Español</a>`
+    : `<a href="${sections[section].gl}" hreflang="gl" lang="gl">Galego</a><span aria-hidden="true"> · </span><strong lang="es">Español</strong>`
+  return locale === 'gl'
+    ? '<header class="site-header"><a class="site-brand" href="/">Sae Fora</a><nav aria-label="Seccións"><ul>'
+      + `<li><a href="/rutas/"${current(section, 'routes')}>Rutas</a></li>`
+      + `<li><a href="/localizacions/"${current(section, 'locations')}>Localizacións</a></li>`
+      + '<li><a href="/observacions/">Observacións</a></li></ul></nav>'
+      + `<p class="language-switch">${switcher}</p></header>`
+    : '<header class="site-header"><a class="site-brand" href="/es/">Sae Fora</a><nav aria-label="Secciones"><ul>'
+      + `<li><a href="/es/rutas/"${current(section, 'routes')}>Rutas</a></li>`
+      + `<li><a href="/es/localizaciones/"${current(section, 'locations')}>Localizaciones</a></li>`
+      + '<li><a href="/es/observaciones/">Observaciones</a></li></ul></nav>'
+      + `<p class="language-switch">${switcher}</p></header>`
+}
+
+function footer(locale, section) {
+  return locale === 'gl'
+    ? '<footer class="site-footer"><nav aria-label="Sobre o servizo"><ul>'
+      + `<li><a href="/metodoloxia/"${current(section, 'methodology')}>Metodoloxía</a></li>`
+      + `<li><a href="/fontes-e-licenzas/"${current(section, 'sources')}>Fontes e licenzas</a></li>`
+      + `<li><a href="/privacidade-e-condicions/"${current(section, 'privacy')}>Privacidade e condicións</a></li>`
+      + `<li><a href="/estado-do-servizo/"${current(section, 'status')}>Estado do servizo</a></li></ul></nav>`
+      + '<p class="site-attribution"><a href="/fontes-e-licenzas/">Predición: MeteoSIX (MeteoGalicia) · Observacións: MeteoGalicia · Cartografía: IGN</a></p>'
+      + '<p class="site-footer-brand">Sae Fora</p></footer>'
+    : '<footer class="site-footer"><nav aria-label="Sobre el servicio"><ul>'
+      + `<li><a href="/es/metodologia/"${current(section, 'methodology')}>Metodología</a></li>`
+      + `<li><a href="/es/fuentes-y-licencias/"${current(section, 'sources')}>Fuentes y licencias</a></li>`
+      + `<li><a href="/es/privacidad-y-condiciones/"${current(section, 'privacy')}>Privacidad y condiciones</a></li>`
+      + `<li><a href="/es/estado-del-servicio/"${current(section, 'status')}>Estado del servicio</a></li></ul></nav>`
+      + '<p class="site-attribution"><a href="/es/fuentes-y-licencias/">Predicción: MeteoSIX (MeteoGalicia) · Observaciones: MeteoGalicia · Cartografía: IGN</a></p>'
+      + '<p class="site-footer-brand">Sae Fora</p></footer>'
+}
+
+const mainContent = {
+  home: {
+    gl: '<h1>Sae Fora</h1><p>Información meteorolóxica para escoller rutas de sendeirismo e entender as condicións previstas.</p>'
+      + '<ul><li><a href="/rutas/">Escoller unha ruta</a></li><li><a href="/localizacions/">Consultar un punto</a></li></ul>'
+      + '<p><a href="/observacions/">Ver as observacións históricas</a></p>'
+      + '<p>As valoracións explican as condicións previstas e non certifican que a actividade sexa segura. <a href="/metodoloxia/">Como valoramos as condicións</a></p>',
+    es: '<h1>Sae Fora</h1><p>Información meteorológica para elegir rutas de senderismo y entender las condiciones previstas.</p>'
+      + '<ul><li><a href="/es/rutas/">Elegir una ruta</a></li><li><a href="/es/localizaciones/">Consultar un punto</a></li></ul>'
+      + '<p><a href="/es/observaciones/">Ver las observaciones históricas</a></p>'
+      + '<p>Las valoraciones explican las condiciones previstas y no certifican que la actividad sea segura. <a href="/es/metodologia/">Cómo valoramos las condiciones</a></p>',
+  },
+  routes: {
+    gl: '<h1>Rutas de sendeirismo</h1><p>Cargando as rutas.</p>',
+    es: '<h1>Rutas de senderismo</h1><p>Cargando las rutas.</p>',
+  },
+  locations: {
+    gl: '<h1>Consultar o tempo nunha localización</h1>'
+      + '<p>Valóranse as condicións para o sendeirismo nun único punto de Galicia, durante xanelas.</p>'
+      + '<p>Unha categoría favorable non garante o tempo futuro nin certifica que a actividade sexa segura.</p>'
+      + '<p>Que non haxa aviso de neve non significa que non haxa neve.</p>'
+      + '<noscript>A consulta dunha localización necesita JavaScript. Esta páxina explica igualmente.</noscript>'
+      + '<section aria-labelledby="methodology-heading"><h2 id="methodology-heading">Como valoramos as condicións</h2>'
+      + '<p>Os datos proceden de MeteoGalicia (MeteoSIX).</p></section>',
+    es: '<h1>Consultar el tiempo en una localización</h1>'
+      + '<p>Se valoran las condiciones para el senderismo en un único punto de Galicia, durante ventanas.</p>'
+      + '<p>Una categoría favorable no garantiza el tiempo futuro ni certifica que la actividad sea segura.</p>'
+      + '<p>Que no haya aviso de nieve no significa que no haya nieve.</p>'
+      + '<noscript>La consulta de una localización necesita JavaScript. Esta página explica igualmente.</noscript>'
+      + '<section aria-labelledby="methodology-heading"><h2 id="methodology-heading">Cómo valoramos las condiciones</h2>'
+      + '<p>Los datos proceden de MeteoGalicia (MeteoSIX).</p></section>',
+  },
+  methodology: { gl: '<h1>Metodoloxía</h1>', es: '<h1>Metodología</h1>' },
+  sources: { gl: '<h1>Fontes e licenzas</h1>', es: '<h1>Fuentes y licencias</h1>' },
+  privacy: { gl: '<h1>Privacidade e condicións</h1>', es: '<h1>Privacidad y condiciones</h1>' },
+  status: { gl: '<h1>Estado do servizo</h1>', es: '<h1>Estado del servicio</h1>' },
+}
 
 // A complete artifact that satisfies every page the verifier requires.
 function validArtifact() {
-  return {
-    'index.html': staticDocument({
-      lang: 'gl',
-      canonical: 'https://saefora.com/rutas/',
-      alternateLanguage: 'es',
-      alternate: 'https://saefora.com/es/rutas/',
-      body: '<header>Sae Fora</header><main><p>Información meteorolóxica para escoller rutas de sendeirismo e entender as condicións previstas.</p>'
-        + '<a href="/rutas/">Ir ao catálogo de rutas</a></main><footer></footer>',
-    }),
-    'es/index.html': staticDocument({
-      lang: 'es',
-      canonical: 'https://saefora.com/es/rutas/',
-      alternateLanguage: 'gl',
-      alternate: 'https://saefora.com/rutas/',
-      body: '<header>Sae Fora</header><main><p>Información meteorológica para elegir rutas de senderismo y entender las condiciones previstas.</p>'
-        + '<a href="/es/rutas/">Ir al catálogo de rutas</a></main><footer></footer>',
-    }),
-    'rutas/index.html': staticDocument({
-      lang: 'gl',
-      canonical: 'https://saefora.com/rutas/',
-      alternateLanguage: 'es',
-      alternate: 'https://saefora.com/es/rutas/',
-      body: '<header>Sae Fora</header><main><h1>Rutas de sendeirismo</h1><p>Cargando as rutas.</p></main><footer></footer>',
-    }),
-    'es/rutas/index.html': staticDocument({
-      lang: 'es',
-      canonical: 'https://saefora.com/es/rutas/',
-      alternateLanguage: 'gl',
-      alternate: 'https://saefora.com/rutas/',
-      body: '<header>Sae Fora</header><main><h1>Rutas de senderismo</h1><p>Cargando las rutas.</p></main><footer></footer>',
-    }),
-    'localizacions/index.html': staticDocument({
-      lang: 'gl',
-      canonical: 'https://saefora.com/localizacions/',
-      alternateLanguage: 'es',
-      alternate: 'https://saefora.com/es/localizaciones/',
-      head: '<meta name="referrer" content="same-origin">',
-      body: locationBody,
-    }),
-    'es/localizaciones/index.html': staticDocument({
-      lang: 'es',
-      canonical: 'https://saefora.com/es/localizaciones/',
-      alternateLanguage: 'gl',
-      alternate: 'https://saefora.com/localizacions/',
-      head: '<meta name="referrer" content="same-origin">',
-      body: spanishLocationBody,
-    }),
-    '_payload.json': '[{}]',
-    'es/_payload.json': '[{}]',
-    'rutas/_payload.json': '[{}]',
-    'es/rutas/_payload.json': '[{}]',
-    'localizacions/_payload.json': '[{}]',
-    'es/localizaciones/_payload.json': '[{}]',
-    '_nuxt/entry.js': 'export {}',
+  const files = { '_nuxt/entry.js': 'export {}' }
+  for (const [section, paths] of Object.entries(sections)) {
+    for (const locale of ['gl', 'es']) {
+      const other = locale === 'gl' ? 'es' : 'gl'
+      const directory = paths[locale].slice(1)
+      files[`${directory}index.html`] = staticDocument({
+        lang: locale,
+        canonical: `https://saefora.com${paths[locale]}`,
+        alternateLanguage: other,
+        alternate: `https://saefora.com${paths[other]}`,
+        head: section === 'locations' ? '<meta name="referrer" content="same-origin">' : '',
+        body: `<div class="site">${header(locale, section)}<main id="main-content">${mainContent[section][locale]}</main>${footer(locale, section)}</div>`,
+      })
+      files[`${directory}_payload.json`] = '[{}]'
+    }
   }
+  return files
 }
 
 async function writeArtifact(t, files) {
@@ -138,57 +159,24 @@ function replaceIn(path, search, replacement) {
   }
 }
 
+const replaceInHome = (search, replacement) => replaceIn('index.html', search, replacement)
 const replaceInLocation = (search, replacement) => replaceIn('localizacions/index.html', search, replacement)
 const replaceInSpanishLocation = (search, replacement) => replaceIn('es/localizaciones/index.html', search, replacement)
 const replaceInCatalogue = (search, replacement) => replaceIn('rutas/index.html', search, replacement)
 const replaceInSpanishCatalogue = (search, replacement) => replaceIn('es/rutas/index.html', search, replacement)
 
-const catalogueNavigation = '<nav aria-label="Seccións"><ul>'
-  + '<li><a href="/rutas/" aria-current="page">Rutas</a></li>'
-  + '<li><a href="/localizacions/">Localizacións</a></li>'
-  + '<li><a href="/metodoloxia/">Metodoloxía</a></li>'
-  + '<li><a href="/fontes-e-licenzas/">Fontes e licenzas</a></li>'
-  + '<li><a href="/privacidade-e-condicions/">Privacidade e condicións</a></li><li><a href="/estado-do-servizo/">Estado do servizo</a></li></ul></nav>'
-const spanishCatalogueNavigation = '<nav aria-label="Secciones"><ul>'
-  + '<li><a href="/es/rutas/" aria-current="page">Rutas</a></li>'
-  + '<li><a href="/es/localizaciones/">Localizaciones</a></li>'
-  + '<li><a href="/es/metodologia/">Metodología</a></li>'
-  + '<li><a href="/es/fuentes-y-licencias/">Fuentes y licencias</a></li>'
-  + '<li><a href="/es/privacidad-y-condiciones/">Privacidad y condiciones</a></li><li><a href="/es/estado-del-servicio/">Estado del servicio</a></li></ul></nav>'
+const catalogueNavigation = header('gl', 'routes').match(/<nav\b.*<\/nav>/)[0]
+const spanishCatalogueNavigation = header('es', 'routes').match(/<nav\b.*<\/nav>/)[0]
 
-// The shared navigation renders before the page's own landmarks.
-function withCatalogueNavigation(files) {
-  replaceInCatalogue('<header>', `${catalogueNavigation}<header>`)(files)
-  replaceInSpanishCatalogue('<header>', `${spanishCatalogueNavigation}<header>`)(files)
-}
-
-test('accepts a complete artifact with both location entries', async (t) => {
+test('accepts a complete artifact with the home, catalogue, location and editorial pages', async (t) => {
   const root = await writeArtifact(t, validArtifact())
-
-  assert.deepEqual(await verify(root), { exitCode: 0, stderr: '' })
-})
-
-test('accepts catalogues with their exact section navigation', async (t) => {
-  const files = validArtifact()
-  withCatalogueNavigation(files)
-  const root = await writeArtifact(t, files)
-
-  assert.deepEqual(await verify(root), { exitCode: 0, stderr: '' })
-})
-
-test('accepts section navigation that carries component scope attributes', async (t) => {
-  const files = validArtifact()
-  const scoped = catalogueNavigation.replace(/<(nav|ul|li|a)\b([^>]*)>/g, '<$1$2 data-v-0a1b2c3d>')
-  replaceInCatalogue('<header>', `${scoped}<header>`)(files)
-  const root = await writeArtifact(t, files)
 
   assert.deepEqual(await verify(root), { exitCode: 0, stderr: '' })
 })
 
 test('accepts location landmarks that carry attributes', async (t) => {
   const files = validArtifact()
-  replaceInLocation('<main>', '<main id="contido">')(files)
-  replaceInLocation('<header>', '<header class="cabeceira">')(files)
+  replaceInLocation('<main id="main-content">', '<main id="main-content" class="contido">')(files)
   const root = await writeArtifact(t, files)
 
   assert.deepEqual(await verify(root), { exitCode: 0, stderr: '' })
@@ -214,6 +202,9 @@ for (const path of ['localizacions', 'es/localizaciones']) {
   })
 }
 
+const chromeMismatch = (path) => new RegExp(`${path.replaceAll('/', '\\/').replaceAll('.', '\\.')} does not contain its exact site header and footer once`)
+const otherNavigation = (path) => new RegExp(`${path.replaceAll('/', '\\/').replaceAll('.', '\\.')} contains navigation other than its exact site navigation`)
+
 const rejectedArtifacts = [
   {
     name: 'missing location document',
@@ -229,6 +220,16 @@ const rejectedArtifacts = [
     name: 'missing catalogue document',
     mutate: (files) => { delete files['rutas/index.html'] },
     message: /Static output is missing: .*rutas\/index\.html/,
+  },
+  {
+    name: 'missing Spanish home document',
+    mutate: (files) => { delete files['es/index.html'] },
+    message: /Static output is missing: .*es\/index\.html/,
+  },
+  {
+    name: 'missing editorial document',
+    mutate: (files) => { delete files['es/estado-del-servicio/index.html'] },
+    message: /Static output is missing: .*es\/estado-del-servicio\/index\.html/,
   },
   {
     name: 'wrong language',
@@ -247,7 +248,7 @@ const rejectedArtifacts = [
   },
   {
     name: 'missing Spanish alternate',
-    mutate: replaceInLocation('hreflang="es"', 'hreflang="en"'),
+    mutate: replaceInLocation('hreflang="es" href="https://saefora.com/es/localizaciones/"', 'hreflang="en" href="https://saefora.com/es/localizaciones/"'),
     message: /\/localizacions\/index\.html does not contain "rel=\\"alternate\\" hreflang=\\"es\\"/,
   },
   {
@@ -268,7 +269,7 @@ const rejectedArtifacts = [
   {
     name: 'missing current navigation',
     mutate: replaceInLocation(' aria-current="page"', ''),
-    message: /does not contain "href=\\"\/localizacions\/\\" aria-current=\\"page\\""/,
+    message: chromeMismatch('/localizacions/index.html'),
   },
   {
     name: 'missing methodology section',
@@ -282,7 +283,7 @@ const rejectedArtifacts = [
   },
   {
     name: 'duplicated main landmark',
-    mutate: replaceInLocation('<footer>', '<main id="extra"></main><footer>'),
+    mutate: replaceInLocation('<footer class="site-footer">', '<main id="extra"></main><footer class="site-footer">'),
     message: /\/localizacions\/index\.html must contain exactly one main landmark/,
   },
   {
@@ -312,7 +313,7 @@ const rejectedArtifacts = [
   },
   {
     name: 'missing Galician alternate on the Spanish location entry',
-    mutate: replaceInSpanishLocation('hreflang="gl"', 'hreflang="en"'),
+    mutate: replaceInSpanishLocation('hreflang="gl" href="https://saefora.com/localizacions/"', 'hreflang="en" href="https://saefora.com/localizacions/"'),
     message: /\/es\/localizaciones\/index\.html does not contain "rel=\\"alternate\\" hreflang=\\"gl\\"/,
   },
   {
@@ -323,7 +324,7 @@ const rejectedArtifacts = [
   {
     name: 'Galician navigation on the Spanish location entry',
     mutate: replaceInSpanishLocation('href="/es/rutas/"', 'href="/rutas/"'),
-    message: /\/es\/localizaciones\/index\.html does not contain "href=\\"\/es\/rutas\/\\""/,
+    message: chromeMismatch('/es/localizaciones/index.html'),
   },
   {
     name: 'missing Spanish noscript notice',
@@ -336,81 +337,101 @@ const rejectedArtifacts = [
     message: /\/es\/localizaciones\/index\.html must not contain .*button/,
   },
   {
-    name: 'a route list in the catalogue shell',
+    name: 'a route list in the catalogue shell beside the site navigation',
     mutate: replaceInCatalogue('</main>', '<ul><li>Ruta do Pindo</li></ul></main>'),
     message: /\/rutas\/index\.html must not contain <ul/,
   },
   {
-    name: 'a route list in main beside the section navigation',
-    mutate: (files) => {
-      withCatalogueNavigation(files)
-      replaceInCatalogue('</main>', '<ul><li>Ruta do Pindo</li></ul></main>')(files)
-    },
-    message: /\/rutas\/index\.html must not contain <ul/,
-  },
-  {
-    name: 'route facts in a Spanish catalogue list beside the section navigation',
-    mutate: (files) => {
-      withCatalogueNavigation(files)
-      replaceInSpanishCatalogue('</main>', '<dl><dt>Distancia</dt><dd>12 km</dd></dl></main>')(files)
-    },
+    name: 'route facts in a Spanish catalogue list beside the site navigation',
+    mutate: replaceInSpanishCatalogue('</main>', '<dl><dt>Distancia</dt><dd>12 km</dd></dl></main>'),
     message: /\/es\/rutas\/index\.html must not contain <dl/,
   },
   {
-    name: 'a detail link outside main beside the section navigation',
-    mutate: (files) => {
-      withCatalogueNavigation(files)
-      replaceInCatalogue('<footer></footer>', '<footer><a href="/rutas/pindo/">Pindo</a></footer>')(files)
-    },
+    name: 'a detail link outside main beside the site navigation',
+    mutate: replaceInCatalogue('</main>', '</main><a href="/rutas/pindo/">Pindo</a>'),
     message: /\/rutas\/index\.html must not contain .*rutas/,
   },
   {
-    name: 'a Spanish detail link outside main beside the section navigation',
-    mutate: (files) => {
-      withCatalogueNavigation(files)
-      replaceInSpanishCatalogue('<footer></footer>', '<footer><a href="/es/rutas/pindo/">Pindo</a></footer>')(files)
-    },
+    name: 'a Spanish detail link outside main beside the site navigation',
+    mutate: replaceInSpanishCatalogue('</main>', '</main><a href="/es/rutas/pindo/">Pindo</a>'),
     message: /\/es\/rutas\/index\.html must not contain .*rutas/,
   },
   {
+    name: 'a detail link inside the footer',
+    mutate: replaceInCatalogue('<p class="site-footer-brand">', '<a href="/rutas/pindo/">Pindo</a><p class="site-footer-brand">'),
+    message: chromeMismatch('/rutas/index.html'),
+  },
+  {
     name: 'a detail link inside a fake section navigation',
-    mutate: replaceInCatalogue('<header>', catalogueNavigation.replace('</ul>', '<li><a href="/rutas/pindo/">Pindo</a></li></ul>') + '<header>'),
-    message: /\/rutas\/index\.html contains navigation other than its exact section navigation/,
+    mutate: replaceInCatalogue('<main id="main-content">', '<main id="main-content">' + catalogueNavigation.replace('</ul>', '<li><a href="/rutas/pindo/">Pindo</a></li></ul>')),
+    message: otherNavigation('/rutas/index.html'),
   },
   {
     name: 'an extra link in the section navigation',
-    mutate: replaceInSpanishCatalogue('<header>', spanishCatalogueNavigation.replace('</ul>', '<li><a href="https://example.com/">Externo</a></li></ul>') + '<header>'),
-    message: /\/es\/rutas\/index\.html contains navigation other than its exact section navigation/,
+    mutate: replaceInSpanishCatalogue(spanishCatalogueNavigation, spanishCatalogueNavigation.replace('</ul>', '<li><a href="https://example.com/">Externo</a></li></ul>')),
+    message: chromeMismatch('/es/rutas/index.html'),
   },
   {
     name: 'Galician section navigation on the Spanish catalogue',
-    mutate: replaceInSpanishCatalogue('<header>', `${catalogueNavigation}<header>`),
-    message: /\/es\/rutas\/index\.html contains navigation other than its exact section navigation/,
+    mutate: replaceInSpanishCatalogue(spanishCatalogueNavigation, catalogueNavigation),
+    message: chromeMismatch('/es/rutas/index.html'),
   },
   {
     name: 'section navigation that marks Locations as current on the catalogue',
-    mutate: replaceInCatalogue('<header>', catalogueNavigation
+    mutate: replaceInCatalogue(catalogueNavigation, catalogueNavigation
       .replace(' aria-current="page"', '')
-      .replace('href="/localizacions/"', 'href="/localizacions/" aria-current="page"') + '<header>'),
-    message: /\/rutas\/index\.html contains navigation other than its exact section navigation/,
+      .replace('href="/localizacions/"', 'href="/localizacions/" aria-current="page"')),
+    message: chromeMismatch('/rutas/index.html'),
   },
   {
     name: 'a second section navigation',
-    mutate: replaceInCatalogue('<header>', `${catalogueNavigation}${catalogueNavigation}<header>`),
-    message: /\/rutas\/index\.html contains navigation other than its exact section navigation/,
+    mutate: replaceInCatalogue('</main>', `${catalogueNavigation}</main>`),
+    message: otherNavigation('/rutas/index.html'),
   },
   {
     name: 'an unclosed section navigation',
-    mutate: replaceInCatalogue('<header>', `${catalogueNavigation.replace('</nav>', '')}<header>`),
-    message: /\/rutas\/index\.html contains navigation other than its exact section navigation/,
+    mutate: replaceInCatalogue(catalogueNavigation, catalogueNavigation.replace('</nav>', '')),
+    message: chromeMismatch('/rutas/index.html'),
+  },
+  {
+    name: 'site navigation that carries component scope attributes',
+    mutate: replaceInCatalogue(catalogueNavigation, catalogueNavigation.replace(/<(nav|ul|li|a)\b([^>]*)>/g, '<$1$2 data-v-0a1b2c3d>')),
+    message: chromeMismatch('/rutas/index.html'),
+  },
+  {
+    name: 'a language switch pointing to another page',
+    mutate: replaceInCatalogue('<a href="/es/rutas/" hreflang="es"', '<a href="/es/rutas/pindo/" hreflang="es"'),
+    message: chromeMismatch('/rutas/index.html'),
+  },
+  {
+    name: 'component styles declared before the layer order',
+    mutate: replaceInCatalogue('<style>@layer reset, tokens, base, layout, components, utilities;</style>', ''),
+    message: /\/rutas\/index\.html must declare "@layer reset, tokens, base, layout, components, utilities;" before any other layer/,
   },
   {
     name: 'route facts copied into the catalogue payload',
-    mutate: (files) => {
-      withCatalogueNavigation(files)
-      files['rutas/_payload.json'] = '[{"distanceMeters":12000}]'
-    },
+    mutate: (files) => { files['rutas/_payload.json'] = '[{"distanceMeters":12000}]' },
     message: /\/rutas\/_payload\.json must not contain distanceMeters/,
+  },
+  {
+    name: 'a home page without its methodology note',
+    mutate: replaceInHome('As valoracións explican as condicións previstas e non certifican que a actividade sexa segura.', ''),
+    message: /\/index\.html does not contain "As valoracións explican/,
+  },
+  {
+    name: 'a safety promise on the home page',
+    mutate: replaceInHome('<h1>Sae Fora</h1>', '<h1>Sae Fora</h1><p>Garantimos a túa seguridade.</p>'),
+    message: /\/index\.html must not contain seguridade/,
+  },
+  {
+    name: 'an editorial page without its heading',
+    mutate: replaceIn('es/metodologia/index.html', '<h1>Metodología</h1>', '<h1>Otra página</h1>'),
+    message: /\/es\/metodologia\/index\.html does not contain "<h1>Metodología<\/h1>"/,
+  },
+  {
+    name: 'the current editorial page unmarked in the footer',
+    mutate: replaceIn('fontes-e-licenzas/index.html', '<a href="/fontes-e-licenzas/" aria-current="page">', '<a href="/fontes-e-licenzas/">'),
+    message: chromeMismatch('/fontes-e-licenzas/index.html'),
   },
 ]
 

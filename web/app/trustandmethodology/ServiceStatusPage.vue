@@ -2,14 +2,14 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 import { getForecastStatus, getReadiness, type PromotedForecastRun } from '../../generated'
-import { messages, type Locale } from '../i18n/messages'
+import type { Locale } from '../i18n/messages'
+import { siteHead } from '../sitechrome/site-head'
 import { serviceStatusMessages, serviceStatusPaths } from './status-messages'
 
 /** Renders the archive explanation statically and checks both readings after hydration. */
 const { locale } = defineProps<{ locale: Locale }>()
 
 const text = serviceStatusMessages[locale]
-const alternate = locale === 'gl' ? 'es' : 'gl'
 const readiness = ref<'awaiting' | 'ready' | 'notReady' | 'readinessUnknown'>('awaiting')
 const forecast = ref<'awaiting' | 'noRun' | 'forecastUnknown' | NonNullable<PromotedForecastRun>>('awaiting')
 const modelTime = new Intl.DateTimeFormat(locale, {
@@ -19,14 +19,7 @@ const modelTime = new Intl.DateTimeFormat(locale, {
 })
 const controller = new AbortController()
 
-useHead({
-  title: `${text.title} · ${messages[locale].brand}`,
-  htmlAttrs: { lang: locale },
-  link: [
-    { rel: 'canonical', href: `https://saefora.com${serviceStatusPaths[locale]}` },
-    { rel: 'alternate', hreflang: alternate, href: `https://saefora.com${serviceStatusPaths[alternate]}` },
-  ],
-})
+useHead(siteHead({ locale, title: text.title, description: text.description, paths: serviceStatusPaths }))
 
 onBeforeUnmount(() => controller.abort())
 onMounted(() => {
@@ -68,15 +61,11 @@ async function readForecast(signal: AbortSignal) {
 </script>
 
 <template>
-  <main id="main-content">
+  <main
+    id="main-content"
+    class="editorial"
+  >
     <h1>{{ text.title }}</h1>
-    <p>
-      <a
-        :href="serviceStatusPaths[alternate]"
-        :hreflang="alternate"
-        :lang="alternate"
-      >{{ serviceStatusMessages[alternate].language }}</a>
-    </p>
     <p>{{ text.intro }}</p>
     <section>
       <h2 id="api-heading">
@@ -113,17 +102,3 @@ async function readForecast(signal: AbortSignal) {
   </main>
 </template>
 
-<style scoped>
-main {
-  box-sizing: border-box;
-  margin-inline: auto;
-  max-inline-size: 70ch;
-  padding-inline: 1rem;
-  line-height: 1.5;
-}
-
-a {
-  display: inline-block;
-  min-block-size: 1.5rem;
-}
-</style>

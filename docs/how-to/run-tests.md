@@ -272,19 +272,29 @@ chegan fóra de orde. `web/tests/route-catalogue-pagination.test.ts` cobre
 «Cargar máis»: cursores, fin, páxina baleira, erro e reintento, activacións
 repetidas, foco e respostas obsoletas tras cambiar a duración. Ambas entran en
 `npm --prefix web test`. Despois de `make check`, que xera a
-web, `npm --prefix web run verify-static` comproba que `/`, `/es/`, `/rutas/`
-e `/es/rutas/` levan os metadatos do seu idioma, que as entradas só ligan ao
-catálogo e que as carcasas do catálogo non conteñen feitos nin ligazóns de
-rutas. Tamén comproba que `/localizacions/` leva o seu idioma, canónica,
-alternativa, política de referente, explicación, navegación, metodoloxía e
-aviso `<noscript>`, sen controis de consulta na saída xerada. Debe executarse
-despois de `make check`, porque esa orde executa as probas antes da compilación
-final. As súas propias probas, `web/scripts/verify-static.test.mjs`, constrúen
-artefactos temporais e entran en `npm --prefix web test` co resto de
-`web/scripts/*.test.mjs`; non dependen dunha compilación previa:
+web, `npm --prefix web run verify-static` comproba que as portadas, os
+catálogos, as entradas de localizacións e as catro páxinas de confianza levan
+os metadatos do seu idioma e o armazón exacto do sitio, cuxas dúas navegacións
+son as únicas admitidas; que as portadas non prometen seguridade nin levan
+feitos de rutas e que as carcasas do catálogo non conteñen feitos nin ligazóns
+de rutas. Tamén comproba que `/localizacions/` leva o seu idioma, canónica,
+alternativa, política de referente, explicación, metodoloxía e aviso
+`<noscript>`, sen controis de consulta na saída xerada. A continuación
+`web/scripts/verify-seo.mjs` revisa na portada e nas páxinas de confianza o
+título e a descrición únicos, a canónica, as alternativas `gl`, `es` e
+`x-default`, o Open Graph básico sen imaxe, un único `h1` sen saltos de
+encabezado e os datos `WebSite` só na portada; ademais, que `robots.txt`
+permite rastrexar e nomea o sitemap, que `sitemap.xml` lista exactamente as
+dezaseis páxinas de sección xeradas e que non existe o manifesto `_nuxt/builds`.
+Debe executarse despois de `make check`, porque esa orde executa as probas
+antes da compilación final. As súas propias probas,
+`web/scripts/verify-static.test.mjs` e `web/scripts/seo-rules.test.mjs`,
+constrúen artefactos ou documentos temporais e entran en `npm --prefix web
+test` co resto de `web/scripts/*.test.mjs`; non dependen dunha compilación
+previa:
 
 ```sh
-node --test web/scripts/verify-static.test.mjs
+node --test web/scripts/verify-static.test.mjs web/scripts/seo-rules.test.mjs
 ```
 
 ### Auditoría Lighthouse

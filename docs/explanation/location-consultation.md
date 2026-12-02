@@ -536,19 +536,23 @@ formulario de coordenadas só se monta despois da hidratación, no idioma da
 entrada. Unha visita sen punto enlazado non pide ningunha predición; unha
 ligazón cun punto válido inicia unha única consulta ao montar. Os datos de
 hidratación das dúas entradas conservan a consulta e o fragmento iniciais
-para que esa apertura funcione tamén sobre o resultado estático xerado. As
-portadas seguen levando aos seus catálogos de rutas.
+para que esa apertura funcione tamén sobre o resultado estático xerado.
 
-`app.vue` recoñece as dúas entradas, `/localizacions/` e
+`app/sitechrome/site-pages.ts` recoñece as dúas entradas, `/localizacions/` e
 `/es/localizaciones/`, con ou sen barra final e só como segmentos completos, e
-compón antes da cabeceira da páxina a mesma navegación de seccións
-`ExperienceNavigation.vue` das rutas, cos textos de `i18n/messages.ts`. Cada
-entrada enlaza no seu propio idioma: «Seccións», con Rutas cara a `/rutas/`,
-ou «Secciones», con Rutas cara a `/es/rutas/`; Localizacións ou Localizaciones
-vai marcada con `aria-current="page"`. Os enlaces abren a entrada da outra
-experiencia sen copiar coordenadas, duración, consulta nin fragmento, nin pedir
-predicións; ningunha experiencia lle pasa estado á outra e a navegación non
-cambia de idioma.
+`layouts/default.vue` compón arredor da páxina o mesmo armazón do sitio que nas
+rutas. Cada entrada enlaza no seu propio idioma: «Seccións», con Rutas cara a
+`/rutas/`, ou «Secciones», con Rutas cara a `/es/rutas/`; Localizacións ou
+Localizaciones vai marcada con `aria-current="page"`. Os enlaces das
+navegacións abren a entrada da outra sección sen copiar coordenadas, duración,
+consulta nin fragmento, nin pedir predicións; ningunha experiencia lle pasa
+estado á outra.
+
+O selector de idioma da cabeceira, «Galego · Español», enlaza coa entrada
+equivalente do outro idioma. Sen JavaScript leva á entrada sen consulta. Despois
+da hidratación, ao enfocar, sinalar ou activar a ligazón, le o enderezo actual
+e engade a súa consulta e o seu fragmento, así que o punto, a duración e o día
+enlazados abren a mesma consulta no outro idioma.
 
 O formulario de consulta ten os seus textos en galego e en castelán, coas
 mesmas claves e marcadores nos dous idiomas: etiquetas, erros dos campos,
@@ -556,7 +560,7 @@ duracións, estados, rexeitamentos, fallos, categorías, condicións limitantes,
 horas, aviso de execución antiga e procedencia xeográfica. O idioma só cambia o texto; a petición, as
 horas de Europe/Madrid coa súa diferenza respecto a UTC, as coordenadas e os
 identificadores de modelo e malla son os mesmos, e os nomes das fontes non se
-traducen. Aínda non hai un selector de idioma entre as dúas entradas.
+traducen.
 
 | Entrada | `lang` | Canónica | Alternativa |
 |---|---|---|---|
@@ -566,5 +570,5 @@ traducen. Aínda non hai un selector de idioma entre as dúas entradas.
 As dúas emiten `<meta name="referrer" content="same-origin">`, para que as
 consultas, que levan coordenadas, non envíen o seu camiño a outros orixes.
 `npm --prefix web run verify-static` comproba no resultado xerado e por HTTP
-directo os metadatos, os textos explicativos, a navegación e a ausencia de
-controis antes da hidratación nas dúas entradas.
+directo os metadatos, os textos explicativos, o armazón exacto do sitio e a
+ausencia de controis antes da hidratación nas dúas entradas.

@@ -20,7 +20,6 @@ const mapStyleUrl = useRuntimeConfig().public.routeMapStyleUrl
 </script>
 
 <template>
-  <header>{{ messages.es.brand }}</header>
   <main id="main-content">
     <RouteCatalogue
       locale="es"
@@ -29,5 +28,4 @@ const mapStyleUrl = useRuntimeConfig().public.routeMapStyleUrl
     />
     <p><a :href="observationPaths.es">{{ observationMessages.es.title }}</a></p>
   </main>
-  <footer />
 </template>

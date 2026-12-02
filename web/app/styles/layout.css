@@ -15,3 +15,16 @@
     padding-block: var(--space-l) var(--space-xl);
   }
 }
+
+/*
+ * Editorial pages (methodology, sources, privacy, service status) only place
+ * links alone in a paragraph or list item, so those links become full-height
+ * targets of at least 44 × 44 px.
+ */
+@layer layout {
+  .editorial :is(p, li) > a:only-child {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--target-min);
+  }
+}

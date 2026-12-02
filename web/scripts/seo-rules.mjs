@@ -1,0 +1,167 @@
+// Head and heading conventions of a prerendered page, checked on its static
+// HTML. Each rule returns the problems it finds rather than throwing, so one
+// run reports every page that drifted.
+
+const origin = 'https://saefora.com'
+const openGraphLocales = { gl: 'gl_ES', es: 'es_ES' }
+
+function decode(value) {
+  return value
+    .replaceAll('&quot;', '"')
+    .replaceAll('&#39;', '\'')
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&amp;', '&')
+}
+
+function headOf(document) {
+  return document.match(/<head>([\s\S]*?)<\/head>/)?.[1] ?? ''
+}
+
+function attributeValues(head, pattern) {
+  return [...head.matchAll(pattern)].map((match) => decode(match[1]))
+}
+
+function metaContents(head, key, name) {
+  return attributeValues(head, new RegExp(`<meta ${key}="${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}" content="([^"]*)"`, 'g'))
+}
+
+function exactlyOne(values, label, problems) {
+  if (values.length !== 1) {
+    problems.push(`${label}: expected exactly one, found ${values.length}`)
+    return undefined
+  }
+  if (values[0].trim() === '') {
+    problems.push(`${label}: is empty`)
+  }
+  return values[0]
+}
+
+function expectValue(actual, expected, label, problems) {
+  if (actual !== undefined && actual !== expected) {
+    problems.push(`${label}: expected ${JSON.stringify(expected)}, found ${JSON.stringify(actual)}`)
+  }
+}
+
+// Heading levels must start at a single h1 and never skip a level downwards.
+function headingProblems(document) {
+  const body = document.slice(document.indexOf('<body'))
+  const levels = [...body.matchAll(/<h([1-6])\b/g)].map((match) => Number(match[1]))
+  const problems = []
+  const h1Count = levels.filter((level) => level === 1).length
+  if (h1Count !== 1) {
+    problems.push(`h1: expected exactly one, found ${h1Count}`)
+  }
+  if (levels[0] !== undefined && levels[0] !== 1) {
+    problems.push(`headings: the first heading is h${levels[0]}, not h1`)
+  }
+  levels.forEach((level, index) => {
+    if (index > 0 && level > levels[index - 1] + 1) {
+      problems.push(`headings: h${levels[index - 1]} is followed by h${level}`)
+    }
+  })
+  return problems
+}
+
+function structuredDataProblems(head, page) {
+  const blocks = [...head.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((match) => match[1])
+  if (!page.website) {
+    return blocks.length === 0 ? [] : ['structured data: only the home page declares WebSite']
+  }
+  if (blocks.length !== 1) {
+    return [`structured data: expected one WebSite block, found ${blocks.length}`]
+  }
+  try {
+    const data = JSON.parse(blocks[0])
+    const expected = { '@type': 'WebSite', 'url': `${origin}${page.paths[page.locale]}`, 'inLanguage': page.locale }
+    return Object.entries(expected)
+      .filter(([key, value]) => data[key] !== value)
+      .map(([key, value]) => `structured data: ${key} should be ${JSON.stringify(value)}`)
+  } catch {
+    return ['structured data: is not valid JSON']
+  }
+}
+
+/**
+ * Reports one page's title, description and convention problems. `page`
+ * names its locale, its path in each locale and whether it is the home page
+ * carrying WebSite data.
+ */
+export function pageReport(document, page) {
+  const problems = []
+  const head = headOf(document)
+  const other = page.locale === 'gl' ? 'es' : 'gl'
+  const url = `${origin}${page.paths[page.locale]}`
+
+  if (!new RegExp(`<html\\b[^>]*\\blang="${page.locale}"`).test(document)) {
+    problems.push(`lang: expected "${page.locale}"`)
+  }
+  const title = exactlyOne(attributeValues(head, /<title>([^<]*)<\/title>/g), 'title', problems)
+  const description = exactlyOne(metaContents(head, 'name', 'description'), 'description', problems)
+  expectValue(exactlyOne(attributeValues(head, /<link rel="canonical" href="([^"]*)"/g), 'canonical', problems), url, 'canonical', problems)
+  for (const [language, path] of [['gl', page.paths.gl], ['es', page.paths.es], ['x-default', page.paths.gl]]) {
+    const values = attributeValues(head, new RegExp(`<link rel="alternate" hreflang="${language}" href="([^"]*)"`, 'g'))
+    expectValue(exactlyOne(values, `alternate ${language}`, problems), `${origin}${path}`, `alternate ${language}`, problems)
+  }
+
+  const openGraph = {
+    'og:type': 'website',
+    'og:site_name': 'Sae Fora',
+    'og:title': title,
+    'og:description': description,
+    'og:url': url,
+    'og:locale': openGraphLocales[page.locale],
+    'og:locale:alternate': openGraphLocales[other],
+  }
+  for (const [property, expected] of Object.entries(openGraph)) {
+    expectValue(exactlyOne(metaContents(head, 'property', property), property, problems), expected, property, problems)
+  }
+  if (/<meta property="og:image/.test(head)) {
+    problems.push('og:image: pages declare no Open Graph image')
+  }
+
+  return {
+    page: page.paths[page.locale],
+    title,
+    description,
+    problems: [...problems, ...headingProblems(document), ...structuredDataProblems(head, page)],
+  }
+}
+
+/** Returns a problem for each title or description that two page reports share. */
+export function duplicateProblems(reports) {
+  const problems = []
+  for (const key of ['title', 'description']) {
+    const seen = new Map()
+    for (const { page, [key]: value } of reports) {
+      if (value === undefined) continue
+      if (seen.has(value)) {
+        problems.push(`${page} ${key}: same as ${seen.get(value)}`)
+      }
+      seen.set(value, page)
+    }
+  }
+  return problems
+}
+
+/** Returns the problems of a sitemap that must list exactly `paths`. */
+export function sitemapProblems(sitemap, paths) {
+  const listed = [...sitemap.matchAll(/<loc>([^<]*)<\/loc>/g)].map((match) => match[1])
+  const expected = paths.map((path) => `${origin}${path}`)
+  const missing = expected.filter((url) => !listed.includes(url))
+  const extra = listed.filter((url) => !expected.includes(url))
+  return [
+    ...missing.map((url) => `sitemap: missing ${url}`),
+    ...extra.map((url) => `sitemap: unexpected ${url}`),
+    ...(new Set(listed).size === listed.length ? [] : ['sitemap: lists a page twice']),
+  ]
+}
+
+/** Returns the problems of a robots.txt that must allow crawling and name the sitemap. */
+export function robotsProblems(robots) {
+  const problems = []
+  if (!/^User-agent: \*$/m.test(robots)) problems.push('robots.txt: no rule for every user agent')
+  if (/^Disallow: \/\s*$/m.test(robots)) problems.push('robots.txt: disallows the whole site')
+  if (!robots.includes(`Sitemap: ${origin}/sitemap.xml`)) problems.push('robots.txt: does not name the sitemap')
+  return problems
+}

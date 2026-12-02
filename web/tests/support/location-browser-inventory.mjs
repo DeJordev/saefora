@@ -32,7 +32,7 @@ export const locationInventory = {
     "chromium › location-concurrency.spec.ts › 375 px › R3 gl: a newer duration rejects the older duration's settlement",
     'chromium › location-navigation.spec.ts › desktop › N1 gl: a direct link opens its day and sharing copies the displayed day, with a manual copy when the clipboard is denied',
     'chromium › location-navigation.spec.ts › desktop › N4 es: an unavailable linked day falls back to the first day and a response without candidates invents no date',
-    'chromium › location-navigation.spec.ts › desktop › N5 es: section links keep the locale and no selection, beside canonical, hreflang and the route catalogue home',
+    'chromium › location-navigation.spec.ts › desktop › N5 es: section links keep the locale and no selection, beside canonical, hreflang and a home that links to the route catalogue',
     'chromium › location-navigation.spec.ts › 375 px › N2 es: confirmation pushes, day and duration replace, Back and Forward ask again and a plain entry revives nothing',
     'chromium › location-navigation.spec.ts › 375 px › N3 gl: invalid or missing coordinates request nothing; an invalid duration and date are explained and repaired without a new entry',
     'chromium › location-accessibility.spec.ts › desktop › K1 gl: /localizacions/ validates, consults, chooses a day, opens details and updates with the keyboard alone',

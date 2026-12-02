@@ -1,33 +1,22 @@
 <script setup lang="ts">
-import { messages, type Locale } from '../i18n/messages'
+import type { Locale } from '../i18n/messages'
+import { siteHead } from '../sitechrome/site-head'
 import { sourceMessages, sourcePaths, sourceReferences } from './source-messages'
 
 /** Renders the source inventory in the language selected by a static page entry. */
 const { locale } = defineProps<{ locale: Locale }>()
 
 const text = sourceMessages[locale]
-const alternate = locale === 'gl' ? 'es' : 'gl'
 
-useHead({
-  title: `${text.title} · ${messages[locale].brand}`,
-  htmlAttrs: { lang: locale },
-  link: [
-    { rel: 'canonical', href: `https://saefora.com${sourcePaths[locale]}` },
-    { rel: 'alternate', hreflang: alternate, href: `https://saefora.com${sourcePaths[alternate]}` },
-  ],
-})
+useHead(siteHead({ locale, title: text.title, description: text.description, paths: sourcePaths }))
 </script>
 
 <template>
-  <main id="main-content">
+  <main
+    id="main-content"
+    class="editorial"
+  >
     <h1>{{ text.title }}</h1>
-    <p>
-      <a
-        :href="sourcePaths[alternate]"
-        :hreflang="alternate"
-        :lang="alternate"
-      >{{ sourceMessages[alternate].language }}</a>
-    </p>
     <section
       v-for="section in text.sections"
       :key="section.heading"
@@ -54,17 +43,3 @@ useHead({
   </main>
 </template>
 
-<style scoped>
-main {
-  box-sizing: border-box;
-  margin-inline: auto;
-  max-inline-size: 70ch;
-  padding-inline: 1rem;
-  line-height: 1.5;
-}
-
-a {
-  display: inline-block;
-  min-block-size: 1.5rem;
-}
-</style>

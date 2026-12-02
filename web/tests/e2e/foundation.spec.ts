@@ -12,7 +12,7 @@ const entries = [
     catalogue: '/rutas/',
     language: 'gl',
     presentation: 'Información meteorolóxica para escoller rutas de sendeirismo e entender as condicións previstas.',
-    link: 'Ir ao catálogo de rutas',
+    link: 'Escoller unha ruta',
     loading: 'Cargando as rutas.',
     error: 'Non foi posible cargar as rutas. Téntao de novo.',
     retry: 'Reintentar',
@@ -22,7 +22,7 @@ const entries = [
     catalogue: '/es/rutas/',
     language: 'es',
     presentation: 'Información meteorológica para elegir rutas de senderismo y entender las condiciones previstas.',
-    link: 'Ir al catálogo de rutas',
+    link: 'Elegir una ruta',
     loading: 'Cargando las rutas.',
     error: 'No ha sido posible cargar las rutas. Inténtalo de nuevo.',
     retry: 'Reintentar',
@@ -87,9 +87,9 @@ for (const entry of entries) {
       await expect(page).toHaveURL(new URL(entry.path, page.url()).toString())
       await expect(page.locator('html')).toHaveAttribute('lang', entry.language)
       await expect(page.locator('link[rel="canonical"]'))
-        .toHaveAttribute('href', `https://saefora.com${entry.catalogue}`)
+        .toHaveAttribute('href', `https://saefora.com${entry.path}`)
       await expect(page.getByText(entry.presentation)).toBeVisible()
-      const link = page.getByRole('link', { name: entry.link })
+      const link = page.getByRole('main').getByRole('link', { name: entry.link })
       await expect(link).toHaveAttribute('href', entry.catalogue)
 
       await link.click()
@@ -101,10 +101,16 @@ for (const entry of entries) {
     })
   })
 
-  test(`unavailable: ${entry.path} shows safe catalogue feedback without diagnostics`, { tag: scenarioTag('unavailable') }, async ({ page }, testInfo) => {
+  test(`unavailable: ${entry.path} stays home without the API and its catalogue entry shows safe feedback without diagnostics`, { tag: scenarioTag('unavailable') }, async ({ page }, testInfo) => {
     const log = observe(page)
 
     await page.goto(entry.path)
+    await expect(page.getByText(entry.presentation)).toBeVisible()
+    await expect(page).toHaveURL(new URL(entry.path, page.url()).toString())
+    expect(log.listRequests).toEqual([])
+    expect(await blockingAxeViolations(page, testInfo)).toEqual([])
+
+    await page.getByRole('main').getByRole('link', { name: entry.link }).click()
 
     await expect(page).toHaveURL(new URL(entry.catalogue, page.url()).toString())
     await expect(page.locator('html')).toHaveAttribute('lang', entry.language)

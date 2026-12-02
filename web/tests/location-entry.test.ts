@@ -4,7 +4,9 @@ import { createSSRApp, nextTick, reactive } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 
 import App from '../app/app.vue'
+import DefaultLayout from '../app/layouts/default.vue'
 import GalicianLocationEntryPage from '../app/pages/localizacions/index.vue'
+import { expectedSectionLinks, expectedServiceLinks, layoutStubs, navigationLabels, navigationLinks as linksOf } from './support/site-chrome'
 
 type HeadInput = {
   title?: string
@@ -12,8 +14,6 @@ type HeadInput = {
   link?: Array<Record<string, string>>
   meta?: Array<Record<string, string>>
 }
-
-type NavigationLink = { text: string, href: string | undefined, current: string | undefined }
 
 let heads: HeadInput[]
 let fetchSpy: ReturnType<typeof vi.fn>
@@ -53,27 +53,13 @@ function visit(path: string, extra: Partial<typeof route> = {}) {
   Object.assign(route, { path, fullPath: path, query: {}, hash: '' }, extra)
 }
 
-// The app composes the section navigation around the entry rendered as its page.
+// The app's layout composes the site chrome around the entry rendered as its page.
 function mountComposed(clientOnly: object | boolean = true): VueWrapper {
-  return mount(App, { global: { stubs: { NuxtPage: GalicianLocationEntryPage, ClientOnly: clientOnly } } })
+  return mount(App, { global: { stubs: { ...layoutStubs, NuxtPage: GalicianLocationEntryPage, ClientOnly: clientOnly } } })
 }
 
-function navigationLinks(wrapper: VueWrapper): NavigationLink[] {
-  return wrapper.get('nav').findAll('a').map((link) => ({
-    text: link.text(),
-    href: link.attributes('href'),
-    current: link.attributes('aria-current'),
-  }))
-}
-
-const locationsCurrent: NavigationLink[] = [
-  { text: 'Rutas', href: '/rutas/', current: undefined },
-  { text: 'Localizacións', href: '/localizacions/', current: 'page' },
-  { text: 'Metodoloxía', href: '/metodoloxia/', current: undefined },
-  { text: 'Fontes e licenzas', href: '/fontes-e-licenzas/', current: undefined },
-  { text: 'Privacidade e condicións', href: '/privacidade-e-condicions/', current: undefined },
-  { text: 'Estado do servizo', href: '/estado-do-servizo/', current: undefined },
-]
+const navigationLinks = (wrapper: VueWrapper) => linksOf(wrapper, navigationLabels.gl.sections)
+const locationsCurrent = expectedSectionLinks('gl', 'locations')
 
 describe('Galician location entry', () => {
   it('declares Galician, its canonical URL, the Spanish alternate and a same-origin referrer', () => {
@@ -149,33 +135,33 @@ describe('Galician location entry composed by the app', () => {
   it.each([
     ['before hydration', true],
     ['after hydration', hydratedClientOnly],
-  ])('renders one section navigation %s, marking Locations as the current page', (_, clientOnly) => {
+  ])('renders the site navigations %s, marking Locations as the current page', (_, clientOnly) => {
     const wrapper = mountComposed(clientOnly)
 
-    expect(wrapper.findAll('nav')).toHaveLength(1)
-    expect(wrapper.get('nav').attributes('aria-label')).toBe('Seccións')
+    expect(wrapper.findAll('nav')).toHaveLength(2)
     expect(navigationLinks(wrapper)).toEqual(locationsCurrent)
+    expect(linksOf(wrapper, navigationLabels.gl.service)).toEqual(expectedServiceLinks('gl'))
     expect(wrapper.findAll('nav [aria-current]')).toHaveLength(1)
   })
 
-  it('places the navigation before one set of page landmarks', () => {
+  it('places the entry between the header and footer of the site chrome', () => {
     const wrapper = mountComposed(hydratedClientOnly)
 
-    expect(wrapper.findAll('header')).toHaveLength(1)
-    expect(wrapper.findAll('main')).toHaveLength(1)
-    expect(wrapper.findAll('footer')).toHaveLength(1)
-    expect(wrapper.find('header nav').exists()).toBe(false)
+    expect(wrapper.findAll('header, main, footer').map((landmark) => landmark.element.tagName)).toEqual(['HEADER', 'MAIN', 'FOOTER'])
+    expect(wrapper.find('header nav').exists()).toBe(true)
     expect(wrapper.find('main nav').exists()).toBe(false)
-    expect(wrapper.get('nav').element.nextElementSibling?.tagName).toBe('HEADER')
-    expect(wrapper.get('header').text()).toBe('Sae Fora')
+    expect(wrapper.get('header .site-brand').text()).toBe('Sae Fora')
   })
 
-  it('offers no working-looking consultation, locale switch or external link before hydration', () => {
+  it('offers no working-looking consultation or external link before hydration, only the same-origin site chrome', () => {
     const wrapper = mountComposed()
 
     expect(wrapper.findAll('form, input, select, textarea, button')).toHaveLength(0)
     const hrefs = wrapper.findAll('a').map((link) => link.attributes('href'))
-    expect(hrefs).toEqual(['/rutas/', '/localizacions/', '/metodoloxia/', '/fontes-e-licenzas/', '/privacidade-e-condicions/', '/estado-do-servizo/'])
+    expect(hrefs).toEqual([
+      '#main-content', '/', '/rutas/', '/localizacions/', '/observacions/', '/es/localizaciones/',
+      '/metodoloxia/', '/fontes-e-licenzas/', '/privacidade-e-condicions/', '/estado-do-servizo/', '/fontes-e-licenzas/',
+    ])
   })
 
   it('recognizes the entry without its trailing slash', () => {
@@ -191,11 +177,11 @@ describe('Galician location entry composed by the app', () => {
     '/localizacions/extra/',
     '/gl/localizacions/',
     '/es/localizacions/',
-  ])('adds no navigation on the lookalike %s', (path) => {
+  ])('marks no section as current on the lookalike %s', (path) => {
     visit(path)
     const wrapper = mountComposed()
 
-    expect(wrapper.find('nav').exists()).toBe(false)
+    expect(wrapper.find('[aria-current]').exists()).toBe(false)
   })
 
   it('links to experience entries without copying query, hash or coordinates', () => {
@@ -214,19 +200,12 @@ describe('Galician location entry composed by the app', () => {
 
     visit('/rutas/')
     await nextTick()
-    expect(navigationLinks(wrapper)).toEqual([
-      { text: 'Rutas', href: '/rutas/', current: 'page' },
-      { text: 'Localizacións', href: '/localizacions/', current: undefined },
-      { text: 'Metodoloxía', href: '/metodoloxia/', current: undefined },
-      { text: 'Fontes e licenzas', href: '/fontes-e-licenzas/', current: undefined },
-      { text: 'Privacidade e condicións', href: '/privacidade-e-condicions/', current: undefined },
-      { text: 'Estado do servizo', href: '/estado-do-servizo/', current: undefined },
-    ])
+    expect(navigationLinks(wrapper)).toEqual(expectedSectionLinks('gl', 'routes'))
 
     visit('/localizacions/')
     await nextTick()
     expect(navigationLinks(wrapper)).toEqual(locationsCurrent)
-    expect(wrapper.findAll('nav')).toHaveLength(1)
+    expect(wrapper.findAll('nav')).toHaveLength(2)
   })
 
   it('mounts the hydrated consultation without requesting a forecast', () => {
@@ -238,18 +217,18 @@ describe('Galician location entry composed by the app', () => {
 
   it('renders the working navigation in server output for visitors without scripting', async () => {
     const app = createSSRApp(App)
+    app.component('NuxtLayout', DefaultLayout)
     app.component('NuxtPage', GalicianLocationEntryPage)
     app.component('ClientOnly', { render: () => null })
 
     const html = await renderToString(app)
 
-    expect(html.match(/<nav\b/g)).toHaveLength(1)
+    expect(html.match(/<nav\b/g)).toHaveLength(2)
     expect(html).toContain('<nav aria-label="Seccións"><ul>'
       + '<li><a href="/rutas/">Rutas</a></li>'
       + '<li><a href="/localizacions/" aria-current="page">Localizacións</a></li>'
-      + '<li><a href="/metodoloxia/">Metodoloxía</a></li>'
-      + '<li><a href="/fontes-e-licenzas/">Fontes e licenzas</a></li>'
-      + '<li><a href="/privacidade-e-condicions/">Privacidade e condicións</a></li><li><a href="/estado-do-servizo/">Estado do servizo</a></li></ul></nav>'
-      + '<!--[--><header>Sae Fora</header>')
+      + '<li><a href="/observacions/">Observacións</a></li></ul></nav>'
+      + '<p class="language-switch"><strong lang="gl">Galego</strong><span aria-hidden="true"> · </span>'
+      + '<a href="/es/localizaciones/" hreflang="es" lang="es">Español</a></p></header><!--[--><main id="main-content">')
   })
 })
