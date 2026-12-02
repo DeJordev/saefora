@@ -33,7 +33,11 @@ async function showMapByKeyboard(page: Page): Promise<Box> {
   return stableBox(page, mapContainer(page))
 }
 
-/** The four strips of the band just outside `box`, clamped to the viewport. */
+/**
+ * The four strips of the band just outside `box`, clamped to the viewport.
+ * A strip thinner than one CSS pixel holds no whole pixel row to compare and
+ * cannot be captured, so it is left out.
+ */
 async function band(page: Page, box: Box): Promise<Buffer[]> {
   const viewport = page.viewportSize()
   if (viewport === null) throw new Error('the test needs a fixed viewport')
@@ -47,7 +51,7 @@ async function band(page: Page, box: Box): Promise<Buffer[]> {
     clamp(box.x - BAND, box.y + box.height, box.width + 2 * BAND, BAND),
     clamp(box.x - BAND, box.y, BAND, box.height),
     clamp(box.x + box.width, box.y, BAND, box.height),
-  ].filter((strip) => strip.width > 0 && strip.height > 0)
+  ].filter((strip) => strip.width >= 1 && strip.height >= 1)
   return Promise.all(strips.map((clip) => page.screenshot({ clip, animations: 'disabled', caret: 'hide' })))
 }
 

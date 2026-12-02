@@ -213,3 +213,22 @@ test('reports an unreachable API target instead of failing silently', async (t) 
   assert.equal(response.status, 502)
   assert.match(await response.text(), /Local API target could not be reached/)
 })
+
+test('serves the self-hosted fonts with their font type', async (t) => {
+  const staticDirectory = await createStaticArtifact()
+  await mkdir(join(staticDirectory, 'fonts'))
+  await writeFile(join(staticDirectory, 'fonts', 'body.woff2'), 'wOF2')
+  const api = await startAPI()
+  const proxy = await startStaticProxyServer({ staticDirectory, apiOrigin: api.origin })
+  t.after(async () => {
+    await proxy.close()
+    await api.close()
+    await rm(staticDirectory, { recursive: true, force: true })
+  })
+
+  const response = await fetch(`${proxy.origin}/fonts/body.woff2`)
+
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('content-type'), 'font/woff2')
+  assert.equal(await response.text(), 'wOF2')
+})

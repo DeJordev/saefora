@@ -287,6 +287,23 @@ artefactos temporais e entran en `npm --prefix web test` co resto de
 node --test web/scripts/verify-static.test.mjs
 ```
 
+### Auditoría Lighthouse
+
+`npm --prefix web run audit:lighthouse` audita coa saída de `npm --prefix web
+run build` a portada e as catro páxinas de confianza en galego e castelán, en
+móbil e escritorio, e imprime as puntuacións de rendemento, accesibilidade,
+boas prácticas e SEO. Serve `web/.output/public` en loopback, reenvía `/api/`
+a `SAEFORA_AUDIT_API_ORIGIN` (por defecto `http://127.0.0.1:8080`, o enderezo
+predeterminado da API) e usa o Chromium de Playwright. Sen API en marcha, a
+páxina de estado mostra o servizo como non dispoñible e a súa puntuación
+reflíteo. As puntuacións varían entre execucións, así que a auditoría queda
+fóra de `make check` e só falla cando non pode executarse:
+
+```sh
+npm --prefix web run build
+npm --prefix web run audit:lighthouse
+```
+
 A proba de navegador usa a saída xerada real tras un proxy da mesma
 orixe e a API compilada:
 
@@ -307,7 +324,10 @@ metadatos, carcasa sen JavaScript e API non dispoñible) e
 `web/tests/e2e/route-detail-navigation.spec.ts` (datas e navegación),
 `web/tests/e2e/route-detail-refresh.spec.ts` (actualización e metodoloxía),
 `web/tests/e2e/route-detail-map.spec.ts` (o mapa da ficha) e
-`web/tests/e2e/route-detail-smoke.spec.ts` (a proba real da ficha). Os demais módulos dese
+`web/tests/e2e/route-detail-smoke.spec.ts` (a proba real da ficha),
+`web/tests/e2e/trust-and-methodology.spec.ts` (as páxinas de confianza) e
+`web/tests/e2e/visual-system.spec.ts` (enlace para saltar ao contido, fontes
+propias e temas claro e escuro). Os demais módulos dese
 directorio pertencen a outros harnesses. Cada proba leva a etiqueta do seu
 escenario (`@ready`, `@unavailable`, `@smoke`, `@detail-ready` ou `@detail-smoke`) e a configuración
 selecciona as do escenario en curso antes de executalas, polo que ningunha

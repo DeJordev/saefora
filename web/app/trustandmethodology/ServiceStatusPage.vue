@@ -68,7 +68,7 @@ async function readForecast(signal: AbortSignal) {
 </script>
 
 <template>
-  <main>
+  <main id="main-content">
     <h1>{{ text.title }}</h1>
     <p>
       <a

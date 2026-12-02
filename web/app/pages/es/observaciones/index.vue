@@ -18,7 +18,7 @@ useHead({
 </script>
 
 <template>
-  <main>
+  <main id="main-content">
     <h1>{{ text.title }}</h1>
     <noscript>{{ text.noScript }}</noscript>
     <ObservationExplorer

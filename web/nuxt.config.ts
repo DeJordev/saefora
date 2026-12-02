@@ -25,6 +25,16 @@ export default defineNuxtConfig({
   typescript: {
     strict: true,
   },
+  css: ['~/styles/main.css'],
+  app: {
+    head: {
+      // Only the body font is preloaded: it paints most of every page, while
+      // headings may swap in later without shifting layout.
+      link: [
+        { rel: 'preload', href: '/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2', as: 'font', type: 'font/woff2', crossorigin: '' },
+      ],
+    },
+  },
   runtimeConfig: {
     public: {
       // The route detail map style. Static pages embed the value at build

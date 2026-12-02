@@ -17,11 +17,6 @@ export const messages = {
     entry: {
       catalogueLink: 'Ir ao catálogo de rutas',
     },
-    service: {
-      available: 'O servizo está dispoñible.',
-      loading: 'Comprobando a dispoñibilidade do servizo.',
-      unavailable: 'O servizo non está dispoñible neste momento.',
-    },
     catalogue: {
       title: 'Rutas de sendeirismo',
       loading: 'Cargando as rutas.',
@@ -322,11 +317,6 @@ export const messages = {
     presentation: 'Información meteorológica para elegir rutas de senderismo y entender las condiciones previstas.',
     entry: {
       catalogueLink: 'Ir al catálogo de rutas',
-    },
-    service: {
-      available: 'El servicio está disponible.',
-      loading: 'Comprobando la disponibilidad del servicio.',
-      unavailable: 'El servicio no está disponible en este momento.',
     },
     catalogue: {
       title: 'Rutas de senderismo',

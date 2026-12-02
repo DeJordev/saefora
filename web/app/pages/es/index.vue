@@ -23,7 +23,7 @@ onMounted(() => {
 
 <template>
   <header>{{ messages.es.brand }}</header>
-  <main>
+  <main id="main-content">
     <p>{{ messages.es.presentation }}</p>
     <p>
       <a :href="catalogue">{{ messages.es.entry.catalogueLink }}</a>

@@ -7,7 +7,7 @@ defineOptions({ name: 'GalicianRouteDetailPage' })
 
 <template>
   <header>{{ messages.gl.brand }}</header>
-  <main>
+  <main id="main-content">
     <RouteDetailPage locale="gl" />
   </main>
   <footer />

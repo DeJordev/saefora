@@ -50,8 +50,8 @@ for (const entry of catalogueLocales) {
     await expect(page.getByRole('combobox')).toHaveCount(1)
     await expect(page.getByLabel(entry.durationLabel).locator('option')).toHaveText(entry.durationOptions)
 
-    // Section navigation comes first, then the duration control; the inactive
-    // map block sits between that control and the cards.
+    // The skip link comes first, then section navigation and the duration
+    // control; the inactive map block sits between that control and the cards.
     const [sectionsLabel, locationsName, editorialLinks] = entry.language === 'gl'
       ? ['Seccións', 'Localizacións', [
           ['Metodoloxía', '/metodoloxia/'],
@@ -67,6 +67,8 @@ for (const entry of catalogueLocales) {
         ]]
     const sections = page.getByRole('navigation', { name: sectionsLabel })
     const routesLink = sections.getByRole('link', { name: 'Rutas', exact: true })
+    await page.keyboard.press('Tab')
+    await expect(page.getByRole('link', { name: entry.language === 'gl' ? 'Saltar ao contido' : 'Saltar al contenido' })).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(routesLink).toBeFocused()
     await expect(routesLink).toHaveAttribute('aria-current', 'page')

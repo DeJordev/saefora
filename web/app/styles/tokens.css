@@ -1,0 +1,63 @@
+/*
+ * Design tokens. Colours resolve with light-dark() from the visitor's
+ * prefers-color-scheme, so the dark theme needs no script and never flashes.
+ * Every text-like token reaches WCAG AAA (7:1) on every surface token in both
+ * schemes, with and without prefers-contrast: more; tests/visual-tokens.test.ts
+ * measures each pair, so a colour change here must keep that test green.
+ * Amber/ochre (--color-state) is reserved for states, never decoration.
+ */
+@layer tokens {
+  :root {
+    color-scheme: light dark;
+
+    --color-paper: light-dark(#f6f1e7, #141619);
+    --color-surface: light-dark(#fffcf5, #1d2024);
+    --color-ink: light-dark(#1d1c19, #eeeae0);
+    --color-ink-muted: light-dark(#3d3a33, #d3cdc0);
+    --color-link: light-dark(#1c3f54, #a8d0e6);
+    --color-link-visited: light-dark(#3d2f5c, #cfc3ee);
+    --color-accent: light-dark(#1f4527, #a9d8b0);
+    --color-state: light-dark(#573a00, #f2c879);
+    --color-focus: light-dark(#0f3554, #ffd27a);
+    --color-rule: light-dark(#6e685c, #8d877b);
+
+    --font-body: 'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible Next Fallback', system-ui, sans-serif;
+    --font-heading: 'Source Serif 4', 'Source Serif 4 Fallback', Georgia, serif;
+    --font-size-body: 1.125rem;
+    --font-size-small: 1rem;
+    --font-size-h1: clamp(1.875rem, 1.4rem + 2vw, 2.75rem);
+    --font-size-h2: clamp(1.5rem, 1.25rem + 1vw, 2rem);
+    --font-size-h3: 1.3125rem;
+    --line-height-body: 1.6;
+    --line-height-heading: 1.2;
+    --measure: 66ch;
+
+    --space-2xs: 0.25rem;
+    --space-xs: 0.5rem;
+    --space-s: 0.75rem;
+    --space-m: 1rem;
+    --space-l: 1.5rem;
+    --space-xl: 2.5rem;
+    --page-max-inline-size: 72rem;
+    --page-gutter: clamp(1rem, 4vw, 2.5rem);
+
+    --border-thin: 0.0625rem;
+    --focus-width: 0.1875rem;
+    --target-min: 2.75rem;
+  }
+
+  @media (prefers-contrast: more) {
+    :root {
+      --color-paper: light-dark(#ffffff, #000000);
+      --color-surface: light-dark(#ffffff, #000000);
+      --color-ink: light-dark(#000000, #ffffff);
+      --color-ink-muted: light-dark(#000000, #ffffff);
+      --color-link: light-dark(#002a45, #cde9ff);
+      --color-link-visited: light-dark(#2a1a4a, #e6ddff);
+      --color-accent: light-dark(#0f2e16, #ccf2d2);
+      --color-state: light-dark(#3f2a00, #ffe2a8);
+      --color-focus: light-dark(#000000, #ffffff);
+      --color-rule: light-dark(#000000, #ffffff);
+    }
+  }
+}

@@ -7,7 +7,7 @@ defineOptions({ name: 'SpanishRouteDetailPage' })
 
 <template>
   <header>{{ messages.es.brand }}</header>
-  <main>
+  <main id="main-content">
     <RouteDetailPage locale="es" />
   </main>
   <footer />

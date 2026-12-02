@@ -42,18 +42,13 @@ function experienceSectionOf(path: string): ExperienceSection | undefined {
 </script>
 
 <template>
-  <ExperienceNavigation
-    v-if="experienceSection"
-    :locale="experienceSection.locale"
-    :current="experienceSection.current"
-    :position="experienceSection.position"
-  />
-  <NuxtPage />
+  <NuxtLayout>
+    <ExperienceNavigation
+      v-if="experienceSection"
+      :locale="experienceSection.locale"
+      :current="experienceSection.current"
+      :position="experienceSection.position"
+    />
+    <NuxtPage />
+  </NuxtLayout>
 </template>
-
-<style>
-:focus-visible {
-  outline: 0.1875rem solid currentColor;
-  outline-offset: 0.1875rem;
-}
-</style>

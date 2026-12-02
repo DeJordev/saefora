@@ -23,7 +23,7 @@ onMounted(() => {
 
 <template>
   <header>{{ messages.gl.brand }}</header>
-  <main>
+  <main id="main-content">
     <p>{{ messages.gl.presentation }}</p>
     <p>
       <a :href="catalogue">{{ messages.gl.entry.catalogueLink }}</a>

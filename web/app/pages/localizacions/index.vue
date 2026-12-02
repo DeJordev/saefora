@@ -28,7 +28,7 @@ useHead({
 
 <template>
   <header>{{ messages.gl.brand }}</header>
-  <main>
+  <main id="main-content">
     <h1>{{ text.heading }}</h1>
     <p>{{ text.explanation }}</p>
     <p>{{ text.uncertainty }}</p>

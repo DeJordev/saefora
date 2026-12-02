@@ -1,0 +1,13 @@
+/*
+ * Global stylesheet entry. The layer order is fixed here so every later rule,
+ * including component styles in @layer components, has a predictable
+ * precedence. Styles outside any layer still win over all of them; existing
+ * component styles rely on that until each phase moves them into a layer.
+ */
+@layer reset, tokens, base, layout, components, utilities;
+
+@import url('./fonts.css');
+@import url('./reset.css');
+@import url('./tokens.css');
+@import url('./base.css');
+@import url('./layout.css');

@@ -21,7 +21,8 @@ export default defineConfig({
   testMatch: ['**/foundation.spec.ts', '**/route-catalogue.spec.ts', '**/route-catalogue-map.spec.ts', '**/route-catalogue-smoke.spec.ts',
     '**/route-detail.spec.ts', '**/route-detail-states.spec.ts',
     '**/route-detail-navigation.spec.ts', '**/route-detail-refresh.spec.ts',
-    '**/route-detail-map.spec.ts', '**/route-detail-smoke.spec.ts', '**/trust-and-methodology.spec.ts'],
+    '**/route-detail-map.spec.ts', '**/route-detail-smoke.spec.ts', '**/trust-and-methodology.spec.ts',
+    '**/visual-system.spec.ts'],
   grep: scenarioGrep(scenario),
   use: {
     baseURL,

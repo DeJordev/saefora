@@ -21,7 +21,7 @@ const mapStyleUrl = useRuntimeConfig().public.routeMapStyleUrl
 
 <template>
   <header>{{ messages.es.brand }}</header>
-  <main>
+  <main id="main-content">
     <RouteCatalogue
       locale="es"
       :location="location"

@@ -1,0 +1,17 @@
+/*
+ * Page frame for the existing landmarks, which render as direct children of
+ * the default layout's .site element: one centred column with fluid gutters.
+ * It never fixes a width, so 320 px screens and 200 % zoom reflow.
+ */
+@layer layout {
+  .site > :is(header, nav, main, footer) {
+    inline-size: 100%;
+    max-inline-size: var(--page-max-inline-size);
+    margin-inline: auto;
+    padding-inline: var(--page-gutter);
+  }
+
+  .site > main {
+    padding-block: var(--space-l) var(--space-xl);
+  }
+}
