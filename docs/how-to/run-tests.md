@@ -280,7 +280,7 @@ feitos de rutas e que as carcasas do catálogo non conteñen feitos nin ligazón
 de rutas. Tamén comproba que `/localizacions/` leva o seu idioma, canónica,
 alternativa, política de referente, explicación, metodoloxía e aviso
 `<noscript>`, sen controis de consulta na saída xerada. A continuación
-`web/scripts/verify-seo.mjs` revisa na portada e nas páxinas de confianza o
+`web/scripts/verify-seo.mjs` revisa na portada, no catálogo de rutas e nas páxinas de confianza o
 título e a descrición únicos, a canónica, as alternativas `gl`, `es` e
 `x-default`, o Open Graph básico sen imaxe, un único `h1` sen saltos de
 encabezado e os datos `WebSite` só na portada; ademais, que `robots.txt`
@@ -1071,7 +1071,10 @@ cancelación da xeración agarda a saída do xerador antes de pechar a API e
 borrar os seus ficheiros; se non remata en cinco segundos, forza
 SIGKILL sen repetir SIGTERM durante a limpeza cooperativa. Un
 fallo de limpeza tamén fai fallar a execución. `npm --prefix web test`
-comproba ese ciclo de vida con procesos simulados.
+comproba ese ciclo de vida con procesos simulados. Antes dos escenarios, a
+proba aplica as regras de `web/scripts/seo-rules.mjs` ás fichas xeradas en
+galego e castelán: idioma, título e descrición únicos, canónica, alternativas
+`gl`, `es` e `x-default`, Open Graph e un único `h1`.
 
 `SAEFORA_MAP_OFFICIAL_SMOKE=1` engade un escenario sen interceptar contra a
 cartografía oficial do IGN: estilo, teselas, iconas, tipos de letra e

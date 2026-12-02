@@ -300,6 +300,22 @@ describe('RouteEvaluationSummary', () => {
       expect(items(summary)).toHaveLength(2)
     })
 
+    it('heads the shown windows with their day and marks each category by shape as well as text', async () => {
+      const summary = mountSummary(evaluated(ready([SUNDAY, MONDAY_MORNING, MONDAY_NOON])))
+
+      expect(summary.get('h3').text()).toBe('domingo, 4/10/2026')
+      await chooseDay(summary, '2026-10-05')
+
+      expect(summary.get('h3').text()).toBe('luns, 5/10/2026')
+      expect(summary.findAll('ol > li > p svg').map((shape) => shape.attributes('data-shape'))).toEqual(['circle', 'dashed-outline'])
+    })
+
+    it('shows no day heading without candidate windows', () => {
+      const summary = mountSummary(evaluated({ status: 'insufficient_horizon', reason: 'horizon_shorter_than_duration', ...EVIDENCE, candidates: [] }))
+
+      expect(summary.find('h3').exists()).toBe(false)
+    })
+
     it.each([
       ['gl', '2026-10-05', 'luns, 5/10/2026: 2 xanelas candidatas.', 2],
       ['gl', '2026-10-08', 'xoves, 8/10/2026: 1 xanela candidata.', 1],

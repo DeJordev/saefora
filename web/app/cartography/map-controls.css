@@ -1,0 +1,46 @@
+/*
+ * Map controls of every site map, loaded with the map library. MapLibre's
+ * own stylesheet is unlayered, so these rules are unlayered too and win by
+ * specificity, whatever order the two stylesheets arrive in.
+ *
+ * Zoom buttons become 44 × 44 px targets in the page's colours with a
+ * visible focus ring. The cartography itself is never recoloured or
+ * inverted: in the dark theme only the control icons are inverted so they
+ * stay legible on the dark surface.
+ */
+.maplibregl-map .maplibregl-ctrl-group {
+  border: var(--border-thin) solid var(--color-ink);
+  border-radius: 0.25rem;
+  background-color: var(--color-surface);
+  box-shadow: none;
+}
+
+.maplibregl-map .maplibregl-ctrl-group button {
+  inline-size: var(--target-min);
+  block-size: var(--target-min);
+  min-inline-size: var(--target-min);
+  min-block-size: var(--target-min);
+  padding: 0;
+  border: 0;
+  background-color: var(--color-surface);
+}
+
+.maplibregl-map .maplibregl-ctrl-group button + button {
+  border-block-start: var(--border-thin) solid var(--color-rule);
+}
+
+.maplibregl-map .maplibregl-ctrl-group button:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: calc(-1 * var(--focus-width));
+  box-shadow: none;
+}
+
+.maplibregl-map .maplibregl-ctrl-icon {
+  background-size: 1.75rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  .maplibregl-map .maplibregl-ctrl-group .maplibregl-ctrl-icon {
+    filter: invert(1);
+  }
+}

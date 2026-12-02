@@ -26,8 +26,8 @@ import { computed, nextTick, onMounted, ref, useId, watch } from 'vue'
 import type { RouteSummary } from '../../generated/types.gen'
 import { messages, type Locale } from '../i18n/messages'
 import { DURATION_LIMITS, detailPath, type Bbox, type CatalogueFilters } from './navigation-query'
+import RouteCatalogueCard from './RouteCatalogueCard.vue'
 import RouteCatalogueMap from './RouteCatalogueMap.vue'
-import { displayText, routeFactFormat } from './route-facts'
 import { useCatalogueNavigation, type CatalogueLocation } from './useCatalogueNavigation'
 import { useRouteCataloguePages } from './useRouteCataloguePages'
 
@@ -72,8 +72,6 @@ const statusMessage = computed(() => {
   }
   return nextCursor.value === undefined ? text.value.loaded : `${text.value.loaded} ${text.value.moreRemaining}`
 })
-const factLabels = computed(() => messages[props.locale].routeFacts)
-const facts = computed(() => routeFactFormat(props.locale))
 
 function emptyMessage({ bbox, maxDurationMinutes }: CatalogueFilters): string {
   if (bbox !== undefined) {
@@ -193,23 +191,25 @@ onMounted(() => {
     >
       {{ text.title }}
     </h1>
-    <label :for="durationSelectId">{{ text.duration.label }}</label>
-    <select
-      :id="durationSelectId"
-      :value="filters.maxDurationMinutes ?? ''"
-      @change="selectDuration"
-    >
-      <option value="">
-        {{ text.duration.any }}
-      </option>
-      <option
-        v-for="limit in DURATION_LIMITS"
-        :key="limit"
-        :value="limit"
+    <p class="field">
+      <label :for="durationSelectId">{{ text.duration.label }}</label>
+      <select
+        :id="durationSelectId"
+        :value="filters.maxDurationMinutes ?? ''"
+        @change="selectDuration"
       >
-        {{ text.duration.limits[limit] }}
-      </option>
-    </select>
+        <option value="">
+          {{ text.duration.any }}
+        </option>
+        <option
+          v-for="limit in DURATION_LIMITS"
+          :key="limit"
+          :value="limit"
+        >
+          {{ text.duration.limits[limit] }}
+        </option>
+      </select>
+    </p>
     <p
       ref="statusLine"
       role="status"
@@ -254,36 +254,17 @@ onMounted(() => {
     <ul
       v-if="state === 'success'"
       ref="list"
+      class="route-catalogue-list"
     >
-      <li
+      <RouteCatalogueCard
         v-for="route in routes"
         :id="cardId(route.id)"
         :key="route.id"
-        :data-selected="route.id === selectedRouteId ? 'true' : undefined"
-        class="route-card"
-      >
-        <h2>
-          <a
-            :href="detailPath(locale, route.id)"
-            :lang="displayText(route.name, locale).lang"
-            @click="openRoute($event, route)"
-          >{{ displayText(route.name, locale).text }}</a>
-        </h2>
-        <p v-if="route.origin === 'synced'">
-          {{ text.syncedRoute }}
-        </p>
-        <p v-if="route.id === selectedRouteId">
-          {{ messages[locale].catalogueMap.selected }}
-        </p>
-        <dl>
-          <dt>{{ factLabels.duration }}</dt>
-          <dd>{{ facts.duration(route.intendedDurationMinutes) }}</dd>
-          <dt>{{ factLabels.distance }}</dt>
-          <dd>{{ facts.distance(route.distanceMeters) }}</dd>
-          <dt>{{ factLabels.ascent }}</dt>
-          <dd>{{ facts.ascent(route.ascentMeters) }}</dd>
-        </dl>
-      </li>
+        :locale="locale"
+        :route="route"
+        :selected="route.id === selectedRouteId"
+        @open="openRoute($event, route)"
+      />
     </ul>
     <button
       v-if="state === 'success' && nextCursor !== undefined"
@@ -296,10 +277,11 @@ onMounted(() => {
   </section>
 </template>
 
-<style scoped>
-/* Selection is shown by a thick border and text, not by colour alone. */
-.route-card[data-selected='true'] {
-  border-inline-start: 0.375rem solid currentColor;
-  padding-inline-start: 0.75rem;
+<style>
+@layer components {
+  .route-catalogue-list {
+    padding: 0;
+    list-style: none;
+  }
 }
 </style>

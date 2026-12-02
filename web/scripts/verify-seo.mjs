@@ -21,8 +21,10 @@ const sections = {
 }
 
 // Pages whose presentation already follows the head conventions; each later
-// presentation phase adds the experiences it restyles.
-const checkedSections = ['home', 'methodology', 'sources', 'privacy', 'status']
+// presentation phase adds the experiences it restyles. Generated route pages
+// are checked by the detail static proof (tests/e2e/route-detail-static.mjs),
+// because the generic artifact never contains one.
+const checkedSections = ['home', 'routes', 'methodology', 'sources', 'privacy', 'status']
 
 async function exists(path) {
   try {

@@ -10,6 +10,7 @@ export const messages = {
     brand: 'Sae Fora',
     catalogue: {
       title: 'Rutas de sendeirismo',
+      description: 'Rutas de sendeirismo de Galicia con duración, distancia e desnivel, e acceso á valoración meteorolóxica de cada unha.',
       loading: 'Cargando as rutas.',
       empty: 'Aínda non hai rutas dispoñibles no catálogo.',
       filteredEmpty: 'Non hai rutas que se axusten á duración máxima escollida.',
@@ -73,6 +74,8 @@ export const messages = {
     },
     detail: {
       title: 'Ruta de sendeirismo',
+      /** {name} is the shown route's name. */
+      description: 'Ruta de sendeirismo {name}: duración, distancia, desnivel e xanelas candidatas valoradas coa predición meteorolóxica.',
       loading: 'Cargando a ruta.',
       loaded: 'Ruta cargada.',
       replaced: 'Ruta cargada coa publicación vixente, que pode non coincidir coa amosada antes.',
@@ -302,6 +305,7 @@ export const messages = {
     brand: 'Sae Fora',
     catalogue: {
       title: 'Rutas de senderismo',
+      description: 'Rutas de senderismo de Galicia con duración, distancia y desnivel, y acceso a la valoración meteorológica de cada una.',
       loading: 'Cargando las rutas.',
       empty: 'Todavía no hay rutas disponibles en el catálogo.',
       filteredEmpty: 'No hay rutas que se ajusten a la duración máxima elegida.',
@@ -364,6 +368,7 @@ export const messages = {
     },
     detail: {
       title: 'Ruta de senderismo',
+      description: 'Ruta de senderismo {name}: duración, distancia, desnivel y ventanas candidatas valoradas con la predicción meteorológica.',
       loading: 'Cargando la ruta.',
       loaded: 'Ruta cargada.',
       replaced: 'Ruta cargada con la publicación vigente, que puede no coincidir con la mostrada antes.',

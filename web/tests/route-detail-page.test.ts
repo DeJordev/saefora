@@ -37,30 +37,47 @@ describe('detailHead', () => {
     ['gl', 'Ruta de sendeirismo · Sae Fora'],
     ['es', 'Ruta de senderismo · Sae Fora'],
   ] as const)('describes the generic %s shell without route identity', (locale, title) => {
-    expect(detailHead(locale, undefined)).toEqual({ title, htmlAttrs: { lang: locale }, link: [] })
+    expect(detailHead(locale, undefined)).toEqual({ title, htmlAttrs: { lang: locale }, link: [], meta: [], script: [] })
   })
 
-  it('names the Galician route with its canonical path and Spanish alternative', () => {
-    expect(detailHead('gl', { route: route(), publicationToken: TOKEN })).toEqual({
-      title: 'Fervenza do Toxa · Sae Fora',
-      htmlAttrs: { lang: 'gl' },
-      link: [
-        { rel: 'canonical', href: `https://saefora.com/rutas/${ROUTE_ID}/` },
-        { rel: 'alternate', hreflang: 'es', href: `https://saefora.com/es/rutas/${ROUTE_ID}/` },
-      ],
+  it('names the Galician route with its canonical path, both alternates and x-default', () => {
+    const head = detailHead('gl', { route: route(), publicationToken: TOKEN })
+
+    expect(head.title).toBe('Fervenza do Toxa · Ruta de sendeirismo · Sae Fora')
+    expect(head.htmlAttrs).toEqual({ lang: 'gl' })
+    expect(head.link).toEqual([
+      { rel: 'canonical', href: `https://saefora.com/rutas/${ROUTE_ID}/` },
+      { rel: 'alternate', hreflang: 'gl', href: `https://saefora.com/rutas/${ROUTE_ID}/` },
+      { rel: 'alternate', hreflang: 'es', href: `https://saefora.com/es/rutas/${ROUTE_ID}/` },
+      { rel: 'alternate', hreflang: 'x-default', href: `https://saefora.com/rutas/${ROUTE_ID}/` },
+    ])
+    expect(head.script).toEqual([])
+  })
+
+  it('describes the route by name in a translated description shared with Open Graph', () => {
+    const head = detailHead('gl', { route: route(), publicationToken: TOKEN })
+    const meta = Object.fromEntries(head.meta.map((item) => ['name' in item ? item.name : item.property, item.content]))
+
+    expect(meta).toMatchObject({
+      'description': 'Ruta de sendeirismo Fervenza do Toxa: duración, distancia, desnivel e xanelas candidatas valoradas coa predición meteorolóxica.',
+      'og:title': 'Fervenza do Toxa · Ruta de sendeirismo · Sae Fora',
+      'og:url': `https://saefora.com/rutas/${ROUTE_ID}/`,
+      'og:locale': 'gl_ES',
     })
+    expect(meta['og:description']).toBe(meta.description)
   })
 
   it('names the Spanish route with reviewed text or the Galician fallback', () => {
     const reviewed = detailHead('es', { route: route(), publicationToken: TOKEN })
     const fallback = detailHead('es', { route: route({ name: { gl: 'Fervenza do Toxa' } }), publicationToken: TOKEN })
 
-    expect(reviewed.title).toBe('Cascada del Toxa · Sae Fora')
-    expect(fallback.title).toBe('Fervenza do Toxa · Sae Fora')
-    expect(reviewed.link).toEqual([
-      { rel: 'canonical', href: `https://saefora.com/es/rutas/${ROUTE_ID}/` },
-      { rel: 'alternate', hreflang: 'gl', href: `https://saefora.com/rutas/${ROUTE_ID}/` },
-    ])
+    expect(reviewed.title).toBe('Cascada del Toxa · Ruta de senderismo · Sae Fora')
+    expect(fallback.title).toBe('Fervenza do Toxa · Ruta de senderismo · Sae Fora')
+    expect(reviewed.link[0]).toEqual({ rel: 'canonical', href: `https://saefora.com/es/rutas/${ROUTE_ID}/` })
+    expect(reviewed.meta).toContainEqual({
+      name: 'description',
+      content: 'Ruta de senderismo Cascada del Toxa: duración, distancia, desnivel y ventanas candidatas valoradas con la predicción meteorológica.',
+    })
   })
 })
 

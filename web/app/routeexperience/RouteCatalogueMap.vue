@@ -246,25 +246,43 @@ onBeforeUnmount(() => session?.dispose())
 </template>
 
 <style scoped>
+/* A bounded, predictable height; the page keeps scrolling over it. */
 .catalogue-map-canvas {
   width: 100%;
   height: clamp(16rem, 50vh, 26rem);
+  border: var(--border-thin) solid var(--color-rule);
 }
 
-/* Markers are created by the map session, outside this template. */
+/*
+ * Markers are created by the map session, outside this template. Each is a
+ * 44 × 44 px target whose visible dot is drawn inside it.
+ */
 .catalogue-map-canvas :deep(.catalogue-map-marker) {
+  display: grid;
+  place-items: center;
+  width: var(--target-min);
+  height: var(--target-min);
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.catalogue-map-canvas :deep(.catalogue-map-marker)::before {
+  content: '';
   width: 1.25rem;
   height: 1.25rem;
-  padding: 0;
   border: 0.125rem solid #ffffff;
   border-radius: 50%;
   background: #b0004f;
   box-shadow: 0 0 0 0.0625rem #000000;
-  cursor: pointer;
 }
 
 /* Selection is shown by size and a ring, not by colour alone. */
-.catalogue-map-canvas :deep(.catalogue-map-marker[aria-pressed='true']) {
+.catalogue-map-canvas :deep(.catalogue-map-marker[aria-pressed='true'])::before {
   width: 1.75rem;
   height: 1.75rem;
   box-shadow: 0 0 0 0.1875rem #000000;

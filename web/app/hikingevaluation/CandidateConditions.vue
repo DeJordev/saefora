@@ -18,6 +18,7 @@ import type {
 } from '../../generated/types.gen'
 import { messages, type Locale } from '../i18n/messages'
 import { formatCalendarDay, numberLocales } from '../i18n/numeric-format'
+import CategoryMark from './CategoryMark.vue'
 import { localDateLabel, localInstant } from './candidate-time'
 
 const props = defineProps<{
@@ -100,7 +101,7 @@ const Segments: FunctionalComponent<{ segments: Segment[] }> = ({ segments }) =>
 </script>
 
 <template>
-  <details>
+  <details class="candidate-conditions">
     <summary :aria-label="evidence.showFor.replace('{window}', windowLabel)">
       {{ evidence.show }}
     </summary>
@@ -116,7 +117,12 @@ const Segments: FunctionalComponent<{ segments: Segment[] }> = ({ segments }) =>
         :key="item.indicator"
         :data-indicator="item.indicator"
       >
-        <p><strong>{{ evidence.indicators[item.indicator] }}</strong>: {{ text.categories[item.category] }}</p>
+        <p>
+          {{ evidence.indicators[item.indicator] }}: <CategoryMark
+            :category="item.category"
+            :label="text.categories[item.category]"
+          />
+        </p>
         <p v-if="item.worstKnown">
           {{ evidence.worstKnown }}: {{ text.categories[item.worstKnown] }}
         </p>

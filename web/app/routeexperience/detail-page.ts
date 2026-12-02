@@ -9,19 +9,12 @@
  */
 import type { Locale } from '../i18n/messages'
 import { messages } from '../i18n/messages'
+import { siteHead } from '../sitechrome/site-head'
 import { displayText } from './route-facts'
 import { isRouteId, routePublication, type RoutePublication } from './route-publication'
 
-const SITE = 'https://saefora.com'
-const detailBase: Record<Locale, string> = { gl: '/rutas/', es: '/es/rutas/' }
-const otherLocale: Record<Locale, Locale> = { gl: 'es', es: 'gl' }
-
-/** Document head of a detail page. */
-export type DetailHead = {
-  title: string
-  htmlAttrs: { lang: Locale }
-  link: Array<{ rel: 'canonical'; href: string } | { rel: 'alternate'; hreflang: Locale; href: string }>
-}
+/** Document head of a detail page, following the site head conventions. */
+export type DetailHead = ReturnType<typeof siteHead>
 
 /** Reads the guarded generation input of one route id, or undefined when it has none. */
 export type GenerationInputReader = (routeId: string) => Promise<string | undefined>
@@ -31,26 +24,25 @@ export function routeIdParam(param: unknown): string {
   return typeof param === 'string' ? param : ''
 }
 
-function canonical(locale: Locale, routeId: string): string {
-  return `${SITE}${detailBase[locale]}${routeId}/`
-}
-
-/** Head for the shown publication, or for the generic shell when there is none. */
+/**
+ * Head for the shown publication, or for the generic shell when there is
+ * none: the shell keeps only its language and generic title.
+ */
 export function detailHead(locale: Locale, publication: RoutePublication | undefined): DetailHead {
-  const brand = messages[locale].brand
+  const text = messages[locale].detail
   if (publication === undefined) {
-    return { title: `${messages[locale].detail.title} · ${brand}`, htmlAttrs: { lang: locale }, link: [] }
+    return { title: `${text.title} · ${messages[locale].brand}`, htmlAttrs: { lang: locale }, link: [], meta: [], script: [] }
   }
   const { id, name } = publication.route
-  const other = otherLocale[locale]
-  return {
-    title: `${displayText(name, locale).text} · ${brand}`,
-    htmlAttrs: { lang: locale },
-    link: [
-      { rel: 'canonical', href: canonical(locale, id) },
-      { rel: 'alternate', hreflang: other, href: canonical(other, id) },
-    ],
-  }
+  const shownName = displayText(name, locale).text
+  // The page type keeps the two locales' titles distinct when a route has
+  // only a Galician name.
+  return siteHead({
+    locale,
+    title: `${shownName} · ${text.title}`,
+    description: text.description.replace('{name}', () => shownName),
+    paths: { gl: `/rutas/${id}/`, es: `/es/rutas/${id}/` },
+  })
 }
 
 // The generation input is a directory of public publications named <id>.json,

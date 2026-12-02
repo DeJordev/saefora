@@ -81,7 +81,7 @@ defineExpose({
     <h2 id="route-forecast-context-title">
       {{ text.title }}
     </h2>
-    <dl>
+    <dl class="fact-list">
       <dt>{{ text.consultedAt }}</dt>
       <dd>
         <time :datetime="consulted.datetime">{{ consulted.label }}</time>

@@ -110,4 +110,37 @@
     border: 0;
     border-block-start: var(--border-thin) solid var(--color-rule);
   }
+
+  /*
+   * Native controls stay native but become recognizable targets of at least
+   * 44 × 44 px: a bordered button or field in the page's ink, and a
+   * disclosure summary styled as an action next to its marker.
+   */
+  :is(button, select, input:not([type='checkbox'], [type='radio'])) {
+    min-block-size: var(--target-min);
+    min-inline-size: var(--target-min);
+    padding: var(--space-2xs) var(--space-m);
+    border: var(--border-thin) solid var(--color-ink);
+    border-radius: 0.25rem;
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+  }
+
+  button {
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  button[aria-disabled='true'] {
+    border-style: dashed;
+    cursor: not-allowed;
+  }
+
+  summary {
+    min-block-size: var(--target-min);
+    padding-block: var(--space-xs);
+    color: var(--color-link);
+    font-weight: 700;
+    cursor: pointer;
+  }
 }

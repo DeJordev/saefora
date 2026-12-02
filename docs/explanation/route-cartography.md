@@ -144,8 +144,15 @@ que os resultados inclúen todas as rutas, non só as visibles. «Ver toda
 Galicia» devolve o mapa á vista inicial e, se había unha zona aplicada,
 quítaa, tamén se a biblioteca aínda está cargando; segue dispoñible sen o mapa sempre que haxa unha zona aplicada. Os dous
 controis seguen montados mentres a súa petición se resolve, así que conservan o
-foco. Un marcador seleccionado é máis grande e ten un anel escuro, non só outra
+foco. Cada marcador é un obxectivo de 44 × 44 px co punto visible no centro;
+un marcador seleccionado ten o punto máis grande e un anel escuro, non só outra
 cor.
+
+Os dous mapas teñen unha altura acotada e previsible, a roda do rato despraza
+a páxina e os botóns de achegar e afastar miden 44 × 44 px, levan as cores e o
+foco do sitio e as etiquetas do idioma activo. No tema escuro só se inverten
+as iconas deses botóns: a cartografía do IGN mantense clara e nunca se
+inverte.
 
 Só un mapa listo comunica o seu centro e o seu zoom para unha volta na mesma
 lapela. Con esa vista o bloque crea de novo o mapa nela, en vez de encadrar a

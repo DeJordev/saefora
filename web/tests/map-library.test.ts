@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const library = vi.hoisted(() => {
-  const loads = { library: 0, worker: 0, stylesheet: 0 }
+  const loads = { library: 0, worker: 0, stylesheet: 0, controls: 0 }
   const created: { maps: FakeMap[]; markers: unknown[]; controls: unknown[] } = { maps: [], markers: [], controls: [] }
   const setWorkerUrl = vi.fn()
 
@@ -46,6 +46,10 @@ vi.mock('maplibre-gl/dist/maplibre-gl.css', () => {
   library.loads.stylesheet++
   return {}
 })
+vi.mock('../app/cartography/map-controls.css', () => {
+  library.loads.controls++
+  return {}
+})
 
 const { GALICIA_VIEW, MAP_INTERACTION, isReliefError, loadMapLibrary } = await import('../app/cartography/map-library')
 const loadsAfterModuleImport = { ...library.loads }
@@ -58,13 +62,13 @@ afterEach(() => {
 
 describe('shared map library', () => {
   it('loads nothing from MapLibre until a map is explicitly requested', () => {
-    expect(loadsAfterModuleImport).toEqual({ library: 0, worker: 0, stylesheet: 0 })
+    expect(loadsAfterModuleImport).toEqual({ library: 0, worker: 0, stylesheet: 0, controls: 0 })
   })
 
-  it('loads the library, its bundled worker and its stylesheet on request', async () => {
+  it('loads the library, its bundled worker, its stylesheet and the site control styles on request', async () => {
     await loadMapLibrary()
 
-    expect(library.loads).toEqual({ library: 1, worker: 1, stylesheet: 1 })
+    expect(library.loads).toEqual({ library: 1, worker: 1, stylesheet: 1, controls: 1 })
     expect(library.setWorkerUrl).toHaveBeenCalledWith('/assets/maplibre-worker.js')
   })
 

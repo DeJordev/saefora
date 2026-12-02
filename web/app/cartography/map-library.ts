@@ -47,8 +47,9 @@ const MAP_REQUEST_POLICY = { referrerPolicy: 'same-origin' } as const
  * Loads MapLibre, its worker and its stylesheet on first use. Kept dynamic so
  * none reaches a page until a person asks for a map. The worker is bundled
  * with `?worker&url` because it imports a sibling shared module that a plain
- * asset copy would omit, leaving the map unable to start. Created maps have
- * zoom controls, no keyboard or touch rotation, and send no referrer to
+ * asset copy would omit, leaving the map unable to start. The site's control
+ * styles (map-controls.css) load with it. Created maps have large zoom
+ * controls, no keyboard or touch rotation, and send no referrer to
  * cross-origin map providers.
  */
 export async function loadMapLibrary(): Promise<MapLibrary> {
@@ -56,6 +57,7 @@ export async function loadMapLibrary(): Promise<MapLibrary> {
     import('maplibre-gl'),
     import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'),
     import('maplibre-gl/dist/maplibre-gl.css'),
+    import('./map-controls.css'),
   ])
   setWorkerUrl(workerUrl)
   return {

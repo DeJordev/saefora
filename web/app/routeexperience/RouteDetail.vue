@@ -212,7 +212,7 @@ watch([shownEvaluation, () => shownRoute.value?.id], ([evaluation, id], [, previ
 </script>
 
 <template>
-  <article>
+  <article class="route-detail">
     <h1
       ref="heading"
       tabindex="-1"
@@ -286,8 +286,10 @@ watch([shownEvaluation, () => shownRoute.value?.id], ([evaluation, id], [, previ
       />
     </template>
     <a
+      class="route-detail-return standalone-link"
       :href="catalogueHref"
       @click="toCatalogue"
     >{{ text.catalogueLink }}</a>
   </article>
 </template>
+

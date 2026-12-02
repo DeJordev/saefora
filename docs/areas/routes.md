@@ -82,6 +82,17 @@ tarxetas requiren JavaScript. Pasan ao catálogo o estilo de cartografía
 configurado, así que antes da lista aparece o mapa opcional
 `RouteCatalogueMap.vue`, cos marcadores aproximados das rutas cargadas e a
 busca explícita por zona ([cartografía](../explanation/route-cartography.md)).
+Cada tarxeta é `RouteCatalogueCard.vue`. A lista non usa `content-visibility`,
+porque a altura estimada das tarxetas sen pintar desprazaría a posición que
+restaura a volta desde o detalle. As dúas páxinas declaran
+a cabeceira HTML común de `sitechrome/site-head.ts` coa súa descrición.
+
+O detalle dunha ruta publicada declara a mesma cabeceira común: título co
+nome amosado, descrición traducida co nome, canónica, alternativas `gl`, `es`
+e `x-default` e Open Graph sen imaxe. A carcasa xenérica segue sen canónica
+nin alternativas. Ao imprimir, `styles/print.css` retira o armazón
+interactivo, os botóns, os mapas e a ligazón de volta ao catálogo, e conserva
+os feitos, as xanelas e a súa valoración.
 
 O catálogo e o detalle dunha ruta, incluída a carcasa de carga xenérica,
 levan o armazón común do sitio que compón `layouts/default.vue`: unha cabeceira
@@ -162,7 +173,13 @@ nunca substitúe a ruta por unha xanela máis curta. Un fallo temporal da
 valoración ou unha valoración inválida ofrecen «Reintentar»: o compoñente só
 emite a petición, e mentres o reintento está pendente o botón segue montado
 e enfocable, anuncia a carga e non emite de novo. Quen o monta fai a consulta
-e decide o foco. As categorías enténdense sen cor.
+e decide o foco. As categorías enténdense sen cor: `hikingevaluation/CategoryMark.vue`
+acompaña cada etiqueta vixente dunha icona e unha forma propias (círculo
+recheo para Favorable, rombo medio recheo para Mixta, cadrado con aspa para
+Desfavorable e contorno descontinuo para a valoración incompleta), que tamén
+usan os indicadores das condicións. As xanelas do día escollido van baixo un
+encabezado `h3` coa data, para que a lectura e a impresión comecen polas
+xanelas e a súa categoría antes do detalle despregable.
 
 Un selector nativo co rótulo «Día» ofrece só as datas con xanelas, tamén cando
 hai unha soa, e escolle inicialmente o día válido da ligazón ou, se non o hai ou non

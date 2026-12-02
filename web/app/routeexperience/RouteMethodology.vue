@@ -82,7 +82,7 @@ function onToggle(event: Event): void {
   >
     <summary>{{ text.summary }}</summary>
     <p>{{ identity }}</p>
-    <dl>
+    <dl class="fact-list">
       <dt>{{ text.source }}</dt>
       <dd>{{ text.sourceName }}</dd>
       <template v-if="run && reference">

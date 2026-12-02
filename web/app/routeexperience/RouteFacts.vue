@@ -53,7 +53,7 @@ const updatedLabel = computed(() => {
   >
     {{ description.text }}
   </p>
-  <dl>
+  <dl class="fact-list">
     <dt>{{ labels.duration }}</dt>
     <dd>{{ duration }}</dd>
     <dt>{{ labels.distance }}</dt>
@@ -81,7 +81,7 @@ const updatedLabel = computed(() => {
     <h2 :id="sourceHeadingId">
       {{ sourceText.title }}
     </h2>
-    <dl>
+    <dl class="fact-list">
       <dt>{{ sourceText.provider }}</dt>
       <dd>
         <a :href="route.source.url">{{ sourceText.providers[route.source.provider] }}</a>

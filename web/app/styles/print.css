@@ -1,0 +1,35 @@
+/*
+ * Printed pages keep what a person reads, such as a route's facts, windows
+ * and evaluation, and drop the interactive frame: site navigation, the skip
+ * link, buttons, labelled form fields (a day heading already names the shown
+ * day), map blocks and same-page return links. Ink prints black on
+ * white whatever the screen theme.
+ */
+@layer utilities {
+  @media print {
+    :root {
+      color-scheme: light;
+    }
+
+    html {
+      background-color: #ffffff;
+    }
+
+    .skip-link,
+    .site-header nav,
+    .site-header > .language-switch,
+    .site-footer nav,
+    main button,
+    main .field,
+    [data-route-map],
+    [data-catalogue-map],
+    .route-detail-return {
+      /* Important so print wins over unlayered component and map styles. */
+      display: none !important;
+    }
+
+    a {
+      color: inherit;
+    }
+  }
+}

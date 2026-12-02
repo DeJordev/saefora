@@ -151,7 +151,7 @@ export function navigationScenarios(base, shellPayload) {
       expectEqual(seen.list.map((url) => [url.searchParams.get('bbox'), url.searchParams.get('maxDurationMinutes'), url.searchParams.get('cursor')]),
         [[AREA, DURATION, null], [AREA, DURATION, null]], 'first-page requests')
       expectEqual(await page.locator('link[rel="canonical"]').getAttribute('href'), 'https://saefora.com/rutas/', 'canonical')
-      expectEqual(await page.locator('link[rel="alternate"]').getAttribute('href'), 'https://saefora.com/es/rutas/', 'alternate')
+      expectEqual(await page.locator('link[rel="alternate"][hreflang="es"]').getAttribute('href'), 'https://saefora.com/es/rutas/', 'alternate')
     }],
     ['es malformed link filters are announced and repaired', [], async (page) => {
       const entries = await historyLength(page)

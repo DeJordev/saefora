@@ -206,7 +206,7 @@ describe('synced route publication', () => {
     const read = async () => JSON.stringify(publication(route()))
 
     await expect(readStaticPublication(ROUTE_ID, read)).resolves.toEqual(publication(route()))
-    expect(detailHead('gl', publication(route())).title).toBe('Sigüeiro-Santiago · Sae Fora')
+    expect(detailHead('gl', publication(route())).title).toBe('Sigüeiro-Santiago · Ruta de sendeirismo · Sae Fora')
   })
 
   it.each([

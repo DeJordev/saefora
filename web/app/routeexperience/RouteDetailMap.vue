@@ -139,8 +139,10 @@ onBeforeUnmount(() => session?.dispose())
 </template>
 
 <style scoped>
+/* A bounded, predictable height; the page keeps scrolling over it. */
 .route-map-canvas {
   width: 100%;
   height: clamp(16rem, 60vh, 28rem);
+  border: var(--border-thin) solid var(--color-rule);
 }
 </style>

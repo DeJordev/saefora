@@ -15,8 +15,10 @@ export async function expectExact(locator, expected) {
   if (actual !== expected) throw new Error(`expected ${JSON.stringify(expected)}, found ${JSON.stringify(actual)}`)
 }
 
+// The bound covers the site chrome's stops (skip link, brand, three
+// sections and the language switch) before the page's own controls.
 export async function focusByTab(page, locator) {
-  for (let presses = 0; presses < 10; presses += 1) {
+  for (let presses = 0; presses < 20; presses += 1) {
     await page.keyboard.press('Tab')
     if (await locator.evaluate((element) => element === document.activeElement)) {
       return

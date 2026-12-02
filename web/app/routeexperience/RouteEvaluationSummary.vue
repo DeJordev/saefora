@@ -4,8 +4,9 @@
  * outcome as supplied: every candidate separately in start order, in
  * Europe/Madrid time with its UTC offset, with a textual category and the
  * principal limiting condition only when the server supplies one. It never
- * evaluates, shortens a window or chooses a limit. Each row expands into its
- * condition evidence (CandidateConditions.vue); run details belong elsewhere.
+ * evaluates, shortens a window or chooses a limit. RouteCandidateWindows
+ * renders the shown day; each row expands into its condition evidence
+ * (CandidateConditions.vue); run details belong elsewhere.
  *
  * Candidates are shown one Europe/Madrid start day at a time through a native
  * selector, initially the day requested by a shared link or else the first
@@ -37,10 +38,10 @@ import { computed, ref, watch } from 'vue'
 
 import type { CandidateWindow } from '../../generated/types.gen'
 import { messages, type Locale } from '../i18n/messages'
-import CandidateConditions from '../hikingevaluation/CandidateConditions.vue'
 import { candidateDays, reconcileDay, type CandidateDay, type DaySelection } from '../hikingevaluation/candidate-day'
 import { candidateTime, localDateLabel, type LocalInstant } from '../hikingevaluation/candidate-time'
 import type { DateRecognition } from './navigation-query'
+import RouteCandidateWindows, { type CandidateRow } from './RouteCandidateWindows.vue'
 import type { EvaluationView } from './route-evaluation'
 import { routeFactFormat } from './route-facts'
 
@@ -117,7 +118,7 @@ function limitText(window: CandidateWindow): string {
   return indicator === undefined ? '' : `. ${text.value.limitingCondition}: ${text.value.conditions[indicator]}`
 }
 
-function candidateRow(window: CandidateWindow, index: number) {
+function candidateRow(window: CandidateWindow, index: number): CandidateRow {
   const { start, end, endsOnLaterDate } = candidateTime(window)
   const startLabel = datedClock(start)
   const endLabel = endsOnLaterDate ? datedClock(end) : clock(end)
@@ -209,7 +210,10 @@ defineExpose({
 </script>
 
 <template>
-  <section aria-labelledby="route-evaluation-title">
+  <section
+    class="route-evaluation"
+    aria-labelledby="route-evaluation-title"
+  >
     <h2
       id="route-evaluation-title"
       ref="heading"
@@ -232,13 +236,19 @@ defineExpose({
     >
       {{ text.retry }}
     </button>
-    <dl v-if="evaluation">
+    <dl
+      v-if="evaluation"
+      class="fact-list"
+    >
       <dt>{{ text.editorialDuration }}</dt>
       <dd>{{ facts.duration(intendedDurationMinutes) }}</dd>
       <dt>{{ text.evaluatedDuration }}</dt>
       <dd>{{ facts.duration(evaluation.durationHours * 60) }}</dd>
     </dl>
-    <template v-if="days.length > 0">
+    <p
+      v-if="days.length > 0"
+      class="field"
+    >
       <label for="route-evaluation-day">{{ text.day }}</label>
       <select
         id="route-evaluation-day"
@@ -253,7 +263,7 @@ defineExpose({
           {{ dayLabel(day) }}
         </option>
       </select>
-    </template>
+    </p>
     <p
       role="status"
       aria-live="polite"
@@ -261,26 +271,11 @@ defineExpose({
     >
       {{ dayMessage }}
     </p>
-    <ol
-      v-if="rows.length > 0"
-      :aria-label="text.candidates"
-    >
-      <li
-        v-for="row in rows"
-        :key="row.key"
-        :data-category="row.category"
-      >
-        <p>
-          <time :datetime="row.start.instant">{{ row.start.label }}</time>
-          –
-          <time :datetime="row.end.instant">{{ row.end.label }}</time>{{ ' ' }}<strong>{{ text.categories[row.category] }}</strong>{{ row.limit }}
-        </p>
-        <CandidateConditions
-          :locale="locale"
-          :candidate="row.window"
-          :window-label="row.label"
-        />
-      </li>
-    </ol>
+    <RouteCandidateWindows
+      :locale="locale"
+      :day="selectedDay && dayLabel(selectedDay)"
+      :rows="rows"
+    />
   </section>
 </template>
+

@@ -1,0 +1,42 @@
+/*
+ * Presentation patterns that more than one experience component renders:
+ * a list of labelled facts, a labelled field and a link standing alone. Experiences opt in by class,
+ * so markup without the class keeps the base element styles.
+ */
+@layer components {
+  /* Label and value side by side; a long label wraps inside its half. */
+  .fact-list {
+    display: grid;
+    grid-template-columns: fit-content(50%) minmax(0, 1fr);
+    gap: var(--space-2xs) var(--space-m);
+    max-inline-size: var(--measure);
+  }
+
+  .fact-list > dt {
+    color: var(--color-ink-muted);
+  }
+
+  .fact-list > dd {
+    margin: 0;
+    font-weight: 700;
+  }
+
+  /* A label above its control, so narrow screens never squeeze either. */
+  .field {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2xs);
+  }
+
+  .field > select {
+    max-inline-size: 100%;
+  }
+
+  /* A link standing alone on its line, enlarged to a 44 px high target. */
+  .standalone-link {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--target-min);
+  }
+}

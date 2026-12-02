@@ -2,18 +2,18 @@
 import { observationMessages, observationPaths } from '../../observationhistory/messages'
 import { messages } from '../../i18n/messages'
 import RouteCatalogue from '../../routeexperience/RouteCatalogue.vue'
+import { siteHead } from '../../sitechrome/site-head'
+import { sectionPaths } from '../../sitechrome/site-pages'
 import { useRouterCatalogueLocation } from '../../routeexperience/useCatalogueNavigation'
 
 defineOptions({ name: 'GalicianRouteCataloguePage' })
 
-useHead({
-  title: `${messages.gl.catalogue.title} · ${messages.gl.brand}`,
-  htmlAttrs: { lang: 'gl' },
-  link: [
-    { rel: 'canonical', href: 'https://saefora.com/rutas/' },
-    { rel: 'alternate', hreflang: 'es', href: 'https://saefora.com/es/rutas/' },
-  ],
-})
+useHead(siteHead({
+  locale: 'gl',
+  title: messages.gl.catalogue.title,
+  description: messages.gl.catalogue.description,
+  paths: sectionPaths.routes,
+}))
 
 const location = useRouterCatalogueLocation()
 const mapStyleUrl = useRuntimeConfig().public.routeMapStyleUrl
@@ -26,6 +26,11 @@ const mapStyleUrl = useRuntimeConfig().public.routeMapStyleUrl
       :location="location"
       :style-url="mapStyleUrl"
     />
-    <p><a :href="observationPaths.gl">{{ observationMessages.gl.title }}</a></p>
+    <p>
+      <a
+        class="standalone-link"
+        :href="observationPaths.gl"
+      >{{ observationMessages.gl.title }}</a>
+    </p>
   </main>
 </template>

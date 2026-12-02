@@ -7,6 +7,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { chromium } from '@playwright/test'
 
+import { duplicateProblems, pageReport } from '../../scripts/seo-rules.mjs'
 import { runCleanups, startDetailHarness } from '../support/detail-harness.mjs'
 import {
   allRoutes, evaluationAnswer, FORECAST_SENTINELS, fixtureStates, noHorizonRoute, noRunRoute, recovering, refreshRoutes,
@@ -342,6 +343,21 @@ function scenarios(base) {
   ]
 }
 
+// Generated route pages follow the site head conventions: language, title,
+// description, canonical, gl/es/x-default alternates, Open Graph and one h1,
+// with no title or description shared between them.
+async function generatedSeoProblems(base) {
+  const reports = []
+  for (const item of [staticRoute, replacedRoute, retryRoute, noRunRoute]) {
+    const paths = { gl: `/rutas/${item.id}/`, es: `/es/rutas/${item.id}/` }
+    for (const locale of ['gl', 'es']) {
+      const answer = await fetch(`${base}${paths[locale]}`)
+      reports.push(pageReport(await answer.text(), { locale, paths }))
+    }
+  }
+  return [...reports.flatMap(({ page, problems }) => problems.map((problem) => `${page} ${problem}`)), ...duplicateProblems(reports)]
+}
+
 async function prove(signal) {
   const fixture = fixtureAPI()
   const harness = await startDetailHarness({
@@ -354,6 +370,10 @@ async function prove(signal) {
     browser = await chromium.launch({ handleSIGINT: false, handleSIGTERM: false })
     // Closing the browser ends any scenario still in flight.
     signal.addEventListener('abort', () => browser.close().catch(() => {}), { once: true })
+    const seoProblems = await generatedSeoProblems(harness.origin)
+    if (seoProblems.length > 0) {
+      throw new Error(`generated route pages break the head conventions:\n${seoProblems.join('\n')}`)
+    }
     const planned = scenarios(harness.origin)
     const executed = []
     for (const [name, expected, body] of planned) {
