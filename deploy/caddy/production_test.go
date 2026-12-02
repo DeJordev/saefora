@@ -1,0 +1,285 @@
+package caddy_test
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/DeJordev/saefora/deploy/caddy/caddytest"
+)
+
+type productionUpstream struct {
+	check *checkStub
+}
+
+func (u *productionUpstream) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == "/api/v1/health/ready" {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write([]byte("{\"status\":\"ready\"}\n"))
+		return
+	}
+	if r.URL.Path == "/api/v1/forecast-status" {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte("{\"status\":\"ok\"}\n"))
+		return
+	}
+	u.check.ServeHTTP(w, r)
+}
+
+func startProductionUpstream(t *testing.T) string {
+	t.Helper()
+
+	upstream := &productionUpstream{check: &checkStub{routes: checkRoutes()}}
+	server := httptest.NewServer(upstream)
+	t.Cleanup(server.Close)
+	return strings.TrimPrefix(server.URL, "http://")
+}
+
+func productionReleaseFiles(includeSiteErrors bool) map[string]string {
+	files := map[string]string{
+		"public/index.html":          "HOME-GL",
+		"public/200.html":            "TRAP-APP-200",
+		"public/404.html":            "GENERIC-SITE-404",
+		"public/rutas/index.html":    "CATALOGUE-GL",
+		"public/es/index.html":       "HOME-ES",
+		"public/es/rutas/index.html": "CATALOGUE-ES",
+		"public/_nuxt/app.js":        "NUXT-BUNDLE",
+		"public/fonts/body.woff2":    "FONT-BYTES",
+		"public/robots.txt":          "User-agent: *\n",
+		"public/sitemap.xml":         "<urlset/>",
+		"artifacts/routes/" + routeCurrent + "/" + tokenCurrent + "/index.html":       "CURRENT-ROUTE-GL",
+		"artifacts/routes/" + routeCurrent + "/" + tokenCurrent + "/_payload.json":    "CURRENT-PAYLOAD-GL",
+		"artifacts/routes/es/" + routeCurrent + "/" + tokenCurrent + "/index.html":    "CURRENT-ROUTE-ES",
+		"artifacts/routes/es/" + routeCurrent + "/" + tokenCurrent + "/_payload.json": "CURRENT-PAYLOAD-ES",
+		"artifacts/shell/index.html":    "LOADING-GL",
+		"artifacts/shell/es/index.html": "LOADING-ES",
+		"errors/404.html":               "ROUTE-404-GL",
+		"errors/error.html":             "ROUTE-ERR-GL",
+		"errors/es/404.html":            "ROUTE-404-ES",
+		"errors/es/error.html":          "ROUTE-ERR-ES",
+	}
+	if includeSiteErrors {
+		files["errors/site/404.html"] = "SITE-404-GL"
+		files["errors/site/es/404.html"] = "SITE-404-ES"
+	}
+	return files
+}
+
+func assertSecurityHeaders(t *testing.T, header http.Header) {
+	t.Helper()
+
+	want := map[string]string{
+		"X-Content-Type-Options": "nosniff",
+		"Referrer-Policy":        "same-origin",
+		"X-Frame-Options":        "DENY",
+	}
+	for name, expected := range want {
+		if got := header.Get(name); got != expected {
+			t.Errorf("%s = %q, want %q", name, got, expected)
+		}
+	}
+	if got := header.Get("Permissions-Policy"); got == "" {
+		t.Error("Permissions-Policy header is empty")
+	}
+}
+
+func TestProductionCaddyfileValidates(t *testing.T) {
+	if err := caddytest.ValidateProduction(t); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestProductionSiteEdgeBehavior(t *testing.T) {
+	apiAddr := startProductionUpstream(t)
+	releaseDir := t.TempDir()
+	caddytest.WriteTree(t, releaseDir, productionReleaseFiles(true))
+
+	var site caddytest.ProductionSite
+	t.Run("site", func(t *testing.T) {
+		var err error
+		site, err = caddytest.StartProduction(t, apiAddr, releaseDir, "saefora.com")
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		assertEdgeResponses(t, site.BaseURL)
+		assertSectionRedirects(t, site.BaseURL)
+		assertWWWRedirect(t, site.WWWBaseURL)
+	})
+
+	output := site.Output.String()
+	if strings.Contains(output, `"http.log.access"`) {
+		t.Errorf("access logging should stay disabled:\n%s", output)
+	}
+	if strings.Contains(output, "route-availability") || strings.Contains(output, "orden=distancia") {
+		t.Errorf("captured log retains request paths/queries:\n%s", output)
+	}
+}
+
+func assertEdgeResponses(t *testing.T, baseURL string) {
+	t.Helper()
+
+	cases := []struct {
+		name      string
+		path      string
+		wantCode  int
+		wantBody  string
+		forbid    string
+		wantCache string
+	}{
+		{"blocks 200 fallback", "/200.html", 404, "SITE-404-GL", "TRAP-APP-200", "no-store"},
+		{"blocks 404 fallback", "/404.html", 404, "SITE-404-GL", "", "no-store"},
+		{"blocks internal root", "/internal", 404, "SITE-404-GL", "", "no-store"},
+		{"blocks internal check", "/internal/route-availability?route=" + routeCurrent, 404, "SITE-404-GL", "", "no-store"},
+		{"gl unknown page", "/no-existe", 404, "SITE-404-GL", "", "no-store"},
+		{"es unknown page", "/es/no-existe", 404, "SITE-404-ES", "", "no-store"},
+		{"gl withdrawn route", "/rutas/" + routeWithdrawn + "/", 404, "ROUTE-404-GL", "", "no-store"},
+		{"es withdrawn route", "/es/rutas/" + routeWithdrawn + "/", 404, "ROUTE-404-ES", "", "no-store"},
+		{"failing route check", "/rutas/" + routeFailing + "/", 503, "ROUTE-ERR-GL", "", "no-store"},
+		{"current guarded route", "/rutas/" + routeCurrent + "/", 200, "CURRENT-ROUTE-GL", "", "no-store"},
+		{"api readiness proxy", "/api/v1/health/ready", 200, `"status":"ready"`, "", "no-store"},
+		{"api default no-store", "/api/v1/forecast-status", 200, `"status":"ok"`, "", "no-store"},
+		{"immutable nuxt asset", "/_nuxt/app.js", 200, "NUXT-BUNDLE", "", "public, max-age=31536000, immutable"},
+		{"missing immutable asset", "/_nuxt/missing.js", 404, "SITE-404-GL", "", "no-store"},
+		{"immutable font asset", "/fonts/body.woff2", 200, "FONT-BYTES", "", "public, max-age=31536000, immutable"},
+		{"home html", "/", 200, "HOME-GL", "", "no-cache"},
+		{"robots txt", "/robots.txt", 200, "User-agent: *", "", "no-cache"},
+		{"sitemap xml", "/sitemap.xml", 200, "<urlset/>", "", "no-cache"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := caddytest.Send(t, baseURL, http.MethodGet, tc.path, nil)
+			if got.Status != tc.wantCode {
+				t.Fatalf("status = %d, want %d; body %q", got.Status, tc.wantCode, got.Body)
+			}
+			if !strings.Contains(got.Body, tc.wantBody) {
+				t.Errorf("body = %q, want substring %q", got.Body, tc.wantBody)
+			}
+			if tc.forbid != "" && strings.Contains(got.Body, tc.forbid) {
+				t.Errorf("body leaks %q: %q", tc.forbid, got.Body)
+			}
+			if cache := got.Header.Get("Cache-Control"); cache != tc.wantCache {
+				t.Errorf("Cache-Control = %q, want %q", cache, tc.wantCache)
+			}
+			assertSecurityHeaders(t, got.Header)
+		})
+	}
+}
+
+func assertSectionRedirects(t *testing.T, baseURL string) {
+	t.Helper()
+
+	paths := []string{
+		"/es", "/rutas", "/localizacions", "/observacions", "/metodoloxia",
+		"/fontes-e-licenzas", "/privacidade-e-condicions", "/estado-do-servizo",
+		"/es/rutas", "/es/localizaciones", "/es/observaciones", "/es/metodologia",
+		"/es/fuentes-y-licencias", "/es/privacidad-y-condiciones", "/es/estado-del-servicio",
+	}
+	for _, p := range paths {
+		got := caddytest.Send(t, baseURL, http.MethodGet, p, nil)
+		if got.Status != http.StatusPermanentRedirect || got.Header.Get("Location") != p+"/" {
+			t.Errorf("%s -> %d Location=%q, want 308 %s/", p, got.Status, got.Header.Get("Location"), p)
+		}
+		assertSecurityHeaders(t, got.Header)
+	}
+
+	withQuery := caddytest.Send(t, baseURL, http.MethodGet, "/rutas?orden=distancia", nil)
+	if withQuery.Status != http.StatusPermanentRedirect || withQuery.Header.Get("Location") != "/rutas/?orden=distancia" {
+		t.Errorf("query redirect -> %d Location=%q", withQuery.Status, withQuery.Header.Get("Location"))
+	}
+}
+
+func assertWWWRedirect(t *testing.T, wwwBaseURL string) {
+	t.Helper()
+
+	got := caddytest.Send(t, wwwBaseURL, http.MethodGet, "/rutas/?orden=1", nil)
+	if got.Status != http.StatusPermanentRedirect || got.Header.Get("Location") != "https://saefora.com/rutas/?orden=1" {
+		t.Fatalf("www redirect = %d Location=%q", got.Status, got.Header.Get("Location"))
+	}
+	assertSecurityHeaders(t, got.Header)
+}
+
+func TestProductionSiteFallbackWithoutSiteErrorsDir(t *testing.T) {
+	apiAddr := startProductionUpstream(t)
+	releaseDir := t.TempDir()
+	caddytest.WriteTree(t, releaseDir, productionReleaseFiles(false))
+
+	site, err := caddytest.StartProduction(t, apiAddr, releaseDir, "saefora.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, path := range []string{"/200.html", "/es/no-existe"} {
+		got := caddytest.Send(t, site.BaseURL, http.MethodGet, path, nil)
+		if got.Status != http.StatusNotFound || got.Body != "GENERIC-SITE-404" {
+			t.Fatalf("%s = %d %q, want 404 GENERIC-SITE-404", path, got.Status, got.Body)
+		}
+		if cache := got.Header.Get("Cache-Control"); cache != "no-store" {
+			t.Errorf("%s Cache-Control = %q, want no-store", path, cache)
+		}
+		assertSecurityHeaders(t, got.Header)
+	}
+}
+
+func TestProductionSiteProxyErrorsKeepDiagnosticsPrivate(t *testing.T) {
+	releaseDir := t.TempDir()
+	files := productionReleaseFiles(true)
+	delete(files, "errors/error.html")
+	caddytest.WriteTree(t, releaseDir, files)
+
+	var site caddytest.ProductionSite
+	t.Run("owner", func(t *testing.T) {
+		var err error
+		site, err = caddytest.StartProduction(t, caddytest.ReserveClosedAddr(t), releaseDir, "saefora.com")
+		if err != nil {
+			t.Fatal(err)
+		}
+		header := http.Header{
+			"User-Agent":      {"capture-visitor-agent"},
+			"Referer":         {"https://visitor.invalid/capture"},
+			"Cookie":          {"visitor=capture-cookie"},
+			"Authorization":   {"Bearer capture-credential"},
+			"X-Forwarded-For": {"198.51.100.71"},
+		}
+		for _, path := range []string{
+			"/api/v1/location-evaluations?latitude=42.8806137",
+			"/api/v1/geographic-name-searches?text=capture-private-search",
+			"/api/v1/geographic-name-resolutions?id=capture-private-id",
+		} {
+			got := caddytest.Send(t, site.BaseURL, http.MethodPost, path, header)
+			if got.Status != http.StatusBadGateway {
+				t.Fatalf("unreachable api = %d, want 502", got.Status)
+			}
+			if cache := got.Header.Get("Cache-Control"); cache != "no-store" {
+				t.Errorf("502 Cache-Control = %q, want no-store", cache)
+			}
+			assertSecurityHeaders(t, got.Header)
+		}
+		// Missing error document triggers an ErrorLevel http.log.error event so
+		// we prove Caddy's request-redaction filter runs under Caddyfile too.
+		errResp := caddytest.Send(t, site.BaseURL, http.MethodGet, "/rutas/"+routeFailing+"/?latitude=42.8806137", header)
+		if errResp.Status != http.StatusBadGateway {
+			t.Fatalf("route error without document = %d, want 502", errResp.Status)
+		}
+	})
+
+	output := site.Output.String()
+	if !strings.Contains(output, `"logger":"http.log.error"`) {
+		t.Fatalf("capture missed error log event:\n%s", output)
+	}
+	if strings.Contains(output, `"http.log.access"`) {
+		t.Errorf("access logging should stay disabled:\n%s", output)
+	}
+	for _, forbidden := range []string{
+		"capture-visitor-agent", "https://visitor.invalid/capture", "42.8806137",
+		"capture-private-search", "capture-private-id", "capture-cookie",
+		"capture-credential", "198.51.100.71", `"remote_ip"`, `"request":`,
+	} {
+		if strings.Contains(output, forbidden) {
+			t.Errorf("error log capture carries %q:\n%s", forbidden, output)
+		}
+	}
+}

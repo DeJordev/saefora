@@ -1,0 +1,77 @@
+# Production HTTP edge configuration for Sae Fora.
+#
+# Uses standard Caddy modules only (pinned in tools/caddy/go.mod) and omits
+# visitor access logging so client IP addresses and queried paths are not kept.
+# Runtime log filtering strips request details from error events.
+#
+# Environment variables (all optional; defaults match production layout):
+#   SAEFORA_SITE_ADDRESS     Site block address (default: saefora.com)
+#   SAEFORA_WWW_ADDRESS      Secondary www block address (default: www.saefora.com)
+#   SAEFORA_CANONICAL_HOST   Canonical target host for www redirect (default: saefora.com)
+#   SAEFORA_API_UPSTREAM     Loopback upstream for Go API & route check (default: 127.0.0.1:8080)
+#   SAEFORA_WEB_RELEASE_DIR  Active static release root containing public/, artifacts/, errors/
+{
+	admin off
+	persist_config off
+	log default {
+		format filter {
+			wrap json
+			fields {
+				request delete
+			}
+		}
+	}
+}
+
+import ./route-guard.caddy
+import ./route-errors.caddy
+
+{$SAEFORA_SITE_ADDRESS:saefora.com} {
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		X-Frame-Options DENY
+		Permissions-Policy "geolocation=(), camera=(), microphone=(), payment=(), usb=()"
+	}
+
+	root * {$SAEFORA_WEB_RELEASE_DIR:/opt/saefora/current/web}/public
+	import saefora_route_guard {$SAEFORA_API_UPSTREAM:127.0.0.1:8080} {$SAEFORA_WEB_RELEASE_DIR:/opt/saefora/current/web}/artifacts
+
+	@saeforaAppFallback path /200.html /404.html
+	handle @saeforaAppFallback {
+		error 404
+	}
+
+	@saeforaSectionBare path /es /rutas /localizacions /observacions /metodoloxia /fontes-e-licenzas /privacidade-e-condicions /estado-do-servizo /es/rutas /es/localizaciones /es/observaciones /es/metodologia /es/fuentes-y-licencias /es/privacidad-y-condiciones /es/estado-del-servicio
+	handle @saeforaSectionBare {
+		redir {path}/{?query} 308
+	}
+
+	handle /api/* {
+		header ?Cache-Control no-store
+		reverse_proxy {$SAEFORA_API_UPSTREAM:127.0.0.1:8080}
+	}
+
+	@saeforaImmutable path /_nuxt/* /fonts/*
+	handle @saeforaImmutable {
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	handle {
+		header ?Cache-Control no-cache
+		file_server
+	}
+
+	import saefora_route_errors {$SAEFORA_WEB_RELEASE_DIR:/opt/saefora/current/web}/errors {$SAEFORA_WEB_RELEASE_DIR:/opt/saefora/current/web}/public
+}
+
+{$SAEFORA_WWW_ADDRESS:www.saefora.com} {
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		X-Frame-Options DENY
+		Permissions-Policy "geolocation=(), camera=(), microphone=(), payment=(), usb=()"
+	}
+	redir https://{$SAEFORA_CANONICAL_HOST:saefora.com}{uri} 308
+}
