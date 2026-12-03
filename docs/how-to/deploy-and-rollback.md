@@ -9,53 +9,81 @@ segundo o [runbook dos servidores](operate-servers.md).
 
 Na máquina de operación:
 
-- O repositorio no commit que se vai despregar, Go, Node.js e `rsync`.
-- Acceso SSH ao servidor cunha conta que poida executar sen contrasinal
-  (`sudo -n`) `rsync` e o `activate.sh` das versións subidas.
+- O repositorio no commit que se vai despregar, Go, Node.js coas dependencias
+  de `web` (`npm --prefix web ci`) e `rsync`.
+- OpenSSH 10 ou posterior, a clave privada da conta `saefora_deploy` e a
+  clave de host do servidor xa gardada nun `known_hosts`: unha clave
+  descoñecida fai fallar a conexión.
 
-No servidor, o que prepara o runbook: `/opt/saefora/releases/`, as unidades
-`systemd` instaladas, `/etc/saefora/saefora.env` cun `DATABASE_URL` de
-nome de base e usuario simples, `rsync` e PostgreSQL accesible ao superusuario
-local `postgres` por autenticación *peer*.
+No servidor, o que prepara o runbook: `/opt/saefora/releases/` de
+`root:saefora_deploy` con modo `1775`, `/usr/local/sbin/saefora-activate` e
+a regra de `sudo` que só permite executalo, as unidades `systemd`
+instaladas, `/etc/saefora/saefora.env` cun `DATABASE_URL` de nome de base e
+usuario simples, `rsync` e PostgreSQL accesible ao superusuario local
+`postgres` por autenticación *peer*.
 
-## 1. Xerar as páxinas das rutas
+Todas as conexións SSH do despregamento esixen o intercambio de claves
+híbrido post-cuántico (`mlkem768x25519-sha256` ou
+`sntrup761x25519-sha512@openssh.com`), cifrado autenticado
+(`chacha20-poly1305` ou `aes256-gcm`) e MAC *encrypt-then-MAC* SHA-2.
 
-As páxinas das rutas xéranse coa API de produción, a través dun túnel SSH ao
-seu porto de loopback. Nunha terminal, abre o túnel e déixao aberto:
+## Configuración privada
 
-```sh
-ssh -N -L 18080:127.0.0.1:8080 "$SAEFORA_VPS"
-```
+O destino e a identidade SSH poden ir nun ficheiro de entorno fóra do
+repositorio, que se pasa con `--env-file`. Lese como datos, liña a liña: só
+admite liñas baleiras, comentarios `#` e estas claves `CLAVE=valor`, sen
+comiñas; calquera outra cousa fai fallar a orde antes de compilar.
 
-`SAEFORA_VPS` é o destino SSH do servidor (`usuario@servidor`). Noutra
-terminal, desde a raíz do repositorio:
+| Clave | Uso |
+|---|---|
+| `SAEFORA_DEPLOY_HOST` | Destino SSH, `saefora_deploy@servidor`. |
+| `SAEFORA_DEPLOY_SSH_PORT` | Porto SSH do servidor (por defecto `22`). |
+| `SAEFORA_DEPLOY_SSH_KEY` | Ruta absoluta da clave privada de `saefora_deploy`. |
+| `SAEFORA_DEPLOY_KNOWN_HOSTS` | Ruta absoluta do `known_hosts` coa clave do servidor. |
+| `SAEFORA_DEPLOY_TUNNEL_PORT` | Porto local do túnel de `--auto-web` (por defecto `18080`). |
+| `SAEFORA_SITE_ORIGIN` | Orixe pública para `robots.txt` e `sitemap.xml`. |
 
-```sh
-npm --prefix web ci
-npm --prefix web run build:routes -- --api-base http://127.0.0.1:18080 --output "$ROUTE_PAGES_DIR"
-```
+As rutas non poden levar espazos. `--host` ten prioridade sobre o ficheiro.
 
-`ROUTE_PAGES_DIR` é un directorio absoluto fóra de `web` que se conserva entre
-despregamentos. Se a orixe pública non é `https://saefora.com`, define tamén
-`SAEFORA_SITE_ORIGIN`. Os detalles, as comprobacións de fugas e o formato da
-saída están en [xerar as páxinas das rutas](generate-route-pages.md). Pecha o
-túnel cando remate.
+## 1. Escoller a orixe da web
+
+Cada despregamento leva unha versión das páxinas das rutas, e a orde acepta
+exactamente unha destas orixes:
+
+- `--cold-start`, para o primeiro despregamento, cando aínda non hai API:
+  xera unha versión completa co catálogo baleiro
+  (`build:routes --empty-catalog`), sen conectarse a ningunha API.
+- `--auto-web`, para os despregamentos habituais: abre un túnel SSH
+  efémero desde o porto local ao `127.0.0.1:8080` do servidor, o único
+  destino que a conta de despregamento pode reenviar, xera as páxinas coa
+  API de produción e pecha o túnel ao rematar a xeración, mesmo se falla.
+- `--web <directorio>`, unha versión xa xerada a man, por exemplo
+  `"$ROUTE_PAGES_DIR/current"` tras
+  `npm --prefix web run build:routes -- --api-base <API local> --output "$ROUTE_PAGES_DIR"`.
+
+Con `--cold-start` e `--auto-web` a versión xérase nun directorio temporal
+que se borra ao rematar. Os detalles da xeración, as comprobacións de fugas
+e o formato da saída están en
+[xerar as páxinas das rutas](generate-route-pages.md).
 
 ## 2. Despregar
 
 ```sh
-deploy/scripts/deploy.sh --host "$SAEFORA_VPS" --web "$ROUTE_PAGES_DIR/current"
+deploy/scripts/deploy.sh --env-file "$SAEFORA_DEPLOY_ENV" --auto-web
 ```
 
-O script compila `api`, `worker`, `admin`, `goose` e o Caddy fixado para
+`SAEFORA_DEPLOY_ENV` é o ficheiro de entorno privado; sen el, indica
+`--host saefora_deploy@servidor`. A orde xera primeiro a web; despois
+compila `api`, `worker`, `admin`, `goose` e o Caddy fixado para
 `linux/amd64` (`GOARCH` cambia a arquitectura), xunta a configuración de
 Caddy, o aviso de fallos, os scripts de copia e restauración, as migracións e
-a versión web, e sobe todo unha soa vez a `/opt/saefora/releases/<id>/`. O
-identificador por defecto é o instante UTC máis o commit
-(`20261203T101500Z-0123456789ab`); `--release-id` fíxao a man. Un
-identificador que xa existe no servidor non se sobrescribe.
+a versión web, e sobe todo unha soa vez con `rsync`, sen `sudo`, a
+`/opt/saefora/releases/<id>/`. O identificador por defecto é o instante UTC
+máis o commit (`20261203T101500Z-0123456789ab`); `--release-id` fíxao a man.
+Un identificador que xa existe no servidor non se sobrescribe.
 
-Despois executa no servidor
+Despois executa no servidor `sudo -n /usr/local/sbin/saefora-activate <id>`,
+a copia instalada por root de
 [`activate.sh`](../../deploy/scripts/activate.sh), que:
 
 1. Rexeita a versión se contén ligazóns simbólicas ou calquera cousa que non
@@ -79,7 +107,7 @@ idempotentes e a seguinte execución repíteo.
 
 | Momento do fallo | Estado final | Que facer |
 |---|---|---|
-| Compilación, comprobación ou subida | A versión activa e os servizos seguen igual. Unha subida interrompida deixa só un directorio sen ligar en `releases/`. | Corrixir a causa e repetir; o novo intento usa outro identificador. |
+| Túnel, xeración da web, compilación, comprobación ou subida | A versión activa e os servizos seguen igual. Unha subida interrompida deixa só un directorio sen ligar en `releases/`. | Corrixir a causa e repetir; o novo intento usa outro identificador. |
 | Validación de Caddy ou lectura das migracións | Igual: nada activo cambiou. | Ver [diagnosticar as migracións](#diagnosticar-as-migracións). |
 | Migracións fallidas | A versión anterior segue activa, coa API arrincada de novo. A base pode quedar migrada en parte. | Seguir a orde de restauración que imprime o script. |
 | Dispoñibilidade sen migracións | O script volve á versión anterior e comproba de novo a dispoñibilidade: `rolled back to <id>`. | Investigar a versión nova; a produción segue coa anterior. |

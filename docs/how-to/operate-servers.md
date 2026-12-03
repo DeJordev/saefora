@@ -56,15 +56,19 @@ usuarios do sistema:
 sudo useradd --system --home-dir /nonexistent --shell /usr/sbin/nologin saefora
 sudo useradd --system --home-dir /nonexistent --shell /usr/sbin/nologin saefora-caddy
 sudo useradd --system --create-home --shell /bin/sh saefora_backup
-sudo install -d -m 0755 /opt/saefora /opt/saefora/releases /etc/saefora
+sudo useradd --create-home --shell /bin/sh saefora_deploy
+sudo install -d -m 0755 /opt/saefora /etc/saefora
+sudo install -d -o root -g saefora_deploy -m 1775 /opt/saefora/releases
 ```
 
 `saefora_backup` precisa un intérprete porque `sshd` executa con el o comando
 forzado; a súa clave non pode pedir outra orde.
 
-A conta SSH de despregamento precisa `sudo` sen contrasinal para `rsync` e
-para `/opt/saefora/releases/*/deploy/scripts/activate.sh`. Iso equivale a
-acceso de root: protexe esa clave coma tal.
+A conta SSH de despregamento, `saefora_deploy`, sobe cada versión sen `sudo`
+a un directorio novo de `/opt/saefora/releases`. O bit *sticky* impide que
+borre ou renomee as versións que xa pasaron a root. O seu único comando con
+`sudo` é `/usr/local/sbin/saefora-activate`; os despregamentos de
+[despregar e reverter](deploy-and-rollback.md) non precisan outro.
 
 ### Base de datos
 
@@ -126,7 +130,13 @@ sudo install -d -o root -g root -m 0755 /usr/local/lib/saefora
 sudo install -o root -g root -m 0644 ~/saefora-deploy/scripts/host-release.sh /usr/local/lib/saefora/host-release.sh
 sudo install -o root -g root -m 0755 ~/saefora-deploy/scripts/activate.sh /usr/local/sbin/saefora-activate
 sudo install -o root -g root -m 0755 ~/saefora-deploy/scripts/rollback.sh /usr/local/sbin/saefora-rollback
+sudo visudo -cf ~/saefora-deploy/sudoers/saefora-deploy
+sudo install -o root -g root -m 0440 ~/saefora-deploy/sudoers/saefora-deploy /etc/sudoers.d/saefora-deploy
 ```
+
+A última orde instala a regra de
+[`deploy/sudoers/saefora-deploy`](../../deploy/sudoers/saefora-deploy), que
+permite a `saefora_deploy` executar só `saefora-activate` como root.
 
 `saefora-activate` nunca executa como root un ficheiro dunha versión subida:
 valida Caddy como `saefora-caddy` e aplica as migracións como `saefora`.

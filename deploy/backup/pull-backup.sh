@@ -27,7 +27,8 @@
 # The connection accepts only the hybrid post-quantum key exchanges
 # mlkem768x25519-sha256 and sntrup761x25519-sha512, so an endpoint that offers
 # neither fails at the ssh-export stage instead of falling back to classical
-# key exchange.
+# key exchange; ciphers and MACs are limited to the same AEAD and
+# encrypt-then-MAC set the VPS sshd requires.
 #
 # Exit status: 0 backed up and verified, 1 stage failed, 2 configuration error.
 set -eu
@@ -90,6 +91,8 @@ check_config() {
 }
 
 pqc_kex='mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com'
+pqc_ciphers='chacha20-poly1305@openssh.com,aes256-gcm@openssh.com'
+pqc_macs='hmac-sha2-512-etm@openssh.com,hmac-sha2-256-etm@openssh.com'
 
 check_config
 state="$(mktemp -d)"
@@ -101,7 +104,7 @@ if ! SAEFORA_SSH_STATUS="$state/ssh" restic backup --tag saefora --host saefora-
 	--stdin-filename saefora.dump --stdin-from-command -- \
 	sh -c '"$@"; status=$?; echo "$status" >"$SAEFORA_SSH_STATUS"; exit "$status"' ssh-export \
 	ssh -T -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
-	-o KexAlgorithms="$pqc_kex" -p "$SAEFORA_BACKUP_SSH_PORT" -i "$SAEFORA_BACKUP_SSH_KEY" -- "$SAEFORA_BACKUP_SSH_TARGET"; then
+	-o KexAlgorithms="$pqc_kex" -o Ciphers="$pqc_ciphers" -o MACs="$pqc_macs" -p "$SAEFORA_BACKUP_SSH_PORT" -i "$SAEFORA_BACKUP_SSH_KEY" -- "$SAEFORA_BACKUP_SSH_TARGET"; then
 	ssh_status="$(cat "$state/ssh" 2>/dev/null || echo 0)"
 	[ "$ssh_status" -eq 0 ] || fail 1 ssh-export "SSH export from the VPS failed (ssh exit $ssh_status); no snapshot was kept"
 	fail 1 snapshot 'Restic could not store the snapshot'

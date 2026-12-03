@@ -4,7 +4,7 @@ import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 
-import { buildRoutes, generateRoutePages } from './build-routes.mjs'
+import { buildRoutes, buildRoutesOptions, generateRoutePages } from './build-routes.mjs'
 
 const API = 'http://127.0.0.1:8080'
 const TOKEN = `${'A'.repeat(42)}_`
@@ -116,6 +116,43 @@ test('activates an empty catalogue as a complete release', async (t) => {
   assert.deepEqual(seen, [{ inputFiles: [], routeIds: [] }])
   assert.equal(await current(paths.outputRoot), join('releases', 'release-1'))
 })
+
+test('reads the API base and output from the command line', () => {
+  const parsed = buildRoutesOptions(['--api-base', API, '--output', '/srv/route-pages'])
+
+  assert.equal(parsed.apiBase, API)
+  assert.equal(parsed.outputRoot, '/srv/route-pages')
+  assert.equal(parsed.collect, undefined)
+})
+
+test('builds an empty catalogue without an API when asked for one', async (t) => {
+  const paths = await workspace(t)
+  const seen = []
+  const parsed = buildRoutesOptions(['--empty-catalog', '--output', paths.outputRoot])
+  const unreachable = async () => { throw new Error('network opened') }
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = unreachable
+  t.after(() => { globalThis.fetch = originalFetch })
+
+  const result = await buildRoutes({ ...parsed, webRoot: paths.webRoot, generate: fakeGenerate(seen), releaseName: () => 'empty' })
+
+  assert.equal(parsed.apiBase, undefined)
+  assert.deepEqual(seen, [{ inputFiles: [], routeIds: [] }])
+  assert.equal(result.routes, 0)
+  assert.equal(await current(paths.outputRoot), join('releases', 'empty'))
+})
+
+for (const [name, argv] of [
+  ['an empty catalogue with an API base', ['--empty-catalog', '--api-base', API, '--output', '/srv/route-pages']],
+  ['an empty catalogue with an empty API base', ['--empty-catalog', '--api-base', '', '--output', '/srv/route-pages']],
+  ['neither an API base nor an empty catalogue', ['--output', '/srv/route-pages']],
+  ['a missing output', ['--empty-catalog']],
+  ['an unknown option', ['--api-base', API, '--output', '/srv/route-pages', '--routes', '1']],
+]) {
+  test(`rejects ${name} on the command line`, () => {
+    assert.throws(() => buildRoutesOptions(argv), /usage: build-routes/)
+  })
+}
 
 test('replaces the active release atomically and keeps the previous release', async (t) => {
   const paths = await workspace(t)

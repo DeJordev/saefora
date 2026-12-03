@@ -29,6 +29,18 @@ xeración; se non remata nun segundo tras a cancelación, termínase á forza.
 Non a executes ao mesmo tempo que `make build`,
 porque as dúas comparten a caché de construción de Nuxt.
 
+Sen API, por exemplo para o primeiro despregamento, `--empty-catalog`
+substitúe a `--api-base`:
+
+```sh
+npm --prefix web run build:routes -- --empty-catalog --output "$ROUTE_PAGES_DIR"
+```
+
+Non abre ningunha conexión e produce unha versión completa sen rutas: o
+sitio, as carcasas, os documentos de erro e un `sitemap.xml` coas dezaseis
+páxinas de sección. As dúas opcións son excluíntes e a orde precisa
+exactamente unha.
+
 ## Entrada pública
 
 [`web/scripts/route-detail-input.mjs`](../../web/scripts/route-detail-input.mjs)

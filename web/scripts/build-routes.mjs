@@ -180,18 +180,42 @@ export async function buildRoutes({
   }
 }
 
-async function main() {
-  const { values } = parseArgs({ options: { 'api-base': { type: 'string' }, output: { type: 'string' } } })
-  if (!values['api-base'] || !values.output) {
-    throw new Error('usage: build-routes --api-base http://127.0.0.1:<port> --output <absolute directory>')
+const USAGE = 'usage: build-routes (--api-base http://127.0.0.1:<port> | --empty-catalog) --output <absolute directory>'
+
+/**
+ * Reads the command line into `buildRoutes` options. `--empty-catalog`
+ * builds a release with no routes without contacting any API, for a first
+ * deployment before the API exists; it excludes `--api-base`. Throws the
+ * usage message for any other combination or an unknown option.
+ */
+export function buildRoutesOptions(argv) {
+  let values
+  try {
+    ({ values } = parseArgs({
+      args: argv,
+      options: { 'api-base': { type: 'string' }, 'empty-catalog': { type: 'boolean' }, output: { type: 'string' } },
+    }))
+  } catch {
+    throw new Error(USAGE)
   }
+  const emptyCatalog = values['empty-catalog'] === true
+  if (!values.output || (emptyCatalog ? values['api-base'] !== undefined : !values['api-base'])) {
+    throw new Error(USAGE)
+  }
+  if (emptyCatalog) {
+    return { outputRoot: values.output, collect: async () => [] }
+  }
+  return { apiBase: values['api-base'], outputRoot: values.output }
+}
+
+async function main() {
+  const options = buildRoutesOptions(process.argv.slice(2))
   const controller = new AbortController()
   for (const name of ['SIGINT', 'SIGTERM']) {
     process.once(name, () => controller.abort())
   }
   const { release, routes } = await buildRoutes({
-    apiBase: values['api-base'],
-    outputRoot: values.output,
+    ...options,
     siteOrigin: process.env.SAEFORA_SITE_ORIGIN,
     signal: controller.signal,
   })
