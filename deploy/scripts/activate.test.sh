@@ -82,7 +82,7 @@ fail() {
 # private to the uploader, as an rsync under a restrictive umask leaves them.
 release() {
 	dir="$root/releases/$1"
-	mkdir -p "$dir/bin" "$dir/deploy/caddy" "$dir/deploy/systemd" "$dir/db/migrations" \
+	mkdir -p "$dir/bin" "$dir/deploy/caddy" "$dir/deploy/systemd" "$dir/deploy/backup" "$dir/db/migrations" \
 		"$dir/web/public" "$dir/web/artifacts" "$dir/web/errors"
 	for tool in api worker admin; do
 		printf '#!/bin/sh\n' >"$dir/bin/$tool"
@@ -92,8 +92,9 @@ release() {
 	ln -s "$doubles/double" "$dir/bin/caddy"
 	printf '{\n}\n' >"$dir/deploy/caddy/Caddyfile"
 	printf '#!/bin/sh\n' >"$dir/deploy/systemd/notify-failure.sh"
+	printf '#!/bin/sh\n' >"$dir/deploy/backup/vps-export-backup.sh"
 	printf 'index\n' >"$dir/web/public/index.html"
-	chmod 0700 "$dir/deploy/systemd/notify-failure.sh" "$dir/web" "$dir/web/public"
+	chmod 0700 "$dir/deploy/systemd/notify-failure.sh" "$dir/deploy/backup/vps-export-backup.sh" "$dir/web" "$dir/web/public"
 	chmod 0600 "$dir/web/public/index.html"
 }
 
@@ -179,6 +180,8 @@ for path in web web/public deploy/systemd; do
 		fail "$path is not traversable by others"
 done
 ls -l "$root/releases/new/web/public/index.html" | grep -q '^-......r--' || fail 'web file is not readable by others'
+ls -l "$root/releases/new/deploy/backup/vps-export-backup.sh" | grep -q '^-..x..xr-x' ||
+	fail 'backup export command is not executable by the backup account'
 ls -l "$root/releases/new/deploy/systemd/notify-failure.sh" | grep -q '^-..x..xr-x' ||
 	fail 'notifier is not executable by others'
 ls -l "$root/releases/new/bin/api" | grep -q '^-rwxr-xr-x' || fail 'binary mode is not 0755'

@@ -123,6 +123,7 @@ test:
 	./deploy/systemd/notify-failure.test.sh
 	./deploy/scripts/activate.test.sh
 	./deploy/scripts/deploy.test.sh
+	./deploy/backup/backup.test.sh
 	@if [ -f web/package.json ]; then "$(NPM)" --prefix web test; fi
 
 # Integration tests live in tests/integration or, behind the `integration`

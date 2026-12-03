@@ -1,6 +1,7 @@
 #!/bin/sh
-# Contract test for the VPS host configuration under deploy/: systemd units and
-# timers, the nftables edge policy and the production environment templates.
+# Contract test for the host configuration under deploy/: the VPS systemd
+# units and timers, the nftables edge policy, the environment templates and the
+# backup account and homeserver backup pull.
 #
 # The structural checks are portable and run in `make test`. Linux validators
 # need the release installed and root, so they run only when asked:
@@ -88,6 +89,36 @@ grep -q '^DATABASE_URL=postgres://saefora:replace-with-the-database-password@' \
 	"$env_dir/production.env.example" || fail 'DATABASE_URL must keep its password placeholder'
 lacks "$env_dir/telegram.env.example" '^DATABASE_URL\|^METEOSIX_API_KEY\|^ROUTE_PUBLICATION_TOKEN_KEY' \
 	'the alert environment must not name application secrets'
+
+# The VPS backup account forces the export command the release ships, with every SSH restriction.
+backup="$deploy/backup"
+keys="$backup/authorized_keys.example"
+grep -q '^command="/opt/saefora/current/deploy/backup/vps-export-backup.sh",' "$keys" ||
+	fail 'authorized_keys does not force the release export command'
+for option in no-port-forwarding no-agent-forwarding no-X11-forwarding no-pty no-user-rc; do
+	grep -v '^#' "$keys" | grep -q ",$option[, ]" || fail "authorized_keys lacks $option"
+done
+
+# The homeserver pull runs only from its timer, as the backup account, without
+# application secrets.
+unit="$backup/saefora-backup-pull.service"
+timer="$backup/saefora-backup-pull.timer"
+for line in 'Type=oneshot' 'User=saefora_backup' 'EnvironmentFile=/etc/saefora/backup.env' \
+	'EnvironmentFile=/etc/saefora/telegram.env' 'ExecStart=/usr/local/lib/saefora/homeserver-pull-backup.sh' \
+	'NoNewPrivileges=yes'; do
+	grep -F -x -q -- "$line" "$unit" || fail "backup unit lacks '$line'"
+done
+if grep -q '^\[Install\]\|saefora\.env' "$unit"; then fail 'backup unit is enabled directly or loads saefora.env'; fi
+for line in 'OnCalendar=*-*-* 04:30:00 UTC' 'Persistent=true' 'WantedBy=timers.target'; do
+	grep -F -x -q -- "$line" "$timer" || fail "backup timer lacks '$line'"
+done
+template="$env_dir/backup.env.example"
+for key in RESTIC_REPOSITORY RESTIC_PASSWORD_FILE SAEFORA_BACKUP_SSH_TARGET SAEFORA_BACKUP_SSH_KEY; do
+	grep -q "^$key=" "$template" || fail "backup.env.example lacks $key"
+done
+if grep -q '^RESTIC_PASSWORD=\|^TELEGRAM_\|^DATABASE_URL' "$template"; then
+	fail 'backup.env.example must name paths, not secrets'
+fi
 
 # The edge drops unsolicited traffic, limits HTTP(S) per address and logs nothing.
 ruleset="$deploy/nftables/saefora.nft"

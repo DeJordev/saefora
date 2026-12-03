@@ -1,0 +1,11 @@
+# Daily backup pull, after the VPS's 03:30 UTC forecast prune. Persistent=true
+# runs a missed pull when the homeserver comes back.
+[Unit]
+Description=Daily Sae Fora backup pull
+
+[Timer]
+OnCalendar=*-*-* 04:30:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

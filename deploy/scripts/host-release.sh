@@ -65,8 +65,9 @@ live_release() {
 	printf '%s' "${target##*/}"
 }
 
-# release_complete <dir>: every file the units, Caddy and the notifier run
-# from `current` is present, so switching to it never breaks a unit.
+# release_complete <dir>: every file the units, Caddy, the notifier and the
+# backup account's forced command run from `current` is present, so switching
+# to it never breaks a unit or the backup export.
 release_complete() {
 	missing=''
 	for tool in api worker admin caddy goose; do
@@ -74,6 +75,7 @@ release_complete() {
 	done
 	[ -f "$1/deploy/caddy/Caddyfile" ] || missing="$missing deploy/caddy/Caddyfile"
 	[ -x "$1/deploy/systemd/notify-failure.sh" ] || missing="$missing deploy/systemd/notify-failure.sh"
+	[ -x "$1/deploy/backup/vps-export-backup.sh" ] || missing="$missing deploy/backup/vps-export-backup.sh"
 	for dir in db/migrations web/public web/artifacts web/errors; do
 		[ -d "$1/$dir" ] || missing="$missing $dir"
 	done

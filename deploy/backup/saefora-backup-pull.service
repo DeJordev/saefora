@@ -1,0 +1,26 @@
+# Homeserver unit: pulls the VPS database backup into Restic, applies the
+# 7/5/12 retention and verifies the repository. Install with the script as
+# /usr/local/lib/saefora/homeserver-pull-backup.sh; it alerts Telegram itself
+# on any failed stage, so it needs no OnFailure= notifier on this host.
+# ProtectSystem=full rather than strict, and no ProtectHome, because the
+# Restic repository and cache and the account's known_hosts live in
+# operator-chosen paths.
+[Unit]
+Description=Sae Fora backup pull from the VPS into Restic
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=saefora_backup
+EnvironmentFile=/etc/saefora/backup.env
+EnvironmentFile=/etc/saefora/telegram.env
+ExecStart=/usr/local/lib/saefora/homeserver-pull-backup.sh
+TimeoutStartSec=3h
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes

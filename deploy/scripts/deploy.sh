@@ -4,10 +4,11 @@
 #
 # It builds api, worker, admin, goose and the Caddy pinned in
 # tools/caddy/go.mod for linux/$GOARCH (amd64 by default), stages them with
-# the Caddy configuration, the failure notifier, the migrations, the host
-# scripts and the public/, artifacts/ and errors/ of a release produced by
-# `npm --prefix web run build:routes`, uploads the stage once to
-# /opt/saefora/releases/<id>/ and runs activate.sh there as root.
+# the Caddy configuration, the failure notifier, the backup export and restore
+# commands, the migrations, the host scripts and the public/, artifacts/ and
+# errors/ of a release produced by `npm --prefix web run build:routes`, uploads
+# the stage once to /opt/saefora/releases/<id>/ and runs activate.sh there as
+# root.
 #
 # The SSH target needs non-interactive sudo (`sudo -n`) for rsync and
 # activate.sh. A failure before activation leaves the live release and the
@@ -60,10 +61,11 @@ build() {
 }
 
 assemble() {
-	mkdir -p "$stage/deploy/caddy" "$stage/deploy/systemd" "$stage/deploy/scripts" "$stage/db" "$stage/web"
+	mkdir -p "$stage/deploy/caddy" "$stage/deploy/systemd" "$stage/deploy/scripts" "$stage/deploy/backup" "$stage/db" "$stage/web"
 	cp "$repo/deploy/caddy/Caddyfile" "$repo/deploy/caddy/route-guard.caddy" "$repo/deploy/caddy/route-errors.caddy" \
 		"$stage/deploy/caddy/"
 	cp "$repo/deploy/systemd/notify-failure.sh" "$stage/deploy/systemd/"
+	cp "$repo/deploy/backup/vps-export-backup.sh" "$repo/deploy/backup/restore-backup.sh" "$stage/deploy/backup/"
 	cp "$script_dir/activate.sh" "$script_dir/rollback.sh" "$script_dir/host-release.sh" "$stage/deploy/scripts/"
 	cp -R "$repo/db/migrations" "$stage/db/"
 	cp -R "$web/public" "$web/artifacts" "$web/errors" "$stage/web/"
