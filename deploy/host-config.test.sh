@@ -1,7 +1,7 @@
 #!/bin/sh
 # Contract test for the host configuration under deploy/: the VPS systemd
 # units and timers, the nftables edge policy, the environment templates and the
-# backup account and homeserver backup pull.
+# backup account and the backup machine's pull.
 #
 # The structural checks are portable and run in `make test`. Linux validators
 # need the release installed and root, so they run only when asked:
@@ -99,12 +99,12 @@ for option in no-port-forwarding no-agent-forwarding no-X11-forwarding no-pty no
 	grep -v '^#' "$keys" | grep -q ",$option[, ]" || fail "authorized_keys lacks $option"
 done
 
-# The homeserver pull runs only from its timer, as the backup account, without
+# The backup machine's pull runs only from its timer, as the backup account, without
 # application secrets.
 unit="$backup/saefora-backup-pull.service"
 timer="$backup/saefora-backup-pull.timer"
 for line in 'Type=oneshot' 'User=saefora_backup' 'EnvironmentFile=/etc/saefora/backup.env' \
-	'EnvironmentFile=/etc/saefora/telegram.env' 'ExecStart=/usr/local/lib/saefora/homeserver-pull-backup.sh' \
+	'EnvironmentFile=/etc/saefora/telegram.env' 'ExecStart=/usr/local/lib/saefora/pull-backup.sh' \
 	'NoNewPrivileges=yes'; do
 	grep -F -x -q -- "$line" "$unit" || fail "backup unit lacks '$line'"
 done

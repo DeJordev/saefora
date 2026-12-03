@@ -1,5 +1,5 @@
 # Daily backup pull, after the VPS's 03:30 UTC forecast prune. Persistent=true
-# runs a missed pull when the homeserver comes back.
+# runs a missed pull when the backup machine comes back.
 [Unit]
 Description=Daily Sae Fora backup pull
 

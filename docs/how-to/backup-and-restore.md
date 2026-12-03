@@ -12,7 +12,7 @@ instalación inicial está no [runbook dos servidores](operate-servers.md).
 |---|---|---|
 | [`vps-export-backup.sh`](../../deploy/backup/vps-export-backup.sh) | Servidor, na versión activa | Comando forzado da conta `saefora_backup`: escribe `pg_dump --format=custom` da base `saefora` na saída. Rexeita calquera orde pedida ou argumento antes de tocar a base. |
 | [`authorized_keys.example`](../../deploy/backup/authorized_keys.example) | Servidor | Limita a clave do servidor doméstico a ese comando, sen terminal, reenvíos nin ficheiros rc. |
-| [`homeserver-pull-backup.sh`](../../deploy/backup/homeserver-pull-backup.sh) | Servidor doméstico | Garda o volcado en Restic, aplica a retención e verifica o repositorio. |
+| [`pull-backup.sh`](../../deploy/backup/pull-backup.sh) | Servidor doméstico | Garda o volcado en Restic, aplica a retención e verifica o repositorio. |
 | [`saefora-backup-pull.timer`](../../deploy/backup/saefora-backup-pull.timer) | Servidor doméstico | Executa a copia cada día ás 04:30 UTC, despois da poda das 03:30; recupera unha execución perdida. |
 | [`restore-backup.sh`](../../deploy/backup/restore-backup.sh) | Servidor de destino, na versión activa | Restaura un volcado nunha base nova e comproba a versión do esquema. |
 

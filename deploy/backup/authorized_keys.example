@@ -1,6 +1,6 @@
 # authorized_keys of the restricted backup account on the VPS (saefora_backup).
 # Install as ~saefora_backup/.ssh/authorized_keys, owned by root, mode 0644, with
-# the homeserver's dedicated backup public key in place of the placeholder.
+# the backup machine's dedicated backup public key in place of the placeholder.
 # Every connection runs only the forced export command: no shell, terminal,
 # forwarding or user rc file, whatever the client requests.
-command="/opt/saefora/current/deploy/backup/vps-export-backup.sh",no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-pty,no-user-rc ssh-ed25519 replace-with-the-homeserver-backup-public-key saefora-homeserver-backup
+command="/opt/saefora/current/deploy/backup/vps-export-backup.sh",no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-pty,no-user-rc ssh-ed25519 replace-with-the-backup-machine-public-key saefora-backup-machine

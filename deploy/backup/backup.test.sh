@@ -1,6 +1,6 @@
 #!/bin/sh
 # Behavioural test for the backup chain: the VPS forced export command, the
-# homeserver pull into Restic with its Telegram alert, and the guided restore.
+# pull into Restic on the backup machine with its Telegram alert, and the guided restore.
 # Deterministic doubles replace ssh, restic, curl, runuser and the PostgreSQL
 # client tools. Every double appends "<name> <args>" to $WORK/calls; curl
 # keeps the alert configuration it reads on stdin in $WORK/alert.
@@ -130,13 +130,13 @@ reset
 run 1 PG_DUMP_FAIL=1 "$export_cmd"
 said 'pg_dump failed' 'failed dump'
 
-# --- Homeserver pull into Restic ---------------------------------------------
-pull="$backup/homeserver-pull-backup.sh"
+# --- Backup machine pull into Restic -----------------------------------------
+pull="$backup/pull-backup.sh"
 printf '%s\n' "$restic_password" >"$work/restic-password"
 : >"$work/backup-key"
 pull_env="RESTIC_REPOSITORY=$work/repo RESTIC_PASSWORD_FILE=$work/restic-password
 SAEFORA_BACKUP_SSH_TARGET=saefora_backup@vps.example SAEFORA_BACKUP_SSH_KEY=$work/backup-key
-TELEGRAM_BOT_TOKEN=$bot_token TELEGRAM_CHAT_ID=-1001 SAEFORA_ALERT_HOST=homeserver"
+TELEGRAM_BOT_TOKEN=$bot_token TELEGRAM_CHAT_ID=-1001 SAEFORA_ALERT_HOST=backup-host"
 
 # run_pull <expected-exit> <extra env assignments...>
 run_pull() {
@@ -170,9 +170,10 @@ no_alert 'success'
 reset
 run_pull 1 SSH_FAIL=1
 alerted 'Stage: ssh-export' 'SSH transport failure'
-alerted 'Host: homeserver' 'alert host label'
+alerted 'Host: backup-host' 'alert host label'
 not_called 'restic forget' 'retention after a failed export'
 said 'SSH export from the VPS failed' 'SSH transport failure'
+grep -q '^pull-backup: ' "$work/err" || fail 'pull log lacks the pull-backup: prefix'
 reset
 run_pull 1 RESTIC_BACKUP_FAIL=1
 alerted 'Stage: snapshot' 'snapshot write failure'

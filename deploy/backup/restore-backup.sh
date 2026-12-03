@@ -6,7 +6,7 @@
 #                     [--migrations <dir>]
 #
 # <file> is a vps-export-backup.sh archive, for example from
-# `restic dump --tag saefora latest saefora.dump > <file>` on the homeserver.
+# `restic dump --tag saefora latest saefora.dump > <file>` on the backup machine.
 # It checks that the archive is readable, creates <name> owned by <role> as the
 # `postgres` superuser (failing if <name> already exists, so it never
 # overwrites data), restores in one transaction and compares the latest applied

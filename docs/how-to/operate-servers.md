@@ -209,7 +209,7 @@ cambio nas unidades ou no cortalumes, e borra `~/saefora-deploy` ao rematar.
    primeira copia a man:
 
    ```sh
-   sudo install -m 0755 deploy/backup/homeserver-pull-backup.sh /usr/local/lib/saefora/
+   sudo install -m 0755 deploy/backup/pull-backup.sh /usr/local/lib/saefora/
    sudo install -m 0644 deploy/backup/saefora-backup-pull.service deploy/backup/saefora-backup-pull.timer /etc/systemd/system/
    sudo systemctl daemon-reload
    sudo systemctl start saefora-backup-pull.service

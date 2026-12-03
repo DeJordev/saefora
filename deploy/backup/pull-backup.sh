@@ -1,6 +1,6 @@
 #!/bin/sh
 # Pulls the Sae Fora database backup from the VPS into an encrypted Restic
-# repository on the homeserver, applies the retention policy and verifies the
+# repository on the backup machine, applies the retention policy and verifies the
 # repository. saefora-backup-pull.timer runs it daily; it opens only an
 # outgoing SSH connection to the restricted account, whose forced command
 # (vps-export-backup.sh) writes the dump to the connection.
@@ -28,7 +28,7 @@
 set -eu
 
 say() {
-	printf 'homeserver-pull-backup: %s\n' "$1" >&2
+	printf 'pull-backup: %s\n' "$1" >&2
 }
 
 # alert <stage> sends the failure to Telegram. The token reaches curl only on
