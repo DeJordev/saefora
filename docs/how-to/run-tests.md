@@ -927,6 +927,18 @@ permisos de root, polo que só se executan cando se piden nese servidor:
 SAEFORA_HOST_VERIFY=1 deploy/host-config.test.sh
 ```
 
+Tamén proba os scripts de despregamento sen servidor nin base de datos.
+[`deploy/scripts/deploy.test.sh`](../../deploy/scripts/deploy.test.sh) usa
+dobres de `go`, `ssh` e `rsync` para comprobar que a versión se compila para
+Linux, leva todo o que precisan as unidades e Caddy e só se activa despois
+dunha subida completa.
+[`deploy/scripts/activate.test.sh`](../../deploy/scripts/activate.test.sh)
+usa dobres de `systemctl`, `curl`, `goose`, `caddy` e das ferramentas de
+PostgreSQL para probar o corte con e sen migracións pendentes, o volcado
+previo, a volta automática á versión anterior, a restauración da base que só
+se fai con `--confirm-db-restore` e que o contrasinal da base non aparece en
+argumentos nin mensaxes.
+
 As probas `TestRouteExperienceAvailability` usan PostgreSQL real e o mesmo
 Caddy fixado, mediante o paquete de probas
 [`deploy/caddy/caddytest`](../../deploy/caddy/caddytest). Comproban a
