@@ -5,19 +5,20 @@ ver:
 
 | Fonte | Onde corre | Avisa de |
 |---|---|---|
-| Uptime Kuma | Servidor doméstico | Sitio ou API non dispoñibles e predición sen actualizar. |
+| Uptime Kuma | Máquina de copias externa | Sitio ou API non dispoñibles e predición sen actualizar. |
 | `OnFailure=` de `systemd` | Servidor de produción | Fallo da API, de Caddy ou dun traballo periódico. |
-| Copia Restic | Servidor doméstico | Fallo da extracción, da instantánea, da retención ou da verificación. |
+| Copia Restic | Máquina de copias externa | Fallo da extracción, da instantánea, da retención ou da verificación. |
 
 Un bot e un chat de Telegram para os avisos chegan para as tres; o token
 do bot só se garda nos servidores e en Uptime Kuma, nunca no repositorio.
 
 ## Uptime Kuma
 
-Uptime Kuma corre no servidor doméstico e consulta a orixe pública por
-HTTPS, así que proba tamén Caddy, o certificado e o cortalumes. Crea primeiro
-unha notificación de tipo **Telegram** co token do bot e o identificador do
-chat, e asígnaa aos dous monitores.
+Uptime Kuma corre na máquina de copias externa como monitorización externa
+e consulta a orixe pública por HTTPS, así que proba tamén Caddy, o
+certificado e o cortalumes. Crea primeiro unha notificación de tipo
+**Telegram** co token do bot e o identificador do chat, e asígnaa aos dous
+monitores.
 
 ### Dispoñibilidade
 
@@ -86,9 +87,9 @@ reinténtanse ata cinco veces en dez minutos antes de avisar.
 
 ## Avisos das copias
 
-O script de copia do servidor doméstico envía el mesmo o aviso coa etapa que
+O script de copia da máquina de copias externa envía el mesmo o aviso coa etapa que
 falla, coas mesmas credenciais de Telegram en `/etc/saefora/telegram.env` e
-`SAEFORA_ALERT_HOST=homeserver`. Véxase [copiar e restaurar a base](backup-and-restore.md).
+`SAEFORA_ALERT_HOST=backup-host`. Véxase [copiar e restaurar a base](backup-and-restore.md).
 
 ## Que significa cada aviso
 

@@ -2,7 +2,9 @@
 # Reject references to private planning artifacts in tracked public content.
 # go.sum and the embedded specification are excluded because a checksum or
 # compressed base64 can coincidentally contain a marker; that specification's
-# source, api/openapi.yaml, stays scanned.
+# source, api/openapi.yaml, stays scanned. The private name of the external
+# backup machine is matched in any letter case so public operations material
+# keeps describing it only by its role.
 set -eu
 
 capability_marker="$(printf '%s%s' capabilities /)"
@@ -10,7 +12,8 @@ decision_prefix="$(printf '%s%s%s' A D R)"
 task_prefix="$(printf '%s-' FC)"
 spec_marker="$(printf '%s\\.%s' SPEC md)"
 task_list_marker="$(printf '%s\\.%s' todo md)"
-pattern="$capability_marker|$decision_prefix|${task_prefix}[0-9]|$spec_marker|$task_list_marker"
+host_marker='[Hh][Oo][Mm][Ee][Ss][Ee][Rr][Vv][Ee][Rr]'
+pattern="$capability_marker|$decision_prefix|${task_prefix}[0-9]|$spec_marker|$task_list_marker|$host_marker"
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT

@@ -13,6 +13,8 @@ task_prefix="$(printf '%s-' FC)"
 task_marker="${task_prefix}14"
 spec_marker="$(printf '%s.%s' SPEC md)"
 task_list_marker="$(printf '%s.%s' todo md)"
+host_marker="$(printf '%s%s' home server)"
+host_marker_capitalized="$(printf '%s%s' Home Server)"
 
 repo="$work/repo"
 mkdir -p "$repo"
@@ -40,9 +42,9 @@ run_scan
 	exit 1
 }
 
-printf '%s\n%s\n%s\n%s\n%s\n' \
+printf '%s\n%s\n%s\n%s\n%s\n%s\n%s\n' \
 	"$capability_path" "$decision_marker" "$task_marker" "$spec_marker" "$task_list_marker" \
-	>>"$repo/source.go"
+	"$host_marker" "$host_marker_capitalized" >>"$repo/source.go"
 run_scan
 [ "$scan_status" -eq 1 ] || { printf 'expected marker findings, got %s\n' "$scan_status" >&2; exit 1; }
 [ ! -s "$work/stdout" ] || { printf 'findings appeared on stdout\n' >&2; exit 1; }
@@ -52,13 +54,16 @@ source.go:3: private planning marker
 source.go:4: private planning marker
 source.go:5: private planning marker
 source.go:6: private planning marker
+source.go:7: private planning marker
+source.go:8: private planning marker
 EOF
 cmp -s "$work/stderr" "$work/expected" || {
 	printf 'marker diagnostics did not match safe locations\n' >&2
 	exit 1
 }
 if LC_ALL=C grep -F -q -e "$capability_path" -e "$decision_marker" -e "$task_marker" \
-	-e "$spec_marker" -e "$task_list_marker" "$work/stdout" "$work/stderr"; then
+	-e "$spec_marker" -e "$task_list_marker" -e "$host_marker" -e "$host_marker_capitalized" \
+	"$work/stdout" "$work/stderr"; then
 	printf 'diagnostics disclosed a matched marker\n' >&2
 	exit 1
 fi

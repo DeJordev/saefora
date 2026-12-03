@@ -1,16 +1,17 @@
 # Preparar e manter os servidores
 
-Este runbook prepara desde cero o servidor de produción e o servidor doméstico
-e describe as comprobacións periódicas. Todos os pasos son manuais: ningún
-script do repositorio se conecta a un servidor salvo o
+Este runbook prepara desde cero o servidor de produción e a máquina de copias
+externa, que tamén fai a monitorización externa, e describe as comprobacións
+periódicas. Todos os pasos son manuais: ningún script do repositorio se
+conecta a un servidor salvo o
 [despregamento](deploy-and-rollback.md) e a [copia](backup-and-restore.md).
 Os valores reais (hosts, claves, contrasinais, chats) só existen nos
 servidores; nunca se gardan no repositorio.
 
-| Servidor | Contido |
+| Máquina | Contido |
 |---|---|
 | Produción | PostgreSQL 18 con PostGIS 3.6, Caddy fixado, binarios Go, versións web estáticas, temporizadores `systemd` e `nftables`. Sen Node.js nin código fonte. |
-| Doméstico | Restic, a extracción diaria da copia e Uptime Kuma. |
+| Copias externa | Restic, a extracción diaria da copia e Uptime Kuma. |
 
 ## Antes de reprovisionar un servidor existente
 
@@ -35,7 +36,7 @@ executa ningunha orde destrutiva ata completar estes tres pasos.
 
 2. **Copia verificada.** Toma unha copia recente de cada dato que se vai
    conservar e restáurao noutro sitio. Para a base de Sae Fora, executa a
-   copia do servidor doméstico e o
+   copia da máquina de copias externa e o
    [ensaio de restauración](#ensaio-trimestral-de-restauración). Unha copia
    que non se restaurou non conta.
 
@@ -134,7 +135,7 @@ enderezos en disco.
 
 ### Conta de copias
 
-Instala a clave pública do servidor doméstico, coa forma de
+Instala a clave pública da máquina de copias externa, coa forma de
 [`authorized_keys.example`](../../deploy/backup/authorized_keys.example), como
 `~saefora_backup/.ssh/authorized_keys`, propiedade de root e modo `0644`, e o
 directorio `.ssh` propiedade de root e modo `0755`. Así a conta non pode
@@ -168,7 +169,7 @@ sudo SAEFORA_HOST_VERIFY=1 sh ~/saefora-deploy/host-config.test.sh
 Debe rematar con `host-config: all checks passed`. Repíteo despois de cada
 cambio nas unidades ou no cortalumes, e borra `~/saefora-deploy` ao rematar.
 
-## Preparar o servidor doméstico
+## Preparar a máquina de copias externa
 
 1. Instala Restic 0.17 ou posterior, crea o usuario `saefora_backup` e o
    directorio de configuración:
@@ -182,7 +183,7 @@ cambio nas unidades ou no cortalumes, e borra `~/saefora-deploy` ao rematar.
    servidor de produción:
 
    ```sh
-   sudo ssh-keygen -t ed25519 -N '' -C saefora-homeserver-backup -f /etc/saefora/backup-ssh-key
+   sudo ssh-keygen -t ed25519 -N '' -C saefora-backup-machine -f /etc/saefora/backup-ssh-key
    sudo chown saefora_backup: /etc/saefora/backup-ssh-key
    ```
 
@@ -191,12 +192,12 @@ cambio nas unidades ou no cortalumes, e borra `~/saefora-deploy` ao rematar.
    `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`. Unha clave descoñecida
    fai fallar a copia.
 4. Crea `/etc/saefora/restic-password` cun contrasinal longo, modo `0600` e
-   propiedade de `saefora_backup`, e garda unha copia fóra dos dous
-   servidores: sen el a copia non se pode ler.
+   propiedade de `saefora_backup`, e garda unha copia fóra das dúas
+   máquinas: sen el a copia non se pode ler.
 5. Crea `/etc/saefora/backup.env` desde
    [`backup.env.example`](../../deploy/env/backup.env.example) e
    `/etc/saefora/telegram.env` (propietario `root:root` e modo `0600`) con
-   `SAEFORA_ALERT_HOST=homeserver`. Crea o
+   `SAEFORA_ALERT_HOST=backup-host`. Crea o
    directorio de `RESTIC_REPOSITORY` propiedade de `saefora_backup` e
    inicializa alí o repositorio como ese usuario, coas variables de
    `backup.env` cargadas:
@@ -223,7 +224,7 @@ cambio nas unidades ou no cortalumes, e borra `~/saefora-deploy` ao rematar.
 Cada tres meses, e antes de reprovisionar, restaura a última copia nunha base
 apartada do servidor de produción, sen tocar a viva:
 
-1. No servidor doméstico, extrae a última copia e anota a súa identificación:
+1. Na máquina de copias externa, extrae a última copia e anota a súa identificación:
 
    ```sh
    restic snapshots --tag saefora --latest 1

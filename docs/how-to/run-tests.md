@@ -918,7 +918,7 @@ go test -count=1 ./deploy/caddy/
 `deploy/`. [`deploy/host-config.test.sh`](../../deploy/host-config.test.sh)
 verifica o contrato das unidades e temporizadores `systemd`, da política
 `nftables`, das plantillas de ambiente sen segredos, da conta restrinxida de
-copias e da unidade de copias do servidor doméstico;
+copias e da unidade de copias da máquina de copias externa;
 [`deploy/systemd/notify-failure.test.sh`](../../deploy/systemd/notify-failure.test.sh)
 proba o aviso a Telegram con dobres de `systemctl` e `curl`, sen rede nin
 segredos expostos. Os validadores de Linux precisan a release instalada e
@@ -942,7 +942,7 @@ argumentos nin mensaxes.
 [`deploy/backup/backup.test.sh`](../../deploy/backup/backup.test.sh) usa
 dobres de `ssh`, `restic`, `curl` e das ferramentas de PostgreSQL para probar
 a cadea de copias: o comando forzado do servidor rexeita calquera orde ou
-argumento antes de tocar a base, a extracción do servidor doméstico aplica a
+argumento antes de tocar a base, a extracción da máquina de copias externa aplica a
 retención 7/5/12 e `restic check` e avisa por Telegram da etapa que falla, e a
 restauración só se fai con `--confirm-restore`, sobre unha base nova, e
 comproba a versión do esquema.

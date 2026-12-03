@@ -1,9 +1,9 @@
 # Copiar e restaurar a base de datos
 
-A copia da base de produción tírase desde o servidor doméstico: este abre
+A copia da base de produción tírase desde a máquina de copias externa: esta abre
 unha conexión SSH saínte cara a unha conta restrinxida do servidor, que só
 pode emitir un volcado de PostgreSQL, e gárdao cifrado nun repositorio Restic.
-O servidor de produción non garda credenciais do servidor doméstico. A
+O servidor de produción non garda credenciais da máquina de copias externa. A
 instalación inicial está no [runbook dos servidores](operate-servers.md).
 
 ## Como funciona
@@ -11,9 +11,9 @@ instalación inicial está no [runbook dos servidores](operate-servers.md).
 | Peza | Onde | Papel |
 |---|---|---|
 | [`vps-export-backup.sh`](../../deploy/backup/vps-export-backup.sh) | Servidor, na versión activa | Comando forzado da conta `saefora_backup`: escribe `pg_dump --format=custom` da base `saefora` na saída. Rexeita calquera orde pedida ou argumento antes de tocar a base. |
-| [`authorized_keys.example`](../../deploy/backup/authorized_keys.example) | Servidor | Limita a clave do servidor doméstico a ese comando, sen terminal, reenvíos nin ficheiros rc. |
-| [`pull-backup.sh`](../../deploy/backup/pull-backup.sh) | Servidor doméstico | Garda o volcado en Restic, aplica a retención e verifica o repositorio. |
-| [`saefora-backup-pull.timer`](../../deploy/backup/saefora-backup-pull.timer) | Servidor doméstico | Executa a copia cada día ás 04:30 UTC, despois da poda das 03:30; recupera unha execución perdida. |
+| [`authorized_keys.example`](../../deploy/backup/authorized_keys.example) | Servidor | Limita a clave da máquina de copias externa a ese comando, sen terminal, reenvíos nin ficheiros rc. |
+| [`pull-backup.sh`](../../deploy/backup/pull-backup.sh) | Máquina de copias externa | Garda o volcado en Restic, aplica a retención e verifica o repositorio. |
+| [`saefora-backup-pull.timer`](../../deploy/backup/saefora-backup-pull.timer) | Máquina de copias externa | Executa a copia cada día ás 04:30 UTC, despois da poda das 03:30; recupera unha execución perdida. |
 | [`restore-backup.sh`](../../deploy/backup/restore-backup.sh) | Servidor de destino, na versión activa | Restaura un volcado nunha base nova e comproba a versión do esquema. |
 
 Cada copia pasa por tres etapas e detense na primeira que falla:
@@ -32,7 +32,7 @@ leva o contrasinal do repositorio nin o token do bot.
 
 ## Executar e revisar unha copia
 
-No servidor doméstico:
+Na máquina de copias externa:
 
 ```sh
 sudo systemctl start saefora-backup-pull.service
@@ -49,7 +49,7 @@ restic snapshots --tag saefora
 
 ## Recuperar un volcado
 
-No servidor doméstico, a última copia ou unha concreta pola súa
+Na máquina de copias externa, a última copia ou unha concreta pola súa
 identificación:
 
 ```sh
