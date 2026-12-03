@@ -26,6 +26,13 @@ Estas guías resolven tarefas concretas para quen xa coñece o sistema. Parte da
 - [Xestionar o ciclo editorial dunha ruta](manage-routes.md).
 - [Xerar as páxinas estáticas das rutas](generate-route-pages.md).
 
+## Operación da produción
+
+- [Preparar e manter os servidores](operate-servers.md).
+- [Despregar e reverter unha versión](deploy-and-rollback.md).
+- [Copiar e restaurar a base de datos](backup-and-restore.md).
+- [Vixiar a produción](monitor-production.md).
+
 ## Cambios no código
 
 - [Engadir unha migración e unha consulta sqlc](add-migration-and-query.md).
