@@ -1,7 +1,9 @@
 #!/bin/sh
 # Restores the database from a pre-deploy dump and makes a previous release
-# live again. Run as root on the VPS, only by an explicit operator decision:
-#   rollback.sh --confirm-db-restore --dump <file> --release <release-id>
+# live again. Installed root-owned as /usr/local/sbin/saefora-rollback and run
+# as root by an administrator, never by the deploy account, and only by an
+# explicit operator decision:
+#   saefora-rollback --confirm-db-restore --dump <file> --release <release-id>
 #
 # It drops and recreates the application database as the `postgres`
 # superuser, restores the dump in one transaction, switches `current` to the
@@ -14,10 +16,12 @@ set -eu
 
 program=rollback
 script_dir="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
-. "$script_dir/host-release.sh"
+library="$script_dir/host-release.sh"
+[ -f "$library" ] || library=/usr/local/lib/saefora/host-release.sh
+. "$library"
 cd /
 
-usage='usage: rollback.sh --confirm-db-restore --dump <file> --release <release-id>'
+usage='usage: saefora-rollback --confirm-db-restore --dump <file> --release <release-id>'
 confirmed=''
 dump=''
 id=''

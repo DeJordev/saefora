@@ -1,10 +1,12 @@
 #!/bin/sh
 # Behavioural test for the VPS side of a deployment: activate.sh (cutover and
 # automatic code rollback) and rollback.sh (confirmed database restore).
-# Deterministic doubles replace systemctl, curl, runuser and the PostgreSQL
-# client tools; the release's own goose and caddy are doubles too. Every double
-# appends "<name> <args> @<current release>" to $WORK/calls, so a test can see
-# which release was live when each effect happened.
+# Deterministic doubles replace systemctl, curl, runuser, chown and the
+# PostgreSQL client tools; the release's own goose and caddy are doubles too.
+# Every double appends "<name> <args> @<current release>" to $WORK/calls, so a
+# test can see which release was live when each effect happened. The runuser
+# double records the account it switches to, and the release's goose and caddy
+# refuse to run under any other, so an uploaded binary never runs as root.
 set -eu
 
 scripts="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
@@ -21,10 +23,21 @@ current="${current##*/}"
 printf '%s %s @%s\n' "$name" "$*" "$current" >>"$WORK/calls"
 case "$name" in
 runuser)
+	RUN_AS="$2"
+	export RUN_AS
 	while [ "$1" != -- ]; do shift; done
 	shift
 	exec "$@"
 	;;
+esac
+case "$name:${RUN_AS:-root}" in
+goose:saefora | caddy:saefora-caddy) ;;
+goose:* | caddy:*)
+	printf 'uploaded %s ran as %s\n' "$name" "${RUN_AS:-root}" >>"$WORK/calls"
+	exit 9
+	;;
+esac
+case "$name" in
 goose)
 	if [ "${GOOSE_DRIVER:-}" != postgres ] || [ "${GOOSE_DBSTRING:-}" != "$EXPECT_DSN" ]; then
 		echo 'goose: database not taken from the environment' >&2
@@ -62,7 +75,7 @@ EOF
 chmod +x "$doubles/double"
 bin="$work/bin"
 mkdir -p "$bin"
-for tool in systemctl curl runuser pg_dump pg_restore dropdb createdb; do
+for tool in systemctl curl runuser chown pg_dump pg_restore dropdb createdb goose caddy; do
 	ln -s "$doubles/double" "$bin/$tool"
 done
 
@@ -80,6 +93,7 @@ fail() {
 
 # release <id>: a complete release whose notifier and directories are
 # private to the uploader, as an rsync under a restrictive umask leaves them.
+# Its goose and caddy are regular scripts, since links are refused.
 release() {
 	dir="$root/releases/$1"
 	mkdir -p "$dir/bin" "$dir/deploy/caddy" "$dir/deploy/systemd" "$dir/deploy/backup" "$dir/db/migrations" \
@@ -88,8 +102,10 @@ release() {
 		printf '#!/bin/sh\n' >"$dir/bin/$tool"
 		chmod 0700 "$dir/bin/$tool"
 	done
-	ln -s "$doubles/double" "$dir/bin/goose"
-	ln -s "$doubles/double" "$dir/bin/caddy"
+	for tool in goose caddy; do
+		printf '#!/bin/sh\nexec "%s" "$@"\n' "$bin/$tool" >"$dir/bin/$tool"
+		chmod 0700 "$dir/bin/$tool"
+	done
 	printf '{\n}\n' >"$dir/deploy/caddy/Caddyfile"
 	printf '#!/bin/sh\n' >"$dir/deploy/systemd/notify-failure.sh"
 	printf '#!/bin/sh\n' >"$dir/deploy/backup/vps-export-backup.sh"
@@ -173,6 +189,16 @@ before 'systemctl restart saefora-api.service @new' 'systemctl restart saefora-c
 called 'curl -fsS --max-time 5 http://127.0.0.1:18080/api/v1/health/ready @new' 'readiness probe'
 not_called 'caddy reload' 'admin endpoint is off'
 
+# Root takes the uploaded release before reading it and runs none of its
+# binaries: Caddy validates as saefora-caddy and goose reads as saefora.
+called "chown -R root:root $root/releases/new @old" 'release ownership transfer'
+before 'chown -R root:root' 'caddy validate' 'ownership before validation'
+before 'chown -R root:root' 'goose -dir' 'ownership before migration status'
+called "runuser -u saefora-caddy -- $root/releases/new/bin/caddy validate" 'Caddy validates unprivileged'
+called "runuser -u saefora -- $root/releases/new/bin/goose -dir $root/releases/new/db/migrations status" 'goose reads unprivileged'
+called 'chown saefora-caddy ' 'Caddy validation directory belongs to saefora-caddy'
+not_called 'ran as' 'uploaded binary ran as root'
+
 # The live release is readable by Caddy and the notifier's dynamic user, and
 # the notifier stays executable.
 for path in web web/public deploy/systemd; do
@@ -180,8 +206,6 @@ for path in web web/public deploy/systemd; do
 		fail "$path is not traversable by others"
 done
 ls -l "$root/releases/new/web/public/index.html" | grep -q '^-......r--' || fail 'web file is not readable by others'
-ls -l "$root/releases/new/deploy/backup/vps-export-backup.sh" | grep -q '^-..x..xr-x' ||
-	fail 'backup export command is not executable by the backup account'
 ls -l "$root/releases/new/deploy/systemd/notify-failure.sh" | grep -q '^-..x..xr-x' ||
 	fail 'notifier is not executable by others'
 ls -l "$root/releases/new/bin/api" | grep -q '^-rwxr-xr-x' || fail 'binary mode is not 0755'
@@ -206,6 +230,32 @@ called 'runuser -u postgres -- pg_dump --format=custom --dbname=saefora' 'dump r
 before 'pg_dump' 'systemctl stop saefora-api.service' 'dump precedes the stop'
 before 'systemctl stop saefora-api.service @old' ' up @old' 'migrate with the API stopped'
 called "goose -dir $root/releases/new/db/migrations up @old" 'migrate before the switch'
+called "runuser -u saefora -- $root/releases/new/bin/goose -dir $root/releases/new/db/migrations up" 'goose migrates unprivileged'
+not_called 'ran as' 'uploaded binary ran as root while migrating'
+
+# A link or special file anywhere in the upload is refused before root takes
+# the release or runs anything from it.
+for kind in file-link dir-link fifo; do
+	reset
+	case "$kind" in
+	file-link) ln -s /etc/passwd "$root/releases/new/web/public/leak" ;;
+	dir-link) ln -s / "$root/releases/new/deploy/systemd/escape" ;;
+	fifo) mkfifo "$root/releases/new/db/migrations/00031_wait.sql" ;;
+	esac
+	run 1 "$activate" new
+	untouched "release with a $kind"
+	not_called chown "release with a $kind"
+	not_called caddy "release with a $kind"
+	not_called goose "release with a $kind"
+	said 'neither a regular file nor a directory' "release with a $kind"
+done
+
+reset
+rm -rf "$root/releases/new"
+ln -s old "$root/releases/new"
+run 1 "$activate" new
+untouched 'release directory that is a link'
+not_called chown 'release directory that is a link'
 
 # Failures before the cutover leave the live release and services alone.
 reset
@@ -283,7 +333,7 @@ touch "$work/pending"
 run 1 "$activate" new
 current_is new 'unready after migration'
 not_called 'pg_restore' 'no restore without confirmation'
-said "rollback.sh --confirm-db-restore --dump $pre_deploy/" 'restore guidance'
+said "/usr/local/sbin/saefora-rollback --confirm-db-restore --dump $pre_deploy/" 'restore guidance names the installed command'
 said '.dump --release old' 'restore guidance names the previous release'
 
 reset

@@ -1,10 +1,14 @@
 #!/bin/sh
-# Activates an uploaded release on the VPS. Run as root by deploy.sh:
-#   activate.sh <release-id>
+# Activates an uploaded release on the VPS. Installed root-owned as
+# /usr/local/sbin/saefora-activate, the deploy account's only sudo command:
+#   saefora-activate <release-id>
 #
-# Before the cutover it checks that the release is complete, makes it readable
-# by the Caddy and notifier users, validates its Caddyfile and reads the
-# pending Goose migrations; with pending migrations it dumps the database to
+# The deploy account uploads the release, so nothing in it is trusted and none
+# of its files ever runs as root. Before the cutover it refuses a release that
+# holds anything but regular files and directories, makes the release root's
+# and readable by the service accounts, checks that it is complete, validates
+# its Caddyfile as saefora-caddy and reads the pending Goose migrations as
+# saefora; with pending migrations it dumps the database to
 # $SAEFORA_PRE_DEPLOY_DIR. Any failure up to here leaves the live release and
 # the services untouched.
 #
@@ -13,7 +17,8 @@
 # /api/v1/health/ready. If readiness fails without migrations, `current` goes
 # back to the previous release and readiness is checked again. With
 # migrations the schema has moved, so the new release stays and the message
-# names the rollback.sh command that restores the dump; it never runs alone.
+# names the saefora-rollback command that restores the dump; it never runs
+# alone.
 #
 # Exit status: 0 activated, 1 not activated or rolled back, 2 usage or
 # configuration error.
@@ -21,10 +26,16 @@ set -eu
 
 program=activate
 script_dir="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
-. "$script_dir/host-release.sh"
+library="$script_dir/host-release.sh"
+[ -f "$library" ] || library=/usr/local/lib/saefora/host-release.sh
+. "$library"
 cd /
 
-[ "$#" -eq 1 ] && valid_release_id "$1" || die 2 'usage: activate.sh <release-id>'
+app_user=saefora
+edge_user=saefora-caddy
+rollback_command=/usr/local/sbin/saefora-rollback
+
+[ "$#" -eq 1 ] && valid_release_id "$1" || die 2 'usage: saefora-activate <release-id>'
 id="$1"
 load_host_config
 take_lock
@@ -35,11 +46,13 @@ previous="$(live_release)"
 # prepare checks and readies the release without touching live state; it
 # sets `dump` when migrations are pending.
 prepare() {
+	take_release
 	release_complete "$release" || exit 1
-	chmod -R u+rwX,go+rX,go-w "$release"
 	validation="$(mktemp -d)"
+	chown "$edge_user" "$validation" || { rm -rf "$validation"; die 1 'cannot prepare the Caddy validation'; }
 	XDG_DATA_HOME="$validation" XDG_CONFIG_HOME="$validation" SAEFORA_WEB_RELEASE_DIR="$release/web" \
-		"$release/bin/caddy" validate --config "$release/deploy/caddy/Caddyfile" --adapter caddyfile >/dev/null 2>&1 ||
+		runuser -u "$edge_user" -- "$release/bin/caddy" validate --config "$release/deploy/caddy/Caddyfile" \
+		--adapter caddyfile >/dev/null 2>&1 ||
 		{ rm -rf "$validation"; die 1 "Caddy rejects $release/deploy/caddy/Caddyfile"; }
 	rm -rf "$validation"
 	status="$(goose status 2>&1)" || die 1 'cannot read the migration status'
@@ -47,9 +60,32 @@ prepare() {
 	case "$status" in *Pending*) take_dump ;; esac
 }
 
+# take_release refuses an upload that is not a plain tree, then makes it
+# root's and readable, but not writable, by the service accounts. The tree is
+# checked again once the uploader can no longer write to it, so an entry added
+# while ownership moves is refused too.
+take_release() {
+	[ -d "$release" ] && [ ! -L "$release" ] || die 1 "release $release is not a directory"
+	plain_tree || exit 1
+	chown -R root:root "$release" || die 1 "cannot take ownership of $release"
+	chmod -R u+rwX,go+rX,go-w "$release" || die 1 "cannot set the permissions of $release"
+	plain_tree || exit 1
+}
+
+# plain_tree: the release holds only regular files and directories, so no
+# link can point root's chown or a service account outside it.
+plain_tree() {
+	odd="$(find "$release" ! -type f ! -type d -print -quit)" || { say "cannot inspect $release"; return 1; }
+	[ -n "$odd" ] || return 0
+	say "$odd is neither a regular file nor a directory"
+	return 1
+}
+
+# goose runs the release's goose as the application account, with the
+# database URL only in its environment.
 goose() {
 	GOOSE_DRIVER=postgres GOOSE_DBSTRING="$database_url" \
-		"$release/bin/goose" -dir "$release/db/migrations" "$@"
+		runuser -u "$app_user" -- "$release/bin/goose" -dir "$release/db/migrations" "$@"
 }
 
 take_dump() {
@@ -63,7 +99,7 @@ take_dump() {
 
 restore_hint() {
 	say "the database was migrated; to restore it and return to ${previous:-the previous release}, run:"
-	say "  $release/deploy/scripts/rollback.sh --confirm-db-restore --dump $dump --release ${previous:-<release-id>}"
+	say "  $rollback_command --confirm-db-restore --dump $dump --release ${previous:-<release-id>}"
 }
 
 # recover runs after the new release failed readiness.

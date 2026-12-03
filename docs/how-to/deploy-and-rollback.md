@@ -58,12 +58,17 @@ identificador que xa existe no servidor non se sobrescribe.
 Despois executa no servidor
 [`activate.sh`](../../deploy/scripts/activate.sh), que:
 
-1. Comproba que a versión está completa, que Caddy acepta a súa configuración
-   e se hai migracións pendentes. Se as hai, garda un volcado da base en
+1. Rexeita a versión se contén ligazóns simbólicas ou calquera cousa que non
+   sexa un ficheiro normal ou un directorio. Despois pásaa a root, sen
+   permiso de escritura para ninguén máis, e comproba que está completa.
+2. Valida a configuración de Caddy como `saefora-caddy` e le as migracións
+   pendentes como `saefora`: ningún binario subido se executa como root. Se
+   hai migracións pendentes, garda un volcado da base en
    `/var/backups/saefora/pre-deploy/`.
-2. Detén a API, aplica as migracións pendentes, cambia a ligazón `current` á
-   versión nova nunha operación atómica e arrinca a API e Caddy.
-3. Agarda ata uns 60 segundos a que `/api/v1/health/ready` responda `ready`.
+3. Detén a API, aplica as migracións pendentes como `saefora`, cambia a
+   ligazón `current` á versión nova nunha operación atómica e arrinca a API e
+   Caddy.
+4. Agarda ata uns 60 segundos a que `/api/v1/health/ready` responda `ready`.
 
 A orde remata con estado `0` e a mensaxe `activated <id>`. Durante o corte, a
 API non responde uns segundos e a monitorización pode notalo; un temporizador
@@ -88,10 +93,15 @@ non provoca unha volta atrás falsa. Avisa o monitor de frescura e o fallo de
 
 Restaurar descarta todo o escrito na base desde o volcado previo, por iso
 nunca ocorre só. A orde exacta imprímea `activate.sh`; ten esta forma e
-execútase no servidor:
+execútaa no servidor unha persoa administradora, non a conta de
+despregamento. Usa a copia de
+[`rollback.sh`](../../deploy/scripts/rollback.sh) instalada por root como
+`/usr/local/sbin/saefora-rollback`, xunto con
+[`host-release.sh`](../../deploy/scripts/host-release.sh) en
+`/usr/local/lib/saefora/`:
 
 ```sh
-sudo /opt/saefora/releases/<nova>/deploy/scripts/rollback.sh \
+sudo /usr/local/sbin/saefora-rollback \
   --confirm-db-restore \
   --dump /var/backups/saefora/pre-deploy/<instante>-<nova>.dump \
   --release <anterior>
@@ -107,13 +117,14 @@ restauración falla, a base queda baleira e a API detida: restaura entón a
 
 `activate.sh` non mostra a saída de `goose status` para non expor datos da
 conexión e só di `cannot read the migration status`. Para ver o motivo, no
-servidor e sen pegar a saída en sitios públicos:
+servidor e sen pegar a saída en sitios públicos, executa o `goose` da versión
+como `saefora`, nunca como root:
 
 ```sh
 sudo sh -c 'release=/opt/saefora/releases/<id>
   GOOSE_DRIVER=postgres \
   GOOSE_DBSTRING="$(sed -n "s/^DATABASE_URL=//p" /etc/saefora/saefora.env | tail -n 1)" \
-  "$release/bin/goose" -dir "$release/db/migrations" status'
+  runuser -u saefora -- "$release/bin/goose" -dir "$release/db/migrations" status'
 ```
 
 ## Volver a unha versión anterior sen tocar a base

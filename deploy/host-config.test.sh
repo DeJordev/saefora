@@ -97,11 +97,12 @@ grep -q '^DATABASE_URL=postgres://saefora:replace-with-the-database-password@' \
 lacks "$env_dir/telegram.env.example" '^DATABASE_URL\|^METEOSIX_API_KEY\|^ROUTE_PUBLICATION_TOKEN_KEY' \
 	'the alert environment must not name application secrets'
 
-# The VPS backup account forces the export command the release ships, with every SSH restriction.
+# The VPS backup account forces the root-owned installed export command, the
+# same one sshd's ForceCommand names, never a file of an uploaded release.
 backup="$deploy/backup"
 keys="$backup/authorized_keys.example"
-grep -q '^command="/opt/saefora/current/deploy/backup/vps-export-backup.sh",' "$keys" ||
-	fail 'authorized_keys does not force the release export command'
+grep -q '^command="/usr/local/sbin/saefora-vps-export-backup",' "$keys" ||
+	fail 'authorized_keys does not force the installed export command'
 for option in no-port-forwarding no-agent-forwarding no-X11-forwarding no-pty no-user-rc; do
 	grep -v '^#' "$keys" | grep -q ",$option[, ]" || fail "authorized_keys lacks $option"
 done

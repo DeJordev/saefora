@@ -118,6 +118,20 @@ sudo systemctl daemon-reload
 sudo systemctl enable saefora-api.service saefora-caddy.service
 ```
 
+Instala tamén, como root e fóra das versións subidas, os scripts de
+activación e de restauración e a biblioteca que comparten:
+
+```sh
+sudo install -d -o root -g root -m 0755 /usr/local/lib/saefora
+sudo install -o root -g root -m 0644 ~/saefora-deploy/scripts/host-release.sh /usr/local/lib/saefora/host-release.sh
+sudo install -o root -g root -m 0755 ~/saefora-deploy/scripts/activate.sh /usr/local/sbin/saefora-activate
+sudo install -o root -g root -m 0755 ~/saefora-deploy/scripts/rollback.sh /usr/local/sbin/saefora-rollback
+```
+
+`saefora-activate` nunca executa como root un ficheiro dunha versión subida:
+valida Caddy como `saefora-caddy` e aplica as migracións como `saefora`.
+Repite esta instalación cando cambien eses scripts.
+
 Para o cortalumes, garda unha segunda sesión SSH aberta, comproba e carga a
 política e inclúea na configuración de arranque de `nftables`:
 
@@ -135,7 +149,14 @@ ráfaga de 10) e as HTTP(S), e non garda enderezos en disco.
 
 ### Conta de copias
 
-Instala a clave pública da máquina de copias externa, coa forma de
+Instala o comando forzado fóra das versións subidas, para que ningunha
+versión poida cambialo:
+
+```sh
+sudo install -o root -g root -m 0755 ~/saefora-deploy/backup/vps-export-backup.sh /usr/local/sbin/saefora-vps-export-backup
+```
+
+Instala despois a clave pública da máquina de copias externa, coa forma de
 [`authorized_keys.example`](../../deploy/backup/authorized_keys.example), como
 `~saefora_backup/.ssh/authorized_keys`, propiedade de root e modo `0644`, e o
 directorio `.ssh` propiedade de root e modo `0755`. Así a conta non pode
