@@ -917,7 +917,8 @@ go test -count=1 ./deploy/caddy/
 `make test` comproba tamén a configuración do servidor de produción en
 `deploy/`. [`deploy/host-config.test.sh`](../../deploy/host-config.test.sh)
 verifica o contrato das unidades e temporizadores `systemd`, da política
-`nftables`, das plantillas de ambiente sen segredos, da conta restrinxida de
+`nftables`, do endurecemento de `sshd`, `sysctl`, actualizacións automáticas e
+`sudoers`, das plantillas de ambiente sen segredos, da conta restrinxida de
 copias e da unidade de copias da máquina de copias externa;
 [`deploy/systemd/notify-failure.test.sh`](../../deploy/systemd/notify-failure.test.sh)
 proba o aviso a Telegram con dobres de `systemctl` e `curl`, sen rede nin
@@ -927,6 +928,13 @@ permisos de root, polo que só se executan cando se piden nese servidor:
 ```sh
 SAEFORA_HOST_VERIFY=1 deploy/host-config.test.sh
 ```
+
+Nese modo usa as ferramentas de Debian 13 (`openssh-server`, `sudo`, `apt`,
+`nftables`, `util-linux` e `systemd`): `sshd -T` comproba a configuración
+efectiva de cada conta sobre o `sshd_config` do sistema, `visudo -cf` a regra
+de `sudoers`, `apt-config` a política de actualizacións, e a política
+`nftables` cárgase dúas veces nun espazo de rede illado. Non instala nin
+carga nada no cortalumes, `sshd` nin núcleo do servidor.
 
 Tamén proba os scripts de despregamento sen servidor nin base de datos.
 [`deploy/scripts/deploy.test.sh`](../../deploy/scripts/deploy.test.sh) usa

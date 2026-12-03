@@ -130,8 +130,8 @@ sudo systemctl enable nftables.service
 ```
 
 Se o SSH non escoita no porto 22, cambia `ssh_port` no ficheiro antes de
-cargalo. A política só limita as conexións HTTP(S) por cliente e non garda
-enderezos en disco.
+cargalo. A política limita por cliente as conexións SSH novas (6 por minuto,
+ráfaga de 10) e as HTTP(S), e non garda enderezos en disco.
 
 ### Conta de copias
 
