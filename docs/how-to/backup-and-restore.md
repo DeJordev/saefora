@@ -26,6 +26,13 @@ Cada copia pasa por tres etapas e detense na primeira que falla:
    semanais e 12 mensuais.
 3. **Verificación**: `restic check`.
 
+A conexión SSH só acepta os intercambios de claves híbridos post-cuánticos
+`mlkem768x25519-sha256` e `sntrup761x25519-sha512@openssh.com`: se o servidor
+non ofrece ningún, a copia falla na etapa `ssh-export` en vez de volver a un
+intercambio clásico. O porto SSH do servidor vai en `SAEFORA_BACKUP_SSH_PORT`
+(22 por omisión), no ficheiro feito con
+[`backup.env.example`](../../deploy/env/backup.env.example).
+
 Un fallo envía un único aviso a Telegram coa etapa: `ssh-export`,
 `snapshot`, `retention`, `verification` ou `configuration`. O aviso non
 leva o contrasinal do repositorio nin o token do bot.

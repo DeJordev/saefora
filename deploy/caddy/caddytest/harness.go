@@ -159,21 +159,32 @@ func run(t *testing.T, siteAddr, config string) string {
 	return site.BaseURL
 }
 
-// launch starts Caddy and waits until it serves. Cleanup, registered before
-// waiting, stops the process even when startup fails; a process that exits
-// or never serves is reported as an error carrying its output.
+// launch starts Caddy and waits until it serves.
 func launch(t *testing.T, siteAddr, config string) (Site, error) {
 	t.Helper()
 
-	binary := caddyBinary(t)
 	home := t.TempDir()
 	configPath := filepath.Join(home, "Caddyfile")
 	if err := os.WriteFile(configPath, []byte(config), 0o644); err != nil {
 		t.Fatalf("write Caddyfile: %v", err)
 	}
 
-	cmd := exec.Command(binary, "run", "--config", configPath, "--adapter", "caddyfile")
-	cmd.Env = []string{"HOME=" + home, "XDG_CONFIG_HOME=" + home, "XDG_DATA_HOME=" + home}
+	site := Site{BaseURL: "http://" + siteAddr}
+	var err error
+	site.Output, err = startCaddy(t, homeEnv(home), httpReady(site.BaseURL), "--config", configPath, "--adapter", "caddyfile")
+
+	return site, err
+}
+
+// startCaddy runs the pinned Caddy with args after "run" and env, and waits
+// until ready succeeds. Cleanup, registered before waiting, stops the process
+// even when startup fails; a process that exits or never becomes ready is
+// reported as an error carrying its output.
+func startCaddy(t *testing.T, env []string, ready func() error, args ...string) (*Output, error) {
+	t.Helper()
+
+	cmd := exec.Command(caddyBinary(t), append([]string{"run"}, args...)...)
+	cmd.Env = env
 	output := &Output{}
 	cmd.Stdout = output
 	cmd.Stderr = output
@@ -184,15 +195,24 @@ func launch(t *testing.T, siteAddr, config string) (Site, error) {
 	go func() { exited <- cmd.Wait() }()
 	t.Cleanup(func() { stopCaddy(t, cmd, exited, output) })
 
-	site := Site{BaseURL: "http://" + siteAddr, Output: output}
+	return output, waitForCaddy(ready, exited, output)
+}
 
-	return site, waitForCaddy(site.BaseURL, exited, output)
+// httpReady reports whether baseURL answers a plain HTTP GET of "/".
+func httpReady(baseURL string) func() error {
+	client := &http.Client{Timeout: time.Second}
+	return func() error {
+		response, err := client.Get(baseURL + "/")
+		if err != nil {
+			return err
+		}
+		return response.Body.Close()
+	}
 }
 
 // waitForCaddy keeps the exit status for stopCaddy when the process ends
 // before serving.
-func waitForCaddy(baseURL string, exited chan error, output *Output) error {
-	client := &http.Client{Timeout: time.Second}
+func waitForCaddy(ready func() error, exited chan error, output *Output) error {
 	for range startupAttempts {
 		select {
 		case err := <-exited:
@@ -200,9 +220,7 @@ func waitForCaddy(baseURL string, exited chan error, output *Output) error {
 			return fmt.Errorf("caddy exited before serving: %v\n%s", err, output)
 		default:
 		}
-		response, err := client.Get(baseURL + "/")
-		if err == nil {
-			_ = response.Body.Close()
+		if ready() == nil {
 			return nil
 		}
 		time.Sleep(startupInterval)

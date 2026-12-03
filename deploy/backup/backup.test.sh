@@ -160,11 +160,17 @@ reset
 run_pull 0
 [ "$(cat "$work/snapshot" 2>/dev/null)" = custom-dump ] || fail 'snapshot does not hold the VPS stream'
 called 'restic backup --tag saefora --host saefora-vps --stdin-filename saefora.dump --stdin-from-command --' 'snapshot'
-called "ssh -T -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -i $work/backup-key -- saefora_backup@vps.example" 'transport'
+pqc_kex='mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com'
+called "ssh -T -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o KexAlgorithms=$pqc_kex -p 22 -i $work/backup-key -- saefora_backup@vps.example" 'hybrid post-quantum transport on the default port'
 called 'restic forget --tag saefora --prune --keep-daily 7 --keep-weekly 5 --keep-monthly 12' 'retention 7/5/12'
 called 'restic check' 'verification'
 not_called 'curl' 'success'
 no_alert 'success'
+
+# An explicit SSH port reaches ssh with the same hybrid key exchange.
+reset
+run_pull 0 SAEFORA_BACKUP_SSH_PORT=2222
+called "ssh -T -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o KexAlgorithms=$pqc_kex -p 2222 -i $work/backup-key -- saefora_backup@vps.example" 'custom SSH port'
 
 # Every failing stage stops the chain, alerts with its name and exits 1.
 reset
@@ -197,7 +203,9 @@ said 'Telegram alert delivery failed' 'failed delivery'
 
 # Missing or unsafe configuration is refused before any transfer and alerted.
 for broken in RESTIC_REPOSITORY= SAEFORA_BACKUP_SSH_TARGET= SAEFORA_BACKUP_SSH_TARGET=-oProxyCommand=id \
-	"SAEFORA_BACKUP_SSH_KEY=$work/missing-key" "RESTIC_PASSWORD_FILE=$work/missing-password"; do
+	"SAEFORA_BACKUP_SSH_KEY=$work/missing-key" "RESTIC_PASSWORD_FILE=$work/missing-password" \
+	SAEFORA_BACKUP_SSH_PORT=0 SAEFORA_BACKUP_SSH_PORT=65536 \
+	SAEFORA_BACKUP_SSH_PORT=022 SAEFORA_BACKUP_SSH_PORT=-oProxyCommand=id; do
 	reset
 	run_pull 2 "$broken"
 	not_called 'restic' "configuration $broken"

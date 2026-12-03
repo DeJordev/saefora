@@ -1,6 +1,8 @@
 package caddy_test
 
 import (
+	"crypto/tls"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -281,5 +283,65 @@ func TestProductionSiteProxyErrorsKeepDiagnosticsPrivate(t *testing.T) {
 		if strings.Contains(output, forbidden) {
 			t.Errorf("error log capture carries %q:\n%s", forbidden, output)
 		}
+	}
+}
+
+func TestProductionSiteTLS13NegotiatesPostQuantumCurve(t *testing.T) {
+	apiAddr := startProductionUpstream(t)
+	releaseDir := t.TempDir()
+	caddytest.WriteTree(t, releaseDir, productionReleaseFiles(true))
+
+	site, err := caddytest.StartProductionTLS(t, apiAddr, releaseDir, "saefora.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for name, addr := range map[string]string{"site": site.Addr, "www": site.WWWAddr} {
+		t.Run(name+" negotiates hybrid TLS 1.3", func(t *testing.T) {
+			conn, err := tls.Dial("tcp", addr, &tls.Config{RootCAs: site.RootCAs, MinVersion: tls.VersionTLS12})
+			if err != nil {
+				t.Fatalf("TLS handshake: %v", err)
+			}
+			defer func() { _ = conn.Close() }()
+			state := conn.ConnectionState()
+			if state.Version != tls.VersionTLS13 {
+				t.Errorf("version = %s, want TLS 1.3", tls.VersionName(state.Version))
+			}
+			if state.CurveID != tls.X25519MLKEM768 {
+				t.Errorf("key exchange = %s, want X25519MLKEM768", state.CurveID)
+			}
+		})
+		t.Run(name+" rejects TLS 1.2", func(t *testing.T) {
+			assertHandshakeRejected(t, addr, &tls.Config{RootCAs: site.RootCAs, MinVersion: tls.VersionTLS12, MaxVersion: tls.VersionTLS12})
+		})
+		t.Run(name+" rejects curves outside the policy", func(t *testing.T) {
+			assertHandshakeRejected(t, addr, &tls.Config{RootCAs: site.RootCAs, MinVersion: tls.VersionTLS13, CurvePreferences: []tls.CurveID{tls.CurveP256}})
+		})
+	}
+
+	client := &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: site.RootCAs, MinVersion: tls.VersionTLS13}}}
+	response, err := client.Get("https://" + site.Addr + "/")
+	if err != nil {
+		t.Fatalf("GET over hybrid TLS: %v", err)
+	}
+	defer func() { _ = response.Body.Close() }()
+	body, err := io.ReadAll(response.Body)
+	if err != nil {
+		t.Fatalf("read body: %v", err)
+	}
+	if response.StatusCode != http.StatusOK || string(body) != "HOME-GL" {
+		t.Errorf("GET / = %d %q, want 200 HOME-GL", response.StatusCode, body)
+	}
+	assertSecurityHeaders(t, response.Header)
+}
+
+func assertHandshakeRejected(t *testing.T, addr string, config *tls.Config) {
+	t.Helper()
+
+	conn, err := tls.Dial("tcp", addr, config)
+	if err == nil {
+		state := conn.ConnectionState()
+		_ = conn.Close()
+		t.Fatalf("handshake succeeded with %s/%s, want rejection", tls.VersionName(state.Version), state.CurveID)
 	}
 }

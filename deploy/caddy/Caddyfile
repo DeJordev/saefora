@@ -10,6 +10,10 @@
 #   SAEFORA_CANONICAL_HOST   Canonical target host for www redirect (default: saefora.com)
 #   SAEFORA_API_UPSTREAM     Loopback upstream for Go API & route check (default: 127.0.0.1:8080)
 #   SAEFORA_WEB_RELEASE_DIR  Active static release root containing public/, artifacts/, errors/
+#   SAEFORA_TLS_POLICY       TLS snippet for both site blocks (default: pqc). Only
+#                            local tests set plain_http, because Caddy rejects
+#                            TLS settings on http:// addresses; an unknown value
+#                            fails to load rather than fall back to defaults.
 {
 	admin off
 	persist_config off
@@ -26,7 +30,20 @@
 import ./route-guard.caddy
 import ./route-errors.caddy
 
+# HTTPS accepts only TLS 1.3 and prefers the hybrid post-quantum key exchange
+# X25519MLKEM768, keeping classical X25519 for clients that lack it.
+(saefora_tls_pqc) {
+	tls {
+		protocols tls1.3
+		curves x25519mlkem768 x25519
+	}
+}
+
+(saefora_tls_plain_http) {
+}
+
 {$SAEFORA_SITE_ADDRESS:saefora.com} {
+	import saefora_tls_{$SAEFORA_TLS_POLICY:pqc}
 	header {
 		X-Content-Type-Options nosniff
 		Referrer-Policy same-origin
@@ -67,6 +84,7 @@ import ./route-errors.caddy
 }
 
 {$SAEFORA_WWW_ADDRESS:www.saefora.com} {
+	import saefora_tls_{$SAEFORA_TLS_POLICY:pqc}
 	header {
 		X-Content-Type-Options nosniff
 		Referrer-Policy same-origin
