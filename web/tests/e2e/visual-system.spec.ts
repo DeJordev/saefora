@@ -37,7 +37,7 @@ for (const [locale, { skipLink, paths }] of Object.entries(locales)) {
     }
   })
 
-  test(`${locale}: pages read in the self-hosted fonts at 18 px in light and dark schemes`, ready, async ({ page }) => {
+  test(`${locale}: pages read in the self-hosted fonts at 16 px in light and dark schemes`, ready, async ({ page }) => {
     const backgrounds = new Set<string>()
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme })
@@ -45,10 +45,10 @@ for (const [locale, { skipLink, paths }] of Object.entries(locales)) {
       await page.evaluate(() => document.fonts.ready)
 
       const loaded = await page.evaluate(() => [...document.fonts].filter(face => face.status === 'loaded').map(face => face.family.replaceAll('"', '')))
-      expect(loaded).toEqual(expect.arrayContaining(['Atkinson Hyperlegible Next', 'Source Serif 4']))
-      expect(Number.parseFloat(await computed(page, 'body', 'font-size'))).toBeGreaterThanOrEqual(18)
-      expect(await computed(page, 'body', 'font-family')).toMatch(/^"Atkinson Hyperlegible Next"/)
-      expect(await computed(page, 'h1', 'font-family')).toMatch(/^"Source Serif 4"/)
+      expect(loaded).toEqual(expect.arrayContaining(['Inter', 'Plus Jakarta Sans']))
+      expect(Number.parseFloat(await computed(page, 'body', 'font-size'))).toBeGreaterThanOrEqual(16)
+      expect(await computed(page, 'body', 'font-family')).toMatch(/^"Inter"/)
+      expect(await computed(page, 'h1', 'font-family')).toMatch(/^"Plus Jakarta Sans"/)
       backgrounds.add(await computed(page, 'html', 'background-color'))
     }
     expect(backgrounds.size).toBe(2)

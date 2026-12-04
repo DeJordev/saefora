@@ -1,9 +1,12 @@
 import { readdirSync } from 'node:fs'
 
+import tailwindcss from '@tailwindcss/vite'
+
 import { methodologyPaths } from './app/trustandmethodology/messages'
 import { privacyPaths } from './app/trustandmethodology/privacy-messages'
 import { sourcePaths } from './app/trustandmethodology/source-messages'
 import { serviceStatusPaths } from './app/trustandmethodology/status-messages'
+import { themeInitScript } from './app/ui/theme'
 import { SHELL_ROUTE_ID } from './scripts/route-detail-output.mjs'
 
 // Route page generation (scripts/build-routes.mjs) sets both variables: the
@@ -26,18 +29,25 @@ export default defineNuxtConfig({
     strict: true,
   },
   css: ['~/styles/main.css'],
+  vite: {
+    // @tailwindcss/vite currently targets Vite 6/7 types while Nuxt 4.5 resolves Vite types separately.
+    plugins: [tailwindcss() as never],
+  },
   app: {
     head: {
       // Inline component styles precede the global stylesheet in the
       // document, so the layer order must be declared before any of them;
       // otherwise @layer components is created first and loses to base.
       style: [
-        { innerHTML: '@layer reset, tokens, base, layout, components, utilities;', tagPriority: 'critical' },
+        { innerHTML: '@layer reset, tokens, theme, base, layout, components, utilities;', tagPriority: 'critical' },
+      ],
+      script: [
+        { innerHTML: themeInitScript, tagPriority: 'critical' },
       ],
       // Only the body font is preloaded: it paints most of every page, while
       // headings may swap in later without shifting layout.
       link: [
-        { rel: 'preload', href: '/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2', as: 'font', type: 'font/woff2', crossorigin: '' },
+        { rel: 'preload', href: '/fonts/inter-latin-wght-normal.woff2', as: 'font', type: 'font/woff2', crossorigin: '' },
       ],
     },
   },

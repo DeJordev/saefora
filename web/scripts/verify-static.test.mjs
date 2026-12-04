@@ -12,7 +12,7 @@ const runFile = promisify(execFile)
 
 function staticDocument({ lang, canonical, alternateLanguage, alternate, head = '', body }) {
   return `<!DOCTYPE html><html  lang="${lang}"><head><title>Sae Fora</title>`
-    + '<style>@layer reset, tokens, base, layout, components, utilities;</style><style>@layer components{.site-brand{color:inherit}}</style>'
+    + '<style>@layer reset, tokens, theme, base, layout, components, utilities;</style><style>@layer components{.site-brand{color:inherit}}</style>'
     + '<script type="module" src="/_nuxt/entry.js" crossorigin></script>'
     + `<link rel="canonical" href="${canonical}">`
     + `<link rel="alternate" hreflang="${alternateLanguage}" href="${alternate}">`
@@ -405,8 +405,8 @@ const rejectedArtifacts = [
   },
   {
     name: 'component styles declared before the layer order',
-    mutate: replaceInCatalogue('<style>@layer reset, tokens, base, layout, components, utilities;</style>', ''),
-    message: /\/rutas\/index\.html must declare "@layer reset, tokens, base, layout, components, utilities;" before any other layer/,
+    mutate: replaceInCatalogue('<style>@layer reset, tokens, theme, base, layout, components, utilities;</style>', ''),
+    message: /\/rutas\/index\.html must declare "@layer reset, tokens, theme, base, layout, components, utilities;" before any other layer/,
   },
   {
     name: 'route facts copied into the catalogue payload',

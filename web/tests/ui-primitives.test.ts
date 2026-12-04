@@ -1,0 +1,173 @@
+import { mount } from '@vue/test-utils'
+import { describe, expect, it } from 'vitest'
+
+import UiButton from '../app/ui/UiButton.vue'
+import UiCard from '../app/ui/UiCard.vue'
+import UiDisclosure from '../app/ui/UiDisclosure.vue'
+import UiInput from '../app/ui/UiInput.vue'
+import UiSheet from '../app/ui/UiSheet.vue'
+import UiStatusBadge from '../app/ui/UiStatusBadge.vue'
+import UiTabs from '../app/ui/UiTabs.vue'
+
+describe('UiButton', () => {
+  it('renders a button with 44px minimum target or an anchor when href is provided', () => {
+    const button = mount(UiButton, {
+      props: { variant: 'primary' },
+      slots: { default: 'Consultar' },
+    })
+    expect(button.element.tagName).toBe('BUTTON')
+    expect(button.classes()).toContain('min-h-11')
+    expect(button.text()).toBe('Consultar')
+
+    const link = mount(UiButton, {
+      props: { variant: 'secondary', href: '/rutas/' },
+      slots: { default: 'Ver rutas' },
+    })
+    expect(link.element.tagName).toBe('A')
+    expect(link.attributes('href')).toBe('/rutas/')
+
+    const disabled = mount(UiButton, {
+      props: { disabled: true },
+      slots: { default: 'Pendente' },
+    })
+    expect(disabled.attributes('aria-disabled')).toBe('true')
+    expect(disabled.attributes('disabled')).toBeDefined()
+
+    const disabledLink = mount(UiButton, {
+      props: { variant: 'secondary', href: '/rutas/', disabled: true },
+      slots: { default: 'Ver rutas' },
+    })
+    expect(disabledLink.element.tagName).toBe('A')
+    expect(disabledLink.attributes('href')).toBeUndefined()
+    expect(disabledLink.attributes('aria-disabled')).toBe('true')
+  })
+})
+
+describe('UiCard', () => {
+  it('supports semantic tags and dashed incomplete styling', () => {
+    const card = mount(UiCard, {
+      props: { as: 'article', variant: 'dashed' },
+      slots: { default: '<p>Contido</p>' },
+    })
+    expect(card.element.tagName).toBe('ARTICLE')
+    expect(card.classes()).toContain('border-dashed')
+    expect(card.text()).toBe('Contido')
+  })
+})
+
+describe('UiStatusBadge', () => {
+  it.each([
+    ['favorable', 'Favorable', 'circle'],
+    ['mixed', 'Mixta', 'diamond'],
+    ['unfavorable', 'Desfavorable', 'crossed-square'],
+    ['incomplete', 'Valoración incompleta', 'dashed-outline'],
+  ] as const)('pairs %s colour and text with the %s geometric shape', (tone, label, shape) => {
+    const wrapper = mount(UiStatusBadge, { props: { tone, label } })
+    expect(wrapper.text()).toBe(label)
+    expect(wrapper.get('svg').attributes('data-shape')).toBe(shape)
+    expect(wrapper.attributes('data-tone')).toBe(tone)
+  })
+
+  it('omits geometric evaluation shapes for neutral metadata badges', () => {
+    const wrapper = mount(UiStatusBadge, { props: { tone: 'neutral', label: 'WRF 1 km' } })
+    expect(wrapper.text()).toBe('WRF 1 km')
+    expect(wrapper.find('svg').exists()).toBe(false)
+  })
+})
+
+describe('UiInput', () => {
+  it('emits updated values and surfaces invalid state accessibly', async () => {
+    const wrapper = mount(UiInput, {
+      props: { modelValue: '42.8', tabular: true, invalid: true },
+    })
+    const input = wrapper.get('input')
+    expect(input.attributes('aria-invalid')).toBe('true')
+    expect(input.classes()).toContain('tabular-nums')
+
+    await input.setValue('42.9')
+    expect(wrapper.emitted('update:modelValue')).toEqual([['42.9']])
+  })
+})
+
+describe('UiTabs', () => {
+  it('selects the initial tab and switches panels on click', async () => {
+    const wrapper = mount(UiTabs, {
+      props: {
+        ariaLabel: 'Días dispoñibles',
+        items: [
+          { value: 'day1', label: 'Xov 04', badge: '5' },
+          { value: 'day2', label: 'Ven 05', badge: '3' },
+        ],
+      },
+      slots: {
+        day1: '<p>Xanelas do xoves</p>',
+        day2: '<p>Xanelas do venres</p>',
+      },
+    })
+
+    const triggers = wrapper.findAll('[role="tab"]')
+    expect(triggers).toHaveLength(2)
+    expect(triggers[0]?.attributes('data-state')).toBe('active')
+    expect(wrapper.text()).toContain('Xanelas do xoves')
+
+    await triggers[1]!.trigger('mousedown', { button: 0 })
+    expect(wrapper.emitted('update:modelValue')).toEqual([['day2']])
+    expect(triggers[1]?.attributes('data-state')).toBe('active')
+    expect(wrapper.text()).toContain('Xanelas do venres')
+
+    await triggers[0]!.trigger('keydown', { key: 'Enter' })
+    expect(wrapper.emitted('update:modelValue')).toEqual([['day2'], ['day1']])
+    expect(triggers[0]?.attributes('data-state')).toBe('active')
+  })
+})
+
+describe('UiDisclosure', () => {
+  it('uses native details/summary semantics', () => {
+    const wrapper = mount(UiDisclosure, {
+      props: { summary: 'Ver condicións', open: true },
+      slots: { default: '<p>Precipitación: 0 mm</p>' },
+    })
+    const details = wrapper.get('details')
+    expect(details.attributes('open')).toBeDefined()
+    expect(wrapper.get('summary').text()).toBe('Ver condicións')
+    expect(wrapper.text()).toContain('Precipitación: 0 mm')
+  })
+})
+
+describe('UiSheet', () => {
+  it('opens and closes an accessible drawer dialog', async () => {
+    const wrapper = mount(UiSheet, {
+      attachTo: document.body,
+      props: {
+        title: 'Menú',
+        description: 'Navegación principal',
+        locale: 'gl',
+        disablePortal: true,
+      },
+      slots: {
+        trigger: '<button type="button">Abrir menú</button>',
+        default: '<a href="/rutas/">Rutas</a>',
+      },
+    })
+
+    try {
+      expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+      await wrapper.get('button').trigger('click')
+
+      const dialog = wrapper.get('[role="dialog"]')
+      expect(dialog.text()).toContain('Menú')
+      expect(dialog.text()).toContain('Navegación principal')
+      expect(dialog.text()).toContain('Rutas')
+
+      await dialog.get('button[aria-label="Pechar"]').trigger('click')
+      expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+
+      await wrapper.get('button').trigger('click')
+      const reopened = wrapper.get('[role="dialog"]')
+      await reopened.trigger('keydown', { key: 'Escape' })
+      expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+})

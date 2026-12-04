@@ -17,18 +17,22 @@
     "verify-static": "node scripts/verify-static.mjs && node scripts/verify-seo.mjs"
   },
   "dependencies": {
+    "lucide-vue-next": "1.0.0",
     "maplibre-gl": "6.12.0",
-    "nuxt": "4.5.2"
+    "nuxt": "4.5.2",
+    "reka-ui": "2.12.0"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.13.0",
     "@playwright/test": "1.62.1",
+    "@tailwindcss/vite": "4.3.5",
     "@vitejs/plugin-vue": "6.0.8",
     "@vue/test-utils": "2.4.11",
     "eslint": "10.9.1",
     "eslint-plugin-vue": "10.10.0",
     "happy-dom": "20.11.6",
     "lighthouse": "13.6.0",
+    "tailwindcss": "4.3.5",
     "typescript": "6.0.3",
     "typescript-eslint": "8.68.0",
     "vitest": "4.1.11",

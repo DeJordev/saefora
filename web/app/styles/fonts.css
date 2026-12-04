@@ -1,40 +1,38 @@
 /*
  * Self-hosted variable fonts (SIL Open Font License, see public/fonts/OFL-*.txt).
- * Each family has a metric-adjusted local fallback so the swap from fallback
- * to web font does not shift the layout. The overrides were measured from the
- * font files: letter-frequency-weighted advance widths against the fallback,
- * and hhea ascender/descender divided by size-adjust.
+ * Each family pairs with a metric-adjusted local fallback so font swap causes
+ * minimal layout shift (CLS ≈ 0).
  */
 @font-face {
-  font-family: 'Atkinson Hyperlegible Next';
-  src: url('/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2') format('woff2');
+  font-family: 'Inter';
+  src: url('/fonts/inter-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Inter Fallback';
+  src: local('Arial'), local('ArialMT');
+  size-adjust: 107%;
+  ascent-override: 90%;
+  descent-override: 22.4%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  src: url('/fonts/plus-jakarta-sans-latin-wght-normal.woff2') format('woff2');
   font-weight: 200 800;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: 'Atkinson Hyperlegible Next Fallback';
+  font-family: 'Plus Jakarta Sans Fallback';
   src: local('Arial'), local('ArialMT');
-  size-adjust: 100%;
-  ascent-override: 98.4%;
-  descent-override: 31.6%;
-  line-gap-override: 0%;
-}
-
-@font-face {
-  font-family: 'Source Serif 4';
-  src: url('/fonts/source-serif-4-latin-wght-normal.woff2') format('woff2');
-  font-weight: 200 900;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Source Serif 4 Fallback';
-  src: local('Georgia');
-  size-adjust: 108.6%;
-  ascent-override: 95.4%;
-  descent-override: 30.8%;
+  size-adjust: 104.5%;
+  ascent-override: 96%;
+  descent-override: 24%;
   line-gap-override: 0%;
 }

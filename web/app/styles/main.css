@@ -1,16 +1,44 @@
 /*
- * Global stylesheet entry. The layer order is fixed here so every later rule,
- * including component styles in @layer components, has a predictable
- * precedence. Styles outside any layer still win over all of them; existing
- * component styles rely on that until each phase moves them into a layer.
+ * Global stylesheet entry. The layer order is declared here and in nuxt.config.ts
+ * so Tailwind v4 (`theme`, `base`, `utilities`) and our own layers compose
+ * predictably without specificity wars.
  */
-@layer reset, tokens, base, layout, components, utilities;
+@layer reset, tokens, theme, base, layout, components, utilities;
 
-@import url('./fonts.css');
-@import url('./reset.css');
-@import url('./tokens.css');
-@import url('./base.css');
-@import url('./layout.css');
-@import url('./components.css');
-@import url('./utilities.css');
-@import url('./print.css');
+@import './fonts.css';
+@import './reset.css';
+@import './tokens.css';
+@import 'tailwindcss';
+@import './base.css';
+@import './layout.css';
+@import './components.css';
+@import './utilities.css';
+@import './print.css';
+
+@theme inline {
+  --color-paper: var(--color-paper);
+  --color-surface: var(--color-surface);
+  --color-surface-subtle: var(--color-surface-subtle);
+  --color-ink: var(--color-ink);
+  --color-ink-muted: var(--color-ink-muted);
+  --color-primary: var(--color-primary);
+  --color-on-primary: var(--color-on-primary);
+  --color-secondary: var(--color-secondary);
+  --color-border: var(--color-border);
+  --color-border-strong: var(--color-border-strong);
+  --color-focus: var(--color-focus);
+  --color-eval-favorable-fg: var(--color-eval-favorable-fg);
+  --color-eval-favorable-bg: var(--color-eval-favorable-bg);
+  --color-eval-favorable-border: var(--color-eval-favorable-border);
+  --color-eval-mixed-fg: var(--color-eval-mixed-fg);
+  --color-eval-mixed-bg: var(--color-eval-mixed-bg);
+  --color-eval-mixed-border: var(--color-eval-mixed-border);
+  --color-eval-unfavorable-fg: var(--color-eval-unfavorable-fg);
+  --color-eval-unfavorable-bg: var(--color-eval-unfavorable-bg);
+  --color-eval-unfavorable-border: var(--color-eval-unfavorable-border);
+  --color-eval-incomplete-fg: var(--color-eval-incomplete-fg);
+  --color-eval-incomplete-bg: var(--color-eval-incomplete-bg);
+  --color-eval-incomplete-border: var(--color-eval-incomplete-border);
+  --font-heading: var(--font-heading);
+  --font-body: var(--font-body);
+}

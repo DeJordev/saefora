@@ -1,34 +1,55 @@
 /*
- * Design tokens. Colours resolve with light-dark() from the visitor's
- * prefers-color-scheme, so the dark theme needs no script and never flashes.
- * Every text-like token reaches WCAG AAA (7:1) on every surface token in both
- * schemes, with and without prefers-contrast: more; tests/visual-tokens.test.ts
- * measures each pair, so a colour change here must keep that test green.
- * Amber/ochre (--color-state) is reserved for states, never decoration.
+ * Design tokens for «Atlántico y Monte».
+ * Colours resolve with light-dark() from prefers-color-scheme or an explicit
+ * [data-theme] attribute, so dark mode follows OS preference without flash and
+ * switches smoothly when toggled manually.
+ * Primary ink (--color-ink) reaches WCAG AAA (7:1) on every surface; all
+ * secondary, accent and semantic status pairs reach at least WCAG AA (4.5:1),
+ * and prefers-contrast: more raises every text/surface pair back to AAA (7:1).
  */
 @layer tokens {
   :root {
     color-scheme: light dark;
 
-    --color-paper: light-dark(#f6f1e7, #141619);
-    --color-surface: light-dark(#fffcf5, #1d2024);
-    --color-ink: light-dark(#1d1c19, #eeeae0);
-    --color-ink-muted: light-dark(#3d3a33, #d3cdc0);
-    --color-link: light-dark(#1c3f54, #a8d0e6);
-    --color-link-visited: light-dark(#3d2f5c, #cfc3ee);
-    --color-accent: light-dark(#1f4527, #a9d8b0);
-    --color-state: light-dark(#573a00, #f2c879);
+    --color-paper: light-dark(#f7f8f6, #0f171a);
+    --color-surface: light-dark(#ffffff, #162024);
+    --color-surface-subtle: light-dark(#eef1ed, #1e2a2f);
+    --color-ink: light-dark(#141b19, #f0f4f2);
+    --color-ink-muted: light-dark(#47544f, #a6b5b0);
+    --color-link: light-dark(#0e4d64, #67c6e3);
+    --color-link-visited: light-dark(#4c3a75, #c4b5fd);
+    --color-accent: light-dark(#0f5132, #4ade95);
+    --color-state: light-dark(#7a4b00, #fbbf24);
     --color-focus: light-dark(#0f3554, #ffd27a);
-    --color-rule: light-dark(#6e685c, #8d877b);
+    --color-rule: light-dark(#62706b, #7a8d94);
+    --color-border: light-dark(#cbd3cd, #2b3b42);
+    --color-border-strong: light-dark(#62706b, #7a8d94);
 
-    --font-body: 'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible Next Fallback', system-ui, sans-serif;
-    --font-heading: 'Source Serif 4', 'Source Serif 4 Fallback', Georgia, serif;
-    --font-size-body: 1.125rem;
-    --font-size-small: 1rem;
-    --font-size-h1: clamp(1.875rem, 1.4rem + 2vw, 2.75rem);
-    --font-size-h2: clamp(1.5rem, 1.25rem + 1vw, 2rem);
-    --font-size-h3: 1.3125rem;
-    --line-height-body: 1.6;
+    --color-primary: light-dark(#0f5132, #4ade95);
+    --color-on-primary: light-dark(#ffffff, #062817);
+    --color-secondary: light-dark(#0e4d64, #67c6e3);
+
+    --color-eval-favorable-fg: light-dark(#0f5132, #6ee7b7);
+    --color-eval-favorable-bg: light-dark(#e6f4ec, #102d22);
+    --color-eval-favorable-border: light-dark(#74c69d, #10b981);
+    --color-eval-mixed-fg: light-dark(#7a4b00, #fbbf24);
+    --color-eval-mixed-bg: light-dark(#fef3c7, #2e2208);
+    --color-eval-mixed-border: light-dark(#f59e0b, #d97706);
+    --color-eval-unfavorable-fg: light-dark(#8e1f2a, #fda4af);
+    --color-eval-unfavorable-bg: light-dark(#fce8ea, #35161b);
+    --color-eval-unfavorable-border: light-dark(#e11d48, #f43f5e);
+    --color-eval-incomplete-fg: light-dark(#3e4c52, #cbd5db);
+    --color-eval-incomplete-bg: light-dark(#edf1f3, #1f2a30);
+    --color-eval-incomplete-border: light-dark(#64748b, #94a3b8);
+
+    --font-body: 'Inter', 'Inter Fallback', system-ui, sans-serif;
+    --font-heading: 'Plus Jakarta Sans', 'Plus Jakarta Sans Fallback', system-ui, sans-serif;
+    --font-size-body: 1rem;
+    --font-size-small: 0.875rem;
+    --font-size-h1: clamp(2rem, 1.5rem + 2vw, 2.75rem);
+    --font-size-h2: clamp(1.375rem, 1.2rem + 0.8vw, 1.75rem);
+    --font-size-h3: 1.125rem;
+    --line-height-body: 1.55;
     --line-height-heading: 1.2;
     --measure: 66ch;
 
@@ -42,14 +63,24 @@
     --page-gutter: clamp(1rem, 4vw, 2.5rem);
 
     --border-thin: 0.0625rem;
-    --focus-width: 0.1875rem;
+    --focus-width: 0.125rem;
     --target-min: 2.75rem;
+    --shadow-card: 0 2px 8px rgb(20 27 25 / 0.04);
+  }
+
+  :root[data-theme='light'] {
+    color-scheme: light;
+  }
+
+  :root[data-theme='dark'] {
+    color-scheme: dark;
   }
 
   @media (prefers-contrast: more) {
     :root {
       --color-paper: light-dark(#ffffff, #000000);
       --color-surface: light-dark(#ffffff, #000000);
+      --color-surface-subtle: light-dark(#ffffff, #000000);
       --color-ink: light-dark(#000000, #ffffff);
       --color-ink-muted: light-dark(#000000, #ffffff);
       --color-link: light-dark(#002a45, #cde9ff);
@@ -58,6 +89,23 @@
       --color-state: light-dark(#3f2a00, #ffe2a8);
       --color-focus: light-dark(#000000, #ffffff);
       --color-rule: light-dark(#000000, #ffffff);
+      --color-border: light-dark(#000000, #ffffff);
+      --color-border-strong: light-dark(#000000, #ffffff);
+      --color-primary: light-dark(#0f2e16, #ccf2d2);
+      --color-on-primary: light-dark(#ffffff, #000000);
+      --color-secondary: light-dark(#002a45, #cde9ff);
+      --color-eval-favorable-fg: light-dark(#0f2e16, #ccf2d2);
+      --color-eval-favorable-bg: light-dark(#ffffff, #000000);
+      --color-eval-favorable-border: light-dark(#000000, #ffffff);
+      --color-eval-mixed-fg: light-dark(#3f2a00, #ffe2a8);
+      --color-eval-mixed-bg: light-dark(#ffffff, #000000);
+      --color-eval-mixed-border: light-dark(#000000, #ffffff);
+      --color-eval-unfavorable-fg: light-dark(#5c000b, #ffd0d5);
+      --color-eval-unfavorable-bg: light-dark(#ffffff, #000000);
+      --color-eval-unfavorable-border: light-dark(#000000, #ffffff);
+      --color-eval-incomplete-fg: light-dark(#000000, #ffffff);
+      --color-eval-incomplete-bg: light-dark(#ffffff, #000000);
+      --color-eval-incomplete-border: light-dark(#000000, #ffffff);
     }
   }
 }
