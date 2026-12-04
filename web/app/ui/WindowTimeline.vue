@@ -22,8 +22,8 @@ const VIEW_WIDTH = 800
 const ROW_HEIGHT = 34
 const ROW_GAP = 8
 const AXIS_HEIGHT = 24
-const LABEL_FIT_MIN_WIDTH = 250
-const OUTSIDE_LABEL_RESERVE = 250
+const LABEL_FIT_MIN_WIDTH = 290
+const OUTSIDE_LABEL_RESERVE = 290
 
 const text = computed(() => uiMessages[props.locale].timeline)
 const layout = computed(() => buildTimelineLayout(props.items))
@@ -63,7 +63,8 @@ function barMetrics(bar: TimelineBar, index: number) {
   const width = (bar.widthPercent / 100) * VIEW_WIDTH
   const inside = width >= LABEL_FIT_MIN_WIDTH
   const after = !inside && x + width + OUTSIDE_LABEL_RESERVE <= VIEW_WIDTH
-  if (inside) {
+  const before = !inside && !after && x >= OUTSIDE_LABEL_RESERVE
+  if (inside || (!after && !before && VIEW_WIDTH - x >= x)) {
     return { y, x, width, labelAnchor: 'start' as const, iconX: x + 10, textX: x + 28 }
   }
   if (after) {
@@ -115,7 +116,7 @@ const rows = computed(() => (
       role="img"
       :aria-label="summaryLabel"
       :viewBox="`0 0 ${VIEW_WIDTH} ${svgHeight}`"
-      class="block h-auto w-full select-none overflow-visible"
+      class="block h-auto w-full select-none"
     >
       <g
         v-for="row in rows"

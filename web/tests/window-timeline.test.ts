@@ -139,6 +139,23 @@ describe('WindowTimeline', () => {
     expect(wrapper.get('figcaption').text()).toContain('4 h por ventana')
     expect(wrapper.get('svg[role="img"]').attributes('aria-label')).toContain('Línea temporal de una ventana candidata')
   })
+
+  it('places labels inside wide trailing bars or before narrow trailing bars without overflowing the SVG box', () => {
+    const wrapper = mount(WindowTimeline, {
+      props: {
+        locale: 'gl',
+        items: [
+          makeItem({ key: '1', startInstant: '2026-10-21T06:00:00Z', endInstant: '2026-10-21T08:00:00Z', category: 'favorable' }),
+          makeItem({ key: '2', startInstant: '2026-10-21T17:00:00Z', endInstant: '2026-10-21T19:00:00Z', category: 'incomplete' }),
+        ],
+      },
+    })
+    const svg = wrapper.get('svg[role="img"]')
+    expect(svg.classes()).not.toContain('overflow-visible')
+    const bars = svg.findAll('[data-timeline-bar]')
+    expect(bars[0]!.get('text').attributes('text-anchor')).toBe('start')
+    expect(bars[1]!.get('text').attributes('text-anchor')).toBe('end')
+  })
 })
 
 describe('RouteCandidateWindows timeline integration', () => {
@@ -151,7 +168,7 @@ describe('RouteCandidateWindows timeline integration', () => {
         rows: [
           {
             key: '0',
-            category: 'favorable',
+            category: 'incomplete',
             limit: '',
             start: { instant: '2026-12-04T07:00:00Z', label: '08:00' },
             end: { instant: '2026-12-04T12:00:00Z', label: '13:00' },
@@ -159,7 +176,7 @@ describe('RouteCandidateWindows timeline integration', () => {
             window: {
               start: '2026-12-04T07:00:00Z',
               end: '2026-12-04T12:00:00Z',
-              category: 'favorable',
+              category: 'incomplete',
               indicators: [],
               snowReadings: [],
               snowAbsences: [],
@@ -172,6 +189,7 @@ describe('RouteCandidateWindows timeline integration', () => {
 
     const timeline = wrapper.get('figure[data-window-timeline]')
     expect(timeline.text()).toContain('5 h por xanela')
+    expect(timeline.get('[data-timeline-bar] text').text()).toBe('08:00–13:00 · Valoración incompleta')
     const list = wrapper.get('ol.candidate-windows')
     expect(timeline.element.compareDocumentPosition(list.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
@@ -195,7 +213,7 @@ describe('LocationCandidateDays timeline integration', () => {
     const point = { latitude: 42.8806, longitude: -8.5457 }
     const candidates = [
       makeCandidateWindow('2026-10-21T08:00:00Z', 2, 'favorable'),
-      makeCandidateWindow('2026-10-21T10:00:00Z', 2, 'mixed'),
+      makeCandidateWindow('2026-10-21T10:00:00Z', 2, 'incomplete'),
       makeCandidateWindow('2026-10-22T09:00:00Z', 2, 'unfavorable'),
     ]
 
@@ -211,7 +229,9 @@ describe('LocationCandidateDays timeline integration', () => {
 
     const timeline = wrapper.get('figure[data-window-timeline]')
     expect(timeline.text()).toContain('2 h por xanela')
-    expect(timeline.findAll('[data-timeline-bar]').map((b) => b.attributes('data-category'))).toEqual(['favorable', 'mixed'])
+    expect(timeline.findAll('[data-timeline-bar]').map((b) => b.attributes('data-category'))).toEqual(['favorable', 'incomplete'])
+    expect(timeline.findAll('[data-timeline-bar] text')[1]!.text()).toContain('Valoración incompleta')
+    expect(timeline.findAll('[data-timeline-bar] text')[1]!.text()).not.toContain('faltan datos')
 
     const list = wrapper.get('ol.candidate-windows')
     expect(timeline.element.compareDocumentPosition(list.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()

@@ -39,13 +39,16 @@ const props = defineProps<{
 
 const text = computed(() => messages[props.locale].evaluation)
 const timelineItems = computed<WindowTimelineItem[]>(() => (
-  props.rows.map((row) => ({
-    key: row.key,
-    startInstant: row.start.instant,
-    endInstant: row.end.instant,
-    category: row.category,
-    categoryLabel: text.value.categories[row.category],
-  }))
+  props.rows.map((row) => {
+    const label = text.value.categories[row.category]
+    return {
+      key: row.key,
+      startInstant: row.start.instant,
+      endInstant: row.end.instant,
+      category: row.category,
+      categoryLabel: label.split(':')[0] ?? label,
+    }
+  })
 ))
 </script>
 

@@ -85,7 +85,7 @@ const timelineItems = computed<WindowTimelineItem[]>(() => (
     startInstant: row.window.start,
     endInstant: row.window.end,
     category: row.window.category,
-    categoryLabel: row.category,
+    categoryLabel: row.category.split(':')[0] ?? row.category,
   }))
 ))
 

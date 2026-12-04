@@ -26,13 +26,13 @@ useHead({ ...head, meta: [...head.meta, { name: 'referrer', content: 'same-origi
       <h1 class="m-0 font-heading text-3xl font-bold tracking-tight text-ink sm:text-4xl">
         {{ text.heading }}
       </h1>
-      <p class="m-0 max-w-3xl text-base leading-relaxed text-ink">
+      <p class="m-0 max-w-3xl text-lg leading-relaxed text-ink">
         {{ text.explanation }}
       </p>
-      <p class="m-0 max-w-3xl text-sm leading-relaxed text-ink-muted">
+      <p class="m-0 max-w-3xl text-base leading-relaxed text-ink-muted">
         {{ text.uncertainty }}
       </p>
-      <p class="m-0 max-w-3xl text-sm leading-relaxed text-ink-muted">
+      <p class="m-0 max-w-3xl text-base leading-relaxed text-ink-muted">
         {{ text.snow }}
       </p>
     </div>

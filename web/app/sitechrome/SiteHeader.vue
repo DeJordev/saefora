@@ -235,6 +235,10 @@ onMounted(() => {
       display: none;
     }
 
+    .site-header-theme-placeholder {
+      inline-size: calc(2 * var(--target-min) + var(--space-xs));
+    }
+
     .site-header-menu-trigger {
       display: inline-flex;
     }

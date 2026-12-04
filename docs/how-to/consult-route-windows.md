@@ -76,7 +76,9 @@ a duración valorada. As xanelas comezan en horas en punto desde a consulta e
 chegan ata onde alcanza a predición dispoñible, non a un número fixo de días.
 
 O selector «Día» ofrece só os días con xanelas, segundo a data local de inicio
-en Europe/Madrid, e comeza no primeiro. Cada xanela mostra a súa hora de inicio
+en Europe/Madrid, e comeza no primeiro. Unha liña temporal resume visualmente as
+horas, as formas e as categorías das xanelas dese día antes da lista detallada.
+Cada xanela mostra a súa hora de inicio
 coa diferenza con UTC (por exemplo, `02:00 (UTC+01:00)`), a data do final se
 remata ao día seguinte e unha categoría en texto. A categoría é a da evidencia
 menos favorable, nesta orde: desfavorable, incompleta, mixta e favorable.
@@ -118,7 +120,7 @@ dispoñibilidade da API e a data de referencia da execución promovida de WRF
 1 km no arquivo monitorizado. O aviso de antigüidade aparece cando a
 referencia do modelo supera as 36 horas.
 
-As catro páxinas pódense ler sen JavaScript. Usa «Castellano» ou «Galego»
+As catro páxinas pódense ler sen JavaScript. Usa «Español» ou «Galego»
 dentro de cada páxina para abrir a mesma explicación no outro idioma.
 En «Estado do servizo», as dúas lecturas quedan pendentes ata que a web
 poida consultalas con JavaScript.

@@ -31,7 +31,7 @@ dispoñibilidade da API e a data de referencia da execución promovida de WRF
 1 km no arquivo monitorizado. O aviso de antigüidade aparece cando a
 referencia do modelo supera as 36 horas.
 
-As catro páxinas pódense ler sen JavaScript. Usa «Castellano» ou «Galego»
+As catro páxinas pódense ler sen JavaScript. Usa «Español» ou «Galego»
 dentro de cada páxina para abrir a mesma explicación no outro idioma.
 En «Estado do servizo», as dúas lecturas quedan pendentes ata que a web
 poida consultalas con JavaScript.
@@ -117,7 +117,8 @@ válidos, a consulta en curso continúa co punto anterior. Editar os campos sen
 confirmalos tampouco a cambia.
 
 A lista titúlase coa duración consultada, por exemplo «Xanelas candidatas de
-4 horas», e amosa un só día. Cada xanela candidata indica o inicio e o fin na
+4 horas», e amosa un só día, encabezado por unha liña temporal coas franxas
+horarias, formas e categorías das xanelas. Cada xanela candidata indica o inicio e o fin na
 hora de Galicia, coa diferenza respecto a UTC, e a data do fin se cae noutro
 día. Na noite do
 cambio de hora de outono a mesma hora aparece dúas veces; a diferenza horaria
@@ -367,7 +368,8 @@ as horas e as comparacións.
   confirmado, e cada variable pode vir dunha coordenada efectiva distinta. Non se usa
   a altitude. Ningunha categoría garante o tempo nin a seguridade.
 - A busca e a consulta precisan JavaScript. Sen el, a páxina mantén a
-  explicación, a navegación e a metodoloxía cun aviso.
+  explicación, a navegación e a metodoloxía cun aviso. O almacenamento local
+  (`localStorage`) só garda a preferencia visual de tema se a escolles manualmente.
 
 O detalle de cada regra está en
 [Consulta dunha localización](../explanation/location-consultation.md) e na

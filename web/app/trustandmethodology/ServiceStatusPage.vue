@@ -104,7 +104,7 @@ async function readForecast(signal: AbortSignal) {
         class="flex flex-col justify-between gap-4"
       >
         <div class="space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-col items-start gap-2">
             <h2
               id="api-heading"
               class="mt-0 mb-0"
@@ -133,7 +133,7 @@ async function readForecast(signal: AbortSignal) {
         class="flex flex-col justify-between gap-4"
       >
         <div class="space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-col items-start gap-2">
             <h2
               id="forecast-heading"
               class="mt-0 mb-0"

@@ -181,7 +181,7 @@ function retry() {
     >
       {{ text.heading }}
     </h2>
-    <p class="m-0 text-sm text-ink-muted">
+    <p class="m-0 text-xs leading-relaxed text-ink-muted">
       {{ text.disclosure }}
     </p>
     <p

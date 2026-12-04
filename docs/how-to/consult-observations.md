@@ -29,7 +29,9 @@ interpolado. En «Cobertura do arquivo» podes ver o primeiro e o último día
 con valor e cantos días teñen medida por magnitude, con posibles ocos entre
 esas datas. O resumo identifica a fonte MeteoGalicia e liga a súa licenza.
 
-O detalle horario cárgase ao abrir un día arquivado e mostra os instantes
+O detalle horario cárgase ao abrir un día arquivado, amosa primeiro unha
+gráfica por magnitude (diferenciando medidas orixinais válidas e valores
+interpolados, sen unir os ocos sen medida) e presenta na táboa os instantes
 na hora de Galicia co seu desfase UTC. O día do arquivo abrangue as lecturas
 etiquetadas de 01:00 UTC a 00:00 UTC do día seguinte, ambas incluídas.
 Se faltan as medidas diarias, o arquivo só amosa as horas que xa gardara.
@@ -49,7 +51,9 @@ exacto nos anos bisestos. Nos demais, a xanela estacional céntrase no
 consultado.
 
 Cada magnitude conta os seus días con medidas orixinais válidas e calcula
-unha mediana por xanela anual. Se contribúen polo menos tres anos, móstrase a
+unha mediana por xanela anual. Cando hai datos numéricos, unha gráfica acompaña
+a táboa coa serie anual, a banda de contexto estacional de ±15 días e a mediana
+de referencia. Se contribúen polo menos tres anos, móstrase a
 mediana desas medianas. Con menos anos quedan visibles as filas individuais.
 As comparativas describen os datos da estación consultada.
 

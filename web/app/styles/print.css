@@ -22,6 +22,8 @@
     .site-footer nav,
     main button,
     main .field,
+    main div:has(> .field:only-child),
+    main div:has(> search:only-child),
     [data-route-map],
     [data-catalogue-map],
     [data-location-map],

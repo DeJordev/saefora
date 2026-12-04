@@ -13,10 +13,21 @@
 
 @font-face {
   font-family: 'Inter Fallback';
-  src: local('Arial'), local('ArialMT');
-  size-adjust: 107%;
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans');
+  font-weight: 100 599;
+  size-adjust: 105.7%;
   ascent-override: 90%;
-  descent-override: 22.4%;
+  descent-override: 25%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Inter Fallback';
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('Arial');
+  font-weight: 600 900;
+  size-adjust: 101%;
+  ascent-override: 90%;
+  descent-override: 25%;
   line-gap-override: 0%;
 }
 
@@ -30,9 +41,20 @@
 
 @font-face {
   font-family: 'Plus Jakarta Sans Fallback';
-  src: local('Arial'), local('ArialMT');
-  size-adjust: 104.5%;
-  ascent-override: 96%;
-  descent-override: 24%;
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans');
+  font-weight: 200 599;
+  size-adjust: 107%;
+  ascent-override: 89.5%;
+  descent-override: 25%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Plus Jakarta Sans Fallback';
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('Arial');
+  font-weight: 600 800;
+  size-adjust: 100%;
+  ascent-override: 89.5%;
+  descent-override: 25%;
   line-gap-override: 0%;
 }
