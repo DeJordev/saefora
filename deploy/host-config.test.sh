@@ -13,7 +13,9 @@
 # settings per account with `sshd -T` on top of the system's own sshd_config,
 # `visudo -cf` on the sudoers rule, `apt-config` on the upgrade policy and that
 # every sysctl key exists in the running kernel. Nothing is installed or loaded
-# into the host's own firewall, sshd or kernel.
+# into the host's own firewall, sshd or kernel. SAEFORA_HOST_VERIFY_UNITS=0 skips
+# only the unit check, whose commands come from a release, on a host that has
+# none yet; provision-vps.sh sets it before the first deployment.
 set -eu
 
 deploy="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
@@ -252,7 +254,11 @@ verify_linux_hardening() {
 }
 
 if [ "${SAEFORA_HOST_VERIFY:-}" = 1 ]; then
-	systemd-analyze verify "$units"/*.service "$units"/*.timer || fail 'systemd-analyze verify'
+	if [ "${SAEFORA_HOST_VERIFY_UNITS:-1}" = 1 ]; then
+		systemd-analyze verify "$units"/*.service "$units"/*.timer || fail 'systemd-analyze verify'
+	else
+		printf 'host-config: units not verified: their commands arrive with the first release\n' >&2
+	fi
 	nft -c -f "$ruleset" || fail 'nft -c'
 	verify_linux_hardening
 fi

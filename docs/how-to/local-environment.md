@@ -50,6 +50,18 @@ comproba só se está definida, sen imprimila:
 test -n "${METEOSIX_API_KEY//[[:space:]]/}" && echo definida || echo falta
 ```
 
+## Actualizar PostGIS nun volume existente
+
+Cando cambia a imaxe fixada, `make dev-db` recrea o contedor co mesmo volume,
+pero a extensión da base segue na versión anterior ata actualizala. Faino unha
+vez, sen perder datos:
+
+```sh
+make dev-db
+docker compose -f deploy/dev/compose.yaml exec postgres \
+  psql -U saefora -d saefora -c 'ALTER EXTENSION postgis UPDATE'
+```
+
 ## Volver a un volume baleiro
 
 Isto **elimina os datos da base local de desenvolvemento**. Comproba antes que

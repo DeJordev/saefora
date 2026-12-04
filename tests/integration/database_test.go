@@ -36,7 +36,7 @@ func TestDevelopmentDatabaseHasExpectedPlatform(t *testing.T) {
 	if err := pool.QueryRow(ctx, "SELECT postgis_lib_version()").Scan(&postGISVersion); err != nil {
 		t.Fatalf("query PostGIS version: %v", err)
 	}
-	if !strings.HasPrefix(postGISVersion, "3.6.") {
-		t.Fatalf("expected PostGIS 3.6.x, got %q", postGISVersion)
+	if !strings.HasPrefix(postGISVersion, "3.7.") {
+		t.Fatalf("expected PostGIS 3.7.x, got %q", postGISVersion)
 	}
 }

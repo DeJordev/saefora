@@ -15,7 +15,9 @@ Na máquina de operación:
   clave de host do servidor xa gardada nun `known_hosts`: unha clave
   descoñecida fai fallar a conexión.
 
-No servidor, o que prepara o runbook: `/opt/saefora/releases/` de
+No servidor, o que deixa
+[`provision-vps.sh`](../../deploy/bootstrap/provision-vps.sh) segundo o
+runbook: `/opt/saefora/releases/` de
 `root:saefora_deploy` con modo `1775`, `/usr/local/sbin/saefora-activate` e
 a regra de `sudo` que só permite executalo, as unidades `systemd`
 instaladas, `/etc/saefora/saefora.env` cun `DATABASE_URL` de nome de base e

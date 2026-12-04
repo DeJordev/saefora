@@ -2,15 +2,16 @@
 
 Este runbook prepara desde cero o servidor de produción e a máquina de copias
 externa, que tamén fai a monitorización externa, e describe as comprobacións
-periódicas. Todos os pasos son manuais: ningún script do repositorio se
-conecta a un servidor salvo o
-[despregamento](deploy-and-rollback.md) e a [copia](backup-and-restore.md).
+periódicas. O servidor de produción prepárase cun script que se executa nel;
+o resto dos pasos son manuais. Ningún script do repositorio se conecta a un
+servidor salvo o [despregamento](deploy-and-rollback.md) e a
+[copia](backup-and-restore.md).
 Os valores reais (hosts, claves, contrasinais, chats) só existen nos
 servidores; nunca se gardan no repositorio.
 
 | Máquina | Contido |
 |---|---|
-| Produción | PostgreSQL 18 con PostGIS 3.6, Caddy fixado, binarios Go, versións web estáticas, temporizadores `systemd` e `nftables`. Sen Node.js nin código fonte. |
+| Produción | PostgreSQL 18 con PostGIS 3.7, Caddy fixado, binarios Go, versións web estáticas, temporizadores `systemd` e `nftables`. Sen Node.js nin código fonte. |
 | Copias externa | Restic, a extracción diaria da copia e Uptime Kuma. |
 
 ## Antes de reprovisionar un servidor existente
@@ -47,137 +48,120 @@ executa ningunha orde destrutiva ata completar estes tres pasos.
 
 ## Preparar o servidor de produción
 
-### Paquetes, usuarios e directorios
+O servidor parte dun Debian 13 (`trixie`) recén instalado, cun administrador
+que entra por SSH cunha clave `ed25519` e usa `sudo`.
+[`provision-vps.sh`](../../deploy/bootstrap/provision-vps.sh) prepárao e
+endurece; pódese repetir, e unha segunda execución non cambia nada.
 
-Instala PostgreSQL 18, PostGIS 3.6, `rsync`, `curl` e `nftables`. Crea os
-usuarios do sistema:
+### Antes de executalo
 
-```sh
-sudo useradd --system --home-dir /nonexistent --shell /usr/sbin/nologin saefora
-sudo useradd --system --home-dir /nonexistent --shell /usr/sbin/nologin saefora-caddy
-sudo useradd --system --create-home --shell /bin/sh saefora_backup
-sudo useradd --create-home --shell /bin/sh saefora_deploy
-sudo install -d -m 0755 /opt/saefora /etc/saefora
-sudo install -d -o root -g saefora_deploy -m 1775 /opt/saefora/releases
-```
-
-`saefora_backup` precisa un intérprete porque `sshd` executa con el o comando
-forzado; a súa clave non pode pedir outra orde.
-
-A conta SSH de despregamento, `saefora_deploy`, sobe cada versión sen `sudo`
-a un directorio novo de `/opt/saefora/releases`. O bit *sticky* impide que
-borre ou renomee as versións que xa pasaron a root. O seu único comando con
-`sudo` é `/usr/local/sbin/saefora-activate`; os despregamentos de
-[despregar e reverter](deploy-and-rollback.md) non precisan outro.
-
-### Base de datos
-
-Como `postgres`, crea o rol da aplicación cun contrasinal novo, a base e a
-extensión, que a primeira migración non pode crear sen superusuario:
+Na máquina de operación, xera fóra do repositorio a clave da conta de
+despregamento e sobe ao administrador a configuración e a clave pública:
 
 ```sh
-sudo runuser -u postgres -- createuser --pwprompt saefora
-sudo runuser -u postgres -- createdb --owner=saefora saefora
-sudo runuser -u postgres -- psql -d saefora -c 'CREATE EXTENSION postgis'
+ssh-keygen -t ed25519 -C saefora-deploy -f ~/.ssh/saefora_deploy_ed25519
+rsync -r deploy/ "$SAEFORA_ADMIN:saefora-deploy/"
+scp ~/.ssh/saefora_deploy_ed25519.pub "$SAEFORA_ADMIN:saefora-deploy/deploy.pub"
 ```
 
-Para a conta de copias, cun rol do mesmo nome e autenticación *peer* local:
+A clave pública da [máquina de copias externa](#preparar-a-máquina-de-copias-externa)
+súbese igual como `backup.pub`; se aínda non existe, omite `--backup-key` e
+volve executar o script cando a teñas. Se o SSH non vai escoitar no porto 22,
+cambia `Port` en [`10-saefora-hardening.conf`](../../deploy/sshd/10-saefora-hardening.conf)
+e `ssh_port` en [`saefora.nft`](../../deploy/nftables/saefora.nft) antes de
+executalo.
+
+### Executar
+
+Garda unha segunda sesión SSH aberta e, no servidor:
 
 ```sh
-sudo runuser -u postgres -- psql -d saefora -c 'CREATE ROLE saefora_backup LOGIN'
-sudo runuser -u postgres -- psql -d saefora -c 'GRANT CONNECT ON DATABASE saefora TO saefora_backup'
-sudo runuser -u postgres -- psql -d saefora -c 'GRANT pg_read_all_data TO saefora_backup'
+sudo sh ~/saefora-deploy/bootstrap/provision-vps.sh --admin "$USER" \
+  --deploy-key ~/saefora-deploy/deploy.pub --backup-key ~/saefora-deploy/backup.pub
 ```
+
+Antes de cambiar nada comproba que o servidor é Debian 13, que se executa
+como root e que o administrador xa ten unha clave `ed25519` autorizada e cada
+ficheiro de clave leva exactamente unha `ed25519`, o único tipo que `sshd`
+acepta despois. Se algo falla, remata con estado 2 sen tocar o servidor. Logo:
+
+1. Instala de Debian `rsync`, `curl`, `sudo`, `nftables`,
+   `unattended-upgrades` e `systemd-timesyncd`, e PostgreSQL 18 con PostGIS
+   desde o repositorio oficial PGDG.
+2. Pon o reloxo en UTC sincronizado e aplica o endurecemento do núcleo
+   ([`sysctl`](../../deploy/sysctl/90-saefora-hardening.conf)) e as
+   [actualizacións de seguridade automáticas](../../deploy/apt/50unattended-upgrades-saefora),
+   que nunca reinician o servidor.
+3. Crea as contas `saefora`, `saefora-caddy`, `saefora_backup` e
+   `saefora_deploy`, e `/opt/saefora/releases` de `root:saefora_deploy` con
+   modo `1775`.
+4. Crea os roles `saefora`, sen superusuario, e `saefora_backup`, que le con
+   `pg_read_all_data` e entra por autenticación *peer* local, a base `saefora`
+   e a extensión PostGIS, que a primeira migración non pode crear sen
+   superusuario.
+5. Crea `/etc/saefora/saefora.env` (`root:saefora`, `0640`) cun contrasinal da
+   base e unha `ROUTE_PUBLICATION_TOKEN_KEY` novos, que non mostra, e
+   `/etc/saefora/telegram.env` (`root:root`, `0600`). Nunca reescribe un
+   ficheiro que xa existe: o contrasinal do seu `DATABASE_URL` pasa a ser o do
+   rol `saefora`.
+6. Instala como root, fóra das versións subidas, `saefora-activate`,
+   `saefora-rollback`, o comando forzado `saefora-vps-export-backup` e a
+   biblioteca que comparten, e as unidades `systemd`; habilita a API e Caddy
+   sen arrincalos, porque aínda non hai versión.
+7. Comproba con `nft -c` e carga o cortalumes, e inclúeo en
+   `/etc/nftables.conf` para o arranque.
+8. Instala as claves autorizadas de `saefora_deploy` e `saefora_backup`,
+   propiedade de root para que as contas non poidan cambialas; a de copias
+   coa forma de [`authorized_keys.example`](../../deploy/backup/authorized_keys.example).
+   Despois instala a regra [`sudoers`](../../deploy/sudoers/saefora-deploy),
+   validada con `visudo -cf`, que só permite a `saefora_deploy` executar
+   `saefora-activate` como root.
+9. Por último instala o endurecemento de `sshd` e `05-saefora-admin.conf`, que
+   mantén o administrador en `AllowUsers`, só se `sshd -t` os acepta, e recarga
+   `sshd`.
+10. Remata con `SAEFORA_HOST_VERIFY=1 host-config.test.sh` e
+    `provisioned`. Mentres non hai versión as unidades non se poden verificar,
+    porque os seus comandos chegan con ela.
+
+Antes de pechar a sesión aberta, comproba desde a máquina de operación que o
+administrador entra nunha sesión nova e que a conta de despregamento só ten
+o seu comando:
+
+```sh
+ssh -i ~/.ssh/saefora_deploy_ed25519 saefora_deploy@servidor sudo -n -l
+```
+
+A conta `saefora_deploy` sobe cada versión sen `sudo` a un directorio novo de
+`/opt/saefora/releases`. O bit *sticky* impide que borre ou renomee as
+versións que xa pasaron a root. `saefora-activate` nunca executa como root un
+ficheiro dunha versión subida: valida Caddy como `saefora-caddy` e aplica as
+migracións como `saefora`. Volve executar o script cando cambien os scripts,
+as unidades ou a configuración de `deploy/`.
+
+A política do cortalumes limita por cliente as conexións SSH novas (6 por
+minuto, ráfaga de 10) e as HTTP(S), e non garda enderezos en disco.
 
 ### Ambiente
 
-Desde as plantillas de [`deploy/env`](../../deploy/env), copiadas ao servidor
-e completadas alí:
+Completa no servidor os valores baleiros dos ficheiros que creou o script,
+como mínimo `METEOSIX_API_KEY`:
 
 | Ficheiro | Plantilla | Propietario e modo |
 |---|---|---|
 | `/etc/saefora/saefora.env` | `production.env.example` | `root:saefora`, `0640` |
 | `/etc/saefora/telegram.env` | `telegram.env.example`, con `SAEFORA_ALERT_HOST=vps` | `root:root`, `0600` |
-| `/etc/saefora/caddy.env` | Opcional: variables do [`Caddyfile`](../../deploy/caddy/Caddyfile) para outra orixe | `root:root`, `0644` |
+| `/etc/saefora/caddy.env` | Opcional, creado a man: variables do [`Caddyfile`](../../deploy/caddy/Caddyfile) para outra orixe | `root:root`, `0644` |
 
-Cada variable da aplicación está en [variables de ambiente](../reference/environment.md).
-`ROUTE_PUBLICATION_TOKEN_KEY` xérase con `openssl rand -base64 32`; cambiala
-cambia todos os tokens públicos de publicación.
-
-### Unidades e cortalumes
-
-Desde a raíz do repositorio na máquina de operación, sobe a configuración
-a un directorio temporal:
-
-```sh
-rsync -r deploy/ "$SAEFORA_VPS:saefora-deploy/"
-```
-
-No servidor, instala as unidades e habilita os dous servizos sen
-arrincalos, porque aínda non hai versión:
-
-```sh
-sudo install -m 0644 ~/saefora-deploy/systemd/*.service ~/saefora-deploy/systemd/*.timer /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable saefora-api.service saefora-caddy.service
-```
-
-Instala tamén, como root e fóra das versións subidas, os scripts de
-activación e de restauración e a biblioteca que comparten:
-
-```sh
-sudo install -d -o root -g root -m 0755 /usr/local/lib/saefora
-sudo install -o root -g root -m 0644 ~/saefora-deploy/scripts/host-release.sh /usr/local/lib/saefora/host-release.sh
-sudo install -o root -g root -m 0755 ~/saefora-deploy/scripts/activate.sh /usr/local/sbin/saefora-activate
-sudo install -o root -g root -m 0755 ~/saefora-deploy/scripts/rollback.sh /usr/local/sbin/saefora-rollback
-sudo visudo -cf ~/saefora-deploy/sudoers/saefora-deploy
-sudo install -o root -g root -m 0440 ~/saefora-deploy/sudoers/saefora-deploy /etc/sudoers.d/saefora-deploy
-```
-
-A última orde instala a regra de
-[`deploy/sudoers/saefora-deploy`](../../deploy/sudoers/saefora-deploy), que
-permite a `saefora_deploy` executar só `saefora-activate` como root.
-
-`saefora-activate` nunca executa como root un ficheiro dunha versión subida:
-valida Caddy como `saefora-caddy` e aplica as migracións como `saefora`.
-Repite esta instalación cando cambien eses scripts.
-
-Para o cortalumes, garda unha segunda sesión SSH aberta, comproba e carga a
-política e inclúea na configuración de arranque de `nftables`:
-
-```sh
-sudo install -m 0644 ~/saefora-deploy/nftables/saefora.nft /etc/saefora/saefora.nft
-sudo nft -c -f /etc/saefora/saefora.nft
-sudo nft -f /etc/saefora/saefora.nft
-echo 'include "/etc/saefora/saefora.nft"' | sudo tee -a /etc/nftables.conf
-sudo systemctl enable nftables.service
-```
-
-Se o SSH non escoita no porto 22, cambia `ssh_port` no ficheiro antes de
-cargalo. A política limita por cliente as conexións SSH novas (6 por minuto,
-ráfaga de 10) e as HTTP(S), e non garda enderezos en disco.
-
-### Conta de copias
-
-Instala o comando forzado fóra das versións subidas, para que ningunha
-versión poida cambialo:
-
-```sh
-sudo install -o root -g root -m 0755 ~/saefora-deploy/backup/vps-export-backup.sh /usr/local/sbin/saefora-vps-export-backup
-```
-
-Instala despois a clave pública da máquina de copias externa, coa forma de
-[`authorized_keys.example`](../../deploy/backup/authorized_keys.example), como
-`~saefora_backup/.ssh/authorized_keys`, propiedade de root e modo `0644`, e o
-directorio `.ssh` propiedade de root e modo `0755`. Así a conta non pode
-cambiar as súas propias restricións.
+As plantillas están en [`deploy/env`](../../deploy/env) e cada variable da
+aplicación en [variables de ambiente](../reference/environment.md). Cambiar
+`ROUTE_PUBLICATION_TOKEN_KEY` cambia todos os tokens públicos de publicación.
 
 ### Primeira versión e temporizadores
 
-Fai o primeiro [despregamento](deploy-and-rollback.md). A xeración das páxinas
-precisa a API; nunha instalación nova sen versión anterior, xera a primeira
-cun catálogo baleiro desde unha API local e volve despregar despois de
-publicar rutas. Coa versión activa e dispoñible:
+Fai o primeiro [despregamento](deploy-and-rollback.md) con `--cold-start`, que
+xera a web co catálogo baleiro sen precisar a API, e volve executar
+`provision-vps.sh` coas mesmas opcións: agora verifica tamén as unidades.
+Coa versión activa e dispoñible:
 
 ```sh
 sudo systemctl enable --now saefora-forecast-sync.timer saefora-observations-sync.timer \
@@ -185,20 +169,37 @@ sudo systemctl enable --now saefora-forecast-sync.timer saefora-observations-syn
 systemctl list-timers 'saefora-*'
 ```
 
-A sincronización da predición só traballa cos obxectivos rexistrados; véxase
+Os despregamentos seguintes usan `--auto-web`. A sincronización da predición
+só traballa cos obxectivos rexistrados; véxase
 [xestionar obxectivos de predición](manage-forecast-targets.md).
 
 ### Comprobar a configuración no servidor
 
-Coa versión instalada, valida as unidades e a política co propio Linux do
-servidor:
+Cada execución de `provision-vps.sh` remata validando as unidades, a política
+e o endurecemento co propio Linux do servidor. Para comprobalo sen instalar
+nada:
 
 ```sh
 sudo SAEFORA_HOST_VERIFY=1 sh ~/saefora-deploy/host-config.test.sh
 ```
 
-Debe rematar con `host-config: all checks passed`. Repíteo despois de cada
-cambio nas unidades ou no cortalumes, e borra `~/saefora-deploy` ao rematar.
+Debe rematar con `host-config: all checks passed`. Borra `~/saefora-deploy`
+ao rematar.
+
+### Criptografía
+
+| Canle | Protección | Estado post-cuántico |
+|---|---|---|
+| HTTPS ([`Caddyfile`](../../deploy/caddy/Caddyfile)) | Só TLS 1.3; intercambio `X25519MLKEM768`, con `X25519` para clientes que non o teñen | Intercambio híbrido; certificado ACME clásico |
+| SSH (administración, despregamento e copias) | Intercambio `mlkem768x25519-sha256` ou `sntrup761x25519-sha512@openssh.com`, cifrado `chacha20-poly1305` ou `aes256-gcm`, MAC SHA-2 *encrypt-then-MAC*; só claves `ed25519` | Intercambio híbrido; claves de host e de usuario clásicas |
+| Copias en repouso (Restic) | AES-256 en modo CTR con Poly1305-AES e clave derivada con `scrypt` | Simétrico de 256 bits, sen criptografía de clave pública |
+
+O intercambio híbrido protexe xa a confidencialidade do tráfico gravado
+fronte a un descifrado cuántico futuro. As sinaturas seguen sendo clásicas:
+OpenSSH aínda non ofrece claves de host nin de usuario post-cuánticas
+estables, e Let's Encrypt non emite en produción certificados con sinaturas
+post-cuánticas (*Merkle Tree Certificates*). A autenticación depende de
+`ed25519` e da clave do certificado ata que existan.
 
 ## Preparar a máquina de copias externa
 

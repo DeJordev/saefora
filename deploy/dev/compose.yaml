@@ -2,7 +2,7 @@ name: saefora-dev
 
 services:
   postgres:
-    image: postgis/postgis:18-3.6@sha256:db8c151a4e1f4686b1a985a3490cf96f9f8c8c2725f58a46ef7a57e52f167cc3
+    image: postgis/postgis:18-3.7@sha256:50e0ff06abeb94b6722ec9b64ae06adea4271b0c7f200934b81be72a2d7a827a
     platform: linux/amd64
     environment:
       POSTGRES_DB: saefora

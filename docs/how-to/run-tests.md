@@ -954,6 +954,32 @@ argumento antes de tocar a base, a extracción da máquina de copias externa apl
 retención 7/5/12 e `restic check` e avisa por Telegram da etapa que falla, e a
 restauración só se fai con `--confirm-restore`, sobre unha base nova, e
 comproba a versión do esquema.
+[`deploy/bootstrap/provision-vps.test.sh`](../../deploy/bootstrap/provision-vps.test.sh)
+executa a preparación do servidor sobre unha raíz temporal
+(`SAEFORA_PROVISION_PREFIX`) con dobres de `apt-get`, das contas, `install`,
+PostgreSQL, `systemd`, `nft`, `sshd`, `visudo` e `ssh-keygen`: rexeita un
+sistema que non é Debian 13, unha execución sen root e calquera clave que
+deixaría fóra o administrador ou as contas antes de cambiar nada; comproba a
+orde segura (`sysctl` antes de `sudoers`, as claves antes de `sshd`, cada
+validador antes de instalar), que unha segunda pasada non recrea contas nin
+cambia segredos, que un `saefora.env` existente se conserva e que o
+contrasinal xerado non aparece en argumentos nin mensaxes. Para probalo con
+`dash`:
+
+```sh
+TEST_SHELL=dash dash deploy/bootstrap/provision-vps.test.sh
+```
+
+O ensaio real da preparación faise nun contedor desbotable de Debian 13 con
+`systemd` como proceso 1 e `openssh-server`, como un servidor recén
+instalado: `docker run --privileged --cgroupns=host -v
+/sys/fs/cgroup:/sys/fs/cgroup:rw` cun administrador de clave `ed25519` e o
+porto 22 publicado só en loopback. Dentro, `provision-vps.sh` execútase dúas
+veces seguidas; despois, desde a máquina de operación, `deploy.sh
+--cold-start` contra ese porto (con `GOARCH` da arquitectura do contedor e un
+`caddy.env` de `http://localhost` con `SAEFORA_TLS_POLICY=plain_http`), unha
+terceira execución que xa verifica as unidades e `deploy.sh --auto-web`.
+Descarga paquetes de Debian e PGDG; borra o contedor ao rematar.
 
 As probas `TestRouteExperienceAvailability` usan PostgreSQL real e o mesmo
 Caddy fixado, mediante o paquete de probas
