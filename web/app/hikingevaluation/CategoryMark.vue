@@ -13,14 +13,23 @@ defineProps<{
   /** The category's existing localized label. */
   label: string
 }>()
+
+const TONE_CLASSES: Record<WindowCategory, string> = {
+  favorable: 'border-eval-favorable-border bg-eval-favorable-bg text-eval-favorable-fg',
+  mixed: 'border-eval-mixed-border bg-eval-mixed-bg text-eval-mixed-fg',
+  unfavorable: 'border-eval-unfavorable-border bg-eval-unfavorable-bg text-eval-unfavorable-fg',
+  incomplete: 'border-dashed border-eval-incomplete-border bg-eval-incomplete-bg text-eval-incomplete-fg',
+}
 </script>
 
 <template>
   <span
-    class="category-mark"
+    class="category-mark inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-sm font-semibold leading-tight"
+    :class="TONE_CLASSES[category]"
     :data-category="category"
   ><svg
     viewBox="0 0 16 16"
+    class="size-3.5 shrink-0"
     aria-hidden="true"
     focusable="false"
     :data-shape="{ favorable: 'circle', mixed: 'diamond', unfavorable: 'crossed-square', incomplete: 'dashed-outline' }[category]"
@@ -61,27 +70,5 @@ defineProps<{
     stroke="currentColor"
     stroke-width="1.5"
     stroke-dasharray="3 2.2"
-  /></svg><strong>{{ label }}</strong></span>
+  /></svg><strong class="font-semibold">{{ label }}</strong></span>
 </template>
-
-<style>
-@layer components {
-  /* Inline, so the label stays and wraps in the sentence it belongs to. */
-  .category-mark > svg {
-    display: inline-block;
-    inline-size: 1em;
-    block-size: 1em;
-    margin-inline-end: var(--space-2xs);
-    vertical-align: -0.125em;
-  }
-
-  .category-mark[data-category='favorable'] > svg {
-    color: var(--color-accent);
-  }
-
-  .category-mark[data-category='unfavorable'] > svg,
-  .category-mark[data-category='mixed'] > svg {
-    color: var(--color-state);
-  }
-}
-</style>

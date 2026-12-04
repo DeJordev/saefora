@@ -50,10 +50,11 @@ const updatedLabel = computed(() => {
     v-if="description"
     data-description
     :lang="description.lang"
+    class="m-0 max-w-2xl text-base leading-relaxed text-ink-muted"
   >
     {{ description.text }}
   </p>
-  <dl class="fact-list">
+  <dl class="fact-list m-0 max-w-none rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] tabular-nums sm:p-6">
     <dt>{{ labels.duration }}</dt>
     <dd>{{ duration }}</dd>
     <dt>{{ labels.distance }}</dt>
@@ -69,7 +70,10 @@ const updatedLabel = computed(() => {
       <dd>{{ route.rights.publicAttribution }}</dd>
     </template>
   </dl>
-  <p v-if="route.origin !== 'synced'">
+  <p
+    v-if="route.origin !== 'synced'"
+    class="m-0 text-sm text-ink-muted"
+  >
     {{ text.accessNote }}
   </p>
   <section
@@ -77,24 +81,37 @@ const updatedLabel = computed(() => {
     ref="sourceSection"
     :aria-labelledby="sourceHeadingId"
     data-route-source
+    class="space-y-4 rounded-2xl border border-border bg-surface-subtle p-5 sm:p-6"
   >
-    <h2 :id="sourceHeadingId">
+    <h2
+      :id="sourceHeadingId"
+      class="m-0 font-heading text-lg font-semibold text-ink"
+    >
       {{ sourceText.title }}
     </h2>
-    <dl class="fact-list">
+    <dl class="fact-list m-0 max-w-none tabular-nums">
       <dt>{{ sourceText.provider }}</dt>
       <dd>
-        <a :href="route.source.url">{{ sourceText.providers[route.source.provider] }}</a>
+        <a
+          :href="route.source.url"
+          class="text-secondary"
+        >{{ sourceText.providers[route.source.provider] }}</a>
       </dd>
       <dt>{{ sourceText.author }}</dt>
       <dd>{{ route.rights.author }}</dd>
       <dt>{{ sourceText.attribution }}</dt>
       <dd>
-        <a :href="route.source.attributionUrl">{{ route.source.attribution }}</a>
+        <a
+          :href="route.source.attributionUrl"
+          class="text-secondary"
+        >{{ route.source.attribution }}</a>
       </dd>
       <dt>{{ sourceText.license }}</dt>
       <dd>
-        <a :href="route.source.licenseUrl">{{ route.source.license }}</a>
+        <a
+          :href="route.source.licenseUrl"
+          class="text-secondary"
+        >{{ route.source.license }}</a>
       </dd>
       <template v-if="updatedLabel">
         <dt>{{ updatedLabel }}</dt>
@@ -109,15 +126,26 @@ const updatedLabel = computed(() => {
       <dt>{{ sourceText.elevation }}</dt>
       <dd>
         {{ route.source.elevationSource.model }}: {{ route.source.elevationSource.attribution }},
-        <a :href="route.source.elevationSource.licenseUrl">{{ route.source.elevationSource.license }}</a>
+        <a
+          :href="route.source.elevationSource.licenseUrl"
+          class="text-secondary"
+        >{{ route.source.elevationSource.license }}</a>
       </dd>
     </dl>
-    <p v-if="route.source.provider === 'osm'">
+    <p
+      v-if="route.source.provider === 'osm'"
+      class="m-0 text-sm text-ink-muted"
+    >
       {{ sourceText.communityNote }}
     </p>
-    <p v-if="route.source.character === 'tourist_route'">
+    <p
+      v-if="route.source.character === 'tourist_route'"
+      class="m-0 text-sm text-ink-muted"
+    >
       {{ sourceText.touristNote }}
     </p>
-    <p>{{ sourceText.accessNote }}</p>
+    <p class="m-0 text-sm text-ink-muted">
+      {{ sourceText.accessNote }}
+    </p>
   </section>
 </template>

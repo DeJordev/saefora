@@ -95,26 +95,35 @@ onBeforeUnmount(() => session?.dispose())
   <section
     ref="block"
     data-route-map
-    class="route-map"
+    class="route-map space-y-4 rounded-2xl border border-border bg-surface-subtle p-5 sm:p-6"
     :aria-labelledby="headingId"
   >
-    <h2 :id="headingId">
+    <h2
+      :id="headingId"
+      class="m-0 font-heading text-lg font-semibold text-ink"
+    >
       {{ text.title }}
     </h2>
     <template v-if="track">
-      <p>{{ text.notice }}</p>
-      <button
-        ref="control"
-        data-map-control
-        type="button"
-        :aria-disabled="busy ? 'true' : undefined"
-        @click="activate"
-      >
-        {{ state === 'failed' ? text.retry : text.show }}
-      </button>
+      <div class="flex flex-wrap items-start justify-between gap-4">
+        <p class="m-0 max-w-2xl text-sm text-ink-muted">
+          {{ text.notice }}
+        </p>
+        <button
+          ref="control"
+          data-map-control
+          type="button"
+          :aria-disabled="busy ? 'true' : undefined"
+          class="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-primary bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-disabled:cursor-not-allowed aria-disabled:opacity-70"
+          @click="activate"
+        >
+          {{ state === 'failed' ? text.retry : text.show }}
+        </button>
+      </div>
       <p
         role="status"
         aria-live="polite"
+        class="m-0 text-sm text-ink-muted"
       >
         {{ statusMessage }}
       </p>
@@ -122,27 +131,30 @@ onBeforeUnmount(() => session?.dispose())
         v-if="busy"
         ref="canvas"
         data-map-canvas
-        class="route-map-canvas"
+        class="route-map-canvas h-[clamp(16rem,60vh,28rem)] w-full overflow-hidden rounded-xl border border-border [color-scheme:light]"
         @focusin="mapFocus.entered"
         @focusout="mapFocus.left"
       />
     </template>
-    <p v-else>
+    <p
+      v-else
+      class="m-0 text-sm text-ink-muted"
+    >
       {{ text.unavailable }}
     </p>
-    <p data-map-credit>
+    <p
+      data-map-credit
+      class="m-0 text-xs text-ink-muted"
+    >
       {{ text.creditLabel }} {{ text.credit }}, {{ text.licence }}
-      <a :href="IGN_LICENSOR_URL">{{ text.licensor }}</a>.
-      <a :href="IGN_DATA_POLICY_URL">{{ text.dataPolicy }}</a>
+      <a
+        :href="IGN_LICENSOR_URL"
+        class="text-secondary"
+      >{{ text.licensor }}</a>.
+      <a
+        :href="IGN_DATA_POLICY_URL"
+        class="text-secondary"
+      >{{ text.dataPolicy }}</a>
     </p>
   </section>
 </template>
-
-<style scoped>
-/* A bounded, predictable height; the page keeps scrolling over it. */
-.route-map-canvas {
-  width: 100%;
-  height: clamp(16rem, 60vh, 28rem);
-  border: var(--border-thin) solid var(--color-rule);
-}
-</style>

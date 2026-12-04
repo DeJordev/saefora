@@ -27,23 +27,38 @@ const facts = computed(() => routeFactFormat(props.locale))
 
 <template>
   <li
-    class="route-card"
+    class="route-card group flex max-w-none flex-col justify-between gap-4 rounded-2xl border bg-surface p-5 shadow-[var(--shadow-card)] transition-colors duration-150 sm:p-6"
+    :class="selected ? 'border-primary border-s-4' : 'border-border hover:border-border-strong'"
     :data-selected="selected ? 'true' : undefined"
   >
-    <h2>
-      <a
-        :href="detailPath(locale, route.id)"
-        :lang="name.lang"
-        @click="emit('open', $event)"
-      >{{ name.text }}</a>
-    </h2>
-    <p v-if="route.origin === 'synced'">
-      {{ messages[locale].catalogue.syncedRoute }}
-    </p>
-    <p v-if="selected">
-      {{ messages[locale].catalogueMap.selected }}
-    </p>
-    <dl class="fact-list">
+    <div class="space-y-2">
+      <div
+        v-if="route.origin === 'synced' || selected"
+        class="flex flex-wrap items-center gap-2"
+      >
+        <p
+          v-if="route.origin === 'synced'"
+          class="m-0 inline-flex items-center rounded-full border border-border bg-surface-subtle px-2.5 py-0.5 text-xs font-medium text-ink-muted"
+        >
+          {{ messages[locale].catalogue.syncedRoute }}
+        </p>
+        <p
+          v-if="selected"
+          class="m-0 inline-flex items-center rounded-full border border-eval-favorable-border bg-eval-favorable-bg px-2.5 py-0.5 text-xs font-semibold text-eval-favorable-fg"
+        >
+          {{ messages[locale].catalogueMap.selected }}
+        </p>
+      </div>
+      <h2 class="m-0 font-heading text-xl font-semibold leading-snug text-ink">
+        <a
+          :href="detailPath(locale, route.id)"
+          :lang="name.lang"
+          class="inline-flex min-h-11 items-center text-ink no-underline underline-offset-4 transition-colors group-hover:text-secondary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          @click="emit('open', $event)"
+        >{{ name.text }}</a>
+      </h2>
+    </div>
+    <dl class="route-card-facts fact-list m-0 rounded-xl border border-border bg-surface-subtle px-4 py-3 tabular-nums">
       <dt>{{ labels.duration }}</dt>
       <dd>{{ facts.duration(route.intendedDurationMinutes) }}</dd>
       <dt>{{ labels.distance }}</dt>
@@ -56,30 +71,21 @@ const facts = computed(() => routeFactFormat(props.locale))
 
 <style>
 @layer components {
-  .route-card {
-    padding-block: var(--space-m);
-    padding-inline-start: var(--space-m);
-    border-block-start: var(--border-thin) solid var(--color-rule);
-    border-inline-start: 0.375rem solid transparent;
-  }
+  @media (min-width: 40rem) {
+    .route-card-facts {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.25rem 1rem;
+    }
 
-  .route-card[data-selected='true'] {
-    border-inline-start-color: currentcolor;
-  }
+    .route-card-facts > dt {
+      grid-row: 1;
+      font-size: 0.75rem;
+    }
 
-  .route-card > h2 {
-    margin-block: 0 var(--space-xs);
-    font-size: var(--font-size-h3);
-  }
-
-  .route-card > h2 > a {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: var(--target-min);
-  }
-
-  .route-card > dl {
-    margin-block-end: 0;
+    .route-card-facts > dd {
+      grid-row: 2;
+      font-size: 0.9375rem;
+    }
   }
 }
 </style>

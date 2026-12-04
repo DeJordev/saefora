@@ -43,6 +43,7 @@
  * focused summary keeps focus.
  */
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { ArrowLeft } from 'lucide-vue-next'
 
 import { methodologyPolicy } from '../hikingevaluation/methodology-policy'
 import { messages, type Locale } from '../i18n/messages'
@@ -79,7 +80,6 @@ const emit = defineEmits<{
   day: [date: string | undefined]
 }>()
 
-
 const {
   state, evaluationView, replaced, requesting, refreshState, shownPublication, shownEvaluation, show,
   retry: consultAgain, refresh: refreshForecast,
@@ -101,9 +101,7 @@ const policy = computed(() => methodologyPolicy(shownEvaluation.value && applied
 const methodologyOpen = ref(false)
 const returnPath = ref<string>()
 const catalogueHref = computed(() => returnPath.value ?? cataloguePath(props.locale))
-const refresh = computed<RefreshState>(() => (
-  shownEvaluation.value?.outcome.status === 'temporary_failure' ? 'withheld' : refreshState.value
-))
+const refresh = computed<RefreshState>(() => (shownEvaluation.value?.outcome.status === 'temporary_failure' ? 'withheld' : refreshState.value))
 const statusMessage = computed(() => {
   // An evaluation retry keeps the route shown; only route loading is announced here.
   if (state.value === 'loading' || (requesting.value && state.value === 'error')) {
@@ -187,9 +185,7 @@ function toCatalogue(event: MouseEvent): void {
   }
 }
 
-onMounted(() => {
-  returnPath.value = props.navigation?.returnPath()
-})
+onMounted(() => { returnPath.value = props.navigation?.returnPath() })
 
 watch(shownPublication, (current) => emit('shown', current))
 // Check focus before the render removes the route controls.
@@ -212,11 +208,12 @@ watch([shownEvaluation, () => shownRoute.value?.id], ([evaluation, id], [, previ
 </script>
 
 <template>
-  <article class="route-detail">
+  <article class="route-detail space-y-6">
     <h1
       ref="heading"
       tabindex="-1"
       :lang="name?.lang"
+      class="m-0 font-heading text-3xl font-bold tracking-tight text-ink sm:text-4xl"
     >
       {{ name?.text ?? text.title }}
     </h1>
@@ -225,6 +222,7 @@ watch([shownEvaluation, () => shownRoute.value?.id], ([evaluation, id], [, previ
       role="status"
       aria-live="polite"
       :tabindex="state === 'unavailable' ? -1 : undefined"
+      class="m-0 text-sm text-ink-muted"
     >
       {{ statusMessage }}
     </p>
@@ -232,6 +230,7 @@ watch([shownEvaluation, () => shownRoute.value?.id], ([evaluation, id], [, previ
       v-if="state === 'error'"
       ref="retryButton"
       type="button"
+      class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-primary bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       @click="retry"
     >
       {{ text.retry }}
@@ -286,10 +285,15 @@ watch([shownEvaluation, () => shownRoute.value?.id], ([evaluation, id], [, previ
       />
     </template>
     <a
-      class="route-detail-return standalone-link"
+      class="route-detail-return inline-flex min-h-11 items-center gap-2 rounded-full border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-secondary no-underline transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       :href="catalogueHref"
       @click="toCatalogue"
-    >{{ text.catalogueLink }}</a>
+    >
+      <ArrowLeft
+        class="size-4 shrink-0"
+        aria-hidden="true"
+      />{{ text.catalogueLink }}
+    </a>
   </article>
 </template>
 

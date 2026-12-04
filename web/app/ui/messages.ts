@@ -18,6 +18,13 @@ export const uiMessages = {
     sheet: {
       close: 'Pechar',
     },
+    timeline: {
+      title: 'Liña temporal de xanelas',
+      range: 'Liña temporal de xanelas ({start}–{end})',
+      perWindow: '{duration} por xanela',
+      summaryOne: 'Liña temporal dunha xanela candidata entre {start} e {end}',
+      summaryOther: 'Liña temporal de {count} xanelas candidatas entre {start} e {end}',
+    },
   },
   es: {
     theme: {
@@ -34,6 +41,13 @@ export const uiMessages = {
     },
     sheet: {
       close: 'Cerrar',
+    },
+    timeline: {
+      title: 'Línea temporal de ventanas',
+      range: 'Línea temporal de ventanas ({start}–{end})',
+      perWindow: '{duration} por ventana',
+      summaryOne: 'Línea temporal de una ventana candidata entre {start} y {end}',
+      summaryOther: 'Línea temporal de {count} ventanas candidatas entre {start} y {end}',
     },
   },
 } satisfies Record<Locale, unknown>

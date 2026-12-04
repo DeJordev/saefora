@@ -1,0 +1,176 @@
+import { mount } from '@vue/test-utils'
+import { describe, expect, it } from 'vitest'
+
+import { buildTimelineLayout, type WindowTimelineItem } from '../app/ui/window-timeline'
+import WindowTimeline from '../app/ui/WindowTimeline.vue'
+import RouteCandidateWindows from '../app/routeexperience/RouteCandidateWindows.vue'
+
+function makeItem(overrides: Partial<WindowTimelineItem> & Pick<WindowTimelineItem, 'key' | 'startInstant' | 'endInstant' | 'category'>): WindowTimelineItem {
+  return {
+    categoryLabel: {
+      favorable: 'Favorable',
+      mixed: 'Mixta',
+      unfavorable: 'Desfavorable',
+      incomplete: 'Valoración incompleta',
+    }[overrides.category],
+    ...overrides,
+  }
+}
+
+describe('buildTimelineLayout', () => {
+  it('returns undefined when there are no candidate windows', () => {
+    expect(buildTimelineLayout([])).toBeUndefined()
+  })
+
+  it('positions overlapping windows proportionally in Europe/Madrid wall time', () => {
+    const layout = buildTimelineLayout([
+      makeItem({
+        key: 'w1',
+        startInstant: '2026-12-04T07:00:00Z',
+        endInstant: '2026-12-04T12:00:00Z',
+        category: 'favorable',
+      }),
+      makeItem({
+        key: 'w2',
+        startInstant: '2026-12-04T10:00:00Z',
+        endInstant: '2026-12-04T15:00:00Z',
+        category: 'mixed',
+      }),
+    ])
+
+    expect(layout).toBeDefined()
+    expect(layout?.startTime).toBe('08:00')
+    expect(layout?.endTime).toBe('16:00')
+    expect(layout?.bars).toHaveLength(2)
+
+    const [first, second] = layout!.bars
+    expect(first!.timeRange).toBe('08:00–13:00')
+    expect(second!.timeRange).toBe('11:00–16:00')
+    expect(first!.xPercent).toBeCloseTo(0, 1)
+    expect(first!.widthPercent).toBeCloseTo(62.5, 1)
+    expect(second!.xPercent).toBeCloseTo(37.5, 1)
+    expect(second!.widthPercent).toBeCloseTo(62.5, 1)
+    expect(layout?.ticks[0]?.label).toBe('08:00')
+    expect(layout?.ticks.at(-1)?.label).toBe('16:00')
+  })
+
+  it('handles zero-span or short windows without collapsing width below a legible minimum', () => {
+    const layout = buildTimelineLayout([
+      makeItem({
+        key: 'short',
+        startInstant: '2026-10-25T00:00:00Z',
+        endInstant: '2026-10-25T00:00:00Z',
+        category: 'incomplete',
+      }),
+    ])
+
+    expect(layout?.bars[0]?.widthPercent).toBeGreaterThanOrEqual(8)
+  })
+})
+
+describe('WindowTimeline', () => {
+  it('renders nothing when items are empty', () => {
+    const wrapper = mount(WindowTimeline, {
+      props: { locale: 'gl', items: [] },
+    })
+    expect(wrapper.find('[data-window-timeline]').exists()).toBe(false)
+  })
+
+  it('renders an SVG timeline with semantic shapes, category attributes, and no list or button elements', () => {
+    const items: WindowTimelineItem[] = [
+      makeItem({ key: '1', startInstant: '2026-12-04T07:00:00Z', endInstant: '2026-12-04T12:00:00Z', category: 'favorable' }),
+      makeItem({ key: '2', startInstant: '2026-12-04T08:00:00Z', endInstant: '2026-12-04T13:00:00Z', category: 'mixed' }),
+      makeItem({ key: '3', startInstant: '2026-12-04T10:00:00Z', endInstant: '2026-12-04T15:00:00Z', category: 'unfavorable' }),
+      makeItem({ key: '4', startInstant: '2026-12-04T13:00:00Z', endInstant: '2026-12-04T18:00:00Z', category: 'incomplete' }),
+    ]
+
+    const wrapper = mount(WindowTimeline, {
+      props: {
+        locale: 'gl',
+        durationLabel: '5 h',
+        items,
+      },
+    })
+
+    const figure = wrapper.get('figure[data-window-timeline]')
+    expect(figure.find('ol').exists()).toBe(false)
+    expect(figure.find('ul').exists()).toBe(false)
+    expect(figure.find('li').exists()).toBe(false)
+    expect(figure.find('button').exists()).toBe(false)
+
+    expect(figure.get('figcaption').text()).toContain('Liña temporal de xanelas (08:00–19:00)')
+    expect(figure.get('figcaption').text()).toContain('5 h por xanela')
+
+    const svg = figure.get('svg[role="img"]')
+    expect(svg.attributes('aria-label')).toContain('4 xanelas candidatas')
+
+    const bars = svg.findAll('[data-timeline-bar]')
+    expect(bars).toHaveLength(4)
+    expect(bars.map((b) => b.attributes('data-category'))).toEqual([
+      'favorable',
+      'mixed',
+      'unfavorable',
+      'incomplete',
+    ])
+    expect(bars.map((b) => b.get('[data-shape]').attributes('data-shape'))).toEqual([
+      'circle',
+      'diamond',
+      'crossed-square',
+      'dashed-outline',
+    ])
+    expect(bars[0]!.text()).toContain('08:00–13:00')
+    expect(bars[0]!.text()).toContain('Favorable')
+  })
+
+  it('localizes headings and summary labels in Spanish', () => {
+    const wrapper = mount(WindowTimeline, {
+      props: {
+        locale: 'es',
+        durationLabel: '4 h',
+        items: [
+          makeItem({ key: '1', startInstant: '2026-12-04T09:00:00Z', endInstant: '2026-12-04T13:00:00Z', category: 'favorable' }),
+        ],
+      },
+    })
+
+    expect(wrapper.get('figcaption').text()).toContain('Línea temporal de ventanas (10:00–14:00)')
+    expect(wrapper.get('figcaption').text()).toContain('4 h por ventana')
+    expect(wrapper.get('svg[role="img"]').attributes('aria-label')).toContain('Línea temporal de una ventana candidata')
+  })
+})
+
+describe('RouteCandidateWindows timeline integration', () => {
+  it('mounts WindowTimeline before the candidate list when windows are present', () => {
+    const wrapper = mount(RouteCandidateWindows, {
+      props: {
+        locale: 'gl',
+        day: 'venres, 4/12/2026',
+        durationLabel: '5 h',
+        rows: [
+          {
+            key: '0',
+            category: 'favorable',
+            limit: '',
+            start: { instant: '2026-12-04T07:00:00Z', label: '08:00' },
+            end: { instant: '2026-12-04T12:00:00Z', label: '13:00' },
+            label: '08:00–13:00',
+            window: {
+              start: '2026-12-04T07:00:00Z',
+              end: '2026-12-04T12:00:00Z',
+              category: 'favorable',
+              indicators: [],
+              snowReadings: [],
+              snowAbsences: [],
+              warnings: [],
+            },
+          },
+        ],
+      },
+    })
+
+    const timeline = wrapper.get('figure[data-window-timeline]')
+    expect(timeline.text()).toContain('5 h por xanela')
+    const list = wrapper.get('ol.candidate-windows')
+    expect(timeline.element.compareDocumentPosition(list.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})

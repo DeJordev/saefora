@@ -180,120 +180,104 @@ onBeforeUnmount(() => session?.dispose())
 <template>
   <section
     data-catalogue-map
-    class="catalogue-map"
+    class="catalogue-map space-y-4 rounded-2xl border border-border bg-surface-subtle p-5 sm:p-6"
     :aria-labelledby="headingId"
   >
-    <h2 :id="headingId">
-      {{ text.title }}
-    </h2>
-    <p>{{ text.notice }}</p>
-    <button
-      ref="control"
-      data-map-control
-      type="button"
-      :aria-disabled="busy ? 'true' : undefined"
-      @click="activate"
-    >
-      {{ state === 'failed' ? text.retry : text.show }}
-    </button>
+    <div class="flex flex-wrap items-start justify-between gap-4">
+      <div class="space-y-1.5 max-w-2xl">
+        <h2
+          :id="headingId"
+          class="m-0 font-heading text-lg font-semibold text-ink"
+        >
+          {{ text.title }}
+        </h2>
+        <p class="m-0 text-sm text-ink-muted">
+          {{ text.notice }}
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          ref="control"
+          data-map-control
+          type="button"
+          :aria-disabled="busy ? 'true' : undefined"
+          class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-primary bg-primary px-4 py-2 text-sm font-semibold text-on-primary transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-disabled:cursor-not-allowed aria-disabled:opacity-70"
+          @click="activate"
+        >
+          {{ state === 'failed' ? text.retry : text.show }}
+        </button>
+        <button
+          v-if="busy"
+          data-area-search
+          type="button"
+          class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-ink transition-colors hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          @click="search"
+        >
+          {{ text.search }}
+        </button>
+        <button
+          data-area-reset
+          type="button"
+          :aria-disabled="resettable ? undefined : 'true'"
+          class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-ink transition-colors hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
+          @click="reset"
+        >
+          {{ text.reset }}
+        </button>
+      </div>
+    </div>
     <p
       role="status"
       aria-live="polite"
+      class="m-0 text-sm text-ink-muted"
     >
       {{ statusMessage }}
     </p>
-    <p data-area-state>
+    <p
+      data-area-state
+      class="m-0 text-sm font-medium text-ink"
+    >
       {{ areaMessage }}
     </p>
-    <button
-      v-if="busy"
-      data-area-search
-      type="button"
-      @click="search"
-    >
-      {{ text.search }}
-    </button>
-    <button
-      data-area-reset
-      type="button"
-      :aria-disabled="resettable ? undefined : 'true'"
-      @click="reset"
-    >
-      {{ text.reset }}
-    </button>
     <template v-if="busy">
-      <p>{{ text.approximate }}</p>
-      <p v-if="moreRemaining">
-        {{ text.moreRemaining }}
-      </p>
-      <p v-if="unplaced">
-        {{ text.unplaced }}
-      </p>
+      <div class="space-y-1 text-xs text-ink-muted">
+        <p class="m-0">
+          {{ text.approximate }}
+        </p>
+        <p
+          v-if="moreRemaining"
+          class="m-0"
+        >
+          {{ text.moreRemaining }}
+        </p>
+        <p
+          v-if="unplaced"
+          class="m-0"
+        >
+          {{ text.unplaced }}
+        </p>
+      </div>
       <div
         ref="canvas"
         data-map-canvas
-        class="catalogue-map-canvas"
+        class="catalogue-map-canvas h-[clamp(16rem,50vh,26rem)] w-full overflow-hidden rounded-xl border border-border [color-scheme:light]"
         @focusin="mapFocus.entered"
         @focusout="mapFocus.left"
       />
     </template>
-    <p data-map-credit>
+    <p
+      data-map-credit
+      class="m-0 text-xs text-ink-muted"
+    >
       {{ text.creditLabel }} {{ text.credit }}, {{ text.licence }}
-      <a :href="IGN_LICENSOR_URL">{{ text.licensor }}</a>.
-      <a :href="IGN_DATA_POLICY_URL">{{ text.dataPolicy }}</a>
+      <a
+        :href="IGN_LICENSOR_URL"
+        class="text-secondary"
+      >{{ text.licensor }}</a>.
+      <a
+        :href="IGN_DATA_POLICY_URL"
+        class="text-secondary"
+      >{{ text.dataPolicy }}</a>
     </p>
   </section>
 </template>
-
-<style scoped>
-/* A bounded, predictable height; the page keeps scrolling over it. */
-.catalogue-map-canvas {
-  width: 100%;
-  height: clamp(16rem, 50vh, 26rem);
-  border: var(--border-thin) solid var(--color-rule);
-}
-
-/*
- * Markers are created by the map session, outside this template. Each is a
- * 44 × 44 px target whose visible dot is drawn inside it.
- */
-.catalogue-map-canvas :deep(.catalogue-map-marker) {
-  display: grid;
-  place-items: center;
-  width: var(--target-min);
-  height: var(--target-min);
-  min-width: var(--target-min);
-  min-height: var(--target-min);
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  cursor: pointer;
-}
-
-.catalogue-map-canvas :deep(.catalogue-map-marker)::before {
-  content: '';
-  width: 1.25rem;
-  height: 1.25rem;
-  border: 0.125rem solid #ffffff;
-  border-radius: 50%;
-  background: #b0004f;
-  box-shadow: 0 0 0 0.0625rem #000000;
-}
-
-/* Selection is shown by size and a ring, not by colour alone. */
-.catalogue-map-canvas :deep(.catalogue-map-marker[aria-pressed='true'])::before {
-  width: 1.75rem;
-  height: 1.75rem;
-  box-shadow: 0 0 0 0.1875rem #000000;
-}
-
-.catalogue-map-canvas :deep(.catalogue-map-marker-label) {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-</style>

@@ -71,15 +71,3 @@ function shareDay(date: string | undefined): void {
     @day="shareDay"
   />
 </template>
-
-<style>
-@layer components {
-  .route-detail > :is(section, details) {
-    margin-block-start: var(--space-xl);
-  }
-
-  .route-detail-return {
-    margin-block-start: var(--space-xl);
-  }
-}
-</style>

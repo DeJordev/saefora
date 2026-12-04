@@ -211,19 +211,21 @@ defineExpose({
 
 <template>
   <section
-    class="route-evaluation"
+    class="route-evaluation space-y-5 rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6"
     aria-labelledby="route-evaluation-title"
   >
     <h2
       id="route-evaluation-title"
       ref="heading"
       tabindex="-1"
+      class="m-0 font-heading text-2xl font-bold text-ink"
     >
       {{ text.title }}
     </h2>
     <p
       role="status"
       aria-live="polite"
+      class="m-0 text-sm text-ink-muted"
     >
       {{ statusMessage }}
     </p>
@@ -232,13 +234,14 @@ defineExpose({
       ref="retryButton"
       type="button"
       :aria-disabled="retrying ? 'true' : undefined"
+      class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-primary bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-disabled:cursor-not-allowed aria-disabled:opacity-70"
       @click="onRetry"
     >
       {{ text.retry }}
     </button>
     <dl
       v-if="evaluation"
-      class="fact-list"
+      class="fact-list m-0 max-w-none rounded-xl border border-border bg-surface-subtle px-4 py-3 tabular-nums"
     >
       <dt>{{ text.editorialDuration }}</dt>
       <dd>{{ facts.duration(intendedDurationMinutes) }}</dd>
@@ -247,12 +250,16 @@ defineExpose({
     </dl>
     <p
       v-if="days.length > 0"
-      class="field"
+      class="field m-0 flex-row flex-wrap items-center gap-3"
     >
-      <label for="route-evaluation-day">{{ text.day }}</label>
+      <label
+        for="route-evaluation-day"
+        class="text-sm font-semibold text-ink-muted"
+      >{{ text.day }}</label>
       <select
         id="route-evaluation-day"
         :value="selectedDate"
+        class="min-h-11 rounded-xl border border-border-strong bg-surface px-3.5 py-2 text-sm font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         @change="onDayChange"
       >
         <option
@@ -268,12 +275,14 @@ defineExpose({
       role="status"
       aria-live="polite"
       data-day-status
+      class="m-0 text-sm text-ink-muted"
     >
       {{ dayMessage }}
     </p>
     <RouteCandidateWindows
       :locale="locale"
       :day="selectedDay && dayLabel(selectedDay)"
+      :duration-label="evaluation && facts.duration(evaluation.durationHours * 60)"
       :rows="rows"
     />
   </section>

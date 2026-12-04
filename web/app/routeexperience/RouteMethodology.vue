@@ -16,6 +16,7 @@
  * cell without scrolling the page.
  */
 import { computed, useId } from 'vue'
+import { ChevronDown } from 'lucide-vue-next'
 
 import type { HikingCriteria, MethodologyPolicy } from '../hikingevaluation/methodology-policy'
 import type { RouteDetail } from '../../generated/types.gen'
@@ -78,11 +79,21 @@ function onToggle(event: Event): void {
 <template>
   <details
     :open="open"
+    class="group space-y-4 rounded-2xl border border-border bg-surface shadow-[var(--shadow-card)] open:pb-5 sm:open:pb-6"
     @toggle="onToggle"
   >
-    <summary>{{ text.summary }}</summary>
-    <p>{{ identity }}</p>
-    <dl class="fact-list">
+    <summary class="m-0 flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-5 py-3.5 font-heading text-base font-semibold text-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus group-open:border-b group-open:border-border sm:px-6 [&::-webkit-details-marker]:hidden">
+      <span>{{ text.summary }}</span>
+      <ChevronDown
+        class="size-4 shrink-0 transition-transform duration-150 group-open:rotate-180"
+        :stroke-width="1.75"
+        aria-hidden="true"
+      />
+    </summary>
+    <p class="mx-5 my-0 text-sm leading-relaxed text-ink sm:mx-6">
+      {{ identity }}
+    </p>
+    <dl class="fact-list mx-5 my-0 max-w-none rounded-xl border border-border bg-surface-subtle px-4 py-3 text-sm tabular-nums sm:mx-6">
       <dt>{{ text.source }}</dt>
       <dd>{{ text.sourceName }}</dd>
       <template v-if="run && reference">
@@ -96,29 +107,39 @@ function onToggle(event: Event): void {
         </dd>
       </template>
     </dl>
-    <p v-if="!run">
+    <p
+      v-if="!run"
+      class="mx-5 my-0 text-sm text-ink-muted sm:mx-6"
+    >
       {{ text.noRun }}
     </p>
     <template v-if="criteria">
       <div
-        class="methodology-limits"
+        class="methodology-limits mx-5 overflow-x-auto rounded-xl border border-border sm:mx-6"
         role="region"
         tabindex="0"
         :aria-labelledby="captionId"
       >
-        <table>
-          <caption :id="captionId">
+        <table class="w-full border-collapse text-left text-sm">
+          <caption
+            :id="captionId"
+            class="px-4 py-3 text-left font-heading font-semibold text-ink"
+          >
             {{ fill(text.caption, { version: policy.version }) }}
           </caption>
-          <thead>
+          <thead class="bg-surface-subtle text-xs font-semibold uppercase tracking-wide text-ink-muted">
             <tr>
-              <th scope="col">
+              <th
+                scope="col"
+                class="border-y border-border px-4 py-2.5"
+              >
                 {{ text.indicator }}
               </th>
               <th
                 v-for="category in CATEGORIES"
                 :key="category"
                 scope="col"
+                class="border-y border-border px-4 py-2.5"
               >
                 {{ categoryText[category] }}
               </th>
@@ -128,13 +149,18 @@ function onToggle(event: Event): void {
             <tr
               v-for="indicator in INDICATORS"
               :key="indicator"
+              class="border-b border-border last:border-b-0"
             >
-              <th scope="row">
+              <th
+                scope="row"
+                class="px-4 py-2.5 font-semibold text-ink"
+              >
                 {{ text.limits[indicator].label }}
               </th>
               <td
                 v-for="category in CATEGORIES"
                 :key="category"
+                class="px-4 py-2.5 text-ink-muted tabular-nums"
               >
                 {{ fill(text.limits[indicator][category], limitValues(criteria, indicator)) }}
               </td>
@@ -142,24 +168,30 @@ function onToggle(event: Event): void {
           </tbody>
         </table>
       </div>
-      <p>
+      <p class="mx-5 my-0 text-sm leading-relaxed text-ink-muted sm:mx-6">
         {{ fill(text.wind, {
           factor: criteria.windKilometresPerHour.metresPerSecondFactor,
           step: criteria.windKilometresPerHour.roundingStep,
         }) }}
       </p>
-      <p>{{ text.daylight }}</p>
-      <p>{{ text.window }}</p>
-      <p>{{ text.precedence }}</p>
-      <p>{{ text.notices }}</p>
+      <p class="mx-5 my-0 text-sm leading-relaxed text-ink-muted sm:mx-6">
+        {{ text.daylight }}
+      </p>
+      <p class="mx-5 my-0 text-sm leading-relaxed text-ink-muted sm:mx-6">
+        {{ text.window }}
+      </p>
+      <p class="mx-5 my-0 text-sm leading-relaxed text-ink-muted sm:mx-6">
+        {{ text.precedence }}
+      </p>
+      <p class="mx-5 my-0 text-sm leading-relaxed text-ink-muted sm:mx-6">
+        {{ text.notices }}
+      </p>
     </template>
-    <p>{{ text.uncertainty }}</p>
-    <p>{{ origin === 'synced' ? messages[locale].routeSource.accessNote : text.access }}</p>
+    <p class="mx-5 my-0 text-sm leading-relaxed text-ink-muted sm:mx-6">
+      {{ text.uncertainty }}
+    </p>
+    <p class="mx-5 my-0 text-sm leading-relaxed text-ink-muted sm:mx-6">
+      {{ origin === 'synced' ? messages[locale].routeSource.accessNote : text.access }}
+    </p>
   </details>
 </template>
-
-<style scoped>
-.methodology-limits {
-  overflow-x: auto;
-}
-</style>

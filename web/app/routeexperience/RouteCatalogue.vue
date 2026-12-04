@@ -184,47 +184,62 @@ onMounted(() => {
 </script>
 
 <template>
-  <section>
-    <h1
-      ref="heading"
-      tabindex="-1"
-    >
-      {{ text.title }}
-    </h1>
-    <p class="field">
-      <label :for="durationSelectId">{{ text.duration.label }}</label>
-      <select
-        :id="durationSelectId"
-        :value="filters.maxDurationMinutes ?? ''"
-        @change="selectDuration"
+  <section class="space-y-6">
+    <div class="space-y-2">
+      <h1
+        ref="heading"
+        tabindex="-1"
+        class="m-0 font-heading text-3xl font-bold tracking-tight text-ink sm:text-4xl"
       >
-        <option value="">
-          {{ text.duration.any }}
-        </option>
-        <option
-          v-for="limit in DURATION_LIMITS"
-          :key="limit"
-          :value="limit"
+        {{ text.title }}
+      </h1>
+      <p class="m-0 max-w-2xl text-base text-ink-muted">
+        {{ text.description }}
+      </p>
+    </div>
+    <div class="rounded-2xl border border-border bg-surface p-4 shadow-[var(--shadow-card)]">
+      <p class="field m-0 flex-row flex-wrap items-center gap-3">
+        <label
+          :for="durationSelectId"
+          class="text-sm font-semibold text-ink-muted"
+        >{{ text.duration.label }}</label>
+        <select
+          :id="durationSelectId"
+          :value="filters.maxDurationMinutes ?? ''"
+          class="min-h-11 rounded-xl border border-border-strong bg-surface px-3.5 py-2 text-sm font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          @change="selectDuration"
         >
-          {{ text.duration.limits[limit] }}
-        </option>
-      </select>
-    </p>
+          <option value="">
+            {{ text.duration.any }}
+          </option>
+          <option
+            v-for="limit in DURATION_LIMITS"
+            :key="limit"
+            :value="limit"
+          >
+            {{ text.duration.limits[limit] }}
+          </option>
+        </select>
+      </p>
+    </div>
     <p
       ref="statusLine"
       role="status"
       aria-live="polite"
       :tabindex="appendState === 'end' ? -1 : undefined"
+      class="m-0 text-sm text-ink-muted"
     >
       {{ statusMessage }}
     </p>
     <div
       data-link-notices
       role="status"
+      class="space-y-2"
     >
       <p
         v-for="parameter in rejected"
         :key="parameter"
+        class="m-0 rounded-xl border border-eval-mixed-border bg-eval-mixed-bg px-4 py-2.5 text-sm font-medium text-eval-mixed-fg"
       >
         {{ text.linkNotices[parameter] }}
       </p>
@@ -233,6 +248,7 @@ onMounted(() => {
       v-if="state === 'error'"
       ref="retryButton"
       type="button"
+      class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-primary bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       @click="retry"
     >
       {{ text.retry }}
@@ -254,7 +270,7 @@ onMounted(() => {
     <ul
       v-if="state === 'success'"
       ref="list"
-      class="route-catalogue-list"
+      class="route-catalogue-list m-0 grid list-none gap-5 p-0 md:grid-cols-2"
     >
       <RouteCatalogueCard
         v-for="route in routes"
@@ -270,18 +286,10 @@ onMounted(() => {
       v-if="state === 'success' && nextCursor !== undefined"
       ref="continueButton"
       type="button"
+      class="mx-auto flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-border-strong bg-surface px-6 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       @click="loadMore"
     >
       {{ appendState === 'error' ? text.retry : text.loadMore }}
     </button>
   </section>
 </template>
-
-<style>
-@layer components {
-  .route-catalogue-list {
-    padding: 0;
-    list-style: none;
-  }
-}
-</style>

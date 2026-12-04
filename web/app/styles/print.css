@@ -35,5 +35,17 @@
     a {
       color: inherit;
     }
+
+    [data-window-timeline],
+    .category-mark {
+      print-color-adjust: exact;
+      -webkit-print-color-adjust: exact;
+    }
+
+    .route-card,
+    .candidate-window,
+    [data-window-timeline] {
+      break-inside: avoid;
+    }
   }
 }

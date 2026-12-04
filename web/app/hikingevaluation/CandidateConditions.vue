@@ -12,6 +12,7 @@
  * over by remounting it; native details semantics expose its state.
  */
 import { computed, h, type FunctionalComponent } from 'vue'
+import { ChevronDown, Info } from 'lucide-vue-next'
 
 import type {
   AbsenceCause, CandidateWindow, ConditionAbsence, ConditionObservation, PointOrder,
@@ -101,89 +102,136 @@ const Segments: FunctionalComponent<{ segments: Segment[] }> = ({ segments }) =>
 </script>
 
 <template>
-  <details class="candidate-conditions">
-    <summary :aria-label="evidence.showFor.replace('{window}', windowLabel)">
-      {{ evidence.show }}
-    </summary>
-    <p
-      v-if="principal"
-      data-principal
+  <details class="candidate-conditions group rounded-xl border border-border bg-surface">
+    <summary
+      :aria-label="evidence.showFor.replace('{window}', windowLabel)"
+      class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-2.5 text-sm font-semibold text-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus [&::-webkit-details-marker]:hidden"
     >
-      {{ text.limitingCondition }}: {{ text.conditions[principal.indicator] }}, <Segments :segments="observationSegments(principal)" />
-    </p>
-    <ul :aria-label="evidence.indicatorList">
-      <li
-        v-for="item in candidate.indicators"
-        :key="item.indicator"
-        :data-indicator="item.indicator"
+      <span>{{ evidence.show }}</span>
+      <ChevronDown
+        class="size-4 shrink-0 transition-transform duration-150 group-open:rotate-180"
+        :stroke-width="1.75"
+        aria-hidden="true"
+      />
+    </summary>
+    <div class="space-y-4 border-t border-border p-4 text-sm text-ink">
+      <p
+        v-if="principal"
+        data-principal
+        class="m-0 rounded-xl border border-border bg-surface-subtle px-3.5 py-2.5 text-sm font-medium text-ink"
       >
-        <p>
-          {{ evidence.indicators[item.indicator] }}: <CategoryMark
-            :category="item.category"
-            :label="text.categories[item.category]"
+        {{ text.limitingCondition }}: {{ text.conditions[principal.indicator] }}, <Segments :segments="observationSegments(principal)" />
+      </p>
+      <ul
+        :aria-label="evidence.indicatorList"
+        class="m-0 grid list-none gap-3 p-0 sm:grid-cols-2"
+      >
+        <li
+          v-for="item in candidate.indicators"
+          :key="item.indicator"
+          :data-indicator="item.indicator"
+          class="space-y-1.5 rounded-xl border border-border bg-surface-subtle p-3.5"
+        >
+          <p class="m-0 flex flex-wrap items-center justify-between gap-2 font-semibold text-ink">
+            <span>{{ evidence.indicators[item.indicator] }}:{{ ' ' }}</span><CategoryMark
+              :category="item.category"
+              :label="text.categories[item.category]"
+            />
+          </p>
+          <p
+            v-if="item.worstKnown"
+            class="m-0 text-xs font-medium text-ink-muted"
+          >
+            {{ evidence.worstKnown }}: {{ text.categories[item.worstKnown] }}
+          </p>
+          <p
+            v-if="item.worstObservation"
+            class="m-0 text-sm text-ink tabular-nums"
+          >
+            {{ evidence.worstObservation }}: <Segments :segments="observationSegments(item.worstObservation)" />
+          </p>
+          <p
+            v-else
+            class="m-0 text-xs text-ink-muted"
+          >
+            {{ evidence.noWorstObservation }}
+          </p>
+          <template v-if="item.absences.length > 0">
+            <p class="m-0 pt-1 text-xs font-semibold text-ink-muted">
+              {{ evidence.absences }}
+            </p>
+            <ul class="m-0 space-y-1 ps-4 text-xs text-ink-muted">
+              <li
+                v-for="(absence, index) in item.absences"
+                :key="index"
+              >
+                <Segments :segments="absenceSegments(absence)" />
+              </li>
+            </ul>
+          </template>
+        </li>
+      </ul>
+      <div
+        data-snow
+        class="space-y-1.5 rounded-xl border border-border bg-surface-subtle p-3.5 text-sm text-ink"
+      >
+        <p class="m-0 flex items-center gap-2 font-semibold text-ink">
+          <Info
+            class="size-4 shrink-0 text-secondary"
+            :stroke-width="1.75"
+            aria-hidden="true"
           />
+          <strong>{{ evidence.snow.title }}</strong>
         </p>
-        <p v-if="item.worstKnown">
-          {{ evidence.worstKnown }}: {{ text.categories[item.worstKnown] }}
+        <p class="m-0 text-xs text-ink-muted">
+          {{ evidence.snow.note }}
         </p>
-        <p v-if="item.worstObservation">
-          {{ evidence.worstObservation }}: <Segments :segments="observationSegments(item.worstObservation)" />
+        <p
+          v-if="!hasSnowInformation"
+          class="m-0 text-xs text-ink-muted"
+        >
+          {{ evidence.snow.none }}
         </p>
-        <p v-else>
-          {{ evidence.noWorstObservation }}
-        </p>
-        <template v-if="item.absences.length > 0">
-          <p>{{ evidence.absences }}</p>
-          <ul>
+        <template v-if="candidate.snowReadings.length > 0">
+          <p class="m-0 pt-1 text-xs font-semibold text-ink-muted">
+            {{ evidence.snow.readings }}
+          </p>
+          <ul class="m-0 space-y-1 ps-4 text-xs text-ink tabular-nums">
             <li
-              v-for="(absence, index) in item.absences"
+              v-for="(reading, index) in candidate.snowReadings"
               :key="index"
             >
-              <Segments :segments="absenceSegments(absence)" />
+              <Segments :segments="findingSegments(reading, fill(evidence.snow.reading, reading.levelMeters))" />
             </li>
           </ul>
         </template>
-      </li>
-    </ul>
-    <div data-snow>
-      <p><strong>{{ evidence.snow.title }}</strong></p>
-      <p>{{ evidence.snow.note }}</p>
-      <p v-if="!hasSnowInformation">
-        {{ evidence.snow.none }}
-      </p>
-      <template v-if="candidate.snowReadings.length > 0">
-        <p>{{ evidence.snow.readings }}</p>
-        <ul>
-          <li
-            v-for="(reading, index) in candidate.snowReadings"
-            :key="index"
-          >
-            <Segments :segments="findingSegments(reading, fill(evidence.snow.reading, reading.levelMeters))" />
-          </li>
-        </ul>
-      </template>
-      <template v-if="candidate.snowAbsences.length > 0">
-        <p>{{ evidence.snow.absences }}</p>
-        <ul>
-          <li
-            v-for="(absence, index) in candidate.snowAbsences"
-            :key="index"
-          >
-            <Segments :segments="findingSegments(absence, causeText(absence.cause))" />
-          </li>
-        </ul>
-      </template>
-      <template v-if="candidate.warnings.length > 0">
-        <p>{{ evidence.snow.warnings }}</p>
-        <ul>
-          <li
-            v-for="(warning, index) in candidate.warnings"
-            :key="index"
-          >
-            <Segments :segments="findingSegments(warning, fill(evidence.snow.nearPoint, warning.lowestLevelMeters))" />
-          </li>
-        </ul>
-      </template>
+        <template v-if="candidate.snowAbsences.length > 0">
+          <p class="m-0 pt-1 text-xs font-semibold text-ink-muted">
+            {{ evidence.snow.absences }}
+          </p>
+          <ul class="m-0 space-y-1 ps-4 text-xs text-ink-muted">
+            <li
+              v-for="(absence, index) in candidate.snowAbsences"
+              :key="index"
+            >
+              <Segments :segments="findingSegments(absence, causeText(absence.cause))" />
+            </li>
+          </ul>
+        </template>
+        <template v-if="candidate.warnings.length > 0">
+          <p class="m-0 pt-1 text-xs font-semibold text-ink-muted">
+            {{ evidence.snow.warnings }}
+          </p>
+          <ul class="m-0 space-y-1 ps-4 text-xs text-ink tabular-nums">
+            <li
+              v-for="(warning, index) in candidate.warnings"
+              :key="index"
+            >
+              <Segments :segments="findingSegments(warning, fill(evidence.snow.nearPoint, warning.lowestLevelMeters))" />
+            </li>
+          </ul>
+        </template>
+      </div>
     </div>
   </details>
 </template>

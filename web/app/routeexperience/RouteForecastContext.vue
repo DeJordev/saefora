@@ -15,6 +15,7 @@
  * decide focus after a settlement.
  */
 import { computed, ref } from 'vue'
+import { RefreshCw } from 'lucide-vue-next'
 
 import { messages, type Locale } from '../i18n/messages'
 import { contextInstant, runAge, type ForecastContext } from './forecast-context'
@@ -77,11 +78,17 @@ defineExpose({
 </script>
 
 <template>
-  <section aria-labelledby="route-forecast-context-title">
-    <h2 id="route-forecast-context-title">
+  <section
+    aria-labelledby="route-forecast-context-title"
+    class="space-y-4 rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6"
+  >
+    <h2
+      id="route-forecast-context-title"
+      class="m-0 font-heading text-lg font-semibold text-ink"
+    >
       {{ text.title }}
     </h2>
-    <dl class="fact-list">
+    <dl class="fact-list m-0 max-w-none rounded-xl border border-border bg-surface-subtle px-4 py-3 tabular-nums">
       <dt>{{ text.consultedAt }}</dt>
       <dd>
         <time :datetime="consulted.datetime">{{ consulted.label }}</time>
@@ -99,7 +106,10 @@ defineExpose({
         <dd>{{ age(run.ageSeconds) }}</dd>
       </template>
     </dl>
-    <p v-if="!run">
+    <p
+      v-if="!run"
+      class="m-0 text-sm text-ink-muted"
+    >
       {{ text.noRun }}
     </p>
     <template v-else>
@@ -107,6 +117,7 @@ defineExpose({
         v-for="(staleAge, index) in run.staleAges"
         :key="index"
         data-run-warning
+        class="m-0 rounded-xl border border-eval-mixed-border bg-eval-mixed-bg px-4 py-2.5 text-sm font-medium text-eval-mixed-fg tabular-nums"
       >
         {{ text.staleRun.replace('{age}', age(staleAge)) }}
       </p>
@@ -114,6 +125,7 @@ defineExpose({
     <p
       role="status"
       aria-live="polite"
+      class="m-0 text-sm text-ink-muted"
     >
       {{ statusMessage }}
     </p>
@@ -122,9 +134,16 @@ defineExpose({
       ref="control"
       type="button"
       :aria-disabled="updating ? 'true' : undefined"
+      class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full border border-primary bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-disabled:cursor-not-allowed aria-disabled:opacity-70"
       @click="onRefresh"
     >
-      {{ refresh === 'failed' ? text.retry : text.refresh }}
+      <RefreshCw
+        class="size-4 shrink-0"
+        :class="updating ? 'animate-spin' : undefined"
+        :stroke-width="1.75"
+        aria-hidden="true"
+      />
+      <span>{{ refresh === 'failed' ? text.retry : text.refresh }}</span>
     </button>
   </section>
 </template>
