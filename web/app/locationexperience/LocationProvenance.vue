@@ -39,21 +39,37 @@ function located(template: string, coordinate: Coordinate, variable = ''): strin
   <section
     aria-labelledby="provenance-heading"
     data-provenance
+    class="space-y-2 rounded-xl border border-border bg-surface-subtle p-4 text-sm text-ink"
   >
-    <h3 id="provenance-heading">
+    <h3
+      id="provenance-heading"
+      class="m-0 font-heading text-base font-semibold text-ink"
+    >
       {{ text.heading }}
     </h3>
-    <p data-provenance-selected>
+    <p
+      data-provenance-selected
+      class="m-0 tabular-nums"
+    >
       {{ located(text.selected, selected) }}
     </p>
-    <p data-provenance-queried>
+    <p
+      data-provenance-queried
+      class="m-0 tabular-nums"
+    >
       {{ located(text.queried, point.forecastCoordinate) }}
     </p>
     <template v-if="point.effectivePoints.length > 0">
-      <p id="provenance-effective">
+      <p
+        id="provenance-effective"
+        class="m-0 font-medium text-ink"
+      >
         {{ text.effectiveLabel }}
       </p>
-      <ul aria-labelledby="provenance-effective">
+      <ul
+        aria-labelledby="provenance-effective"
+        class="m-0 list-disc space-y-1 pl-5 text-ink-muted tabular-nums"
+      >
         <li
           v-for="effective in point.effectivePoints"
           :key="effective.variable"
@@ -62,11 +78,20 @@ function located(template: string, coordinate: Coordinate, variable = ''): strin
         </li>
       </ul>
     </template>
-    <p v-else>
+    <p
+      v-else
+      class="m-0 text-ink-muted"
+    >
       {{ text.noEffective }}
     </p>
-    <p>{{ text.grid }}</p>
-    <p>{{ text.adjustment }}</p>
-    <p>{{ text.interpretation }}</p>
+    <p class="m-0 text-xs text-ink-muted">
+      {{ text.grid }}
+    </p>
+    <p class="m-0 text-xs text-ink-muted">
+      {{ text.adjustment }}
+    </p>
+    <p class="m-0 text-xs text-ink-muted">
+      {{ text.interpretation }}
+    </p>
   </section>
 </template>

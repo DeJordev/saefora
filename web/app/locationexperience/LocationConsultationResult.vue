@@ -74,18 +74,28 @@ const runText = computed(() => (run.value === undefined
   <div
     v-if="response !== undefined"
     data-consultation-context
+    class="space-y-4 rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6"
   >
     <p
       v-if="retained"
       data-previous-result
+      class="m-0 max-w-none rounded-xl border border-eval-mixed-border bg-eval-mixed-bg px-3.5 py-2.5 text-sm font-medium text-eval-mixed-fg"
     >
       {{ text.previousResult }}
     </p>
-    <p>{{ consultedText }}</p>
-    <p v-if="run !== undefined">
+    <p class="m-0 text-sm font-medium text-ink tabular-nums">
+      {{ consultedText }}
+    </p>
+    <p
+      v-if="run !== undefined"
+      class="m-0 text-sm text-ink-muted tabular-nums"
+    >
       {{ runText }}
     </p>
-    <p v-if="run !== undefined && run.warnings.length > 0">
+    <p
+      v-if="run !== undefined && run.warnings.length > 0"
+      class="m-0 max-w-none rounded-xl border border-eval-mixed-border bg-eval-mixed-bg px-3.5 py-2.5 text-sm font-medium text-eval-mixed-fg"
+    >
       {{ text.staleRun }}
     </p>
     <LocationProvenance

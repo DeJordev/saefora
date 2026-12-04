@@ -29,6 +29,7 @@
  * Without a listener, the map neither recognises clicks nor shows the draft.
  */
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { MapPin } from 'lucide-vue-next'
 
 import type { Coordinate } from '../../generated/types.gen'
 import type { Locale } from '../i18n/messages'
@@ -147,27 +148,34 @@ onBeforeUnmount(() => session?.dispose())
 <template>
   <section
     data-location-map
-    class="location-map"
+    class="location-map space-y-4 rounded-2xl border border-border bg-surface-subtle p-5 sm:p-6"
     :aria-labelledby="headingId"
   >
-    <h2 :id="headingId">
+    <h2
+      :id="headingId"
+      class="m-0 font-heading text-lg font-semibold text-ink"
+    >
       {{ text.title }}
     </h2>
-    <p>{{ text.notice }}</p>
+    <p class="m-0 text-sm text-ink-muted">
+      {{ text.notice }}
+    </p>
     <template v-if="preparing">
-      <p>{{ text.preparation }}</p>
+      <p class="m-0 text-xs text-ink-muted">
+        {{ text.preparation }}
+      </p>
       <ul
         data-map-legend
-        class="location-map-legend"
+        class="location-map-legend m-0 flex list-none flex-wrap gap-x-5 gap-y-2 p-0 text-xs text-ink-muted"
       >
-        <li>
+        <li class="flex items-center gap-2">
           <span
             class="location-map-marker"
             aria-hidden="true"
           />
           {{ text.legend.confirmed }}
         </li>
-        <li>
+        <li class="flex items-center gap-2">
           <span
             class="location-map-marker location-map-marker--draft"
             aria-hidden="true"
@@ -176,7 +184,10 @@ onBeforeUnmount(() => session?.dispose())
         </li>
       </ul>
     </template>
-    <p v-else>
+    <p
+      v-else
+      class="m-0 text-xs text-ink-muted"
+    >
       {{ text.marker }}
     </p>
     <button
@@ -184,13 +195,19 @@ onBeforeUnmount(() => session?.dispose())
       data-map-control
       type="button"
       :aria-disabled="busy ? 'true' : undefined"
+      class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full border border-primary bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-disabled:cursor-not-allowed aria-disabled:opacity-70"
       @click="activate"
     >
-      {{ state === 'failed' ? text.retry : text.show }}
+      <MapPin
+        class="size-4 shrink-0"
+        :stroke-width="1.75"
+        aria-hidden="true"
+      />{{ state === 'failed' ? text.retry : text.show }}
     </button>
     <p
       role="status"
       aria-live="polite"
+      class="m-0 text-sm text-ink-muted"
     >
       {{ statusMessage }}
     </p>
@@ -198,32 +215,30 @@ onBeforeUnmount(() => session?.dispose())
       v-if="busy"
       ref="canvas"
       data-map-canvas
-      class="location-map-canvas"
+      class="location-map-canvas h-[clamp(16rem,60vh,28rem)] w-full overflow-hidden rounded-xl border border-border [color-scheme:light]"
       @focusin="mapFocus.entered"
       @focusout="mapFocus.left"
     />
-    <p data-map-credit>
+    <p
+      data-map-credit
+      class="m-0 text-xs text-ink-muted"
+    >
       {{ text.creditLabel }} {{ text.credit }}, {{ text.licence }}
       <a
         :href="IGN_LINKS.licensor"
         rel="noreferrer noopener"
+        class="text-secondary"
       >{{ text.licensor }}</a>.
       <a
         :href="IGN_LINKS.dataPolicy"
         rel="noreferrer noopener"
+        class="text-secondary"
       >{{ text.dataPolicy }}</a>
     </p>
   </section>
 </template>
 
 <style scoped>
-/* A bounded, predictable height; the page keeps scrolling over it. */
-.location-map-canvas {
-  width: 100%;
-  height: clamp(16rem, 60vh, 28rem);
-  border: var(--border-thin) solid var(--color-rule);
-}
-
 /*
  * MapLibre gives this container overflow: hidden, which clips the canvas's
  * own focus outline; the container draws the site's focus ring instead.
@@ -231,34 +246,5 @@ onBeforeUnmount(() => session?.dispose())
 .location-map-canvas:has(:deep(.maplibregl-canvas:focus-visible)) {
   outline: 0.1875rem solid currentColor;
   outline-offset: 0.1875rem;
-}
-
-/* Map markers are created outside the template, hence :deep; legend swatches share them. */
-.location-map :deep(.location-map-marker) {
-  display: inline-block;
-  box-sizing: border-box;
-  width: 1.25rem;
-  height: 1.25rem;
-  border: 3px solid #fff;
-  border-radius: 50%;
-  background: #b3261e;
-  box-shadow: 0 0 0 1px #000;
-}
-
-.location-map :deep(.location-map-marker--draft) {
-  border: 3px dashed #0b57d0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: 0 0 0 1px #fff, inset 0 0 0 1px #fff;
-}
-
-.location-map-legend {
-  padding: 0;
-  list-style: none;
-}
-
-.location-map-legend .location-map-marker {
-  margin-inline-end: 0.5rem;
-  vertical-align: middle;
 }
 </style>

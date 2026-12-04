@@ -26,6 +26,8 @@
     [data-catalogue-map],
     [data-location-map],
     [data-location-search],
+    [data-coordinate-form],
+    [data-name-selection],
     [data-share],
     .route-detail-return {
       /* Important so print wins over unlayered component and map styles. */

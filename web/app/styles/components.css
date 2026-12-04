@@ -192,4 +192,23 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
+
+  /* MapLibre injects location markers outside Vue templates; legend swatches share them. */
+  .location-map .location-map-marker {
+    display: inline-block;
+    box-sizing: border-box;
+    width: 1.25rem;
+    height: 1.25rem;
+    border: 3px solid #ffffff;
+    border-radius: 50%;
+    background: #b3261e;
+    box-shadow: 0 0 0 1px #000000;
+  }
+
+  .location-map .location-map-marker--draft {
+    border: 3px dashed #0b57d0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: 0 0 0 1px #ffffff, inset 0 0 0 1px #ffffff;
+  }
 }

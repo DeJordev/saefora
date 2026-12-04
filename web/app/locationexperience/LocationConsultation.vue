@@ -16,20 +16,23 @@
  * belongs to consultation-status.
  */
 import { computed, ref } from 'vue'
+import { RefreshCw } from 'lucide-vue-next'
 
 import type { LocationDurationHours } from '../../generated/types.gen'
 import type { Locale } from '../i18n/messages'
 import ObservationContext from '../observationhistory/ObservationContext.vue'
 import type { DayReport } from './LocationCandidateDays.vue'
 import LocationConsultationResult from './LocationConsultationResult.vue'
+import LocationCoordinateForm from './LocationCoordinateForm.vue'
 import LocationMap from './LocationMap.vue'
 import LocationNameSelection from './LocationNameSelection.vue'
 import LocationSearch from './LocationSearch.vue'
 import LocationShare from './LocationShare.vue'
 import { consultationStatus, fill } from './consultation-status'
+import type { CoordinateAxis } from './coordinate-input'
 import { locationMessages } from './messages'
 import { plainDecimal, type LocationLinkRecognition } from './navigation-query'
-import { COORDINATE_AXES, useLocationCoordinateEntry } from './useLocationCoordinateEntry'
+import { useLocationCoordinateEntry } from './useLocationCoordinateEntry'
 import { useLocationConsultation } from './useLocationConsultation'
 import { useLocationLink } from './useLocationLink'
 import { useLocationNamedPoint } from './useLocationNamedPoint'
@@ -139,11 +142,22 @@ function refresh() {
   dismissInvalidSubmit()
   refreshStarted.value = true
 }
+
+function updateDraft(axis: CoordinateAxis, value: string): void {
+  drafts.value[axis] = value
+  named.withdraw()
+}
 </script>
 
 <template>
-  <section aria-labelledby="consultation-heading">
-    <h2 id="consultation-heading">
+  <section
+    aria-labelledby="consultation-heading"
+    class="space-y-6"
+  >
+    <h2
+      id="consultation-heading"
+      class="m-0 font-heading text-2xl font-bold tracking-tight text-ink"
+    >
       {{ text.heading }}
     </h2>
     <LocationSearch
@@ -155,123 +169,102 @@ function refresh() {
       :locale="locale"
       v-bind="named.review.value"
     />
-    <form
-      novalidate
-      data-coordinate-form
-      @submit.prevent="submit"
-    >
-      <div
-        v-for="axis in COORDINATE_AXES"
-        :key="axis"
-        class="field"
-      >
-        <label :for="`location-${axis}`">{{ text[axis].label }}</label>
-        <input
-          :id="`location-${axis}`"
-          :ref="bindInput(axis)"
-          v-model="drafts[axis]"
-          type="text"
-          inputmode="decimal"
-          autocomplete="off"
-          spellcheck="false"
-          :aria-invalid="fieldErrors[axis] === undefined ? undefined : 'true'"
-          :aria-describedby="describedBy(axis)"
-          @input="named.withdraw"
+    <LocationCoordinateForm
+      :locale="locale"
+      :drafts="drafts"
+      :field-errors="fieldErrors"
+      :duration-hours="durationHours"
+      :durations="DURATIONS"
+      :bind-input="bindInput"
+      :described-by="describedBy"
+      @submit="submit"
+      @update-draft="updateDraft"
+      @change-duration="changeDuration"
+    />
+    <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+      <div class="space-y-5 lg:col-span-7">
+        <p
+          v-if="confirmed !== undefined"
+          data-confirmed-point
+          class="m-0 font-heading text-xl font-bold text-ink tabular-nums"
         >
-        <p :id="`location-${axis}-hint`">
-          {{ text[axis].hint }}
+          {{ confirmedText }}
         </p>
         <p
-          v-if="fieldErrors[axis] !== undefined"
-          :id="`location-${axis}-error`"
+          role="status"
+          data-consultation-status
+          class="m-0 text-sm text-ink-muted"
         >
-          {{ text.fieldErrors[axis][fieldErrors[axis]!] }}
+          {{ statusMessage }}
         </p>
-      </div>
-      <div class="field">
-        <label for="location-duration">{{ text.duration.label }}</label>
-        <select
-          id="location-duration"
-          :value="durationHours"
-          @change="changeDuration"
+        <p
+          role="status"
+          data-link-status
+          class="m-0 text-sm text-ink-muted"
         >
-          <option
-            v-for="offered in DURATIONS"
-            :key="offered"
-            :value="offered"
+          {{ linkMessage }}
+        </p>
+        <div
+          v-if="retryable || retryStarted || refreshable || refreshStarted"
+          class="flex flex-wrap items-center gap-3"
+        >
+          <button
+            v-if="retryable || retryStarted"
+            type="button"
+            data-retry
+            :aria-disabled="loading || !retryable ? 'true' : undefined"
+            class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-primary bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-disabled:cursor-not-allowed aria-disabled:opacity-70"
+            @click="retry"
           >
-            {{ fill(text.duration.option, { hours: String(offered) }) }}
-          </option>
-        </select>
+            {{ text.retry }}
+          </button>
+          <button
+            v-if="refreshable || refreshStarted"
+            type="button"
+            data-refresh
+            :aria-disabled="loading || !refreshable ? 'true' : undefined"
+            class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-ink transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-disabled:cursor-not-allowed aria-disabled:opacity-70"
+            @click="refresh"
+          >
+            <RefreshCw
+              class="size-4 shrink-0"
+              :stroke-width="1.75"
+              aria-hidden="true"
+            />{{ text.refresh }}
+          </button>
+        </div>
+        <LocationConsultationResult
+          :locale="locale"
+          :entry="openedEntry"
+          :point="confirmed"
+          :response="response"
+          :retained="retained"
+          :duration-hours="durationHours"
+          :linked-date="linkedDate"
+          @linked="resolveLinkedDay"
+          @day="showDay"
+        >
+          <LocationShare
+            :locale="locale"
+            :selection="selection"
+            :date="displayedDate"
+          />
+        </LocationConsultationResult>
+        <ObservationContext
+          v-if="confirmed"
+          :locale="locale"
+          :location="confirmed"
+        />
       </div>
-      <button type="submit">
-        {{ text.confirm }}
-      </button>
-    </form>
-    <p
-      v-if="confirmed !== undefined"
-      data-confirmed-point
-    >
-      {{ confirmedText }}
-    </p>
-    <p
-      role="status"
-      data-consultation-status
-    >
-      {{ statusMessage }}
-    </p>
-    <p
-      role="status"
-      data-link-status
-    >
-      {{ linkMessage }}
-    </p>
-    <button
-      v-if="retryable || retryStarted"
-      type="button"
-      data-retry
-      :aria-disabled="loading || !retryable ? 'true' : undefined"
-      @click="retry"
-    >
-      {{ text.retry }}
-    </button>
-    <button
-      v-if="refreshable || refreshStarted"
-      type="button"
-      data-refresh
-      :aria-disabled="loading || !refreshable ? 'true' : undefined"
-      @click="refresh"
-    >
-      {{ text.refresh }}
-    </button>
-    <LocationConsultationResult
-      :locale="locale"
-      :entry="openedEntry"
-      :point="confirmed"
-      :response="response"
-      :retained="retained"
-      :duration-hours="durationHours"
-      :linked-date="linkedDate"
-      @linked="resolveLinkedDay"
-      @day="showDay"
-    >
-      <LocationShare
-        :locale="locale"
-        :selection="selection"
-        :date="displayedDate"
-      />
-    </LocationConsultationResult>
-    <ObservationContext
-      v-if="confirmed"
-      :locale="locale"
-      :location="confirmed"
-    />
-    <LocationMap
-      :locale="locale"
-      :point="confirmed"
-      :draft="entry.draftCoordinate.value"
-      :style-url="styleUrl"
-      @prepare="named.restore"
-    />
+      <div class="lg:col-span-5">
+        <LocationMap
+          :locale="locale"
+          :point="confirmed"
+          :draft="entry.draftCoordinate.value"
+          :style-url="styleUrl"
+          @prepare="named.restore"
+        />
+      </div>
+    </div>
   </section>
 </template>

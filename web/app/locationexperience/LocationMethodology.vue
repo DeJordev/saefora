@@ -15,6 +15,7 @@
  * labelled, focusable region so narrow screens keep every cell.
  */
 import { computed, useId } from 'vue'
+import { ChevronDown } from 'lucide-vue-next'
 
 import { methodologyPolicy, type HikingCriteria } from '../hikingevaluation/methodology-policy'
 import { messages, type Locale } from '../i18n/messages'
@@ -65,34 +66,58 @@ function limitValues(limits: HikingCriteria, indicator: (typeof INDICATORS)[numb
   <section
     aria-labelledby="applied-policy-heading"
     data-methodology
+    class="space-y-3"
   >
-    <h3 id="applied-policy-heading">
+    <h3
+      id="applied-policy-heading"
+      class="m-0 font-heading text-base font-semibold text-ink"
+    >
       {{ text.heading }}
     </h3>
-    <p data-methodology-identity>
+    <p
+      data-methodology-identity
+      class="m-0 text-sm text-ink"
+    >
       {{ identity }}
     </p>
-    <details v-if="criteria">
-      <summary>{{ shared.summary }}</summary>
+    <details
+      v-if="criteria"
+      class="group space-y-3 rounded-xl border border-border bg-surface-subtle open:pb-4"
+    >
+      <summary class="m-0 flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-2.5 text-sm font-semibold text-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus group-open:border-b group-open:border-border [&::-webkit-details-marker]:hidden">
+        <span>{{ shared.summary }}</span>
+        <ChevronDown
+          class="size-4 shrink-0 transition-transform duration-150 group-open:rotate-180"
+          :stroke-width="1.75"
+          aria-hidden="true"
+        />
+      </summary>
       <div
-        class="methodology-limits"
+        class="methodology-limits mx-4 overflow-x-auto rounded-xl border border-border bg-surface"
         role="region"
         tabindex="0"
         :aria-labelledby="captionId"
       >
-        <table>
-          <caption :id="captionId">
+        <table class="w-full border-collapse text-left text-sm">
+          <caption
+            :id="captionId"
+            class="px-4 py-3 text-left font-heading font-semibold text-ink"
+          >
             {{ fill(shared.caption, { version: policy.version }) }}
           </caption>
-          <thead>
+          <thead class="bg-surface-subtle text-xs font-semibold uppercase tracking-wide text-ink-muted">
             <tr>
-              <th scope="col">
+              <th
+                scope="col"
+                class="border-y border-border px-4 py-2.5"
+              >
                 {{ shared.indicator }}
               </th>
               <th
                 v-for="category in CATEGORIES"
                 :key="category"
                 scope="col"
+                class="border-y border-border px-4 py-2.5"
               >
                 {{ categoryText[category] }}
               </th>
@@ -102,13 +127,18 @@ function limitValues(limits: HikingCriteria, indicator: (typeof INDICATORS)[numb
             <tr
               v-for="indicator in INDICATORS"
               :key="indicator"
+              class="border-b border-border last:border-b-0"
             >
-              <th scope="row">
+              <th
+                scope="row"
+                class="px-4 py-2.5 font-semibold text-ink"
+              >
                 {{ shared.limits[indicator].label }}
               </th>
               <td
                 v-for="category in CATEGORIES"
                 :key="category"
+                class="px-4 py-2.5 text-ink-muted tabular-nums"
               >
                 {{ fill(shared.limits[indicator][category], limitValues(criteria, indicator)) }}
               </td>
@@ -116,24 +146,24 @@ function limitValues(limits: HikingCriteria, indicator: (typeof INDICATORS)[numb
           </tbody>
         </table>
       </div>
-      <p>
+      <p class="mx-4 my-0 text-xs leading-relaxed text-ink-muted">
         {{ fill(shared.wind, {
           factor: criteria.windKilometresPerHour.metresPerSecondFactor,
           step: criteria.windKilometresPerHour.roundingStep,
         }) }}
       </p>
-      <p>{{ shared.daylight }}</p>
-      <p>{{ text.window }}</p>
-      <p>{{ shared.precedence }}</p>
-      <p>{{ text.notices }}</p>
+      <p class="mx-4 my-0 text-xs leading-relaxed text-ink-muted">
+        {{ shared.daylight }}
+      </p>
+      <p class="mx-4 my-0 text-xs leading-relaxed text-ink-muted">
+        {{ text.window }}
+      </p>
+      <p class="mx-4 my-0 text-xs leading-relaxed text-ink-muted">
+        {{ shared.precedence }}
+      </p>
+      <p class="mx-4 my-0 text-xs leading-relaxed text-ink-muted">
+        {{ text.notices }}
+      </p>
     </details>
   </section>
 </template>
-
-<style scoped>
-/* The table follows the summary directly; this gap keeps either focus ring off its neighbour. */
-.methodology-limits {
-  overflow-x: auto;
-  margin-block-start: 0.5rem;
-}
-</style>

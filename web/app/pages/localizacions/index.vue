@@ -22,10 +22,20 @@ useHead({ ...head, meta: [...head.meta, { name: 'referrer', content: 'same-origi
 
 <template>
   <main id="main-content">
-    <h1>{{ text.heading }}</h1>
-    <p>{{ text.explanation }}</p>
-    <p>{{ text.uncertainty }}</p>
-    <p>{{ text.snow }}</p>
+    <div class="mb-6 space-y-3">
+      <h1 class="m-0 font-heading text-3xl font-bold tracking-tight text-ink sm:text-4xl">
+        {{ text.heading }}
+      </h1>
+      <p class="m-0 max-w-3xl text-base leading-relaxed text-ink">
+        {{ text.explanation }}
+      </p>
+      <p class="m-0 max-w-3xl text-sm leading-relaxed text-ink-muted">
+        {{ text.uncertainty }}
+      </p>
+      <p class="m-0 max-w-3xl text-sm leading-relaxed text-ink-muted">
+        {{ text.snow }}
+      </p>
+    </div>
     <noscript>{{ text.noScript }}</noscript>
     <ClientOnly>
       <LocationConsultation :style-url="mapStyleUrl" />
@@ -33,12 +43,23 @@ useHead({ ...head, meta: [...head.meta, { name: 'referrer', content: 'same-origi
         <div class="consultation-placeholder" />
       </template>
     </ClientOnly>
-    <section aria-labelledby="methodology-heading">
-      <h2 id="methodology-heading">
-        {{ text.methodology.heading }}
-      </h2>
-      <p>{{ text.methodology.indicators }}</p>
-      <p>{{ text.methodology.precedence }}</p>
-    </section>
+    <div class="mt-8 rounded-2xl border border-border bg-surface-subtle p-5 sm:p-6">
+      <section aria-labelledby="methodology-heading">
+        <div class="space-y-3">
+          <h2
+            id="methodology-heading"
+            class="m-0 font-heading text-xl font-semibold text-ink"
+          >
+            {{ text.methodology.heading }}
+          </h2>
+          <p class="m-0 text-sm leading-relaxed text-ink-muted">
+            {{ text.methodology.indicators }}
+          </p>
+          <p class="m-0 text-sm leading-relaxed text-ink-muted">
+            {{ text.methodology.precedence }}
+          </p>
+        </div>
+      </section>
+    </div>
   </main>
 </template>

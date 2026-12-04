@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest'
 
 import { buildTimelineLayout, type WindowTimelineItem } from '../app/ui/window-timeline'
 import WindowTimeline from '../app/ui/WindowTimeline.vue'
+import LocationCandidateDays from '../app/locationexperience/LocationCandidateDays.vue'
 import RouteCandidateWindows from '../app/routeexperience/RouteCandidateWindows.vue'
+import type { CandidateWindow } from '../generated/types.gen'
 
 function makeItem(overrides: Partial<WindowTimelineItem> & Pick<WindowTimelineItem, 'key' | 'startInstant' | 'endInstant' | 'category'>): WindowTimelineItem {
   return {
@@ -172,5 +174,56 @@ describe('RouteCandidateWindows timeline integration', () => {
     expect(timeline.text()).toContain('5 h por xanela')
     const list = wrapper.get('ol.candidate-windows')
     expect(timeline.element.compareDocumentPosition(list.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})
+
+function makeCandidateWindow(start: string, hours: number, category: CandidateWindow['category']): CandidateWindow {
+  const end = new Date(Date.parse(start) + hours * 3_600_000).toISOString().replace('.000Z', 'Z')
+  return {
+    start,
+    end,
+    category,
+    indicators: [],
+    snowReadings: [],
+    snowAbsences: [],
+    warnings: [],
+  }
+}
+
+describe('LocationCandidateDays timeline integration', () => {
+  it('mounts WindowTimeline before the candidate list, updates on day change, and hides when empty', async () => {
+    const point = { latitude: 42.8806, longitude: -8.5457 }
+    const candidates = [
+      makeCandidateWindow('2026-10-21T08:00:00Z', 2, 'favorable'),
+      makeCandidateWindow('2026-10-21T10:00:00Z', 2, 'mixed'),
+      makeCandidateWindow('2026-10-22T09:00:00Z', 2, 'unfavorable'),
+    ]
+
+    const wrapper = mount(LocationCandidateDays, {
+      props: {
+        locale: 'gl',
+        point,
+        candidates,
+        durationHours: 2,
+        availability: 'accepted',
+      },
+    })
+
+    const timeline = wrapper.get('figure[data-window-timeline]')
+    expect(timeline.text()).toContain('2 h por xanela')
+    expect(timeline.findAll('[data-timeline-bar]').map((b) => b.attributes('data-category'))).toEqual(['favorable', 'mixed'])
+
+    const list = wrapper.get('ol.candidate-windows')
+    expect(timeline.element.compareDocumentPosition(list.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    await wrapper.get('#location-day').setValue('2026-10-22')
+    const updated = wrapper.get('figure[data-window-timeline]')
+    expect(updated.findAll('[data-timeline-bar]').map((b) => b.attributes('data-category'))).toEqual(['unfavorable'])
+
+    await wrapper.setProps({ locale: 'es', durationHours: 4 })
+    expect(wrapper.get('figure[data-window-timeline]').text()).toContain('4 h por ventana')
+
+    await wrapper.setProps({ candidates: [] })
+    expect(wrapper.find('figure[data-window-timeline]').exists()).toBe(false)
   })
 })

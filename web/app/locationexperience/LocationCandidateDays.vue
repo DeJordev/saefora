@@ -47,6 +47,8 @@ import CandidateConditions from '../hikingevaluation/CandidateConditions.vue'
 import CategoryMark from '../hikingevaluation/CategoryMark.vue'
 import { candidateDays, reconcileDay, type CandidateDay, type DaySelection } from '../hikingevaluation/candidate-day'
 import { candidateTime, localDateLabel, type LocalInstant } from '../hikingevaluation/candidate-time'
+import WindowTimeline from '../ui/WindowTimeline.vue'
+import type { WindowTimelineItem } from '../ui/window-timeline'
 import { locationMessages } from './messages'
 
 const props = withDefaults(defineProps<{
@@ -76,6 +78,16 @@ const selectedDate = ref<string>()
 const dayMessage = ref('')
 const selectedDay = computed(() => days.value.find((day) => day.date === selectedDate.value))
 const rows = computed(() => selectedDay.value?.candidates.map(candidateRow) ?? [])
+const durationLabel = computed(() => `${props.durationHours} h`)
+const timelineItems = computed<WindowTimelineItem[]>(() => (
+  rows.value.map((row) => ({
+    key: row.window.start,
+    startInstant: row.window.start,
+    endInstant: row.window.end,
+    category: row.window.category,
+    categoryLabel: row.category,
+  }))
+))
 
 const clock = (local: LocalInstant) => `${local.time} (UTC${local.utcOffset})`
 const datedClock = (local: LocalInstant) => `${localDateLabel(local.instant, props.locale)}, ${clock(local)}`
@@ -182,15 +194,23 @@ export type LinkedDayResolution = { date: string, outcome: 'shown' | 'unavailabl
   <section
     v-if="days.length > 0"
     aria-labelledby="candidates-heading"
+    class="space-y-4 rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6"
   >
-    <h3 id="candidates-heading">
+    <h3
+      id="candidates-heading"
+      class="m-0 font-heading text-xl font-bold text-ink"
+    >
       {{ text.candidates.replace('{hours}', String(durationHours)) }}
     </h3>
-    <div class="field">
-      <label for="location-day">{{ evaluationText.day }}</label>
+    <div class="field m-0 flex-row flex-wrap items-center gap-3">
+      <label
+        for="location-day"
+        class="text-sm font-semibold text-ink-muted"
+      >{{ evaluationText.day }}</label>
       <select
         id="location-day"
         :value="selectedDate"
+        class="min-h-11 rounded-xl border border-border-strong bg-surface px-3.5 py-2 text-sm font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         @change="onDayChange"
       >
         <option
@@ -204,15 +224,21 @@ export type LinkedDayResolution = { date: string, outcome: 'shown' | 'unavailabl
     </div>
     <h4
       v-if="selectedDay"
-      class="candidate-day-heading"
+      class="candidate-day-heading m-0 border-t border-border pt-4 font-heading text-xl font-semibold text-ink"
     >
       {{ dayLabel(selectedDay) }}
     </h4>
-    <ol class="candidate-windows">
+    <WindowTimeline
+      v-if="timelineItems.length > 0"
+      :locale="locale"
+      :items="timelineItems"
+      :duration-label="durationLabel"
+    />
+    <ol class="candidate-windows m-0 list-none space-y-3 p-0">
       <li
         v-for="row in rows"
         :key="row.window.start"
-        class="candidate-window candidate-window--inline"
+        class="candidate-window candidate-window--inline max-w-none rounded-xl border border-border bg-surface p-4 text-base font-semibold leading-snug text-ink tabular-nums"
         :data-category="row.window.category"
       >
         <time :datetime="row.window.start">{{ row.start }}</time> – <time :datetime="row.window.end">{{ row.end }}</time>: <CategoryMark
@@ -230,6 +256,7 @@ export type LinkedDayResolution = { date: string, outcome: 'shown' | 'unavailabl
   <p
     role="status"
     data-day-status
+    class="m-0 text-sm text-ink-muted"
   >
     {{ dayMessage }}
   </p>

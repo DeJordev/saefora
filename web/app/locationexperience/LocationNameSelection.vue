@@ -69,10 +69,14 @@ function retry() {
 </script>
 
 <template>
-  <div data-name-selection>
+  <div
+    data-name-selection
+    class="space-y-3"
+  >
     <p
       role="status"
       data-resolution-status
+      class="m-0 text-sm text-ink-muted"
     >
       {{ statusMessage }}
     </p>
@@ -81,6 +85,7 @@ function retry() {
       type="button"
       data-resolution-retry
       :aria-disabled="loading || !retryable ? 'true' : undefined"
+      class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-primary bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-disabled:cursor-not-allowed aria-disabled:opacity-70"
       @click="retry"
     >
       {{ text.retry }}
@@ -88,8 +93,9 @@ function retry() {
     <div
       v-if="resolved"
       data-resolution-review
+      class="space-y-3 rounded-2xl border border-border bg-surface-subtle p-4 sm:p-5"
     >
-      <dl class="fact-list">
+      <dl class="fact-list m-0 max-w-none text-sm tabular-nums">
         <dt>{{ text.name }}</dt>
         <dd>{{ resolved.name }}</dd>
         <template v-if="resolved.municipality !== undefined">
@@ -101,8 +107,12 @@ function retry() {
         <dt>{{ text.longitude }}</dt>
         <dd>{{ plainDecimal(resolved.coordinate.longitude) }}</dd>
       </dl>
-      <p>{{ text.representative }}</p>
-      <p>{{ text.confirmation }}</p>
+      <p class="m-0 text-xs text-ink-muted">
+        {{ text.representative }}
+      </p>
+      <p class="m-0 text-xs font-medium text-ink">
+        {{ text.confirmation }}
+      </p>
     </div>
   </div>
 </template>

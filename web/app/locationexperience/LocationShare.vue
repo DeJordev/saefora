@@ -11,6 +11,7 @@
  * the exception, starting a request or changing history.
  */
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { Link2 } from 'lucide-vue-next'
 
 import type { Locale } from '../i18n/messages'
 import { locationMessages } from './messages'
@@ -76,11 +77,15 @@ async function copy(): Promise<void> {
 </script>
 
 <template>
-  <div data-share>
+  <div
+    data-share
+    :class="selection !== undefined || phase !== 'idle' ? 'space-y-3 rounded-2xl border border-border bg-surface-subtle p-4 sm:p-5' : ''"
+  >
     <template v-if="selection !== undefined">
       <p
         id="location-share-notice"
         data-share-notice
+        class="m-0 text-xs text-ink-muted"
       >
         {{ text.notice }}
       </p>
@@ -88,24 +93,34 @@ async function copy(): Promise<void> {
         type="button"
         aria-describedby="location-share-notice"
         :aria-disabled="phase === 'copying' ? 'true' : undefined"
+        class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-ink transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-disabled:cursor-not-allowed aria-disabled:opacity-70"
         @click="copy"
       >
-        {{ text.button }}
+        <Link2
+          class="size-4 shrink-0"
+          :stroke-width="1.75"
+          aria-hidden="true"
+        />{{ text.button }}
       </button>
     </template>
     <p
       role="status"
       data-share-status
+      class="m-0 text-sm text-ink-muted"
     >
       {{ phase === 'idle' ? '' : text[phase] }}
     </p>
     <template v-if="phase === 'manual'">
-      <label for="location-share-url">{{ text.manualLabel }}</label>
+      <label
+        for="location-share-url"
+        class="block text-sm font-semibold text-ink"
+      >{{ text.manualLabel }}</label>
       <input
         id="location-share-url"
         :value="copyLink"
         type="url"
         readonly
+        class="min-h-11 w-full rounded-xl border border-border-strong bg-surface px-3.5 py-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       >
     </template>
   </div>

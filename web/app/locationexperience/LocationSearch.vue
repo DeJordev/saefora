@@ -23,6 +23,7 @@
  * Without a consumer the search behaves the same.
  */
 import { computed, ref, watch } from 'vue'
+import { Search } from 'lucide-vue-next'
 
 import type { GeographicNameCandidate } from '../../generated/types.gen'
 import type { Locale } from '../i18n/messages'
@@ -172,12 +173,21 @@ function retry() {
   <section
     aria-labelledby="location-search-heading"
     data-location-search
+    class="space-y-4 rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6"
   >
-    <h2 id="location-search-heading">
+    <h2
+      id="location-search-heading"
+      class="m-0 font-heading text-xl font-bold text-ink"
+    >
       {{ text.heading }}
     </h2>
-    <p>{{ text.disclosure }}</p>
-    <p data-search-attribution>
+    <p class="m-0 text-sm text-ink-muted">
+      {{ text.disclosure }}
+    </p>
+    <p
+      data-search-attribution
+      class="m-0 text-xs text-ink-muted"
+    >
       {{ text.sources }}
       <template
         v-for="(attribution, index) in searchAttributions"
@@ -189,6 +199,7 @@ function retry() {
         <a
           :href="attribution.href"
           rel="noreferrer noopener"
+          class="font-medium text-secondary"
         >{{ attribution.text }}</a>
       </template>
     </p>
@@ -196,10 +207,14 @@ function retry() {
       role="search"
       novalidate
       data-search-form
+      class="flex flex-col gap-3 sm:flex-row sm:items-start"
       @submit.prevent="submit"
     >
-      <div class="field">
-        <label for="location-search-text">{{ text.label }}</label>
+      <div class="field m-0 flex-1 gap-1.5">
+        <label
+          for="location-search-text"
+          class="text-sm font-semibold text-ink"
+        >{{ text.label }}</label>
         <input
           id="location-search-text"
           v-model="searchText"
@@ -207,19 +222,33 @@ function retry() {
           autocomplete="off"
           spellcheck="false"
           aria-describedby="location-search-hint"
+          class="min-h-11 w-full rounded-xl border border-border-strong bg-surface px-3.5 py-2 text-base text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
-        <p id="location-search-hint">
+        <p
+          id="location-search-hint"
+          class="m-0 text-xs text-ink-muted"
+        >
           {{ text.hint }}
         </p>
       </div>
-      <button type="submit">
-        {{ text.submit }}
+      <button
+        type="submit"
+        class="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border border-primary bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:mt-6"
+      >
+        <Search
+          class="size-4 shrink-0"
+          :stroke-width="1.75"
+          aria-hidden="true"
+        />{{ text.submit }}
       </button>
     </form>
-    <p>{{ text.coordinateAlternative }}</p>
+    <p class="m-0 text-xs text-ink-muted">
+      {{ text.coordinateAlternative }}
+    </p>
     <p
       role="status"
       data-search-status
+      class="m-0 text-sm text-ink-muted"
     >
       {{ statusMessage }}
     </p>
@@ -228,29 +257,39 @@ function retry() {
       type="button"
       data-search-retry
       :aria-disabled="loading || !retryable ? 'true' : undefined"
+      class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-primary bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-disabled:cursor-not-allowed aria-disabled:opacity-70"
       @click="retry"
     >
       {{ text.retry }}
     </button>
-    <p v-if="response?.mayBeIncomplete">
+    <p
+      v-if="response?.mayBeIncomplete"
+      class="m-0 max-w-none rounded-xl border border-eval-mixed-border bg-eval-mixed-bg px-3.5 py-2.5 text-xs font-medium text-eval-mixed-fg"
+    >
       {{ text.incomplete }}
     </p>
     <fieldset
       v-if="results.length > 0"
       data-search-results
+      class="m-0 space-y-2.5 rounded-xl border border-border bg-surface-subtle p-4"
     >
-      <legend>{{ text.results }}</legend>
-      <p>{{ text.limited }} {{ text.choiceNotice }}</p>
+      <legend class="px-1 text-sm font-semibold text-ink">
+        {{ text.results }}
+      </legend>
+      <p class="m-0 text-xs text-ink-muted">
+        {{ text.limited }} {{ text.choiceNotice }}
+      </p>
       <div
         v-for="(candidate, index) in results"
         :key="`${candidate.source}:${candidate.id}`"
       >
-        <label>
+        <label class="flex min-h-11 max-w-none cursor-pointer items-center gap-3 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-ink transition-colors hover:border-border-strong has-[:checked]:border-primary has-[:checked]:bg-surface-subtle">
           <input
             type="radio"
             name="location-search-result"
             :value="`${candidate.source}:${candidate.id}`"
             :checked="isChosen(candidate)"
+            class="size-4 shrink-0 accent-primary"
             @change="select(candidate)"
           >
           {{ descriptions[index] }}
