@@ -39,6 +39,7 @@
     }
 
     [data-window-timeline],
+    [data-observation-chart],
     .category-mark {
       print-color-adjust: exact;
       -webkit-print-color-adjust: exact;
@@ -46,7 +47,8 @@
 
     .route-card,
     .candidate-window,
-    [data-window-timeline] {
+    [data-window-timeline],
+    [data-observation-chart] {
       break-inside: avoid;
     }
   }

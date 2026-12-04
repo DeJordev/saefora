@@ -1,19 +1,31 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, useId, useTemplateRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, type ComponentPublicInstance } from 'vue'
 
 import { getObservationHours, type ObservationHourlyMeasurement, type ObservationHours } from '../../generated'
 import type { Locale } from '../i18n/messages'
+import ObservationChart from '../ui/ObservationChart.vue'
+import UiButton from '../ui/UiButton.vue'
+import UiTabs from '../ui/UiTabs.vue'
+import type { ObservationChartPoint, ObservationSeasonalBand } from '../ui/observation-chart'
 import { observationMessages } from './messages'
 
 /** Loads hourly detail independently so that failures leave the daily summary readable. */
-const props = defineProps<{ stationId: number, date: string, locale: Locale }>()
+const props = defineProps<{
+  stationId: number
+  date: string
+  locale: Locale
+  seasonalByParameter?: Partial<Record<string, ObservationSeasonalBand>>
+}>()
+
 const titleId = useId()
 const title = useTemplateRef<HTMLHeadingElement>('title')
-const retryButton = useTemplateRef<HTMLButtonElement>('retryButton')
+const retryButton = useTemplateRef<ComponentPublicInstance | HTMLButtonElement>('retryButton')
 const controller = new AbortController()
 const status = ref<'loading' | 'unavailable' | 'empty' | 'ready'>()
 const retrying = ref(false)
 const detail = ref<ObservationHours>()
+const selectedParameter = ref('')
+
 const text = computed(() => observationMessages[props.locale])
 const columns = computed(() => ({
   'TA_MIN_1.5m': text.value.fields['TA_MIN_1.5m'],
@@ -30,22 +42,66 @@ const formatTime = computed(() => new Intl.DateTimeFormat(props.locale, {
   hourCycle: 'h23',
   timeZoneName: 'shortOffset',
 }))
+const formatShortTime = computed(() => new Intl.DateTimeFormat(props.locale, {
+  timeZone: 'Europe/Madrid',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+}))
 const formatValue = computed(() => new Intl.NumberFormat(props.locale))
+
+const measurementsBySlot = computed(() => new Map(
+  (detail.value?.measurements ?? []).map(item => [`${Date.parse(item.instant)}:${item.parameter}`, item]),
+))
+
 const rows = computed(() => {
   if (!detail.value?.measurements.length) return []
-  const measurements = new Map(detail.value.measurements.map(item => [
-    `${Date.parse(item.instant)}:${item.parameter}`, item,
-  ]))
   const midnight = Date.parse(props.date)
   return Array.from({ length: 24 }, (_, index) => {
-    const instant = midnight + (index + 1) * 3_600_000
+    const instantMs = midnight + (index + 1) * 3_600_000
     return {
-      instant: new Date(instant).toISOString().replace('.000Z', 'Z'),
-      label: formatTime.value.format(instant),
-      cells: Object.keys(columns.value).map(parameter => formatMeasure(measurements.get(`${instant}:${parameter}`))),
+      instantMs,
+      instant: new Date(instantMs).toISOString().replace('.000Z', 'Z'),
+      label: formatTime.value.format(instantMs),
+      shortTime: formatShortTime.value.format(instantMs),
+      cells: Object.keys(columns.value).map(parameter => formatMeasure(measurementsBySlot.value.get(`${instantMs}:${parameter}`))),
     }
   })
 })
+
+const chartParameters = computed(() => {
+  if (rows.value.length === 0) return []
+  return Object.entries(columns.value).flatMap(([parameter, label]) => {
+    let unit = ''
+    const points: ObservationChartPoint[] = rows.value.map((row) => {
+      const measure = measurementsBySlot.value.get(`${row.instantMs}:${parameter}`)
+      if (measure?.unit && !unit) unit = measure.unit
+      const kind = measure?.quality === 1 ? 'original' : measure?.quality === 5 ? 'interpolated' : 'other'
+      return { label: row.shortTime, value: measure?.value, kind }
+    })
+    const hasNumeric = points.some(point => point.value !== undefined && Number.isFinite(point.value))
+    if (!hasNumeric) return []
+    return [{ parameter, label, unit, points }]
+  })
+})
+
+const activeParameter = computed({
+  get: () => {
+    if (chartParameters.value.some(entry => entry.parameter === selectedParameter.value)) {
+      return selectedParameter.value
+    }
+    return chartParameters.value[0]?.parameter ?? ''
+  },
+  set: (value: string) => {
+    selectedParameter.value = value
+  },
+})
+
+const activeChart = computed(() => chartParameters.value.find(entry => entry.parameter === activeParameter.value))
+const chartTabs = computed(() => chartParameters.value.map(entry => ({
+  value: entry.parameter,
+  label: entry.label,
+})))
 
 function formatMeasure(measure?: ObservationHourlyMeasurement) {
   if (!measure) return { value: text.value.missing, quality: undefined }
@@ -73,7 +129,8 @@ async function load() {
       throw new Error('Hourly observations unavailable')
     }
     if (controller.signal.aborted) return
-    if (retryButton.value && document.activeElement === retryButton.value) title.value?.focus()
+    const retryElement = retryButton.value instanceof HTMLElement ? retryButton.value : retryButton.value?.$el
+    if (retryElement && document.activeElement === retryElement) title.value?.focus()
     detail.value = result.data
     status.value = result.data?.measurements.length ? 'ready' : 'empty'
   } catch {
@@ -88,32 +145,74 @@ onBeforeUnmount(() => controller.abort())
 </script>
 
 <template>
-  <section :aria-labelledby="titleId">
+  <section
+    :aria-labelledby="titleId"
+    class="space-y-4 rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6"
+  >
     <h3
       :id="titleId"
       ref="title"
       tabindex="-1"
+      class="m-0 font-heading text-xl font-semibold text-ink"
     >
       {{ text.hours.title }}
     </h3>
     <p
       role="status"
-      :class="{ 'visually-hidden': status === 'ready' }"
+      :class="status === 'ready' ? 'visually-hidden' : 'm-0 text-sm text-ink-muted'"
     >
       {{ status ? text.hours[status] : '' }}
     </p>
-    <button
+    <UiButton
       v-if="status === 'unavailable' || retrying"
       ref="retryButton"
       type="button"
-      :aria-disabled="retrying"
+      variant="secondary"
+      :disabled="retrying"
       @click="load"
     >
       {{ text.hours.retry }}
-    </button>
+    </UiButton>
+
+    <div
+      v-if="activeChart"
+      class="space-y-3"
+    >
+      <UiTabs
+        v-if="chartTabs.length >= 2"
+        v-model="activeParameter"
+        :items="chartTabs"
+        :aria-label="text.parameterSelector"
+      >
+        <template
+          v-for="entry in chartParameters"
+          :key="entry.parameter"
+          #[entry.parameter]
+        >
+          <ObservationChart
+            :locale="locale"
+            :title="entry.label"
+            :unit="entry.unit"
+            :points="entry.points"
+            :seasonal-band="seasonalByParameter?.[entry.parameter]"
+            :subtitle="text.hours.interval"
+          />
+        </template>
+      </UiTabs>
+      <ObservationChart
+        v-else
+        :locale="locale"
+        :title="activeChart.label"
+        :unit="activeChart.unit"
+        :points="activeChart.points"
+        :seasonal-band="seasonalByParameter?.[activeChart.parameter]"
+        :subtitle="text.hours.interval"
+      />
+    </div>
+
     <div
       v-if="rows.length"
-      class="data-table"
+      class="data-table m-0"
       role="region"
       :aria-labelledby="titleId"
       tabindex="0"
@@ -155,9 +254,11 @@ onBeforeUnmount(() => controller.abort())
         </tbody>
       </table>
     </div>
-    <p v-if="detail">
+    <p
+      v-if="detail"
+      class="m-0 max-w-none text-sm text-ink-muted"
+    >
       <a :href="detail.sourceUrl">{{ text.source }}</a> · <a :href="detail.licenseUrl">CC BY-SA 4.0</a>
     </p>
   </section>
 </template>
-

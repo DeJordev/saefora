@@ -25,6 +25,15 @@ export const uiMessages = {
       summaryOne: 'Liña temporal dunha xanela candidata entre {start} e {end}',
       summaryOther: 'Liña temporal de {count} xanelas candidatas entre {start} e {end}',
     },
+    chart: {
+      original: 'Orixinal válida',
+      interpolated: 'Interpolada',
+      other: 'Outro estado',
+      seasonalBand: 'Contexto estacional (±15 días)',
+      seasonalMedian: 'Mediana de referencia',
+      gapNote: 'Os ocos sen medida non se interpolan nin se unen na gráfica.',
+      summary: 'Gráfica de {title} ({unit}): {count} valores rexistrados',
+    },
   },
   es: {
     theme: {
@@ -48,6 +57,15 @@ export const uiMessages = {
       perWindow: '{duration} por ventana',
       summaryOne: 'Línea temporal de una ventana candidata entre {start} y {end}',
       summaryOther: 'Línea temporal de {count} ventanas candidatas entre {start} y {end}',
+    },
+    chart: {
+      original: 'Original válida',
+      interpolated: 'Interpolada',
+      other: 'Otro estado',
+      seasonalBand: 'Contexto estacional (±15 días)',
+      seasonalMedian: 'Mediana de referencia',
+      gapNote: 'Los huecos sin medida no se interpolan ni se unen en la gráfica.',
+      summary: 'Gráfica de {title} ({unit}): {count} valores registrados',
     },
   },
 } satisfies Record<Locale, unknown>

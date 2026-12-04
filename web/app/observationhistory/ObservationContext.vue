@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { Search as SearchIcon } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue'
 
 import { listObservationStations, type Coordinate, type EvaluationPoint, type ObservationStationInventoryItem } from '../../generated'
 import type { Locale } from '../i18n/messages'
+import UiButton from '../ui/UiButton.vue'
 import { observationMessages, observationPaths } from './messages'
 import { eligibleStations } from './station-eligibility'
 
@@ -80,18 +82,26 @@ async function loadInventory(): Promise<void> {
   <section
     ref="section"
     :aria-labelledby="id + '-title'"
+    class="space-y-4 rounded-2xl border border-border bg-surface-subtle p-5 sm:p-6"
   >
-    <h2 :id="id + '-title'">
+    <h2
+      :id="id + '-title'"
+      class="m-0 font-heading text-xl font-semibold text-ink"
+    >
       {{ text.title }}
     </h2>
     <div
       v-if="points?.length"
-      class="field"
+      class="field m-0 max-w-sm"
     >
-      <label :for="id + '-point'">{{ context.routePoint }}</label>
+      <label
+        :for="id + '-point'"
+        class="text-sm font-semibold text-ink"
+      >{{ context.routePoint }}</label>
       <select
         :id="id + '-point'"
         v-model="order"
+        class="min-h-11 w-full rounded-xl border border-border-strong bg-surface px-3.5 py-2 text-base text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       >
         <option value="">
           {{ context.choosePoint }}
@@ -105,28 +115,38 @@ async function loadInventory(): Promise<void> {
         </option>
       </select>
     </div>
-    <p v-if="point">
+    <p
+      v-if="point"
+      class="m-0 text-sm font-medium tabular-nums text-ink-muted"
+    >
       {{ routePoint ? context.point + ' ' + routePoint.order : context.location }} ({{ coordinates }})
     </p>
-    <p role="status">
+    <p
+      role="status"
+      :class="status ? 'm-0 rounded-xl border border-border bg-surface px-4 py-3 text-sm text-ink' : 'visually-hidden'"
+    >
       {{ status }}
     </p>
     <form
       v-if="selected"
-      class="stacked-form"
+      class="grid grid-cols-1 items-end gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
       :action="path"
       :aria-labelledby="id + '-title'"
       role="search"
       method="get"
     >
-      <div class="field">
-        <label :for="id + '-station'">{{ text.station }}</label>
+      <div class="field m-0">
+        <label
+          :for="id + '-station'"
+          class="text-sm font-semibold text-ink"
+        >{{ text.station }}</label>
         <select
           :id="id + '-station'"
           v-model="stationId"
           :aria-describedby="id + '-separation'"
           name="station"
           required
+          class="min-h-11 w-full rounded-xl border border-border-strong bg-surface px-3.5 py-2 text-base text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
           <option
             v-for="{ station } in matches"
@@ -139,31 +159,44 @@ async function loadInventory(): Promise<void> {
         <p
           :id="id + '-separation'"
           aria-live="polite"
+          class="m-0 text-xs tabular-nums text-ink-muted"
         >
           {{ context.distance }} {{ number.format(selected.distanceKm) }} km ·
           {{ context.altitudeDifference }} {{ number.format(selected.differenceMeters) }} m
         </p>
       </div>
-      <div class="field">
-        <label :for="id + '-date'">{{ text.date }}</label>
+      <div class="field m-0 self-start">
+        <label
+          :for="id + '-date'"
+          class="text-sm font-semibold text-ink"
+        >{{ text.date }}</label>
         <input
           :id="id + '-date'"
           v-model="date"
           name="date"
           type="date"
           required
+          class="min-h-11 w-full rounded-xl border border-border-strong bg-surface px-3.5 py-2 text-base tabular-nums text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
       </div>
-      <button type="submit">
-        {{ text.submit }}
-      </button>
+      <UiButton
+        type="submit"
+        variant="primary"
+        class="w-full self-start sm:col-span-2 lg:col-span-1 lg:mt-6 lg:w-auto"
+      >
+        <SearchIcon
+          class="size-4 shrink-0"
+          :stroke-width="1.75"
+          aria-hidden="true"
+        />
+        <span>{{ text.submit }}</span>
+      </UiButton>
     </form>
-    <p>
+    <p class="m-0">
       <a
-        class="standalone-link"
+        class="standalone-link font-medium"
         :href="path"
       >{{ context.direct }}</a>
     </p>
   </section>
 </template>
-

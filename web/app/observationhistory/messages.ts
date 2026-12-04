@@ -27,6 +27,9 @@ export const observationMessages = {
     interpolated: 'Interpolada',
     source: 'Fonte: MeteoGalicia (Xunta de Galicia)',
     noScript: 'Activa JavaScript para consultar o arquivo.',
+    parameterSelector: 'Parámetro da gráfica',
+    utcNote: 'Rexistro horario UTC · Hora local Galicia',
+    comparisonChart: 'Serie histórica e banda estacional (±15 días)',
     context: {
       routePoint: 'Punto representativo da ruta',
       choosePoint: 'Escolle un punto',
@@ -100,6 +103,9 @@ export const observationMessages = {
     interpolated: 'Interpolada',
     source: 'Fuente: MeteoGalicia (Xunta de Galicia)',
     noScript: 'Activa JavaScript para consultar el archivo.',
+    parameterSelector: 'Parámetro de la gráfica',
+    utcNote: 'Registro horario UTC · Hora local Galicia',
+    comparisonChart: 'Serie histórica y banda estacional (±15 días)',
     context: {
       routePoint: 'Punto representativo de la ruta',
       choosePoint: 'Elige un punto',
