@@ -39,7 +39,7 @@ export default defineNuxtConfig({
       // document, so the layer order must be declared before any of them;
       // otherwise @layer components is created first and loses to base.
       style: [
-        { innerHTML: '@layer reset, tokens, theme, base, layout, components, utilities;', tagPriority: 'critical' },
+        { innerHTML: '@layer reset, theme, tokens, base, layout, components, utilities;', tagPriority: 'critical' },
       ],
       script: [
         { innerHTML: themeInitScript, tagPriority: 'critical' },

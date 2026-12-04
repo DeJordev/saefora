@@ -41,12 +41,14 @@ defineProps<{ page: SitePage }>()
         </li>
       </ul>
     </nav>
-    <p class="site-attribution">
-      <a :href="sectionPaths.sources[page.locale]">{{ siteChromeMessages[page.locale].attribution }}</a>
-    </p>
-    <p class="site-footer-brand">
-      {{ messages[page.locale].brand }}
-    </p>
+    <div class="site-footer-meta">
+      <p class="site-attribution">
+        <a :href="sectionPaths.sources[page.locale]">{{ siteChromeMessages[page.locale].attribution }}</a>
+      </p>
+      <p class="site-footer-brand">
+        {{ messages[page.locale].brand }}
+      </p>
+    </div>
   </footer>
 </template>
 
@@ -59,36 +61,69 @@ defineProps<{ page: SitePage }>()
    */
   .site-footer {
     overflow-anchor: none;
+    margin-block-start: var(--space-xl);
     padding-block: var(--space-l) var(--space-xl);
-    border-block-start: var(--border-thin) solid var(--color-rule);
+    border-block-start: var(--border-thin) solid var(--color-border);
   }
 
   .site-footer nav ul {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 var(--space-l);
-    margin: 0;
+    gap: var(--space-2xs) var(--space-l);
+    margin: 0 0 var(--space-m);
     padding: 0;
     list-style: none;
   }
 
   .site-footer nav a,
-  .site-footer > p > a {
+  .site-footer-meta a {
     display: inline-flex;
     align-items: center;
     min-block-size: var(--target-min);
     min-inline-size: var(--target-min);
+    font-size: var(--font-size-small);
+    color: var(--color-ink-muted);
+    text-decoration: none;
+  }
+
+  .site-footer nav a:visited,
+  .site-footer-meta a:visited {
+    color: var(--color-ink-muted);
+  }
+
+  .site-footer nav a:hover,
+  .site-footer-meta a:hover {
+    color: var(--color-ink);
+    text-decoration: underline;
   }
 
   .site-footer nav a[aria-current] {
+    color: var(--color-ink);
     font-weight: 700;
-    text-decoration-thickness: 0.1875em;
+    text-decoration: underline;
+    text-decoration-thickness: 0.125em;
+  }
+
+  .site-footer-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-xs) var(--space-l);
+    padding-block-start: var(--space-m);
+    border-block-start: var(--border-thin) solid var(--color-border);
+  }
+
+  .site-attribution {
+    margin: 0;
   }
 
   .site-footer-brand {
+    margin: 0;
     font-family: var(--font-heading);
-    font-weight: 650;
-    margin-block-end: 0;
+    font-size: var(--font-size-small);
+    font-weight: 700;
+    color: var(--color-ink);
   }
 }
 </style>

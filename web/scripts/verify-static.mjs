@@ -115,7 +115,7 @@ function rejectDocumentContent(document, forbidden, documentPath) {
 // Component styles are inlined before the global stylesheet, so the layer
 // order must be the first layer rule of the document or @layer components
 // would be created first and lose to the base layer.
-const layerOrder = '@layer reset, tokens, theme, base, layout, components, utilities;'
+const layerOrder = '@layer reset, theme, tokens, base, layout, components, utilities;'
 
 function requireLayerOrder(document, documentPath) {
   const firstLayer = document.match(/@layer [^{;]*[{;]/)?.[0]

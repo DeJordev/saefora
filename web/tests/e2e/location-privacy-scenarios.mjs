@@ -208,13 +208,15 @@ const steps = {
   },
 }
 
-// checkStorage reports personal or new storage: only the visitor cookie may
-// exist, nothing may hold an input, and the map may add no site storage.
+// checkStorage reports personal or new storage: only the visitor cookie and
+// the visual theme preference (`saefora-theme`) may exist, nothing may hold an
+// input, and the map may add no site storage.
 function checkStorage({ before, afterMap }) {
   const problems = []
   for (const [name, snapshot] of Object.entries({ before, afterMap })) {
     if (carries(JSON.stringify(snapshot), [SEARCH_TEXT, RESOLVED_NAME, INTERIOR.latitude, INTERIOR.longitude])) problems.push(`${name} storage holds an input`)
-    if (snapshot.local.length + snapshot.session.length + snapshot.indexedDB.length !== 0) problems.push(`${name} storage is not empty`)
+    const nonThemeLocal = snapshot.local.filter(([key, value]) => !(key === 'saefora-theme' && (value === 'light' || value === 'dark')))
+    if (nonThemeLocal.length + snapshot.session.length + snapshot.indexedDB.length !== 0) problems.push(`${name} storage has non-theme entries`)
     if (snapshot.cookies.join() !== 'visitor' || snapshot.beacons !== 0 || snapshot.geolocation !== 0) problems.push(`${name} cookies, beacons or geolocation`)
   }
   if (JSON.stringify(afterMap.caches) !== JSON.stringify(before.caches)) problems.push(`map added caches ${afterMap.caches}`)

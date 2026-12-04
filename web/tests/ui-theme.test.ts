@@ -88,4 +88,17 @@ describe('theme preference', () => {
     expect(button.attributes('data-theme-preference')).toBe('system')
     expect(document.documentElement.dataset.theme).toBeUndefined()
   })
+
+  it('writes only the theme preference key to localStorage and never creates other keys', () => {
+    applyThemePreference('light')
+    expect(Object.keys(window.localStorage)).toEqual([THEME_STORAGE_KEY])
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('light')
+
+    applyThemePreference('dark')
+    expect(Object.keys(window.localStorage)).toEqual([THEME_STORAGE_KEY])
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark')
+
+    applyThemePreference('system')
+    expect(Object.keys(window.localStorage)).toEqual([])
+  })
 })

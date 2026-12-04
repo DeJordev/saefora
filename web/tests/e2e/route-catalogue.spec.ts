@@ -78,6 +78,8 @@ for (const entry of catalogueLocales) {
     await expect(languageLink).toBeFocused()
     await expect(languageLink).toHaveAttribute('href', otherLanguage[1])
     await page.keyboard.press('Tab')
+    await expect(page.getByRole('banner').locator('button[data-theme-preference]')).toBeFocused()
+    await page.keyboard.press('Tab')
     await expect(page.getByLabel(entry.durationLabel)).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(page.getByRole('button', { name: entry.showMap })).toBeFocused()

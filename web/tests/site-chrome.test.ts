@@ -1,4 +1,4 @@
-import { mount, type VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSSRApp, defineComponent, h, nextTick, onMounted, reactive } from 'vue'
 import { renderToString } from 'vue/server-renderer'
@@ -162,20 +162,55 @@ describe('route experience navigation', () => {
 
     const html = await renderToString(app)
 
-    expect(html).toContain('<header class="site-header"><a class="site-brand" href="/es/">Sae Fora</a>'
+    expect(html).toContain('<header class="site-header"><a class="site-brand" href="/es/">'
+      + '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="site-brand-mark"><path d="m3 18 5.5-9.5L13 15l3.5-5L21 18H3Z"></path></svg>'
+      + '<span>Sae Fora</span></a>'
       + '<nav aria-label="Secciones"><ul>'
       + '<li><a href="/es/rutas/" aria-current="page">Rutas</a></li>'
       + '<li><a href="/es/localizaciones/">Localizaciones</a></li>'
       + '<li><a href="/es/observaciones/">Observaciones</a></li></ul></nav>'
-      + '<p class="language-switch"><a href="/rutas/" hreflang="gl" lang="gl">Galego</a><span aria-hidden="true"> · </span><strong lang="es">Español</strong></p>'
-      + '</header>')
+      + '<div class="site-header-controls"><p class="language-switch"><a href="/rutas/" hreflang="gl" lang="gl">Galego</a><span aria-hidden="true"> · </span><strong lang="es">Español</strong></p>'
+      + '<span class="site-header-theme-placeholder" aria-hidden="true"></span></div></header>')
     expect(html).toContain('<footer class="site-footer"><nav aria-label="Sobre el servicio"><ul>'
       + '<li><a href="/es/metodologia/">Metodología</a></li>'
       + '<li><a href="/es/fuentes-y-licencias/">Fuentes y licencias</a></li>'
       + '<li><a href="/es/privacidad-y-condiciones/">Privacidad y condiciones</a></li>'
       + '<li><a href="/es/estado-del-servicio/">Estado del servicio</a></li></ul></nav>'
-      + '<p class="site-attribution"><a href="/es/fuentes-y-licencias/">Predicción: MeteoSIX (MeteoGalicia) · Observaciones: MeteoGalicia · Cartografía: IGN</a></p>'
-      + '<p class="site-footer-brand">Sae Fora</p></footer>')
+      + '<div class="site-footer-meta"><p class="site-attribution"><a href="/es/fuentes-y-licencias/">Predicción: MeteoSIX (MeteoGalicia) · Observaciones: MeteoGalicia · Cartografía: IGN</a></p>'
+      + '<p class="site-footer-brand">Sae Fora</p></div></footer>')
+    expect(html).not.toMatch(/<button\b/)
+  })
+
+  it('mounts the theme toggle and accessible mobile navigation drawer after hydration', async () => {
+    visit('/rutas/')
+    const wrapper = mount(App, { attachTo: document.body, global: { stubs: { ...layoutStubs, NuxtPage: LandmarkPage, ClientOnly: true } } })
+    try {
+      await nextTick()
+      const toggle = wrapper.get('header button[data-theme-preference]')
+      expect(toggle.attributes('aria-label')).toContain('Tema:')
+
+      const trigger = wrapper.get('header button.site-header-menu-trigger')
+      expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+
+      await trigger.trigger('click')
+      const dialog = document.body.querySelector('[role="dialog"]')
+      expect(dialog).not.toBeNull()
+      const drawerLinks = [...dialog!.querySelectorAll('.site-drawer-links a')]
+      expect(drawerLinks.map((link) => [link.textContent, link.getAttribute('href'), link.getAttribute('aria-current')])).toEqual([
+        ['Rutas', '/rutas/', 'page'],
+        ['Localizacións', '/localizacions/', null],
+        ['Observacións', '/observacions/', null],
+      ])
+      expect(wrapper.findAll('nav')).toHaveLength(2)
+
+      dialog!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      await flushPromises()
+      await nextTick()
+      expect(document.body.querySelector('[role="dialog"]')?.getAttribute('data-state')).not.toBe('open')
+      expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+    } finally {
+      wrapper.unmount()
+    }
   })
 })
 

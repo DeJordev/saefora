@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Locale } from '../i18n/messages'
 import { siteHead } from '../sitechrome/site-head'
+import UiCard from '../ui/UiCard.vue'
 import { sourceMessages, sourcePaths, sourceReferences } from './source-messages'
 
 /** Renders the source inventory in the language selected by a static page entry. */
@@ -14,32 +15,42 @@ useHead(siteHead({ locale, title: text.title, description: text.description, pat
 <template>
   <main
     id="main-content"
-    class="editorial"
+    class="editorial space-y-6"
   >
     <h1>{{ text.title }}</h1>
-    <section
-      v-for="section in text.sections"
-      :key="section.heading"
-    >
-      <h2>{{ section.heading }}</h2>
-      <template
-        v-for="entry in section.entries"
-        :key="entry.description"
+
+    <div class="grid gap-5">
+      <UiCard
+        v-for="section in text.sections"
+        :key="section.heading"
+        as="section"
+        variant="default"
+        class="space-y-3"
       >
-        <p>{{ entry.description }}</p>
-        <ul v-if="entry.links">
-          <li
-            v-for="{ reference, label } in entry.links"
-            :key="reference"
+        <h2 class="mt-0">
+          {{ section.heading }}
+        </h2>
+        <template
+          v-for="entry in section.entries"
+          :key="entry.description"
+        >
+          <p>{{ entry.description }}</p>
+          <ul
+            v-if="entry.links"
+            class="mb-0 space-y-1"
           >
-            <a
-              :href="sourceReferences[reference]"
-              rel="noreferrer"
-            >{{ label }}</a>
-          </li>
-        </ul>
-      </template>
-    </section>
+            <li
+              v-for="{ reference, label } in entry.links"
+              :key="reference"
+            >
+              <a
+                :href="sourceReferences[reference]"
+                rel="noreferrer"
+              >{{ label }}</a>
+            </li>
+          </ul>
+        </template>
+      </UiCard>
+    </div>
   </main>
 </template>
-

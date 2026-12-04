@@ -3,7 +3,7 @@
  * so Tailwind v4 (`theme`, `base`, `utilities`) and our own layers compose
  * predictably without specificity wars.
  */
-@layer reset, tokens, theme, base, layout, components, utilities;
+@layer reset, theme, tokens, base, layout, components, utilities;
 
 @import './fonts.css';
 @import './reset.css';

@@ -47,7 +47,7 @@ for (const [locale, { skipLink, paths }] of Object.entries(locales)) {
       const loaded = await page.evaluate(() => [...document.fonts].filter(face => face.status === 'loaded').map(face => face.family.replaceAll('"', '')))
       expect(loaded).toEqual(expect.arrayContaining(['Inter', 'Plus Jakarta Sans']))
       expect(Number.parseFloat(await computed(page, 'body', 'font-size'))).toBeGreaterThanOrEqual(16)
-      expect(await computed(page, 'body', 'font-family')).toMatch(/^"Inter"/)
+      expect(await computed(page, 'body', 'font-family')).toMatch(/^"?Inter"?(?:,|$)/)
       expect(await computed(page, 'h1', 'font-family')).toMatch(/^"Plus Jakarta Sans"/)
       backgrounds.add(await computed(page, 'html', 'background-color'))
     }

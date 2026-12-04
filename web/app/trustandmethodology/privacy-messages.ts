@@ -38,7 +38,7 @@ export const privacyMessages = {
       {
         heading: 'Rexistros e provedores',
         paragraphs: [
-          'Os rexistros da aplicación non inclúen o texto buscado, a coordenada exacta nin os datos de quen consulta. A páxina de Localizacións non usa almacenamento local nin envía telemetría. Estas afirmacións están comprobadas en probas locais. Os rexistros e a configuración do despregamento quedan fóra desa comprobación. Cada provedor recibe os datos indicados arriba e Sae Fora non comprobou canto tempo pode conservalos.',
+          'Os rexistros da aplicación non inclúen o texto buscado, a coordenada exacta nin os datos de quen consulta. O almacenamento local só garda a preferencia visual de tema (claro ou escuro) se a escolles; ningunha consulta, coordenada nin busca se garda no navegador nin se envía telemetría. Estas afirmacións están comprobadas en probas locais. Os rexistros e a configuración do despregamento quedan fóra desa comprobación. Cada provedor recibe os datos indicados arriba e Sae Fora non comprobou canto tempo pode conservalos.',
         ],
       },
       {
@@ -82,7 +82,7 @@ export const privacyMessages = {
       {
         heading: 'Registros y proveedores',
         paragraphs: [
-          'Los registros de la aplicación no incluyen el texto buscado, la coordenada exacta ni los datos de quien realiza la consulta. La página de Localizaciones no usa almacenamiento local ni envía telemetría. Estas afirmaciones están comprobadas en pruebas locales. Los registros y la configuración del despliegue quedan fuera de esa comprobación. Cada proveedor recibe los datos indicados arriba y Sae Fora no ha comprobado cuánto tiempo puede conservarlos.',
+          'Los registros de la aplicación no incluyen el texto buscado, la coordenada exacta ni los datos de quien realiza la consulta. El almacenamiento local solo guarda la preferencia visual de tema (claro u oscuro) si la eliges; ninguna consulta, coordenada ni búsqueda se guarda en el navegador ni se envía telemetría. Estas afirmaciones están comprobadas en pruebas locales. Los registros y la configuración del despliegue quedan fuera de esa comprobación. Cada proveedor recibe los datos indicados arriba y Sae Fora no ha comprobado cuánto tiempo puede conservarlos.',
         ],
       },
       {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Locale } from '../i18n/messages'
 import { siteHead } from '../sitechrome/site-head'
+import UiCard from '../ui/UiCard.vue'
 import { privacyMessages, privacyPaths } from './privacy-messages'
 import { sourceMessages, sourcePaths } from './source-messages'
 
@@ -15,24 +16,33 @@ useHead(siteHead({ locale, title: text.title, description: text.description, pat
 <template>
   <main
     id="main-content"
-    class="editorial"
+    class="editorial space-y-6"
   >
     <h1>{{ text.title }}</h1>
-    <section
-      v-for="{ heading, paragraphs } in text.sections"
-      :key="heading"
-    >
-      <h2>{{ heading }}</h2>
-      <p
-        v-for="paragraph in paragraphs"
-        :key="paragraph"
+
+    <div class="grid gap-5">
+      <UiCard
+        v-for="{ heading, paragraphs } in text.sections"
+        :key="heading"
+        as="section"
+        variant="default"
+        class="space-y-3"
       >
-        {{ paragraph }}
-      </p>
-    </section>
-    <p>
+        <h2 class="mt-0">
+          {{ heading }}
+        </h2>
+        <p
+          v-for="paragraph in paragraphs"
+          :key="paragraph"
+          class="last:mb-0"
+        >
+          {{ paragraph }}
+        </p>
+      </UiCard>
+    </div>
+
+    <p class="mb-0">
       <a :href="sourcePaths[locale]">{{ sourceMessages[locale].title }}</a>
     </p>
   </main>
 </template>
-

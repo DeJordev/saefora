@@ -10,6 +10,10 @@ export const siteChromeMessages = {
       locations: 'Localizacións',
       observations: 'Observacións',
     },
+    menu: {
+      open: 'Abrir o menú de navegación',
+      title: 'Navegación',
+    },
     service: {
       label: 'Sobre o servizo',
       methodology: 'Metodoloxía',
@@ -26,6 +30,10 @@ export const siteChromeMessages = {
       routes: 'Rutas',
       locations: 'Localizaciones',
       observations: 'Observaciones',
+    },
+    menu: {
+      open: 'Abrir el menú de navegación',
+      title: 'Navegación',
     },
     service: {
       label: 'Sobre el servicio',

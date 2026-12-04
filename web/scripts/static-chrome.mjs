@@ -66,6 +66,8 @@ function languageSwitch(locale, alternatePath) {
   return `<p class="language-switch">${entry('gl')}<span aria-hidden="true"> · </span>${entry('es')}</p>`
 }
 
+const brandMark = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="site-brand-mark"><path d="m3 18 5.5-9.5L13 15l3.5-5L21 18H3Z"></path></svg>'
+
 /**
  * Returns the exact header and footer of a generic page. `current` names the
  * section marked as the current page, if any; `alternatePath` is the
@@ -74,18 +76,23 @@ function languageSwitch(locale, alternatePath) {
 export function siteChrome({ locale, current, alternatePath }) {
   const t = text[locale]
   const header = '<header class="site-header">'
-    + `<a class="site-brand" href="${paths.home[locale]}">Sae Fora</a>`
+    + `<a class="site-brand" href="${paths.home[locale]}">${escape(brandMark)}<span>Sae Fora</span></a>`
     + `<nav aria-label="${t.sections}"><ul>`
     + ['routes', 'locations', 'observations'].map((section) => navigationLink(section, locale, current)).join('')
     + '</ul></nav>'
+    + '<div class="site-header-controls">'
     + languageSwitch(locale, alternatePath)
+    + '<span class="site-header-theme-placeholder" aria-hidden="true"></span>'
+    + '</div>'
     + '</header>'
   const footer = '<footer class="site-footer">'
     + `<nav aria-label="${t.service}"><ul>`
     + ['methodology', 'sources', 'privacy', 'status'].map((section) => navigationLink(section, locale, current)).join('')
     + '</ul></nav>'
+    + '<div class="site-footer-meta">'
     + `<p class="site-attribution"><a href="${paths.sources[locale]}">${escape(t.attribution)}</a></p>`
     + '<p class="site-footer-brand">Sae Fora</p>'
+    + '</div>'
     + '</footer>'
   return [new RegExp(header), new RegExp(footer)]
 }

@@ -21,6 +21,15 @@ export const serviceStatusMessages = {
     stale: 'Execución antiga (máis de 36 horas).',
     noRun: 'Aínda non hai unha execución promovida.',
     forecastUnknown: 'Non se puido comprobar a execución promovida.',
+    badges: {
+      awaiting: 'Pendente',
+      ready: 'Dispoñible',
+      notReady: 'Non preparada',
+      unknown: 'Sen confirmar',
+      current: 'Vixente',
+      stale: 'Execución antiga',
+      noRun: 'Sen execución',
+    },
   },
   es: {
     title: 'Estado del servicio',
@@ -37,5 +46,14 @@ export const serviceStatusMessages = {
     stale: 'Ejecución antigua (más de 36 horas).',
     noRun: 'Todavía no hay una ejecución promovida.',
     forecastUnknown: 'No se pudo comprobar la ejecución promovida.',
+    badges: {
+      awaiting: 'Pendiente',
+      ready: 'Disponible',
+      notReady: 'No preparada',
+      unknown: 'Sin confirmar',
+      current: 'Vigente',
+      stale: 'Ejecución antigua',
+      noRun: 'Sin ejecución',
+    },
   },
 }

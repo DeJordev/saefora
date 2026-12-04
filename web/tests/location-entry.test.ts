@@ -236,7 +236,7 @@ describe('Galician location entry composed by the app', () => {
       + '<li><a href="/rutas/">Rutas</a></li>'
       + '<li><a href="/localizacions/" aria-current="page">Localizacións</a></li>'
       + '<li><a href="/observacions/">Observacións</a></li></ul></nav>'
-      + '<p class="language-switch"><strong lang="gl">Galego</strong><span aria-hidden="true"> · </span>'
-      + '<a href="/es/localizaciones/" hreflang="es" lang="es">Español</a></p></header><!--[--><main id="main-content">')
+      + '<div class="site-header-controls"><p class="language-switch"><strong lang="gl">Galego</strong><span aria-hidden="true"> · </span>'
+      + '<a href="/es/localizaciones/" hreflang="es" lang="es">Español</a></p><span class="site-header-theme-placeholder" aria-hidden="true"></span></div></header><!--[--><main id="main-content">')
   })
 })

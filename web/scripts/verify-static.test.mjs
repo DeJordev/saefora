@@ -12,7 +12,7 @@ const runFile = promisify(execFile)
 
 function staticDocument({ lang, canonical, alternateLanguage, alternate, head = '', body }) {
   return `<!DOCTYPE html><html  lang="${lang}"><head><title>Sae Fora</title>`
-    + '<style>@layer reset, tokens, theme, base, layout, components, utilities;</style><style>@layer components{.site-brand{color:inherit}}</style>'
+    + '<style>@layer reset, theme, tokens, base, layout, components, utilities;</style><style>@layer components{.site-brand{color:inherit}}</style>'
     + '<script type="module" src="/_nuxt/entry.js" crossorigin></script>'
     + `<link rel="canonical" href="${canonical}">`
     + `<link rel="alternate" hreflang="${alternateLanguage}" href="${alternate}">`
@@ -33,21 +33,24 @@ const sections = {
 
 const current = (section, link) => (section === link ? ' aria-current="page"' : '')
 
+const brandMark = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="site-brand-mark"><path d="m3 18 5.5-9.5L13 15l3.5-5L21 18H3Z"></path></svg>'
+
 function header(locale, section) {
   const switcher = locale === 'gl'
     ? `<strong lang="gl">Galego</strong><span aria-hidden="true"> · </span><a href="${sections[section].es}" hreflang="es" lang="es">Español</a>`
     : `<a href="${sections[section].gl}" hreflang="gl" lang="gl">Galego</a><span aria-hidden="true"> · </span><strong lang="es">Español</strong>`
+  const controls = `<div class="site-header-controls"><p class="language-switch">${switcher}</p><span class="site-header-theme-placeholder" aria-hidden="true"></span></div>`
   return locale === 'gl'
-    ? '<header class="site-header"><a class="site-brand" href="/">Sae Fora</a><nav aria-label="Seccións"><ul>'
+    ? `<header class="site-header"><a class="site-brand" href="/">${brandMark}<span>Sae Fora</span></a><nav aria-label="Seccións"><ul>`
       + `<li><a href="/rutas/"${current(section, 'routes')}>Rutas</a></li>`
       + `<li><a href="/localizacions/"${current(section, 'locations')}>Localizacións</a></li>`
       + '<li><a href="/observacions/">Observacións</a></li></ul></nav>'
-      + `<p class="language-switch">${switcher}</p></header>`
-    : '<header class="site-header"><a class="site-brand" href="/es/">Sae Fora</a><nav aria-label="Secciones"><ul>'
+      + `${controls}</header>`
+    : `<header class="site-header"><a class="site-brand" href="/es/">${brandMark}<span>Sae Fora</span></a><nav aria-label="Secciones"><ul>`
       + `<li><a href="/es/rutas/"${current(section, 'routes')}>Rutas</a></li>`
       + `<li><a href="/es/localizaciones/"${current(section, 'locations')}>Localizaciones</a></li>`
       + '<li><a href="/es/observaciones/">Observaciones</a></li></ul></nav>'
-      + `<p class="language-switch">${switcher}</p></header>`
+      + `${controls}</header>`
 }
 
 function footer(locale, section) {
@@ -57,15 +60,17 @@ function footer(locale, section) {
       + `<li><a href="/fontes-e-licenzas/"${current(section, 'sources')}>Fontes e licenzas</a></li>`
       + `<li><a href="/privacidade-e-condicions/"${current(section, 'privacy')}>Privacidade e condicións</a></li>`
       + `<li><a href="/estado-do-servizo/"${current(section, 'status')}>Estado do servizo</a></li></ul></nav>`
+      + '<div class="site-footer-meta">'
       + '<p class="site-attribution"><a href="/fontes-e-licenzas/">Predición: MeteoSIX (MeteoGalicia) · Observacións: MeteoGalicia · Cartografía: IGN</a></p>'
-      + '<p class="site-footer-brand">Sae Fora</p></footer>'
+      + '<p class="site-footer-brand">Sae Fora</p></div></footer>'
     : '<footer class="site-footer"><nav aria-label="Sobre el servicio"><ul>'
       + `<li><a href="/es/metodologia/"${current(section, 'methodology')}>Metodología</a></li>`
       + `<li><a href="/es/fuentes-y-licencias/"${current(section, 'sources')}>Fuentes y licencias</a></li>`
       + `<li><a href="/es/privacidad-y-condiciones/"${current(section, 'privacy')}>Privacidad y condiciones</a></li>`
       + `<li><a href="/es/estado-del-servicio/"${current(section, 'status')}>Estado del servicio</a></li></ul></nav>`
+      + '<div class="site-footer-meta">'
       + '<p class="site-attribution"><a href="/es/fuentes-y-licencias/">Predicción: MeteoSIX (MeteoGalicia) · Observaciones: MeteoGalicia · Cartografía: IGN</a></p>'
-      + '<p class="site-footer-brand">Sae Fora</p></footer>'
+      + '<p class="site-footer-brand">Sae Fora</p></div></footer>'
 }
 
 const mainContent = {
@@ -405,8 +410,8 @@ const rejectedArtifacts = [
   },
   {
     name: 'component styles declared before the layer order',
-    mutate: replaceInCatalogue('<style>@layer reset, tokens, theme, base, layout, components, utilities;</style>', ''),
-    message: /\/rutas\/index\.html must declare "@layer reset, tokens, theme, base, layout, components, utilities;" before any other layer/,
+    mutate: replaceInCatalogue('<style>@layer reset, theme, tokens, base, layout, components, utilities;</style>', ''),
+    message: /\/rutas\/index\.html must declare "@layer reset, theme, tokens, base, layout, components, utilities;" before any other layer/,
   },
   {
     name: 'route facts copied into the catalogue payload',

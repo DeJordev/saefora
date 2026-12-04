@@ -61,12 +61,38 @@ function carryAddressState(event: Event) {
 
 <style>
 @layer components {
+  .language-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin: 0;
+    font-size: var(--font-size-small);
+    color: var(--color-ink-muted);
+  }
+
   .language-switch > a,
   .language-switch > strong {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     min-block-size: var(--target-min);
     min-inline-size: var(--target-min);
+    padding-inline: var(--space-2xs);
+  }
+
+  .language-switch > strong {
+    color: var(--color-ink);
+    font-weight: 700;
+  }
+
+  .language-switch > a {
+    color: var(--color-link);
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .language-switch > a:hover {
+    text-decoration: underline;
   }
 }
 </style>

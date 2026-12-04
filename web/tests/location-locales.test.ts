@@ -456,8 +456,8 @@ describe('Spanish location entry', () => {
         + '<li><a href="/es/rutas/">Rutas</a></li>'
         + '<li><a href="/es/localizaciones/" aria-current="page">Localizaciones</a></li>'
         + '<li><a href="/es/observaciones/">Observaciones</a></li></ul></nav>'
-        + '<p class="language-switch"><a href="/localizacions/" hreflang="gl" lang="gl">Galego</a>'
-        + '<span aria-hidden="true"> · </span><strong lang="es">Español</strong></p></header><!--[--><main id="main-content">')
+        + '<div class="site-header-controls"><p class="language-switch"><a href="/localizacions/" hreflang="gl" lang="gl">Galego</a>'
+        + '<span aria-hidden="true"> · </span><strong lang="es">Español</strong></p><span class="site-header-theme-placeholder" aria-hidden="true"></span></div></header><!--[--><main id="main-content">')
     })
   })
 })

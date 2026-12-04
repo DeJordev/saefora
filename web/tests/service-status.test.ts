@@ -20,11 +20,13 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals())
 
+const badgesOf = (view: ReturnType<typeof mount>) => view.findAll('[data-tone]').map(badge => [badge.attributes('data-tone'), badge.text()])
+
 describe('service status', () => {
   it.each([
-    { locale: 'gl', page: GalicianPage, title: 'Estado do servizo', path: '/estado-do-servizo/', alternate: '/es/estado-del-servicio/', awaiting: 'Pendente de comprobar.' },
-    { locale: 'es', page: SpanishPage, title: 'Estado del servicio', path: '/es/estado-del-servicio/', alternate: '/estado-do-servizo/', awaiting: 'Pendiente de comprobar.' },
-  ])('prerenders both readings as unchecked in $locale', async ({ locale, page, title, path, alternate, awaiting }) => {
+    { locale: 'gl', page: GalicianPage, title: 'Estado do servizo', path: '/estado-do-servizo/', alternate: '/es/estado-del-servicio/', awaiting: 'Pendente de comprobar.', badge: 'Pendente' },
+    { locale: 'es', page: SpanishPage, title: 'Estado del servicio', path: '/es/estado-del-servicio/', alternate: '/estado-do-servizo/', awaiting: 'Pendiente de comprobar.', badge: 'Pendiente' },
+  ])('prerenders both readings as unchecked in $locale', async ({ locale, page, title, path, alternate, awaiting, badge }) => {
     const html = await renderToString(createSSRApp(page))
     const document = new DOMParser().parseFromString(html, 'text/html')
     expect(document.querySelector('h1')?.textContent).toBe(title)
@@ -38,6 +40,10 @@ describe('service status', () => {
       ]),
     }))
     expect([...document.querySelectorAll('[role="status"]')].map(element => element.textContent?.trim())).toEqual([awaiting, awaiting])
+    expect([...document.querySelectorAll('[data-tone]')].map(element => [element.getAttribute('data-tone'), element.textContent?.trim()])).toEqual([
+      ['neutral', badge],
+      ['neutral', badge],
+    ])
     expect(document.querySelector('time')).toBeNull()
     expect(getReadiness).not.toHaveBeenCalled()
     expect(getForecastStatus).not.toHaveBeenCalled()
@@ -54,10 +60,12 @@ describe('service status', () => {
     expect(view.get('#api-status').text()).toBe('Pendente de comprobar.')
     expect(view.get('time').attributes('datetime')).toBe('2026-11-29T23:59:59Z')
     expect(view.get('#forecast-status').text()).toContain('Execución antiga')
+    expect(badgesOf(view)).toEqual([['neutral', 'Pendente'], ['warning', 'Execución antiga']])
     finishReadiness({ response: { status: 503 } })
     await flushPromises()
     expect(view.get('#api-status').text()).toBe('A API non está preparada.')
     expect(view.get('#forecast-status').text()).toContain('Execución antiga')
+    expect(badgesOf(view)).toEqual([['unfavorable', 'Non preparada'], ['warning', 'Execución antiga']])
     view.unmount()
   })
 
@@ -68,6 +76,7 @@ describe('service status', () => {
     await flushPromises()
     expect(view.get('#api-status').text()).toBe('No se pudo comprobar la disponibilidad de la API.')
     expect(view.get('#forecast-status').text()).toBe('Todavía no hay una ejecución promovida.')
+    expect(badgesOf(view)).toEqual([['incomplete', 'Sin confirmar'], ['neutral', 'Sin ejecución']])
     expect(view.find('time').exists()).toBe(false)
     view.unmount()
   })
@@ -79,6 +88,7 @@ describe('service status', () => {
     await flushPromises()
     expect(view.get('#api-status').text()).toBe('La API está disponible.')
     expect(view.get('#forecast-status').text()).toBe('No se pudo comprobar la ejecución promovida.')
+    expect(badgesOf(view)).toEqual([['favorable', 'Disponible'], ['incomplete', 'Sin confirmar']])
     expect(view.find('time').exists()).toBe(false)
     view.unmount()
   })
@@ -92,6 +102,7 @@ describe('service status', () => {
     await flushPromises()
     expect(view.get('time').text()).toMatch(/\b0?1:00\b/)
     expect(view.get('#forecast-status').text()).not.toContain('Ejecución antigua')
+    expect(badgesOf(view)).toEqual([['neutral', 'Pendiente'], ['favorable', 'Vigente']])
     const signal = getReadiness.mock.calls[0]?.[0].signal
     expect(signal.aborted).toBe(false)
     view.unmount()
