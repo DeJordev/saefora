@@ -203,10 +203,15 @@ export async function observeSmokePage(page: Page, origin: string): Promise<Smok
 const status = (page: Page) => page.locator('[data-consultation-status]')
 const rows = (page: Page) => page.locator('section[aria-labelledby="candidates-heading"] [data-candidate-master-detail] ol > li > button')
 const field = (page: Page, label: string) => page.getByLabel(label, { exact: true })
+const TAB_CYCLE_LIMIT = 80
 
-/** Presses Tab until `target` has focus, failing after a bounded number of steps. */
+/**
+ * Presses Tab until `target` has focus, failing after a bounded number of
+ * steps. The bound must exceed one full tab cycle of a loaded result, whose
+ * candidate list adds one stop per window of a real forecast day.
+ */
 async function focusByKeyboard(page: Page, target: Locator): Promise<void> {
-  for (let step = 0; step < 40; step++) {
+  for (let step = 0; step < TAB_CYCLE_LIMIT; step++) {
     if (await target.evaluate((element) => element === document.activeElement)) return
     await page.keyboard.press('Tab')
   }

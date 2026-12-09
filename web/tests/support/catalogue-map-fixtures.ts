@@ -224,8 +224,12 @@ export function marker(page: Page, text: CatalogueMapText, routeName: string): L
   return mapBlock(page, text).getByRole('button', { name: `${routeName}${text.approximation}` })
 }
 
-/** Presses Tab until `target` has focus, failing after `limit` presses. */
-export async function tabTo(page: Page, target: Locator, limit = 40): Promise<void> {
+/**
+ * Presses Tab until `target` has focus, failing after `limit` presses. The
+ * default exceeds one full tab cycle of a route detail with a real forecast
+ * day, whose candidate list adds one stop per window.
+ */
+export async function tabTo(page: Page, target: Locator, limit = 80): Promise<void> {
   for (let presses = 0; presses < limit; presses++) {
     if (await target.evaluate((element) => element === document.activeElement)) {
       return
