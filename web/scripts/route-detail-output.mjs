@@ -18,6 +18,7 @@ import { dirname, join, relative } from 'node:path'
 
 import { messages } from '../app/i18n/messages.ts'
 import { isRouteId } from '../app/routeexperience/route-publication.ts'
+import { sourceMessages, sourceReferences } from '../app/trustandmethodology/source-messages.ts'
 
 import { DEFAULT_SITE_ORIGIN, robotsTxt, siteOrigin, sitemapXml } from './sitemap.mjs'
 
@@ -35,7 +36,7 @@ const MIN_TEXT_LENGTH = 6
 function interfaceStrings(value) {
   return typeof value === 'string' ? [value] : Object.values(value).flatMap(interfaceStrings)
 }
-const genericTexts = interfaceStrings(messages)
+const genericTexts = interfaceStrings([messages, sourceMessages, sourceReferences])
 
 function outputError(message) {
   return new Error(`unexpected route page output: ${message}`)

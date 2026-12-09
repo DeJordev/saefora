@@ -5,6 +5,7 @@ import { dirname, join, relative } from 'node:path'
 import test from 'node:test'
 
 import { messages } from '../app/i18n/messages.ts'
+import { sourceMessages, sourceReferences } from '../app/trustandmethodology/source-messages.ts'
 
 import { arrangeRouteRelease, SHELL_ROUTE_ID } from './route-detail-output.mjs'
 
@@ -288,3 +289,22 @@ for (const [name, text] of [
     )
   })
 }
+
+test('accepts synced route attributions matching the static sources page while rejecting real leaks', async (t) => {
+  const xunta = syncedPublication({
+    rights: { publicAttribution: 'Fonte dos datos: Xunta de Galicia' },
+    source: { url: sourceReferences.camino },
+  })
+  const osm = { ...syncedPublication({ id: OTHER, rights: { publicAttribution: '© OpenStreetMap contributors' } }), publicationToken: OTHER_TOKEN }
+  const sourcesHTML = {
+    'nuxt/public/fontes-e-licenzas/index.html': JSON.stringify([sourceMessages.gl, sourceReferences]),
+    'nuxt/public/es/fuentes-y-licencias/index.html': JSON.stringify([sourceMessages.es, sourceReferences]),
+  }
+
+  await arrange(await nuxtOutput(t, sourcesHTML), { publications: [xunta, osm] })
+
+  for (const leak of [ID, TOKEN, 'Ruta da Pedra']) {
+    const paths = await nuxtOutput(t, { 'nuxt/public/fontes-e-licenzas/index.html': `${sourcesHTML['nuxt/public/fontes-e-licenzas/index.html']} ${leak}` })
+    await assert.rejects(arrange(paths, { publications: [xunta, osm] }), /route data outside its guarded artifact/)
+  }
+})
