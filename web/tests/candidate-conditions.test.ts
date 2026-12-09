@@ -71,34 +71,24 @@ describe('CandidateConditions', () => {
   })
 
   it.each([
-    ['gl', 'Ver condicións', 'Ver condicións da xanela'],
-    ['es', 'Ver condiciones', 'Ver condiciones de la ventana'],
-  ] as const)('starts as a closed native %s disclosure named after its window', (locale, visible, name) => {
+    ['gl', 'Condicións da xanela', 'Favorable'],
+    ['es', 'Condiciones de la ventana', 'Favorable'],
+  ] as const)('is an always visible %s panel named after its window, with its category and no disclosure', (locale, name, category) => {
     const conditions = mountConditions(candidate(), locale)
-    const details = conditions.get('details').element as HTMLDetailsElement
-    const summary = conditions.get('summary')
+    const panel = conditions.get('[data-candidate-panel]')
 
-    expect(details.open).toBe(false)
-    expect(details.hasAttribute('name')).toBe(false)
-    expect(summary.text()).toBe(visible)
-    expect(summary.attributes('aria-label')).toBe(`${name} ${WINDOW_LABEL}`)
+    expect(panel.element.tagName).toBe('SECTION')
+    expect(panel.attributes('aria-label')).toBe(`${name} ${WINDOW_LABEL}`)
+    expect(panel.get('[data-panel-summary]').text()).toBe(`${WINDOW_LABEL} ${category}`)
+    expect(conditions.find('details').exists()).toBe(false)
   })
 
-  it('opens and closes from its summary, keeping focus and making no request', async () => {
-    const fetchSpy = vi.fn()
-    vi.stubGlobal('fetch', fetchSpy)
+  it('marks every indicator with a decorative icon beside its text', () => {
     const conditions = mountConditions(candidate())
-    const details = conditions.get('details').element as HTMLDetailsElement
-    const summary = conditions.get('summary').element as HTMLElement
 
-    summary.focus()
-    summary.click()
-    expect(details.open).toBe(true)
-    expect(document.activeElement).toBe(summary)
-    summary.click()
-    expect(details.open).toBe(false)
-    expect(document.activeElement).toBe(summary)
-    expect(fetchSpy).not.toHaveBeenCalled()
+    for (const item of conditions.findAll('[data-indicator]')) {
+      expect(item.get('p svg').attributes('aria-hidden')).toBe('true')
+    }
   })
 
   it.each([
@@ -300,7 +290,6 @@ describe('CandidateConditions', () => {
     expect(snow).toContain('Punto 3, domingo, 4/10/2026, 12:00 (UTC+02:00): cota de neve de 1450 m')
     expect(snow).toContain('Punto 2, domingo, 4/10/2026, 11:00 (UTC+02:00): fallou o intento de obter o dato')
     expect(snow).toContain('Punto 3, domingo, 4/10/2026, 12:00 (UTC+02:00): cota de neve próxima ao punto, mínima de 1200 m')
-    expect(conditions.get('summary').text()).toBe('Ver condicións')
   })
 
   it.each([

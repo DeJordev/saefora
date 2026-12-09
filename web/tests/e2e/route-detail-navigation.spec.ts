@@ -41,15 +41,15 @@ const locales = [
     catalogueLink: 'Volver ao catálogo de rutas',
     autumnDays: ['sábado, 24/10/2026', 'domingo, 25/10/2026', 'luns, 26/10/2026'],
     firstAutumnDay: [
-      'sábado, 24/10/2026, 22:00 (UTC+02:00) – domingo, 25/10/2026, 02:00 (UTC+02:00) Mixta. Condición limitante principal: luz diúrna',
+      '22:00–02:00 (día seguinte) Mixta Condición limitante principal: luz diúrna',
     ],
     changeDay: [
-      'domingo, 25/10/2026, 02:00 (UTC+02:00) – 05:00 (UTC+01:00) Mixta. Condición limitante principal: luz diúrna',
-      'domingo, 25/10/2026, 02:00 (UTC+01:00) – 06:00 (UTC+01:00) Mixta. Condición limitante principal: luz diúrna',
-      'domingo, 25/10/2026, 23:00 (UTC+01:00) – luns, 26/10/2026, 03:00 (UTC+01:00) Mixta. Condición limitante principal: luz diúrna',
+      '02:00 (UTC+02:00)–05:00 (UTC+01:00) Mixta Condición limitante principal: luz diúrna',
+      '02:00 (UTC+01:00)–06:00 (UTC+01:00) Mixta Condición limitante principal: luz diúrna',
+      '23:00 (UTC+01:00)–03:00 (UTC+01:00) (día seguinte) Mixta Condición limitante principal: luz diúrna',
     ],
     changeDayStatus: 'domingo, 25/10/2026: 3 xanelas candidatas.',
-    lastAutumnDay: ['luns, 26/10/2026, 00:00 (UTC+01:00) – 04:00 (UTC+01:00) Mixta. Condición limitante principal: luz diúrna'],
+    lastAutumnDay: ['00:00–04:00 Mixta Condición limitante principal: luz diúrna'],
     firstDayShown: 'luns, 5/10/2026: 4 xanelas candidatas.',
     expiredDay: 'O día indicado na ligazón non ten xanelas candidatas; amósase o primeiro día dispoñible.',
     malformedDay: 'O día indicado na ligazón non é válido; amósase o primeiro día dispoñible.',
@@ -62,15 +62,15 @@ const locales = [
     catalogueLink: 'Volver al catálogo de rutas',
     autumnDays: ['sábado, 24/10/2026', 'domingo, 25/10/2026', 'lunes, 26/10/2026'],
     firstAutumnDay: [
-      'sábado, 24/10/2026, 22:00 (UTC+02:00) – domingo, 25/10/2026, 02:00 (UTC+02:00) Mixta. Condición limitante principal: luz diurna',
+      '22:00–02:00 (día siguiente) Mixta Condición limitante principal: luz diurna',
     ],
     changeDay: [
-      'domingo, 25/10/2026, 02:00 (UTC+02:00) – 05:00 (UTC+01:00) Mixta. Condición limitante principal: luz diurna',
-      'domingo, 25/10/2026, 02:00 (UTC+01:00) – 06:00 (UTC+01:00) Mixta. Condición limitante principal: luz diurna',
-      'domingo, 25/10/2026, 23:00 (UTC+01:00) – lunes, 26/10/2026, 03:00 (UTC+01:00) Mixta. Condición limitante principal: luz diurna',
+      '02:00 (UTC+02:00)–05:00 (UTC+01:00) Mixta Condición limitante principal: luz diurna',
+      '02:00 (UTC+01:00)–06:00 (UTC+01:00) Mixta Condición limitante principal: luz diurna',
+      '23:00 (UTC+01:00)–03:00 (UTC+01:00) (día siguiente) Mixta Condición limitante principal: luz diurna',
     ],
     changeDayStatus: 'domingo, 25/10/2026: 3 ventanas candidatas.',
-    lastAutumnDay: ['lunes, 26/10/2026, 00:00 (UTC+01:00) – 04:00 (UTC+01:00) Mixta. Condición limitante principal: luz diurna'],
+    lastAutumnDay: ['00:00–04:00 Mixta Condición limitante principal: luz diurna'],
     firstDayShown: 'lunes, 5/10/2026: 4 ventanas candidatas.',
     expiredDay: 'El día indicado en el enlace no tiene ventanas candidatas; se muestra el primer día disponible.',
     malformedDay: 'El día indicado en el enlace no es válido; se muestra el primer día disponible.',
@@ -85,8 +85,8 @@ const filteredPath = (locale: Locale) => `${locale.catalogue}?bbox=${AREA}&maxDu
 const cards = (page: Page) => page.getByRole('main').getByRole('listitem').getByRole('link')
 const day = (page: Page) => summary(page).getByLabel('Día')
 const dayStatus = (page: Page) => summary(page).locator('[data-day-status]')
-const rows = (page: Page) => candidates(page).locator(':scope > p')
-const starts = (page: Page) => candidates(page).locator(':scope > p > time:first-child')
+const rows = (page: Page) => candidates(page).locator(':scope > button')
+const starts = (page: Page) => candidates(page).locator(':scope > button time:first-child')
   .evaluateAll((times) => times.map((time) => time.getAttribute('datetime')))
 const historyLength = (page: Page) => page.evaluate(() => history.length)
 const scrollY = (page: Page) => page.evaluate(() => window.scrollY)

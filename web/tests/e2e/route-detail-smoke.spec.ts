@@ -6,7 +6,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test'
 import { evaluateAxeViolations } from '../support/accessibility'
 import { tabTo } from '../support/catalogue-map-fixtures'
 import { type BrowserConsoleError } from '../support/console'
-import { candidates, disclosures, summary } from '../support/detail-fixtures'
+import { candidateButtons, candidates, conditionsPanel, summary } from '../support/detail-fixtures'
 import { type BrowserHTTPResponse } from '../support/network'
 import { type DetailSmokeCandidate, type DetailSmokeManifest, parseDetailSmokeManifest, scenarioTag } from '../support/scenario'
 
@@ -166,7 +166,7 @@ function expectedDays(expected: DetailSmokeCandidate[]): ExpectedDay[] {
 // The shown candidates as instants and categories.
 async function shownCandidates(page: Page): Promise<ShownCandidate[]> {
   return candidates(page).evaluateAll((rows) => rows.map((row) => {
-    const [start, end] = [...row.querySelectorAll(':scope > p > time')].map((time) => Date.parse(time.getAttribute('datetime') ?? ''))
+    const [start, end] = [...row.querySelectorAll(':scope > button time')].map((time) => Date.parse(time.getAttribute('datetime') ?? ''))
     return { start, end, category: row.getAttribute('data-category') }
   }))
 }
@@ -232,11 +232,11 @@ test.describe('desktop', () => {
       await expect(day).toBeFocused()
       await expect.poll(() => shownCandidates(page)).toEqual(second.candidates)
 
-      const toggle = disclosures(page).first().locator(':scope > summary')
+      const toggle = candidateButtons(page).first()
       await tabTo(page, toggle)
       await page.keyboard.press('Enter')
-      await expect(disclosures(page).first()).toHaveJSProperty('open', true)
-      await expect(disclosures(page).first().locator('[data-indicator]')).toHaveCount(4)
+      await expect(candidateButtons(page).first()).toHaveAttribute('aria-pressed', 'true')
+      await expect(conditionsPanel(page).locator('[data-indicator]')).toHaveCount(4)
       await tabTo(page, methodology(page).locator(':scope > summary'))
       await page.keyboard.press('Enter')
       await expect(methodology(page)).toHaveJSProperty('open', true)

@@ -51,7 +51,7 @@ const locales = [
     loading: 'Consultando a valoración meteorolóxica do punto.',
     loaded: 'Valoración cargada: 5 xanelas candidatas en total.',
     confirmed: 'Punto consultado: latitude 42.8891, lonxitude -9.1244',
-    selected: 'Punto escollido: latitude 42.8891, lonxitude -9.1244',
+    selected: ['Punto escollido', 'latitude 42.8891, lonxitude -9.1244'],
     candidates: 'Xanelas candidatas de 2 horas',
     weatherSource: 'Cada xanela valórase coa política de sendeirismo a partir de catro indicadores: precipitación, vento, temperatura e luz diúrna. Os datos proceden de MeteoGalicia (MeteoSIX).',
   },
@@ -79,7 +79,7 @@ const locales = [
     loading: 'Consultando la valoración meteorológica del punto.',
     loaded: 'Valoración cargada: 5 ventanas candidatas en total.',
     confirmed: 'Punto consultado: latitud 42.8891, longitud -9.1244',
-    selected: 'Punto elegido: latitud 42.8891, longitud -9.1244',
+    selected: ['Punto elegido', 'latitud 42.8891, longitud -9.1244'],
     candidates: 'Ventanas candidatas de 2 horas',
     weatherSource: 'Cada ventana se valora con la política de senderismo a partir de cuatro indicadores: precipitación, viento, temperatura y luz diurna. Los datos proceden de MeteoGalicia (MeteoSIX).',
   },
@@ -205,7 +205,7 @@ async function confirmResolvedPoint(page: Page, location: LocationFixture, copy:
 
   await expect(page.locator('[data-consultation-status]')).toHaveText(copy.loaded)
   await expect(page.getByRole('heading', { name: copy.candidates, exact: true })).toBeVisible()
-  await expect(page.locator('[data-provenance-selected]')).toHaveText(copy.selected)
+  await expect(page.locator('[data-provenance-selected] > :is(dt, dd)')).toHaveText(copy.selected)
   await expect(page.getByText(copy.weatherSource, { exact: true })).toBeVisible()
   await expect(page).toHaveURL(new RegExp(`${copy.path}${fragment}$`))
   await expect(confirm).toBeFocused()

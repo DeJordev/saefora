@@ -201,7 +201,7 @@ export async function observeSmokePage(page: Page, origin: string): Promise<Smok
 }
 
 const status = (page: Page) => page.locator('[data-consultation-status]')
-const rows = (page: Page) => page.locator('section[aria-labelledby="candidates-heading"] > ol > li')
+const rows = (page: Page) => page.locator('section[aria-labelledby="candidates-heading"] [data-candidate-master-detail] ol > li > button')
 const field = (page: Page, label: string) => page.getByLabel(label, { exact: true })
 
 /** Presses Tab until `target` has focus, failing after a bounded number of steps. */
@@ -379,12 +379,13 @@ export async function retryRefill(page: Page, copy: SmokeCopy, hours: number, da
 /** The selected day's rows equal the manifest's windows: instants, order and category. */
 export async function expectWindows(page: Page, copy: SmokeCopy, expected: { start: string, end: string, category: SmokeCategory }[]): Promise<void> {
   const shown = await rows(page).evaluateAll((items) => items.map((item) => {
-    const [start, end] = [...item.querySelectorAll(':scope > time')]
-    return { start: start?.getAttribute('datetime'), end: end?.getAttribute('datetime'), summary: end?.nextSibling?.textContent ?? '' }
+    const [start, end] = [...item.querySelectorAll('time')]
+    return { start: start?.getAttribute('datetime'), end: end?.getAttribute('datetime'), summary: item.querySelector('.category-mark')?.textContent?.trim() ?? '' }
   }))
   expect(shown.map(({ start, end }) => ({ start, end }))).toEqual(expected.map(({ start, end }) => ({ start, end })))
   expected.forEach((window, index) => {
-    expect(shown[index]!.summary, `${window.start} category`).toMatch(new RegExp(`^: ${copy.categories[window.category]}[.:]`))
+    // Compact rows name the category without the explanation after its colon.
+    expect(shown[index]!.summary, `${window.start} category`).toBe(copy.categories[window.category].split(':')[0])
   })
 }
 
@@ -418,12 +419,11 @@ export async function expectProvenance(page: Page, copy: SmokeCopy, manifest: Lo
   const queried = await page.locator('[data-provenance-queried]').innerText()
   expect(queried.startsWith(copy.queried)).toBe(true)
   expectNear(decimals(queried), journey.point.centre, 'queried point')
-  const effective = await page.locator('[data-provenance] ul > li').allInnerTexts()
+  const effective = await page.locator('[data-provenance-effective]').evaluateAll((pairs) => pairs.map((pair) => (
+    [pair.querySelector('dt')?.textContent?.trim() ?? '', pair.querySelector('dd')?.textContent?.trim() ?? '']
+  )))
   const variables: Record<string, string> = copy.variables
-  const shown = effective.map((line) => {
-    const [label = '', rest = ''] = line.split(': ')
-    return { variable: variables[label], coordinate: decimals(rest) }
-  })
+  const shown = effective.map(([label = '', rest = '']) => ({ variable: variables[label], coordinate: decimals(rest) }))
   expect(shown.map((entry) => entry.variable).sort()).toEqual(journey.point.effective.map((entry) => entry.variable).sort())
   for (const expected of journey.point.effective) {
     expectNear(shown.find((entry) => entry.variable === expected.variable)!.coordinate, expected.coordinate, expected.variable)

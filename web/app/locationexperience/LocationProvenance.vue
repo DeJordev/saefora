@@ -5,8 +5,9 @@
  * variable's effective coordinate, as supplied and in supplied order. A
  * variable without an entry is not listed and no coordinate is derived,
  * compared or classified, so an adjusted point stays visible even outside
- * Galicia. The text explains the 500 m cell and that the forecast applies to
- * these coordinates, not to an area.
+ * Galicia. Coordinates are key-value pairs; a secondary disclosure explains
+ * the 500 m cell and that the forecast applies to these coordinates, not to
+ * an area.
  *
  * The owner mounts it only for an accepted outcome that carries a point; it
  * performs no request and holds no state.
@@ -15,6 +16,7 @@ import { computed } from 'vue'
 
 import type { Coordinate, LocationForecastPoint } from '../../generated/types.gen'
 import type { Locale } from '../i18n/messages'
+import UiDisclosure from '../ui/UiDisclosure.vue'
 import { locationMessages } from './messages'
 
 const props = defineProps<{
@@ -30,8 +32,8 @@ function fill(template: string, values: Record<string, string>): string {
   return template.replace(/\{(\w+)\}/g, (placeholder, key: string) => values[key] ?? placeholder)
 }
 
-function located(template: string, coordinate: Coordinate, variable = ''): string {
-  return fill(template, { variable, latitude: String(coordinate.latitude), longitude: String(coordinate.longitude) })
+function located(coordinate: Coordinate): string {
+  return fill(text.value.coordinate, { latitude: String(coordinate.latitude), longitude: String(coordinate.longitude) })
 }
 </script>
 
@@ -39,7 +41,7 @@ function located(template: string, coordinate: Coordinate, variable = ''): strin
   <section
     aria-labelledby="provenance-heading"
     data-provenance
-    class="space-y-2 rounded-xl border border-border bg-surface-subtle p-4 text-sm text-ink"
+    class="space-y-3 rounded-xl border border-border bg-surface-subtle p-4 text-sm text-ink"
   >
     <h3
       id="provenance-heading"
@@ -47,36 +49,55 @@ function located(template: string, coordinate: Coordinate, variable = ''): strin
     >
       {{ text.heading }}
     </h3>
-    <p
-      data-provenance-selected
-      class="m-0 tabular-nums"
-    >
-      {{ located(text.selected, selected) }}
-    </p>
-    <p
-      data-provenance-queried
-      class="m-0 tabular-nums"
-    >
-      {{ located(text.queried, point.forecastCoordinate) }}
-    </p>
+    <dl class="provenance-pairs m-0 grid gap-x-4 gap-y-1.5 sm:grid-cols-[minmax(0,auto)_minmax(0,1fr)]">
+      <div
+        data-provenance-selected
+        class="contents"
+      >
+        <dt class="font-medium text-ink-muted">
+          {{ text.selected }}
+        </dt>
+        <dd class="m-0 font-semibold tabular-nums">
+          {{ located(selected) }}
+        </dd>
+      </div>
+      <div
+        data-provenance-queried
+        class="contents"
+      >
+        <dt class="font-medium text-ink-muted">
+          {{ text.queried }}
+        </dt>
+        <dd class="m-0 font-semibold tabular-nums">
+          {{ located(point.forecastCoordinate) }}
+        </dd>
+      </div>
+    </dl>
     <template v-if="point.effectivePoints.length > 0">
-      <p
+      <h4
         id="provenance-effective"
-        class="m-0 font-medium text-ink"
+        class="m-0 border-t border-border pt-3 text-sm font-semibold text-ink"
       >
         {{ text.effectiveLabel }}
-      </p>
-      <ul
+      </h4>
+      <dl
         aria-labelledby="provenance-effective"
-        class="m-0 list-disc space-y-1 pl-5 text-ink-muted tabular-nums"
+        class="provenance-pairs m-0 grid gap-x-4 gap-y-1.5 sm:grid-cols-[minmax(0,auto)_minmax(0,1fr)]"
       >
-        <li
+        <div
           v-for="effective in point.effectivePoints"
           :key="effective.variable"
+          data-provenance-effective
+          class="contents"
         >
-          {{ located(text.effective, effective.coordinate, text.variables[effective.variable]) }}
-        </li>
-      </ul>
+          <dt class="text-ink-muted">
+            {{ text.variables[effective.variable] }}
+          </dt>
+          <dd class="m-0 tabular-nums">
+            {{ located(effective.coordinate) }}
+          </dd>
+        </div>
+      </dl>
     </template>
     <p
       v-else
@@ -84,14 +105,18 @@ function located(template: string, coordinate: Coordinate, variable = ''): strin
     >
       {{ text.noEffective }}
     </p>
-    <p class="m-0 text-xs text-ink-muted">
-      {{ text.grid }}
-    </p>
-    <p class="m-0 text-xs text-ink-muted">
-      {{ text.adjustment }}
-    </p>
-    <p class="m-0 text-xs text-ink-muted">
-      {{ text.interpretation }}
-    </p>
+    <UiDisclosure :summary="text.notes">
+      <div class="space-y-2 text-sm text-ink-muted">
+        <p class="m-0">
+          {{ text.grid }}
+        </p>
+        <p class="m-0">
+          {{ text.adjustment }}
+        </p>
+        <p class="m-0">
+          {{ text.interpretation }}
+        </p>
+      </div>
+    </UiDisclosure>
   </section>
 </template>

@@ -79,10 +79,9 @@ async function chooseDuration(view: VueWrapper, hours: number) {
 
 const status = (view: VueWrapper) => view.get('[data-consultation-status]').text()
 const dayStatus = (view: VueWrapper) => view.get('[data-day-status]').text()
-const candidateRow = '#candidates-heading ~ ol > li'
+const candidateRow = '#candidates-heading ~ [data-candidate-master-detail] ol > li > button'
 /** A row's visible summary, excluding any nested condition disclosure. */
-const summaryText = (row: Element) => [...row.childNodes]
-  .filter((node) => node.nodeName !== 'DETAILS').map((node) => node.textContent).join('').trim()
+const summaryText = (row: Element) => (row.textContent ?? '').trim()
 const rows = (view: VueWrapper) => view.findAll(candidateRow).map((row) => summaryText(row.element))
 const options = (view: VueWrapper) => view.findAll('#location-day option').map((option) => [option.attributes('value'), option.text()])
 const selectedDay = (view: VueWrapper) => view.get<HTMLSelectElement>('#location-day').element.value
@@ -108,11 +107,11 @@ describe('Location candidate days', () => {
     await confirm(view)
 
     expect(rows(view)).toEqual([
-      'mércores, 21/10/2026, 12:00 (UTC+02:00) – 14:00 (UTC+02:00): Favorable.',
-      'mércores, 21/10/2026, 14:00 (UTC+02:00) – 16:00 (UTC+02:00): Desfavorable. Condición limitante principal: precipitación.',
-      'mércores, 21/10/2026, 15:00 (UTC+02:00) – 17:00 (UTC+02:00): Valoración incompleta: faltan datos necesarios e non se asigna categoría.',
+      '12:00–14:00 Favorable',
+      '14:00–16:00 Desfavorable Condición limitante principal: precipitación',
+      '15:00–17:00 Valoración incompleta',
     ])
-    const times = view.findAll(`${candidateRow}:first-child > time`).map((time) => time.attributes('datetime'))
+    const times = view.findAll('#candidates-heading ~ [data-candidate-master-detail] ol > li:first-child time').map((time) => time.attributes('datetime'))
     expect(times).toEqual(['2026-10-21T10:00:00Z', '2026-10-21T12:00:00Z'])
   })
 
@@ -121,18 +120,18 @@ describe('Location candidate days', () => {
     const view = mountConsultation()
     await confirm(view)
 
-    expect(view.get('#candidates-heading ~ h4').text()).toBe('mércores, 21/10/2026')
-    const marks = view.findAll(`${candidateRow} > .category-mark`)
+    expect(view.get('#candidates-heading ~ h4').text()).toBe('mércores, 21/10/2026 (UTC+02:00)')
+    const marks = view.findAll(`${candidateRow} .category-mark`)
     expect(marks.map((mark) => [mark.get('svg').attributes('data-shape'), mark.text()])).toEqual([
       ['circle', 'Favorable'],
       ['crossed-square', 'Desfavorable'],
-      ['dashed-outline', 'Valoración incompleta: faltan datos necesarios e non se asigna categoría'],
+      ['dashed-outline', 'Valoración incompleta'],
     ])
 
     await chooseDay(view, '2026-10-22')
 
-    expect(view.get('#candidates-heading ~ h4').text()).toBe('xoves, 22/10/2026')
-    expect(view.get(`${candidateRow} > .category-mark svg`).attributes('data-shape')).toBe('diamond')
+    expect(view.get('#candidates-heading ~ h4').text()).toBe('xoves, 22/10/2026 (UTC+02:00)')
+    expect(view.get(`${candidateRow} .category-mark svg`).attributes('data-shape')).toBe('diamond')
   })
 
   it('counts the whole evaluation in the status, apart from the chosen day', async () => {
@@ -152,7 +151,7 @@ describe('Location candidate days', () => {
     await chooseDay(view, '2026-10-22')
 
     expect(fetchSpy).toHaveBeenCalledTimes(1)
-    expect(rows(view)).toEqual(['xoves, 22/10/2026, 10:00 (UTC+02:00) – 12:00 (UTC+02:00): Mixta. Condición limitante principal: vento.'])
+    expect(rows(view)).toEqual(['10:00–12:00 Mixta Condición limitante principal: vento'])
     expect(dayStatus(view)).toBe('xoves, 22/10/2026: 1 xanela candidata. Ningunha xanela deste día ten unha valoración favorable.')
     expect(view.get('[data-day-status]').attributes('role')).toBe('status')
     expect(document.activeElement).toBe(view.get('#location-day').element)
@@ -178,13 +177,13 @@ describe('Location candidate days', () => {
     const view = mountConsultation()
     await confirm(view)
 
-    expect(rows(view)).toEqual(['sábado, 24/10/2026, 23:00 (UTC+02:00) – domingo, 25/10/2026, 01:00 (UTC+02:00): Favorable.'])
+    expect(rows(view)).toEqual(['23:00–01:00 (día seguinte) Favorable'])
 
     await chooseDay(view, '2026-10-25')
 
     expect(rows(view)).toEqual([
-      'domingo, 25/10/2026, 02:00 (UTC+02:00) – 03:00 (UTC+01:00): Favorable.',
-      'domingo, 25/10/2026, 02:00 (UTC+01:00) – 04:00 (UTC+01:00): Favorable.',
+      '02:00 (UTC+02:00)–03:00 (UTC+01:00) Favorable',
+      '02:00 (UTC+01:00)–04:00 (UTC+01:00) Favorable',
     ])
   })
 
@@ -199,8 +198,8 @@ describe('Location candidate days', () => {
 
     expect(options(view)).toEqual([['2027-03-28', 'domingo, 28/3/2027']])
     expect(rows(view)).toEqual([
-      'domingo, 28/3/2027, 01:00 (UTC+01:00) – 04:00 (UTC+02:00): Favorable.',
-      'domingo, 28/3/2027, 03:00 (UTC+02:00) – 05:00 (UTC+02:00): Favorable.',
+      '01:00 (UTC+01:00)–04:00 (UTC+02:00) Favorable',
+      '03:00 (UTC+02:00)–05:00 (UTC+02:00) Favorable',
     ])
   })
 
@@ -243,7 +242,7 @@ describe('Location candidate day ownership', () => {
     await flushPromises()
 
     expect(selectedDay(view)).toBe('2026-10-22')
-    expect(rows(view)).toEqual(['xoves, 22/10/2026, 10:00 (UTC+02:00) – 14:00 (UTC+02:00): Favorable.'])
+    expect(rows(view)).toEqual(['10:00–14:00 Favorable'])
     expect(dayStatus(view)).toBe('')
   })
 

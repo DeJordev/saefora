@@ -43,13 +43,13 @@ const locales = [
     secondDayShown: 'xoves, 22/10/2026: 1 xanela candidata.',
     fallback: 'O día seleccionado antes xa non ten xanelas candidatas. mércores, 21/10/2026: 4 xanelas candidatas.',
     sixHourRows: [
-      'mércores, 21/10/2026, 10:00 (UTC+02:00) – 16:00 (UTC+02:00): Favorable.',
-      'mércores, 21/10/2026, 11:00 (UTC+02:00) – 17:00 (UTC+02:00): Mixta. Condición limitante principal: vento.',
-      'mércores, 21/10/2026, 12:00 (UTC+02:00) – 18:00 (UTC+02:00): Desfavorable. Condición limitante principal: precipitación.',
-      'mércores, 21/10/2026, 13:00 (UTC+02:00) – 19:00 (UTC+02:00): Valoración incompleta: faltan datos necesarios e non se asigna categoría.',
+      '10:00–16:00 Favorable',
+      '11:00–17:00 Mixta Condición limitante principal: vento',
+      '12:00–18:00 Desfavorable Condición limitante principal: precipitación',
+      '13:00–19:00 Valoración incompleta',
     ],
-    fourHourSecondDayRow: 'xoves, 22/10/2026, 10:00 (UTC+02:00) – 14:00 (UTC+02:00): Favorable.',
-    windConditions: 'Ver condicións da xanela mércores, 21/10/2026, 11:00 (UTC+02:00) – 17:00 (UTC+02:00)',
+    fourHourSecondDayRow: '10:00–14:00 Favorable',
+    windConditions: 'Condicións da xanela mércores, 21/10/2026, 11:00 (UTC+02:00) – 17:00 (UTC+02:00)',
     windPrincipal: 'Condición limitante principal: vento',
     methodology: 'Como valoramos as condicións',
     methodologyWindow: 'Valórase un único punto durante toda a xanela, sen supoñer cando se chega a el nin percorrer ningunha ruta.',
@@ -72,13 +72,13 @@ const locales = [
     secondDayShown: 'jueves, 22/10/2026: 1 ventana candidata.',
     fallback: 'El día seleccionado antes ya no tiene ventanas candidatas. miércoles, 21/10/2026: 4 ventanas candidatas.',
     sixHourRows: [
-      'miércoles, 21/10/2026, 10:00 (UTC+02:00) – 16:00 (UTC+02:00): Favorable.',
-      'miércoles, 21/10/2026, 11:00 (UTC+02:00) – 17:00 (UTC+02:00): Mixta. Condición limitante principal: viento.',
-      'miércoles, 21/10/2026, 12:00 (UTC+02:00) – 18:00 (UTC+02:00): Desfavorable. Condición limitante principal: precipitación.',
-      'miércoles, 21/10/2026, 13:00 (UTC+02:00) – 19:00 (UTC+02:00): Valoración incompleta: faltan datos necesarios y no se asigna categoría.',
+      '10:00–16:00 Favorable',
+      '11:00–17:00 Mixta Condición limitante principal: viento',
+      '12:00–18:00 Desfavorable Condición limitante principal: precipitación',
+      '13:00–19:00 Valoración incompleta',
     ],
-    fourHourSecondDayRow: 'jueves, 22/10/2026, 10:00 (UTC+02:00) – 14:00 (UTC+02:00): Favorable.',
-    windConditions: 'Ver condiciones de la ventana miércoles, 21/10/2026, 11:00 (UTC+02:00) – 17:00 (UTC+02:00)',
+    fourHourSecondDayRow: '10:00–14:00 Favorable',
+    windConditions: 'Condiciones de la ventana miércoles, 21/10/2026, 11:00 (UTC+02:00) – 17:00 (UTC+02:00)',
     windPrincipal: 'Condición limitante principal: viento',
     methodology: 'Cómo valoramos las condiciones',
     methodologyWindow: 'Se valora un único punto durante toda la ventana, sin suponer cuándo se llega a él ni recorrer ninguna ruta.',
@@ -99,7 +99,7 @@ function observeEvaluations(page: Page): unknown[] {
 
 const status = (page: Page) => page.locator('[data-consultation-status]')
 const dayStatus = (page: Page) => page.locator('[data-day-status]')
-const rows = (page: Page) => page.locator('section[aria-labelledby="candidates-heading"] > ol > li')
+const rows = (page: Page) => page.locator('section[aria-labelledby="candidates-heading"] [data-candidate-master-detail] ol > li > button')
 const historyLength = (page: Page) => page.evaluate(() => history.length)
 
 /** Enters decimals with a comma and with a point and confirms; the held answer shows loading first. */
@@ -156,21 +156,23 @@ async function changeDaysAndDurations(page: Page, location: LocationFixture, cop
   expect(await historyLength(page)).toBe(entries)
 }
 
-/** A row also contains its closed disclosure, so only its leading summary is compared. */
+/** A compact row is compared whole. */
 function rowStart(row: string): RegExp {
-  return new RegExp(`^${row.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`)
+  return new RegExp(`^${row.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)
 }
 
 /** Opens one window's conditions and the applied methodology; neither requests anything. */
 async function openDetails(page: Page, copy: Copy): Promise<void> {
-  const conditions = rows(page).filter({ has: page.getByLabel(copy.windConditions, { exact: true }) })
-  await page.getByLabel(copy.windConditions, { exact: true }).click()
+  await rows(page).nth(1).click()
+  await expect(rows(page).nth(1)).toHaveAttribute('aria-pressed', 'true')
+  const conditions = page.getByRole('region', { name: copy.windConditions, exact: true })
   await expect(conditions.locator('[data-principal]')).toContainText(copy.windPrincipal)
   await expect(conditions.locator('[data-principal]')).toContainText('38 km/h')
 
   const methodology = page.locator('[data-methodology]')
   await methodology.getByText(copy.methodology, { exact: true }).click()
   await expect(methodology.getByText(copy.methodologyWindow)).toBeVisible()
+  await page.locator('[data-provenance] summary').click()
   await expect(page.getByText(copy.grid, { exact: true })).toBeVisible()
 }
 

@@ -143,11 +143,12 @@ function referenceTime(detail: VueWrapper) {
 }
 
 function rows(detail: VueWrapper) {
-  return summary(detail).findAll('ol > li > p').map((row) => row.text())
+  // Compact rows omit the date, so the start instant tells days apart.
+  return summary(detail).findAll('ol > li > button').map((row) => `${row.get('time').attributes('datetime')} ${row.text()}`)
 }
 
-function disclosures(detail: VueWrapper) {
-  return summary(detail).findAll('ol > li > details').map((details) => details.element as HTMLDetailsElement)
+function selection(detail: VueWrapper) {
+  return summary(detail).findAll('ol > li > button').map((row) => row.attributes('aria-pressed') === 'true')
 }
 
 function selectedDay(detail: VueWrapper) {
@@ -208,7 +209,7 @@ describe('RouteDetail manual refresh', () => {
     await control(detail).trigger('click')
     await control(detail).trigger('dblclick')
     await summary(detail).get('select').setValue('2026-10-04')
-    summary(detail).get('ol > li > details > summary').element.click()
+    summary(detail).get('ol > li > button').element.click()
     await flushPromises()
 
     expect(mockedGetRouteEvaluation).toHaveBeenCalledTimes(2)
@@ -220,13 +221,13 @@ describe('RouteDetail manual refresh', () => {
     expect(summary(detail).get('[role="status"]').text()).toBe(EVALUATION_LOADED)
     expect(rows(detail)).not.toEqual(before)
     expect(selectedDay(detail)).toBe('2026-10-04')
-    expect(disclosures(detail)[0]!.open).toBe(true)
+    expect(selection(detail)[0]).toBe(true)
   })
 
-  it('replaces the whole pair and run, keeps the selected day and closes disclosures', async () => {
+  it('replaces the whole pair and run, keeps the selected day and starts the selection over', async () => {
     const { detail, settlements } = await opened()
     await summary(detail).get('select').setValue('2026-10-05')
-    summary(detail).get('ol > li > details > summary').element.click()
+    summary(detail).get('ol > li > button').element.click()
     await refresh(detail)
 
     settlements[1]!(success(response({ ...REFRESHED, publicationToken: NEW_TOKEN })))
@@ -240,12 +241,12 @@ describe('RouteDetail manual refresh', () => {
     expect(control(detail).attributes('aria-disabled')).toBeUndefined()
     expect(document.activeElement).toBe(control(detail).element)
     expect(selectedDay(detail)).toBe('2026-10-05')
-    expect(disclosures(detail).map((details) => details.open)).toEqual([false])
+    expect(selection(detail)).toEqual([true])
   })
 
   it('applies an identical answer as a new consultation without a replacement notice', async () => {
     const { detail, settlements } = await opened()
-    summary(detail).get('ol > li > details > summary').element.click()
+    summary(detail).get('ol > li > button').element.click()
     await refresh(detail)
 
     settlements[1]!(success(response()))
@@ -254,7 +255,7 @@ describe('RouteDetail manual refresh', () => {
     expect(routeStatus(detail)).toBe(LOADED)
     expect(consultedAt(detail)).toBe(FIRST_CONSULTATION)
     expect(contextStatus(detail)).toBe(UPDATED)
-    expect(disclosures(detail).map((details) => details.open)).toEqual([false])
+    expect(selection(detail)).toEqual([true])
   })
 
   it('announces the fallback day when the refreshed result no longer has the selected day', async () => {

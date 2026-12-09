@@ -299,7 +299,7 @@ describe('RouteDetail evaluation retry', () => {
 
     expect(summaryStatus(detail)).toBe(EVALUATION_LOADED)
     expect(document.activeElement).toBe(summary(detail).get('h2').element)
-    expect((summary(detail).get('details').element as HTMLDetailsElement).open).toBe(false)
+    expect(summary(detail).get('[data-candidate-panel]').exists()).toBe(true)
   })
 
   it('announces a publication replaced by the retry response', async () => {
@@ -499,56 +499,53 @@ describe('RouteDetail candidate day selection', () => {
 
 describe('RouteDetail candidate conditions', () => {
   const SUNDAY = candidate('2026-10-04T08:00:00Z', '2026-10-04T12:00:00Z')
-  const MONDAY = candidate('2026-10-05T08:00:00Z', '2026-10-05T12:00:00Z')
+  const SUNDAY_LATER = candidate('2026-10-04T09:00:00Z', '2026-10-04T13:00:00Z')
 
-  function disclosure(detail: VueWrapper) {
-    return summary(detail).get('details').element as HTMLDetailsElement
+  function selection(detail: VueWrapper) {
+    return summary(detail).findAll('ol > li > button').map((row) => row.attributes('aria-pressed') === 'true')
   }
 
-  async function openConditions() {
+  async function selectLater() {
     const { settlements } = deferredRequests()
     const detail = mountDetail({ routeId: ROUTE_ID, initial: STATIC })
-    settlements[0]!(success(response({ evaluation: { ...READY, candidates: [SUNDAY, MONDAY] } })))
+    settlements[0]!(success(response({ evaluation: { ...READY, candidates: [SUNDAY, SUNDAY_LATER] } })))
     await flushPromises()
-    const control = summary(detail).get('summary').element as HTMLElement
+    const control = summary(detail).findAll('ol > li > button')[1]!.element as HTMLElement
     control.focus()
     control.click()
     await flushPromises()
     return { detail, settlements, control }
   }
 
-  it('expands and collapses evidence without consulting again or moving focus', async () => {
-    const { detail, control } = await openConditions()
+  it('details another window without consulting again or moving focus', async () => {
+    const { detail, control } = await selectLater()
 
-    expect(disclosure(detail).open).toBe(true)
-    control.click()
-    await flushPromises()
-
-    expect(disclosure(detail).open).toBe(false)
+    expect(selection(detail)).toEqual([false, true])
+    expect(summary(detail).findAll('[data-candidate-panel]')).toHaveLength(1)
     expect(document.activeElement).toBe(control)
     expect(mockedGetRouteEvaluation).toHaveBeenCalledTimes(1)
     expect(summaryStatus(detail)).toBe(EVALUATION_LOADED)
   })
 
-  it('closes the evidence of a same-route replacement with the same windows', async () => {
-    const { detail, settlements } = await openConditions()
+  it('starts the selection over for a same-route replacement with the same windows', async () => {
+    const { detail, settlements } = await selectLater()
 
     await detail.setProps({ initial: { route: route(), publicationToken: NEW_TOKEN } })
-    expect(summary(detail).find('details').exists()).toBe(false)
-    settlements[1]!(success(response({ publicationToken: NEW_TOKEN, evaluation: { ...READY, candidates: [SUNDAY, MONDAY] } })))
+    expect(summary(detail).find('[data-candidate-panel]').exists()).toBe(false)
+    settlements[1]!(success(response({ publicationToken: NEW_TOKEN, evaluation: { ...READY, candidates: [SUNDAY, SUNDAY_LATER] } })))
     await flushPromises()
 
-    expect(disclosure(detail).open).toBe(false)
+    expect(selection(detail)).toEqual([true, false])
   })
 
-  it('starts a new route with closed evidence', async () => {
-    const { detail, settlements } = await openConditions()
+  it('starts a new route with its initial window', async () => {
+    const { detail, settlements } = await selectLater()
 
     await detail.setProps({ routeId: OTHER_ID, initial: { route: route({ id: OTHER_ID }), publicationToken: TOKEN } })
-    settlements[1]!(success(response({ route: route({ id: OTHER_ID }), evaluation: { ...READY, candidates: [SUNDAY, MONDAY] } })))
+    settlements[1]!(success(response({ route: route({ id: OTHER_ID }), evaluation: { ...READY, candidates: [SUNDAY, SUNDAY_LATER] } })))
     await flushPromises()
 
-    expect(disclosure(detail).open).toBe(false)
+    expect(selection(detail)).toEqual([true, false])
     expect(mockedGetRouteEvaluation).toHaveBeenCalledTimes(2)
   })
 })

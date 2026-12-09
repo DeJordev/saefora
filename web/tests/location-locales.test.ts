@@ -69,10 +69,9 @@ async function confirm(view: VueWrapper, latitude = '42,8806', longitude = '-8,5
 }
 
 const status = (view: VueWrapper) => view.get('[data-consultation-status]').text()
-const candidateRow = '#candidates-heading ~ ol > li'
+const candidateRow = '#candidates-heading ~ [data-candidate-master-detail] ol > li > button'
 /** A row's visible summary, excluding any nested condition disclosure. */
-const summaryText = (row: Element) => [...row.childNodes]
-  .filter((node) => node.nodeName !== 'DETAILS').map((node) => node.textContent).join('').trim()
+const summaryText = (row: Element) => (row.textContent ?? '').trim()
 const rows = (view: VueWrapper) => view.findAll(candidateRow).map((row) => summaryText(row.element).replace(/\s+/g, ' '))
 /** Every string leaf of a resource tree, keyed by its dotted path. */
 function leaves(node: unknown, path = ''): Record<string, string> {
@@ -232,12 +231,12 @@ describe('LocationConsultation locale', () => {
     expect(status(view)).toBe('Valoración cargada: 6 ventanas candidatas en total.')
     expect(view.get('#candidates-heading').text()).toBe('Ventanas candidatas de 2 horas')
     expect(rows(view)).toEqual([
-      'miércoles, 21/10/2026, 12:00 (UTC+02:00) – 14:00 (UTC+02:00): Favorable.',
-      'miércoles, 21/10/2026, 13:00 (UTC+02:00) – 15:00 (UTC+02:00): Mixta. Condición limitante principal: viento.',
-      'miércoles, 21/10/2026, 14:00 (UTC+02:00) – 16:00 (UTC+02:00): Desfavorable. Condición limitante principal: precipitación.',
-      'miércoles, 21/10/2026, 15:00 (UTC+02:00) – 17:00 (UTC+02:00): Valoración incompleta: faltan datos necesarios y no se asigna categoría.',
-      'miércoles, 21/10/2026, 16:00 (UTC+02:00) – 18:00 (UTC+02:00): Desfavorable. Condición limitante principal: temperatura.',
-      'miércoles, 21/10/2026, 17:00 (UTC+02:00) – 19:00 (UTC+02:00): Mixta. Condición limitante principal: luz diurna.',
+      '12:00–14:00 Favorable',
+      '13:00–15:00 Mixta Condición limitante principal: viento',
+      '14:00–16:00 Desfavorable Condición limitante principal: precipitación',
+      '15:00–17:00 Valoración incompleta',
+      '16:00–18:00 Desfavorable Condición limitante principal: temperatura',
+      '17:00–19:00 Mixta Condición limitante principal: luz diurna',
     ])
   })
 
@@ -286,11 +285,11 @@ describe('LocationConsultation locale', () => {
 
     await confirm(view)
 
-    expect(rows(view)).toEqual(['sábado, 24/10/2026, 23:00 (UTC+02:00) – domingo, 25/10/2026, 01:00 (UTC+02:00): Favorable.'])
+    expect(rows(view)).toEqual(['23:00–01:00 (día siguiente) Favorable'])
     await view.get('#location-day').setValue('2026-10-25')
     expect(rows(view)).toEqual([
-      'domingo, 25/10/2026, 02:00 (UTC+02:00) – 03:00 (UTC+01:00): Favorable.',
-      'domingo, 25/10/2026, 02:00 (UTC+01:00) – 04:00 (UTC+01:00): Favorable.',
+      '02:00 (UTC+02:00)–03:00 (UTC+01:00) Favorable',
+      '02:00 (UTC+01:00)–04:00 (UTC+01:00) Favorable',
     ])
   })
 

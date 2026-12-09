@@ -5,7 +5,7 @@ import {
   catalogueSummary, errorAnswer, interpretedEvaluation, readyAnswer, refreshConsultedAt, refreshedEvaluation, reviewedRoute,
   revisedPublication,
 } from '../support/detail-evaluations'
-import { candidates, disclosures, expect, summary, test } from '../support/detail-fixtures'
+import { candidateButtons, candidates, expect, summary, test } from '../support/detail-fixtures'
 import { scenarioTag } from '../support/scenario'
 
 const ready = { tag: scenarioTag('detail-ready') }
@@ -117,7 +117,7 @@ for (const viewport of viewports) {
         await page.clock.install()
         await openLoaded(page)
         await expect(control(page)).toHaveText(locale.refresh)
-        await tabTo(page, disclosures(page).first().locator(':scope > summary'))
+        await tabTo(page, candidateButtons(page).nth(1))
         await page.keyboard.press('Enter')
 
         await refreshByKeyboard(page)
@@ -128,7 +128,7 @@ for (const viewport of viewports) {
         await expect(control(page)).toBeFocused()
         await expect(contextValue(page, locale.consultedLabel)).toHaveText(locale.opening)
         await expect(candidates(page)).toHaveCount(4)
-        await expect(disclosures(page).first()).toHaveJSProperty('open', true)
+        await expect(candidateButtons(page).nth(1)).toHaveAttribute('aria-pressed', 'true')
         expect(detail.evaluationRequests).toBe(2)
 
         hold.release()
@@ -138,7 +138,7 @@ for (const viewport of viewports) {
         await expect(contextValue(page, locale.consultedLabel)).toHaveText(locale.refreshed)
         await expect(contextValue(page, locale.runAgeLabel)).toHaveText(locale.refreshedAge)
         await expect(candidates(page)).toHaveCount(2)
-        await expect(disclosures(page).first()).toHaveJSProperty('open', false)
+        await expect(candidateButtons(page).nth(1)).toHaveAttribute('aria-pressed', 'false')
         await expect(routeStatus(page)).toHaveText(locale.loaded)
         expect(await detail.blockingAxeViolations(testInfo)).toEqual([])
 
@@ -156,8 +156,8 @@ for (const viewport of viewports) {
         await tabTo(page, day)
         await day.selectOption('2026-10-06')
         await expect(day).toBeFocused()
-        await tabTo(page, disclosures(page).first().locator(':scope > summary'))
-        await page.keyboard.press('Enter')
+        // The chosen day holds one window, selected on arrival.
+        await expect(candidateButtons(page)).toHaveCount(1)
         await tabTo(page, methodology(page).locator(':scope > summary'))
         await page.keyboard.press('Enter')
 
@@ -167,7 +167,7 @@ for (const viewport of viewports) {
         await expect(control(page)).toBeFocused()
         await expect(contextValue(page, locale.consultedLabel)).toHaveText(locale.opening)
         await expect(day).toHaveValue('2026-10-06')
-        await expect(disclosures(page).first()).toHaveJSProperty('open', true)
+        await expect(candidateButtons(page).first()).toHaveAttribute('aria-pressed', 'true')
         await expect(methodology(page)).toHaveJSProperty('open', true)
         await expect(explainedRun(page)).toHaveAttribute('datetime', OPENING_RUN)
         expect(await detail.blockingAxeViolations(testInfo)).toEqual([])
@@ -178,7 +178,7 @@ for (const viewport of viewports) {
         await expect(control(page)).toBeFocused()
         await expect(contextValue(page, locale.consultedLabel)).toHaveText(locale.refreshed)
         await expect(day).toHaveValue('2026-10-06')
-        await expect(disclosures(page).first()).toHaveJSProperty('open', false)
+        await expect(candidateButtons(page).first()).toHaveAttribute('aria-pressed', 'true')
         await expect(methodology(page)).toHaveJSProperty('open', false)
         await expect(explainedRun(page)).toHaveAttribute('datetime', REFRESHED_RUN)
         expect(detail.evaluationRequests).toBe(3)

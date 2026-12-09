@@ -4,7 +4,7 @@ import { tabTo } from '../support/catalogue-map-fixtures'
 import {
   catalogueSummary, readyAnswer, refreshConsultedAt, refreshedEvaluation, reviewedRoute,
 } from '../support/detail-evaluations'
-import { candidates, disclosures, expect, summary, test } from '../support/detail-fixtures'
+import { candidateButtons, candidates, expect, summary, test } from '../support/detail-fixtures'
 import {
   expectPrivateCartography, geolocationCalls, retrackedPublication, routeMap, serveDetailCartography, styleURL,
 } from '../support/detail-map-fixtures'
@@ -140,9 +140,9 @@ for (const viewport of viewports) {
         const day = summary(page).getByLabel(locale.day)
         await tabTo(page, day)
         await day.selectOption('2026-10-06')
-        await tabTo(page, disclosures(page).first().locator(':scope > summary'))
+        await tabTo(page, candidateButtons(page).first())
         await page.keyboard.press('Enter')
-        await expect(disclosures(page).first()).toHaveJSProperty('open', true)
+        await expect(candidateButtons(page).first()).toHaveAttribute('aria-pressed', 'true')
         await tabTo(page, methodology(page).locator(':scope > summary'))
         await page.keyboard.press('Enter')
         await expect(methodology(page)).toHaveJSProperty('open', true)

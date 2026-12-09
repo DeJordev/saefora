@@ -48,7 +48,7 @@ const mapCanvas = (page: Page) => page.locator('[data-map-canvas] canvas')
 const marker = (page: Page, role: 'confirmed' | 'draft') => page.locator(`[data-map-canvas] [data-marker-role="${role}"]`)
 const field = (page: Page, label: string) => page.getByLabel(label, { exact: true })
 const status = (page: Page) => page.locator('[data-consultation-status]')
-const rows = (page: Page) => page.locator('section[aria-labelledby="candidates-heading"] > ol > li')
+const rows = (page: Page) => page.locator('section[aria-labelledby="candidates-heading"] [data-candidate-master-detail] ol > li > button')
 const centreOf = (box: Box): ScreenPoint => ({ x: box.width / 2, y: box.height / 2 })
 const confirmButton = (page: Page, copy: Copy) => page.getByRole('button', { name: copy.confirm, exact: true })
 

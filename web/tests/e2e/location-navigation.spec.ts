@@ -15,7 +15,7 @@ import { coordinateAnswer, coordinateRequest, essentialEvaluation, pointA, point
 import { evaluationPath, test, type Hold, type LocationFixture } from '../support/location-fixtures'
 
 const linkA = '#lat=42.8806&lon=-8.5457'
-const rows = (page: Page) => page.locator('section[aria-labelledby="candidates-heading"] > ol > li')
+const rows = (page: Page) => page.locator('section[aria-labelledby="candidates-heading"] [data-candidate-master-detail] ol > li > button')
 const status = (page: Page) => page.locator('[data-consultation-status]')
 const linkStatus = (page: Page) => page.locator('[data-link-status]')
 const historyLength = (page: Page) => page.evaluate(() => history.length)
@@ -69,7 +69,8 @@ async function expectRestoredA(page: Page): Promise<void> {
   await expect(page).toHaveURL(/#lat=42.8806&lon=-8.5457&durationHours=4&date=2026-10-22$/)
   await expect(status(page)).toHaveText('Valoración cargada: 5 ventanas candidatas en total.')
   await expect(page.getByLabel('Día', { exact: true })).toHaveValue('2026-10-22')
-  await expect(rows(page)).toHaveText([/^jueves, 22\/10\/2026, 10:00 \(UTC\+02:00\) – 14:00 \(UTC\+02:00\): Favorable\./])
+  await expect(rows(page)).toHaveText(['10:00–14:00 Favorable'])
+  await expect(page.locator('h4.candidate-day-heading')).toHaveText('jueves, 22/10/2026 (UTC+02:00)')
   await expect(spanishField(page, 'Latitud')).toHaveValue('42.8806')
   await expect(spanishField(page, 'Longitud')).toHaveValue('-8.5457')
 }
@@ -128,7 +129,8 @@ test.describe('desktop', () => {
     await expect(status(page)).toHaveText('Valoración cargada: 5 xanelas candidatas en total.')
     await expect(page.getByLabel('Duración das xanelas', { exact: true })).toHaveValue('4')
     await expect(page.getByLabel('Día', { exact: true })).toHaveValue('2026-10-22')
-    await expect(rows(page)).toHaveText([/^xoves, 22\/10\/2026, 10:00 \(UTC\+02:00\) – 14:00 \(UTC\+02:00\): Favorable\./])
+    await expect(rows(page)).toHaveText(['10:00–14:00 Favorable'])
+    await expect(page.locator('h4.candidate-day-heading')).toHaveText('xoves, 22/10/2026 (UTC+02:00)')
     await expect(linkStatus(page)).toHaveText('')
     await expect(page).toHaveURL(/\/localizacions\/#lat=42.8806&lon=-8.5457&durationHours=4&date=2026-10-22$/)
     const origin = new URL(page.url()).origin
@@ -166,7 +168,8 @@ test.describe('desktop', () => {
     await expect(linkStatus(page)).toHaveText(unavailable)
     await expect(page.getByLabel('Día', { exact: true }).locator('option')).toHaveText(['miércoles, 21/10/2026'])
     await expect(rows(page)).toHaveCount(4)
-    await expect(rows(page).first()).toHaveText(/^miércoles, 21\/10\/2026, 10:00 \(UTC\+02:00\) – 16:00 \(UTC\+02:00\): Favorable\./)
+    await expect(rows(page).first()).toHaveText('10:00–16:00 Favorable')
+    await expect(page.locator('h4.candidate-day-heading')).toHaveText('miércoles, 21/10/2026 (UTC+02:00)')
     await expect(page).toHaveURL(/\/es\/localizaciones\/#lat=42.8806&lon=-8.5457&durationHours=6$/)
     expect(await historyLength(page)).toBe(entries)
 

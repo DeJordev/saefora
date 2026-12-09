@@ -78,10 +78,9 @@ function controlledRequests() {
 }
 
 const status = (view: VueWrapper) => view.get('[data-consultation-status]').text()
-const candidateRow = '#candidates-heading ~ ol > li'
+const candidateRow = '#candidates-heading ~ [data-candidate-master-detail] ol > li > button'
 /** A row's visible summary, excluding any nested condition disclosure. */
-const summaryText = (row: Element) => [...row.childNodes]
-  .filter((node) => node.nodeName !== 'DETAILS').map((node) => node.textContent).join('').trim()
+const summaryText = (row: Element) => (row.textContent ?? '').trim()
 const rows = (view: VueWrapper) => view.findAll(candidateRow).map((row) => summaryText(row.element))
 
 describe('LocationConsultation form', () => {
@@ -177,12 +176,12 @@ describe('LocationConsultation summaries', () => {
     await confirm(view, '42,8806', '-8,5457')
 
     expect(rows(view)).toEqual([
-      'mércores, 21/10/2026, 12:00 (UTC+02:00) – 14:00 (UTC+02:00): Favorable.',
-      'mércores, 21/10/2026, 13:00 (UTC+02:00) – 15:00 (UTC+02:00): Mixta. Condición limitante principal: vento.',
-      'mércores, 21/10/2026, 14:00 (UTC+02:00) – 16:00 (UTC+02:00): Desfavorable. Condición limitante principal: precipitación.',
-      'mércores, 21/10/2026, 15:00 (UTC+02:00) – 17:00 (UTC+02:00): Valoración incompleta: faltan datos necesarios e non se asigna categoría.',
+      '12:00–14:00 Favorable',
+      '13:00–15:00 Mixta Condición limitante principal: vento',
+      '14:00–16:00 Desfavorable Condición limitante principal: precipitación',
+      '15:00–17:00 Valoración incompleta',
     ])
-    expect(view.findAll(`${candidateRow} > time`).map((time) => time.attributes('datetime')).slice(0, 2))
+    expect(view.findAll(`${candidateRow} time`).map((time) => time.attributes('datetime')).slice(0, 2))
       .toEqual(['2026-10-21T10:00:00Z', '2026-10-21T12:00:00Z'])
     expect(status(view)).toBe('Valoración cargada: 4 xanelas candidatas en total.')
   })
@@ -219,11 +218,11 @@ describe('LocationConsultation summaries', () => {
 
     await confirm(view, '42,8806', '-8,5457')
 
-    expect(rows(view)).toEqual(['sábado, 24/10/2026, 23:00 (UTC+02:00) – domingo, 25/10/2026, 01:00 (UTC+02:00): Favorable.'])
+    expect(rows(view)).toEqual(['23:00–01:00 (día seguinte) Favorable'])
     await view.get('#location-day').setValue('2026-10-25')
     expect(rows(view)).toEqual([
-      'domingo, 25/10/2026, 02:00 (UTC+02:00) – 03:00 (UTC+01:00): Favorable.',
-      'domingo, 25/10/2026, 02:00 (UTC+01:00) – 04:00 (UTC+01:00): Favorable.',
+      '02:00 (UTC+02:00)–03:00 (UTC+01:00) Favorable',
+      '02:00 (UTC+01:00)–04:00 (UTC+01:00) Favorable',
     ])
   })
 
@@ -622,8 +621,8 @@ describe('LocationConsultation duration', () => {
     expect(view.get('#candidates-heading').text()).toBe(`Xanelas candidatas de ${hours} horas`)
     const end = String(12 + hours).padStart(2, '0')
     expect(rows(view)).toEqual([
-      `mércores, 21/10/2026, 12:00 (UTC+02:00) – ${end}:00 (UTC+02:00): Favorable.`,
-      `mércores, 21/10/2026, 13:00 (UTC+02:00) – ${String(13 + hours).padStart(2, '0')}:00 (UTC+02:00): Mixta. Condición limitante principal: vento.`,
+      `12:00–${end}:00 Favorable`,
+      `13:00–${String(13 + hours).padStart(2, '0')}:00 Mixta Condición limitante principal: vento`,
     ])
     expect(status(view)).toBe('Valoración cargada: 2 xanelas candidatas en total.')
 
@@ -680,7 +679,7 @@ describe('LocationConsultation duration', () => {
 
     expect(pending.map(({ request }) => request.signal.aborted)).toEqual([true, true, false])
     expect(view.get('#candidates-heading').text()).toBe('Xanelas candidatas de 6 horas')
-    expect(view.get(`${candidateRow} > time:last-of-type`).attributes('datetime')).toBe('2026-10-21T16:00:00Z')
+    expect(view.get(`${candidateRow} time:last-of-type`).attributes('datetime')).toBe('2026-10-21T16:00:00Z')
   })
 
   it('gives a duration chosen again its own consultation', async () => {

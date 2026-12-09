@@ -166,12 +166,13 @@ export const messages = {
         unfavorable: 'Desfavorable',
         incomplete: 'Valoración incompleta: faltan datos necesarios e non se asigna categoría',
       },
+      /** Marks a compact end time that falls on the next local day. */
+      nextDay: '(día seguinte)',
       limitingCondition: 'Condición limitante principal',
       conditions: { precipitation: 'precipitación', wind: 'vento', temperature: 'temperatura', daylight: 'luz diúrna' },
       evidence: {
-        show: 'Ver condicións',
-        /** {window} names the candidate's local start and end. */
-        showFor: 'Ver condicións da xanela {window}',
+        /** {window} names the selected candidate's local start and end. */
+        panelFor: 'Condicións da xanela {window}',
         indicators: { precipitation: 'Precipitación', wind: 'Vento', temperature: 'Temperatura', daylight: 'Luz diúrna' },
         indicatorList: 'Indicadores de condición',
         worstKnown: 'Peor categoría cos datos coñecidos',
@@ -455,11 +456,11 @@ export const messages = {
         unfavorable: 'Desfavorable',
         incomplete: 'Valoración incompleta: faltan datos necesarios y no se asigna categoría',
       },
+      nextDay: '(día siguiente)',
       limitingCondition: 'Condición limitante principal',
       conditions: { precipitation: 'precipitación', wind: 'viento', temperature: 'temperatura', daylight: 'luz diurna' },
       evidence: {
-        show: 'Ver condiciones',
-        showFor: 'Ver condiciones de la ventana {window}',
+        panelFor: 'Condiciones de la ventana {window}',
         indicators: { precipitation: 'Precipitación', wind: 'Viento', temperature: 'Temperatura', daylight: 'Luz diurna' },
         indicatorList: 'Indicadores de condición',
         worstKnown: 'Peor categoría con los datos conocidos',

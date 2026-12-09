@@ -51,7 +51,7 @@ const locales = [
     // Type-ahead of the second day's option, "xoves".
     secondDayKey: 'x',
     secondDayShown: 'xoves, 22/10/2026: 1 xanela candidata.',
-    secondDayRow: /^xoves, 22\/10\/2026, 10:00 \(UTC\+02:00\) – 12:00 \(UTC\+02:00\): Favorable\./,
+    secondDayRow: '10:00–12:00 Favorable',
   },
   {
     code: 'es',
@@ -79,14 +79,14 @@ const locales = [
     // Type-ahead of the second day's option, "jueves".
     secondDayKey: 'j',
     secondDayShown: 'jueves, 22/10/2026: 1 ventana candidata.',
-    secondDayRow: /^jueves, 22\/10\/2026, 10:00 \(UTC\+02:00\) – 12:00 \(UTC\+02:00\): Favorable\./,
+    secondDayRow: '10:00–12:00 Favorable',
   },
 ] as const
 
 type Copy = (typeof locales)[number]
 
 const status = (page: Page) => page.locator('[data-consultation-status]')
-const rows = (page: Page) => page.locator('section[aria-labelledby="candidates-heading"] > ol > li')
+const rows = (page: Page) => page.locator('section[aria-labelledby="candidates-heading"] [data-candidate-master-detail] ol > li > button')
 const field = (page: Page, label: string) => page.getByLabel(label, { exact: true })
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
@@ -143,7 +143,7 @@ async function confirmByKeyboard(page: Page, location: LocationFixture, copy: Co
   await expect(page).toHaveURL(new RegExp(`${copy.path}#lat=42.8806&lon=-8.5457&durationHours=2$`))
 }
 
-/** Chooses the second day by type-ahead and opens its window's conditions and the applied methodology. */
+/** Chooses the second day by type-ahead, selects its window's conditions and opens the applied methodology. */
 async function chooseDayAndOpenDetails(page: Page, copy: Copy): Promise<void> {
   const day = field(page, copy.day)
   await moveFocusTo(page, day)
@@ -153,11 +153,12 @@ async function chooseDayAndOpenDetails(page: Page, copy: Copy): Promise<void> {
   await expect(rows(page)).toHaveText([copy.secondDayRow])
   await expect(day).toBeFocused()
 
-  const conditions = rows(page).locator('details')
-  await moveFocusTo(page, conditions.locator('summary'))
+  const row = rows(page).first()
+  await moveFocusTo(page, row)
   await page.keyboard.press('Enter')
-  await expect(conditions).toHaveAttribute('open', '')
-  await expect(conditions.locator('summary')).toBeFocused()
+  await expect(row).toHaveAttribute('aria-pressed', 'true')
+  await expect(row).toBeFocused()
+  await expect(page.locator('[data-candidate-panel] [data-indicator]')).toHaveCount(4)
 
   const methodology = page.locator('[data-methodology] details')
   await moveFocusTo(page, methodology.locator('summary'), 'Shift+Tab')

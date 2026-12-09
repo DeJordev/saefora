@@ -1,11 +1,14 @@
 <script setup lang="ts">
 /**
- * Visual SVG timeline strip of candidate hiking windows for one day, pairing
+ * SVG timeline strip of the candidate hiking windows of one day, pairing
  * proportional horizontal spans with semantic colour tokens, geometric category
- * shapes and tabular Europe/Madrid wall-clock hours. Uses `<figure>` + `<svg>`
- * rather than list or button elements so owners preserve strict list semantics.
+ * shapes and tabular Europe/Madrid wall-clock hours. It is also a single-choice
+ * selector: each bar is a radio of one radiogroup with a roving tab stop, so
+ * a pointer or the arrow, Home and End keys emit `select` with the bar's key.
+ * The owner holds the selection and passes it back as `selectedKey`; without
+ * JavaScript the strip is only a picture and the owner's list stays readable.
  */
-import { computed } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 
 import type { Locale } from '../i18n/messages'
 import { uiMessages } from './messages'
@@ -16,7 +19,11 @@ const props = defineProps<{
   items: readonly WindowTimelineItem[]
   /** Localized duration string for one window (e.g. "5 h"). */
   durationLabel?: string
+  /** Key of the selected window; none selected leaves the first bar as tab stop. */
+  selectedKey?: string
 }>()
+
+const emit = defineEmits<{ select: [key: string] }>()
 
 const VIEW_WIDTH = 800
 const ROW_HEIGHT = 34
@@ -95,8 +102,32 @@ const rows = computed(() => (
     bar,
     metrics: barMetrics(bar, index),
     colors: BAR_COLORS[bar.category],
+    selected: bar.key === props.selectedKey,
   })) ?? []
 ))
+const tabStop = computed(() => Math.max(0, rows.value.findIndex((row) => row.selected)))
+const svg = ref<SVGSVGElement>()
+
+const KEY_STEPS: Record<string, (index: number, last: number) => number> = {
+  ArrowRight: (index, last) => (index >= last ? 0 : index + 1),
+  ArrowDown: (index, last) => (index >= last ? 0 : index + 1),
+  ArrowLeft: (index, last) => (index <= 0 ? last : index - 1),
+  ArrowUp: (index, last) => (index <= 0 ? last : index - 1),
+  Home: () => 0,
+  End: (_index, last) => last,
+}
+
+async function onKeydown(event: KeyboardEvent): Promise<void> {
+  const step = KEY_STEPS[event.key]
+  if (step === undefined || rows.value.length === 0) {
+    return
+  }
+  event.preventDefault()
+  const target = step(tabStop.value, rows.value.length - 1)
+  emit('select', rows.value[target]!.bar.key)
+  await nextTick()
+  svg.value?.querySelectorAll<SVGGElement>('[role="radio"]')[target]?.focus()
+}
 </script>
 
 <template>
@@ -113,16 +144,24 @@ const rows = computed(() => (
       >{{ perWindowText }}</span>
     </figcaption>
     <svg
-      role="img"
+      ref="svg"
+      role="radiogroup"
       :aria-label="summaryLabel"
       :viewBox="`0 0 ${VIEW_WIDTH} ${svgHeight}`"
       class="block h-auto w-full select-none"
+      @keydown="onKeydown"
     >
       <g
-        v-for="row in rows"
+        v-for="(row, index) in rows"
         :key="row.bar.key"
         data-timeline-bar
+        role="radio"
+        class="timeline-bar cursor-pointer"
+        :aria-checked="row.selected"
+        :aria-label="`${row.bar.timeRange}, ${row.bar.categoryLabel}`"
+        :tabindex="index === tabStop ? 0 : -1"
         :data-category="row.bar.category"
+        @click="emit('select', row.bar.key)"
       >
         <rect
           x="0"
@@ -140,10 +179,22 @@ const rows = computed(() => (
           :width="row.metrics.width"
           :height="ROW_HEIGHT"
           rx="8"
+          class="transition-[stroke,stroke-width] duration-150 motion-reduce:transition-none"
           :fill="row.colors.fill"
-          :stroke="row.colors.stroke"
-          stroke-width="1.5"
+          :stroke="row.selected ? 'var(--color-ink)' : row.colors.stroke"
+          :stroke-width="row.selected ? 3 : 1.5"
           :stroke-dasharray="row.bar.category === 'incomplete' ? '5 3' : undefined"
+        />
+        <rect
+          class="timeline-focus-ring"
+          x="1"
+          :y="row.metrics.y + 1"
+          :width="VIEW_WIDTH - 2"
+          :height="ROW_HEIGHT - 2"
+          rx="8"
+          fill="none"
+          stroke="var(--color-focus)"
+          stroke-width="2"
         />
         <text
           :x="row.metrics.textX"
@@ -211,6 +262,7 @@ const rows = computed(() => (
       </g>
       <g
         :transform="`translate(0, ${svgHeight - 6})`"
+        aria-hidden="true"
         fill="var(--color-ink-muted)"
         font-size="11.5"
         font-weight="500"
@@ -227,3 +279,17 @@ const rows = computed(() => (
     </svg>
   </figure>
 </template>
+
+<style>
+.timeline-bar {
+  outline: none;
+}
+
+.timeline-focus-ring {
+  opacity: 0;
+}
+
+.timeline-bar:focus-visible .timeline-focus-ring {
+  opacity: 1;
+}
+</style>

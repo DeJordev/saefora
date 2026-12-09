@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import { FORECAST_SENTINELS } from './route-detail-evaluation-fixtures.mjs'
 import { tabTo } from '../support/catalogue-map-fixtures'
 import { catalogueSummary, galicianOnlyRoute, readyAnswer, reviewedRoute } from '../support/detail-evaluations'
-import { candidates, disclosures, expect, summary, test } from '../support/detail-fixtures'
+import { candidateButtons, candidates, conditionsPanel, expect, selection, summary, test } from '../support/detail-fixtures'
 import { scenarioTag } from '../support/scenario'
 
 const ready = { tag: scenarioTag('detail-ready') }
@@ -31,12 +31,12 @@ const locales = [
     days: ['luns, 5/10/2026', 'martes, 6/10/2026'],
     secondDay: 'martes, 6/10/2026: 1 xanela candidata.',
     rows: [
-      'luns, 5/10/2026, 10:00 (UTC+02:00) – 14:00 (UTC+02:00) Favorable',
-      'luns, 5/10/2026, 11:00 (UTC+02:00) – 15:00 (UTC+02:00) Mixta. Condición limitante principal: vento',
-      'luns, 5/10/2026, 12:00 (UTC+02:00) – 16:00 (UTC+02:00) Desfavorable. Condición limitante principal: precipitación',
-      'luns, 5/10/2026, 13:00 (UTC+02:00) – 17:00 (UTC+02:00) Valoración incompleta: faltan datos necesarios e non se asigna categoría',
+      '10:00–14:00 Favorable',
+      '11:00–15:00 Mixta Condición limitante principal: vento',
+      '12:00–16:00 Desfavorable Condición limitante principal: precipitación',
+      '13:00–17:00 Valoración incompleta',
     ],
-    showFor: 'Ver condicións da xanela luns, 5/10/2026, 10:00 (UTC+02:00) – 14:00 (UTC+02:00)',
+    panelFor: 'Condicións da xanela luns, 5/10/2026, 10:00 (UTC+02:00) – 14:00 (UTC+02:00)',
     indicatorList: 'Indicadores de condición',
     windWorst: 'Peor observación: 12 km/h, dirección 225°, Punto 2, luns, 5/10/2026, 13:00 (UTC+02:00)',
     snowReading: 'Punto 2, luns, 5/10/2026, 12:00 (UTC+02:00): cota de neve de 900 m',
@@ -64,12 +64,12 @@ const locales = [
     days: ['lunes, 5/10/2026', 'martes, 6/10/2026'],
     secondDay: 'martes, 6/10/2026: 1 ventana candidata.',
     rows: [
-      'lunes, 5/10/2026, 10:00 (UTC+02:00) – 14:00 (UTC+02:00) Favorable',
-      'lunes, 5/10/2026, 11:00 (UTC+02:00) – 15:00 (UTC+02:00) Mixta. Condición limitante principal: viento',
-      'lunes, 5/10/2026, 12:00 (UTC+02:00) – 16:00 (UTC+02:00) Desfavorable. Condición limitante principal: precipitación',
-      'lunes, 5/10/2026, 13:00 (UTC+02:00) – 17:00 (UTC+02:00) Valoración incompleta: faltan datos necesarios y no se asigna categoría',
+      '10:00–14:00 Favorable',
+      '11:00–15:00 Mixta Condición limitante principal: viento',
+      '12:00–16:00 Desfavorable Condición limitante principal: precipitación',
+      '13:00–17:00 Valoración incompleta',
     ],
-    showFor: 'Ver condiciones de la ventana lunes, 5/10/2026, 10:00 (UTC+02:00) – 14:00 (UTC+02:00)',
+    panelFor: 'Condiciones de la ventana lunes, 5/10/2026, 10:00 (UTC+02:00) – 14:00 (UTC+02:00)',
     indicatorList: 'Indicadores de condición',
     windWorst: 'Peor observación: 12 km/h, dirección 225°, Punto 2, lunes, 5/10/2026, 13:00 (UTC+02:00)',
     snowReading: 'Punto 2, lunes, 5/10/2026, 12:00 (UTC+02:00): cota de nieve de 900 m',
@@ -90,7 +90,6 @@ const detailPath = (catalogue: string, route: { id: string }) => `${catalogue}${
 const routeFacts = (page: Page) => page.locator('article > dl > :is(dt, dd)')
 const durationFacts = (page: Page) => summary(page).locator('dl > :is(dt, dd)')
 const summaryStatus = (page: Page) => summary(page).getByRole('status').first()
-const openStates = (page: Page) => disclosures(page).evaluateAll((items) => items.map((item) => (item as HTMLDetailsElement).open))
 
 async function expectNoHorizontalOverflow(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
@@ -195,67 +194,69 @@ for (const viewport of viewports) {
         await page.goto(detailPath(locale.catalogue, reviewedRoute))
         await expect(summaryStatus(page)).toHaveText(locale.loaded)
         await expect(summary(page).getByLabel('Día').locator('option')).toHaveText([...locale.days])
-        await expect(candidates(page).locator(':scope > p')).toHaveText([...locale.rows])
+        await expect(candidateButtons(page)).toHaveText([...locale.rows])
         expect(await candidates(page).evaluateAll((rows) => rows.map((row) => row.getAttribute('data-category')))).toEqual(categoryOrder)
-        expect(await candidates(page).locator(':scope > p > time:first-child').evaluateAll((times) => times.map((time) => time.getAttribute('datetime'))))
+        expect(await candidateButtons(page).locator('time:first-child').evaluateAll((times) => times.map((time) => time.getAttribute('datetime'))))
           .toEqual(firstDayStarts)
-        expect(await disclosures(page).evaluateAll((items) => items.map((item) => item.querySelector('[data-principal]') !== null)))
-          .toEqual([false, true, true, false])
-        for (let index = 0; index < categoryOrder.length; index++) {
-          expect(await disclosures(page).nth(index).locator('[data-indicator]').evaluateAll((items) => items.map((item) => item.getAttribute('data-indicator'))))
-            .toEqual(indicatorOrder)
-        }
-        await expect.poll(() => openStates(page)).toEqual([false, false, false, false])
+        await expect.poll(() => selection(page)).toEqual([true, false, false, false])
+        await expect(conditionsPanel(page)).toHaveCount(1)
+        await expect(conditionsPanel(page)).toHaveAttribute('aria-label', locale.panelFor)
+        expect(await conditionsPanel(page).locator('[data-indicator]').evaluateAll((items) => items.map((item) => item.getAttribute('data-indicator'))))
+          .toEqual(indicatorOrder)
+        await expect(conditionsPanel(page).locator('[data-principal]')).toHaveCount(0)
+        await expect(summary(page).locator('[data-timeline-bar][aria-checked="true"]')).toHaveCount(1)
         await expectNoHorizontalOverflow(page)
         expect(await detail.blockingAxeViolations(testInfo)).toEqual([])
       })
 
-      test(`detail-ready: ${locale.catalogue} expands candidate conditions by keyboard without consulting again`, ready, async ({ page, detail }, testInfo) => {
+      test(`detail-ready: ${locale.catalogue} selects candidate conditions by keyboard without consulting again`, ready, async ({ page, detail }, testInfo) => {
         detail.answerEvaluation(reviewedRoute.id, readyAnswer(reviewedRoute))
 
         await page.goto(detailPath(locale.catalogue, reviewedRoute))
         await expect(summaryStatus(page)).toHaveText(locale.loaded)
-        const toggles = disclosures(page).locator(':scope > summary')
-        await expect(toggles.first()).toHaveAttribute('aria-label', locale.showFor)
+        const rows = candidateButtons(page)
 
-        await tabTo(page, toggles.nth(0))
-        await page.keyboard.press('Enter')
-        await expect(toggles.nth(0)).toBeFocused()
-        await tabTo(page, toggles.nth(2))
-        await page.keyboard.press('Space')
-        await expect(toggles.nth(2)).toBeFocused()
-        await tabTo(page, toggles.nth(3))
-        await page.keyboard.press('Enter')
-        await expect.poll(() => openStates(page)).toEqual([true, false, true, true])
-
-        const favourable = disclosures(page).nth(0)
+        const favourable = conditionsPanel(page)
         await expect(favourable.locator('[data-indicator="wind"]')).toContainText(locale.windWorst)
         await expect(favourable.locator('[data-snow]')).toContainText(locale.snowReading)
         await expect(favourable.locator('[data-snow]')).toContainText(locale.snowWarning)
         await expect(favourable.getByRole('list', { name: locale.indicatorList })).not.toContainText(locale.snowWarning)
-        await expect(disclosures(page).nth(2).locator('[data-principal]')).toHaveText(locale.rainLimit)
-        const incomplete = disclosures(page).nth(3)
+
+        await tabTo(page, rows.nth(2))
+        await page.keyboard.press('Enter')
+        await expect(rows.nth(2)).toBeFocused()
+        await expect(conditionsPanel(page).locator('[data-principal]')).toHaveText(locale.rainLimit)
+        await tabTo(page, rows.nth(3))
+        await page.keyboard.press('Space')
+        await expect.poll(() => selection(page)).toEqual([false, false, false, true])
+        const incomplete = conditionsPanel(page)
         await expect(incomplete.locator('[data-indicator="precipitation"]')).toContainText(locale.incompletePrecipitation)
         await expect(incomplete.locator('[data-indicator="precipitation"]')).toContainText(locale.absence)
         await expect(incomplete.locator('[data-snow]')).toContainText(locale.snowAbsence)
         expect(await detail.blockingAxeViolations(testInfo)).toEqual([])
 
-        await tabTo(page, toggles.nth(1))
-        await page.keyboard.press('Enter')
-        await expect(disclosures(page).nth(1).locator('[data-principal]')).toHaveText(locale.windLimit)
-        await page.keyboard.press('Space')
-        await expect(toggles.nth(1)).toBeFocused()
-        await expect.poll(() => openStates(page)).toEqual([true, false, true, true])
+        const bars = summary(page).locator('[data-timeline-bar]')
+        // The timeline precedes the list and keeps one tab stop: its selected bar.
+        for (let presses = 0; presses < 5 && !(await bars.nth(3).evaluate((bar) => bar === document.activeElement)); presses++) {
+          await page.keyboard.press('Shift+Tab')
+        }
+        await expect(bars.nth(3)).toBeFocused()
+        await page.keyboard.press('ArrowLeft')
+        await page.keyboard.press('ArrowLeft')
+        await expect(bars.nth(1)).toBeFocused()
+        await expect(bars.nth(1)).toHaveAttribute('aria-checked', 'true')
+        await expect(conditionsPanel(page).locator('[data-principal]')).toHaveText(locale.windLimit)
+        await expect.poll(() => selection(page)).toEqual([false, true, false, false])
 
         const day = summary(page).getByLabel('Día')
         await tabTo(page, day)
         await day.selectOption({ index: 1 })
         await expect(day).toBeFocused()
         await expect(summary(page).locator('[data-day-status]')).toHaveText(locale.secondDay)
-        await expect.poll(() => openStates(page)).toEqual([false])
+        await expect.poll(() => selection(page)).toEqual([true])
         await day.selectOption({ index: 0 })
         await expect(candidates(page)).toHaveCount(4)
-        await expect.poll(() => openStates(page)).toEqual([false, false, false, false])
+        await expect.poll(() => selection(page)).toEqual([true, false, false, false])
         expect(detail.evaluationRequests).toBe(1)
       })
     }

@@ -12,7 +12,7 @@ import { test, type LocationFixture } from '../support/location-fixtures'
 
 const gl = { path: '/localizacions/', latitude: 'Latitude', longitude: 'Lonxitude', confirm: 'Consultar o punto', day: 'Día' }
 const es = { path: '/es/localizaciones/', latitude: 'Latitud', longitude: 'Longitud', confirm: 'Consultar el punto', day: 'Día' }
-const rows = (page: Page) => page.locator('section[aria-labelledby="candidates-heading"] > ol > li')
+const rows = (page: Page) => page.locator('section[aria-labelledby="candidates-heading"] [data-candidate-master-detail] ol > li > button')
 const status = (page: Page) => page.locator('[data-consultation-status]')
 
 /** Fixes the scenario clock before navigation, then confirms point A explicitly. */
@@ -29,7 +29,7 @@ async function consult(page: Page, location: LocationFixture, scenario: Coordina
 async function expectRows(page: Page, labels: RegExp[], instants: string[][]): Promise<void> {
   await expect(rows(page)).toHaveText(labels)
   for (const [index, pair] of instants.entries()) {
-    const times = rows(page).nth(index).locator(':scope > time')
+    const times = rows(page).nth(index).locator('time')
     await expect(times.nth(0)).toHaveAttribute('datetime', pair[0]!)
     await expect(times.nth(1)).toHaveAttribute('datetime', pair[1]!)
   }
@@ -51,8 +51,8 @@ test.describe('375 px', () => {
     await expect(page.getByLabel(gl.day, { exact: true }).locator('option')).toHaveText(['mércores, 21/10/2026', 'xoves, 22/10/2026'])
     await expect(page.getByLabel(gl.day, { exact: true })).toHaveValue('2026-10-21')
     await expectRows(page, [
-      /^mércores, 21\/10\/2026, 21:00 \(UTC\+02:00\) – 23:00 \(UTC\+02:00\): Desfavorable\. Condición limitante principal: luz diúrna\./,
-      /^mércores, 21\/10\/2026, 23:00 \(UTC\+02:00\) – xoves, 22\/10\/2026, 01:00 \(UTC\+02:00\): Desfavorable\. Condición limitante principal: luz diúrna\./,
+      /^21:00–23:00 Desfavorable Condición limitante principal: luz diúrna$/,
+      /^23:00–01:00 \(día seguinte\) Desfavorable Condición limitante principal: luz diúrna$/,
     ], [
       ['2026-10-21T19:00:00Z', '2026-10-21T21:00:00Z'],
       ['2026-10-21T21:00:00Z', '2026-10-21T23:00:00Z'],
@@ -60,8 +60,8 @@ test.describe('375 px', () => {
     await page.getByLabel(gl.day, { exact: true }).selectOption('2026-10-22')
     await expect(page.locator('[data-day-status]')).toHaveText('xoves, 22/10/2026: 2 xanelas candidatas.')
     await expectRows(page, [
-      /^xoves, 22\/10\/2026, 00:00 \(UTC\+02:00\) – 02:00 \(UTC\+02:00\): Desfavorable\. Condición limitante principal: luz diúrna\./,
-      /^xoves, 22\/10\/2026, 10:00 \(UTC\+02:00\) – 12:00 \(UTC\+02:00\): Favorable\./,
+      /^00:00–02:00 Desfavorable Condición limitante principal: luz diúrna$/,
+      /^10:00–12:00 Favorable$/,
     ], [
       ['2026-10-21T22:00:00Z', '2026-10-22T00:00:00Z'],
       ['2026-10-22T08:00:00Z', '2026-10-22T10:00:00Z'],
@@ -82,14 +82,15 @@ test.describe('desktop', () => {
       await expect(status(page)).toHaveText('Valoración cargada: 5 ventanas candidatas en total.')
       await expect(page.getByLabel(es.day, { exact: true }).locator('option')).toHaveText(['sábado, 24/10/2026', 'domingo, 25/10/2026'])
       await expectRows(page, [
-        /^sábado, 24\/10\/2026, 21:00 \(UTC\+02:00\) – 23:00 \(UTC\+02:00\): Desfavorable\. Condición limitante principal: luz diurna\./,
+        /^21:00–23:00 Desfavorable Condición limitante principal: luz diurna$/,
       ], [['2026-10-24T19:00:00Z', '2026-10-24T21:00:00Z']])
+      await expect(page.locator('h4.candidate-day-heading')).toHaveText('sábado, 24/10/2026 (UTC+02:00)')
       await page.getByLabel(es.day, { exact: true }).selectOption('2026-10-25')
       await expectRows(page, [
-        /^domingo, 25\/10\/2026, 02:00 \(UTC\+02:00\) – 03:00 \(UTC\+01:00\): Desfavorable\./,
-        /^domingo, 25\/10\/2026, 02:00 \(UTC\+01:00\) – 04:00 \(UTC\+01:00\): Desfavorable\./,
-        /^domingo, 25\/10\/2026, 03:00 \(UTC\+01:00\) – 05:00 \(UTC\+01:00\): Desfavorable\./,
-        /^domingo, 25\/10\/2026, 10:00 \(UTC\+01:00\) – 12:00 \(UTC\+01:00\): Favorable\./,
+        /^02:00 \(UTC\+02:00\)–03:00 \(UTC\+01:00\) Desfavorable/,
+        /^02:00 \(UTC\+01:00\)–04:00 \(UTC\+01:00\) Desfavorable/,
+        /^03:00 \(UTC\+01:00\)–05:00 \(UTC\+01:00\) Desfavorable/,
+        /^10:00 \(UTC\+01:00\)–12:00 \(UTC\+01:00\) Favorable/,
       ], [
         ['2026-10-25T00:00:00Z', '2026-10-25T02:00:00Z'],
         ['2026-10-25T01:00:00Z', '2026-10-25T03:00:00Z'],
@@ -109,10 +110,10 @@ test.describe('desktop', () => {
       await expect(page.locator('[data-consultation-context]')).toContainText('Consulta feita o domingo, 29/3/2026, 00:30 (UTC+01:00).')
       await expect(page.getByLabel(gl.day, { exact: true }).locator('option')).toHaveText(['domingo, 29/3/2026'])
       await expectRows(page, [
-        /^domingo, 29\/3\/2026, 01:00 \(UTC\+01:00\) – 04:00 \(UTC\+02:00\): Desfavorable\./,
-        /^domingo, 29\/3\/2026, 03:00 \(UTC\+02:00\) – 05:00 \(UTC\+02:00\): Desfavorable\./,
-        /^domingo, 29\/3\/2026, 04:00 \(UTC\+02:00\) – 06:00 \(UTC\+02:00\): Desfavorable\./,
-        /^domingo, 29\/3\/2026, 11:00 \(UTC\+02:00\) – 13:00 \(UTC\+02:00\): Favorable\./,
+        /^01:00 \(UTC\+01:00\)–04:00 \(UTC\+02:00\) Desfavorable/,
+        /^03:00 \(UTC\+02:00\)–05:00 \(UTC\+02:00\) Desfavorable/,
+        /^04:00 \(UTC\+02:00\)–06:00 \(UTC\+02:00\) Desfavorable/,
+        /^11:00 \(UTC\+02:00\)–13:00 \(UTC\+02:00\) Favorable/,
       ], [
         ['2026-03-29T00:00:00Z', '2026-03-29T02:00:00Z'],
         ['2026-03-29T01:00:00Z', '2026-03-29T03:00:00Z'],

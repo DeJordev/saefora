@@ -99,37 +99,50 @@ async function confirm(view: VueWrapper, point = A) {
   await flushPromises()
 }
 
-const candidateRow = '#candidates-heading ~ ol > li'
-const disclosures = (view: VueWrapper) => view.findAll<HTMLDetailsElement>(`${candidateRow} > details`)
-const openStates = (view: VueWrapper) => disclosures(view).map((details) => details.element.open)
-const accessibleNames = (view: VueWrapper) => disclosures(view).map((details) => details.get('summary').attributes('aria-label'))
-const indicatorText = (details: DOMWrapper<HTMLDetailsElement>, name: string) => details.get(`[data-indicator="${name}"]`).text()
+const candidateRow = '#candidates-heading ~ [data-candidate-master-detail] ol > li > button'
+const pressed = (view: VueWrapper) => view.findAll(candidateRow).map((row) => row.attributes('aria-pressed') === 'true')
+const panel = (view: VueWrapper) => view.get('[data-candidate-panel]')
+const panelName = (view: VueWrapper) => panel(view).attributes('aria-label')
+const indicatorText = (conditions: DOMWrapper<Element>, name: string) => conditions.get(`[data-indicator="${name}"]`).text()
 
-async function openAll(view: VueWrapper) {
-  for (const details of disclosures(view)) {
-    details.element.open = true
-  }
-  await flushPromises()
+// An incomplete candidate: never favourable, so the day's initial selection passes it by.
+function incompleteAt(start: string): Fields {
+  const absent = new Date(Date.parse(start) + 3_600_000).toISOString().replace('.000Z', 'Z')
+  return window(start, 2, 'incomplete', {
+    indicators: [
+      indicator('precipitation', 'favorable'), indicator('wind', 'favorable'),
+      indicator('temperature', 'incomplete', { absences: [{ indicator: 'temperature', cause: 'missing', ...at(absent) }] }),
+      indicator('daylight', 'favorable'),
+    ],
+  })
+}
+
+async function selectRow(view: VueWrapper, index: number) {
+  await view.findAll(candidateRow)[index]!.trigger('click')
+  return panel(view)
 }
 
 describe('Location candidate conditions', () => {
-  it('gives every candidate its own closed native disclosure named by its window, after its summary', async () => {
+  it('details the first favourable candidate in one panel named by its window, beside the compact list', async () => {
     fetchSpy.mockResolvedValue(evaluated(CATEGORIES))
     const view = mountConsultation()
 
     await confirm(view)
 
     expect(view.findAll(candidateRow)).toHaveLength(4)
-    expect(openStates(view)).toEqual([false, false, false, false])
-    expect(accessibleNames(view)).toEqual([
-      'Ver condicións da xanela mércores, 21/10/2026, 12:00 (UTC+02:00) – 14:00 (UTC+02:00)',
-      'Ver condicións da xanela mércores, 21/10/2026, 14:00 (UTC+02:00) – 16:00 (UTC+02:00)',
-      'Ver condicións da xanela mércores, 21/10/2026, 16:00 (UTC+02:00) – 18:00 (UTC+02:00)',
-      'Ver condicións da xanela mércores, 21/10/2026, 18:00 (UTC+02:00) – 20:00 (UTC+02:00)',
+    expect(pressed(view)).toEqual([true, false, false, false])
+    expect(view.findAll('[data-candidate-panel]')).toHaveLength(1)
+    const names = []
+    for (const index of [0, 1, 2, 3]) {
+      names.push((await selectRow(view, index)).attributes('aria-label'))
+    }
+    expect(names).toEqual([
+      'Condicións da xanela mércores, 21/10/2026, 12:00 (UTC+02:00) – 14:00 (UTC+02:00)',
+      'Condicións da xanela mércores, 21/10/2026, 14:00 (UTC+02:00) – 16:00 (UTC+02:00)',
+      'Condicións da xanela mércores, 21/10/2026, 16:00 (UTC+02:00) – 18:00 (UTC+02:00)',
+      'Condicións da xanela mércores, 21/10/2026, 18:00 (UTC+02:00) – 20:00 (UTC+02:00)',
     ])
-    const first = view.get(candidateRow)
-    expect(first.element.lastElementChild?.tagName).toBe('DETAILS')
-    expect(first.get('details > summary').text()).toBe('Ver condicións')
+    expect(view.find('details[data-candidate-panel], #candidates-heading ~ [data-candidate-master-detail] details').exists()).toBe(false)
   })
 
   it.each([
@@ -141,7 +154,7 @@ describe('Location candidate conditions', () => {
 
     await confirm(view)
 
-    expect(accessibleNames(view)).toEqual([`Ver condicións da xanela ${label}`])
+    expect(panelName(view)).toBe(`Condicións da xanela ${label}`)
   })
 
   it('presents the supplied values, units, point and instants of every indicator', async () => {
@@ -149,7 +162,7 @@ describe('Location candidate conditions', () => {
     const view = mountConsultation()
     await confirm(view)
 
-    const favorable = disclosures(view)[0]!
+    const favorable = panel(view)
     expect(favorable.findAll('[data-indicator]').map((item) => item.attributes('data-indicator')))
       .toEqual(['precipitation', 'wind', 'temperature', 'daylight'])
     expect(indicatorText(favorable, 'precipitation')).toContain('0,2 mm de precipitación horaria, Punto 1')
@@ -165,8 +178,8 @@ describe('Location candidate conditions', () => {
     const view = mountConsultation()
     await confirm(view)
 
-    expect(view.findAll(candidateRow)[2]!.text()).toContain('Desfavorable. Condición limitante principal: precipitación.')
-    const adverse = disclosures(view)[2]!
+    expect(view.findAll(candidateRow)[2]!.text()).toContain('Desfavorable Condición limitante principal: precipitación')
+    const adverse = await selectRow(view, 2)
     expect(adverse.get('[data-principal]').text()).toContain('Condición limitante principal: precipitación, 4,5 mm')
     expect(indicatorText(adverse, 'temperature')).toContain('a fonte non ofreceu o dato')
     const snow = adverse.get('[data-snow]').text()
@@ -181,15 +194,15 @@ describe('Location candidate conditions', () => {
     const view = mountConsultation()
     await confirm(view)
 
-    const [favorable, mixed, , incomplete] = disclosures(view)
-    expect(mixed!.get('[data-principal]').text()).toContain('Condición limitante principal: vento, 38,5 km/h')
-    expect(favorable!.find('[data-principal]').exists()).toBe(false)
-    expect(incomplete!.find('[data-principal]').exists()).toBe(false)
-    expect(indicatorText(incomplete!, 'temperature')).toContain('falta o dato')
-    const daylight = incomplete!.get('[data-indicator="daylight"]')
+    expect(panel(view).find('[data-principal]').exists()).toBe(false)
+    expect((await selectRow(view, 1)).get('[data-principal]').text()).toContain('Condición limitante principal: vento, 38,5 km/h')
+    const incomplete = await selectRow(view, 3)
+    expect(incomplete.find('[data-principal]').exists()).toBe(false)
+    expect(indicatorText(incomplete, 'temperature')).toContain('falta o dato')
+    const daylight = incomplete.get('[data-indicator="daylight"]')
     expect(daylight.text()).toContain('data solar UTC')
     expect(daylight.get('time').attributes('datetime')).toBe('2026-10-21')
-    expect(incomplete!.get('[data-snow]').text()).toContain('Non se subministrou información de cota de neve para esta xanela.')
+    expect(incomplete.get('[data-snow]').text()).toContain('Non se subministrou información de cota de neve para esta xanela.')
   })
 
   it('explains a window reaching the next UTC date without inventing solar times', async () => {
@@ -204,7 +217,7 @@ describe('Location candidate conditions', () => {
     const view = mountConsultation()
     await confirm(view)
 
-    const daylight = disclosures(view)[0]!.get('[data-indicator="daylight"]')
+    const daylight = panel(view).get('[data-indicator="daylight"]')
     expect(daylight.text()).toContain('a xanela remata na data UTC seguinte e non hai información solar do día de inicio')
     expect(daylight.text()).not.toContain('saída do sol')
   })
@@ -214,91 +227,87 @@ describe('Location candidate conditions', () => {
     const view = mountConsultation('es')
     await confirm(view)
 
-    expect(accessibleNames(view)[0]).toBe('Ver condiciones de la ventana miércoles, 21/10/2026, 12:00 (UTC+02:00) – 14:00 (UTC+02:00)')
-    const adverse = disclosures(view)[2]!
-    expect(adverse.get('summary').text()).toBe('Ver condiciones')
+    expect(panelName(view)).toBe('Condiciones de la ventana miércoles, 21/10/2026, 12:00 (UTC+02:00) – 14:00 (UTC+02:00)')
+    const adverse = await selectRow(view, 2)
     expect(adverse.get('[data-principal]').text()).toContain('Condición limitante principal: precipitación, 4,5 mm')
     expect(indicatorText(adverse, 'temperature')).toContain('la fuente no ofreció el dato')
     expect(adverse.get('[data-snow]').text()).toContain('cota de nieve de 900 m')
   })
 
-  it('opens one disclosure locally, without a request, a focus move or closing another', async () => {
+  it('selects one window locally, without a request, keeping focus on its row', async () => {
     fetchSpy.mockResolvedValue(evaluated(CATEGORIES))
     const view = mountConsultation()
     await confirm(view)
-    await openAll(view)
-    const second = disclosures(view)[1]!
-    const summary = second.get<HTMLElement>('summary')
+    const second = view.findAll(candidateRow)[1]!
 
-    summary.element.focus()
-    second.element.open = false
-    await flushPromises()
+    ;(second.element as HTMLButtonElement).focus()
+    await second.trigger('click')
 
-    expect(openStates(view)).toEqual([true, false, true, true])
-    expect(document.activeElement).toBe(summary.element)
+    expect(pressed(view)).toEqual([false, true, false, false])
+    expect(document.activeElement).toBe(second.element)
     expect(fetchSpy).toHaveBeenCalledTimes(1)
   })
 
-  it('closes every disclosure when another day is chosen and when its day returns', async () => {
+  it('selects the initial window of a day when another day is chosen and when its day returns', async () => {
     fetchSpy.mockResolvedValue(evaluated(ready([
-      window('2026-10-21T10:00:00Z', 2, 'favorable'),
+      incompleteAt('2026-10-21T10:00:00Z'),
+      window('2026-10-21T12:00:00Z', 2, 'favorable'),
       window('2026-10-22T10:00:00Z', 2, 'favorable'),
     ])))
     const view = mountConsultation()
     await confirm(view)
-    await openAll(view)
+    await selectRow(view, 0)
 
     await view.get('#location-day').setValue('2026-10-22')
-    expect(openStates(view)).toEqual([false])
-    await openAll(view)
+    expect(pressed(view)).toEqual([true])
     await view.get('#location-day').setValue('2026-10-21')
 
-    expect(openStates(view)).toEqual([false])
+    expect(pressed(view)).toEqual([false, true])
     expect(fetchSpy).toHaveBeenCalledTimes(1)
   })
 
-  it('closes every disclosure of a new duration even when its starts repeat', async () => {
+  it('selects the initial window of a new duration even when its starts repeat', async () => {
     const starts = ['2026-10-21T10:00:00Z', '2026-10-21T12:00:00Z']
     fetchSpy.mockResolvedValueOnce(evaluated(ready(starts.map((start) => window(start, 2, 'favorable')))))
       .mockResolvedValueOnce(evaluated(ready(starts.map((start) => window(start, 4, 'favorable'))), A, 4))
     const view = mountConsultation()
     await confirm(view)
-    await openAll(view)
+    await selectRow(view, 1)
 
     await view.get('#location-duration').setValue('4')
     await flushPromises()
 
-    expect(openStates(view)).toEqual([false, false])
+    expect(pressed(view)).toEqual([true, false])
   })
 
-  it('closes every disclosure when another point is confirmed and when the first returns', async () => {
-    const evaluation = ready([window('2026-10-21T10:00:00Z', 2, 'favorable')])
+  it('selects the initial window when another point is confirmed and when the first returns', async () => {
+    const evaluation = ready([incompleteAt('2026-10-21T10:00:00Z'), window('2026-10-21T12:00:00Z', 2, 'favorable')])
     fetchSpy.mockResolvedValueOnce(evaluated(evaluation)).mockResolvedValueOnce(evaluated(evaluation, B))
       .mockResolvedValueOnce(evaluated(evaluation))
     const view = mountConsultation()
     await confirm(view)
-    await openAll(view)
+    await selectRow(view, 0)
 
     await confirm(view, B)
-    expect(openStates(view)).toEqual([false])
-    await openAll(view)
+    expect(pressed(view)).toEqual([false, true])
+    await selectRow(view, 0)
     await confirm(view, A)
 
-    expect(openStates(view)).toEqual([false])
+    expect(pressed(view)).toEqual([false, true])
   })
 
-  it('keeps disclosures open while the fields are edited or an invalid point is rejected', async () => {
+  it('keeps the selection while the fields are edited or an invalid point is rejected', async () => {
     fetchSpy.mockResolvedValue(evaluated(CATEGORIES))
     const view = mountConsultation()
     await confirm(view)
-    await openAll(view)
+    await selectRow(view, 2)
 
     await view.get('#location-latitude').setValue('43,1')
     await view.get('#location-longitude').setValue('norte')
     await view.get('[data-coordinate-form]').trigger('submit')
     await flushPromises()
 
-    expect(openStates(view)).toEqual([true, true, true, true])
+    expect(pressed(view)).toEqual([false, false, true, false])
     expect(fetchSpy).toHaveBeenCalledTimes(1)
   })
 
@@ -310,6 +319,6 @@ describe('Location candidate conditions', () => {
     await confirm(view)
 
     expect(view.get('[data-consultation-status]').text()).toBe('Non foi posible interpretar a resposta do servizo. Téntao de novo.')
-    expect(view.findAll('details')).toHaveLength(0)
+    expect(view.findAll('[data-candidate-panel]')).toHaveLength(0)
   })
 })

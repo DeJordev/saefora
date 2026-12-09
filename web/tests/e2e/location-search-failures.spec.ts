@@ -71,7 +71,7 @@ const resolutionStatus = (page: Page) => page.locator('[data-resolution-status]'
 const field = (page: Page, label: string) => page.getByLabel(label, { exact: true })
 const results = (page: Page, name: string) => page.getByRole('group', { name, exact: true })
 const resultLabels = (page: Page, name: string) => results(page, name).locator('label')
-const rows = (page: Page) => page.locator('section[aria-labelledby="candidates-heading"] > ol > li')
+const rows = (page: Page) => page.locator('section[aria-labelledby="candidates-heading"] [data-candidate-master-detail] ol > li > button')
 
 /** No URL carries a submitted name, the map never starts and nothing failed beyond the scripted refusals. */
 function expectPrivateAndClean(requests: readonly Request[], location: LocationFixture, names: RegExp): void {

@@ -106,7 +106,7 @@ test.describe('desktop', () => {
     const confirmedWeather = async () => ({
       point: await page.locator('[data-confirmed-point]').textContent(),
       context: await page.locator('[data-consultation-context]').textContent(),
-      rows: await page.locator('section[aria-labelledby="candidates-heading"] > ol > li').allTextContents(),
+      rows: await page.locator('section[aria-labelledby="candidates-heading"] [data-candidate-master-detail] ol > li > button').allTextContents(),
       url: page.url(),
     })
     const weatherA = await confirmedWeather()

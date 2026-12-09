@@ -205,8 +205,18 @@ export function candidates(page: Page): Locator {
   return summary(page).getByRole('list', { name: /^(Xanelas|Ventanas) candidatas$/ }).locator(':scope > li')
 }
 
-/** The independent condition disclosures of the shown candidates. */
-export function disclosures(page: Page): Locator {
-  return candidates(page).locator(':scope > details')
+/** The compact selector rows of the shown candidates, in presented order. */
+export function candidateButtons(page: Page): Locator {
+  return candidates(page).locator(':scope > button')
+}
+
+/** The single detail panel with the conditions of the selected candidate. */
+export function conditionsPanel(page: Page): Locator {
+  return summary(page).locator('[data-candidate-panel]')
+}
+
+/** Which shown candidate rows are selected, in presented order. */
+export function selection(page: Page): Promise<boolean[]> {
+  return candidateButtons(page).evaluateAll((rows) => rows.map((row) => row.getAttribute('aria-pressed') === 'true'))
 }
 

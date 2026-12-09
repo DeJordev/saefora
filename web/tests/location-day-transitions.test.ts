@@ -83,8 +83,8 @@ async function chooseDuration(view: VueWrapper, hours: number) {
 const status = (view: VueWrapper) => view.get('[data-consultation-status]').text()
 const dayStatus = (view: VueWrapper) => view.get('[data-day-status]').text()
 const heading = (view: VueWrapper) => view.get('#candidates-heading').text()
-const candidateRow = '#candidates-heading ~ ol > li'
-const rows = (view: VueWrapper) => view.findAll(`${candidateRow} > time:first-of-type`).map((time) => time.attributes('datetime'))
+const candidateRow = '#candidates-heading ~ [data-candidate-master-detail] ol > li > button'
+const rows = (view: VueWrapper) => view.findAll(`${candidateRow} time:first-of-type`).map((time) => time.attributes('datetime'))
 const options = (view: VueWrapper) => view.findAll('#location-day option').map((option) => option.attributes('value'))
 const selectedDay = (view: VueWrapper) => view.get<HTMLSelectElement>('#location-day').element.value
 

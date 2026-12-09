@@ -4,7 +4,7 @@ import { tabTo } from '../support/catalogue-map-fixtures'
 import {
   catalogueSummary, errorAnswer, overLimitRoute, readyAnswer, reviewedRoute, stateEvaluations,
 } from '../support/detail-evaluations'
-import { candidates, disclosures, expect, summary, test } from '../support/detail-fixtures'
+import { candidateButtons, candidates, conditionsPanel, expect, summary, test } from '../support/detail-fixtures'
 import { scenarioTag } from '../support/scenario'
 
 const ready = { tag: scenarioTag('detail-ready') }
@@ -171,10 +171,9 @@ for (const viewport of viewports) {
         await expect(contextValue(page, locale.runAgeLabel)).toHaveText(locale.staleAge)
         await expect(context(page).locator('[data-run-warning]')).toHaveText([locale.staleWarning])
 
-        const incomplete = disclosures(page).nth(1)
-        await tabTo(page, incomplete.locator(':scope > summary'))
+        await tabTo(page, candidateButtons(page).nth(1))
         await page.keyboard.press('Enter')
-        await expect(incomplete.locator('[data-indicator="precipitation"]')).toContainText(locale.absence)
+        await expect(conditionsPanel(page).locator('[data-indicator="precipitation"]')).toContainText(locale.absence)
         expect(await detail.blockingAxeViolations(testInfo)).toEqual([])
       })
 

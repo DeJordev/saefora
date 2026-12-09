@@ -78,19 +78,18 @@ async function fail(index: number) {
   await flushPromises()
 }
 
-const disclosures = (view: VueWrapper) => view.findAll<HTMLDetailsElement>('#candidates-heading ~ ol > li > details')
-const openStates = (view: VueWrapper) => disclosures(view).map((details) => details.element.open)
-// The rendered list reflects every disclosure's evidence and open attribute.
-const listHtml = (view: VueWrapper) => view.find('#candidates-heading ~ ol').html()
+const rowButtons = (view: VueWrapper) => view.findAll<HTMLButtonElement>('#candidates-heading ~ [data-candidate-master-detail] ol > li > button')
+const selection = (view: VueWrapper) => rowButtons(view).map((button) => button.attributes('aria-pressed') === 'true')
+// The rendered view reflects the list, its selection and the detailed evidence.
+const listHtml = (view: VueWrapper) => view.find('#candidates-heading ~ [data-candidate-master-detail]').html()
 
-// Opens the first disclosure and leaves focus on its summary.
-async function openFirst(view: VueWrapper): Promise<HTMLElement> {
-  const details = disclosures(view)[0]!
-  const summary = details.get<HTMLElement>('summary').element
-  summary.focus()
-  details.element.open = true
+// Selects the second window, away from the initial one, and leaves focus on its row.
+async function selectSecond(view: VueWrapper): Promise<HTMLElement> {
+  const button = rowButtons(view)[1]!
+  button.element.focus()
+  await button.trigger('click')
   await flushPromises()
-  return summary
+  return button.element
 }
 
 function snapshot(view: VueWrapper) {
@@ -100,48 +99,49 @@ function snapshot(view: VueWrapper) {
   }
 }
 
-describe('Location condition disclosures across transitions', () => {
-  it('closes them for 2, 4 and 2 hours again, with nothing shown while each duration loads', async () => {
+describe('Location condition selection across transitions', () => {
+  it('starts over for 2, 4 and 2 hours again, with nothing shown while each duration loads', async () => {
     const view = mountConsultation()
     await confirm(view)
     await settle(0, ready())
 
     for (const [index, hours] of [[1, 4], [2, 2]] as const) {
-      await openFirst(view)
+      await selectSecond(view)
       await chooseDuration(view, hours)
-      expect(disclosures(view)).toHaveLength(0)
+      expect(rowButtons(view)).toHaveLength(0)
       await settle(index, ready(hours))
-      expect(openStates(view)).toEqual([false, false])
+      expect(selection(view)).toEqual([true, false])
     }
     expect(pending.map((call) => call.durationHours)).toEqual([2, 4, 2])
   })
 
-  it('closes them for point B and for point A again, with nothing shown while each point loads', async () => {
+  it('starts over for point B and for point A again, with nothing shown while each point loads', async () => {
     const view = mountConsultation()
     await confirm(view)
     await settle(0, ready())
 
     for (const [index, point] of [[1, B], [2, A]] as const) {
-      await openFirst(view)
+      await selectSecond(view)
       await confirm(view, point)
-      expect(disclosures(view)).toHaveLength(0)
+      expect(rowButtons(view)).toHaveLength(0)
       await settle(index, ready())
-      expect(openStates(view)).toEqual([false, false])
+      expect(selection(view)).toEqual([true, false])
     }
     expect(pending.map((call) => call.coordinate)).toEqual([A, B, A])
   })
 
-  it('closes them for another day and its return, keeping focus on the day selector', async () => {
+  it('starts over for another day and its return, keeping focus on the day selector', async () => {
     const view = mountConsultation()
     await confirm(view)
-    await settle(0, { ...ready(), candidates: [window(STARTS[0]!, 2, 'favorable'), window('2026-10-22T10:00:00Z', 2, 'favorable')] })
+    const nextDay = ['2026-10-22T10:00:00Z', '2026-10-22T12:00:00Z']
+    await settle(0, { ...ready(), candidates: [...STARTS, ...nextDay].map((start) => window(start, 2, 'favorable')) })
     const select = view.get<HTMLSelectElement>('#location-day')
 
     for (const date of ['2026-10-22', '2026-10-21']) {
-      await openFirst(view)
+      await selectSecond(view)
       select.element.focus()
       await select.setValue(date)
-      expect(openStates(view)).toEqual([false])
+      expect(selection(view)).toEqual([true, false])
       expect(document.activeElement).toBe(select.element)
     }
     expect(pending).toHaveLength(1)
@@ -151,26 +151,26 @@ describe('Location condition disclosures across transitions', () => {
     ['no candidates', (index: number) => settle(index, EMPTY)],
     ['a short horizon', (index: number) => settle(index, SHORT_HORIZON)],
     ['a failure', fail],
-  ])('removes them for %s and starts the next accepted result closed', async (_outcome, conclude) => {
+  ])('removes them for %s and starts the next accepted result over', async (_outcome, conclude) => {
     const view = mountConsultation()
     await confirm(view)
     await settle(0, ready())
-    await openFirst(view)
+    await selectSecond(view)
 
     await chooseDuration(view, 4)
     await conclude(1)
-    expect(disclosures(view)).toHaveLength(0)
+    expect(rowButtons(view)).toHaveLength(0)
 
     await chooseDuration(view, 2)
     await settle(2, ready())
-    expect(openStates(view)).toEqual([false, false])
+    expect(selection(view)).toEqual([true, false])
   })
 
-  it('starts a retried result closed, keeping focus on retry', async () => {
+  it('starts a retried result over, keeping focus on retry', async () => {
     const view = mountConsultation()
     await confirm(view)
     await settle(0, ready())
-    await openFirst(view)
+    await selectSecond(view)
     await chooseDuration(view, 4)
     await fail(1)
 
@@ -179,27 +179,27 @@ describe('Location condition disclosures across transitions', () => {
     await retry.trigger('click')
     await settle(2, ready(4))
 
-    expect(openStates(view)).toEqual([false, false])
+    expect(selection(view)).toEqual([true, false])
     expect(document.activeElement).toBe(retry.element)
   })
 })
 
-describe('Location condition disclosures after obsolete settlements', () => {
-  it('keep their evidence, open state, status and focus when an earlier point succeeds or fails late', async () => {
+describe('Location condition selection after obsolete settlements', () => {
+  it('keep their evidence, selection, status and focus when an earlier point succeeds or fails late', async () => {
     const view = mountConsultation()
     await confirm(view)
     await confirm(view, B)
     await confirm(view)
     await settle(2, ready())
-    const summary = await openFirst(view)
+    const row = await selectSecond(view)
     const shown = snapshot(view)
 
     await settle(1, ready(2, 'unfavorable'))
     await fail(0)
 
     expect(snapshot(view)).toEqual(shown)
-    expect(openStates(view)).toEqual([true, false])
-    expect(shown.focus).toBe(summary)
+    expect(selection(view)).toEqual([false, true])
+    expect(shown.focus).toBe(row)
     expect(shown.retry).toBe(false)
   })
 
@@ -209,7 +209,7 @@ describe('Location condition disclosures after obsolete settlements', () => {
     await chooseDuration(view, 4)
     await chooseDuration(view, 6)
     await settle(2, ready(6))
-    await openFirst(view)
+    await selectSecond(view)
     const shown = snapshot(view)
 
     await settle(1, ready(4, 'unfavorable'))
@@ -223,7 +223,7 @@ describe('Location condition disclosures after obsolete settlements', () => {
     const view = mountConsultation()
     await confirm(view)
     await settle(0, ready())
-    await openFirst(view)
+    await selectSecond(view)
     const list = listHtml(view)
 
     await view.get('#location-latitude').setValue(String(B.latitude))
@@ -234,7 +234,7 @@ describe('Location condition disclosures after obsolete settlements', () => {
     await flushPromises()
 
     expect(listHtml(view)).toBe(list)
-    expect(openStates(view)).toEqual([true, false])
+    expect(selection(view)).toEqual([false, true])
     expect(pending).toHaveLength(1)
   })
 
@@ -244,14 +244,14 @@ describe('Location condition disclosures after obsolete settlements', () => {
     const view = mountConsultation()
     await confirm(view)
     await settle(0, ready())
-    await openFirst(view)
+    await selectSecond(view)
     await chooseDuration(view, 4)
 
     view.unmount()
     wrapper = undefined
     await settle(1, ready(4))
 
-    expect(document.body.querySelector('details')).toBeNull()
+    expect(document.body.querySelector('[data-candidate-panel]')).toBeNull()
     expect(warn).not.toHaveBeenCalled()
     expect(error).not.toHaveBeenCalled()
   })

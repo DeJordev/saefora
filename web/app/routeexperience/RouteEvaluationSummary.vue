@@ -5,8 +5,8 @@
  * Europe/Madrid time with its UTC offset, with a textual category and the
  * principal limiting condition only when the server supplies one. It never
  * evaluates, shortens a window or chooses a limit. RouteCandidateWindows
- * renders the shown day; each row expands into its condition evidence
- * (CandidateConditions.vue); run details belong elsewhere.
+ * renders the shown day as a Master-Detail view whose selected window shows
+ * its condition evidence (CandidateConditions.vue); run details belong elsewhere.
  *
  * Candidates are shown one Europe/Madrid start day at a time through a native
  * selector, initially the day requested by a shared link or else the first
@@ -23,10 +23,10 @@
  * accepted day, including that first one, is emitted as `day` so the owner can
  * share it; nothing is emitted before.
  *
- * Disclosures open independently and start closed for every shown day and
- * every new evaluation object, even one with the same starts; rendering the
- * same evaluation again keeps them. Starting over remounts them, so it never
- * moves focus.
+ * The Master-Detail selection resets to the day's initial window for every
+ * shown day and every new evaluation object, even one with the same starts;
+ * rendering the same evaluation again keeps it. Starting over changes no
+ * focus.
  *
  * Its own status line announces evaluation loading and outcomes separately
  * from the route facts. The owner performs consultations: `retry` is emitted
@@ -39,9 +39,10 @@ import { computed, ref, watch } from 'vue'
 import type { CandidateWindow } from '../../generated/types.gen'
 import { messages, type Locale } from '../i18n/messages'
 import { candidateDays, reconcileDay, type CandidateDay, type DaySelection } from '../hikingevaluation/candidate-day'
-import { candidateTime, localDateLabel, type LocalInstant } from '../hikingevaluation/candidate-time'
+import { candidateRow as presentCandidate, type CandidateRow } from '../hikingevaluation/candidate-row'
+import { localDateLabel } from '../hikingevaluation/candidate-time'
 import type { DateRecognition } from './navigation-query'
-import RouteCandidateWindows, { type CandidateRow } from './RouteCandidateWindows.vue'
+import RouteCandidateWindows from './RouteCandidateWindows.vue'
 import type { EvaluationView } from './route-evaluation'
 import { routeFactFormat } from './route-facts'
 
@@ -75,7 +76,7 @@ let linkPending = true
 let reported: { date: string | undefined } | undefined
 const selectedDay = computed(() => days.value.find((day) => day.date === selectedDate.value))
 const rows = computed(() => selectedDay.value?.candidates.map(candidateRow) ?? [])
-// Counts evaluation objects so that a replacement remounts closed disclosures.
+// Counts evaluation objects so that a replacement starts a fresh selection.
 const evaluationGeneration = ref(0)
 watch(evaluation, () => {
   evaluationGeneration.value += 1
@@ -109,29 +110,10 @@ const statusMessage = computed(() => {
   }
 })
 
-const clock = (local: LocalInstant) => `${local.time} (UTC${local.utcOffset})`
-const datedClock = (local: LocalInstant) => `${localDateLabel(local.instant, props.locale)}, ${clock(local)}`
-
-// The principal limit is named only when the server supplies one.
-function limitText(window: CandidateWindow): string {
-  const indicator = window.limitingCondition?.indicator
-  return indicator === undefined ? '' : `. ${text.value.limitingCondition}: ${text.value.conditions[indicator]}`
-}
-
+// Starts are distinct in a valid evaluation; the index keeps any duplicate separate,
+// and the generation starts a new selection for every replaced evaluation.
 function candidateRow(window: CandidateWindow, index: number): CandidateRow {
-  const { start, end, endsOnLaterDate } = candidateTime(window)
-  const startLabel = datedClock(start)
-  const endLabel = endsOnLaterDate ? datedClock(end) : clock(end)
-  return {
-    // Starts are distinct in a valid evaluation; the index keeps any duplicate separate.
-    key: `${evaluationGeneration.value}-${index}-${window.start}`,
-    window,
-    category: window.category,
-    limit: limitText(window),
-    start: { instant: start.instant, label: startLabel },
-    end: { instant: end.instant, label: endLabel },
-    label: `${startLabel} – ${endLabel}`,
-  }
+  return presentCandidate(window, props.locale, `${evaluationGeneration.value}-${index}-${window.start}`)
 }
 
 const dayLabel = (day: CandidateDay<CandidateWindow>) => localDateLabel(day.candidates[0]!.start, props.locale)

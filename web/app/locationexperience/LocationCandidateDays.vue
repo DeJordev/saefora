@@ -1,10 +1,11 @@
 <script setup lang="ts">
 /**
  * Candidate windows of the accepted location evaluation, one Europe/Madrid
- * start day at a time through a native selector. Rows present the server's
- * outcome as supplied: every candidate of the day separately in start order,
- * with its UTC offset, a textual category and the principal limiting condition
- * only when the server supplies one; it evaluates and merges nothing.
+ * start day at a time through a native selector. The shown day presents the
+ * server's outcome as supplied in a Master-Detail view
+ * (CandidateMasterDetail.vue): every candidate of the day separately in start
+ * order, with a textual category and the principal limiting condition only
+ * when the server supplies one; it evaluates and merges nothing.
  *
  * The selected day is presentation state of the confirmed point, compared by
  * its numeric latitude and longitude. A different point starts at its first
@@ -14,14 +15,11 @@
  * day is kept for that later evaluation, but no day or row is shown. Choosing a
  * day only filters the current candidates and announces the day and its count.
  *
- * A heading names the shown day, so a printed page that drops the selector
- * still states it. Each row leads with its times, its category mark and the
- * principal limit. After that summary, each row expands into its condition
- * evidence through an
- * independent native disclosure (CandidateConditions.vue), named by its window.
- * Disclosures start closed whenever their rows are rendered again: choosing a
- * day, including one shown before, replaces every row, and a new duration or
- * point clears the candidates while it loads. Opening one requests nothing.
+ * A heading names the shown day and its UTC offset once, so a printed page
+ * that drops the selector still states it. Choosing a day, including one shown
+ * before, replaces every row and selects that day's initial window; a new
+ * duration or point clears the candidates while it loads. Selecting a window
+ * requests nothing.
  *
  * The owner keeps this component mounted and passes only the candidates of the
  * accepted evaluation, empty while loading or after any other outcome; with
@@ -43,12 +41,10 @@ import { computed, ref, watch } from 'vue'
 
 import type { CandidateWindow, Coordinate } from '../../generated/types.gen'
 import { messages, type Locale } from '../i18n/messages'
-import CandidateConditions from '../hikingevaluation/CandidateConditions.vue'
-import CategoryMark from '../hikingevaluation/CategoryMark.vue'
+import CandidateMasterDetail from '../hikingevaluation/CandidateMasterDetail.vue'
 import { candidateDays, reconcileDay, type CandidateDay, type DaySelection } from '../hikingevaluation/candidate-day'
-import { candidateTime, localDateLabel, type LocalInstant } from '../hikingevaluation/candidate-time'
-import WindowTimeline from '../ui/WindowTimeline.vue'
-import type { WindowTimelineItem } from '../ui/window-timeline'
+import { candidateRow, dayZone } from '../hikingevaluation/candidate-row'
+import { localDateLabel } from '../hikingevaluation/candidate-time'
 import { locationMessages } from './messages'
 
 const props = withDefaults(defineProps<{
@@ -77,37 +73,10 @@ const pointKey = computed(() => (props.point === undefined ? undefined : `${prop
 const selectedDate = ref<string>()
 const dayMessage = ref('')
 const selectedDay = computed(() => days.value.find((day) => day.date === selectedDate.value))
-const rows = computed(() => selectedDay.value?.candidates.map(candidateRow) ?? [])
+// Starts are distinct within a day of a valid evaluation.
+const rows = computed(() => selectedDay.value?.candidates.map((window) => candidateRow(window, props.locale, window.start)) ?? [])
 const durationLabel = computed(() => `${props.durationHours} h`)
-const timelineItems = computed<WindowTimelineItem[]>(() => (
-  rows.value.map((row) => ({
-    key: row.window.start,
-    startInstant: row.window.start,
-    endInstant: row.window.end,
-    category: row.window.category,
-    categoryLabel: row.category.split(':')[0] ?? row.category,
-  }))
-))
-
-const clock = (local: LocalInstant) => `${local.time} (UTC${local.utcOffset})`
-const datedClock = (local: LocalInstant) => `${localDateLabel(local.instant, props.locale)}, ${clock(local)}`
 const dayLabel = (day: CandidateDay<CandidateWindow>) => localDateLabel(day.candidates[0]!.start, props.locale)
-
-function candidateRow(window: CandidateWindow) {
-  const { start, end, endsOnLaterDate } = candidateTime(window)
-  const indicator = window.limitingCondition?.indicator
-  const limit = indicator === undefined ? '' : ` ${evaluationText.value.limitingCondition}: ${evaluationText.value.conditions[indicator]}.`
-  const startLabel = datedClock(start)
-  const endLabel = endsOnLaterDate ? datedClock(end) : clock(end)
-  return {
-    window,
-    start: startLabel,
-    end: endLabel,
-    label: `${startLabel} – ${endLabel}`,
-    category: evaluationText.value.categories[window.category],
-    limit,
-  }
-}
 
 function shownMessage(day: CandidateDay<CandidateWindow>): string {
   const count = day.candidates.length
@@ -226,32 +195,15 @@ export type LinkedDayResolution = { date: string, outcome: 'shown' | 'unavailabl
       v-if="selectedDay"
       class="candidate-day-heading m-0 border-t border-border pt-4 font-heading text-xl font-semibold text-ink"
     >
-      {{ dayLabel(selectedDay) }}
+      {{ dayLabel(selectedDay) }}<span
+        class="font-body text-base font-medium text-ink-muted tabular-nums"
+      > ({{ dayZone(rows) }})</span>
     </h4>
-    <WindowTimeline
-      v-if="timelineItems.length > 0"
+    <CandidateMasterDetail
       :locale="locale"
-      :items="timelineItems"
+      :rows="rows"
       :duration-label="durationLabel"
     />
-    <ol class="candidate-windows m-0 list-none space-y-3 p-0">
-      <li
-        v-for="row in rows"
-        :key="row.window.start"
-        class="candidate-window candidate-window--inline max-w-none rounded-xl border border-border bg-surface p-4 text-base font-semibold leading-snug text-ink tabular-nums"
-        :data-category="row.window.category"
-      >
-        <time :datetime="row.window.start">{{ row.start }}</time> – <time :datetime="row.window.end">{{ row.end }}</time>: <CategoryMark
-          :category="row.window.category"
-          :label="row.category"
-        />.{{ row.limit }}
-        <CandidateConditions
-          :locale="locale"
-          :candidate="row.window"
-          :window-label="row.label"
-        />
-      </li>
-    </ol>
   </section>
   <p
     role="status"

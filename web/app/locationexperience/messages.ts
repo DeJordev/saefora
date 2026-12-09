@@ -54,12 +54,11 @@ export const locationMessages = {
       staleRun: 'Esta execución é antiga: debería existir unha máis recente.',
       provenance: {
         heading: 'Procedencia xeográfica da predición',
-        /** {latitude} and {longitude} are decimal degrees, as are those of queried and effective. */
-        selected: 'Punto escollido: latitude {latitude}, lonxitude {longitude}',
-        queried: 'Punto consultado na predición: latitude {latitude}, lonxitude {longitude}',
-        effectiveLabel: 'Coordenadas que usou a predición para cada variable:',
-        /** {variable} is one of the variable labels below. */
-        effective: '{variable}: latitude {latitude}, lonxitude {longitude}',
+        selected: 'Punto escollido',
+        queried: 'Punto consultado na predición',
+        /** {latitude} and {longitude} are decimal degrees, as supplied. */
+        coordinate: 'latitude {latitude}, lonxitude {longitude}',
+        effectiveLabel: 'Coordenadas que usou a predición para cada variable',
         noEffective: 'A predición non indicou a coordenada efectiva de ningunha variable.',
         variables: {
           air_temperature: 'Temperatura do aire',
@@ -71,6 +70,7 @@ export const locationMessages = {
         grid: 'Para consultar a predición, o punto escollido lévase ao centro da súa cela de 500 m, que pode estar a uns 354 m del como moito.',
         adjustment: 'A fonte pode usar para cada variable outra coordenada próxima ao punto consultado, mesmo fóra de Galicia.',
         interpretation: 'A predición corresponde a estas coordenadas, non a toda a zona arredor nin exactamente ao punto escollido.',
+        notes: 'Como se obteñen estas coordenadas',
       },
       /** Policy-independent words of the applied methodology; criteria words come from the shared resources. */
       methodology: {
@@ -164,10 +164,10 @@ export const locationMessages = {
       staleRun: 'Esta ejecución es antigua: debería existir una más reciente.',
       provenance: {
         heading: 'Procedencia geográfica de la predicción',
-        selected: 'Punto elegido: latitud {latitude}, longitud {longitude}',
-        queried: 'Punto consultado en la predicción: latitud {latitude}, longitud {longitude}',
-        effectiveLabel: 'Coordenadas que usó la predicción para cada variable:',
-        effective: '{variable}: latitud {latitude}, longitud {longitude}',
+        selected: 'Punto elegido',
+        queried: 'Punto consultado en la predicción',
+        coordinate: 'latitud {latitude}, longitud {longitude}',
+        effectiveLabel: 'Coordenadas que usó la predicción para cada variable',
         noEffective: 'La predicción no indicó la coordenada efectiva de ninguna variable.',
         variables: {
           air_temperature: 'Temperatura del aire',
@@ -179,6 +179,7 @@ export const locationMessages = {
         grid: 'Para consultar la predicción, el punto elegido se lleva al centro de su celda de 500 m, que puede estar como mucho a unos 354 m de él.',
         adjustment: 'La fuente puede usar para cada variable otra coordenada próxima al punto consultado, incluso fuera de Galicia.',
         interpretation: 'La predicción corresponde a estas coordenadas, no a toda la zona alrededor ni exactamente al punto elegido.',
+        notes: 'Cómo se obtienen estas coordenadas',
       },
       methodology: {
         heading: 'Política de valoración de esta consulta',

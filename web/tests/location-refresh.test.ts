@@ -85,7 +85,8 @@ async function activate(view: VueWrapper, control: '[data-refresh]' | '[data-ret
 
 const status = (view: VueWrapper) => view.get('[data-consultation-status]').text()
 const context = (view: VueWrapper) => view.find('[data-consultation-context]')
-const rowStarts = (view: VueWrapper) => view.findAll('#candidates-heading ~ ol > li > time:first-child').map((time) => time.attributes('datetime'))
+const rowButtons = '#candidates-heading ~ [data-candidate-master-detail] ol > li > button'
+const rowStarts = (view: VueWrapper) => view.findAll(`${rowButtons} time:first-child`).map((time) => time.attributes('datetime'))
 const shownDay = (view: VueWrapper) => (view.find('#location-day').exists() ? (view.get('#location-day').element as HTMLSelectElement).value : undefined)
 
 describe('LocationConsultation refresh offer', () => {
@@ -383,9 +384,18 @@ const STALE_PARTIAL = {
   ],
 }
 
-/** A row's visible summary, excluding its nested condition disclosure. */
-const summaries = (view: VueWrapper) => view.findAll('#candidates-heading ~ ol > li').map((row) => [...row.element.childNodes]
-  .filter((node) => node.nodeName !== 'DETAILS').map((node) => node.textContent).join('').trim())
+/** A row's compact visible line. */
+const summaries = (view: VueWrapper) => view.findAll(rowButtons).map((row) => row.text())
+
+/** The temperature evidence of each row, selecting the rows one by one. */
+async function temperatureEvidence(view: VueWrapper): Promise<string[]> {
+  const evidence = []
+  for (const row of view.findAll(rowButtons)) {
+    await row.trigger('click')
+    evidence.push(view.get('[data-candidate-panel] [data-indicator="temperature"]').text())
+  }
+  return evidence
+}
 
 describe('LocationConsultation availability distinctions', () => {
   const UNFAVOURABLE = { ...STALE_PARTIAL, forecast: FIRST_RUN }
@@ -435,15 +445,15 @@ describe('LocationConsultation availability distinctions', () => {
     await activate(view, '[data-refresh]')
 
     expect(summaries(view)).toEqual([
-      'mércores, 21/10/2026, 15:00 (UTC+02:00) – 17:00 (UTC+02:00): Mixta. Condición limitante principal: vento.',
-      'mércores, 21/10/2026, 17:00 (UTC+02:00) – 19:00 (UTC+02:00): Desfavorable. Condición limitante principal: precipitación.',
-      'mércores, 21/10/2026, 19:00 (UTC+02:00) – 21:00 (UTC+02:00): Valoración incompleta: faltan datos necesarios e non se asigna categoría.',
+      '15:00–17:00 Mixta Condición limitante principal: vento',
+      '17:00–19:00 Desfavorable Condición limitante principal: precipitación',
+      '19:00–21:00 Valoración incompleta',
     ])
-    const temperatures = view.findAll('[data-indicator="temperature"]').map((indicator) => indicator.text())
+    expect(view.findAll('[data-row-limit]')).toHaveLength(2)
+    const temperatures = await temperatureEvidence(view)
     expect(temperatures[0]).toContain('a fonte non ofreceu o dato')
     expect(temperatures[1]).toContain('a fonte non ofreceu o dato')
     expect(temperatures[2]).toContain('falta o dato')
-    expect(view.findAll('[data-principal]')).toHaveLength(2)
     expect(status(view)).toBe('Ningunha xanela candidata de ningún día ten unha valoración favorable; cada día amosa as súas xanelas coa súa categoría.')
   })
 

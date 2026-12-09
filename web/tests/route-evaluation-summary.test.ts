@@ -73,17 +73,21 @@ async function chooseDay(summary: VueWrapper, date: string) {
   await select.setValue(date)
 }
 
-// The visible line of each candidate row, without its condition evidence.
+// The compact line of each candidate row; the evidence belongs to the single detail panel.
 function items(summary: VueWrapper) {
-  return summary.findAll('ol > li > p').map((item) => item.text())
+  return summary.findAll('ol > li > button').map((item) => item.text())
 }
 
-function disclosures(summary: VueWrapper) {
-  return summary.findAll('ol > li > details').map((details) => details.element as HTMLDetailsElement)
+function pressed(summary: VueWrapper) {
+  return summary.findAll('ol > li > button').map((button) => button.attributes('aria-pressed'))
 }
 
-function openDisclosure(summary: VueWrapper, index: number) {
-  summary.findAll('ol > li > details > summary')[index]!.element.click()
+function panel(summary: VueWrapper) {
+  return summary.get('[data-candidate-panel]')
+}
+
+async function select(summary: VueWrapper, index: number) {
+  await summary.findAll('ol > li > button')[index]!.trigger('click')
 }
 
 afterEach(() => {
@@ -112,10 +116,11 @@ describe('RouteEvaluationSummary', () => {
 
     expect(status(summary)).toBe('Valoración meteorolóxica cargada.')
     expect(items(summary)).toEqual([
-      'domingo, 4/10/2026, 10:00 (UTC+02:00) – 14:00 (UTC+02:00) Favorable',
-      'domingo, 4/10/2026, 12:00 (UTC+02:00) – 16:00 (UTC+02:00) Mixta. Condición limitante principal: vento',
+      '10:00–14:00 Favorable',
+      '12:00–16:00 Mixta Condición limitante principal: vento',
     ])
-    const times = summary.findAll('ol > li > p')[0]!.findAll('time')
+    expect(summary.get('h3').text()).toBe('domingo, 4/10/2026 (UTC+02:00)')
+    const times = summary.findAll('ol > li > button')[0]!.findAll('time')
     expect(times.map((time) => time.attributes('datetime'))).toEqual(['2026-10-04T08:00:00Z', '2026-10-04T12:00:00Z'])
   })
 
@@ -138,19 +143,22 @@ describe('RouteEvaluationSummary', () => {
       candidate('2026-10-04T08:00:00Z', '2026-10-04T12:00:00Z', { category: 'unfavorable', limitingCondition: limit(name, 'unfavorable') }),
     ])))
 
-    expect(items(summary)[0]).toContain(`Desfavorable. Condición limitante principal: ${label}`)
+    expect(items(summary)[0]).toContain(`Desfavorable Condición limitante principal: ${label}`)
   })
 
-  it('explains an incomplete window as missing data, not bad weather, without inventing a limit', () => {
+  it('explains an incomplete window as missing data, not bad weather, without inventing a limit', async () => {
     const summary = mountSummary(evaluated(ready([
       candidate('2026-10-04T08:00:00Z', '2026-10-04T12:00:00Z', { category: 'incomplete' }),
       candidate('2026-10-04T09:00:00Z', '2026-10-04T13:00:00Z'),
     ])))
 
     const [incomplete, favorable] = items(summary)
-    expect(incomplete).toContain('Valoración incompleta: faltan datos necesarios e non se asigna categoría')
-    expect(incomplete).not.toMatch(/Desfavorable|limitante/)
+    expect(incomplete).toBe('10:00–14:00 Valoración incompleta')
     expect(favorable).not.toContain('limitante')
+    await select(summary, 0)
+    expect(panel(summary).get('[data-panel-summary]').text())
+      .toContain('Valoración incompleta: faltan datos necesarios e non se asigna categoría')
+    expect(panel(summary).text()).not.toMatch(/Desfavorable|limitante/)
   })
 
   it('states that no window is favorable while still listing every candidate', () => {
@@ -166,7 +174,9 @@ describe('RouteEvaluationSummary', () => {
   it('names the end date of a window that crosses local midnight', () => {
     const summary = mountSummary(evaluated(ready([candidate('2026-07-10T20:00:00Z', '2026-07-11T00:00:00Z')])))
 
-    expect(items(summary)[0]).toBe('venres, 10/7/2026, 22:00 (UTC+02:00) – sábado, 11/7/2026, 02:00 (UTC+02:00) Favorable')
+    expect(items(summary)[0]).toBe('22:00–02:00 (día seguinte) Favorable')
+    expect(panel(summary).get('[data-panel-summary]').text())
+      .toContain('venres, 10/7/2026, 22:00 (UTC+02:00) – sábado, 11/7/2026, 02:00 (UTC+02:00)')
   })
 
   it('distinguishes windows starting at the repeated autumn hour by their offsets', () => {
@@ -175,10 +185,8 @@ describe('RouteEvaluationSummary', () => {
       candidate('2026-10-25T01:00:00Z', '2026-10-25T05:00:00Z'),
     ])))
 
-    expect(items(summary).map((item) => item.slice(0, 40))).toEqual([
-      'domingo, 25/10/2026, 02:00 (UTC+02:00) –',
-      'domingo, 25/10/2026, 02:00 (UTC+01:00) –',
-    ])
+    expect(items(summary).map((item) => item.split('–')[0])).toEqual(['02:00 (UTC+02:00)', '02:00 (UTC+01:00)'])
+    expect(summary.get('h3').text()).toBe('domingo, 25/10/2026 (UTC+02:00 / UTC+01:00)')
   })
 
   it.each([
@@ -257,8 +265,8 @@ describe('RouteEvaluationSummary', () => {
     ])), 'es')
 
     expect(items(summary)).toEqual([
-      'domingo, 4/10/2026, 10:00 (UTC+02:00) – 14:00 (UTC+02:00) Mixta. Condición limitante principal: viento',
-      'domingo, 4/10/2026, 11:00 (UTC+02:00) – 15:00 (UTC+02:00) Valoración incompleta: faltan datos necesarios y no se asigna categoría',
+      '10:00–14:00 Mixta Condición limitante principal: viento',
+      '11:00–15:00 Valoración incompleta',
     ])
     expect(summary.findAll('dt').map((term) => term.text())).toEqual([
       'Duración prevista', 'Duración valorada (redondeada a la hora superior)',
@@ -287,7 +295,7 @@ describe('RouteEvaluationSummary', () => {
       ])
       expect((daySelect(summary).element as HTMLSelectElement).value).toBe('2026-10-04')
       expect(items(summary)).toEqual([
-        'domingo, 4/10/2026, 10:00 (UTC+02:00) – 14:00 (UTC+02:00) Desfavorable. Condición limitante principal: vento',
+        '10:00–14:00 Desfavorable Condición limitante principal: vento',
       ])
       expect(dayStatus(summary)).toBe('')
       expect(document.activeElement).toBe(document.body)
@@ -303,11 +311,11 @@ describe('RouteEvaluationSummary', () => {
     it('heads the shown windows with their day and marks each category by shape as well as text', async () => {
       const summary = mountSummary(evaluated(ready([SUNDAY, MONDAY_MORNING, MONDAY_NOON])))
 
-      expect(summary.get('h3').text()).toBe('domingo, 4/10/2026')
+      expect(summary.get('h3').text()).toBe('domingo, 4/10/2026 (UTC+02:00)')
       await chooseDay(summary, '2026-10-05')
 
-      expect(summary.get('h3').text()).toBe('luns, 5/10/2026')
-      expect(summary.findAll('ol > li > p svg').map((shape) => shape.attributes('data-shape'))).toEqual(['circle', 'dashed-outline'])
+      expect(summary.get('h3').text()).toBe('luns, 5/10/2026 (UTC+02:00)')
+      expect(summary.findAll('ol > li > button svg').map((shape) => shape.attributes('data-shape'))).toEqual(['circle', 'dashed-outline'])
     })
 
     it('shows no day heading without candidate windows', () => {
@@ -405,74 +413,96 @@ describe('RouteEvaluationSummary', () => {
       category: 'mixed', limitingCondition: limit('wind', 'mixed'),
     })
     const SUNDAY_LATER = candidate('2026-10-04T09:00:00Z', '2026-10-04T13:00:00Z')
-    const MONDAY = candidate('2026-10-05T08:00:00Z', '2026-10-05T12:00:00Z')
+    const SUNDAY_LAST = candidate('2026-10-04T10:00:00Z', '2026-10-04T14:00:00Z', { category: 'unfavorable' })
+    const MONDAY = candidate('2026-10-05T08:00:00Z', '2026-10-05T12:00:00Z', { category: 'mixed' })
+    const MONDAY_FAVORABLE = candidate('2026-10-05T09:00:00Z', '2026-10-05T13:00:00Z')
 
     it.each([
-      ['gl', 'Ver condicións da xanela domingo, 4/10/2026, 10:00 (UTC+02:00) – 14:00 (UTC+02:00)'],
-      ['es', 'Ver condiciones de la ventana domingo, 4/10/2026, 10:00 (UTC+02:00) – 14:00 (UTC+02:00)'],
-    ] as const)('gives each %s row a closed disclosure named after its window, keeping the category outside', (locale, name) => {
-      const summary = mountSummary(evaluated(ready([SUNDAY_MIXED, SUNDAY_LATER])), locale)
+      ['gl', 'Condicións da xanela domingo, 4/10/2026, 11:00 (UTC+02:00) – 15:00 (UTC+02:00)'],
+      ['es', 'Condiciones de la ventana domingo, 4/10/2026, 11:00 (UTC+02:00) – 15:00 (UTC+02:00)'],
+    ] as const)('details only the first favourable %s window in one panel named after it', (locale, name) => {
+      const summary = mountSummary(evaluated(ready([SUNDAY_MIXED, SUNDAY_LATER, SUNDAY_LAST])), locale)
 
-      expect(disclosures(summary).map((details) => details.open)).toEqual([false, false])
-      expect(summary.findAll('ol > li > details > summary')[0]!.attributes('aria-label')).toBe(name)
-      expect(items(summary)[0]).toContain('Mixta. Condición limitante principal:')
+      expect(pressed(summary)).toEqual(['false', 'true', 'false'])
+      expect(summary.findAll('[data-candidate-panel]')).toHaveLength(1)
+      expect(panel(summary).attributes('aria-label')).toBe(name)
+      expect(panel(summary).findAll('[data-indicator]')).toHaveLength(4)
+      expect(summary.find('details').exists()).toBe(false)
     })
 
-    it('keeps several disclosures open at once without a request or retry', () => {
+    it('details the first window of a day without a favourable one', () => {
+      const summary = mountSummary(evaluated(ready([SUNDAY_MIXED, SUNDAY_LAST])))
+
+      expect(pressed(summary)).toEqual(['true', 'false'])
+      expect(panel(summary).get('[data-principal]').text()).toContain('Condición limitante principal: vento')
+    })
+
+    it('details a chosen row without a request or retry, keeping focus on it', async () => {
       const fetchSpy = vi.fn()
       vi.stubGlobal('fetch', fetchSpy)
       const summary = mountSummary(evaluated(ready([SUNDAY_MIXED, SUNDAY_LATER])))
+      const first = summary.findAll('ol > li > button')[0]!
+      ;(first.element as HTMLButtonElement).focus()
 
-      openDisclosure(summary, 0)
-      openDisclosure(summary, 1)
+      await select(summary, 0)
 
-      expect(disclosures(summary).map((details) => details.open)).toEqual([true, true])
+      expect(pressed(summary)).toEqual(['true', 'false'])
+      expect(panel(summary).find('[data-principal]').exists()).toBe(true)
+      expect(document.activeElement).toBe(first.element)
       expect(fetchSpy).not.toHaveBeenCalled()
       expect(summary.emitted('retry')).toBeUndefined()
       vi.unstubAllGlobals()
     })
 
-    it('closes every disclosure when the day changes, also when returning to the earlier day', async () => {
-      const summary = mountSummary(evaluated(ready([SUNDAY_MIXED, MONDAY])))
-      openDisclosure(summary, 0)
+    it('selects with the timeline as well, keeping list and timeline in step', async () => {
+      const summary = mountSummary(evaluated(ready([SUNDAY_MIXED, SUNDAY_LATER])))
+
+      await summary.findAll('[data-timeline-bar]')[0]!.trigger('click')
+
+      expect(pressed(summary)).toEqual(['true', 'false'])
+      expect(summary.findAll('[data-timeline-bar]').map((bar) => bar.attributes('aria-checked'))).toEqual(['true', 'false'])
+    })
+
+    it('selects the initial window of a day when the day changes, also when returning to the earlier day', async () => {
+      const summary = mountSummary(evaluated(ready([SUNDAY_MIXED, SUNDAY_LATER, MONDAY, MONDAY_FAVORABLE])))
+      await select(summary, 0)
 
       await chooseDay(summary, '2026-10-05')
-      expect(disclosures(summary).map((details) => details.open)).toEqual([false])
-      openDisclosure(summary, 0)
+      expect(pressed(summary)).toEqual(['false', 'true'])
       await chooseDay(summary, '2026-10-04')
 
-      expect(disclosures(summary).map((details) => details.open)).toEqual([false])
+      expect(pressed(summary)).toEqual(['false', 'true'])
       expect(document.activeElement).toBe(daySelect(summary).element)
     })
 
-    it('closes every disclosure for a replacement evaluation with the same starts and day', async () => {
+    it('starts over for a replacement evaluation with the same starts and day', async () => {
       const summary = mountSummary(evaluated(ready([SUNDAY_MIXED, SUNDAY_LATER])))
-      openDisclosure(summary, 1)
+      await select(summary, 0)
 
       await summary.setProps({ view: evaluated(ready([SUNDAY_MIXED, SUNDAY_LATER])) })
 
-      expect(disclosures(summary).map((details) => details.open)).toEqual([false, false])
+      expect(pressed(summary)).toEqual(['false', 'true'])
     })
 
-    it('keeps open disclosures when the unchanged evaluation renders again', async () => {
+    it('keeps the selection when the unchanged evaluation renders again', async () => {
       const view = evaluated(ready([SUNDAY_MIXED, SUNDAY_LATER]))
       const summary = mountSummary(view)
-      openDisclosure(summary, 1)
+      await select(summary, 0)
 
       await summary.setProps({ view, locale: 'es' })
 
-      expect(disclosures(summary).map((details) => details.open)).toEqual([false, true])
+      expect(pressed(summary)).toEqual(['true', 'false'])
+      expect(panel(summary).attributes('aria-label')).toContain('Condiciones de la ventana domingo, 4/10/2026, 10:00')
     })
 
-    it('shows no stale evidence while loading and starts the next evaluation closed', async () => {
+    it('shows no stale evidence while loading', async () => {
       const summary = mountSummary(evaluated(ready([SUNDAY_MIXED])))
-      openDisclosure(summary, 0)
 
       await summary.setProps({ view: { kind: 'loading', retrying: false } })
-      expect(summary.find('details').exists()).toBe(false)
+      expect(summary.find('[data-candidate-panel]').exists()).toBe(false)
       await summary.setProps({ view: evaluated(ready([SUNDAY_MIXED])) })
 
-      expect(disclosures(summary).map((details) => details.open)).toEqual([false])
+      expect(pressed(summary)).toEqual(['true'])
     })
   })
 })

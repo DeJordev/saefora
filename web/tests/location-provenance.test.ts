@@ -1,4 +1,4 @@
-import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, type DOMWrapper, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import LocationConsultation from '../app/locationexperience/LocationConsultation.vue'
@@ -62,7 +62,9 @@ async function confirm(view: VueWrapper, point: typeof A) {
 }
 
 const provenance = (view: VueWrapper) => view.find('[data-provenance]')
-const effectiveLines = (view: VueWrapper) => view.findAll('[data-provenance] li').map((item) => item.text())
+// A key-value pair read as "key: value", the way it is announced as a term and its description.
+const pair = (entry: DOMWrapper<Element>) => `${entry.get('dt').text()}: ${entry.get('dd').text()}`
+const effectiveLines = (view: VueWrapper) => view.findAll('[data-provenance-effective]').map(pair)
 
 describe('LocationConsultation forecast provenance', () => {
   it('distinguishes the selected, queried and per-variable effective coordinates', async () => {
@@ -73,8 +75,9 @@ describe('LocationConsultation forecast provenance', () => {
 
     const section = provenance(view)
     expect(section.get('h3').text()).toBe('Procedencia xeográfica da predición')
-    expect(section.get('[data-provenance-selected]').text()).toBe('Punto escollido: latitude 42.8806, lonxitude -8.5457')
-    expect(section.get('[data-provenance-queried]').text()).toBe('Punto consultado na predición: latitude 42.88, lonxitude -8.55')
+    expect(pair(section.get('[data-provenance-selected]'))).toBe('Punto escollido: latitude 42.8806, lonxitude -8.5457')
+    expect(pair(section.get('[data-provenance-queried]'))).toBe('Punto consultado na predición: latitude 42.88, lonxitude -8.55')
+    expect(section.findAll('dd').every((value) => value.classes('tabular-nums'))).toBe(true)
     expect(effectiveLines(view)).toEqual([
       'Temperatura do aire: latitude 42.881, lonxitude -8.549',
       'Velocidade do vento: latitude 42.876, lonxitude -8.553',
@@ -84,9 +87,9 @@ describe('LocationConsultation forecast provenance', () => {
   it('names the effective list for assistive technology', async () => {
     const view = await consulted(ready([{ variable: 'snow_level', coordinate: QUERIED }]))
 
-    const list = view.get('[data-provenance] ul')
+    const list = view.get('[data-provenance] dl[aria-labelledby]')
     expect(view.get(`#${list.attributes('aria-labelledby')}`).text())
-      .toBe('Coordenadas que usou a predición para cada variable:')
+      .toBe('Coordenadas que usou a predición para cada variable')
   })
 
   it('labels every contract variable in Spanish and keeps an equal coordinate explicit', async () => {
@@ -98,7 +101,7 @@ describe('LocationConsultation forecast provenance', () => {
       { variable: 'snow_level', coordinate: QUERIED },
     ]), 'es')
 
-    expect(provenance(view).get('[data-provenance-queried]').text())
+    expect(pair(provenance(view).get('[data-provenance-queried]')))
       .toBe('Punto consultado en la predicción: latitud 42.88, longitud -8.55')
     expect(effectiveLines(view)).toEqual([
       'Temperatura del aire: latitud 42.88, longitud -8.55',
@@ -120,14 +123,17 @@ describe('LocationConsultation forecast provenance', () => {
     const view = await consulted(ready([]))
 
     expect(effectiveLines(view)).toEqual([])
-    expect(provenance(view).find('ul').exists()).toBe(false)
+    expect(provenance(view).find('dl[aria-labelledby]').exists()).toBe(false)
     expect(provenance(view).text()).toContain('A predición non indicou a coordenada efectiva de ningunha variable.')
   })
 
-  it.each(['gl', 'es'] as const)('explains the 500 m cell and the point-only interpretation in %s', async (locale) => {
+  it.each(['gl', 'es'] as const)('explains the 500 m cell and the point-only interpretation in a closed %s disclosure', async (locale) => {
     const view = await consulted(ready([]), locale)
 
-    const text = provenance(view).text()
+    const notes = provenance(view).get('details')
+    expect((notes.element as HTMLDetailsElement).open).toBe(false)
+    expect(notes.get('summary').text()).toBe(locale === 'gl' ? 'Como se obteñen estas coordenadas' : 'Cómo se obtienen estas coordenadas')
+    const text = notes.text()
     expect(text).toContain('500 m')
     expect(text).toContain('354 m')
     expect(text).toContain(locale === 'gl' ? 'non a toda a zona' : 'no a toda la zona')

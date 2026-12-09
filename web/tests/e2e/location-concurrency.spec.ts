@@ -32,7 +32,7 @@ type Copy = typeof gl
 
 const fragmentA = '#lat=42.8806&lon=-8.5457&durationHours=2'
 const fragmentB = '#lat=43.0121&lon=-7.5558&durationHours=2'
-const rows = (page: Page) => page.locator('section[aria-labelledby="candidates-heading"] > ol > li')
+const rows = (page: Page) => page.locator('section[aria-labelledby="candidates-heading"] [data-candidate-master-detail] ol > li > button')
 const status = (page: Page) => page.locator('[data-consultation-status]')
 const previous = (page: Page) => page.locator('[data-previous-result]')
 const context = (page: Page) => page.locator('[data-consultation-context]')
@@ -59,10 +59,11 @@ async function expectPointB(page: Page, copy: Copy, day: string, loaded: string)
   await expect(status(page)).toHaveText(loaded)
   await expect(page.locator('[data-confirmed-point]')).toHaveText(copy.pointB)
   await expect(rows(page)).toHaveText([
-    new RegExp(`^${day}, 11:00 \\(UTC\\+02:00\\) – 13:00 \\(UTC\\+02:00\\): Favorable\\.`),
-    new RegExp(`^${day}, 13:00 \\(UTC\\+02:00\\) – 15:00 \\(UTC\\+02:00\\): Favorable\\.`),
+    '11:00–13:00 Favorable',
+    '13:00–15:00 Favorable',
   ])
-  await expect(rows(page).locator('[data-indicator="temperature"]').first()).toContainText('9,5 °C')
+  await expect(page.locator('h4.candidate-day-heading')).toHaveText(new RegExp(`^${day} `))
+  await expect(page.locator('[data-candidate-panel] [data-indicator="temperature"]')).toContainText('9,5 °C')
   await expect(page.locator('[data-provenance-queried]')).toContainText('43.0121')
   await expect(page.getByText('14,5 °C')).toHaveCount(0)
   await expect(previous(page)).toHaveCount(0)
@@ -260,10 +261,10 @@ test.describe('375 px', () => {
     await expect(page.getByRole('heading', { name: 'Xanelas candidatas de 6 horas', exact: true })).toBeVisible()
     await expect(status(page)).toHaveText('Valoración cargada: 4 xanelas candidatas en total.')
     await expect(rows(page)).toHaveText([
-      /^mércores, 21\/10\/2026, 10:00 \(UTC\+02:00\) – 16:00 \(UTC\+02:00\): Favorable\./,
-      /^mércores, 21\/10\/2026, 11:00 \(UTC\+02:00\) – 17:00 \(UTC\+02:00\): Mixta\./,
-      /^mércores, 21\/10\/2026, 12:00 \(UTC\+02:00\) – 18:00 \(UTC\+02:00\): Desfavorable\./,
-      /^mércores, 21\/10\/2026, 13:00 \(UTC\+02:00\) – 19:00 \(UTC\+02:00\): Valoración incompleta/,
+      /^10:00–16:00 Favorable/,
+      /^11:00–17:00 Mixta/,
+      /^12:00–18:00 Desfavorable/,
+      /^13:00–19:00 Valoración incompleta/,
     ])
     await expect(duration).toHaveValue('6')
     await expect(duration).toBeFocused()

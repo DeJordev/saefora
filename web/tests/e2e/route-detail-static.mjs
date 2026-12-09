@@ -114,51 +114,47 @@ function scenarios(base) {
     await select.selectOption('2026-10-06')
     await assertFocused(select)
     await expectText(summary(page).locator('[data-day-status]'), announcement)
-    const starts = await summary(page).locator('ol > li > p > time:first-child').evaluateAll((times) => times.map((time) => time.getAttribute('datetime')))
+    const starts = await summary(page).locator('ol > li > button time:first-child').evaluateAll((times) => times.map((time) => time.getAttribute('datetime')))
     if (starts.join() !== '2026-10-06T08:00:00Z') throw new Error(`selected day starts ${starts}`)
     if (consultations.length !== 1) throw new Error(`${consultations.length} evaluation consultations`)
   }
-  const disclosures = (page) => summary(page).locator('ol > li > details')
-  const openStates = (page) => disclosures(page).evaluateAll((items) => items.map((details) => details.open))
-  async function expectOpen(page, expected) {
-    const states = await openStates(page)
-    if (states.join() !== expected.join()) throw new Error(`disclosures open ${states}, expected ${expected}`)
+  const rows = (page) => summary(page).locator('ol > li > button')
+  const panel = (page) => summary(page).locator('[data-candidate-panel]')
+  async function expectSelected(page, expected) {
+    const states = await rows(page).evaluateAll((items) => items.map((row) => row.getAttribute('aria-pressed') === 'true'))
+    if (states.join() !== expected.join()) throw new Error(`selected rows ${states}, expected ${expected}`)
   }
-  // Keyboard disclosure of candidate evidence: independent, focus-preserving,
-  // closed again by a day change, and never a new consultation.
+  // Keyboard selection of candidate evidence in one panel: focus-preserving,
+  // started over by a day change, and never a new consultation.
   const candidateConditions = (prefix, text) => async (page) => {
     const consultations = []
     page.on('request', (request) => request.url().endsWith('/evaluation') && consultations.push(request.url()))
     await page.goto(`${base}${path(prefix, staticRoute)}`)
     const select = summary(page).getByLabel('Día')
     await select.waitFor({ timeout: WAIT_MS })
-    await expectOpen(page, [false, false])
-    const [first, second] = [0, 1].map((index) => disclosures(page).nth(index).locator('summary'))
-    if (await first.getAttribute('aria-label') !== `${text.showFor} ${text.firstWindow}`) throw new Error('first control is not named after its window')
-    await focusByTab(page, first)
-    await page.keyboard.press('Enter')
+    await expectSelected(page, [true, false])
+    if (await panel(page).getAttribute('aria-label') !== `${text.panelFor} ${text.firstWindow}`) throw new Error('panel is not named after the selected window')
+    await expectText(panel(page), text.wind)
+    await expectText(panel(page), text.snow)
+    const [first, second] = [0, 1].map((index) => rows(page).nth(index))
     await focusByTab(page, second)
     await page.keyboard.press('Space')
-    await expectOpen(page, [true, true])
+    await expectSelected(page, [false, true])
     await assertFocused(second)
-    await expectText(disclosures(page).nth(0), text.wind)
-    await expectText(disclosures(page).nth(0), text.snow)
-    await expectText(disclosures(page).nth(1).locator('[data-principal]'), text.principal)
-    await page.keyboard.press('Space')
-    await expectOpen(page, [true, false])
-    await assertFocused(second)
+    await expectText(panel(page).locator('[data-principal]'), text.principal)
     await select.focus()
     await select.selectOption('2026-10-06')
-    await expectOpen(page, [false])
-    await focusByTab(page, disclosures(page).nth(0).locator('summary'))
-    await page.keyboard.press('Enter')
-    await expectText(disclosures(page).nth(0), text.absence)
-    await select.focus()
+    await expectSelected(page, [true])
+    await expectText(panel(page), text.absence)
     await select.selectOption('2026-10-05')
-    await expectOpen(page, [false, false])
-    await focusByTab(page, first)
+    await expectSelected(page, [true, false])
+    await focusByTab(page, second)
     await page.keyboard.press('Enter')
-    await expectOpen(page, [true, false])
+    await expectSelected(page, [false, true])
+    await page.keyboard.press('Shift+Tab')
+    await assertFocused(first)
+    await page.keyboard.press('Enter')
+    await expectSelected(page, [true, false])
     if (consultations.length !== 1) throw new Error(`${consultations.length} evaluation consultations`)
   }
   // Keyboard refresh of a stale run: a failed update keeps the whole earlier
@@ -176,7 +172,7 @@ function scenarios(base) {
     const select = summary(page).getByLabel(text.day)
     await select.focus()
     await select.selectOption('2026-10-06')
-    await focusByTab(page, disclosures(page).nth(0).locator('summary'))
+    await focusByTab(page, rows(page).nth(0))
     await page.keyboard.press('Enter')
     await focusByTab(page, control)
     if (await control.innerText() !== text.refresh) throw new Error('refresh control is not labelled')
@@ -187,7 +183,7 @@ function scenarios(base) {
     await expectExact(contextTerm(page, text.consultedAt), text.opening)
     await expectText(forecastContext(page).locator('[data-run-warning]'), text.stale)
     if (await select.inputValue() !== '2026-10-06') throw new Error('failed update lost the selected day')
-    await expectOpen(page, [true])
+    await expectSelected(page, [true])
     await page.keyboard.press('Enter')
     await expectText(forecastContext(page).getByRole('status'), text.updated)
     await assertFocused(control)
@@ -196,7 +192,7 @@ function scenarios(base) {
     if (await forecastContext(page).locator('[data-run-warning]').count() !== 0) throw new Error('stale warning outlived its run')
     await expectText(page.locator('article > [role="status"]'), text.replaced)
     if (await select.inputValue() !== '2026-10-06') throw new Error('update lost the selected day')
-    await expectOpen(page, [false])
+    await expectSelected(page, [true])
     if (consultations.length !== 3) throw new Error(`${consultations.length} evaluation consultations`)
   }
   // Keyboard refresh that finds the route withdrawn.
@@ -245,23 +241,23 @@ function scenarios(base) {
       }
       await page.goto(`${base}${path('', staticRoute)}`)
       await expectText(summaryStatus(page), 'Valoración meteorolóxica cargada.')
-      await expectText(summary(page).locator('ol > li > p'), 'Mixta. Condición limitante principal: vento')
-      const starts = await summary(page).locator('ol > li > p > time:first-child').evaluateAll((times) => times.map((time) => time.getAttribute('datetime')))
+      await expectText(rows(page).nth(1), 'Mixta Condición limitante principal: vento')
+      const starts = await summary(page).locator('ol > li > button time:first-child').evaluateAll((times) => times.map((time) => time.getAttribute('datetime')))
       if (starts.join() !== '2026-10-05T08:00:00Z,2026-10-05T09:00:00Z') throw new Error(`candidate starts ${starts}`)
-      await expectText(summary(page).locator('ol > li > p'), 'luns, 5/10/2026, 10:00 (UTC+02:00)')
+      await expectText(panel(page).locator('[data-panel-summary]'), 'luns, 5/10/2026, 10:00 (UTC+02:00)')
     }],
     ['gl day selector filters candidates by keyboard', [], daySelection('', ['luns, 5/10/2026', 'martes, 6/10/2026'], 'martes, 6/10/2026: 1 xanela candidata.')],
     ['es day selector filters candidates by keyboard', [], daySelection('/es', ['lunes, 5/10/2026', 'martes, 6/10/2026'], 'martes, 6/10/2026: 1 ventana candidata.')],
-    ['gl candidate conditions expand by keyboard', [], candidateConditions('', {
-      showFor: 'Ver condicións da xanela',
+    ['gl candidate conditions are selected by keyboard', [], candidateConditions('', {
+      panelFor: 'Condicións da xanela',
       firstWindow: 'luns, 5/10/2026, 10:00 (UTC+02:00) – 14:00 (UTC+02:00)',
       wind: 'Peor observación: 12 km/h, dirección 225°, Punto 2, luns, 5/10/2026, 13:00 (UTC+02:00)',
       snow: 'Punto 2, luns, 5/10/2026, 12:00 (UTC+02:00): cota de neve próxima ao punto, mínima de 900 m',
       principal: 'Condición limitante principal: vento, 38 km/h, Punto 1, luns, 5/10/2026, 14:00 (UTC+02:00)',
       absence: 'Punto 2, martes, 6/10/2026, 12:00 (UTC+02:00): a fonte non ofreceu o dato',
     })],
-    ['es candidate conditions expand by keyboard', [], candidateConditions('/es', {
-      showFor: 'Ver condiciones de la ventana',
+    ['es candidate conditions are selected by keyboard', [], candidateConditions('/es', {
+      panelFor: 'Condiciones de la ventana',
       firstWindow: 'lunes, 5/10/2026, 10:00 (UTC+02:00) – 14:00 (UTC+02:00)',
       wind: 'Peor observación: 12 km/h, dirección 225°, Punto 2, lunes, 5/10/2026, 13:00 (UTC+02:00)',
       snow: 'Punto 2, lunes, 5/10/2026, 12:00 (UTC+02:00): cota de nieve próxima al punto, mínima de 900 m',

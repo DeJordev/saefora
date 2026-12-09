@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
+import { candidateRow } from '../app/hikingevaluation/candidate-row'
 import { buildTimelineLayout, type WindowTimelineItem } from '../app/ui/window-timeline'
 import WindowTimeline from '../app/ui/WindowTimeline.vue'
 import LocationCandidateDays from '../app/locationexperience/LocationCandidateDays.vue'
@@ -78,7 +79,7 @@ describe('WindowTimeline', () => {
     expect(wrapper.find('[data-window-timeline]').exists()).toBe(false)
   })
 
-  it('renders an SVG timeline with semantic shapes, category attributes, and no list or button elements', () => {
+  it('renders an SVG radiogroup with semantic shapes, category attributes, and no list or button elements', () => {
     const items: WindowTimelineItem[] = [
       makeItem({ key: '1', startInstant: '2026-12-04T07:00:00Z', endInstant: '2026-12-04T12:00:00Z', category: 'favorable' }),
       makeItem({ key: '2', startInstant: '2026-12-04T08:00:00Z', endInstant: '2026-12-04T13:00:00Z', category: 'mixed' }),
@@ -103,7 +104,7 @@ describe('WindowTimeline', () => {
     expect(figure.get('figcaption').text()).toContain('Liña temporal de xanelas (08:00–19:00)')
     expect(figure.get('figcaption').text()).toContain('5 h por xanela')
 
-    const svg = figure.get('svg[role="img"]')
+    const svg = figure.get('svg[role="radiogroup"]')
     expect(svg.attributes('aria-label')).toContain('4 xanelas candidatas')
 
     const bars = svg.findAll('[data-timeline-bar]')
@@ -122,6 +123,9 @@ describe('WindowTimeline', () => {
     ])
     expect(bars[0]!.text()).toContain('08:00–13:00')
     expect(bars[0]!.text()).toContain('Favorable')
+    expect(bars.map((b) => [b.attributes('role'), b.attributes('aria-label')])[0]).toEqual(['radio', '08:00–13:00, Favorable'])
+    expect(bars.map((b) => b.attributes('aria-checked'))).toEqual(['false', 'false', 'false', 'false'])
+    expect(bars.map((b) => b.attributes('tabindex'))).toEqual(['0', '-1', '-1', '-1'])
   })
 
   it('localizes headings and summary labels in Spanish', () => {
@@ -137,7 +141,7 @@ describe('WindowTimeline', () => {
 
     expect(wrapper.get('figcaption').text()).toContain('Línea temporal de ventanas (10:00–14:00)')
     expect(wrapper.get('figcaption').text()).toContain('4 h por ventana')
-    expect(wrapper.get('svg[role="img"]').attributes('aria-label')).toContain('Línea temporal de una ventana candidata')
+    expect(wrapper.get('svg[role="radiogroup"]').attributes('aria-label')).toContain('Línea temporal de una ventana candidata')
   })
 
   it('places labels inside wide trailing bars or before narrow trailing bars without overflowing the SVG box', () => {
@@ -150,11 +154,62 @@ describe('WindowTimeline', () => {
         ],
       },
     })
-    const svg = wrapper.get('svg[role="img"]')
+    const svg = wrapper.get('svg[role="radiogroup"]')
     expect(svg.classes()).not.toContain('overflow-visible')
     const bars = svg.findAll('[data-timeline-bar]')
     expect(bars[0]!.get('text').attributes('text-anchor')).toBe('start')
     expect(bars[1]!.get('text').attributes('text-anchor')).toBe('end')
+  })
+})
+
+describe('WindowTimeline selection', () => {
+  const ITEMS = ['1', '2', '3'].map((key, index) => makeItem({
+    key, startInstant: `2026-12-04T0${7 + index}:00:00Z`, endInstant: `2026-12-04T1${index}:00:00Z`, category: 'mixed',
+  }))
+  let timeline: ReturnType<typeof mount> | undefined
+
+  afterEach(() => {
+    timeline?.unmount()
+    timeline = undefined
+  })
+
+  function mountSelected(selectedKey: string) {
+    timeline = mount(WindowTimeline, { props: { locale: 'gl', items: ITEMS, selectedKey }, attachTo: document.body })
+    return timeline
+  }
+
+  it('checks the selected bar, makes it the only tab stop and emits a clicked bar', async () => {
+    const wrapper = mountSelected('2')
+    const bars = wrapper.findAll('[data-timeline-bar]')
+
+    expect(bars.map((b) => b.attributes('aria-checked'))).toEqual(['false', 'true', 'false'])
+    expect(bars.map((b) => b.attributes('tabindex'))).toEqual(['-1', '0', '-1'])
+    await bars[2]!.trigger('click')
+    expect(wrapper.emitted('select')).toEqual([['3']])
+  })
+
+  it.each([
+    ['ArrowRight', '3'], ['ArrowDown', '3'], ['ArrowLeft', '1'], ['ArrowUp', '1'], ['Home', '1'], ['End', '3'],
+  ])('moves the selection with %s and focuses the newly selected bar', async (key, expected) => {
+    const wrapper = mountSelected('2')
+
+    await wrapper.get('svg').trigger('keydown', { key })
+    await wrapper.setProps({ selectedKey: expected })
+
+    expect(wrapper.emitted('select')).toEqual([[expected]])
+    expect(document.activeElement?.getAttribute('aria-label')).toContain(wrapper.findAll('[data-timeline-bar]')[Number(expected) - 1]!.attributes('aria-label'))
+  })
+
+  it('wraps around at both ends and ignores other keys', async () => {
+    const last = mountSelected('3')
+    await last.get('svg').trigger('keydown', { key: 'ArrowRight' })
+    await last.get('svg').trigger('keydown', { key: 'Enter' })
+    expect(last.emitted('select')).toEqual([['1']])
+    last.unmount()
+
+    const first = mountSelected('1')
+    await first.get('svg').trigger('keydown', { key: 'ArrowLeft' })
+    expect(first.emitted('select')).toEqual([['3']])
   })
 })
 
@@ -165,31 +220,22 @@ describe('RouteCandidateWindows timeline integration', () => {
         locale: 'gl',
         day: 'venres, 4/12/2026',
         durationLabel: '5 h',
-        rows: [
-          {
-            key: '0',
-            category: 'incomplete',
-            limit: '',
-            start: { instant: '2026-12-04T07:00:00Z', label: '08:00' },
-            end: { instant: '2026-12-04T12:00:00Z', label: '13:00' },
-            label: '08:00–13:00',
-            window: {
-              start: '2026-12-04T07:00:00Z',
-              end: '2026-12-04T12:00:00Z',
-              category: 'incomplete',
-              indicators: [],
-              snowReadings: [],
-              snowAbsences: [],
-              warnings: [],
-            },
-          },
-        ],
+        rows: [candidateRow({
+          start: '2026-12-04T07:00:00Z',
+          end: '2026-12-04T12:00:00Z',
+          category: 'incomplete',
+          indicators: [],
+          snowReadings: [],
+          snowAbsences: [],
+          warnings: [],
+        }, 'gl', '0')],
       },
     })
 
     const timeline = wrapper.get('figure[data-window-timeline]')
     expect(timeline.text()).toContain('5 h por xanela')
     expect(timeline.get('[data-timeline-bar] text').text()).toBe('08:00–13:00 · Valoración incompleta')
+    expect(wrapper.get('h3').text()).toBe('venres, 4/12/2026 (UTC+01:00)')
     const list = wrapper.get('ol.candidate-windows')
     expect(timeline.element.compareDocumentPosition(list.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })

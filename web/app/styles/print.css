@@ -20,7 +20,7 @@
     .site-header nav,
     .site-header-controls,
     .site-footer nav,
-    main button,
+    main button:not([data-candidate-row]),
     main .field,
     main div:has(> .field:only-child),
     main div:has(> search:only-child),
