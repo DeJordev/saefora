@@ -112,6 +112,7 @@ for tool in api worker admin; do
 	called "go build -trimpath -o " "build $tool"
 	called "/bin/$tool ./cmd/$tool GOOS=linux GOARCH=amd64 CGO_ENABLED=0" "build $tool for linux/amd64"
 done
+called 'go build -trimpath -tags no_sqlite3 -o ' 'build goose without sqlite3'
 called '/bin/goose github.com/pressly/goose/v3/cmd/goose GOOS=linux' 'build goose'
 called '-modfile=tools/caddy/go.mod -o ' 'build the pinned caddy'
 called "ssh $strict -p 22 -- operator@vps test ! -e /opt/saefora/releases/$id" 'refuse an existing release over PQC SSH'

@@ -193,7 +193,7 @@ build() {
 	for command in api worker admin; do
 		go build -trimpath -o "$stage/bin/$command" "./cmd/$command"
 	done
-	go build -trimpath -o "$stage/bin/goose" github.com/pressly/goose/v3/cmd/goose
+	go build -trimpath -tags no_sqlite3 -o "$stage/bin/goose" github.com/pressly/goose/v3/cmd/goose
 	go build -trimpath -modfile=tools/caddy/go.mod -o "$stage/bin/caddy" github.com/caddyserver/caddy/v2/cmd/caddy
 }
 
