@@ -70,7 +70,7 @@ function onValueChange(value: string | number): void {
       <TabsContent
         v-if="Boolean(slots[item.value])"
         :value="item.value"
-        class="pt-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        class="animate-reveal pt-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       >
         <slot :name="item.value" />
       </TabsContent>

@@ -54,3 +54,51 @@ for (const [locale, { skipLink, paths }] of Object.entries(locales)) {
     expect(backgrounds.size).toBe(2)
   })
 }
+
+// Dashboard frame (Phase 3): a wide page, a footer anchored to short pages,
+// card prose that fills its card and motion that yields to reduced motion.
+test('pages widen to a 90 rem dashboard frame and stay single-column-safe', ready, async ({ page }) => {
+  await page.setViewportSize({ width: 1800, height: 900 })
+  await page.goto('/')
+  expect((await page.locator('main').boundingBox())?.width).toBe(1440)
+
+  await page.setViewportSize({ width: 320, height: 900 })
+  await page.goto('/metodoloxia/')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+})
+
+test('the footer stays anchored to the bottom of a short page', ready, async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 3000 })
+  await page.goto('/')
+  const footer = await page.locator('footer').last().boundingBox()
+
+  expect(footer).not.toBeNull()
+  expect(Math.round((footer?.y ?? 0) + (footer?.height ?? 0))).toBe(3000)
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(3000)
+})
+
+test('card prose uses the whole card while editorial prose keeps its reading measure', ready, async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/metodoloxia/')
+  const card = page.locator('main > section').first()
+  const cardProse = card.locator(':scope > p').first()
+  const introduction = page.locator('main > div p').first()
+
+  const cardContent = await card.evaluate((element) => {
+    const style = getComputedStyle(element)
+    return element.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight)
+  })
+  expect((await cardProse.boundingBox())?.width).toBeCloseTo(cardContent, 0)
+  expect((await introduction.boundingBox())?.width ?? 0).toBeLessThan(cardContent)
+})
+
+test('card hover motion is removed when reduced motion is preferred', ready, async ({ page }) => {
+  const card = page.locator('.home-entries li > *').first()
+  const duration = async () => Number.parseFloat(await card.evaluate(element => getComputedStyle(element).transitionDuration))
+
+  await page.goto('/')
+  expect(await duration()).toBeGreaterThan(0.1)
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  expect(await duration()).toBeLessThan(0.001)
+})

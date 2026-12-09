@@ -40,16 +40,16 @@ useHead(siteHead({ locale, title: text.title, description: text.description, pat
       variant="default"
       class="space-y-4"
     >
-      <div class="flex flex-wrap items-baseline justify-between gap-2">
+      <template #header>
         <h2 class="mt-0 mb-0">
           {{ text.evaluation }}
         </h2>
         <p class="mb-0 text-sm text-ink-muted">
           {{ text.policy }} <code class="rounded bg-surface-subtle px-2 py-0.5 font-mono text-xs text-ink">{{ version }}</code>
         </p>
-      </div>
+      </template>
 
-      <ul class="m-0 flex list-none flex-wrap items-center gap-2 p-0">
+      <ul class="mx-0 mt-0 flex list-none flex-wrap items-center gap-2 p-0">
         <li
           v-for="item in precedence"
           :key="item.tone"

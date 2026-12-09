@@ -1,9 +1,17 @@
 /*
  * Page frame for the existing landmarks, which render as direct children of
- * the default layout's .site element: one centred column with fluid gutters.
- * It never fixes a width, so 320 px screens and 200 % zoom reflow.
+ * the default layout's .site element: one centred dashboard column with fluid
+ * gutters. It never fixes a width, so 320 px screens and 200 % zoom reflow.
+ * The frame fills the viewport and the main landmark takes the spare height,
+ * so the footer sits at the bottom of short pages.
  */
 @layer layout {
+  .site {
+    display: flex;
+    flex-direction: column;
+    min-block-size: 100dvh;
+  }
+
   .site > :is(header, nav, main, footer) {
     inline-size: 100%;
     max-inline-size: var(--page-max-inline-size);
@@ -12,7 +20,18 @@
   }
 
   .site > main {
+    flex: 1 0 auto;
     padding-block: var(--space-l) var(--space-xl);
+  }
+}
+
+/*
+ * Editorial prose keeps a comfortable reading measure. Cards inside an
+ * editorial page are panels, not prose, so their text fills the card.
+ */
+@layer layout {
+  .editorial :is(p, li, dt, dd, figcaption, blockquote, label, legend, caption):not(.ui-card *) {
+    max-inline-size: var(--measure);
   }
 }
 

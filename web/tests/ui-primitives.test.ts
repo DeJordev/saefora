@@ -53,6 +53,18 @@ describe('UiCard', () => {
     expect(card.classes()).toContain('border-dashed')
     expect(card.text()).toBe('Contido')
   })
+
+  it('separates an optional header from the card body', () => {
+    const card = mount(UiCard, {
+      props: { as: 'section' },
+      slots: { header: '<h2>Título</h2><span>Acción</span>', default: '<p>Corpo</p>' },
+    })
+    const header = card.get('[data-card-header]')
+
+    expect(header.text()).toBe('TítuloAcción')
+    expect(header.element.nextElementSibling?.textContent).toBe('Corpo')
+    expect(mount(UiCard, { slots: { default: '<p>Corpo</p>' } }).find('[data-card-header]').exists()).toBe(false)
+  })
 })
 
 describe('UiStatusBadge', () => {
