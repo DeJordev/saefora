@@ -18,6 +18,10 @@ export const uiMessages = {
     sheet: {
       close: 'Pechar',
     },
+    combobox: {
+      toggle: 'Mostrar opcións',
+      empty: 'Sen resultados',
+    },
     timeline: {
       title: 'Liña temporal de xanelas',
       range: 'Liña temporal de xanelas ({start}–{end})',
@@ -50,6 +54,10 @@ export const uiMessages = {
     },
     sheet: {
       close: 'Cerrar',
+    },
+    combobox: {
+      toggle: 'Mostrar opciones',
+      empty: 'Sin resultados',
     },
     timeline: {
       title: 'Línea temporal de ventanas',
