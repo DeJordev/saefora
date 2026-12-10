@@ -5,7 +5,9 @@
  * it observes console, page, request and response failures and answers route
  * list requests from an explicit ordered script. Every list request must match
  * the next scripted query exactly (path, filters, page size and cursor); any
- * other or extra list request is aborted and reported. Held responses resolve
+ * other or extra list request is aborted and reported. The IGN style the
+ * catalogue map loads on opening is answered with a background-only style.
+ * Held responses resolve
  * only through an explicit release, and the fixture releases every hold and
  * removes its routes when the test ends, so no scenario state outlives a test.
  */
@@ -13,6 +15,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { test as base, expect, type Locator, type Page, type Request, type Route, type TestInfo } from '@playwright/test'
 
 import { evaluateAxeViolations } from './accessibility'
+import { abortedCartography, serveBlankCartography } from './detail-map-fixtures'
 import type { BrowserConsoleError } from './console'
 import type { BrowserHTTPResponse } from './network'
 
@@ -42,7 +45,7 @@ export const catalogueLocales = [
     loadingMore: 'Cargando máis rutas.',
     moreError: 'Non foi posible cargar máis rutas. Téntao de novo.',
     noMore: 'Non hai máis rutas.',
-    showMap: 'Mostrar mapa',
+    searchArea: 'Buscar nesta zona',
     resetArea: 'Ver toda Galicia',
     mapLinks: ['scne.es', 'Política de datos do IGN'],
     names: ['Fervenza do Toxa', 'Camiño Longo'],
@@ -69,7 +72,7 @@ export const catalogueLocales = [
     loadingMore: 'Cargando más rutas.',
     moreError: 'No ha sido posible cargar más rutas. Inténtalo de nuevo.',
     noMore: 'No hay más rutas.',
-    showMap: 'Mostrar mapa',
+    searchArea: 'Buscar en esta zona',
     resetArea: 'Ver toda Galicia',
     mapLinks: ['scne.es', 'Política de datos del IGN'],
     names: ['Cascada del Toxa', 'Camiño Longo'],
@@ -205,6 +208,8 @@ export class CatalogueFixture {
     page.on('pageerror', (error) => this.#observation.pageErrors.push(error.message))
     page.on('requestfailed', (request) => {
       this.#failedRequests.add(request)
+      // Maps load on opening; abandoning their cartography is not a failure.
+      if (abortedCartography(request.url(), request.failure()?.errorText ?? '')) return
       this.#observation.failedRequests.push({ url: request.url(), errorText: request.failure()?.errorText ?? '' })
     })
     page.on('response', (response) => {
@@ -214,8 +219,9 @@ export class CatalogueFixture {
     })
   }
 
-  /** Installs the list route; call before navigating. */
+  /** Installs the list route and answers the map style the page loads on opening; call before navigating. */
   async install(): Promise<void> {
+    await serveBlankCartography(this.#page)
     await this.#page.route((url) => url.pathname === listPath, (route) => {
       const handling = this.#answer(route)
       this.#handling.push(handling)

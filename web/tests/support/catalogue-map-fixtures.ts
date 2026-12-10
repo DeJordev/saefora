@@ -1,5 +1,5 @@
 /**
- * Test-owned browser fixtures for the optional catalogue map.
+ * Test-owned browser fixtures for the catalogue map.
  *
  * They extend the catalogue list fixture with the deterministic IGN
  * cartography of the static map scenarios (a small real style and tiles
@@ -26,7 +26,6 @@ const catalogueMapText = {
   gl: {
     title: 'Mapa das rutas',
     notice: 'O catálogo funciona igual sen o mapa.',
-    show: 'Mostrar mapa',
     retry: 'Reintentar mapa',
     ready: 'Mapa cargado coas rutas da lista.',
     failed: 'Non foi posible mostrar o mapa. O catálogo segue dispoñible nesta páxina.',
@@ -46,7 +45,6 @@ const catalogueMapText = {
   es: {
     title: 'Mapa de las rutas',
     notice: 'El catálogo funciona igual sin el mapa.',
-    show: 'Mostrar mapa',
     retry: 'Reintentar mapa',
     ready: 'Mapa cargado con las rutas de la lista.',
     failed: 'No ha sido posible mostrar el mapa. El catálogo sigue disponible en esta página.',
@@ -140,12 +138,6 @@ export class CatalogueMapFixture {
     return this.#cartography.requests.find((request) => new URL(request).pathname === STYLE_PATH) ?? ''
   }
 
-  /** Asserts that nothing external was requested, as before an activation. */
-  expectNoCartography(): void {
-    expect(this.#cartography.requests, 'cartography requests').toEqual([])
-    expect(this.#cartography.foreign, 'external requests').toEqual([])
-  }
-
   /**
    * Asserts the area script was consumed exactly, that only the intercepted
    * IGN hosts were contacted with no more than the site origin as referrer,
@@ -205,9 +197,9 @@ export function mapBlock(page: Page, text: CatalogueMapText): Locator {
   return page.getByRole('region', { name: text.title, exact: true })
 }
 
-/** The activation control, labelled for a first attempt or a retry. */
+/** The retry control a failed map offers. */
 export function mapControl(page: Page, text: CatalogueMapText): Locator {
-  return mapBlock(page, text).getByRole('button', { name: new RegExp(`^(${text.show}|${text.retry})$`) })
+  return mapBlock(page, text).getByRole('button', { name: text.retry, exact: true })
 }
 
 /** The map's own live status, separate from the list status. */

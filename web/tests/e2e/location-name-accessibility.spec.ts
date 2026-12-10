@@ -1,8 +1,8 @@
 /**
  * K2: the name journey with the keyboard alone while the map is unavailable
  * (AC 1, 2, 3, 12, 13, 14), in each localized page at a desktop and a narrow
- * width. The map is requested from its control and fails on the fixture's
- * style 500; the rest is the HTML alternative: a search submitted with Enter
+ * width. The map loads on opening and fails on the fixture's style 500, and
+ * its retry control is reached by keyboard without taking focus first; the rest is the HTML alternative: a search submitted with Enter
  * that is refused as busy and retried from its own button, a result chosen
  * with the arrow keys and never by focus alone, a resolution that fails and
  * is retried, and the prepared point confirmed from the coordinate form.
@@ -116,15 +116,13 @@ async function expectNoAxeViolations(page: Page, testInfo: TestInfo, state: stri
   expect(report.violations, `Axe violations: ${state}`).toEqual([])
 }
 
-/** The map is requested from its control and fails once; the failure is announced and keeps the focus. */
-async function failMapByKeyboard(page: Page, location: LocationFixture, copy: Copy): Promise<void> {
-  location.failMapStyle()
-  await moveFocusTo(page, mapControl(page))
-  await page.keyboard.press('Enter')
+/** The map failed once on opening: the failure is announced, takes no focus, and its retry is a keyboard stop. */
+async function reachFailedMapByKeyboard(page: Page, copy: Copy): Promise<void> {
   await expect(mapStatus(page)).toHaveText(copy.mapFailed)
   await expect(mapControl(page)).toHaveText(copy.mapRetry)
-  await expect(mapControl(page)).toBeFocused()
+  await expect(mapControl(page)).not.toBeFocused()
   await expect(page.locator('[data-map-canvas]')).toHaveCount(0)
+  await moveFocusTo(page, mapControl(page))
 }
 
 /** Typing requests nothing; Enter submits once, and the busy refusal is announced with the focus still in the field. */
@@ -229,10 +227,11 @@ for (const viewport of viewports) {
       test(`K2 ${copy.code}: ${copy.path} searches, chooses, retries and confirms a named point with the keyboard alone while the map is unavailable`, async ({ page, location }, testInfo) => {
         const requests: Request[] = []
         page.on('request', (request) => requests.push(request))
+        location.failMapStyle()
         await page.goto(copy.path)
         await expect(page.locator('html')).toHaveAttribute('lang', copy.code)
 
-        await failMapByKeyboard(page, location, copy)
+        await reachFailedMapByKeyboard(page, copy)
         await searchRefusedAsBusy(page, location, copy, requests)
         await expectNoAxeViolations(page, testInfo, 'search error')
         await retrySearch(page, location, copy)

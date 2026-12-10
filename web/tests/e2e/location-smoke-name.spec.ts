@@ -8,7 +8,7 @@
  * 6 hours replace the result and Update refreshes it, all through the actual
  * proxy, API, evaluation and PostgreSQL point cache. The Go owner checks, at
  * each control phase, the name source requests, one cold fill and cache hits
- * afterwards. The map is never activated.
+ * afterwards. The map loads on a blank style and is never used.
  */
 import { expect, test } from '@playwright/test'
 
@@ -69,7 +69,7 @@ test.describe('desktop', () => {
 
       expect(observation.posts.map(({ path }) => path)).toEqual([searchPath, resolutionPath, ...Array(4).fill(evaluationPath)])
       expectEvaluations(observation, manifest, journey, [2, 4, 6, 6])
-      await expect(page.locator('[data-map-canvas] canvas')).toHaveCount(0)
+      await expect(page.locator('[data-map-canvas] canvas')).toHaveCount(1)
       expect(observation.unexpected).toEqual([])
       expect(observation.failures).toEqual([])
     })

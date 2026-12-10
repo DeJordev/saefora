@@ -488,15 +488,16 @@ Cada entrada le na súa configuración o mesmo estilo cartográfico do IGN que o
 mapas das rutas, `routeMapStyleUrl`, e pásallo á consulta; unha consulta
 montada sen estilo non inventa ningún e o mapa falla sen contactar con nada.
 
-O mapa non se activa só. Antes de activalo explica que mostrar, mover ou
-achegar o mapa pide a cartografía directamente aos servidores externos do IGN
-para a zona vista; montar a páxina, escribir, buscar, resolver un nome,
-confirmar, cambiar a duración ou o día e percorrer o historial non cargan
-MapLibre nin piden nada. Eses pedidos de estilo, teselas e recursos do mapa,
+O mapa carga só ao abrir a páxina, unha vez hidratada, nun espazo de altura
+reservada á dereita da consulta na pantalla ancha, ou debaixo dela nas
+estreitas. O seu aviso explica que abrir a páxina, mover ou achegar o mapa
+pide a cartografía directamente aos servidores externos do IGN para a zona
+vista; escribir, buscar, resolver un nome, confirmar, cambiar a duración ou o
+día e percorrer o historial non volven cargar MapLibre nin piden outra cousa. Eses pedidos de estilo, teselas e recursos do mapa,
 igual que as ligazóns de atribución, saen sen `Referer` nin cookies do sitio:
 o IGN recibe o enderezo IP do navegador e a zona mirada, nunca o fragmento
-da ligazón, os nomes buscados nin as coordenadas escritas. Ao activalo centra o punto confirmado cun marcador
-ou, sen punto, a vista de Galicia sen marcador. Mentres está activo segue cada
+da ligazón, os nomes buscados nin as coordenadas escritas. Ao cargar centra o punto confirmado cun marcador
+ou, sen punto, a vista de Galicia sen marcador. Mentres está listo segue cada
 novo punto confirmado, tamén o restaurado polo historial, e unha entrada sen
 punto retira o marcador e volve a Galicia, sempre co mesmo mapa. O marcador
 identifica o punto consultado, non que sexa admisible, practicable nin
@@ -511,10 +512,10 @@ e o resultado do punto confirmado mantense. Só a confirmación explícita
 consulta, polo camiño de sempre e cos mesmos rexeitamentos xeográficos e
 reintentos. O mapa anuncia a preparación con cortesía, sen interromper.
 
-Mentres o mapa está activo, un marcador distinto, un cadrado oco de bordo
+Mentres o mapa está listo, un marcador distinto, un cadrado oco de bordo
 descontinuo, segue o borrador válido dos campos: o punto preparado no mapa, o
 dun nome resolto, o escrito a man ou o restaurado polo historial. O borrador
-nunca move a cámara nin activa o mapa. Se difire do punto confirmado vense os
+nunca move a cámara nin carga o mapa. Se difire do punto confirmado vense os
 dous marcadores; se coincide, só o confirmado; uns campos baleiros,
 incompletos ou mal formados retiran só o marcador pendente, sen mostrar erros.
 Confirmar xunta os dous nun único marcador confirmado no punto escollido, non
@@ -526,8 +527,8 @@ Arrastrar, xirar a roda, achegar ou usar o teclado no mapa só cambia a vista:
 non prepara puntos, non escribe a dirección nin pide buscas, resolucións ou
 predicións. Mentres o mapa ten o foco do teclado, un anel arredor de todo o
 mapa mostra onde está o foco, xa que o contedor do MapLibre recorta o do
-propio lenzo; ao premer ou arrastrar co rato non aparece. Un fallo do mapa ofrece
-reintentar no mesmo botón, sen reintento automático; os campos, o nome e o
+propio lenzo; ao premer ou arrastrar co rato non aparece. Un fallo do mapa mostra o
+botón «Reintentar mapa», sen reintento automático nin mover o foco; os campos, o nome e o
 resultado consérvanse e a consulta por nome ou coordenadas segue funcionando. A carga, os límites de cada sesión e a
 atribución descríbense en [Cartografía das rutas](route-cartography.md) e no
 propio compoñente.

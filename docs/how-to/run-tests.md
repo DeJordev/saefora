@@ -482,8 +482,8 @@ punto e a carga antes de liberar a resposta retida, cambia a 4 e 6 horas
 conservando o día escollido mentres ten xanelas e volvendo ao primeiro
 cando o perde, comproba filas, horas con desprazamento UTC, o fragmento
 `#lat=…&lon=…&durationHours=…&date=…` (unha entrada nova só ao confirmar),
-abre as condicións dunha xanela e a metodoloxía, e non pide nin activa o
-mapa.
+abre as condicións dunha xanela e a metodoloxía, e non usa o mapa, que
+carga sobre un estilo en branco.
 `web/tests/e2e/location-availability.spec.ts` engade seis casos independentes:
 S1 (galego, desktop) conserva as catro categorías dunha execución antiga e
 parcial, as ausencias e coordenadas seleccionada, consultada e efectivas;
@@ -494,8 +494,8 @@ S3 (galego, 375 px) distingue a falta dunha execución utilizable; S4 (castelán
 desktop), o horizonte esgotado. Ambos conservan punto e duración e permiten
 actualizar. S5 (galego, desktop) recupera xanelas reducindo unha duración que
 non cabe no horizonte. S6 (castelán, 375 px) distingue fallo temporal e servizo
-ocupado e recupera o resultado mediante reintento explícito. Cada caso evita
-activar o mapa e mantén a comprobación estrita de peticións e erros.
+ocupado e recupera o resultado mediante reintento explícito. Cada caso deixa o
+mapa sen usar e mantén a comprobación estrita de peticións e erros.
 `web/tests/e2e/location-calendar.spec.ts` fixa o reloxo do navegador antes de
 navegar e usa un fuso horario do navegador distinto de Europe/Madrid, para
 probar que días, orde e desprazamentos dependen só da hora de Madrid. T1
@@ -600,11 +600,11 @@ confirmado. A páxina cancela cada petición substituída, que se declara
 abortada pola súa identidade; as regresións de liquidacións tardías en
 memoria seguen nas probas dos composables e compoñentes.
 `web/tests/e2e/location-map.spec.ts` proba o percorrido esencial M1 do mapa
-(`M1 gl: /localizacions/ prepares a point on the activated map and consults it only after confirmation`
+(`M1 gl: /localizacions/ prepares a point on the map loaded on opening and consults it only after confirmation`
 e o seu equivalente `M1 es: /es/localizaciones/`) nos dous idiomas e anchos:
 le o aviso da conexión co IGN, a explicación da preparación, a lenda das
-dúas marcas e o crédito coas súas ligazóns protexidas sen que se pedise
-nada; activa o mapa de forma explícita e espera o MapLibre real sobre
+dúas marcas e o crédito coas súas ligazóns protexidas; espera, sen premer
+nada, o MapLibre real cargado ao abrir sobre
 Galicia, sen marcas e cos seus controis localizados; preme (`desktop`) ou
 toca (`375 px`) o lenzo no píxel de Santiago de Compostela e comproba que
 só se enchen os campos de coordenadas e aparece a marca pendente, cadrada e
@@ -646,7 +646,7 @@ borradores, o tempo e a confirmación seguen dispoñibles. As negativas son
 respostas guionizadas, cuxa admisión xeográfica proba o servidor, e os dous
 dedos son entrada táctil emulada de Chromium.
 `web/tests/e2e/location-map-focus.spec.ts` proba M10 (galego, `desktop`, e
-castelán, `375 px`): activa o mapa co teclado, pasa co tabulador ao lenzo e
+castelán, `375 px`): desde o título do mapa pasa co tabulador ao lenzo e
 comproba que a franxa de píxeles arredor do mapa cambia mentres o lenzo ten o
 foco do teclado e volve ao estado inicial ao saír con Maiús+Tab; o anel
 queda dentro da xanela e contrasta polo menos 3:1 co fondo. Arrastrar o
@@ -785,17 +785,22 @@ actualización abandonada ao saír ao catálogo non chega á páxina.
 levan as páxinas xeradas; `web/tests/support/detail-map-fixtures.ts`
 responde ese estilo cun fondo sen fontes de teselas, polo que non hai
 teselas canceladas nin erros de relevo que tolerar, e calquera outra
-petición externa fai fallar a proba. Comproba que non se pide cartografía
-antes de activar o mapa, que a activación por teclado debuxa o trazado
-completo co crédito do IGN; compara a extensión dos píxeles do trazado antes
+petición externa fai fallar a proba. Como os mapas cargan ao abrir, os
+fixtures do catálogo e da ficha responden ese estilo cun fondo en branco en
+todas as probas e só admiten como fallo de rede previsto que o navegador
+abandone (`net::ERR_ABORTED`) un pedido aos servidores de cartografía do IGN
+ao saír da páxina. Comproba que o mapa pide o estilo unha
+soa vez ao abrir, sen botón previo, e debuxa o trazado completo co crédito do
+IGN xunto aos datos da ruta, en dúas columnas a 1280 px e nunha a 320 px; compara a extensión dos píxeles do trazado antes
 e despois de achegar co teclado para comprobar que cambia a escala. Comproba
 tamén que se pode saír co teclado e que a roda despraza a páxina, sen
 xeolocalización, sen desbordamento a 320 px e sen que o identificador nin o
 token da ruta aparezan nos URL nin no `Referer`; que un estilo fallido deixa usables os feitos, o día, as
 condicións, a metodoloxía e a actualización e que o reintento por teclado
-debuxa o trazado; que saír ao catálogo retira o mapa sen engadir workers; e
+debuxa o trazado; que saír ao catálogo retira o mapa da ruta, deixando só o
+do catálogo, sen engadir workers; e
 que unha actualización da mesma publicación conserva o mapa, mentres que
-unha publicación nova o retira ata activalo de novo co seu propio trazado.
+unha publicación nova o retira e carga outro co seu propio trazado.
 A eliminación interna do mapa ao desmontalo próbase en
 `web/tests/route-detail-map.test.ts`. A maioría
 dos casos pasa Axe no estado que proba, e todos fallan con calquera erro de
@@ -803,7 +808,8 @@ consola, de páxina ou de rede non previsto.
 
 Límites da aceptación da ficha: só se executa en Chromium, a 1280 e a 320 px,
 sen outros motores, lectores de pantalla nin ampliación do navegador. O mapa
-usa sempre recursos deterministas e a proba real da ficha non o activa; a
+usa sempre recursos deterministas e a proba real da ficha responde o seu
+estilo cun fondo en branco; a
 cartografía oficial do IGN só se proba coa proba opcional fóra do gate
 descrita máis abaixo. Axe cobre unha parte de WCAG, polo que estas probas
 non substitúen a revisión manual de teclado en galego e castelán nin unha
@@ -819,7 +825,7 @@ explicitamente, sen esperas temporizadas, e o fixture libéraas e retira as
 súas rutas ao rematar cada proba. Nos dous idiomas comproba a carga e o
 catálogo baleiro; as tarxetas, os metadatos de idioma, a consulta inicial de
 toda Galicia e que a duración é o único filtro, coas opcións calquera, 2, 4, 6
-e 8 horas; a orde do teclado a través do mapa inactivo; o reintento dunha
+e 8 horas; a orde do teclado a través do mapa; o reintento dunha
 primeira páxina fallida, tamén cunha duración aplicada que se conserva; o
 cambio de duración co teclado, que conserva o foco e volve á primeira páxina
 sen cursor tamén despois de engadir páxinas; «Cargar máis» co teclado, unha
@@ -845,20 +851,20 @@ servidores do IGN, sen rede, e `web/tests/support/catalogue-map-fixtures.ts`
 responde as peticións da lista cunha zona, cuxa caixa depende da vista e se
 valida (válida e nova nunha busca, idéntica á aplicada despois). Nos dous
 idiomas, en escritorio e a 320 px sen desbordamento horizontal, comproba que
-nada externo se pide antes de activar o mapa nin se pide xeolocalización, a
-activación co teclado con atribución visible, un marcador por tarxeta cargada
+o mapa carga ao abrir sen pedir xeolocalización, coa atribución visible, un marcador por tarxeta cargada
 que se engade ao cargar máis e o aviso das páxinas restantes, a selección dun
 marcador co teclado, que destaca a súa tarxeta sen abrir o detalle nin mover o
 foco, que achegar o mapa só deixa a vista pendente, «Buscar nesta zona» coa
 caixa visible e sen cursor, a duración sobre a zona aplicada e non sobre a
 pendente, «Ver toda Galicia» conservando a duración, o reintento dunha busca
-fallida cos filtros aplicados, a retirada dunha zona ligada sen activar o
-mapa, e que un mapa fallido mantén a duración, a zona, as ligazóns e a
-paxinación usables ata que se reintenta. Axe analiza o mapa activo e o
+fallida cos filtros aplicados, a retirada dunha zona ligada desde os
+controles da zona, e que un mapa fallido mantén a duración, a zona, as ligazóns e a
+paxinación usables ata que se reintenta. Axe analiza o mapa cargado e o
 fallido. Só se toleran as peticións de cartografía que o propio mapa cancela.
 
 `web/tests/e2e/route-catalogue-smoke.spec.ts` é a proba real do catálogo no
-escenario `smoke`: sen interceptar a lista nin activar o mapa, abre nos dous
+escenario `smoke`: sen interceptar a lista, e co estilo do mapa respondido
+cun fondo en branco, abre nos dous
 idiomas o catálogo ligado á zona das rutas que publicou
 `TestRouteExperienceCatalogueBrowserSmoke`, comproba que mostra exactamente
 esas dúas rutas coa súa duración e o nome galego como reserva no castelán,
@@ -871,7 +877,8 @@ loopback; o manifesto valídase e nunca chega ao sitio xerado.
 
 `web/tests/e2e/route-detail-smoke.spec.ts` é a proba real da ficha no
 escenario `detail-smoke`, en escritorio e nos dous idiomas: sen interceptar
-ningunha petición nin activar o mapa, abre o catálogo ligado á zona da ruta
+ningunha petición da API, e co estilo do mapa respondido cun fondo en branco,
+abre o catálogo ligado á zona da ruta
 que publicou `TestRouteExperienceDetailBrowserSmoke`, selecciona a ruta co
 teclado e comproba o nome, o desnivel, a duración prevista e a valorada, a
 consulta e a execución, e as xanelas do primeiro día local fronte ao
@@ -1093,16 +1100,16 @@ Catro escenarios máis usan o MapLibre real en Chromium coa URL do estilo do
 IGN que levan as páxinas xeradas, pero interceptan os seus servidores cun
 estilo mínimo determinista, teselas vectoriais baleiras e teselas de relevo
 de tamaños distintos que reproducen os erros do relevo oficial; calquera outro
-pedido externo fai fallar o escenario. Proban que nada do mapa se descarga antes de
-activalo, que «Mostrar mapa» por teclado conserva o foco e debuxa o trazado
-enteiro dentro do mapa, a 1280 px en galego e a 320 px en castelán sen
+pedido externo fai fallar o escenario. Proban que o mapa carga unha vez ao hidratar, sen botón previo, e debuxa o
+trazado enteiro dentro do mapa, a 1280 px en galego e a 320 px en castelán sen
 desbordamento horizontal, que o botón de achegar está localizado, que o
 teclado sae do mapa, que a roda despraza a páxina, que non se pide
 xeolocalización e que ningún pedido de cartografía leva o identificador nin o
 token da ruta, tampouco na cabeceira `Referer`. Un estilo que responde 500 deixa a ruta utilizable e
 «Reintentar mapa» recupérao sen consultar de novo a ruta. Ao saír ao catálogo
-desaparece o mapa e non hai máis pedidos de cartografía; volver e abrilo outra
-vez non engade traballadores. Neses escenarios admítense só as cancelacións
+desaparece o mapa da ruta, só queda o do catálogo e os pedidos de cartografía
+cesan cando este está listo; volver, co mapa cargado de novo, non engade
+traballadores. Neses escenarios admítense só as cancelacións
 (`net::ERR_ABORTED`) de pedidos de cartografía que MapLibre deixa de
 necesitar ao encadrar ou facer zoom, porque o seu número depende do tempo.
 
@@ -1110,8 +1117,7 @@ Outros catro escenarios, en `route-catalogue-map-scenarios.mjs`, usan a mesma
 cartografía interceptada no mapa do catálogo e responden eles mesmos as
 peticións da lista con `bbox` coa primeira ruta do catálogo, para que calquera
 zona visible sexa determinista. En galego a 1280 px e en castelán a 320 px,
-sen desbordamento horizontal, a páxina xerada ofrece o mapa sen descargalo;
-«Mostrar mapa» por teclado conserva o foco, hai un marcador por tarxeta
+sen desbordamento horizontal, o mapa carga ao abrir, hai un marcador por tarxeta
 cargada, a roda despraza a páxina, un marcador activado por teclado resalta a
 súa tarxeta e lévaa á vista sen quitarlle o foco, e achegar só marca a zona
 como pendente, sen pedir rutas. «Buscar nesta zona» pide unha soa primeira

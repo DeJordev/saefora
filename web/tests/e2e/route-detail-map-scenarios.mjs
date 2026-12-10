@@ -56,6 +56,25 @@ function terrainTile(size) {
 
 const reliefTiles = [terrainTile(256), terrainTile(512)]
 
+const blankStyle = {
+  version: 8,
+  name: 'blank',
+  sources: {},
+  layers: [{ id: 'background', type: 'background', paint: { 'background-color': BACKGROUND } }],
+}
+
+/**
+ * Answers the IGN style the generated pages embed with a background-only
+ * style, so a page whose map loads on opening renders it without network or
+ * failed requests. Scenarios that observe or fail the cartography intercept
+ * it again; their handler takes precedence.
+ */
+export async function serveBlankCartography(page) {
+  await page.route(`https://${CARTOGRAPHY_HOSTS[0]}${STYLE_PATH}`, (route) => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify(blankStyle),
+  }))
+}
+
 const mapBlock = (page) => page.locator('section[data-route-map]')
 const mapControl = (page) => mapBlock(page).locator('button[data-map-control]')
 const mapStatus = (page) => mapBlock(page).getByRole('status')
@@ -152,15 +171,16 @@ async function waitForSummary(page, text) {
   await summary(page).getByLabel(text.day).waitFor({ timeout: WAIT_MS })
 }
 
-// Explicit keyboard activation at `width` that draws and fits the whole
-// track, keeps focus, localizes the zoom controls, lets the keyboard leave the
-// map, keeps wheel scrolling on the page, never geolocates and does not
-// overflow horizontally.
-const mapActivation = (base, path, prefix, text, width) => async (page) => {
+// The generated page discloses the map and loads nothing; once hydrated, the
+// map at `width` loads by itself and draws and fits the whole track without a
+// control, localizes the zoom controls, lets the keyboard leave the map, keeps
+// wheel scrolling on the page, never geolocates and does not overflow
+// horizontally.
+const mapLoading = (base, path, prefix, text, width) => async (page) => {
   const url = `${base}${path(prefix, staticRoute)}`
   const html = await (await fetch(url)).text()
-  if (!html.includes(text.notice) || !html.includes(text.show) || html.includes('maplibre')) {
-    throw new Error('generated page does not offer the map without loading it')
+  if (!html.includes(text.notice) || html.includes('data-map-control') || html.includes('maplibre')) {
+    throw new Error('generated page does not disclose the map without loading it')
   }
   const cartography = await interceptCartography(page, base)
   const styles = []
@@ -169,22 +189,18 @@ const mapActivation = (base, path, prefix, text, width) => async (page) => {
   await page.setViewportSize({ width, height: 800 })
   await page.goto(url)
   await waitForSummary(page, text)
-  if (cartography.requests.length + styles.length > 0 || await page.locator('.maplibregl-map').count() > 0) {
-    throw new Error('the map loaded before activation')
-  }
-  await focusByTab(page, mapControl(page))
-  await page.keyboard.press('Enter')
   await expectText(mapStatus(page), text.ready)
-  await assertFocused(mapControl(page))
-  if (await mapControl(page).getAttribute('aria-disabled') !== 'true') throw new Error('ready control accepts a new attempt')
+  if (await mapControl(page).count() !== 0) throw new Error('a loaded map offers a control')
+  if (styles.length === 0) throw new Error('the map library was never loaded')
   await assertWholeTrack(page)
   const zoomIn = mapBlock(page).getByRole('button', { name: text.zoomIn })
   await focusByTab(page, zoomIn)
   await page.keyboard.press('Enter')
   await expectText(mapStatus(page), text.ready)
   await focusByTab(page, summary(page).getByLabel(text.day))
-  const before = await page.evaluate(() => window.scrollY)
+  // Hovering scrolls the canvas into view, so the wheel is measured from there.
   await mapBlock(page).locator('canvas').hover()
+  const before = await page.evaluate(() => window.scrollY)
   await page.mouse.wheel(0, 400)
   await page.waitForFunction((start) => window.scrollY > start, before, { timeout: WAIT_MS })
   if (await page.evaluate(() => window.__geolocationCalls) !== 0) throw new Error('the map requested geolocation')
@@ -194,8 +210,9 @@ const mapActivation = (base, path, prefix, text, width) => async (page) => {
   if (await page.evaluate(() => document.documentElement.scrollWidth) > width) throw new Error(`page overflows at ${width} px`)
 }
 
-// A failed map keeps every route control usable, offers an explicit retry
-// that keeps focus, and recovers without consulting the route again.
+// A map that fails while loading keeps every route control usable, offers an
+// explicit retry without taking focus, and recovers without consulting the
+// route again, keeping focus on the retry control.
 const mapFailure = (base, path, prefix, text) => async (page) => {
   const cartography = await interceptCartography(page, base)
   cartography.failStyle = true
@@ -203,10 +220,8 @@ const mapFailure = (base, path, prefix, text) => async (page) => {
   page.on('request', (request) => request.url().endsWith('/evaluation') && consultations.push(request.url()))
   await page.goto(`${base}${path(prefix, staticRoute)}`)
   await waitForSummary(page, text)
-  await focusByTab(page, mapControl(page))
-  await page.keyboard.press('Enter')
   await expectText(mapStatus(page), text.failed)
-  await assertFocused(mapControl(page))
+  if (await mapControl(page).evaluate((control) => control === document.activeElement)) throw new Error('failure took focus')
   if ((await mapControl(page).innerText()).trim() !== text.retry) throw new Error('failed map offers no retry')
   if (await page.locator('.maplibregl-map').count() !== 0) throw new Error('failed map stays mounted')
   const select = summary(page).getByLabel(text.day)
@@ -223,23 +238,33 @@ const mapFailure = (base, path, prefix, text) => async (page) => {
   assertPrivateRequests(cartography)
 }
 
-// Leaving the route removes the map and starts no further cartography
-// request. MapLibre keeps its one pooled worker for the page once loaded
-// (its global dispatcher holds the pool), so the proof bounds workers instead:
-// returning and opening the map again must not add any.
+// Leaving the route removes its map; the catalogue loads its own, so the only
+// map left is the catalogue's and cartography settles once it is ready.
+// MapLibre keeps its one pooled worker for the page once loaded (its global
+// dispatcher holds the pool), so the proof bounds workers instead: returning,
+// which loads the route map again, must not add any.
 export const MAPLIBRE_POOL_WORKERS = 1
 
 async function openThenLeave(page, cartography, text) {
   await waitForSummary(page, text)
-  await mapControl(page).click()
   await expectText(mapStatus(page), text.ready)
   await page.getByRole('link', { name: text.catalogueLink }).click()
   await page.getByRole('heading', { level: 1, name: text.catalogueTitle }).waitFor({ timeout: WAIT_MS })
-  await page.waitForFunction(() => document.querySelectorAll('.maplibregl-map').length === 0, null, { timeout: WAIT_MS })
-  const requestsAfterLeaving = cartography.requests.length
-  await page.waitForTimeout(500)
-  if (cartography.requests.length !== requestsAfterLeaving) throw new Error('cartography requests continued after leaving')
+  await expectText(page.locator('[data-catalogue-map] [role="status"]'), text.catalogueReady)
+  await page.waitForFunction(() => document.querySelector('[data-route-map]') === null
+    && [...document.querySelectorAll('.maplibregl-map')].every((map) => map.closest('[data-catalogue-map]') !== null), null, { timeout: WAIT_MS })
+  await settled(cartography)
   if (page.workers().length > MAPLIBRE_POOL_WORKERS) throw new Error(`${page.workers().length} map workers after leaving`)
+}
+
+// Waits until no cartography request has started for half a second.
+async function settled(cartography) {
+  for (let waited = 0; ; waited += 500) {
+    if (waited >= WAIT_MS) throw new Error('cartography requests never settled after leaving')
+    const before = cartography.requests.length
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    if (cartography.requests.length === before) return
+  }
 }
 
 const mapCleanup = (base, path, prefix, text) => async (page) => {
@@ -255,31 +280,35 @@ const mapCleanup = (base, path, prefix, text) => async (page) => {
 
 const text = {
   gl: {
-    day: 'Día', notice: 'O mapa descarga a cartografía do Instituto Geográfico Nacional', show: 'Mostrar mapa',
+    day: 'Día', notice: 'O mapa descarga a cartografía do Instituto Geográfico Nacional',
     retry: 'Reintentar mapa', ready: 'Mapa cargado co trazado completo da ruta.', failed: 'Non foi posible mostrar o mapa.',
     zoomIn: 'Achegar', dayStatus: 'martes, 6/10/2026', catalogueLink: 'Volver ao catálogo de rutas',
-    catalogueTitle: 'Rutas de sendeirismo',
+    catalogueTitle: 'Rutas de sendeirismo', catalogueReady: 'Mapa cargado coas rutas da lista.',
   },
   es: {
-    day: 'Día', notice: 'El mapa descarga la cartografía del Instituto Geográfico Nacional', show: 'Mostrar mapa',
+    day: 'Día', notice: 'El mapa descarga la cartografía del Instituto Geográfico Nacional',
     retry: 'Reintentar mapa', ready: 'Mapa cargado con el trazado completo de la ruta.', failed: 'No ha sido posible mostrar el mapa.',
     zoomIn: 'Acercar', dayStatus: 'martes, 6/10/2026', catalogueLink: 'Volver al catálogo de rutas',
-    catalogueTitle: 'Rutas de senderismo',
+    catalogueTitle: 'Rutas de senderismo', catalogueReady: 'Mapa cargado con las rutas de la lista.',
   },
 }
 
 // MapLibre aborts cartography requests it no longer needs after a fit or a
 // zoom; how many depends on timing, so only those cancellations are allowed.
+// A cartography request the browser abandoned: MapLibre cancels tiles it no
+// longer needs, and leaving a page while its map loads aborts the style.
+export const abortedCartography = (url, errorText) => errorText === 'net::ERR_ABORTED'
+  && CARTOGRAPHY_HOSTS.includes(new URL(url).host)
 export const cancelledCartography = (problem) => /^failed https:\/\/(vt-mapabase|xyz-mdt)\.idee\.es\/\S+ net::ERR_ABORTED$/.test(problem)
 const styleFailure = [`500 ${STYLE_PATH}`, cancelledCartography]
 
 /** Deterministic map scenarios as [name, expected problems, body]. */
 export function mapScenarios(base, path) {
   return [
-    ['gl map loads only on activation and draws the whole track by keyboard', [cancelledCartography], mapActivation(base, path, '', text.gl, 1280)],
-    ['es map at 320 px loads only on activation and fits the whole track by keyboard', [cancelledCartography], mapActivation(base, path, '/es', text.es, 320)],
+    ['gl map loads once hydrated and draws the whole track, zooming by keyboard', [cancelledCartography], mapLoading(base, path, '', text.gl, 1280)],
+    ['es map at 320 px loads once hydrated and fits the whole track, zooming by keyboard', [cancelledCartography], mapLoading(base, path, '/es', text.es, 320)],
     ['gl map failure keeps the route usable and retries by keyboard', styleFailure, mapFailure(base, path, '', text.gl)],
-    ['es map is removed on leaving and adds no worker when opened again', [cancelledCartography], mapCleanup(base, path, '/es', text.es)],
+    ['es map is removed on leaving and adds no worker when loaded again', [cancelledCartography], mapCleanup(base, path, '/es', text.es)],
   ]
 }
 
@@ -287,13 +316,14 @@ export function mapScenarios(base, path) {
 // interception. It proves feasibility against the live service; an outage is
 // reported as a provider failure, never as deterministic acceptance.
 const officialSmoke = (base, path) => async (page) => {
+  // The runner answers the style for every scenario; this one needs the real service.
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
   const failures = []
   page.on('response', (answer) => {
     if (CARTOGRAPHY_HOSTS.includes(new URL(answer.url()).host) && answer.status() >= 400) failures.push(`${answer.status()} ${answer.url()}`)
   })
   await page.goto(`${base}${path('', staticRoute)}`)
   await waitForSummary(page, text.gl)
-  await mapControl(page).click()
   await mapStatus(page).filter({ hasText: /Mapa cargado|Non foi posible/ }).waitFor({ timeout: 20_000 })
   const outcome = (await mapStatus(page).innerText()).trim()
   if (outcome !== text.gl.ready) throw new Error(`official cartography: ${outcome}; failures ${failures.join(', ') || 'none'}`)

@@ -236,20 +236,33 @@ watch([shownEvaluation, () => shownRoute.value?.id], ([evaluation, id], [, previ
       {{ text.retry }}
     </button>
     <template v-if="shownRoute">
-      <RouteFacts
-        ref="routeFacts"
-        :locale="locale"
-        :route="shownRoute"
-      />
-      <RouteDetailMap
-        v-if="mapStyleUrl && shownPublication"
-        ref="routeMap"
-        :locale="locale"
-        :route-id="shownRoute.id"
-        :publication-token="shownPublication.publicationToken"
-        :track="shownRoute.track"
-        :style-url="mapStyleUrl"
-      />
+      <div
+        data-route-overview
+        class="grid grid-cols-1 items-start gap-6"
+        :class="{ 'lg:grid-cols-12': mapStyleUrl && shownPublication }"
+      >
+        <div
+          data-route-facts
+          class="space-y-6"
+          :class="{ 'lg:col-span-5': mapStyleUrl && shownPublication }"
+        >
+          <RouteFacts
+            ref="routeFacts"
+            :locale="locale"
+            :route="shownRoute"
+          />
+        </div>
+        <RouteDetailMap
+          v-if="mapStyleUrl && shownPublication"
+          ref="routeMap"
+          class="lg:col-span-7"
+          :locale="locale"
+          :route-id="shownRoute.id"
+          :publication-token="shownPublication.publicationToken"
+          :track="shownRoute.track"
+          :style-url="mapStyleUrl"
+        />
+      </div>
       <RouteEvaluationSummary
         :key="routeId"
         ref="summary"

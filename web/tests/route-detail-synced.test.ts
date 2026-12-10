@@ -103,7 +103,7 @@ describe('RouteDetail of a synced route', () => {
 
     expect(detail.get('h1').text()).toBe('Sigüeiro-Santiago')
     expect(detail.get('h1').attributes('lang')).toBe('')
-    expect(rows(detail, 'article > dl')).toEqual([
+    expect(rows(detail, '[data-route-facts] > dl')).toEqual([
       ['Duración prevista', '4 h 43 min (estimada por Sae Fora)'],
       ['Distancia', '16,1 km'],
       ['Desnivel positivo', '266 m'],
@@ -135,7 +135,7 @@ describe('RouteDetail of a synced route', () => {
     const detail = mountDetail('es', route({ name: { text: 'Ruta da Pedra e da Auga', lang: 'gl' }, source: osmSource() }))
 
     expect(detail.get('h1').attributes('lang')).toBe('gl')
-    expect(rows(detail, 'article > dl')[0]).toEqual(['Duración prevista', '4 h 43 min (indicada por la fuente)'])
+    expect(rows(detail, '[data-route-facts] > dl')[0]).toEqual(['Duración prevista', '4 h 43 min (indicada por la fuente)'])
     expect(rows(detail, '[data-route-source] > dl').map(([term]) => term)).toEqual([
       'Fuente', 'Autoría', 'Atribución', 'Licencia', 'Última actualización del registro en la fuente',
       'Fecha de extracción', 'Modelo de elevaciones',

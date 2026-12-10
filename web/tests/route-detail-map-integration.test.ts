@@ -125,8 +125,6 @@ async function withReadyMap(first: EvaluationResult = success(response())) {
   const detail = mountDetail()
   settlements[0]!(first)
   await flushPromises()
-  await mapControl(detail).trigger('click')
-  await nextTick()
   await library.current!.resolve()
   const map = library.current!.maps[0]!
   render(map)
@@ -156,20 +154,21 @@ afterEach(() => {
 })
 
 describe('RouteDetail map placement', () => {
-  it('places the map after the facts and access note and before the windows, loading nothing', async () => {
+  it('pairs the facts with the map in one overview before the windows and loads the map once', async () => {
     const settlements = deferredRequests()
     const detail = mountDetail()
     settlements[0]!(success(response()))
     await flushPromises()
-    const children = [...detail.get('article').element.children]
-    const accessNote = children.findIndex((child) => child.textContent === messages.gl.detail.accessNote)
-    const map = children.indexOf(mapBlock(detail).element)
-    const summary = children.indexOf(detail.get('section[aria-labelledby="route-evaluation-title"]').element)
-    expect(accessNote).toBeGreaterThan(-1)
-    expect(map).toBe(accessNote + 1)
-    expect(summary).toBeGreaterThan(map)
-    expect(mapControl(detail).text()).toBe(TEXT.show)
-    expect(library.current!.load).not.toHaveBeenCalled()
+    const overview = detail.get('[data-route-overview]')
+    const [facts, map] = [...overview.element.children]
+    expect(facts!.textContent).toContain(messages.gl.detail.accessNote)
+    expect(map).toBe(mapBlock(detail).element)
+    const article = [...detail.get('article').element.children]
+    const summary = detail.get('section[aria-labelledby="route-evaluation-title"]').element
+    expect(article.indexOf(summary)).toBeGreaterThan(article.indexOf(overview.element))
+    expect(overview.classes()).toContain('lg:grid-cols-12')
+    expect(mapBlock(detail).find('[data-map-control]').exists()).toBe(false)
+    expect(library.current!.load).toHaveBeenCalledTimes(1)
     expect(mockedGetRouteEvaluation).toHaveBeenCalledTimes(1)
   })
 
@@ -179,6 +178,7 @@ describe('RouteDetail map placement', () => {
     settlements[0]!(success(response()))
     await flushPromises()
     expect(mapBlock(detail).exists()).toBe(false)
+    expect(detail.get('[data-route-overview]').classes()).not.toContain('lg:grid-cols-12')
   })
 
   it('draws the shown publication track from the configured style', async () => {
@@ -220,21 +220,20 @@ describe('RouteDetail map across consultations', () => {
     expect(mapStatus(detail)).toBe(TEXT.ready)
   })
 
-  it('resets to activation when an accepted refresh carries another publication', async () => {
+  it('replaces the map when an accepted refresh carries another publication', async () => {
     const { detail, settlements, map } = await withReadyMap()
     await refreshControl(detail).trigger('click')
     settlements[1]!(success(response({ publicationToken: NEW_TOKEN })))
     await flushPromises()
     expect(map.removals).toBe(1)
-    expect(mapBlock(detail).find('[data-map-canvas]').exists()).toBe(false)
-    expect(mapControl(detail).text()).toBe(TEXT.show)
+    expect(library.current!.load).toHaveBeenCalledTimes(2)
+    expect(mapStatus(detail)).toBe(TEXT.loading)
   })
 
-  it('resets a map opened on the static publication when the live one differs', async () => {
+  it('replaces a map opened on the static publication when the live one differs', async () => {
     const settlements = deferredRequests()
-    const detail = mountDetail()
-    await mapControl(detail).trigger('click')
-    await nextTick()
+    mountDetail()
+    await flushPromises()
     await library.current!.resolve()
     const map = library.current!.maps[0]!
     render(map)
@@ -242,7 +241,7 @@ describe('RouteDetail map across consultations', () => {
     settlements[0]!(success(response({ publicationToken: NEW_TOKEN })))
     await flushPromises()
     expect(map.removals).toBe(1)
-    expect(mapControl(detail).attributes('aria-disabled')).toBeUndefined()
+    expect(library.current!.load).toHaveBeenCalledTimes(2)
   })
 
   it('removes the map on route change', async () => {
@@ -273,8 +272,10 @@ describe('RouteDetail map focus on withdrawal', () => {
     expect(document.activeElement).toBe(detail.get('article > [role="status"]').element)
   })
 
-  it('moves focus from the map control to the unavailable status', async () => {
-    const { detail, settlements } = await withReadyMap()
+  it('moves focus from the map retry control to the unavailable status', async () => {
+    const { detail, settlements, map } = await withReadyMap()
+    map.emit('error', {})
+    await flushPromises()
     await refreshControl(detail).trigger('click')
     mapControl(detail).element.focus()
     settlements[1]!(failure(404))

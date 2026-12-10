@@ -25,7 +25,7 @@ JavaScript e permite cambiar de idioma sen saír da explicación.
 Na mesma navegación, «Fontes e licenzas» («Fuentes y licencias») reúne a
 procedencia, os usos e as condicións publicadas para cada conxunto de datos.
 «Privacidade e condicións» («Privacidad y condiciones») explica que datos
-se envían ao buscar, consultar, activar o mapa ou compartir unha ligazón.
+se envían ao buscar, consultar, cargar o mapa ou compartir unha ligazón.
 «Estado do servizo» («Estado del servicio») comproba por separado a
 dispoñibilidade da API e a data de referencia da execución promovida de WRF
 1 km no arquivo monitorizado. O aviso de antigüidade aparece cando a
@@ -279,16 +279,14 @@ nin cambia a dirección ou o historial do navegador.
 
 ## 10. Ver e preparar o punto nun mapa
 
-Despois do resultado está o bloque «Mapa do punto» («Mapa del punto»). Antes
-de cargar nada avisa de que o mapa descarga a cartografía directamente dos
-servidores do Instituto Geográfico Nacional (IGN): ao mostralo, e cada vez que
-o moves ou achegas, reciben o teu enderezo IP e a zona que miras. A consulta
-funciona igual sen el. Abrir a páxina, buscar, confirmar, cambiar a duración
-ou o día e percorrer o historial non o activan.
+Xunto ao resultado está o bloque «Mapa do punto» («Mapa del punto»): á
+dereita na pantalla ancha, debaixo nas estreitas. Avisa de que o mapa descarga
+a cartografía directamente dos servidores do Instituto Geográfico Nacional
+(IGN): ao abrir a páxina, e cada vez que o moves ou achegas, reciben o teu
+enderezo IP e a zona que miras. A consulta funciona igual sen el.
 
-Para velo, preme «Mostrar mapa». O botón segue no mesmo sitio e co foco
-mentres carga, e o estado anuncia «Cargando o mapa.» e despois «Mapa
-cargado.». O mapa centra o punto confirmado; sen punto confirmado mostra
+O mapa carga só ao abrir a páxina, sen premer nada, e o estado anuncia
+«Cargando o mapa.» e despois «Mapa cargado.». O mapa centra o punto confirmado; sen punto confirmado mostra
 Galicia. A lenda explica as dúas marcas pola súa forma, non só pola cor: un
 círculo cheo sinala o punto confirmado da consulta e un cadrado baleiro con
 bordo descontinuo, o punto preparado nos campos e aínda sen confirmar. Ningunha
@@ -324,12 +322,12 @@ punto conservan a vista que axustaches. Mover ou achegar o mapa non cambia o
 punto nin consulta o tempo.
 
 Se o mapa non carga en 15 segundos ou falla, desaparece, o estado explica que
-a consulta segue dispoñible e o mesmo botón pasa a «Reintentar mapa». Non se
-reintenta só; o reintento usa o último punto confirmado e o punto preparado
+a consulta segue dispoñible e aparece o botón «Reintentar mapa», sen mover o
+foco. Non se reintenta só; o reintento usa o último punto confirmado e o punto preparado
 que haxa nos campos. Os campos, o nome e o resultado non cambian co fallo, e
 podes seguir confirmando coordenadas sen mapa. Un mapa fallado ou substituído
-xa non prepara puntos. Volver abrir a páxina ou cambiar de idioma deixa o mapa
-sen activar.
+xa non prepara puntos. Volver abrir a páxina ou cambiar de idioma carga un
+mapa novo.
 
 ## Consultar observacións históricas
 

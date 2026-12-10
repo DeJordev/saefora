@@ -4,7 +4,7 @@
  * without relocation or old weather, and corrected (M6); unavailable
  * eligibility is a retryable failure that keeps point and duration (M7); a
  * failed map style (M8) and a lost WebGL context (M9) remove only the map,
- * which retries on request at the latest confirmed point.
+ * which loads on opening and retries on request at the latest confirmed point.
  *
  * Refusals are scripted API answers: the browser proves their presentation,
  * not the server's geographic admission. The style failure is the fixture's
@@ -57,10 +57,19 @@ async function enter(page: Page, copy: Copy, latitude: string, longitude: string
   await field(page, copy.longitude).fill(longitude)
 }
 
-/** Requests the map explicitly and returns its canvas box, scrolled into view, once the real map is ready. */
-async function showMap(page: Page, copy: Copy): Promise<Box> {
-  await mapControl(page).click()
+/** Returns the canvas box, scrolled into view, once the map loaded on opening is ready. */
+async function loadedMap(page: Page, copy: Copy): Promise<Box> {
   await expect(mapStatus(page)).toHaveText(copy.ready)
+  await mapCanvas(page).scrollIntoViewIfNeeded()
+  return stableBox(page, mapCanvas(page))
+}
+
+/** Retries a failed map from its control and returns its canvas box once ready; the control keeps focus. */
+async function retryMap(page: Page, copy: Copy): Promise<Box> {
+  await mapControl(page).focus()
+  await page.keyboard.press('Enter')
+  await expect(mapStatus(page)).toHaveText(copy.ready)
+  await expect(mapControl(page)).toBeFocused()
   await mapCanvas(page).scrollIntoViewIfNeeded()
   return stableBox(page, mapCanvas(page))
 }
@@ -118,7 +127,7 @@ test.describe('desktop', () => {
     await confirmButton(page, gl).click()
     await expect(status(page)).toHaveText('Valoración cargada: 5 xanelas candidatas en total.')
     await expect(rows(page)).toHaveCount(4)
-    const box = await showMap(page, gl)
+    const box = await loadedMap(page, gl)
 
     // A click across the river prepares that exterior point; confirming it is refused as it is.
     const exterior = await prepareOnMap(page, gl, over(tui), valenca, 'Punto preparado nos campos de coordenadas. Confírmao para consultar o tempo.')
@@ -176,8 +185,8 @@ test.describe('desktop', () => {
       await expect(rows(page)).toHaveCount(4)
     }
 
-    // Lost while focus is inside the map: focus returns to the control that retries it.
-    let box = await showMap(page, es)
+    // Lost while focus is inside the map: focus moves to the control that retries it.
+    let box = await loadedMap(page, es)
     await field(page, es.latitude).fill('42.8906')
     await expectMarker(page, 'draft', screenOf(over(pointA), box, { latitude: 42.8906, longitude: -8.5457 }))
     await mapCanvas(page).focus()
@@ -187,7 +196,7 @@ test.describe('desktop', () => {
     await expect(mapControl(page)).toBeFocused()
 
     // Retried on request and lost while focus is elsewhere: focus stays where it was.
-    box = await showMap(page, es)
+    box = await retryMap(page, es)
     await expectMarker(page, 'confirmed', centreOf(box))
     await field(page, es.latitude).focus()
     await loseWebGLContext(page)
@@ -210,7 +219,7 @@ test.describe('375 px', () => {
     const requests = observeEvaluations(page)
     await page.goto('/es/localizaciones/')
     await page.getByLabel('Duración de las ventanas', { exact: true }).selectOption('4')
-    const box = await showMap(page, es)
+    const box = await loadedMap(page, es)
     const point = await prepareOnMap(page, es, galicia, pointA, 'Punto preparado en los campos de coordenadas. Confírmalo para consultar el tiempo.')
     const request = { latitude: Number(point.latitude), longitude: Number(point.longitude), durationHours: 4 } as const
     location.answerEvaluation(request, evaluationRefusal('eligibility_unavailable'))
@@ -238,14 +247,13 @@ test.describe('375 px', () => {
     location.expectClean()
   })
 
-  test('M8 gl: a failed map style keeps drafts and the HTML consultation, and an explicit retry shows the latest confirmed point', async ({ page, location }) => {
+  test('M8 gl: a map style failing on opening keeps drafts and the HTML consultation, and an explicit retry shows the latest confirmed point', async ({ page, location }) => {
     const requests = observeEvaluations(page)
     const confirmA = coordinateRequest(pointA)
     location.answerEvaluation(confirmA, coordinateAnswer(confirmA, essentialEvaluation(2)))
     location.failMapStyle()
     await page.goto('/localizacions/')
     await enter(page, gl, '42,8806', '-8.5457')
-    await mapControl(page).click()
 
     const expectFailedOnce = async () => {
       await expect(mapStatus(page)).toHaveText('Non foi posible mostrar o mapa. A consulta segue dispoñible nesta páxina.')
@@ -255,7 +263,7 @@ test.describe('375 px', () => {
       expect(location.cartography.styleRequests).toEqual([location.cartography.styleURL])
     }
     await expectFailedOnce()
-    await expect(mapControl(page)).toBeFocused()
+    await expect(mapControl(page)).not.toBeFocused()
     await expect(field(page, gl.latitude)).toHaveValue('42,8806')
     await expect(field(page, gl.longitude)).toHaveValue('-8.5457')
 
@@ -269,8 +277,8 @@ test.describe('375 px', () => {
 
     // Retried on request with the style available again, the map opens over the point confirmed meanwhile.
     location.cartography.failStyle = false
-    const box = await showMap(page, gl)
-    await expect(mapControl(page)).toHaveText('Mostrar mapa')
+    const box = await retryMap(page, gl)
+    await expect(mapControl(page)).toHaveText('Reintentar mapa')
     await expectMarker(page, 'confirmed', centreOf(box))
     await field(page, gl.latitude).fill('42.8906')
     await expectMarker(page, 'draft', screenOf(over(pointA), box, { latitude: 42.8906, longitude: -8.5457 }))

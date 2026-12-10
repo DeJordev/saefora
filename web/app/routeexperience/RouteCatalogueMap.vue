@@ -1,14 +1,15 @@
 <script setup lang="ts">
 /**
- * The optional catalogue map: approximate markers of the loaded routes over
- * the configured IGN style, shown only after an explicit request, and the
- * explicit area controls.
+ * The catalogue map: approximate markers of the loaded routes over the
+ * configured IGN style, loaded automatically once the page is hydrated, and
+ * the explicit area controls.
  *
- * Before activation, including in generated HTML, the block explains that the
- * map contacts external cartography servers and loads nothing. The activation
- * control behaves as in the route detail map: it keeps focus, has one attempt
- * at a time and retries only on request after a failure. A failure or
- * unmount removes the map; focus a removed map descendant held returns to the
+ * Generated HTML explains that the map contacts external cartography servers
+ * and reserves the map's height, but loads nothing; without JavaScript the
+ * catalogue stays complete without it. Mounting starts one attempt. As in the
+ * route detail map, a failure shows a retry control that then keeps focus,
+ * has one attempt at a time and retries only on request. A failure or unmount
+ * removes the map; focus a removed map descendant held moves to the retry
  * control, never when it has since moved elsewhere.
  *
  * Moving the map only marks the view as pending. "Buscar nesta zona" emits the
@@ -19,10 +20,10 @@
  * request they start never takes their focus. Markers and selection follow
  * the props; the component never requests routes.
  *
- * A restored view recreates a map that was activated in this tab at that
- * view, with its canvas in the first render so the page layout is complete
- * when the router restores scrolling, and without moving focus. Only a ready
- * map reports its view for such a restoration.
+ * A restored view recreates the map at the view it had earlier in this tab;
+ * the canvas is in the first render, so the page layout is complete when the
+ * router restores scrolling. Only a ready map reports its view for such a
+ * restoration.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 
@@ -65,7 +66,7 @@ type MapState = 'idle' | 'loading' | 'ready' | 'failed'
 
 const headingId = useId()
 const text = computed(() => messages[props.locale].catalogueMap)
-const state = ref<MapState>(props.restoredView === undefined ? 'idle' : 'loading')
+const state = ref<MapState>('idle')
 const busy = computed(() => state.value === 'loading' || state.value === 'ready')
 const moved = ref(props.restoredView?.pendingArea === true)
 const invalidArea = ref(false)
@@ -87,6 +88,8 @@ const areaMessage = computed(() => {
 const resettable = computed(() => props.appliedArea !== undefined || busy.value)
 const markers = computed(() => props.routes.flatMap((route) => routeMarker(route)))
 const unplaced = computed(() => markers.value.length < props.routes.length)
+// Once a failure shows the retry control, it stays to keep focus through retries.
+const retryable = ref(false)
 const control = ref<HTMLButtonElement>()
 const canvas = ref<HTMLDivElement>()
 let session: CatalogueMapSession | undefined
@@ -107,21 +110,22 @@ function close(next: MapState): Promise<void> {
     session = undefined
     moved.value = false
     invalidArea.value = false
+    retryable.value ||= next === 'failed'
     state.value = next
   })
 }
 
-async function activate(): Promise<void> {
+async function activate(view: MapView | undefined): Promise<void> {
   if (busy.value) {
     return
   }
   state.value = 'loading'
   await nextTick()
-  open(undefined)
+  open(view)
 }
 
 function open(view: MapView | undefined): void {
-  if (state.value !== 'loading' || canvas.value === undefined) {
+  if (state.value !== 'loading' || !canvas.value) {
     return
   }
   session = openCatalogueMap(
@@ -172,7 +176,7 @@ function activatedView(): MapView | undefined {
 defineExpose({ activatedView })
 
 watch(markers, (current) => session?.setMarkers(current))
-onMounted(() => open(props.restoredView))
+onMounted(() => activate(props.restoredView))
 watch(() => props.selectedRouteId, (routeId) => session?.select(routeId))
 onBeforeUnmount(() => session?.dispose())
 </script>
@@ -197,14 +201,15 @@ onBeforeUnmount(() => session?.dispose())
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <button
+          v-if="retryable"
           ref="control"
           data-map-control
           type="button"
           :aria-disabled="busy ? 'true' : undefined"
           class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-primary bg-primary px-4 py-2 text-sm font-semibold text-on-primary transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-disabled:cursor-not-allowed aria-disabled:opacity-70"
-          @click="activate"
+          @click="activate(undefined)"
         >
-          {{ state === 'failed' ? text.retry : text.show }}
+          {{ text.retry }}
         </button>
         <button
           v-if="busy"
@@ -226,10 +231,11 @@ onBeforeUnmount(() => session?.dispose())
         </button>
       </div>
     </div>
+    <!-- Reserves the lines of the loading and ready messages, so loading shifts nothing. -->
     <p
       role="status"
       aria-live="polite"
-      class="m-0 text-sm text-ink-muted"
+      class="m-0 min-h-10 text-sm text-ink-muted sm:min-h-5"
     >
       {{ statusMessage }}
     </p>
@@ -257,14 +263,16 @@ onBeforeUnmount(() => session?.dispose())
           {{ text.unplaced }}
         </p>
       </div>
-      <div
-        ref="canvas"
-        data-map-canvas
-        class="catalogue-map-canvas h-[clamp(16rem,50vh,26rem)] w-full overflow-hidden rounded-xl border border-border [color-scheme:light]"
-        @focusin="mapFocus.entered"
-        @focusout="mapFocus.left"
-      />
     </template>
+    <noscript>{{ text.noScript }}</noscript>
+    <div
+      v-if="state !== 'failed'"
+      ref="canvas"
+      data-map-canvas
+      class="catalogue-map-canvas h-[clamp(16rem,50vh,26rem)] w-full overflow-hidden rounded-xl border border-border [color-scheme:light]"
+      @focusin="mapFocus.entered"
+      @focusout="mapFocus.left"
+    />
     <p
       data-map-credit
       class="m-0 text-xs text-ink-muted"

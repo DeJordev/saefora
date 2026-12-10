@@ -48,7 +48,7 @@ conserva:
 | Centro da cela e puntos efectivos da fonte | MeteoSIX e caché | Xeración técnica da execución observada |
 | Resposta orixinal de MeteoSIX | Caché | Comprimida coa súa xeración |
 | Coordenada dunha ligazón compartida | Só o fragmento da URL, que o navegador non envía no pedido da páxina nin no `Referer` | Nada |
-| Zona mirada no mapa activado | Servidores de cartografía do IGN, polas teselas, sen `Referer` nin cookies do sitio | Nada en Sae Fora |
+| Zona mirada no mapa, que carga ao abrir a páxina | Servidores de cartografía do IGN, polas teselas, sen `Referer` nin cookies do sitio | Nada en Sae Fora |
 
 A busca e a resolución de nomes, os borradores sen confirmar, os puntos fóra
 de Galicia, as peticións mal formadas e os fallos da fonte non escriben na

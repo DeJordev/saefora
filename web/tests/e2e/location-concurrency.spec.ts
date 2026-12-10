@@ -104,10 +104,10 @@ async function refreshFailsThenRetries(page: Page, failing: Hold): Promise<void>
   await expect(retry).toBeFocused()
 }
 
-/** Every scenario keeps strict request/error accounting and leaves the map inactive. */
+/** Every scenario keeps strict request/error accounting and never reloads the map loaded on opening. */
 async function expectClean(page: Page, location: LocationFixture): Promise<void> {
-  await expect(page.locator('[data-map-canvas] canvas')).toHaveCount(0)
-  expect(location.cartography.styleRequests).toEqual([])
+  await expect(page.locator('[data-map-canvas] canvas')).toHaveCount(1)
+  expect(location.cartography.styleRequests).toEqual([location.cartography.styleURL])
   location.expectClean()
 }
 

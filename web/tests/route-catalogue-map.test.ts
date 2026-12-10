@@ -1,6 +1,7 @@
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { createSSRApp, nextTick } from 'vue'
+import { renderToString } from 'vue/server-renderer'
 
 import RouteCatalogueMap from '../app/routeexperience/RouteCatalogueMap.vue'
 import type { CatalogueMapCallbacks, CatalogueMapRequest, CatalogueMarker, MapView } from '../app/routeexperience/catalogue-map'
@@ -100,37 +101,60 @@ function areaState(map: VueWrapper) {
   return map.get('[data-area-state]').text()
 }
 
-async function activate(map: VueWrapper) {
-  control(map).element.focus()
-  await control(map).trigger('click')
+/** Lets the session opened on mount start, and returns it. */
+async function opened() {
+  await nextTick()
   await nextTick()
   return sessions.at(-1)!
 }
 
-async function activateReady(map: VueWrapper) {
-  const session = await activate(map)
+async function openedReady() {
+  const session = await opened()
   session.callbacks.ready()
   await nextTick()
   return session
 }
 
-describe('RouteCatalogueMap before activation', () => {
-  it.each<Locale>(['gl', 'es'])('explains the external cartography and opens nothing (%s)', (locale) => {
+describe('RouteCatalogueMap generated HTML', () => {
+  it.each<Locale>(['gl', 'es'])('explains the external cartography, reserves the map and opens nothing (%s)', async (locale) => {
+    const text = messages[locale].catalogueMap
+    const html = await renderToString(createSSRApp(RouteCatalogueMap, { locale, styleUrl: STYLE_URL, routes: [summary('a')], moreRemaining: false }))
+    expect(html).toContain(text.notice)
+    expect(html).toContain(`${text.creditLabel} ${text.credit}, ${text.licence}`)
+    expect(html).toContain(`<noscript>${text.noScript}</noscript>`)
+    expect(html).toContain('data-map-canvas')
+    expect(html).not.toContain('data-map-control')
+    expect(html).not.toContain('data-area-search')
+    expect(html).not.toContain(text.loading)
+    expect(sessions).toHaveLength(0)
+  })
+})
+
+describe('RouteCatalogueMap loading', () => {
+  it.each<Locale>(['gl', 'es'])('opens one session on mount with the configured style and no control (%s)', async (locale) => {
     const text = messages[locale].catalogueMap
     const map = mountMap({ locale })
     expect(map.get('h2').text()).toBe(text.title)
     expect(map.get('section').attributes('aria-labelledby')).toBe(map.get('h2').attributes('id'))
-    expect(map.text()).toContain(text.notice)
-    expect(control(map).text()).toBe(text.show)
-    expect(map.text()).toContain(`${text.creditLabel} ${text.credit}, ${text.licence}`)
-    expect(map.find('[data-map-canvas]').exists()).toBe(false)
-    expect(searchButton(map).exists()).toBe(false)
-    expect(sessions).toHaveLength(0)
+    const session = await opened()
+    expect(sessions).toHaveLength(1)
+    expect(session.request).toMatchObject({ styleUrl: STYLE_URL, uiStrings: text.controls })
+    expect(session.request.area).toBeUndefined()
+    expect(session.request.container).toBe(map.get('[data-map-canvas]').element)
+    expect(status(map)).toBe(text.loading)
+    expect(map.find('[data-map-control]').exists()).toBe(false)
+    session.callbacks.ready()
+    await nextTick()
+    expect(status(map)).toBe(text.ready)
+    expect(document.activeElement).toBe(document.body)
   })
 
-  it('keeps an applied area explicit and resettable without the map', async () => {
+  it('keeps an applied area explicit and resettable after the map failed', async () => {
     const text = messages.gl.catalogueMap
     const map = mountMap({ appliedArea: AREA })
+    const session = await opened()
+    session.callbacks.failed('resource')
+    await nextTick()
     expect(areaState(map)).toBe(text.appliedArea)
     expect(resetButton(map).text()).toBe(text.reset)
     expect(resetButton(map).attributes('aria-disabled')).toBeUndefined()
@@ -143,38 +167,17 @@ describe('RouteCatalogueMap before activation', () => {
     await resetButton(map).trigger('click')
     expect(map.emitted('reset')).toHaveLength(1)
   })
-})
-
-describe('RouteCatalogueMap activation', () => {
-  it.each<Locale>(['gl', 'es'])('opens one session with the configured style and keeps focus on the control (%s)', async (locale) => {
-    const text = messages[locale].catalogueMap
-    const map = mountMap({ locale })
-    const session = await activate(map)
-    expect(sessions).toHaveLength(1)
-    expect(session.request).toMatchObject({ styleUrl: STYLE_URL, uiStrings: text.controls })
-    expect(session.request.area).toBeUndefined()
-    expect(session.request.container).toBe(map.get('[data-map-canvas]').element)
-    expect(status(map)).toBe(text.loading)
-    expect(document.activeElement).toBe(control(map).element)
-    expect(control(map).attributes('aria-disabled')).toBe('true')
-    await control(map).trigger('click')
-    expect(sessions).toHaveLength(1)
-    session.callbacks.ready()
-    await nextTick()
-    expect(status(map)).toBe(text.ready)
-    expect(document.activeElement).toBe(control(map).element)
-  })
 
   it('starts from the applied area', async () => {
-    const map = mountMap({ appliedArea: AREA })
-    const session = await activate(map)
+    mountMap({ appliedArea: AREA })
+    const session = await opened()
     expect(session.request.area).toEqual(AREA)
   })
 
-  it('offers an explicit retry after a failure and returns focus taken from the map', async () => {
+  it('offers an explicit retry after a failure, moving focus taken from the map to it', async () => {
     const text = messages.gl.catalogueMap
     const map = mountMap()
-    const session = await activateReady(map)
+    const session = await openedReady()
     const marker = document.createElement('button')
     map.get('[data-map-canvas]').element.append(marker)
     marker.focus()
@@ -187,14 +190,17 @@ describe('RouteCatalogueMap activation', () => {
     expect(control(map).text()).toBe(text.retry)
     expect(document.activeElement).toBe(control(map).element)
     await control(map).trigger('click')
+    await nextTick()
     expect(sessions).toHaveLength(2)
+    expect(document.activeElement).toBe(control(map).element)
+    expect(control(map).attributes('aria-disabled')).toBe('true')
   })
 
   it('leaves focus a visitor moved elsewhere when the map fails', async () => {
     const outside = document.createElement('button')
     document.body.append(outside)
-    const map = mountMap()
-    const session = await activateReady(map)
+    mountMap()
+    const session = await openedReady()
     outside.focus()
     session.callbacks.failed('timeout')
     await nextTick()
@@ -204,10 +210,18 @@ describe('RouteCatalogueMap activation', () => {
 
   it('disposes the session once on unmount', async () => {
     const map = mountMap()
-    const session = await activateReady(map)
+    const session = await openedReady()
     map.unmount()
     wrapper = undefined
     expect(session.disposals).toBe(1)
+  })
+
+  it('opens nothing when unmounted before the mount tick settles', async () => {
+    const map = mountMap()
+    map.unmount()
+    wrapper = undefined
+    await nextTick()
+    expect(sessions).toHaveLength(0)
   })
 })
 
@@ -220,7 +234,7 @@ describe('RouteCatalogueMap markers', () => {
       summary('c', { bbox: [-8, 43, -9, 42] }),
     ]
     const map = mountMap({ locale: 'es', routes })
-    const session = await activateReady(map)
+    const session = await openedReady()
     expect(session.markers.at(-1)).toEqual([
       { id: 'a', position: [-8.5, 42.5], name: 'Cascada', lang: 'es', approximation: text.markerApproximation },
       { id: 'b', position: [-8, 42], name: 'Souto', lang: 'gl', approximation: text.markerApproximation },
@@ -232,7 +246,7 @@ describe('RouteCatalogueMap markers', () => {
   it('follows loaded pages and discloses remaining ones', async () => {
     const text = messages.gl.catalogueMap
     const map = mountMap({ moreRemaining: true })
-    const session = await activateReady(map)
+    const session = await openedReady()
     expect(map.text()).toContain(text.moreRemaining)
     expect(map.text()).not.toContain(text.unplaced)
     await map.setProps({ routes: [summary('a'), summary('b')], moreRemaining: false })
@@ -242,7 +256,7 @@ describe('RouteCatalogueMap markers', () => {
 
   it('reports a marker selection and reflects the selected route', async () => {
     const map = mountMap({ selectedRouteId: 'a' })
-    const session = await activateReady(map)
+    const session = await openedReady()
     expect(session.selections.at(-1)).toBe('a')
     session.callbacks.selected('a')
     expect(map.emitted('select')).toEqual([['a']])
@@ -255,7 +269,7 @@ describe('RouteCatalogueMap area', () => {
   it('states that results cover every route until an area is applied', async () => {
     const text = messages.gl.catalogueMap
     const map = mountMap()
-    await activateReady(map)
+    await openedReady()
     expect(areaState(map)).toBe(text.allRoutes)
     expect(searchButton(map).text()).toBe(text.search)
   })
@@ -263,7 +277,7 @@ describe('RouteCatalogueMap area', () => {
   it('only marks a moved view as pending and applies it on explicit search', async () => {
     const text = messages.gl.catalogueMap
     const map = mountMap()
-    const session = await activateReady(map)
+    const session = await openedReady()
     session.area = AREA
     session.callbacks.moved()
     await nextTick()
@@ -281,7 +295,7 @@ describe('RouteCatalogueMap area', () => {
   it('keeps results and explains an invalid view instead of searching', async () => {
     const text = messages.gl.catalogueMap
     const map = mountMap({ appliedArea: AREA })
-    const session = await activateReady(map)
+    const session = await openedReady()
     session.area = undefined
     session.callbacks.moved()
     await searchButton(map).trigger('click')
@@ -296,7 +310,7 @@ describe('RouteCatalogueMap area', () => {
   it('removes an applied area and returns the map to Galicia', async () => {
     const text = messages.gl.catalogueMap
     const map = mountMap({ appliedArea: AREA })
-    const session = await activateReady(map)
+    const session = await openedReady()
     session.callbacks.moved()
     await resetButton(map).trigger('click')
     expect(map.emitted('reset')).toHaveLength(1)
@@ -307,7 +321,7 @@ describe('RouteCatalogueMap area', () => {
 
   it('returns a moved map to Galicia without restarting results when no area is applied', async () => {
     const map = mountMap()
-    const session = await activateReady(map)
+    const session = await openedReady()
     session.callbacks.moved()
     await nextTick()
     expect(resetButton(map).attributes('aria-disabled')).toBeUndefined()
@@ -325,7 +339,7 @@ describe('RouteCatalogueMap view restoration', () => {
     const map = mountMap()
     const exposed = map.vm as unknown as { activatedView(): MapView | undefined }
     expect(exposed.activatedView()).toBeUndefined()
-    const session = await activate(map)
+    const session = await opened()
     session.view = VIEW
     expect(exposed.activatedView()).toBeUndefined()
     session.callbacks.ready()
@@ -336,14 +350,14 @@ describe('RouteCatalogueMap view restoration', () => {
     expect(exposed.activatedView()).toBeUndefined()
   })
 
-  it('recreates a previously activated map at its view with its canvas in the first render, keeping focus', async () => {
+  it('recreates the map at its earlier view with its canvas in the first render, keeping focus', async () => {
     const outside = document.createElement('a')
     outside.href = '#'
     document.body.append(outside)
     outside.focus()
     const map = mountMap({ restoredView: VIEW, appliedArea: AREA, selectedRouteId: 'a' })
     expect(map.find('[data-map-canvas]').exists()).toBe(true)
-    await nextTick()
+    await opened()
     expect(sessions).toHaveLength(1)
     expect(sessions[0]!.request).toMatchObject({ view: VIEW, area: AREA })
     expect(sessions[0]!.markers.at(-1)!.map((marker) => marker.id)).toEqual(['a'])
@@ -359,7 +373,7 @@ describe('RouteCatalogueMap view restoration', () => {
 
   it.each<Locale>(['gl', 'es'])('restores a pending area notice and clears it only on apply or reset (%s)', async (locale) => {
     const map = mountMap({ locale, appliedArea: AREA, restoredView: { ...VIEW, pendingArea: true } })
-    await nextTick()
+    await opened()
     sessions[0]!.callbacks.ready()
     sessions[0]!.area = AREA
     await nextTick()
@@ -375,10 +389,11 @@ describe('RouteCatalogueMap view restoration', () => {
 
   it('does not reuse the restored view after a failure', async () => {
     const map = mountMap({ restoredView: VIEW })
-    await nextTick()
+    await opened()
     sessions[0]!.callbacks.failed('resource')
     await nextTick()
-    await activate(map)
+    await control(map).trigger('click')
+    await nextTick()
     expect(sessions[1]!.request.view).toBeUndefined()
   })
 })

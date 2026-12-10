@@ -79,7 +79,7 @@ const locales = [
 const detailPath = (catalogue: string, id: string) => `${catalogue}${id}/`
 const evaluationURL = (page: Page) => new URL(`/api/v1/routes/${reviewedRoute.id}/evaluation`, page.url()).toString()
 const routeStatus = (page: Page) => page.locator('article > p[role="status"]')
-const routeFacts = (page: Page) => page.locator('article > dl')
+const routeFacts = (page: Page) => page.locator('[data-route-facts] > dl')
 const summaryStatus = (page: Page) => summary(page).getByRole('status').first()
 const context = (page: Page) => page.locator('section[aria-labelledby="route-forecast-context-title"]')
 const contextValue = (page: Page, label: string) =>
@@ -128,7 +128,7 @@ for (const viewport of viewports) {
         await page.goto(detailPath(locale.catalogue, overLimitRoute.id))
         await expect(summaryStatus(page)).toHaveText(locale.unsupportedDuration)
         await expect(page.locator('h1')).toHaveText(locale.overLimitName)
-        await expect(page.locator('article > dl > :is(dt, dd)')).toHaveText([...locale.overLimitFacts])
+        await expect(page.locator('[data-route-facts] > dl > :is(dt, dd)')).toHaveText([...locale.overLimitFacts])
         await expect(summary(page).locator('dl > :is(dt, dd)')).toHaveText([...locale.overLimitDurations])
         await expect(summary(page).locator('ol, select, button')).toHaveCount(0)
         expect(detail.evaluationRequests).toBe(1)
@@ -203,7 +203,7 @@ for (const viewport of viewports) {
         await open(page)
         await expect(routeStatus(page)).toHaveText(locale.unavailable)
         await expect(page.locator('h1')).toHaveText(locale.title)
-        await expect(page.locator('article > dl, article section, [data-description]')).toHaveCount(0)
+        await expect(page.locator('[data-route-facts] > dl, article section, [data-description]')).toHaveCount(0)
         await expect(page.locator('main')).not.toContainText(locale.reviewedName)
         await expect(page).not.toHaveTitle(new RegExp(locale.reviewedName))
         await expect(page.getByRole('link', { name: locale.catalogueLink })).toHaveAttribute('href', locale.catalogue)

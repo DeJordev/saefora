@@ -39,8 +39,8 @@ export const messages = {
     },
     catalogueMap: {
       title: 'Mapa das rutas',
-      notice: 'O mapa descarga a cartografía do Instituto Geográfico Nacional desde os seus servidores. Ao mostralo, eses servidores reciben o teu enderezo IP e a zona que miras. O catálogo funciona igual sen o mapa.',
-      show: 'Mostrar mapa',
+      notice: 'O mapa descarga a cartografía do Instituto Geográfico Nacional desde os seus servidores. Ao abrir esta páxina, eses servidores reciben o teu enderezo IP e a zona que miras. O catálogo funciona igual sen o mapa.',
+      noScript: 'O mapa necesita JavaScript.',
       retry: 'Reintentar mapa',
       loading: 'Cargando o mapa.',
       ready: 'Mapa cargado coas rutas da lista.',
@@ -108,8 +108,8 @@ export const messages = {
     },
     routeMap: {
       title: 'Mapa da ruta',
-      notice: 'O mapa descarga a cartografía do Instituto Geográfico Nacional desde os seus servidores. Ao mostralo, eses servidores reciben o teu enderezo IP e a zona que miras. Toda a información da ruta e das xanelas está nesta páxina tamén sen o mapa.',
-      show: 'Mostrar mapa',
+      notice: 'O mapa descarga a cartografía do Instituto Geográfico Nacional desde os seus servidores. Ao abrir esta páxina, eses servidores reciben o teu enderezo IP e a zona que miras. Toda a información da ruta e das xanelas está nesta páxina tamén sen o mapa.',
+      noScript: 'O mapa necesita JavaScript. Toda a información da ruta e das xanelas está nesta páxina sen el.',
       retry: 'Reintentar mapa',
       loading: 'Cargando o mapa.',
       ready: 'Mapa cargado co trazado completo da ruta.',
@@ -334,8 +334,8 @@ export const messages = {
     },
     catalogueMap: {
       title: 'Mapa de las rutas',
-      notice: 'El mapa descarga la cartografía del Instituto Geográfico Nacional desde sus servidores. Al mostrarlo, esos servidores reciben tu dirección IP y la zona que miras. El catálogo funciona igual sin el mapa.',
-      show: 'Mostrar mapa',
+      notice: 'El mapa descarga la cartografía del Instituto Geográfico Nacional desde sus servidores. Al abrir esta página, esos servidores reciben tu dirección IP y la zona que miras. El catálogo funciona igual sin el mapa.',
+      noScript: 'El mapa necesita JavaScript.',
       retry: 'Reintentar mapa',
       loading: 'Cargando el mapa.',
       ready: 'Mapa cargado con las rutas de la lista.',
@@ -401,8 +401,8 @@ export const messages = {
     },
     routeMap: {
       title: 'Mapa de la ruta',
-      notice: 'El mapa descarga la cartografía del Instituto Geográfico Nacional desde sus servidores. Al mostrarlo, esos servidores reciben tu dirección IP y la zona que miras. Toda la información de la ruta y de las ventanas está en esta página también sin el mapa.',
-      show: 'Mostrar mapa',
+      notice: 'El mapa descarga la cartografía del Instituto Geográfico Nacional desde sus servidores. Al abrir esta página, esos servidores reciben tu dirección IP y la zona que miras. Toda la información de la ruta y de las ventanas está en esta página también sin el mapa.',
+      noScript: 'El mapa necesita JavaScript. Toda la información de la ruta y de las ventanas está en esta página sin él.',
       retry: 'Reintentar mapa',
       loading: 'Cargando el mapa.',
       ready: 'Mapa cargado con el trazado completo de la ruta.',

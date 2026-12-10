@@ -1,6 +1,7 @@
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { createSSRApp, nextTick } from 'vue'
+import { renderToString } from 'vue/server-renderer'
 
 import type { Coordinate } from '../generated/types.gen'
 import type { Locale } from '../app/i18n/messages'
@@ -129,15 +130,15 @@ const control = (map: VueWrapper) => map.get<HTMLButtonElement>('button[data-map
 const status = (map: VueWrapper) => map.get('[role="status"]').text()
 const canvas = (map: VueWrapper) => map.find('[data-map-canvas]')
 
-async function activate(map: VueWrapper) {
-  control(map).element.focus()
-  await control(map).trigger('click')
+/** Lets the session opened on mount reach its container. */
+async function opened() {
+  await nextTick()
   await nextTick()
 }
 
 async function readyMap(props: Parameters<typeof mountMap>[0] = {}) {
   const map = mountMap(props)
-  await activate(map)
+  await opened()
   await harness.resolve()
   harness.maps[0]!.emit('style.load')
   harness.maps[0]!.emit('render')
@@ -145,19 +146,28 @@ async function readyMap(props: Parameters<typeof mountMap>[0] = {}) {
   return map
 }
 
-describe('LocationMap before activation', () => {
-  it.each<Locale>(['gl', 'es'])('explains the external IGN connection and loads nothing (%s)', async (locale) => {
+describe('LocationMap generated HTML and mounting', () => {
+  it.each<Locale>(['gl', 'es'])('explains the external IGN connection and reserves the map without loading it (%s)', async (locale) => {
+    const text = mapMessages[locale]
+    const html = await renderToString(createSSRApp(LocationMap, { locale, point: santiago, styleUrl: STYLE_URL, loadLibrary: harness.load }))
+    expect(html).toContain(text.notice)
+    expect(html).toContain(text.marker)
+    expect(html).toContain('data-map-canvas')
+    expect(html).not.toContain('data-map-control')
+    expect(html).not.toContain(text.loading)
+    expect(harness.load).not.toHaveBeenCalled()
+  })
+
+  it.each<Locale>(['gl', 'es'])('names the block and starts one attempt on mount without a control (%s)', async (locale) => {
     const text = mapMessages[locale]
     const map = mountMap({ locale, point: santiago })
-    await map.setProps({ point: lugo })
     expect(map.get('h2').text()).toBe(text.title)
     expect(map.get('section').attributes('aria-labelledby')).toBe(map.get('h2').attributes('id'))
-    expect(map.text()).toContain(text.notice)
-    expect(map.text()).toContain(text.marker)
-    expect(control(map).text()).toBe(text.show)
-    expect(status(map)).toBe('')
-    expect(canvas(map).exists()).toBe(false)
-    expect(harness.load).not.toHaveBeenCalled()
+    await opened()
+    expect(harness.load).toHaveBeenCalledTimes(1)
+    expect(map.find('[data-map-control]').exists()).toBe(false)
+    expect(status(map)).toBe(text.loading)
+    expect(canvas(map).exists()).toBe(true)
   })
 
   it.each<Locale>(['gl', 'es'])('credits the IGN in HTML with protected links (%s)', (locale) => {
@@ -172,21 +182,15 @@ describe('LocationMap before activation', () => {
   })
 })
 
-describe('LocationMap activation', () => {
-  it('runs one attempt, keeps focus on the control and announces loading then ready', async () => {
-    const map = mountMap({ point: santiago })
-    await activate(map)
-    await control(map).trigger('click')
-    expect(harness.load).toHaveBeenCalledTimes(1)
-    expect(control(map).attributes('aria-disabled')).toBe('true')
-    expect(status(map)).toBe(mapMessages.gl.loading)
-    await harness.resolve()
-    harness.maps[0]!.emit('style.load')
-    harness.maps[0]!.emit('render')
-    await nextTick()
+describe('LocationMap loading', () => {
+  it('announces loading then ready without moving focus or loading again', async () => {
+    const outside = document.createElement('button')
+    document.body.append(outside)
+    outside.focus()
+    const map = await readyMap({ point: santiago })
     expect(status(map)).toBe(mapMessages.gl.ready)
-    expect(document.activeElement).toBe(control(map).element)
-    await control(map).trigger('click')
+    expect(document.activeElement).toBe(outside)
+    await map.setProps({ point: lugo })
     expect(harness.load).toHaveBeenCalledTimes(1)
   })
 
@@ -214,7 +218,7 @@ describe('LocationMap activation', () => {
 
   it.each([undefined, ''])('fails safely without loading anything when the style is %j', async (styleUrl) => {
     const map = mountMap({ styleUrl, point: santiago })
-    await activate(map)
+    await opened()
     expect(status(map)).toBe(mapMessages.gl.failed)
     expect(control(map).text()).toBe(mapMessages.gl.retry)
     expect(harness.load).not.toHaveBeenCalled()
@@ -237,7 +241,7 @@ describe('LocationMap following the confirmed point', () => {
 
   it('starts at the latest point confirmed while the library loads', async () => {
     const map = mountMap({ point: santiago })
-    await activate(map)
+    await opened()
     await map.setProps({ point: lugo })
     await harness.resolve()
     expect(harness.maps[0]!.options.center).toEqual([lugo.longitude, lugo.latitude])
@@ -260,7 +264,7 @@ describe('LocationMap failure and retry', () => {
   it('fails at the readiness bound without retrying on its own', async () => {
     vi.useFakeTimers()
     const map = mountMap()
-    await activate(map)
+    await opened()
     vi.advanceTimersByTime(LOCATION_MAP_READY_TIMEOUT_MS)
     await nextTick()
     expect(status(map)).toBe(mapMessages.gl.failed)
@@ -268,14 +272,19 @@ describe('LocationMap failure and retry', () => {
     expect(harness.load).toHaveBeenCalledTimes(1)
   })
 
-  it('retries with a new map at the latest confirmed point', async () => {
+  it('retries with a new map at the latest confirmed point, keeping the focused control', async () => {
     const map = mountMap({ point: santiago })
-    await activate(map)
+    await opened()
     await harness.reject()
     await map.setProps({ point: lugo })
+    control(map).element.focus()
     await control(map).trigger('click')
     await nextTick()
+    await control(map).trigger('click')
+    expect(harness.load).toHaveBeenCalledTimes(2)
     expect(status(map)).toBe(mapMessages.gl.loading)
+    expect(document.activeElement).toBe(control(map).element)
+    expect(control(map).attributes('aria-disabled')).toBe('true')
     await harness.resolve()
     expect(harness.maps[0]!.options.center).toEqual([lugo.longitude, lugo.latitude])
   })
@@ -296,7 +305,7 @@ describe('LocationMap failure and retry', () => {
     expect(shown).toEqual([['confirmed', [lugo.longitude, lugo.latitude]], ['draft', [santiago.longitude, santiago.latitude]]])
   })
 
-  it('returns focus to the control when a failure removes a focused map descendant', async () => {
+  it('moves focus to the retry control when a failure removes a focused map descendant', async () => {
     const map = await readyMap()
     const zoom = document.createElement('button')
     canvas(map).element.append(zoom)
@@ -307,7 +316,7 @@ describe('LocationMap failure and retry', () => {
     expect(document.activeElement).toBe(control(map).element)
   })
 
-  it('returns focus to the control when the browser reports focus leaving the descendant being removed', async () => {
+  it('moves focus to the retry control when the browser reports focus leaving the descendant being removed', async () => {
     const map = await readyMap()
     const zoom = document.createElement('button')
     canvas(map).element.append(zoom)
@@ -338,39 +347,51 @@ describe('LocationMap failure and retry', () => {
   it('never takes focus from another control on failure', async () => {
     const outside = document.createElement('button')
     document.body.append(outside)
-    const map = mountMap()
-    await activate(map)
+    mountMap()
+    await opened()
     outside.focus()
     await harness.reject()
     expect(document.activeElement).toBe(outside)
   })
 
   it('moves no focus on failure when the map never held it', async () => {
-    const map = mountMap()
-    await activate(map)
-    control(map).element.blur()
+    mountMap()
+    await opened()
     await harness.reject()
     expect(document.activeElement).toBe(document.body)
   })
 })
 
 describe('LocationMap ownership', () => {
-  it('returns to explicit activation when the style changes and ignores the old import', async () => {
+  it('loads the new style when the style changes and ignores the old import', async () => {
     const map = mountMap({ point: santiago })
-    await activate(map)
+    await opened()
     await map.setProps({ styleUrl: 'https://tiles.example/other.json' })
+    await opened()
     await harness.resolve()
     expect(harness.maps).toHaveLength(0)
-    expect(control(map).text()).toBe(mapMessages.gl.show)
-    expect(status(map)).toBe('')
-    expect(canvas(map).exists()).toBe(false)
+    expect(harness.load).toHaveBeenCalledTimes(2)
+    await harness.resolve()
+    expect(harness.maps).toHaveLength(1)
+    expect(harness.maps[0]!.options.style).toBe('https://tiles.example/other.json')
+    expect(harness.maps[0]!.options.container).toBe(canvas(map).element)
+    expect(status(map)).toBe(mapMessages.gl.loading)
   })
 
-  it('removes a ready map when the style changes', async () => {
+  it('replaces a ready map when the style changes, moving focus it held to the block heading', async () => {
     const map = await readyMap()
+    const zoom = document.createElement('button')
+    canvas(map).element.append(zoom)
+    zoom.focus()
+    harness.maps[0]!.remove = () => {
+      harness.maps[0]!.removals += 1
+      zoom.remove()
+    }
     await map.setProps({ styleUrl: 'https://tiles.example/other.json' })
+    await flush()
     expect(harness.maps[0]!.removals).toBe(1)
-    expect(harness.load).toHaveBeenCalledTimes(1)
+    expect(harness.load).toHaveBeenCalledTimes(2)
+    expect(document.activeElement).toBe(map.get('h2').element)
   })
 
   it('disposes the map on unmount and creates nothing from a late import', async () => {
@@ -379,10 +400,18 @@ describe('LocationMap ownership', () => {
     wrapper = undefined
     expect(harness.maps[0]!.removals).toBe(1)
     const late = mountMap()
-    await activate(late)
+    await opened()
     late.unmount()
     wrapper = undefined
     await harness.resolve()
     expect(harness.maps).toHaveLength(1)
+  })
+
+  it('opens nothing when unmounted before the mount tick settles', async () => {
+    const map = mountMap()
+    map.unmount()
+    wrapper = undefined
+    await nextTick()
+    expect(harness.load).not.toHaveBeenCalled()
   })
 })

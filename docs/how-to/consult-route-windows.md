@@ -31,10 +31,9 @@ unha páxina falla, as rutas xa cargadas quedan e o mesmo botón pasa a
 
 ## 2. Buscar nunha zona co mapa
 
-O mapa é opcional e a lista funciona sen el. Antes de cargalo, a páxina avisa
-de que a cartografía chega dos servidores do Instituto Geográfico Nacional
-(IGN), que recibirán o teu enderezo IP e a zona que miras. Preme «Mostrar
-mapa» só se o queres.
+O mapa carga só ao abrir a páxina e a lista funciona sen el. A páxina avisa de
+que a cartografía chega dos servidores do Instituto Geográfico Nacional (IGN),
+que reciben o teu enderezo IP e a zona que miras.
 
 Cada ruta cargada na lista ten un marcador aproximado, situado no centro da
 caixa do seu trazado; pode non estar sobre a ruta. O mapa só mostra as rutas
@@ -114,7 +113,7 @@ estación. A explicación xeral permite cambiar entre galego e castelán.
 Na mesma navegación, «Fontes e licenzas» («Fuentes y licencias») reúne a
 procedencia, os usos e as condicións publicadas para cada conxunto de datos.
 «Privacidade e condicións» («Privacidad y condiciones») explica os datos
-que recibe a cartografía ao activar o mapa e os límites do servizo.
+que recibe a cartografía ao cargar o mapa e os límites do servizo.
 «Estado do servizo» («Estado del servicio») comproba por separado a
 dispoñibilidade da API e a data de referencia da execución promovida de WRF
 1 km no arquivo monitorizado. O aviso de antigüidade aparece cando a
@@ -156,16 +155,17 @@ en [navegación compartible](../explanation/route-navigation.md#parámetros).
 Se abriches a ruta desde o catálogo, Atrás ou «Volver ao catálogo de rutas»
 («Volver al catálogo de rutas») recuperan na mesma lapela as rutas cargadas, a
 posición e, se estaba listo, o mapa. Unha recarga, outra lapela ou unha ligazón
-compartida empezan de novo desde a primeira páxina e co mapa sen activar.
+compartida empezan de novo desde a primeira páxina e co mapa na súa vista
+inicial.
 
 ## 8. Usar a web sen mapa
 
-Todo o percorrido anterior funciona sen premer «Mostrar mapa». Se o mapa
-falla, a páxina dío, a lista ou a ruta seguen dispoñibles e «Reintentar mapa»
+Todo o percorrido anterior funciona sen usar o mapa, e sen JavaScript a ficha
+da ruta segue lendo no texto. Se o mapa falla, a páxina dío, a lista ou a ruta seguen dispoñibles e «Reintentar mapa»
 volve intentalo cando ti queiras.
 
 A web non usa a xeolocalización do dispositivo. A lembranza para volver ao
-catálogo só dura na lapela actual. Ao activar o mapa, os servidores do IGN
+catálogo só dura na lapela actual. Ao cargar o mapa, os servidores do IGN
 reciben os metadatos normais dunha conexión e a zona mirada; a cartografía
 mostra o recoñecemento «© Instituto Geográfico Nacional, CC BY 4.0 scne.es».
 Consulta [privacidade e rede](../explanation/route-cartography.md#privacidade-e-rede).

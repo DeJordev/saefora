@@ -6,6 +6,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test'
 import { evaluateAxeViolations } from '../support/accessibility'
 import { tabTo } from '../support/catalogue-map-fixtures'
 import { type BrowserConsoleError } from '../support/console'
+import { serveBlankCartography } from '../support/detail-map-fixtures'
 import { candidateButtons, candidates, conditionsPanel, summary } from '../support/detail-fixtures'
 import { type BrowserHTTPResponse } from '../support/network'
 import { type DetailSmokeCandidate, type DetailSmokeManifest, parseDetailSmokeManifest, scenarioTag } from '../support/scenario'
@@ -13,8 +14,8 @@ import { type DetailSmokeCandidate, type DetailSmokeManifest, parseDetailSmokeMa
 // Real detail smoke: the owner TestRouteExperienceDetailBrowserSmoke serves
 // its published routes, promoted run and fixed consultation clock through the
 // real API, release and Caddy. The manifest names the manual route; the synced
-// ones are the owner's, whose facts are repeated here by hand. No API request is intercepted and the map is
-// never activated; maps and revision races are deterministic detail cases.
+// ones are the owner's, whose facts are repeated here by hand. No API request is intercepted; the map loads
+// on a blank style and is never used; maps and revision races are deterministic detail cases.
 
 const smoke = { tag: scenarioTag('detail-smoke') }
 const listPath = '/api/v1/routes'
@@ -125,6 +126,10 @@ type Observation = {
   evaluationResponses: number[]
 }
 
+// Maps load on opening; the IGN style is answered with a blank one so the
+// smoke stays within the deployed site and observes no failed request.
+test.beforeEach(({ page }) => serveBlankCartography(page))
+
 function observe(page: Page): Observation {
   const observation: Observation = {
     consoleErrors: [], pageErrors: [], failedRequests: [], unsuccessfulResponses: [], listResponses: [], evaluationResponses: [],
@@ -172,7 +177,7 @@ async function shownCandidates(page: Page): Promise<ShownCandidate[]> {
 }
 
 const provenance = (page: Page) => page.locator('[data-route-source]')
-const routeFacts = (page: Page) => page.locator('article > dl')
+const routeFacts = (page: Page) => page.locator('[data-route-facts] > dl')
 const context = (page: Page) => page.locator('section[aria-labelledby="route-forecast-context-title"]')
 const methodology = (page: Page) => page.locator('article > details')
 const instants = async (scope: Locator) =>

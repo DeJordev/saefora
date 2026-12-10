@@ -2,7 +2,8 @@
 // Each scenario drives a generated location page against the real proxied
 // API; it never intercepts the application's own responses. It records every
 // same-origin API request, every request that leaves the site with the
-// headers Chromium sent, and browser storage before and after the map, and
+// headers Chromium sent, and browser storage on opening and after preparing
+// a point on the map, which loads on opening, and
 // returns the completed steps for the Go owner to check.
 
 // Sentinels shared with internal/platform/app/location_privacy_browser_test.go.
@@ -38,9 +39,10 @@ function carries(text, values) {
   return values.some((value) => text.includes(value) || text.includes(encodeURIComponent(value)))
 }
 
-// Watches the page; `phase` labels each external request by when it left.
+// Watches the page; `phase` labels each external request by when it left. The
+// map loads on opening, so every request before the credit link is the map's.
 function observe(page, origin) {
-  const seen = { api: [], external: [], pending: [], problems: [], phase: 'before-map' }
+  const seen = { api: [], external: [], pending: [], problems: [], phase: 'map' }
   page.on('request', (request) => {
     const url = new URL(request.url())
     if (url.protocol === 'data:' || url.protocol === 'blob:') return
@@ -113,13 +115,14 @@ function addressOf(page) {
 
 // The steps, in the order the Go owner requires; each throws on a failure.
 const steps = {
-  async 'disclosed'({ page, origin, scenario, seen }) {
+  async 'disclosed'(state) {
+    const { page, origin, scenario, seen } = state
     await page.goto(origin + scenario.path)
     await page.locator('#location-search-text').waitFor()
     expect(await page.locator('[data-search-attribution]').isVisible(), 'name sources undisclosed before search')
     expect((await page.locator('[data-location-map]').innerText()).includes('IGN'), 'map connection undisclosed')
-    expect(await page.locator('[data-map-canvas]').count() === 0, 'map loaded without a request')
     expect(seen.api.length === 0, 'the page called the API on load')
+    state.storage.before = await storage(page)
   },
   async 'typed-without-submit'({ page, seen }) {
     await page.locator('#location-search-text').pressSequentially(FAILING_SEARCH)
@@ -153,7 +156,6 @@ const steps = {
     await fill(page, EXTERIOR)
     await confirm(page, 'outside_galicia')
     expect((await page.locator('[data-consultation-status]').innerText()).trim() !== '', 'refusal not shown')
-    expect(await page.locator('[data-map-canvas]').count() === 0, 'refusal needed the map')
   },
   async 'confirmed-manual-point'({ page }) {
     await fill(page, INTERIOR)
@@ -169,13 +171,9 @@ const steps = {
     expect(shared.origin + shared.pathname === origin + scenario.path && link.includes(INTERIOR.latitude), `shared ${shared.pathname}`)
     expect(!carries(link, [SEARCH_TEXT, RESOLVED_NAME, VISITOR_COOKIE]) && shared.search === '', 'shared link carries more than the point')
   },
-  async 'map-activated'(state) {
-    const { page, seen } = state
-    await Promise.all(seen.pending)
-    expect(seen.external.length === 0, `requests left the site before the map: ${seen.external.map((call) => call.url)}`)
-    state.storage.before = await storage(page)
-    seen.phase = 'map'
-    await page.locator('[data-map-control]').click()
+  async 'map-loaded'({ page, seen }) {
+    const mapStatus = await page.locator('[data-location-map] [role="status"]').allInnerTexts()
+    expect(await page.locator('[data-map-control]').count() === 0, `the loaded map offers a control (${mapStatus.join(' | ')})`)
     await page.locator('[data-map-canvas] canvas').waitFor()
     await page.waitForFunction(() => [...document.querySelectorAll('[data-location-map] [role="status"]')]
       .some((status) => status.textContent.trim() === 'Mapa cargado.'))

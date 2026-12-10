@@ -67,14 +67,16 @@ async function assertInViewport(locator) {
   if (box.top < -1 || box.bottom > box.height + 1) throw new Error(`selected card is not scrolled into view ${JSON.stringify(box)}`)
 }
 
-// Explicit keyboard activation at `width`, wheel scrolling on the page,
+// The generated catalogue discloses the map and loads nothing; once hydrated,
+// the map at `width` loads by itself without a control. Then wheel scrolling
+// on the page,
 // keyboard marker selection, a pending zoom without requests, area search
 // and reset with focus kept, never geolocating or overflowing.
 const catalogueMapUse = (base, prefix, text, width) => async (page) => {
   const url = `${base}${prefix}/rutas/`
   const html = await (await fetch(url)).text()
-  if (!html.includes(text.notice) || !html.includes(text.show) || html.includes('maplibre')) {
-    throw new Error('generated catalogue does not offer the map without loading it')
+  if (!html.includes(text.notice) || html.includes('data-map-control') || html.includes('maplibre')) {
+    throw new Error('generated catalogue does not disclose the map without loading it')
   }
   const cartography = await interceptCartography(page, base)
   const lists = await listRequests(page, base)
@@ -82,16 +84,14 @@ const catalogueMapUse = (base, prefix, text, width) => async (page) => {
   await page.setViewportSize({ width, height: 800 })
   await page.goto(url)
   await cardLinks(page).first().waitFor({ timeout: WAIT_MS })
-  if (cartography.requests.length > 0 || await page.locator('.maplibregl-map').count() > 0) throw new Error('the map loaded before activation')
-  await focusByTab(page, mapControl(page))
-  await page.keyboard.press('Enter')
   await expectText(mapStatus(page), text.ready)
-  await assertFocused(mapControl(page))
+  if (await mapControl(page).count() !== 0) throw new Error('a loaded map offers a control')
   await expectText(areaState(page), text.allRoutes)
   const loaded = await cards(page).count()
   if (await markers(page).count() !== loaded) throw new Error(`${await markers(page).count()} markers for ${loaded} cards`)
-  const before = await page.evaluate(() => window.scrollY)
+  // Hovering scrolls the canvas into view, so the wheel is measured from there.
   await mapBlock(page).locator('canvas').hover()
+  const before = await page.evaluate(() => window.scrollY)
   await page.mouse.wheel(0, 300)
   await page.waitForFunction((start) => window.scrollY > start, before, { timeout: WAIT_MS })
 
@@ -131,8 +131,9 @@ const catalogueMapUse = (base, prefix, text, width) => async (page) => {
   assertPrivate(cartography)
 }
 
-// A failed map keeps the linked catalogue usable, removes the linked area by
-// keyboard without any map, and recovers on an explicit retry.
+// A map that fails while loading keeps the linked catalogue usable without
+// taking focus, removes the linked area by keyboard without any map, and
+// recovers on an explicit retry that keeps focus.
 const catalogueMapFailure = (base, prefix, text) => async (page) => {
   const cartography = await interceptCartography(page, base)
   cartography.failStyle = true
@@ -141,10 +142,8 @@ const catalogueMapFailure = (base, prefix, text) => async (page) => {
   await cards(page).first().waitFor({ timeout: WAIT_MS })
   assertArea(lists[0], 'linked')
   await expectText(areaState(page), text.appliedArea)
-  await focusByTab(page, mapControl(page))
-  await page.keyboard.press('Enter')
   await expectText(mapStatus(page), text.failed)
-  await assertFocused(mapControl(page))
+  if (await mapControl(page).evaluate((control) => control === document.activeElement)) throw new Error('failure took focus')
   if ((await mapControl(page).innerText()).trim() !== text.retry) throw new Error('failed map offers no retry')
   if (await page.locator('.maplibregl-map').count() !== 0) throw new Error('failed map stays mounted')
   await focusByTab(page, resetControl(page))
@@ -169,7 +168,6 @@ const catalogueMapReturn = (base, prefix, text) => async (page) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto(`${base}${prefix}/rutas/`)
   await cardLinks(page).first().waitFor({ timeout: WAIT_MS })
-  await mapControl(page).click()
   await expectText(mapStatus(page), text.ready)
   await mapBlock(page).getByRole('button', { name: text.zoomIn }).click()
   await expectText(areaState(page), text.pendingArea)
@@ -203,13 +201,13 @@ const catalogueMapReturn = (base, prefix, text) => async (page) => {
 
 const text = {
   gl: {
-    notice: 'O catálogo funciona igual sen o mapa', show: 'Mostrar mapa', retry: 'Reintentar mapa',
+    notice: 'O catálogo funciona igual sen o mapa', retry: 'Reintentar mapa',
     ready: 'Mapa cargado coas rutas da lista.', failed: 'Non foi posible mostrar o mapa.', zoomIn: 'Achegar',
     selected: 'Seleccionada no mapa', allRoutes: 'Os resultados inclúen todas as rutas',
     pendingArea: 'O mapa mostra unha zona distinta', appliedArea: 'Os resultados limítanse a unha zona',
   },
   es: {
-    notice: 'El catálogo funciona igual sin el mapa', show: 'Mostrar mapa', retry: 'Reintentar mapa',
+    notice: 'El catálogo funciona igual sin el mapa', retry: 'Reintentar mapa',
     ready: 'Mapa cargado con las rutas de la lista.', failed: 'No ha sido posible mostrar el mapa.', zoomIn: 'Acercar',
     selected: 'Seleccionada en el mapa', allRoutes: 'Los resultados incluyen todas las rutas',
     pendingArea: 'El mapa muestra una zona distinta', appliedArea: 'Los resultados se limitan a una zona',

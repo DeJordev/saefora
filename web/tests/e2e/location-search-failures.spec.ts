@@ -73,10 +73,10 @@ const results = (page: Page, name: string) => page.getByRole('group', { name, ex
 const resultLabels = (page: Page, name: string) => results(page, name).locator('label')
 const rows = (page: Page) => page.locator('section[aria-labelledby="candidates-heading"] [data-candidate-master-detail] ol > li > button')
 
-/** No URL carries a submitted name, the map never starts and nothing failed beyond the scripted refusals. */
+/** No URL carries a submitted name, the map loads once on opening and nothing failed beyond the scripted refusals. */
 function expectPrivateAndClean(requests: readonly Request[], location: LocationFixture, names: RegExp): void {
   expect(requests.filter((request) => names.test(decodeURIComponent(request.url())))).toEqual([])
-  expect(location.cartography.styleRequests).toEqual([])
+  expect(location.cartography.styleRequests).toEqual([location.cartography.styleURL])
   expect(location.cartography.foreign).toEqual([])
   location.expectClean()
 }

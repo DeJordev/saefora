@@ -35,10 +35,10 @@ const review = (page: Page) => page.locator('[data-resolution-review] dt, [data-
 const field = (page: Page, label: string) => page.getByLabel(label, { exact: true })
 const results = (page: Page, name: string) => page.getByRole('group', { name, exact: true })
 
-/** No URL carries a submitted name, the map never starts and nothing failed beyond the declared cancellations. */
+/** No URL carries a submitted name, the map loads once on opening and nothing failed beyond the declared cancellations. */
 function expectPrivateAndClean(requests: readonly Request[], location: LocationFixture, names: RegExp): void {
   expect(requests.filter((request) => names.test(decodeURIComponent(request.url())))).toEqual([])
-  expect(location.cartography.styleRequests).toEqual([])
+  expect(location.cartography.styleRequests).toEqual([location.cartography.styleURL])
   expect(location.cartography.foreign).toEqual([])
   location.expectClean()
 }

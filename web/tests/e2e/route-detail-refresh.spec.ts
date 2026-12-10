@@ -85,7 +85,7 @@ const locales = [
 
 const evaluationURL = (page: Page) => new URL(`/api/v1/routes/${reviewedRoute.id}/evaluation`, page.url()).toString()
 const routeStatus = (page: Page) => page.locator('article > p[role="status"]')
-const routeFacts = (page: Page) => page.locator('article > dl')
+const routeFacts = (page: Page) => page.locator('[data-route-facts] > dl')
 const context = (page: Page) => page.locator('section[aria-labelledby="route-forecast-context-title"]')
 const contextStatus = (page: Page) => context(page).getByRole('status')
 const control = (page: Page) => context(page).getByRole('button')
@@ -223,7 +223,7 @@ for (const viewport of viewports) {
         await refreshByKeyboard(page)
         await expect(routeStatus(page)).toHaveText(locale.unavailable)
         await expect(routeStatus(page)).toBeFocused()
-        await expect(page.locator('article > dl, article section, article > details, [data-description]')).toHaveCount(0)
+        await expect(page.locator('[data-route-facts] > dl, article section, article > details, [data-description]')).toHaveCount(0)
         await expect(page.locator('main')).not.toContainText(locale.name)
         await expect(page.getByRole('link', { name: locale.catalogueLink })).toHaveAttribute('href', locale.catalogue)
         expect(await detail.blockingAxeViolations(testInfo)).toEqual([])

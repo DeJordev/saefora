@@ -87,7 +87,7 @@ const indicatorOrder = ['precipitation', 'wind', 'temperature', 'daylight']
 const firstDayStarts = ['2026-10-05T08:00:00Z', '2026-10-05T09:00:00Z', '2026-10-05T10:00:00Z', '2026-10-05T11:00:00Z']
 
 const detailPath = (catalogue: string, route: { id: string }) => `${catalogue}${route.id}/`
-const routeFacts = (page: Page) => page.locator('article > dl > :is(dt, dd)')
+const routeFacts = (page: Page) => page.locator('[data-route-facts] > dl > :is(dt, dd)')
 const durationFacts = (page: Page) => summary(page).locator('dl > :is(dt, dd)')
 const summaryStatus = (page: Page) => summary(page).getByRole('status').first()
 

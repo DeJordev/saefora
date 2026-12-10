@@ -215,8 +215,8 @@ for (const viewport of viewports) {
         await updateFailsThenRetries(page, location, copy)
 
         expect(payloads).toEqual([coordinateRequest(pointA), coordinateRequest(pointA), coordinateRequest(pointA)])
-        await expect(page.locator('[data-map-canvas] canvas')).toHaveCount(0)
-        expect(location.cartography.styleRequests).toEqual([])
+        await expect(page.locator('[data-map-canvas] canvas')).toHaveCount(1)
+        expect(location.cartography.styleRequests).toEqual([location.cartography.styleURL])
         location.expectClean()
       })
     }

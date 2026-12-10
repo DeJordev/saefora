@@ -9,8 +9,8 @@
  * numeric source, so a second Update is an actual miss: the real temporary
  * answer keeps the previous result, and Retry, once the source is restored,
  * refills it. Expected windows, categories and
- * provenance come from the owner's independent manifest; the map is never
- * activated.
+ * provenance come from the owner's independent manifest; the map loads on a
+ * blank style and is never used.
  */
 import { expect, test } from '@playwright/test'
 
@@ -79,7 +79,7 @@ test.describe('desktop', () => {
       } else {
         expectEvaluations(observation, manifest, journey, [2, 4, 6, 6])
       }
-      await expect(page.locator('[data-map-canvas] canvas')).toHaveCount(0)
+      await expect(page.locator('[data-map-canvas] canvas')).toHaveCount(1)
       expect(observation.unexpected).toEqual([])
       expect(observation.failures).toEqual([])
     })

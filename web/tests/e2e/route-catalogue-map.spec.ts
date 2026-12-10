@@ -50,20 +50,15 @@ for (const viewport of viewports) {
     for (const entry of catalogueLocales) {
       const text = mapTextFor(entry)
 
-      test(`ready: ${entry.catalogue} activates the map by keyboard and selects a marker without leaving the list`, ready, async ({ page, catalogue, catalogueMap }, testInfo) => {
+      test(`ready: ${entry.catalogue} loads the map on opening and selects a marker by keyboard without leaving the list`, ready, async ({ page, catalogue, catalogueMap }, testInfo) => {
         catalogue.answerList({ query: listQuery(), body: firstPage })
 
         await page.goto(entry.catalogue)
         await expect(cardLinks(page)).toHaveText(entry.names)
         await expect(mapBlock(page, text)).toContainText(text.notice)
-        await expect(page.locator('.maplibregl-map')).toHaveCount(0)
-        catalogueMap.expectNoCartography()
-
-        await tabTo(page, mapControl(page, text))
-        await page.keyboard.press('Enter')
 
         await expect(mapStatus(page, text)).toHaveText(text.ready)
-        await expect(mapControl(page, text)).toBeFocused()
+        await expect(mapControl(page, text)).toHaveCount(0)
         await expect(mapBlock(page, text).getByText(text.allRoutes)).toBeVisible()
         await expect(markers(page, text)).toHaveCount(entry.names.length)
         await expect(mapBlock(page, text).getByText(text.approximate)).toBeVisible()
@@ -104,8 +99,6 @@ for (const viewport of viewports) {
         )
 
         await page.goto(entry.catalogue)
-        await tabTo(page, mapControl(page, text))
-        await page.keyboard.press('Enter')
         await expect(mapStatus(page, text)).toHaveText(text.ready)
         await expect(markers(page, text)).toHaveCount(2)
 
@@ -136,8 +129,6 @@ for (const viewport of viewports) {
         )
 
         await page.goto(entry.catalogue)
-        await tabTo(page, mapControl(page, text))
-        await page.keyboard.press('Enter')
         await expect(mapStatus(page, text)).toHaveText(text.ready)
         const zoomIn = mapBlock(page, text).getByRole('button', { name: text.zoomIn })
         await tabTo(page, zoomIn)
@@ -187,8 +178,6 @@ for (const viewport of viewports) {
         )
 
         await page.goto(entry.catalogue)
-        await tabTo(page, mapControl(page, text))
-        await page.keyboard.press('Enter')
         await expect(mapStatus(page, text)).toHaveText(text.ready)
         await mapBlock(page, text).getByRole('button', { name: text.search }).focus()
         await page.keyboard.press('Enter')
@@ -206,7 +195,7 @@ for (const viewport of viewports) {
         await catalogueMap.expectPrivateAndAnswered()
       })
 
-      test(`ready: ${entry.catalogue} removes a linked area without activating the map`, ready, async ({ page, catalogue, catalogueMap }) => {
+      test(`ready: ${entry.catalogue} removes a linked area from the area controls`, ready, async ({ page, catalogue, catalogueMap }) => {
         catalogueMap.answerArea({ query: listQuery(), area: linkedArea, body: toxaOnlyPage })
         catalogue.answerList({ query: listQuery(), body: firstPage })
 
@@ -221,10 +210,8 @@ for (const viewport of viewports) {
         await expect(cardLinks(page)).toHaveText(entry.names)
         await expect(mapBlock(page, text).getByText(text.appliedArea)).toHaveCount(0)
         await expect(reset).toBeFocused()
-        await expect(page.locator('.maplibregl-map')).toHaveCount(0)
-        catalogueMap.expectNoCartography()
         await expectNoHorizontalOverflow(page)
-        catalogue.expectClean()
+        catalogue.expectClean({ abortedRequests: catalogueMap.cancelledCartography })
         await catalogueMap.expectPrivateAndAnswered()
       })
 
@@ -241,12 +228,10 @@ for (const viewport of viewports) {
 
         await page.goto(`${entry.catalogue}?bbox=${linkedArea}`)
         await expect(cardLinks(page)).toHaveText([entry.names[0]])
-        await tabTo(page, mapControl(page, text))
-        await page.keyboard.press('Enter')
 
         await expect(mapStatus(page, text)).toHaveText(text.failed)
         await expect(mapControl(page, text)).toHaveText(text.retry)
-        await expect(mapControl(page, text)).toBeFocused()
+        await expect(mapControl(page, text)).not.toBeFocused()
         await expect(page.locator('.maplibregl-map')).toHaveCount(0)
         expect(await catalogue.blockingAxeViolations(testInfo)).toEqual([])
 

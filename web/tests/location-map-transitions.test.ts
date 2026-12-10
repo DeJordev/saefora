@@ -149,7 +149,8 @@ async function answerLatest() {
   await flushPromises()
 }
 
-async function activate(view: VueWrapper) {
+/** Retries a failed map from its retry control. */
+async function retry(view: VueWrapper) {
   control(view).element.focus()
   await control(view).trigger('click')
   await flushPromises()
@@ -182,7 +183,6 @@ describe('stale map sessions in the mounted consultation', () => {
     const view = await open()
     await confirm(view, A)
     await confirm(view, B)
-    await activate(view)
 
     await back()
     await library.settle()
@@ -196,7 +196,6 @@ describe('stale map sessions in the mounted consultation', () => {
   it('starts at Galicia without a marker when history leaves no point during the import', async () => {
     const view = await open()
     await confirm(view, A)
-    await activate(view)
 
     await back()
     await library.settle()
@@ -210,7 +209,6 @@ describe('stale map sessions in the mounted consultation', () => {
   it('ignores a failed session once a retry at the latest point is running', async () => {
     const view = await open()
     await confirm(view, A)
-    await activate(view)
     await library.settle()
     const failed = library.maps[0]!
     failed.emit('webglcontextlost')
@@ -219,7 +217,7 @@ describe('stale map sessions in the mounted consultation', () => {
     expect(failed.subscriptions()).toBe(0)
 
     await confirm(view, B)
-    await activate(view)
+    await retry(view)
     await library.settle()
     failed.emit('error', { error: new Error('late') })
     await render(library.maps[1]!)
@@ -229,17 +227,16 @@ describe('stale map sessions in the mounted consultation', () => {
     expect(library.load).toHaveBeenCalledTimes(2)
   })
 
-  it('creates nothing when the style changes or the consultation unmounts during the import', async () => {
+  it('creates nothing from an import replaced by a style change or by unmounting', async () => {
     const view = await open()
-    await activate(view)
     await view.setProps({ styleUrl: 'https://cartography.example/other-style.json' })
+    await flushPromises()
     await library.settle()
 
     expect(library.maps).toEqual([])
-    expect(control(view).text()).toBe(mapMessages.gl.show)
-    expect(mapStatus(view)).toBe('')
+    expect(library.load).toHaveBeenCalledTimes(2)
+    expect(mapStatus(view)).toBe(mapMessages.gl.loading)
 
-    await activate(view)
     view.unmount()
     wrapper = undefined
     await library.settle()
@@ -253,7 +250,6 @@ describe('the map beside a consultation that keeps its point', () => {
     const view = await open()
     await confirm(view, A)
     await answerLatest()
-    await activate(view)
     await library.settle()
     await render(library.maps[0]!)
 
@@ -276,11 +272,10 @@ describe('the map beside a consultation that keeps its point', () => {
 })
 
 describe('a failed map after readiness', () => {
-  it('returns focus from the map and leaves the consultation result in place', async () => {
+  it('moves focus from the map to the retry control and leaves the consultation result in place', async () => {
     const view = await open()
     await confirm(view, A)
     await answerLatest()
-    await activate(view)
     await library.settle()
     await render(library.maps[0]!)
     const inside = document.createElement('button')
@@ -305,7 +300,6 @@ describe('teardown of the mounted consultation', () => {
   it('removes a ready map and its subscriptions, then ignores its late events', async () => {
     const view = await open()
     await confirm(view, A)
-    await activate(view)
     await library.settle()
     const map = library.maps[0]!
     await render(map)

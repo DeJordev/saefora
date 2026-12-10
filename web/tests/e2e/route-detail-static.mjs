@@ -14,7 +14,7 @@ import {
   replacedRoute, replacement, retryRoute, staticRoute, tokens, vanishing, withdrawn, withdrawnOnRefresh,
 } from './route-detail-evaluation-fixtures.mjs'
 import { catalogueMapScenarios } from './route-catalogue-map-scenarios.mjs'
-import { mapScenarios, officialMapSmoke } from './route-detail-map-scenarios.mjs'
+import { mapScenarios, officialMapSmoke, serveBlankCartography } from './route-detail-map-scenarios.mjs'
 import { methodologyScenarios } from './route-detail-methodology-scenarios.mjs'
 import { navigationListing, navigationScenarios } from './route-navigation-scenarios.mjs'
 import { assertFocused, expectExact, expectText, focusByTab, forecastContext, summary, WAIT_MS } from './route-detail-page.mjs'
@@ -74,6 +74,7 @@ async function scenario(browser, base, name, expected, body, executed) {
   page.on('console', (message) => message.type() === 'error' && problems.push(`console ${new URL(message.location().url || base).pathname}`))
   page.on('requestfailed', (request) => problems.push(`failed ${request.url()} ${request.failure()?.errorText}`))
   page.on('response', (answer) => answer.status() >= 400 && problems.push(`${answer.status()} ${new URL(answer.url()).pathname}`))
+  await serveBlankCartography(page)
   try {
     await body(page).catch(async (error) => {
       const text = await page.locator('body').innerText().catch(() => '')

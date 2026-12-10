@@ -314,20 +314,20 @@ func TestLocationExperiencePrivacyBrowserReportCheckRejectsShortfalls(t *testing
 		t.Fatalf("valid report rejected: %v", problems)
 	}
 	for name, spoil := range map[string]func(*privacyBrowserReport){
-		"incomplete":         func(r *privacyBrowserReport) { r.Complete = false },
-		"other run":          func(r *privacyBrowserReport) { r.RunID = "lp-2" },
-		"no control":         func(r *privacyBrowserReport) { r.Control.Referer = "" },
-		"zero scenarios":     func(r *privacyBrowserReport) { r.Scenarios = nil },
-		"missing scenario":   func(r *privacyBrowserReport) { r.Scenarios = r.Scenarios[:3] },
-		"skipped step":       func(r *privacyBrowserReport) { r.Scenarios[1].Steps = r.Scenarios[1].Steps[1:] },
-		"reported problem":   func(r *privacyBrowserReport) { r.Scenarios[2].Problems = []string{"console error"} },
-		"broadened body":     func(r *privacyBrowserReport) { r.Scenarios[0].API[0].Body = `{"text":"a","url":"b"}` },
-		"query string":       func(r *privacyBrowserReport) { r.Scenarios[0].API[0].Query = "?text=a" },
-		"extra evaluation":   func(r *privacyBrowserReport) { r.Scenarios[3].API = append(r.Scenarios[3].API, r.Scenarios[3].API[5]) },
-		"external referrer":  func(r *privacyBrowserReport) { r.Scenarios[0].External[0].Referer = "http://127.0.0.1:1/" },
-		"external cookie":    func(r *privacyBrowserReport) { r.Scenarios[0].External[1].Cookie = "visitor=a" },
-		"request before map": func(r *privacyBrowserReport) { r.Scenarios[0].External[0].Phase = "before-map" },
-		"no navigation":      func(r *privacyBrowserReport) { r.Scenarios[0].External = r.Scenarios[0].External[:1] },
+		"incomplete":          func(r *privacyBrowserReport) { r.Complete = false },
+		"other run":           func(r *privacyBrowserReport) { r.RunID = "lp-2" },
+		"no control":          func(r *privacyBrowserReport) { r.Control.Referer = "" },
+		"zero scenarios":      func(r *privacyBrowserReport) { r.Scenarios = nil },
+		"missing scenario":    func(r *privacyBrowserReport) { r.Scenarios = r.Scenarios[:3] },
+		"skipped step":        func(r *privacyBrowserReport) { r.Scenarios[1].Steps = r.Scenarios[1].Steps[1:] },
+		"reported problem":    func(r *privacyBrowserReport) { r.Scenarios[2].Problems = []string{"console error"} },
+		"broadened body":      func(r *privacyBrowserReport) { r.Scenarios[0].API[0].Body = `{"text":"a","url":"b"}` },
+		"query string":        func(r *privacyBrowserReport) { r.Scenarios[0].API[0].Query = "?text=a" },
+		"extra evaluation":    func(r *privacyBrowserReport) { r.Scenarios[3].API = append(r.Scenarios[3].API, r.Scenarios[3].API[5]) },
+		"external referrer":   func(r *privacyBrowserReport) { r.Scenarios[0].External[0].Referer = "http://127.0.0.1:1/" },
+		"external cookie":     func(r *privacyBrowserReport) { r.Scenarios[0].External[1].Cookie = "visitor=a" },
+		"request outside map": func(r *privacyBrowserReport) { r.Scenarios[0].External[0].Phase = "other" },
+		"no navigation":       func(r *privacyBrowserReport) { r.Scenarios[0].External = r.Scenarios[0].External[:1] },
 	} {
 		report := validBrowserReport("lp-1")
 		spoil(&report)

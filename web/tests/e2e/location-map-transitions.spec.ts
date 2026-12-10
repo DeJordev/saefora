@@ -66,9 +66,8 @@ async function canvasBox(page: Page): Promise<Box> {
   return stableBox(page, mapCanvas(page))
 }
 
-/** Activates the map explicitly and returns its canvas box once the real map is ready. */
-async function activateMap(page: Page): Promise<Box> {
-  await page.locator('[data-map-control]').click()
+/** Returns the canvas box once the map loaded on opening is ready. */
+async function loadedMap(page: Page): Promise<Box> {
   await expect(mapStatus(page)).toHaveText('Mapa cargado.')
   return canvasBox(page)
 }
@@ -108,12 +107,12 @@ async function expectNothingPrepared(page: Page, copy: Copy, latitude: string, l
   await expect(field(page, copy.longitude)).toHaveValue(longitude)
 }
 
-/** The Spanish page with point A confirmed, the map active over it and a typed draft marked beside it. */
+/** The Spanish page with point A confirmed, the map loaded over it and a typed draft marked beside it. */
 async function openOverA(page: Page, latitude: string, longitude: string): Promise<Box> {
   await page.goto('/es/localizaciones/')
   await confirm(page, es, '42.8806', '-8.5457')
   await expect(status(page)).toHaveText('Valoración cargada: 5 ventanas candidatas en total.')
-  const box = await activateMap(page)
+  const box = await loadedMap(page)
   await enter(page, es, latitude, longitude)
   await expectMarker(page, 'confirmed', centreOf(box))
   await expectMarker(page, 'draft', screenOf(over(pointA), box, { latitude: Number(latitude), longitude: Number(longitude) }))
@@ -148,7 +147,7 @@ test.describe('desktop', () => {
     await page.goto('/localizacions/')
     await confirm(page, gl, '42.8806', '-8.5457')
     await expect(status(page)).toHaveText('Valoración cargada: 5 xanelas candidatas en total.')
-    const box = await activateMap(page)
+    const box = await loadedMap(page)
     const centre = centreOf(box)
     await expectMarker(page, 'confirmed', centre)
     await expect(marker(page, 'draft')).toHaveCount(0)
@@ -186,7 +185,7 @@ test.describe('desktop', () => {
     await expect(marker(page, 'draft')).toHaveCount(0)
 
     await expect(mapStatus(page)).toHaveText('Mapa cargado.')
-    await expect(page.locator('[data-map-control]')).toHaveAttribute('aria-disabled', 'true')
+    await expect(page.locator('[data-map-control]')).toHaveCount(0)
     expect(location.cartography.styleRequests).toEqual([location.cartography.styleURL])
     expect(payloadsTo(requests, evaluationPath)).toEqual(asked)
     location.expectClean()
@@ -243,7 +242,7 @@ test.describe('375 px', () => {
     location.answerResolution(chosenFeature, nameResolution(chosenFeature))
     location.answerEvaluation(named.request, named.answer)
     await page.goto('/localizacions/')
-    const box = await activateMap(page)
+    const box = await loadedMap(page)
 
     // Incomplete, valid, malformed and valid again: only a valid draft is marked, where Galicia draws it.
     await field(page, gl.latitude).fill('42,8806')

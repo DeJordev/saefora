@@ -6,7 +6,8 @@
  * fixture, installed before navigation, which answers every browser API
  * request from explicit ordered scripts: route list requests by exact query
  * and evaluation requests by route id. Anything unscripted is aborted and
- * reported. Held responses resolve only through an explicit release; the
+ * reported. The IGN style the route map loads on opening is answered with a
+ * background-only style. Held responses resolve only through an explicit release; the
  * fixture releases every hold, settles its handlers and removes its routes
  * when the test ends, then fails on any unexpected browser failure. The
  * answers themselves live in detail-evaluations.ts.
@@ -15,6 +16,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { test as base, expect, type Locator, type Page, type Request, type Route, type TestInfo } from '@playwright/test'
 
 import { evaluateAxeViolations } from './accessibility'
+import { abortedCartography, serveBlankCartography } from './detail-map-fixtures'
 import type { BrowserHTTPResponse } from './network'
 
 const listPath = '/api/v1/routes'
@@ -61,6 +63,8 @@ export class DetailFixture {
     page.on('pageerror', (error) => this.#observed.pageErrors.push(error.message))
     page.on('requestfailed', (request) => {
       this.#failedRequests.add(request)
+      // Maps load on opening; abandoning their cartography is not a failure.
+      if (abortedCartography(request.url(), request.failure()?.errorText ?? '')) return
       this.#observed.failedRequests.push(`${request.url()} ${request.failure()?.errorText ?? ''}`)
     })
     page.on('response', (response) => {
@@ -68,8 +72,12 @@ export class DetailFixture {
     })
   }
 
-  /** Routes every browser API request through the scripts; call before navigating. */
+  /**
+   * Routes every browser API request through the scripts and answers the map
+   * style the page loads on opening; call before navigating.
+   */
   async install(): Promise<void> {
+    await serveBlankCartography(this.#page)
     await this.#page.route((url) => url.pathname.startsWith('/api/'), (route) => {
       const handling = this.#answer(route)
       this.#handling.push(handling)

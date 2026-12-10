@@ -181,9 +181,12 @@ const shown = (role: Role) => library.markers
   .map((marker) => marker.position)
 const lngLat = (point: Coordinate) => ({ lngLat: { lng: point.longitude, lat: point.latitude } })
 
-async function activate(view: VueWrapper) {
-  control(view).element.focus()
-  await control(view).trigger('click')
+/** The map loads on mount; after a failure, this retries it from its control. */
+async function ensureSession(view: VueWrapper) {
+  if (view.find('button[data-map-control]').exists()) {
+    control(view).element.focus()
+    await control(view).trigger('click')
+  }
   await flushPromises()
 }
 
@@ -193,8 +196,8 @@ async function render(map: FakeMap) {
   await flushPromises()
 }
 
-async function activateReady(view: VueWrapper) {
-  await activate(view)
+async function ensureReady(view: VueWrapper) {
+  await ensureSession(view)
   await library.settle()
   await render(library.maps.at(-1)!)
 }
@@ -250,7 +253,7 @@ describe('preparation while the map imports and styles', () => {
   it('marks the latest draft typed during the import, starting at the confirmed point', async () => {
     const view = await open()
     await confirm(view, '42,8806', '-8,5457')
-    await activate(view)
+    await ensureSession(view)
     await type(view, '42,7', '-8,3')
     await type(view, '43,1', '-8,2')
 
@@ -266,7 +269,7 @@ describe('preparation while the map imports and styles', () => {
   it('shows a name resolved during the import as the draft over Galicia', async () => {
     const view = await open()
     await chooseName(view)
-    await activate(view)
+    await ensureSession(view)
     await settleResolution()
 
     await library.settle()
@@ -278,7 +281,7 @@ describe('preparation while the map imports and styles', () => {
 
   it('prepares nothing from clicks before the styled map first renders', async () => {
     const view = await open()
-    await activate(view)
+    await ensureSession(view)
     await library.settle()
     const map = library.maps[0]!
 
@@ -300,7 +303,7 @@ describe('preparation beside other consultation transitions', () => {
   it.each([B, A])('withdraws the preparation instruction after confirming $latitude, $longitude', async (point) => {
     const view = await open()
     await confirm(view, '42.8806', '-8.5457')
-    await activateReady(view)
+    await ensureReady(view)
     await prepareOnMap(library.maps[0]!, point)
     expect(mapStatus(view)).toBe(mapMessages.gl.prepared)
 
@@ -316,7 +319,7 @@ describe('preparation beside other consultation transitions', () => {
   it('withdraws the preparation instruction when history resets the consultation', async () => {
     const view = await open()
     await confirm(view, '42.8806', '-8.5457')
-    await activateReady(view)
+    await ensureReady(view)
     await prepareOnMap(library.maps[0]!, B)
     expect(mapStatus(view)).toBe(mapMessages.gl.prepared)
 
@@ -330,7 +333,7 @@ describe('preparation beside other consultation transitions', () => {
 
   it('lets a map choice supersede the coordinate of a resolved name, and a later name supersede it', async () => {
     const view = await open()
-    await activateReady(view)
+    await ensureReady(view)
     const map = library.maps[0]!
     await chooseName(view)
     await settleResolution()
@@ -349,7 +352,7 @@ describe('preparation beside other consultation transitions', () => {
   it('keeps the confirmed result arriving after a preparation, without consulting the draft', async () => {
     const view = await open()
     await confirm(view, '42,8806', '-8,5457')
-    await activateReady(view)
+    await ensureReady(view)
     const map = library.maps[0]!
     const consulted = view.get('[data-confirmed-point]').text()
 
@@ -368,7 +371,7 @@ describe('preparation beside other consultation transitions', () => {
   it('shows one confirmed marker when the confirmed point is prepared again', async () => {
     const view = await open()
     await confirm(view, '42,8806', '-8,5457')
-    await activateReady(view)
+    await ensureReady(view)
     const map = library.maps[0]!
     await prepareOnMap(map, B)
 
@@ -384,7 +387,7 @@ describe('preparation beside other consultation transitions', () => {
   it('removes the prepared draft when history restores an entry without a point during the import', async () => {
     const view = await open()
     await confirm(view, '42,8806', '-8,5457')
-    await activate(view)
+    await ensureSession(view)
     await type(view, '43,1', '-8,2')
 
     await back()
@@ -400,7 +403,7 @@ describe('preparation beside other consultation transitions', () => {
 describe('preparation authority of replaced or failed maps', () => {
   it('revokes a click pending when the map fails and ignores the failed map after a retry', async () => {
     const view = await open()
-    await activateReady(view)
+    await ensureReady(view)
     const failed = library.maps[0]!
     failed.emit('click', lngLat(B))
     failed.emit('webglcontextlost')
@@ -408,7 +411,7 @@ describe('preparation authority of replaced or failed maps', () => {
     await flushPromises()
     expect(fields(view)).toEqual(['', ''])
 
-    await activateReady(view)
+    await ensureReady(view)
     const retried = library.maps[1]!
     await prepareOnMap(failed, B)
     expect(fields(view)).toEqual(['', ''])
@@ -421,7 +424,7 @@ describe('preparation authority of replaced or failed maps', () => {
   it('keeps drafts unmarked and error-free while failed, and marks only the latest valid one on retry', async () => {
     const view = await open()
     await confirm(view, '42,8806', '-8,5457')
-    await activateReady(view)
+    await ensureReady(view)
     library.maps[0]!.emit('error', { error: new Error('tile failed') })
     await flushPromises()
     const markers = library.markers.length
@@ -432,7 +435,7 @@ describe('preparation authority of replaced or failed maps', () => {
     expect(library.markers).toHaveLength(markers)
     expect(view.find('[aria-invalid="true"]').exists()).toBe(false)
 
-    await activateReady(view)
+    await ensureReady(view)
     expect(shown('confirmed')).toEqual([position(A)])
     expect(shown('draft')).toEqual([])
 
@@ -443,7 +446,7 @@ describe('preparation authority of replaced or failed maps', () => {
 
   it('prepares nothing once a style change disposes the map during the selection delay', async () => {
     const view = await open()
-    await activateReady(view)
+    await ensureReady(view)
     const map = library.maps[0]!
 
     map.emit('click', lngLat(B))
@@ -455,13 +458,13 @@ describe('preparation authority of replaced or failed maps', () => {
     expect(map.removed).toBe(true)
     expect(map.subscriptions()).toBe(0)
     expect(library.markers.filter((marker) => marker.shown)).toEqual([])
-    expect(control(view).text()).toBe(mapMessages.gl.show)
+    expect(library.load).toHaveBeenCalledTimes(2)
   })
 
   it('leaves no timer, subscription or marker after unmounting during the selection delay', async () => {
     const view = await open()
     await confirm(view, '42,8806', '-8,5457')
-    await activateReady(view)
+    await ensureReady(view)
     const map = library.maps[0]!
     await type(view, '43,1', '-8,2')
     map.emit('click', lngLat(C))

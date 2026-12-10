@@ -38,22 +38,30 @@ eixe. Se o trazado non é válido, o mapa non está dispoñible e non se fai nin
 pedido de cartografía, pero os datos da ruta e as xanelas seguen igual: este
 recoñecemento non forma parte do da publicación.
 
-## Activación
+## Carga ao abrir
 
 `web/app/routeexperience/RouteDetailMap.vue` mostra o bloque «Mapa da ruta».
-Antes de activalo, tamén no HTML xerado, explica que o mapa contacta cos
-servidores do IGN e ofrece o botón «Mostrar mapa»; non carga nada ata que a
-persoa o preme. O botón segue no mesmo sitio e co foco mentres o mapa carga e
-despois de cargar, marcado con `aria-disabled`, así que só hai un intento á
-vez. Unha liña de estado educada anuncia a carga, o mapa listo ou o fallo. Se
-falla, o mesmo botón pasa a «Reintentar mapa» e abre unha sesión nova; non hai
-reintentos automáticos. O foco nunca entra no mapa ao activalo.
+O HTML xerado xa trae o aviso de que o mapa contacta cos servidores do IGN, o
+recoñecemento e o espazo do mapa coa súa altura reservada, así que a carga non
+despraza a páxina; sen JavaScript, un `<noscript>` indica que o mapa o
+necesita e que toda a información segue no texto. Ao hidratar, o mapa carga
+só, unha vez, sen botón previo. Unha liña de estado educada anuncia a carga, o
+mapa listo ou o fallo; reserva o alto desas mensaxes de carga e de mapa listo,
+para que tampouco despracen a páxina. Se falla, aparece o botón «Reintentar mapa», que abre
+unha sesión nova; non hai reintentos automáticos. Desde ese primeiro fallo o
+botón queda no mesmo sitio, marcado con `aria-disabled` mentres carga, así que
+só hai un intento á vez e non perde o foco. Nin a carga nin o fallo
+automáticos moven o foco.
+
+Na pantalla ancha o detalle colócase en dúas columnas: os datos da ruta á
+esquerda e o mapa á dereita; en pantallas estreitas van un tras outro.
 
 O mapa pertence á publicación que se mostra. Unha publicación co mesmo token
-consérvao coa súa vista; outro token ou outra ruta elimínao e volve pedir a
-activación, para que un trazado anterior nunca quede xunto a datos novos. Se o
-fallo ou a substitución eliminan un control do mapa que tiña o foco, o foco
-volve ao botón, pero nunca se lle quita a outro control. O recoñecemento do
+consérvao coa súa vista; outro token ou outra ruta elimínao e carga un novo,
+para que un trazado anterior nunca quede xunto a datos novos. Se o fallo ou a
+substitución eliminan un control do mapa que tiña o foco, o foco vai ao botón
+de reintento se existe ou, se non, ao título do bloque, pero nunca se lle
+quita a outro control. O recoñecemento do
 IGN vai en HTML fóra do mapa: «© Instituto Geográfico Nacional, CC BY 4.0
 scne.es», con ligazóns a scne.es e á política de datos.
 
@@ -73,7 +81,7 @@ O mapa non xira nin se inclina e a roda do rato despraza a páxina, non o
 mapa. Nos dispositivos táctiles o xesto é cooperativo: un dedo despraza a
 páxina e fan falta dous para mover o mapa.
 
-Hai un límite de 15 segundos desde a activación, importación incluída. Se a
+Hai un límite de 15 segundos desde o inicio da carga, importación incluída. Se a
 importación ou a creación do mapa fallan (por exemplo, sen WebGL), se un
 recurso da cartografía dá erro, se se perde o contexto WebGL ou se se esgota
 o tempo, a sesión elimina o mapa e comunica só unha categoría de fallo, nunca a
@@ -131,8 +139,8 @@ rutas por si mesma.
 ## Bloque do mapa do catálogo
 
 `RouteCatalogueMap.vue` presenta o mapa do catálogo coas mesmas regras de
-activación, aviso previo, foco, reintento e recoñecemento do IGN ca o mapa do
-detalle. Cando está activo explica en HTML que os marcadores son aproximados e
+carga ao abrir, aviso, espazo reservado, foco, reintento e recoñecemento do
+IGN ca o mapa do detalle. Cando está activo explica en HTML que os marcadores son aproximados e
 que só representan as rutas cargadas, avisa se quedan páxinas por cargar e se
 algunha ruta cargada non ten posición aproximada.
 
@@ -165,11 +173,11 @@ final. Se esa recreación falla, o reintento xa non usa a vista gardada.
 As entradas de localización ofrecen un mapa opcional do punto confirmado,
 descrito na [consulta dunha localización](location-consultation.md#mapa-opcional).
 Comparte con estes mapas a fronteira `web/app/cartography/map-library.ts`, o
-estilo, o aviso previo de conexión co IGN, a activación explícita, o reintento
-no mesmo botón, o límite de 15 segundos, a tolerancia ao relevo e o
+estilo, o aviso de conexión co IGN, a carga ao abrir con altura reservada, o
+botón de reintento tras un fallo, o límite de 15 segundos, a tolerancia ao relevo e o
 recoñecemento en HTML. A súa sesión, `web/app/locationexperience/location-map.ts`,
 é propia da localización: non usa o trazado nin os marcadores das rutas. O
-retorno do foco ao botón compárteo cos mapas das rutas en
+retorno do foco ao botón de reintento ou ao título compárteo cos mapas das rutas en
 `web/app/cartography/useMapFocus.ts`, que agarda ao final da tarefa actual
 antes de esquecer un foco que o navegador dá por saído sen destino mentres o
 mapa retira o control enfocado. Distingue polo contorno o marcador do punto confirmado e o do punto
@@ -204,8 +212,9 @@ datos. Se o estilo engade a súa propia atribución, consérvase.
 
 ## Privacidade e rede
 
-Antes de activar o mapa non se descarga o código de MapLibre nin se fai ningún
-pedido aos servidores de cartografía. Activalo revela a eses servidores os
+O HTML xerado non descarga o código de MapLibre nin fai ningún pedido aos
+servidores de cartografía; faino o navegador ao hidratar a páxina, que revela
+a eses servidores os
 metadatos normais dunha conexión, como o enderezo IP, e as coordenadas das
 teselas revelan a zona que se mira. Non se envían nomes nin identificadores de
 rutas, tokens de publicación nin identificadores de pronóstico. Non hai
@@ -215,7 +224,7 @@ O mapa do catálogo segue as mesmas regras: os marcadores constrúense coas
 rutas xa recibidas da API pública e os servidores de cartografía só ven as
 teselas da zona mirada. A vista e a ruta seleccionada non entran na URL nin en
 ningún almacenamento; só a memoria da lapela as conserva para a volta descrita
-na [navegación](route-navigation.md), e esa volta crea de novo un mapa que a
-persoa xa activara, sen novo aviso.
+na [navegación](route-navigation.md), e esa volta crea de novo o mapa nesa
+vista.
 
 Volver ás [explicacións](README.md).

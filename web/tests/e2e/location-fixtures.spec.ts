@@ -24,7 +24,6 @@ const locales = [
     longitude: 'Lonxitude',
     confirm: 'Consultar o punto',
     confirmed: 'Punto consultado: latitude 42.8806, lonxitude -8.5457',
-    show: 'Mostrar mapa',
     mapReady: 'Mapa cargado.',
   },
   {
@@ -34,7 +33,6 @@ const locales = [
     longitude: 'Longitud',
     confirm: 'Consultar el punto',
     confirmed: 'Punto consultado: latitud 42.8806, longitud -8.5457',
-    show: 'Mostrar mapa',
     mapReady: 'Mapa cargado.',
   },
 ] as const
@@ -57,7 +55,6 @@ for (const viewport of viewports) {
         await expect(page.locator('[data-confirmed-point]')).toHaveText(locale.confirmed)
         await expect(page.locator('[data-consultation-context]')).toBeVisible()
 
-        await page.getByRole('button', { name: locale.show, exact: true }).click()
         await expect(page.locator('[data-map-canvas] canvas')).toBeVisible()
         await expect(page.getByRole('status').filter({ hasText: locale.mapReady })).toHaveText(locale.mapReady)
         expect(location.cartography.styleRequests).toEqual([location.cartography.styleURL])

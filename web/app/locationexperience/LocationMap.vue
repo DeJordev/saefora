@@ -1,25 +1,26 @@
 <script setup lang="ts">
 /**
- * The optional map of the confirmed consultation point over the configured
- * IGN style, shown only after an explicit request. With a `prepare` listener
- * it also lets visitors prepare a point on it.
+ * The map of the confirmed consultation point over the configured IGN style,
+ * loaded automatically once the page is hydrated. With a `prepare` listener it
+ * also lets visitors prepare a point on it.
  *
- * Before activation, including in generated HTML, the block discloses the
- * direct connection to IGN servers and loads nothing; later point changes do
- * not activate it. The control stays mounted and keeps focus through loading
- * and success, where it is aria-disabled so one session runs at a time; after
- * a failure the same control retries with a new session at the latest point.
- * Loading, ready and failure share one polite status line. A missing style
- * fails without contacting anything. There is no automatic retry.
+ * Generated HTML discloses the direct connection to IGN servers and reserves
+ * the map's height, but loads nothing; without JavaScript the consultation
+ * stays complete without it. Mounting starts one attempt. Loading, ready and
+ * failure share one polite status line. A missing style fails without
+ * contacting anything. A failure shows a retry control, which then stays
+ * mounted and keeps focus through loading and success, where it is
+ * aria-disabled so one session runs at a time; it retries with a new session
+ * at the latest point. There is no automatic retry.
  *
  * While a session runs it follows the `point` prop, which must be the
- * confirmed coordinate, never a draft. Another style returns to explicit
- * activation; unmounting disposes the session. When a failure or replacement
- * removes a map descendant that held focus, focus returns to the control
- * (useMapFocus), also when the browser reports that focus leaving during the
- * removal, and never when it has since moved elsewhere. The marker is
- * decorative: the HTML consultation states the point. The IGN credit is HTML
- * outside the map.
+ * confirmed coordinate, never a draft. Another style replaces the session;
+ * unmounting disposes it. When a failure or replacement removes a map
+ * descendant that held focus, focus moves to the retry control, or to the
+ * block heading when there is none (useMapFocus), also when the browser
+ * reports that focus leaving during the removal, and never when it has since
+ * moved elsewhere. The marker is decorative: the HTML consultation states the
+ * point. The IGN credit is HTML outside the map.
  *
  * Only with a `prepare` listener, a click or tap on the ready map emits the
  * admitted coordinate and politely announces it, never moving focus; it
@@ -28,7 +29,7 @@
  * the map, and the HTML explains preparation and both markers by shape.
  * Without a listener, the map neither recognises clicks nor shows the draft.
  */
-import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { MapPin } from 'lucide-vue-next'
 
 import type { Coordinate } from '../../generated/types.gen'
@@ -74,16 +75,20 @@ const statusMessage = computed(() => {
   }
   return text.value[state.value]
 })
+// Once a failure shows the retry control, it stays to keep focus through retries.
+const retryable = ref(false)
+const heading = ref<HTMLHeadingElement>()
 const control = ref<HTMLButtonElement>()
 const canvas = ref<HTMLDivElement>()
 let session: LocationMapSession | undefined
-const mapFocus = useMapFocus(canvas, control)
+const mapFocus = useMapFocus(canvas, computed(() => control.value ?? heading.value))
 
 function close(next: MapState): Promise<void> {
   return mapFocus.removing(() => {
     session?.dispose()
     session = undefined
     announcement.value = undefined
+    retryable.value ||= next === 'failed'
     state.value = next
   })
 }
@@ -110,12 +115,12 @@ async function activate(): Promise<void> {
     return
   }
   if (!props.styleUrl) {
-    state.value = 'failed'
+    await close('failed')
     return
   }
   state.value = 'loading'
   await nextTick()
-  if (state.value !== 'loading' || canvas.value === undefined) {
+  if (state.value !== 'loading' || !canvas.value) {
     return
   }
   session = openLocationMap(
@@ -141,7 +146,11 @@ watch(() => props.point, (point) => {
   session?.update(point)
 })
 watch(() => props.draft, (draft) => session?.updateDraft(draft))
-watch(() => props.styleUrl, () => void close('idle'))
+watch(() => props.styleUrl, async () => {
+  await close('idle')
+  await activate()
+})
+onMounted(activate)
 onBeforeUnmount(() => session?.dispose())
 </script>
 
@@ -153,6 +162,8 @@ onBeforeUnmount(() => session?.dispose())
   >
     <h2
       :id="headingId"
+      ref="heading"
+      tabindex="-1"
       class="m-0 font-heading text-lg font-semibold text-ink"
     >
       {{ text.title }}
@@ -191,6 +202,7 @@ onBeforeUnmount(() => session?.dispose())
       {{ text.marker }}
     </p>
     <button
+      v-if="retryable"
       ref="control"
       data-map-control
       type="button"
@@ -202,17 +214,17 @@ onBeforeUnmount(() => session?.dispose())
         class="size-4 shrink-0"
         :stroke-width="1.75"
         aria-hidden="true"
-      />{{ state === 'failed' ? text.retry : text.show }}
+      />{{ text.retry }}
     </button>
     <p
       role="status"
       aria-live="polite"
-      class="m-0 text-sm text-ink-muted"
+      class="m-0 min-h-5 text-sm text-ink-muted"
     >
       {{ statusMessage }}
     </p>
     <div
-      v-if="busy"
+      v-if="state !== 'failed'"
       ref="canvas"
       data-map-canvas
       class="location-map-canvas h-[clamp(16rem,60vh,28rem)] w-full overflow-hidden rounded-xl border border-border [color-scheme:light]"

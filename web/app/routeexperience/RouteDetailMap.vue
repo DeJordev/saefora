@@ -1,24 +1,26 @@
 <script setup lang="ts">
 /**
- * The optional map of one shown route publication: its whole track over the
- * configured IGN style, shown only after an explicit request.
+ * The map of one shown route publication: its whole track over the configured
+ * IGN style, loaded automatically once the page is hydrated.
  *
- * Before activation, including in generated HTML, the block explains that the
- * map contacts external cartography servers and loads nothing. The control
- * stays mounted and keeps focus through loading and success, where it is
- * aria-disabled so a session has one attempt at a time; after a failure the
- * same control retries with a new session. Loading, ready and failure are
- * announced on one polite status line. There is no automatic retry.
+ * Generated HTML explains that the map contacts external cartography servers
+ * and reserves the map's height, but loads nothing; without JavaScript the
+ * page stays complete without it. Mounting starts one attempt. Loading, ready
+ * and failure are announced on one polite status line. A failure shows a retry
+ * control, which then stays mounted and keeps focus through loading and
+ * success, where it is aria-disabled so a session has one attempt at a time.
+ * There is no automatic retry.
  *
  * The map belongs to the publication named by routeId and publicationToken.
- * Another token or route removes it and returns to explicit activation, so a
+ * Another token or route removes it and loads the new publication's map, so a
  * previous track never stays beside new facts; the same token keeps it with
  * its viewport. Unmounting disposes it. When a failure or replacement removes
- * a map descendant that held focus, focus returns to the control, but never
- * when focus has since moved elsewhere. A malformed track only states that
- * the map is unavailable. The IGN credit is HTML outside the map.
+ * a map descendant that held focus, focus moves to the retry control, or to
+ * the block heading when there is none, but never when focus has since moved
+ * elsewhere. A malformed track only states that the map is unavailable. The
+ * IGN credit is HTML outside the map.
  */
-import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 
 import { messages, type Locale } from '../i18n/messages'
 import { loadMapLibrary } from '../cartography/map-library'
@@ -49,16 +51,20 @@ const track = computed(() => recognizeRouteMapTrack(props.track))
 const state = ref<MapState>('idle')
 const busy = computed(() => state.value === 'loading' || state.value === 'ready')
 const statusMessage = computed(() => (state.value === 'idle' ? '' : text.value[state.value]))
+// Once a failure shows the retry control, it stays to keep focus through retries.
+const retryable = ref(false)
 const block = ref<HTMLElement>()
+const heading = ref<HTMLHeadingElement>()
 const control = ref<HTMLButtonElement>()
 const canvas = ref<HTMLDivElement>()
 let session: RouteMapSession | undefined
-const mapFocus = useMapFocus(canvas, control)
+const mapFocus = useMapFocus(canvas, computed(() => control.value ?? heading.value))
 
 function close(next: MapState): Promise<void> {
   return mapFocus.removing(() => {
     session?.dispose()
     session = undefined
+    retryable.value ||= next === 'failed'
     state.value = next
   })
 }
@@ -69,7 +75,7 @@ async function activate(): Promise<void> {
   }
   state.value = 'loading'
   await nextTick()
-  if (state.value !== 'loading' || canvas.value === undefined) {
+  if (state.value !== 'loading' || !canvas.value) {
     return
   }
   session = openRouteMap(
@@ -87,7 +93,11 @@ function containsFocus(): boolean {
 
 defineExpose({ containsFocus })
 
-watch(() => [props.routeId, props.publicationToken], () => void close('idle'))
+watch(() => [props.routeId, props.publicationToken], async () => {
+  await close('idle')
+  await activate()
+})
+onMounted(activate)
 onBeforeUnmount(() => session?.dispose())
 </script>
 
@@ -100,6 +110,8 @@ onBeforeUnmount(() => session?.dispose())
   >
     <h2
       :id="headingId"
+      ref="heading"
+      tabindex="-1"
       class="m-0 font-heading text-lg font-semibold text-ink"
     >
       {{ text.title }}
@@ -110,6 +122,7 @@ onBeforeUnmount(() => session?.dispose())
           {{ text.notice }}
         </p>
         <button
+          v-if="retryable"
           ref="control"
           data-map-control
           type="button"
@@ -117,18 +130,20 @@ onBeforeUnmount(() => session?.dispose())
           class="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-primary bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-disabled:cursor-not-allowed aria-disabled:opacity-70"
           @click="activate"
         >
-          {{ state === 'failed' ? text.retry : text.show }}
+          {{ text.retry }}
         </button>
       </div>
+      <!-- Reserves the lines of the loading and ready messages, so loading shifts nothing. -->
       <p
         role="status"
         aria-live="polite"
-        class="m-0 text-sm text-ink-muted"
+        class="m-0 min-h-10 text-sm text-ink-muted sm:min-h-5"
       >
         {{ statusMessage }}
       </p>
+      <noscript>{{ text.noScript }}</noscript>
       <div
-        v-if="busy"
+        v-if="state !== 'failed'"
         ref="canvas"
         data-map-canvas
         class="route-map-canvas h-[clamp(16rem,60vh,28rem)] w-full overflow-hidden rounded-xl border border-border [color-scheme:light]"

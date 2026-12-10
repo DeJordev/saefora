@@ -13,7 +13,7 @@ import type { Locale } from '../i18n/messages'
 export const mapMessages = {
   gl: {
     title: 'Mapa do punto',
-    notice: 'O mapa descarga a cartografía do Instituto Geográfico Nacional (IGN) directamente desde os seus servidores. Ao mostralo, e cada vez que o moves ou achegas, eses servidores reciben o teu enderezo IP e a zona que miras. Toda a consulta funciona nesta páxina tamén sen o mapa.',
+    notice: 'O mapa descarga a cartografía do Instituto Geográfico Nacional (IGN) directamente desde os seus servidores. Ao abrir esta páxina, e cada vez que o moves ou achegas, eses servidores reciben o teu enderezo IP e a zona que miras. Toda a consulta funciona nesta páxina tamén sen o mapa.',
     marker: 'A marca sinala o punto confirmado da consulta; non indica que estea dentro de Galicia, que haxa predición dispoñible nin que sexa un lugar seguro ou un acceso. Sen punto confirmado, o mapa mostra Galicia. Para cambiar o punto, usa a busca polo nome ou as coordenadas.',
     preparation: 'Preme ou toca o mapa para preparar un punto: a súa latitude e lonxitude pasan aos campos de coordenadas, onde podes revisalas ou editalas. A consulta non cambia ata que confirmes o punto. Tamén podes buscar polo nome ou escribir as coordenadas. As marcas non indican que o punto estea dentro de Galicia, que haxa predición dispoñible nin que sexa un lugar seguro ou un acceso. Sen punto confirmado, o mapa mostra Galicia.',
     legend: {
@@ -21,7 +21,6 @@ export const mapMessages = {
       draft: 'Cadrado baleiro con bordo descontinuo: punto preparado, pendente de confirmar.',
     },
     prepared: 'Punto preparado nos campos de coordenadas. Confírmao para consultar o tempo.',
-    show: 'Mostrar mapa',
     retry: 'Reintentar mapa',
     loading: 'Cargando o mapa.',
     ready: 'Mapa cargado.',
@@ -44,7 +43,7 @@ export const mapMessages = {
   },
   es: {
     title: 'Mapa del punto',
-    notice: 'El mapa descarga la cartografía del Instituto Geográfico Nacional (IGN) directamente desde sus servidores. Al mostrarlo, y cada vez que lo mueves o acercas, esos servidores reciben tu dirección IP y la zona que miras. Toda la consulta funciona en esta página también sin el mapa.',
+    notice: 'El mapa descarga la cartografía del Instituto Geográfico Nacional (IGN) directamente desde sus servidores. Al abrir esta página, y cada vez que lo mueves o acercas, esos servidores reciben tu dirección IP y la zona que miras. Toda la consulta funciona en esta página también sin el mapa.',
     marker: 'La marca señala el punto confirmado de la consulta; no indica que esté dentro de Galicia, que haya predicción disponible ni que sea un lugar seguro o un acceso. Sin punto confirmado, el mapa muestra Galicia. Para cambiar el punto, usa la búsqueda por el nombre o las coordenadas.',
     preparation: 'Pulsa o toca el mapa para preparar un punto: su latitud y longitud pasan a los campos de coordenadas, donde puedes revisarlas o editarlas. La consulta no cambia hasta que confirmes el punto. También puedes buscar por el nombre o escribir las coordenadas. Las marcas no indican que el punto esté dentro de Galicia, que haya predicción disponible ni que sea un lugar seguro o un acceso. Sin punto confirmado, el mapa muestra Galicia.',
     legend: {
@@ -52,7 +51,6 @@ export const mapMessages = {
       draft: 'Cuadrado vacío con borde discontinuo: punto preparado, pendiente de confirmar.',
     },
     prepared: 'Punto preparado en los campos de coordenadas. Confírmalo para consultar el tiempo.',
-    show: 'Mostrar mapa',
     retry: 'Reintentar mapa',
     loading: 'Cargando el mapa.',
     ready: 'Mapa cargado.',

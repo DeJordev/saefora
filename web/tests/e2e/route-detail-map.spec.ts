@@ -27,7 +27,6 @@ const locales = [
     name: 'Ruta orixinal',
     loaded: 'Ruta cargada.',
     replaced: 'Ruta cargada coa publicación vixente, que pode non coincidir coa amosada antes.',
-    show: 'Mostrar mapa',
     retry: 'Reintentar mapa',
     mapReady: 'Mapa cargado co trazado completo da ruta.',
     mapFailed: 'Non foi posible mostrar o mapa. A información da ruta segue dispoñible nesta páxina.',
@@ -42,7 +41,6 @@ const locales = [
     name: 'Ruta original',
     loaded: 'Ruta cargada.',
     replaced: 'Ruta cargada con la publicación vigente, que puede no coincidir con la mostrada antes.',
-    show: 'Mostrar mapa',
     retry: 'Reintentar mapa',
     mapReady: 'Mapa cargado con el trazado completo de la ruta.',
     mapFailed: 'No ha sido posible mostrar el mapa. La información de la ruta sigue disponible en esta página.',
@@ -61,6 +59,19 @@ const methodology = (page: Page) => page.locator('article > details')
 const mountedMaps = (page: Page) => page.locator('.maplibregl-map')
 const siteHost = (testInfo: TestInfo) => new URL(String(testInfo.project.use.baseURL)).host
 
+/** Facts and map share one row on wide screens and stack, facts first, on narrow ones. */
+async function expectOverviewColumns(page: Page, sideBySide: boolean) {
+  const facts = await page.locator('[data-route-facts]').boundingBox()
+  const map = await routeMap(page).block.boundingBox()
+  expect(facts && map, 'facts and map are laid out').toBeTruthy()
+  if (sideBySide) {
+    expect(map!.x).toBeGreaterThanOrEqual(facts!.x + facts!.width)
+    expect(Math.abs(map!.y - facts!.y)).toBeLessThan(2)
+  } else {
+    expect(map!.y).toBeGreaterThanOrEqual(facts!.y + facts!.height)
+  }
+}
+
 for (const viewport of viewports) {
   test.describe(viewport.name, () => {
     test.use({ viewport: viewport.size })
@@ -71,30 +82,21 @@ for (const viewport of viewports) {
         await expect(routeStatus(page)).toHaveText(locale.loaded)
       }
 
-      async function activateMap(page: Page) {
-        const { control, status } = routeMap(page)
-        await tabTo(page, control)
-        await page.keyboard.press('Enter')
-        await expect(status).toHaveText(locale.mapReady)
-        await expect(control).toBeFocused()
+      async function mapReady(page: Page) {
+        await expect(routeMap(page).status).toHaveText(locale.mapReady)
       }
 
-      test(`detail-ready: ${locale.catalogue} loads cartography only on activation and draws the whole track by keyboard`, ready, async ({ page, detail }, testInfo) => {
+      test(`detail-ready: ${locale.catalogue} loads cartography once on opening and draws the whole track beside the facts, zooming by keyboard`, ready, async ({ page, detail }, testInfo) => {
         detail.answerEvaluation(reviewedRoute.id, readyAnswer(reviewedRoute))
         const cartography = await serveDetailCartography(page, siteHost(testInfo))
         await guardGeolocation(page)
         await openLoaded(page)
-        const { block, control, status } = routeMap(page)
-        await expect(control).toHaveText(locale.show)
-        // Any attempt leaves the idle state for good, so these hold only without one.
-        await expect(status).toHaveText('')
-        await expect(control).not.toHaveAttribute('aria-disabled')
-        expect(cartography.requests).toEqual([])
-        await expect(mountedMaps(page)).toHaveCount(0)
-
-        await activateMap(page)
-        await expect(control).toHaveAttribute('aria-disabled', 'true')
+        const { block, control } = routeMap(page)
+        await mapReady(page)
+        await expect(control).toHaveCount(0)
+        await expect(mountedMaps(page)).toHaveCount(1)
         await assertWholeTrack(page)
+        await expectOverviewColumns(page, viewport.name === 'desktop')
         await expect(block.locator('[data-map-credit]')).toContainText(locale.credit)
         const beforeZoom = await routePixels(page)
         const initialExtent = Math.hypot(beforeZoom.maxX - beforeZoom.minX, beforeZoom.maxY - beforeZoom.minY)
@@ -109,8 +111,9 @@ for (const viewport of viewports) {
         // The keyboard leaves the map for the route controls after it.
         await tabTo(page, summary(page).getByLabel(locale.day))
 
-        const before = await page.evaluate(() => window.scrollY)
+        // Hovering scrolls the canvas into view, so the wheel is measured from there.
         await block.locator('canvas').hover()
+        const before = await page.evaluate(() => window.scrollY)
         await page.mouse.wheel(0, 400)
         await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before)
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
@@ -127,14 +130,12 @@ for (const viewport of viewports) {
         cartography.failStyle = true
         await openLoaded(page)
         const { control, status } = routeMap(page)
-        await tabTo(page, control)
-        await page.keyboard.press('Enter')
         await expect(status).toHaveText(locale.mapFailed)
         await expect(control).toHaveText(locale.retry)
-        await expect(control).toBeFocused()
+        await expect(control).not.toBeFocused()
         await expect(mountedMaps(page)).toHaveCount(0)
         await expect(page.locator('h1')).toHaveText(locale.name)
-        await expect(page.locator('article > dl')).toBeVisible()
+        await expect(page.locator('[data-route-facts] > dl')).toBeVisible()
         expect(await detail.blockingAxeViolations(testInfo)).toEqual([])
 
         const day = summary(page).getByLabel(locale.day)
@@ -169,19 +170,23 @@ for (const viewport of viewports) {
         detail.answerList({ limit: '20' }, { items: [catalogueSummary(reviewedRoute)] })
         const cartography = await serveDetailCartography(page, siteHost(testInfo))
         await openLoaded(page)
-        await activateMap(page)
+        await mapReady(page)
+        expect(cartography.requests).toEqual([styleURL])
 
         await tabTo(page, page.getByRole('link', { name: locale.catalogueLink }))
         await page.keyboard.press('Enter')
         await expect(page).toHaveURL((url) => url.pathname === locale.catalogue)
         await expect(page.getByRole('main').getByRole('link', { name: locale.name })).toBeVisible()
-        await expect(mountedMaps(page)).toHaveCount(0)
+        // The catalogue loads its own map; the route's is gone and adds no worker.
+        await expect(page.locator('[data-route-map]')).toHaveCount(0)
+        await expect(page.locator('[data-catalogue-map] .maplibregl-map')).toHaveCount(1)
+        await expect(mountedMaps(page)).toHaveCount(1)
         expect(page.workers().length).toBeLessThanOrEqual(MAPLIBRE_POOL_WORKERS)
-        expect(cartography.requests).toEqual([styleURL])
+        expect(cartography.requests.every((request) => request === styleURL)).toBe(true)
         expectPrivateCartography(cartography, routeSecrets)
       })
 
-      test(`detail-ready: ${locale.catalogue} keeps the map for the same publication and draws the track of a replacement only after activation`, ready, async ({ page, detail }, testInfo) => {
+      test(`detail-ready: ${locale.catalogue} keeps the map for the same publication and draws the track of a replacement on its own`, ready, async ({ page, detail }, testInfo) => {
         detail.answerEvaluation(reviewedRoute.id, readyAnswer(reviewedRoute))
         detail.answerEvaluation(reviewedRoute.id, readyAnswer(reviewedRoute, refreshedEvaluation, { consultedAt: refreshConsultedAt }))
         detail.answerEvaluation(reviewedRoute.id, readyAnswer(reviewedRoute, refreshedEvaluation, {
@@ -189,7 +194,8 @@ for (const viewport of viewports) {
         }))
         const cartography = await serveDetailCartography(page, siteHost(testInfo))
         await openLoaded(page)
-        await activateMap(page)
+        await mapReady(page)
+        await assertWholeTrack(page)
         const diagonal = await routePixels(page)
 
         await tabTo(page, refreshControl(page))
@@ -200,15 +206,10 @@ for (const viewport of viewports) {
 
         await page.keyboard.press('Enter')
         await expect(routeStatus(page)).toHaveText(locale.replaced)
-        await expect(mountedMaps(page)).toHaveCount(0)
-        const { control, status } = routeMap(page)
-        await expect(control).toHaveText(locale.show)
-        await expect(control).not.toHaveAttribute('aria-disabled')
-        await expect(status).toHaveText('')
         await expect(refreshControl(page)).toBeFocused()
-        expect(cartography.requests).toEqual([styleURL])
-
-        await activateMap(page)
+        await mapReady(page)
+        await expect(mountedMaps(page)).toHaveCount(1)
+        await expect(routeMap(page).control).toHaveCount(0)
         await assertWholeTrack(page)
         const straight = await routePixels(page)
         expect(straight.maxY - straight.minY).toBeLessThan((diagonal.maxY - diagonal.minY) / 4)

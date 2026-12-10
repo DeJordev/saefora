@@ -136,7 +136,9 @@ export function openLocationMap(
     webglcontextlost: () => fail('context-lost'),
     click: clicks.click,
     dblclick: clicks.doubleClick,
-    zoomstart: clicks.doubleClick,
+    // Only a visitor's zoom suppresses clicks; following a confirmed point
+    // with `jumpTo` starts a zoom that carries no DOM event.
+    zoomstart: (event) => byVisitor(event) && clicks.doubleClick(),
   }
 
   function close() {
@@ -210,6 +212,10 @@ export function openLocationMap(
 
   load().then(start, () => fail('import'))
   return { update, updateDraft, dispose: () => close() }
+}
+
+function byVisitor(event: unknown): boolean {
+  return typeof event === 'object' && event !== null && 'originalEvent' in event && event.originalEvent !== undefined
 }
 
 /**

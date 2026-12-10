@@ -154,10 +154,8 @@ const position = (point: Coordinate): [number, number] => [point.longitude, poin
 const shownView = (map: FakeMap): View => map.jumps.at(-1) ?? { center: map.options.center, zoom: map.options.zoom }
 const pointView = (point: Coordinate): View => ({ center: [point.longitude, point.latitude], zoom: LOCATION_MAP_POINT_ZOOM })
 
-async function activateReady(view: VueWrapper) {
-  control(view).element.focus()
-  await control(view).trigger('click')
-  await flushPromises()
+/** Draws the map the page loaded on mount. */
+async function renderMap() {
   currentMap().emit('style.load')
   currentMap().emit('render')
   await flushPromises()
@@ -196,17 +194,18 @@ describe('location entry pages with optional cartography', () => {
   it.each([
     ['gl', GalicianLocationEntryPage, '/localizacions/'],
     ['es', SpanishLocationEntryPage, '/es/localizaciones/'],
-  ] as const)('connect the configured style only on explicit activation (%s)', async (locale, page, address) => {
+  ] as const)('connect the configured style once when hydrated and follow the confirmed point (%s)', async (locale, page, address) => {
     const view = await openPage(page, address)
 
     expect(view.get('[data-location-map] h2').text()).toBe(mapMessages[locale].title)
     expect(view.find('[data-coordinate-form] [data-location-map]').exists()).toBe(false)
+    expect(view.find('[data-location-map] [data-map-control]').exists()).toBe(false)
+    expect(library.load).toHaveBeenCalledTimes(1)
     await confirm(view)
     await view.get('#location-duration').setValue('4')
     await flushPromises()
-    expect(library.load).not.toHaveBeenCalled()
 
-    await activateReady(view)
+    await renderMap()
 
     expect(library.load).toHaveBeenCalledTimes(1)
     expect(currentMap().options.style).toBe(STYLE_URL)
@@ -218,7 +217,7 @@ describe('location entry pages with optional cartography', () => {
 describe('the map in the composed consultation', () => {
   it('marks a named draft as pending, without moving the camera, until it is confirmed', async () => {
     const view = await openPage(GalicianLocationEntryPage)
-    await activateReady(view)
+    await renderMap()
     expect(shownView(currentMap())).toEqual({ center: GALICIA_VIEW.center, zoom: GALICIA_VIEW.zoom })
     expect(shown('confirmed')).toEqual([])
     expect(shown('draft')).toEqual([])
@@ -241,7 +240,7 @@ describe('the map in the composed consultation', () => {
     const view = await openPage(GalicianLocationEntryPage)
     await confirm(view)
     await confirm(view, '43,1', '-8,2')
-    await activateReady(view)
+    await renderMap()
     expect(shown('confirmed')).toEqual([position(B)])
 
     await traverseBack()
@@ -265,7 +264,7 @@ describe('the map in the composed consultation', () => {
     const consulted = weather.length
     const address = location.href
 
-    await activateReady(view)
+    await renderMap()
     for (const type of ['render', 'style.load', 'render']) {
       currentMap().emit(type)
     }
@@ -275,15 +274,13 @@ describe('the map in the composed consultation', () => {
     expect(pushState).not.toHaveBeenCalled()
     expect(replaceState).not.toHaveBeenCalled()
     expect(location.href).toBe(address)
-    expect(document.activeElement).toBe(control(view).element)
+    expect(document.activeElement).toBe(document.body)
   })
 
   it('keeps name and coordinate consultation usable after a failed map', async () => {
     library.load.mockRejectedValueOnce(new Error('chunk failed'))
     const view = await openPage(GalicianLocationEntryPage)
 
-    await control(view).trigger('click')
-    await flushPromises()
     expect(mapStatus(view)).toBe(mapMessages.gl.failed)
     expect(control(view).text()).toBe(mapMessages.gl.retry)
 
@@ -299,9 +296,6 @@ describe('the map in the composed consultation', () => {
   it('cannot invent a style when mounted directly without one', async () => {
     history.replaceState(null, '', '/localizacions/')
     wrapper = mount(LocationConsultation, { attachTo: document.body })
-    await flushPromises()
-
-    await control(wrapper).trigger('click')
     await flushPromises()
 
     expect(library.load).not.toHaveBeenCalled()

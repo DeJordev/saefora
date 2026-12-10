@@ -129,6 +129,11 @@ function click(lng: unknown, lat: unknown) {
   return { lngLat: { lng, lat } }
 }
 
+// A map event raised by a visitor's gesture, which MapLibre tags with the DOM event.
+function gesture(lng: unknown, lat: unknown) {
+  return { ...click(lng, lat), originalEvent: new Event('pointer') }
+}
+
 beforeEach(() => {
   vi.useFakeTimers()
 })
@@ -209,12 +214,22 @@ describe('openLocationMap selection gestures', () => {
     const harness = open()
     await harness.ready()
     for (const type of sequence) {
-      harness.map().emit(type, click(-7.56, 43.01))
+      harness.map().emit(type, gesture(-7.56, 43.01))
       vi.advanceTimersByTime(LOCATION_MAP_SELECTION_DELAY_MS - 1)
     }
     vi.advanceTimersByTime(LOCATION_MAP_SELECTION_DELAY_MS)
     expect(harness.callbacks.prepared).not.toHaveBeenCalled()
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  // A confirmed point moves the view with `jumpTo`, whose zoomstart carries no DOM event.
+  it('prepares a click right after a zoom the page started rather than the visitor', async () => {
+    const harness = open()
+    await harness.ready()
+    harness.map().emit('zoomstart', {})
+    harness.map().emit('click', click(-7.56, 43.01))
+    vi.advanceTimersByTime(LOCATION_MAP_SELECTION_DELAY_MS)
+    expect(harness.callbacks.prepared.mock.calls).toEqual([[lugo]])
   })
 
   it('prepares again once the interval after a double click has passed', async () => {

@@ -1,6 +1,7 @@
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { createSSRApp, nextTick } from 'vue'
+import { renderToString } from 'vue/server-renderer'
 
 import RouteDetailMap from '../app/routeexperience/RouteDetailMap.vue'
 import { ROUTE_MAP_READY_TIMEOUT_MS } from '../app/routeexperience/route-map'
@@ -63,24 +64,50 @@ function container(map: VueWrapper) {
   return map.find('[data-map-canvas]')
 }
 
-async function activate(map: VueWrapper) {
-  control(map).element.focus()
-  await control(map).trigger('click')
+/** Lets the map opened on mount reach its container. */
+async function opened() {
+  await nextTick()
   await nextTick()
 }
 
-describe('RouteDetailMap before activation', () => {
-  it.each<Locale>(['gl', 'es'])('explains the external cartography and offers the map without loading it (%s)', (locale) => {
+async function failOpen(map: VueWrapper) {
+  await opened()
+  await harness.reject()
+  await nextTick()
+  return map
+}
+
+describe('RouteDetailMap generated HTML', () => {
+  it.each<Locale>(['gl', 'es'])('explains the external cartography and reserves the map without loading it (%s)', async (locale) => {
+    const text = messages[locale].routeMap
+    const html = await renderToString(createSSRApp(RouteDetailMap, {
+      locale, routeId: ROUTE_ID, publicationToken: TOKEN, track: TRACK, styleUrl: STYLE_URL, loadLibrary: harness.load,
+    }))
+    expect(html).toContain(text.notice)
+    expect(html).toContain(`<noscript>${text.noScript}</noscript>`)
+    expect(html).toContain('data-map-canvas')
+    expect(html).not.toContain('data-map-control')
+    expect(html).not.toContain(text.loading)
+    expect(harness.load).not.toHaveBeenCalled()
+  })
+})
+
+describe('RouteDetailMap automatic loading', () => {
+  it.each<Locale>(['gl', 'es'])('names the block and starts one attempt on mount without a control (%s)', async (locale) => {
     const text = messages[locale].routeMap
     const map = mountMap({ locale })
     expect(map.get('h2').text()).toBe(text.title)
     expect(map.get('section').attributes('aria-labelledby')).toBe(map.get('h2').attributes('id'))
     expect(map.text()).toContain(text.notice)
-    expect(control(map).text()).toBe(text.show)
-    expect(control(map).attributes('aria-disabled')).toBeUndefined()
-    expect(status(map)).toBe('')
-    expect(container(map).exists()).toBe(false)
-    expect(harness.load).not.toHaveBeenCalled()
+    await opened()
+    expect(harness.load).toHaveBeenCalledTimes(1)
+    expect(map.find('[data-map-control]').exists()).toBe(false)
+    expect(status(map)).toBe(text.loading)
+    expect(container(map).exists()).toBe(true)
+    await harness.resolve()
+    render(harness.maps[0]!)
+    await nextTick()
+    expect(status(map)).toBe(text.ready)
   })
 
   it.each<Locale>(['gl', 'es'])('credits the IGN in HTML with links to the licence and data policy (%s)', (locale) => {
@@ -95,34 +122,18 @@ describe('RouteDetailMap before activation', () => {
     ])
   })
 
-  it.each<Locale>(['gl', 'es'])('states the map is unavailable for a malformed track and offers no control (%s)', (locale) => {
+  it.each<Locale>(['gl', 'es'])('states the map is unavailable for a malformed track and loads nothing (%s)', async (locale) => {
     const map = mountMap({ locale, track: { type: 'LineString', coordinates: [[-8.2, 42.7]] } })
+    await opened()
     expect(map.text()).toContain(messages[locale].routeMap.unavailable)
     expect(map.find('button').exists()).toBe(false)
+    expect(container(map).exists()).toBe(false)
     expect(harness.load).not.toHaveBeenCalled()
-  })
-})
-
-describe('RouteDetailMap activation', () => {
-  it('starts one attempt, keeps the focused control and announces loading', async () => {
-    const map = mountMap()
-    await activate(map)
-    await control(map).trigger('click')
-    await nextTick()
-    expect(harness.load).toHaveBeenCalledTimes(1)
-    expect(document.activeElement).toBe(control(map).element)
-    expect(control(map).attributes('aria-disabled')).toBe('true')
-    expect(status(map)).toBe(messages.gl.routeMap.loading)
-    expect(container(map).exists()).toBe(true)
-    await harness.resolve()
-    render(harness.maps[0]!)
-    await nextTick()
-    expect(status(map)).toBe(messages.gl.routeMap.ready)
   })
 
   it.each<Locale>(['gl', 'es'])('creates the map in its container from the configured style with localized controls (%s)', async (locale) => {
     const map = mountMap({ locale })
-    await activate(map)
+    await opened()
     await harness.resolve()
     const options = harness.maps[0]!.options
     expect(options.container).toBe(container(map).element)
@@ -131,26 +142,26 @@ describe('RouteDetailMap activation', () => {
   })
 
   it('draws the recognized track and announces ready without moving focus', async () => {
+    const outside = document.createElement('button')
+    document.body.append(outside)
+    outside.focus()
     const map = mountMap()
-    await activate(map)
+    await opened()
     await harness.resolve()
     render(harness.maps[0]!)
     await nextTick()
     const source = harness.maps[0]!.sources[0]!.source as { data: { geometry: { coordinates: unknown } } }
     expect(source.data.geometry.coordinates).toEqual(TRACK.coordinates)
     expect(status(map)).toBe(messages.gl.routeMap.ready)
-    expect(document.activeElement).toBe(control(map).element)
-    expect(control(map).text()).toBe(messages.gl.routeMap.show)
-    expect(control(map).attributes('aria-disabled')).toBe('true')
-    await control(map).trigger('click')
+    expect(document.activeElement).toBe(outside)
     expect(harness.load).toHaveBeenCalledTimes(1)
   })
 })
 
 describe('RouteDetailMap failure and retry', () => {
-  it.each<Locale>(['gl', 'es'])('offers a retry with safe text when the map fails (%s)', async (locale) => {
+  it.each<Locale>(['gl', 'es'])('offers a retry with safe text when the map fails, without taking focus (%s)', async (locale) => {
     const map = mountMap({ locale })
-    await activate(map)
+    await opened()
     await harness.resolve()
     harness.maps[0]!.emit('error', { error: new Error('https://tiles.example/secret.pbf 500') })
     await nextTick()
@@ -158,21 +169,19 @@ describe('RouteDetailMap failure and retry', () => {
     expect(map.text()).not.toContain('tiles.example')
     expect(control(map).text()).toBe(messages[locale].routeMap.retry)
     expect(control(map).attributes('aria-disabled')).toBeUndefined()
-    expect(document.activeElement).toBe(control(map).element)
+    expect(document.activeElement).toBe(document.body)
     expect(container(map).exists()).toBe(false)
   })
 
   it('fails when the library cannot be imported', async () => {
-    const map = mountMap()
-    await activate(map)
-    await harness.reject()
+    const map = await failOpen(mountMap())
     expect(status(map)).toBe(messages.gl.routeMap.failed)
   })
 
   it('fails after the readiness bound without retrying on its own', async () => {
     vi.useFakeTimers()
     const map = mountMap()
-    await activate(map)
+    await opened()
     vi.advanceTimersByTime(ROUTE_MAP_READY_TIMEOUT_MS)
     await nextTick()
     expect(status(map)).toBe(messages.gl.routeMap.failed)
@@ -180,26 +189,32 @@ describe('RouteDetailMap failure and retry', () => {
     expect(harness.load).toHaveBeenCalledTimes(1)
   })
 
-  it('retries with a new map only after the failed one was removed', async () => {
+  it('retries with a new map after the failed one was removed, keeping the focused control', async () => {
     const map = mountMap()
-    await activate(map)
+    await opened()
     await harness.resolve()
     harness.maps[0]!.emit('webglcontextlost')
+    await nextTick()
+    control(map).element.focus()
+    await control(map).trigger('click')
     await nextTick()
     await control(map).trigger('click')
     await nextTick()
     expect(harness.maps[0]!.removals).toBe(1)
     expect(harness.load).toHaveBeenCalledTimes(2)
     expect(status(map)).toBe(messages.gl.routeMap.loading)
+    expect(document.activeElement).toBe(control(map).element)
+    expect(control(map).attributes('aria-disabled')).toBe('true')
     await harness.resolve()
     render(harness.maps[1]!)
     await nextTick()
     expect(status(map)).toBe(messages.gl.routeMap.ready)
+    expect(control(map).text()).toBe(messages.gl.routeMap.retry)
   })
 
-  it('returns focus to the control when a failure removes a focused map descendant', async () => {
+  it('moves focus to the retry control when a failure removes a focused map descendant', async () => {
     const map = mountMap()
-    await activate(map)
+    await opened()
     await harness.resolve()
     render(harness.maps[0]!)
     await nextTick()
@@ -218,10 +233,9 @@ describe('RouteDetailMap failure and retry', () => {
     const outside = document.createElement('button')
     document.body.append(outside)
     const map = mountMap()
-    await activate(map)
+    await opened()
     outside.focus()
-    await harness.reject()
-    await nextTick()
+    await failOpen(map)
     expect(document.activeElement).toBe(outside)
   })
 })
@@ -229,11 +243,19 @@ describe('RouteDetailMap failure and retry', () => {
 describe('RouteDetailMap publication ownership', () => {
   async function readyMap(overrides: Partial<Props> = {}) {
     const map = mountMap(overrides)
-    await activate(map)
+    await opened()
     await harness.resolve()
     render(harness.maps[0]!)
     await nextTick()
     return map
+  }
+
+  /** Focuses a map control that, as in MapLibre, the map's removal takes away. */
+  function focusInsideMap(map: VueWrapper) {
+    const zoom = document.createElement('button')
+    container(map).element.append(zoom)
+    zoom.focus()
+    harness.maps[0]!.remove = () => zoom.remove()
   }
 
   it('keeps the map for the same publication token', async () => {
@@ -246,34 +268,27 @@ describe('RouteDetailMap publication ownership', () => {
   it.each([
     ['another token', { publicationToken: OTHER_TOKEN }],
     ['another route', { routeId: OTHER_ID, publicationToken: OTHER_TOKEN }],
-  ])('removes the map and returns to explicit activation for %s', async (_, change) => {
+  ])('removes the map and loads one for the new publication on %s', async (_, change) => {
     const map = await readyMap()
-    await map.setProps(change)
+    await map.setProps({ ...change, track: { type: 'LineString', coordinates: [[-8.3, 42.6], [-8.31, 42.61]] } })
+    await opened()
     expect(harness.maps[0]!.removals).toBe(1)
-    expect(container(map).exists()).toBe(false)
-    expect(control(map).text()).toBe(messages.gl.routeMap.show)
-    expect(control(map).attributes('aria-disabled')).toBeUndefined()
-    expect(status(map)).toBe('')
-    expect(harness.load).toHaveBeenCalledTimes(1)
-  })
-
-  it('creates nothing when the import of a replaced publication settles late', async () => {
-    const map = mountMap()
-    await activate(map)
-    await map.setProps({ publicationToken: OTHER_TOKEN })
+    expect(harness.load).toHaveBeenCalledTimes(2)
+    expect(status(map)).toBe(messages.gl.routeMap.loading)
     await harness.resolve()
-    expect(harness.maps).toHaveLength(0)
-    expect(status(map)).toBe('')
+    render(harness.maps[1]!)
+    await nextTick()
+    const source = harness.maps[1]!.sources[0]!.source as { data: { geometry: { coordinates: unknown } } }
+    expect(source.data.geometry.coordinates).toEqual([[-8.3, 42.6], [-8.31, 42.61]])
+    expect(harness.maps[1]!.options.container).toBe(container(map).element)
   })
 
-  it('moves focus from a removed map descendant to the control on replacement', async () => {
+  it('moves focus from a removed map descendant to the block heading on replacement', async () => {
     const map = await readyMap()
-    const zoom = document.createElement('button')
-    container(map).element.append(zoom)
-    zoom.focus()
+    focusInsideMap(map)
     await map.setProps({ publicationToken: OTHER_TOKEN })
     await nextTick()
-    expect(document.activeElement).toBe(control(map).element)
+    expect(document.activeElement).toBe(map.get('h2').element)
   })
 
   it('keeps focus elsewhere on replacement', async () => {
@@ -295,7 +310,7 @@ describe('RouteDetailMap publication ownership', () => {
 
   it('creates nothing when an import settles after unmount', async () => {
     const map = mountMap()
-    await activate(map)
+    await opened()
     map.unmount()
     wrapper = undefined
     await harness.resolve()
@@ -306,8 +321,16 @@ describe('RouteDetailMap publication ownership', () => {
   it('reports whether focus is inside the map block', async () => {
     const map = await readyMap()
     const exposed = map.vm as unknown as { containsFocus(): boolean }
-    expect(exposed.containsFocus()).toBe(true)
-    control(map).element.blur()
     expect(exposed.containsFocus()).toBe(false)
+    focusInsideMap(map)
+    expect(exposed.containsFocus()).toBe(true)
+  })
+
+  it('opens nothing when unmounted before the mount tick settles', async () => {
+    const map = mountMap()
+    map.unmount()
+    wrapper = undefined
+    await nextTick()
+    expect(harness.load).not.toHaveBeenCalled()
   })
 })

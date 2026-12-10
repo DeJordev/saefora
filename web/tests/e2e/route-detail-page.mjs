@@ -16,9 +16,13 @@ export async function expectExact(locator, expected) {
 }
 
 // The bound covers the site chrome's stops (skip link, brand, three
-// sections and the language switch) before the page's own controls.
+// sections and the language switch) and, on the catalogue, the map loaded on
+// opening: its area and zoom controls, canvas, one marker per loaded route
+// and credit links come before the route cards.
+const TAB_LIMIT = 60
+
 export async function focusByTab(page, locator) {
-  for (let presses = 0; presses < 20; presses += 1) {
+  for (let presses = 0; presses < TAB_LIMIT; presses += 1) {
     await page.keyboard.press('Tab')
     if (await locator.evaluate((element) => element === document.activeElement)) {
       return

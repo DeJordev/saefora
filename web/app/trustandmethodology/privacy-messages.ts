@@ -24,9 +24,9 @@ export const privacyMessages = {
         ],
       },
       {
-        heading: 'Activar o mapa',
+        heading: 'Ver o mapa',
         paragraphs: [
-          'Ao activar o mapa, o navegador pide aos servidores de cartografía do IGN os recursos e as teselas da zona que ves. Esas peticións van directamente do navegador ao IGN, que recibe, como calquera servidor web, o teu enderezo de rede e os datos técnicos da petición. Indican a zona do mapa e non envían a páxina de procedencia nin as cookies de Sae Fora. Sae Fora non garda a zona que miras.',
+          'Ao abrir unha páxina con mapa, e cada vez que o moves ou achegas, o navegador pide aos servidores de cartografía do IGN os recursos e as teselas da zona que ves. Esas peticións van directamente do navegador ao IGN, que recibe, como calquera servidor web, o teu enderezo de rede e os datos técnicos da petición. Indican a zona do mapa e non envían a páxina de procedencia nin as cookies de Sae Fora. Sae Fora non garda a zona que miras.',
         ],
       },
       {
@@ -68,9 +68,9 @@ export const privacyMessages = {
         ],
       },
       {
-        heading: 'Activar el mapa',
+        heading: 'Ver el mapa',
         paragraphs: [
-          'Al activar el mapa, el navegador pide a los servidores de cartografía del IGN los recursos y las teselas de la zona que ves. Esas peticiones van directamente del navegador al IGN, que recibe, como cualquier servidor web, tu dirección de red y los datos técnicos de la petición. Indican la zona del mapa y no envían la página de procedencia ni las cookies de Sae Fora. Sae Fora no guarda la zona que miras.',
+          'Al abrir una página con mapa, y cada vez que lo mueves o acercas, el navegador pide a los servidores de cartografía del IGN los recursos y las teselas de la zona que ves. Esas peticiones van directamente del navegador al IGN, que recibe, como cualquier servidor web, tu dirección de red y los datos técnicos de la petición. Indican la zona del mapa y no envían la página de procedencia ni las cookies de Sae Fora. Sae Fora no guarda la zona que miras.',
         ],
       },
       {

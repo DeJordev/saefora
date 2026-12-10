@@ -1,5 +1,5 @@
 /**
- * M10, keyboard focus on the activated map: the MapLibre container clips
+ * M10, keyboard focus on the loaded map: the MapLibre container clips
  * anything drawn outside it, so the canvas's own focus outline is invisible.
  * The map must instead show a ring around the whole map while its canvas has
  * keyboard-visible focus, inside the viewport and with non-text contrast,
@@ -19,15 +19,13 @@ const BAND = 6
 // WCAG 1.4.11 non-text contrast against the adjacent page colour.
 const MINIMUM_CONTRAST = 3
 
-const mapControl = (page: Page) => page.locator('[data-map-control]')
+const mapHeading = (page: Page) => page.locator('[data-location-map] h2')
 const mapStatus = (page: Page) => page.locator('[data-location-map]').getByRole('status')
 const mapContainer = (page: Page) => page.locator('[data-map-canvas]')
 const mapCanvas = (page: Page) => page.locator('[data-map-canvas] canvas')
 
-/** Activates the map with the keyboard and returns the container box once the real map is ready. */
-async function showMapByKeyboard(page: Page): Promise<Box> {
-  await mapControl(page).focus()
-  await page.keyboard.press('Enter')
+/** Waits for the map loaded on opening and returns its container box. */
+async function loadedMap(page: Page): Promise<Box> {
   await expect(mapStatus(page)).toHaveText('Mapa cargado.')
   await mapContainer(page).scrollIntoViewIfNeeded()
   return stableBox(page, mapContainer(page))
@@ -85,13 +83,20 @@ async function ring(container: Locator) {
 }
 
 async function expectVisibleKeyboardRing(page: Page): Promise<void> {
-  const box = await showMapByKeyboard(page)
+  const box = await loadedMap(page)
   const unfocused = await band(page, box)
+  // Focus moves may scroll the page; every band is read at this offset.
+  const top = await page.evaluate(() => window.scrollY)
+  const bandAtTop = async () => {
+    await page.evaluate((offset) => window.scrollTo(0, offset), top)
+    return band(page, box)
+  }
 
-  // Tab moves from the activation control into the map canvas.
+  // Tab moves from the block heading, focusable only by script, into the map canvas.
+  await mapHeading(page).focus()
   await page.keyboard.press('Tab')
   await expect(mapCanvas(page)).toBeFocused()
-  expect(sameBand(await band(page, box), unfocused), 'keyboard focus on the map draws nothing around it').toBe(false)
+  expect(sameBand(await bandAtTop(), unfocused), 'keyboard focus on the map draws nothing around it').toBe(false)
   const drawn = await ring(mapContainer(page))
   expect(drawn.style).not.toBe('none')
   expect(drawn.contrast).toBeGreaterThanOrEqual(MINIMUM_CONTRAST)
@@ -101,8 +106,8 @@ async function expectVisibleKeyboardRing(page: Page): Promise<void> {
 
   // Leaving the map removes the ring.
   await page.keyboard.press('Shift+Tab')
-  await expect(mapControl(page)).toBeFocused()
-  expect(sameBand(await band(page, box), unfocused), 'the ring stays after focus leaves the map').toBe(true)
+  await expect(mapCanvas(page)).not.toBeFocused()
+  expect(sameBand(await bandAtTop(), unfocused), 'the ring stays after focus leaves the map').toBe(true)
 
   // Pointer focus, by a drag that only moves the view, shows no ring.
   const canvas = await stableBox(page, mapCanvas(page))
@@ -111,13 +116,13 @@ async function expectVisibleKeyboardRing(page: Page): Promise<void> {
   await page.mouse.move(canvas.x + canvas.width / 2 + 40, canvas.y + canvas.height / 2 + 20, { steps: 5 })
   await page.mouse.up()
   await expect(mapCanvas(page)).toBeFocused()
-  expect(sameBand(await band(page, box), unfocused), 'pointer focus draws a ring').toBe(true)
+  expect(sameBand(await bandAtTop(), unfocused), 'pointer focus draws a ring').toBe(true)
 }
 
 test.describe('desktop', () => {
   test.use({ viewport: { width: 1280, height: 800 }, hasTouch: false })
 
-  test('M10 gl: keyboard focus on the activated map shows a visible ring around it that pointer focus does not', async ({ page, location }) => {
+  test('M10 gl: keyboard focus on the loaded map shows a visible ring around it that pointer focus does not', async ({ page, location }) => {
     location.expectNoApiRequests()
     await page.goto('/localizacions/')
     await expectVisibleKeyboardRing(page)
@@ -128,7 +133,7 @@ test.describe('desktop', () => {
 test.describe('375 px', () => {
   test.use({ viewport: { width: 375, height: 812 }, hasTouch: true })
 
-  test('M10 es: keyboard focus on the activated map shows a visible ring around it that pointer focus does not', async ({ page, location }) => {
+  test('M10 es: keyboard focus on the loaded map shows a visible ring around it that pointer focus does not', async ({ page, location }) => {
     location.expectNoApiRequests()
     await page.goto('/es/localizaciones/')
     await expectVisibleKeyboardRing(page)

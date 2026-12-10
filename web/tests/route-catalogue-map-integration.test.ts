@@ -132,8 +132,9 @@ async function mountCatalogue(options: MountOptions = {}) {
   return { catalogue: wrapper, ...fake }
 }
 
-async function activateMap(catalogue: VueWrapper) {
-  await catalogue.get('button[data-map-control]').trigger('click')
+/** Lets the map session opened on mount start and become ready. */
+async function readyMap() {
+  await nextTick()
   await nextTick()
   const session = sessions.at(-1)!
   session.callbacks.ready()
@@ -150,7 +151,7 @@ function cards(catalogue: VueWrapper) {
 }
 
 describe('catalogue with its map', () => {
-  it.each<Locale>(['gl', 'es'])('places the inactive map before the list without loading it (%s)', async (locale) => {
+  it.each<Locale>(['gl', 'es'])('places the map before the list and opens it once (%s)', async (locale) => {
     const settlements = deferredRequests()
     const { catalogue } = await mountCatalogue({ locale })
     settlements[0]!(page(['a']))
@@ -161,7 +162,8 @@ describe('catalogue with its map', () => {
     expect(section.element.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     const select = catalogue.get('select').element
     expect(select.compareDocumentPosition(section.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(sessions).toHaveLength(0)
+    expect(section.find('[data-map-control]').exists()).toBe(false)
+    expect(sessions).toHaveLength(1)
   })
 
   it('omits the map without a configured style', async () => {
@@ -175,7 +177,7 @@ describe('catalogue with its map', () => {
     const { catalogue } = await mountCatalogue()
     settlements[0]!(page(['a', 'b'], 'cursor-2'))
     await flushPromises()
-    const session = await activateMap(catalogue)
+    const session = await readyMap()
     expect(session.request.styleUrl).toBe(STYLE_URL)
     expect(session.markers.at(-1)!.map((marker) => marker.id)).toEqual(['a', 'b'])
     expect(catalogue.get('[data-catalogue-map]').text()).toContain(messages.gl.catalogueMap.moreRemaining)
@@ -193,7 +195,7 @@ describe('catalogue with its map', () => {
     const { catalogue, replacements } = await mountCatalogue({ query: { maxDurationMinutes: '240', keep: 'yes' } })
     settlements[0]!(page(['a'], 'cursor-2'))
     await flushPromises()
-    const session = await activateMap(catalogue)
+    const session = await readyMap()
     session.area = AREA
     session.callbacks.moved()
     await nextTick()
@@ -218,7 +220,7 @@ describe('catalogue with its map', () => {
     const { catalogue } = await mountCatalogue({ query: { bbox: AREA.join(',') } })
     settlements[0]!(page(['a']))
     await flushPromises()
-    const session = await activateMap(catalogue)
+    const session = await readyMap()
     expect(session.request.area).toEqual(AREA)
     session.area = OTHER_AREA
     session.callbacks.moved()
@@ -226,7 +228,7 @@ describe('catalogue with its map', () => {
     expect(query(1)).toEqual({ limit: 20, bbox: [...AREA], maxDurationMinutes: 120, cursor: undefined })
   })
 
-  it('resets only the area, keeping duration, before the map is ever shown', async () => {
+  it('resets only the area, keeping duration, while the map is still loading', async () => {
     const settlements = deferredRequests()
     const { catalogue, replacements } = await mountCatalogue({ query: { bbox: AREA.join(','), maxDurationMinutes: '360' } })
     settlements[0]!(page(['a'], 'cursor-2'))
@@ -237,7 +239,7 @@ describe('catalogue with its map', () => {
     expect(query(1)).toEqual({ limit: 20, bbox: undefined, maxDurationMinutes: 360, cursor: undefined })
     expect(replacements.at(-1)).toEqual({ maxDurationMinutes: '360' })
     expect(document.activeElement).toBe(reset.element)
-    expect(sessions).toHaveLength(0)
+    expect(sessions).toHaveLength(1)
   })
 
   it('resets the area from a failed map and keeps the HTML catalogue usable', async () => {
@@ -245,7 +247,7 @@ describe('catalogue with its map', () => {
     const { catalogue } = await mountCatalogue({ query: { bbox: AREA.join(',') } })
     settlements[0]!(page(['a']))
     await flushPromises()
-    const session = await activateMap(catalogue)
+    const session = await readyMap()
     session.callbacks.failed('resource')
     await flushPromises()
     expect(catalogue.find('[data-map-canvas]').exists()).toBe(false)
@@ -259,8 +261,8 @@ describe('catalogue with its map', () => {
     const { catalogue } = await mountCatalogue({ locale: 'es' })
     settlements[0]!(page(['a', 'b']))
     await flushPromises()
-    const session = await activateMap(catalogue)
-    const focused = catalogue.get('button[data-map-control]').element as HTMLButtonElement
+    const session = await readyMap()
+    const focused = catalogue.get('button[data-area-reset]').element as HTMLButtonElement
     focused.focus()
     session.callbacks.selected('b')
     await nextTick()
@@ -281,7 +283,7 @@ describe('catalogue with its map', () => {
     const { catalogue } = await mountCatalogue()
     settlements[0]!(page(['a', 'b']))
     await flushPromises()
-    const session = await activateMap(catalogue)
+    const session = await readyMap()
     session.callbacks.selected('a')
     await nextTick()
     await catalogue.get('select').setValue('240')
@@ -297,7 +299,7 @@ describe('catalogue with its map', () => {
     const { catalogue } = await mountCatalogue()
     settlements[0]!(page(['a']))
     await flushPromises()
-    const session = await activateMap(catalogue)
+    const session = await readyMap()
     session.area = AREA
     await catalogue.get('button[data-area-search]').trigger('click')
     session.area = OTHER_AREA
@@ -316,7 +318,7 @@ describe('catalogue with its map', () => {
     const { catalogue } = await mountCatalogue()
     settlements[0]!(page(['a'], 'cursor-2'))
     await flushPromises()
-    const session = await activateMap(catalogue)
+    const session = await readyMap()
     session.callbacks.selected('a')
     await nextTick()
     await catalogue.get('button:not([data-map-control]):not([data-area-search]):not([data-area-reset])').trigger('click')
@@ -337,7 +339,7 @@ describe('catalogue map on a same-tab return', () => {
     const { catalogue, opened } = await mountCatalogue({ locale, query: { bbox: AREA.join(',') }, position: 4 })
     settlements[0]!(page(['a', 'b'], 'cursor-2'))
     await flushPromises()
-    const session = await activateMap(catalogue)
+    const session = await readyMap()
     session.view = view
     session.callbacks.moved()
     session.callbacks.selected('b')
@@ -363,6 +365,7 @@ describe('catalogue map on a same-tab return', () => {
     expect(catalogue.find('[data-map-canvas]').exists()).toBe(true)
     expect(cards(catalogue)).toHaveLength(2)
     await nextTick()
+    await nextTick()
     const session = sessions.at(-1)!
     expect(sessions).toHaveLength(2)
     expect(session.request).toMatchObject({ view: VIEW, area: AREA })
@@ -379,6 +382,7 @@ describe('catalogue map on a same-tab return', () => {
     await departWithMap('gl')
     const catalogue = await returnTo('gl')
     await nextTick()
+    await nextTick()
     sessions.at(-1)!.callbacks.failed('import')
     await flushPromises()
     expect(document.activeElement).toBe(catalogue.get('ul a').element)
@@ -387,40 +391,40 @@ describe('catalogue map on a same-tab return', () => {
     expect(cards(catalogue)).toHaveLength(2)
   })
 
-  it('needs explicit activation again when the map was still loading on departure', async () => {
+  it('opens a fresh map without the earlier view when the map was still loading on departure', async () => {
     const settlements = deferredRequests()
     const { catalogue } = await mountCatalogue({ position: 4 })
     settlements[0]!(page(['a']))
     await flushPromises()
-    await catalogue.get('button[data-map-control]').trigger('click')
-    await nextTick()
     sessions[0]!.view = VIEW
     await catalogue.get('ul a').trigger('click')
     catalogue.unmount()
     expect(sessions[0]!.disposals).toBe(1)
     const returned = await returnTo('gl', {})
     await nextTick()
-    expect(sessions).toHaveLength(1)
-    expect(returned.find('[data-map-canvas]').exists()).toBe(false)
+    await nextTick()
+    expect(sessions).toHaveLength(2)
+    expect(sessions[1]!.request.view).toBeUndefined()
     expect(cards(returned)).toHaveLength(1)
   })
 
-  it('does not reactivate the map for a new entry such as a reload or shared link', async () => {
+  it('opens a fresh map without the earlier view for a new entry such as a reload or shared link', async () => {
     await departWithMap('gl')
     deferredRequests()
-    const { catalogue } = await mountCatalogue({ query: { bbox: AREA.join(',') }, position: 5 })
+    await mountCatalogue({ query: { bbox: AREA.join(',') }, position: 5 })
     await nextTick()
-    expect(sessions).toHaveLength(1)
-    expect(catalogue.find('[data-map-canvas]').exists()).toBe(false)
+    await nextTick()
+    expect(sessions).toHaveLength(2)
+    expect(sessions[1]!.request.view).toBeUndefined()
     expect(mockedListRoutes).toHaveBeenCalled()
   })
 
   it('keeps the pending view and selection out of the URL', async () => {
     const settlements = deferredRequests()
-    const { catalogue, replacements } = await mountCatalogue({ position: 4 })
+    const { replacements } = await mountCatalogue({ position: 4 })
     settlements[0]!(page(['a']))
     await flushPromises()
-    const session = await activateMap(catalogue)
+    const session = await readyMap()
     session.area = AREA
     session.callbacks.moved()
     session.callbacks.selected('a')

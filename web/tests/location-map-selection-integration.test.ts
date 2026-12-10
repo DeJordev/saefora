@@ -154,7 +154,6 @@ async function open(locale: Locale = 'gl') {
   return wrapper
 }
 
-const control = (view: VueWrapper) => view.get<HTMLButtonElement>('button[data-map-control]')
 const mapStatus = (view: VueWrapper) => view.get('[data-location-map] [role="status"]').text()
 const currentMap = () => library.maps.at(-1)!
 const field = (view: VueWrapper, axis: 'latitude' | 'longitude') => (view.get(`#location-${axis}`).element as HTMLInputElement).value
@@ -165,10 +164,8 @@ const shown = (role: Role) => library.markers
   .map((marker) => marker.position)
 const pointView = (point: Coordinate): View => ({ center: [point.longitude, point.latitude], zoom: LOCATION_MAP_POINT_ZOOM })
 
-async function activateReady(view: VueWrapper) {
-  control(view).element.focus()
-  await control(view).trigger('click')
-  await flushPromises()
+/** Draws the map the consultation loaded on mount. */
+async function renderMap() {
   currentMap().emit('style.load')
   currentMap().emit('render')
   await flushPromises()
@@ -223,7 +220,7 @@ describe('preparing a point on the composed map', () => {
     await confirm(view, '42,8806', '-8,5457')
     weather.at(-1)!.settle(evaluated(A))
     await flushPromises()
-    await activateReady(view)
+    await renderMap()
     const pushState = vi.spyOn(history, 'pushState')
     const replaceState = vi.spyOn(history, 'replaceState')
     const result = view.get('[data-confirmed-point]').text()
@@ -236,7 +233,7 @@ describe('preparing a point on the composed map', () => {
     expect(shown('draft')).toEqual([position(B)])
     expect(mapStatus(view)).toBe(mapMessages[locale].prepared)
     expect(view.get('[data-confirmed-point]').text()).toBe(result)
-    expect(document.activeElement).toBe(control(view).element)
+    expect(document.activeElement).toBe(document.body)
 
     await type(view, '43,2', '-8,2')
 
@@ -255,12 +252,12 @@ describe('preparing a point on the composed map', () => {
     expect(currentMap().jumps.at(-1)).toEqual(pointView({ latitude: 43.2, longitude: -8.2 }))
   })
 
-  it('shows only the draft before any confirmation and never activates the map', async () => {
+  it('shows only the draft before any confirmation, over the one map loaded on mount', async () => {
     const view = await open()
     await type(view, '43,1', '-8,2')
-    expect(library.load).not.toHaveBeenCalled()
+    expect(library.load).toHaveBeenCalledTimes(1)
 
-    await activateReady(view)
+    await renderMap()
 
     expect(shown('confirmed')).toEqual([])
     expect(shown('draft')).toEqual([position(B)])
@@ -269,7 +266,7 @@ describe('preparing a point on the composed map', () => {
   it('removes only the draft marker for incomplete or malformed fields, reporting no errors', async () => {
     const view = await open()
     await confirm(view, '42,8806', '-8,5457')
-    await activateReady(view)
+    await renderMap()
     await prepareOnMap(B)
     expect(shown('draft')).toEqual([position(B)])
 
@@ -287,7 +284,7 @@ describe('preparing a point on the composed map', () => {
 
   it('withdraws a pending name so its late resolution cannot replace the map choice', async () => {
     const view = await open()
-    await activateReady(view)
+    await renderMap()
     await chooseName(view)
 
     await prepareOnMap(B)
@@ -302,7 +299,7 @@ describe('preparing a point on the composed map', () => {
 
   it('shows a resolved name as the draft and withdraws it when the same point is chosen', async () => {
     const view = await open()
-    await activateReady(view)
+    await renderMap()
     await chooseName(view)
     await settleResolution()
     expect(view.find('[data-resolution-review]').exists()).toBe(true)
@@ -318,7 +315,7 @@ describe('preparing a point on the composed map', () => {
 
   it('marks the selected point, not the forecast coordinate, once a prepared point is evaluated', async () => {
     const view = await open()
-    await activateReady(view)
+    await renderMap()
     await prepareOnMap(B)
     await confirm(view)
 
@@ -331,7 +328,7 @@ describe('preparing a point on the composed map', () => {
 
   it('keeps a refused prepared point editable and retries the same geographic validation', async () => {
     const view = await open()
-    await activateReady(view)
+    await renderMap()
     const outside: Coordinate = { latitude: 40.4, longitude: -3.7 }
     await prepareOnMap(outside)
     expect(shown('draft')).toEqual([position(outside)])
@@ -354,7 +351,7 @@ describe('preparing a point on the composed map', () => {
     const view = await open()
     await confirm(view, '42,8806', '-8,5457')
     await confirm(view, '43,1', '-8,2')
-    await activateReady(view)
+    await renderMap()
     await prepareOnMap({ latitude: 42.5, longitude: -8 })
     expect(shown('draft')).toEqual([position({ latitude: 42.5, longitude: -8 })])
 
@@ -373,7 +370,7 @@ describe('preparing a point on the composed map', () => {
 
   it('keeps fields, name state and confirmation after the map fails', async () => {
     const view = await open()
-    await activateReady(view)
+    await renderMap()
     const failed = currentMap()
     await prepareOnMap(B)
 

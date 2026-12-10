@@ -1,6 +1,7 @@
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { createSSRApp, nextTick } from 'vue'
+import { renderToString } from 'vue/server-renderer'
 
 import type { Coordinate } from '../generated/types.gen'
 import type { Locale } from '../app/i18n/messages'
@@ -132,8 +133,7 @@ const shown = (role: 'confirmed' | 'draft') =>
 
 async function startMap(props: Props) {
   const map = mountMap(props)
-  control(map).element.focus()
-  await control(map).trigger('click')
+  await nextTick()
   await nextTick()
   await harness.resolve()
   return map
@@ -170,14 +170,15 @@ describe('LocationMap without point preparation', () => {
 })
 
 describe('LocationMap explaining point preparation', () => {
-  it.each<Locale>(['gl', 'es'])('explains preparation and both marker roles before activation (%s)', (locale) => {
+  it.each<Locale>(['gl', 'es'])('explains preparation and both marker roles in generated HTML (%s)', async (locale) => {
     const text = mapMessages[locale]
-    const map = mountMap({ locale, onPrepare: vi.fn() })
-    expect(map.text()).toContain(text.preparation)
-    expect(map.text()).not.toContain(text.marker)
-    const items = map.findAll('[data-map-legend] li')
-    expect(items.map((item) => item.text())).toEqual([text.legend.confirmed, text.legend.draft])
-    const swatches = items.map((item) => item.get('[aria-hidden="true"]').classes())
+    const html = document.createElement('div')
+    html.innerHTML = await renderToString(createSSRApp(LocationMap, { locale, styleUrl: STYLE_URL, loadLibrary: harness.load, onPrepare: vi.fn() }))
+    expect(html.textContent).toContain(text.preparation)
+    expect(html.textContent).not.toContain(text.marker)
+    const items = [...html.querySelectorAll('[data-map-legend] li')]
+    expect(items.map((item) => item.textContent?.trim())).toEqual([text.legend.confirmed, text.legend.draft])
+    const swatches = items.map((item) => item.querySelector('[aria-hidden="true"]')!.classList)
     expect(swatches[0]).toContain('location-map-marker')
     expect(swatches[1]).toContain('location-map-marker--draft')
     expect(harness.load).not.toHaveBeenCalled()
@@ -191,7 +192,7 @@ describe('LocationMap preparing a point', () => {
     await prepareAt(lugo)
     expect(onPrepare).toHaveBeenCalledExactlyOnceWith(lugo)
     expect(status(map)).toBe(mapMessages[locale].prepared)
-    expect(document.activeElement).toBe(control(map).element)
+    expect(document.activeElement).toBe(document.body)
     expect(harness.maps[0]!.jumps).toEqual([])
   })
 
@@ -270,15 +271,13 @@ describe('LocationMap marking the draft', () => {
     expect(shown('confirmed')).toEqual([[santiago.longitude, santiago.latitude]])
   })
 
-  it('renders the latest draft received while loading and never activates on its own', async () => {
-    const idle = mountMap({ onPrepare: vi.fn() })
-    await idle.setProps({ draft: lugo })
-    expect(harness.load).not.toHaveBeenCalled()
-    idle.unmount()
+  it('renders the latest draft received while loading, starting only one attempt', async () => {
     const map = mountMap({ onPrepare: vi.fn() })
-    await control(map).trigger('click')
     await nextTick()
+    await nextTick()
+    await map.setProps({ draft: lugo })
     await map.setProps({ draft: santiago })
+    expect(harness.load).toHaveBeenCalledTimes(1)
     await harness.resolve()
     await renderMap(harness.maps[0]!)
     expect(shown('draft')).toEqual([[santiago.longitude, santiago.latitude]])

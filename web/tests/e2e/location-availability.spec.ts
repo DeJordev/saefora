@@ -40,10 +40,10 @@ async function expectEmpty(page: Page, copy: typeof gl, hours: string, message: 
   await expect(page).toHaveURL(new RegExp(`#lat=42.8806&lon=-8.5457&durationHours=${hours}$`))
 }
 
-/** Every scenario preserves strict request/error accounting and avoids activating the map. */
+/** Every scenario preserves strict request/error accounting and never reloads the map loaded on opening. */
 async function expectClean(page: Page, location: LocationFixture): Promise<void> {
-  await expect(page.locator('[data-map-canvas] canvas')).toHaveCount(0)
-  expect(location.cartography.styleRequests).toEqual([])
+  await expect(page.locator('[data-map-canvas] canvas')).toHaveCount(1)
+  expect(location.cartography.styleRequests).toEqual([location.cartography.styleURL])
   location.expectClean()
 }
 

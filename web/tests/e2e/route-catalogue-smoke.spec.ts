@@ -3,12 +3,13 @@ import { readFile } from 'node:fs/promises'
 import { expect, type Page, test } from '@playwright/test'
 
 import { type BrowserConsoleError } from '../support/console'
+import { serveBlankCartography } from '../support/detail-map-fixtures'
 import { type BrowserHTTPResponse } from '../support/network'
 import { parseSmokeManifest, scenarioTag, type SmokeRoute } from '../support/scenario'
 
 // Real catalogue smoke: the managed API reads routes that the Go owner
 // TestRouteExperienceCatalogueBrowserSmoke published for this run. No list
-// request is intercepted and the map is never activated.
+// request is intercepted; the map loads on a blank style and is never used.
 
 const listPath = '/api/v1/routes'
 const durationFacts = { 220: '3 h 40 min', 250: '4 h 10 min' }
@@ -39,6 +40,10 @@ type Observation = {
   unsuccessfulResponses: BrowserHTTPResponse[]
   listResponses: { search: string; status: number }[]
 }
+
+// Maps load on opening; the IGN style is answered with a blank one so the
+// smoke stays within the deployed site and observes no failed request.
+test.beforeEach(({ page }) => serveBlankCartography(page))
 
 function observe(page: Page): Observation {
   const observation: Observation = { consoleErrors: [], pageErrors: [], failedRequests: [], unsuccessfulResponses: [], listResponses: [] }

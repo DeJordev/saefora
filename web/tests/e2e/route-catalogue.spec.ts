@@ -14,7 +14,9 @@ import {
   shortOnlyPage,
   test,
   toxaOnlyPage,
+  listPath,
 } from '../support/catalogue-fixtures'
+import { tabTo } from '../support/catalogue-map-fixtures'
 import { scenarioTag } from '../support/scenario'
 
 const ready = { tag: scenarioTag('ready') }
@@ -52,8 +54,8 @@ for (const entry of catalogueLocales) {
     await expect(page.getByLabel(entry.durationLabel).locator('option')).toHaveText(entry.durationOptions)
 
     // The skip link comes first, then the banner (brand, section navigation
-    // and language switch) and the duration control; the inactive map block
-    // sits between that control and the cards. The service navigation
+    // and language switch) and the duration control; the map block, loaded
+    // on opening, sits between that control and the cards. The service navigation
     // follows the cards in the footer.
     const [sectionsLabel, sectionLinks, otherLanguage] = entry.language === 'gl'
       ? ['Seccións', [['Localizacións', '/localizacions/'], ['Observacións', '/observacions/']], ['Español', '/es/rutas/']]
@@ -82,13 +84,13 @@ for (const entry of catalogueLocales) {
     await page.keyboard.press('Tab')
     await expect(page.getByLabel(entry.durationLabel)).toBeFocused()
     await page.keyboard.press('Tab')
-    await expect(page.getByRole('button', { name: entry.showMap })).toBeFocused()
+    await expect(page.getByRole('button', { name: entry.searchArea })).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(page.getByRole('button', { name: entry.resetArea })).toBeFocused()
-    for (const name of entry.mapLinks) {
-      await page.keyboard.press('Tab')
-      await expect(page.getByRole('link', { name })).toBeFocused()
-    }
+    // The loaded map's own stops (canvas, zoom, markers) precede its HTML credit.
+    await tabTo(page, page.getByRole('link', { name: entry.mapLinks[0] }))
+    await page.keyboard.press('Tab')
+    await expect(page.getByRole('link', { name: entry.mapLinks[1] })).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(links.first()).toBeFocused()
 
@@ -353,7 +355,12 @@ for (const entry of catalogueLocales) {
       { query: listQuery(), body: firstPage },
     )
 
+    // Answers are consumed in request order, so the abandoned request must
+    // have left before the other page sends its own; the loading status alone
+    // can precede it.
+    const abandonedRequest = page.waitForRequest((request) => new URL(request.url()).pathname === listPath)
     await page.goto(entry.catalogue)
+    await abandonedRequest
     await expect(listStatus(page)).toHaveText(entry.loading)
     await page.goto(other.catalogue)
     await expect(cardLinks(page)).toHaveText(other.names)

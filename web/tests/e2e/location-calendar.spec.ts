@@ -35,10 +35,10 @@ async function expectRows(page: Page, labels: RegExp[], instants: string[][]): P
   }
 }
 
-/** Calendar scenarios touch neither the map nor any unscripted request. */
+/** Calendar scenarios make no unscripted request, and the map loaded on opening is never reloaded. */
 async function expectClean(page: Page, location: LocationFixture): Promise<void> {
-  await expect(page.locator('[data-map-canvas] canvas')).toHaveCount(0)
-  expect(location.cartography.styleRequests).toEqual([])
+  await expect(page.locator('[data-map-canvas] canvas')).toHaveCount(1)
+  expect(location.cartography.styleRequests).toEqual([location.cartography.styleURL])
   location.expectClean()
 }
 

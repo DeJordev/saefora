@@ -3,7 +3,7 @@
  * and a narrow width: decimals with a comma and a point, explicit
  * confirmation, loading before the held answer, the 2/4/6-hour sequence with
  * day preservation and fallback, condition and methodology disclosures, and
- * no cartography at any step. Expected text, instants and fragments are
+ * the map loaded once on opening and never reloaded. Expected text, instants and fragments are
  * written here from the reviewed locale resources and scenario data, never
  * computed with the application's formatters or codecs.
  */
@@ -191,8 +191,8 @@ for (const viewport of viewports) {
         await openDetails(page, copy)
 
         expect(payloads).toEqual(([2, 4, 6] as const).map((hours) => coordinateRequest(pointA, hours)))
-        await expect(page.locator('[data-map-canvas] canvas')).toHaveCount(0)
-        expect(location.cartography.styleRequests).toEqual([])
+        await expect(page.locator('[data-map-canvas] canvas')).toHaveCount(1)
+        expect(location.cartography.styleRequests).toEqual([location.cartography.styleURL])
         expect(location.cartography.foreign).toEqual([])
         location.expectClean()
       })

@@ -107,10 +107,13 @@ async function traverseHistory(page: Page, location: LocationFixture, requests: 
   await expectRestoredA(page)
 }
 
-/** Every scenario keeps strict request/error accounting and leaves the map inactive. */
-async function expectClean(page: Page, location: LocationFixture): Promise<void> {
-  await expect(page.locator('[data-map-canvas] canvas')).toHaveCount(0)
-  expect(location.cartography.styleRequests).toEqual([])
+/**
+ * Every scenario keeps strict request/error accounting; each of the `documents`
+ * it opened loaded its map once, and nothing within a document reloaded it.
+ */
+async function expectClean(page: Page, location: LocationFixture, documents = 1): Promise<void> {
+  await expect(page.locator('[data-map-canvas] canvas')).toHaveCount(1)
+  expect(location.cartography.styleRequests).toEqual(Array(documents).fill(location.cartography.styleURL))
   location.expectClean()
 }
 
@@ -220,7 +223,8 @@ test.describe('desktop', () => {
       expect(html).toContain(`<link rel="canonical" href="https://saefora.com${path}">`)
       expect(html).toMatch(new RegExp(`<a href="${catalogue}"`))
     }
-    await expectClean(page, location)
+    // The Spanish page and the Galician one each loaded their map.
+    await expectClean(page, location, 2)
   })
 })
 

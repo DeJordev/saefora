@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs'
 import { expect, type Locator, type Page } from '@playwright/test'
 
 import type { LocationEvaluationResponse } from '../../generated/types.gen'
+import { CARTOGRAPHY_HOSTS, serveBlankCartography, STYLE_PATH } from '../e2e/route-detail-map-scenarios.mjs'
 
 import {
   parseLocationSmokeControl,
@@ -138,6 +139,8 @@ export async function advanceSmoke(control: LocationSmokeControl, journey: Smoke
 /** One observed evaluation exchange: the sent body, its bounds and the API answer. */
 export type SmokeExchange = { body: unknown, sent: number, received: number, status: number, answer: Record<string, unknown> }
 
+const mapStyleURL = `https://${CARTOGRAPHY_HOSTS[0]}${STYLE_PATH}`
+
 /** Everything the page requested, and every failure signal the smoke must not see. */
 export type SmokeObservation = {
   /** Every API POST in request order: name searches, resolutions and evaluations. */
@@ -148,8 +151,9 @@ export type SmokeObservation = {
 }
 
 /**
- * Observes the page. Only same-origin GETs outside the API and POSTs to the
- * search, resolution and evaluation paths are expected; any other request,
+ * Observes the page. Only same-origin GETs outside the API, POSTs to the
+ * search, resolution and evaluation paths and the map style, answered with a
+ * blank style because maps load on opening, are expected; any other request,
  * any failed request or error status, console error or page error is
  * recorded as a failure.
  */
@@ -171,11 +175,13 @@ export async function observeSmokePage(page: Page, origin: string): Promise<Smok
     }
     await route.continue()
   })
+  await serveBlankCartography(page)
   const sent = new Map<object, number>()
   page.on('request', (request) => {
     const url = new URL(request.url())
     const post = request.method() === 'POST' && apiPosts.has(url.pathname)
     const asset = request.method() === 'GET' && !url.pathname.startsWith('/api/')
+    if (request.url() === mapStyleURL) return
     if (url.origin !== origin || !(post || asset)) observation.unexpected.push(`${request.method()} ${url.origin}${url.pathname}`)
     if (post) observation.posts.push({ path: url.pathname, body: request.postDataJSON() })
     if (post && url.pathname === evaluationPath) sent.set(request, Date.now())

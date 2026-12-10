@@ -35,7 +35,7 @@ const (
 var (
 	privacyBrowserScenarios = []string{"gl-desktop", "gl-narrow", "es-desktop", "es-narrow"}
 	privacyBrowserSteps     = []string{"disclosed", "typed-without-submit", "safe-name-error", "name-resolved-draft",
-		"confirmed-name-point", "weather-refusal", "confirmed-manual-point", "shared-confirmed", "map-activated",
+		"confirmed-name-point", "weather-refusal", "confirmed-manual-point", "shared-confirmed", "map-loaded",
 		"map-prepared-without-consultation", "external-navigation"}
 )
 
@@ -142,8 +142,8 @@ func checkBrowserAPI(calls []privacyBrowserCall) []string {
 	return problems
 }
 
-// checkBrowserExternal requires map requests and one navigation to leave the
-// site, only after activation and without referrer or cookie.
+// checkBrowserExternal requires map requests, which start on opening, and
+// one navigation to leave the site, without referrer or cookie.
 func checkBrowserExternal(calls []privacyExternalCall) []string {
 	var problems []string
 	phases := map[string]int{}

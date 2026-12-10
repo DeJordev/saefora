@@ -2,7 +2,7 @@
  * M1, the essential map journey, in each localized page at a desktop and a
  * narrow width: the IGN connection notice, preparation text, marker legend
  * and credit before any cartographic request; the real MapLibre map ready
- * over Galicia without a point after explicit activation; a click (desktop)
+ * over Galicia without a point once the page opens; a click (desktop)
  * or tap (narrow) on the canvas that only prepares the coordinate fields and
  * a distinct pending marker; and weather and the confirmed marker only after
  * explicit confirmation of those fields.
@@ -27,7 +27,7 @@ const viewports = [
   { name: '375 px', size: { width: 375, height: 812 }, hasTouch: true },
 ] as const
 
-// The reviewed view of a map activated without a confirmed point.
+// The reviewed view of a map loaded without a confirmed point.
 const galicia = { center: { latitude: 42.8, longitude: -8.0 }, zoom: 6.5 }
 // Santiago de Compostela, west and north of that centre: a swapped or mirrored axis misses it.
 const target: Coordinate = { latitude: 42.8806, longitude: -8.5457 }
@@ -39,11 +39,10 @@ const locales = [
   {
     code: 'gl',
     path: '/localizacions/',
-    notice: 'O mapa descarga a cartografía do Instituto Geográfico Nacional (IGN) directamente desde os seus servidores. Ao mostralo, e cada vez que o moves ou achegas, eses servidores reciben o teu enderezo IP e a zona que miras. Toda a consulta funciona nesta páxina tamén sen o mapa.',
+    notice: 'O mapa descarga a cartografía do Instituto Geográfico Nacional (IGN) directamente desde os seus servidores. Ao abrir esta páxina, e cada vez que o moves ou achegas, eses servidores reciben o teu enderezo IP e a zona que miras. Toda a consulta funciona nesta páxina tamén sen o mapa.',
     preparation: 'Preme ou toca o mapa para preparar un punto: a súa latitude e lonxitude pasan aos campos de coordenadas, onde podes revisalas ou editalas. A consulta non cambia ata que confirmes o punto. Tamén podes buscar polo nome ou escribir as coordenadas. As marcas non indican que o punto estea dentro de Galicia, que haxa predición dispoñible nin que sexa un lugar seguro ou un acceso. Sen punto confirmado, o mapa mostra Galicia.',
     legend: ['Círculo cheo: punto confirmado da consulta.', 'Cadrado baleiro con bordo descontinuo: punto preparado, pendente de confirmar.'],
     credit: 'Cartografía: © Instituto Geográfico Nacional, CC BY 4.0 scne.es. Política de datos do IGN',
-    show: 'Mostrar mapa',
     ready: 'Mapa cargado.',
     zoomIn: 'Achegar',
     prepared: 'Punto preparado nos campos de coordenadas. Confírmao para consultar o tempo.',
@@ -58,11 +57,10 @@ const locales = [
   {
     code: 'es',
     path: '/es/localizaciones/',
-    notice: 'El mapa descarga la cartografía del Instituto Geográfico Nacional (IGN) directamente desde sus servidores. Al mostrarlo, y cada vez que lo mueves o acercas, esos servidores reciben tu dirección IP y la zona que miras. Toda la consulta funciona en esta página también sin el mapa.',
+    notice: 'El mapa descarga la cartografía del Instituto Geográfico Nacional (IGN) directamente desde sus servidores. Al abrir esta página, y cada vez que lo mueves o acercas, esos servidores reciben tu dirección IP y la zona que miras. Toda la consulta funciona en esta página también sin el mapa.',
     preparation: 'Pulsa o toca el mapa para preparar un punto: su latitud y longitud pasan a los campos de coordenadas, donde puedes revisarlas o editarlas. La consulta no cambia hasta que confirmes el punto. También puedes buscar por el nombre o escribir las coordenadas. Las marcas no indican que el punto esté dentro de Galicia, que haya predicción disponible ni que sea un lugar seguro o un acceso. Sin punto confirmado, el mapa muestra Galicia.',
     legend: ['Círculo relleno: punto confirmado de la consulta.', 'Cuadrado vacío con borde discontinuo: punto preparado, pendiente de confirmar.'],
     credit: 'Cartografía: © Instituto Geográfico Nacional, CC BY 4.0 scne.es. Política de datos del IGN',
-    show: 'Mostrar mapa',
     ready: 'Mapa cargado.',
     zoomIn: 'Acercar',
     prepared: 'Punto preparado en los campos de coordenadas. Confírmalo para consultar el tiempo.',
@@ -113,7 +111,7 @@ const mapCanvas = (page: Page) => page.locator('[data-map-canvas] canvas')
 const marker = (page: Page, role: 'confirmed' | 'draft') => page.locator(`[data-map-canvas] [data-marker-role="${role}"]`)
 const field = (page: Page, label: string) => page.getByLabel(label, { exact: true })
 
-/** The notice, preparation text, legend and protected credit are readable while nothing was requested. */
+/** The notice, preparation text, legend and protected credit are readable, and the API was not called. */
 async function readDisclosure(page: Page, location: LocationFixture, copy: Copy, requests: readonly Request[]): Promise<void> {
   const block = mapBlock(page)
   await expect(block.getByText(copy.notice, { exact: true })).toBeVisible()
@@ -126,22 +124,16 @@ async function readDisclosure(page: Page, location: LocationFixture, copy: Copy,
     await expect(links.nth(index)).toHaveAttribute('href', href)
     await expect(links.nth(index)).toHaveAttribute('rel', 'noreferrer noopener')
   }
-  await expect(mapStatus(page)).toHaveText('')
-  await expect(page.locator('[data-map-canvas]')).toHaveCount(0)
-  expect(location.cartography.styleRequests).toEqual([])
   expect(apiRequests(requests)).toEqual([])
 }
 
-/** Explicit activation readies the real map over Galicia with no marker; the control keeps focus. */
-async function activateMap(page: Page, location: LocationFixture, copy: Copy): Promise<void> {
-  const control = page.locator('[data-map-control]')
-  await expect(control).toHaveText(copy.show)
-  await control.click()
+/** The map loads on opening over Galicia with no marker, no control and focus left alone. */
+async function expectLoadedMap(page: Page, location: LocationFixture, copy: Copy): Promise<void> {
   await expect(mapStatus(page)).toHaveText(copy.ready)
   await expect(mapCanvas(page)).toBeVisible()
   await expect(mapBlock(page).getByRole('button', { name: copy.zoomIn, exact: true })).toBeVisible()
-  await expect(control).toHaveAttribute('aria-disabled', 'true')
-  await expect(control).toBeFocused()
+  await expect(page.locator('[data-map-control]')).toHaveCount(0)
+  await expect(page.locator('body')).toBeFocused()
   await expect(marker(page, 'confirmed')).toHaveCount(0)
   await expect(marker(page, 'draft')).toHaveCount(0)
   expect(location.cartography.styleRequests).toEqual([location.cartography.styleURL])
@@ -226,14 +218,14 @@ for (const viewport of viewports) {
     test.use({ viewport: viewport.size, hasTouch: viewport.hasTouch })
 
     for (const copy of locales) {
-      test(`M1 ${copy.code}: ${copy.path} prepares a point on the activated map and consults it only after confirmation`, async ({ page, location }, testInfo) => {
+      test(`M1 ${copy.code}: ${copy.path} prepares a point on the map loaded on opening and consults it only after confirmation`, async ({ page, location }, testInfo) => {
         const requests = observeRequests(page)
         await guardGeolocation(page)
         await page.goto(copy.path)
         await expect(page.locator('html')).toHaveAttribute('lang', copy.code)
 
         await readDisclosure(page, location, copy, requests)
-        await activateMap(page, location, copy)
+        await expectLoadedMap(page, location, copy)
         const { aim, expected } = await selectOnMap(page, viewport)
         const prepared = await readPreparedPoint(page, copy, expected, requests)
         await expectDraftMarker(page, aim)
