@@ -201,12 +201,14 @@ test.describe('desktop', () => {
     await expect(page.getByRole('navigation', { name: 'Sobre el servicio', exact: true }).getByRole('link', { name: 'Metodología', exact: true })).toHaveAttribute('href', '/es/metodologia/')
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://saefora.com/es/localizaciones/')
     await expect(page.locator('link[rel="alternate"][hreflang="gl"]')).toHaveAttribute('href', 'https://saefora.com/localizacions/')
+    await expect(page.locator('[data-location-map] [role="status"]')).toHaveText('Mapa cargado.')
 
     await locations.click()
     await expect(page).toHaveURL(/\/es\/localizaciones\/$/)
     await expect(page.getByLabel('Latitud', { exact: true })).toHaveValue('')
     await expect(rows(page)).toHaveCount(0)
     await expect(status(page)).toHaveText('')
+    await expect(page.locator('[data-location-map] [role="status"]')).toHaveText('Mapa cargado.')
 
     await page.goto('/localizacions/')
     const sectionsGl = page.getByRole('navigation', { name: 'Seccións', exact: true })
@@ -223,8 +225,8 @@ test.describe('desktop', () => {
       expect(html).toContain(`<link rel="canonical" href="https://saefora.com${path}">`)
       expect(html).toMatch(new RegExp(`<a href="${catalogue}"`))
     }
-    // The Spanish page and the Galician one each loaded their map.
-    await expectClean(page, location, 2)
+    // Linked Spanish page, its reload without selection and Galician page each loaded a map.
+    await expectClean(page, location, 3)
   })
 })
 
