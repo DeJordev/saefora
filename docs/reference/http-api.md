@@ -437,7 +437,10 @@ definen `Cache-Control: no-store`.
 
 `GET /api/v1/observation-stations` lista as estacións do arquivo con
 identificador, nome, latitude e lonxitude WGS 84, e `altitudeMeters` cando
-a fonte ofrece a altitude da estación.
+a fonte ofrece a altitude da estación. `firstDate` e `lastDate` (`AAAA-MM-DD`,
+UTC) delimitan os días con algún valor orixinal ou interpolado arquivado, os
+mesmos que conta a cobertura; pode haber ocos entre esas datas. Unha estación
+sen valores arquivados aparece sen ningún dos dous campos.
 `GET /api/v1/observation-stations/{stationId}/days/{date}` consulta o día UTC
 `AAAA-MM-DD` da estación. Unha estación coñecida sen rexistros nun día xa
 arquivado devolve `200` cunha lista baleira. Unha estación descoñecida, unha

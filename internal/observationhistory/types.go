@@ -6,13 +6,22 @@ import (
 	"time"
 )
 
-// Station identifies a MeteoGalicia station and its published site.
+// Station identifies a MeteoGalicia station and its published site. Archived
+// is read from the archive, never from the provider, and is nil when the
+// station holds no original or interpolated value.
 type Station struct {
-	ID        int32    `json:"idEstacion"`
-	Name      string   `json:"estacion"`
-	Latitude  *float64 `json:"lat"`
-	Longitude *float64 `json:"lon"`
-	Altitude  *float64 `json:"altitude"`
+	ID        int32      `json:"idEstacion"`
+	Name      string     `json:"estacion"`
+	Latitude  *float64   `json:"lat"`
+	Longitude *float64   `json:"lon"`
+	Altitude  *float64   `json:"altitude"`
+	Archived  *DateRange `json:"-"`
+}
+
+// DateRange bounds archived dates; dates inside it can still lack values.
+type DateRange struct {
+	First time.Time
+	Last  time.Time
 }
 
 // Measurement is one daily parameter with its original unit and quality code.

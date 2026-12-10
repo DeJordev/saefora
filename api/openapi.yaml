@@ -586,6 +586,20 @@ components:
               description: Published station altitude in metres, when known.
               type: number
               format: double
+            firstDate:
+              description: >-
+                First UTC date with an archived original or interpolated value
+                for any parameter. Omitted, together with lastDate, when the
+                station has no archived values.
+              type: string
+              format: date
+            lastDate:
+              description: >-
+                Last UTC date with an archived original or interpolated value
+                for any parameter. Dates between firstDate and lastDate can
+                still lack values.
+              type: string
+              format: date
     ObservationDay:
       type: object
       required: [station, date, measurements, coverage, sourceUrl, licenseUrl]

@@ -16,6 +16,14 @@ export type ObservationStationInventoryItem = ObservationStation & {
      * Published station altitude in metres, when known.
      */
     altitudeMeters?: number;
+    /**
+     * First UTC date with an archived original or interpolated value for any parameter. Omitted, together with lastDate, when the station has no archived values.
+     */
+    firstDate?: string;
+    /**
+     * Last UTC date with an archived original or interpolated value for any parameter. Dates between firstDate and lastDate can still lack values.
+     */
+    lastDate?: string;
 };
 
 export type ObservationDay = {

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	types "github.com/oapi-codegen/runtime/types"
 
 	api "github.com/DeJordev/saefora/internal/generated"
 	history "github.com/DeJordev/saefora/internal/observationhistory"
@@ -21,6 +22,7 @@ import (
 )
 
 const testStationID int32 = 2147483000
+const emptyStationID int32 = 2147483001
 const stationPath = "/api/v1/observation-stations/2147483000/days/"
 
 func TestObservationArchiveRevisesMeasuresAndServesStationDays(t *testing.T) {
@@ -39,12 +41,16 @@ func TestObservationArchiveRevisesMeasuresAndServesStationDays(t *testing.T) {
 	}
 	saveObservation(t, ctx, archive, row)
 	saveObservation(t, ctx, archive, row)
+	rejected := row
+	rejected.Day, rejected.Quality = day.AddDate(0, 0, -1), 3
+	saveObservation(t, ctx, archive, rejected)
+	createEmptyObservationStation(t, ctx, archive, pool)
 
 	server, err := httpserver.New("", app.NewHandler(nil, nil, nil, app.WithObservationArchive(archive)), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertObservationInventoryPosition(t, server.Handler)
+	assertObservationInventory(t, server.Handler)
 	assertObservationDay(t, server.Handler, stationPath+"2024-02-29", 1, 0)
 	row.Quality = 5
 	*row.Value = 3
@@ -54,7 +60,7 @@ func TestObservationArchiveRevisesMeasuresAndServesStationDays(t *testing.T) {
 	assertObservationProgress(t, ctx, archive, day)
 }
 
-func assertObservationInventoryPosition(t *testing.T, handler http.Handler) {
+func assertObservationInventory(t *testing.T, handler http.Handler) {
 	t.Helper()
 	res := httptest.NewRecorder()
 	handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/api/v1/observation-stations", nil))
@@ -62,15 +68,55 @@ func assertObservationInventoryPosition(t *testing.T, handler http.Handler) {
 	if err := json.Unmarshal(res.Body.Bytes(), &inventory); res.Code != http.StatusOK || err != nil {
 		t.Fatalf("got HTTP %d: %s (%v)", res.Code, res.Body, err)
 	}
+	stations := make(map[int32]api.ObservationStationInventoryItem, len(inventory))
 	for _, station := range inventory {
-		if station.Id == testStationID {
-			if station.Name != "Example station" || station.Latitude != 42.88 || station.Longitude != -8.55 || station.AltitudeMeters != nil {
-				t.Fatalf("incorrect station metadata: %+v", station)
-			}
-			return
-		}
+		stations[station.Id] = station
 	}
-	t.Fatal("station missing from the public inventory")
+	station, ok := stations[testStationID]
+	if !ok {
+		t.Fatal("station missing from the public inventory")
+	}
+	if station.Name != "Example station" || station.Latitude != 42.88 || station.Longitude != -8.55 || station.AltitudeMeters != nil {
+		t.Fatalf("incorrect station metadata: %+v", station)
+	}
+	assertArchivedRanges(t, station, stations)
+}
+
+// assertArchivedRanges proves the range counts only valued days and is
+// omitted for a listed station that never received values.
+func assertArchivedRanges(t *testing.T, station api.ObservationStationInventoryItem, stations map[int32]api.ObservationStationInventoryItem) {
+	t.Helper()
+	if formatDate(station.FirstDate) != "2024-02-29" || formatDate(station.LastDate) != "2024-02-29" {
+		t.Fatalf("archived range must cover only valued days: %+v", station)
+	}
+	empty, ok := stations[emptyStationID]
+	if !ok || empty.FirstDate != nil || empty.LastDate != nil {
+		t.Fatalf("station without archived values must be listed without a range: %+v (listed %t)", empty, ok)
+	}
+}
+
+func formatDate(date *types.Date) string {
+	if date == nil {
+		return ""
+	}
+	return date.Time.Format(time.DateOnly)
+}
+
+// createEmptyObservationStation lists a station that never receives values.
+func createEmptyObservationStation(t *testing.T, ctx context.Context, archive postgres.Archive, pool *pgxpool.Pool) {
+	t.Helper()
+	lat, lon := 43.0, -8.0
+	station := history.Station{ID: emptyStationID, Name: "Empty example station", Latitude: &lat, Longitude: &lon}
+	if err := archive.SaveStations(ctx, []history.Station{station}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if _, err := pool.Exec(ctx, "DELETE FROM observation_stations WHERE id = $1", emptyStationID); err != nil {
+			t.Error(err)
+		}
+	})
 }
 
 func createObservationStation(t *testing.T, ctx context.Context, archive postgres.Archive, pool *pgxpool.Pool) {

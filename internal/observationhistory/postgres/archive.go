@@ -54,16 +54,24 @@ SET synced_through = greatest(synced_through, $2::date) WHERE id = ANY($1)`, ids
 	return nil
 }
 
-// Stations lists archived stations, sorted by name and identifier.
+// Stations lists archived stations, sorted by name and identifier, with the
+// dates bounding their original or interpolated values, the same values the
+// per-parameter coverage counts.
 func (a Archive) Stations(ctx context.Context) ([]history.Station, error) {
-	rows, err := a.pool.Query(ctx, `SELECT id, name, ST_Y(position), ST_X(position), altitude_m
-FROM observation_stations ORDER BY name, id`)
+	rows, err := a.pool.Query(ctx, `SELECT s.id, s.name, ST_Y(s.position), ST_X(s.position), s.altitude_m, r.first, r.last
+FROM observation_stations s CROSS JOIN LATERAL (SELECT min(d.day) AS first, max(d.day) AS last
+	FROM observation_daily d WHERE d.station_id = s.id AND d.value IS NOT NULL AND d.quality IN (1, 5)) r
+ORDER BY s.name, s.id`)
 	if err != nil {
 		return nil, fmt.Errorf("query observation stations: %w", err)
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (history.Station, error) {
 		var station history.Station
-		err := row.Scan(&station.ID, &station.Name, &station.Latitude, &station.Longitude, &station.Altitude)
+		var first, last *time.Time
+		err := row.Scan(&station.ID, &station.Name, &station.Latitude, &station.Longitude, &station.Altitude, &first, &last)
+		if first != nil && last != nil {
+			station.Archived = &history.DateRange{First: *first, Last: *last}
+		}
 		return station, err
 	})
 }

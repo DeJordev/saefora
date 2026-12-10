@@ -58,6 +58,36 @@ func TestStationInventoryIncludesPositionAndAvailableAltitude(t *testing.T) {
 	}
 }
 
+func TestStationInventoryPublishesArchivedRangeOnlyWhenPresent(t *testing.T) {
+	lat, lon := 42.88, -8.55
+	first := time.Date(2019, 3, 1, 0, 0, 0, 0, time.UTC)
+	last := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
+	handler := New(inventoryReader{stations: []history.Station{
+		{ID: 1, Name: "Archived", Latitude: &lat, Longitude: &lon, Archived: &history.DateRange{First: first, Last: last}},
+		{ID: 2, Name: "Empty", Latitude: &lat, Longitude: &lon},
+	}})
+	result, err := handler.ListObservationStations(t.Context(), api.ListObservationStationsRequestObject{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	if err := result.VisitListObservationStationsResponse(w); err != nil {
+		t.Fatal(err)
+	}
+	var stations []map[string]any
+	if err := json.Unmarshal(w.Body.Bytes(), &stations); err != nil || len(stations) != 2 {
+		t.Fatalf("invalid inventory: %s (%v)", w.Body, err)
+	}
+	if stations[0]["firstDate"] != "2019-03-01" || stations[0]["lastDate"] != "2026-12-09" {
+		t.Fatalf("archived range not published as dates: %v", stations[0])
+	}
+	for _, field := range []string{"firstDate", "lastDate"} {
+		if _, ok := stations[1][field]; ok {
+			t.Fatalf("station without archive must omit %s: %v", field, stations[1])
+		}
+	}
+}
+
 func TestStationDayDistinguishesEmptyInvalidAndReadFailure(t *testing.T) {
 	request := api.GetObservationDayRequestObject{StationId: 10124, Date: types.Date{Time: time.Date(2024, 2, 29, 0, 0, 0, 0, time.UTC)}}
 	for _, tc := range []struct {

@@ -1690,11 +1690,17 @@ type ObservationStation struct {
 // ObservationStationInventoryItem defines model for ObservationStationInventoryItem.
 type ObservationStationInventoryItem struct {
 	// AltitudeMeters Published station altitude in metres, when known.
-	AltitudeMeters *float64  `json:"altitudeMeters,omitempty"`
-	Id             int32     `json:"id"`
-	Latitude       Latitude  `json:"latitude"`
-	Longitude      Longitude `json:"longitude"`
-	Name           string    `json:"name"`
+	AltitudeMeters *float64 `json:"altitudeMeters,omitempty"`
+
+	// FirstDate First UTC date with an archived original or interpolated value for any parameter. Omitted, together with lastDate, when the station has no archived values.
+	FirstDate *openapi_types.Date `json:"firstDate,omitempty"`
+	Id        int32               `json:"id"`
+
+	// LastDate Last UTC date with an archived original or interpolated value for any parameter. Dates between firstDate and lastDate can still lack values.
+	LastDate  *openapi_types.Date `json:"lastDate,omitempty"`
+	Latitude  Latitude            `json:"latitude"`
+	Longitude Longitude           `json:"longitude"`
+	Name      string              `json:"name"`
 }
 
 // PointOrder 1-based order of an evaluation point: the editorial order of a route point, and always 1 for a location.

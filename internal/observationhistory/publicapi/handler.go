@@ -37,7 +37,8 @@ func (h Handler) WithArchive(archive Reader) Handler {
 	return h
 }
 
-// ListObservationStations returns the archived inventory, including stations without data.
+// ListObservationStations returns the archived inventory, including stations
+// without data, whose archived date range is then omitted.
 func (h Handler) ListObservationStations(ctx context.Context, _ api.ListObservationStationsRequestObject) (api.ListObservationStationsResponseObject, error) {
 	if h.archive == nil {
 		return nil, errors.New("observation archive is not composed")
@@ -51,10 +52,15 @@ func (h Handler) ListObservationStations(ctx context.Context, _ api.ListObservat
 		if station.Latitude == nil || station.Longitude == nil {
 			return nil, fmt.Errorf("observation station %d has no position", station.ID)
 		}
-		items = append(items, api.ObservationStationInventoryItem{
+		item := api.ObservationStationInventoryItem{
 			Id: station.ID, Name: station.Name, Latitude: *station.Latitude, Longitude: *station.Longitude,
 			AltitudeMeters: station.Altitude,
-		})
+		}
+		if station.Archived != nil {
+			item.FirstDate = &types.Date{Time: station.Archived.First}
+			item.LastDate = &types.Date{Time: station.Archived.Last}
+		}
+		items = append(items, item)
 	}
 	return items, nil
 }
