@@ -24,7 +24,8 @@ export function eligibleStations(
   return matches.sort((a, b) => a.distanceKm - b.distanceKm || a.station.id - b.station.id)
 }
 
-function distanceBetween(from: Coordinate, to: Coordinate): number {
+/** Great-circle distance in kilometres on a spherical Earth of radius 6371 km. */
+export function distanceBetween(from: Coordinate, to: Coordinate): number {
   const radians = Math.PI / 180
   const latitude = (to.latitude - from.latitude) * radians
   const longitude = (to.longitude - from.longitude) * radians

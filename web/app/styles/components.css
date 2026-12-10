@@ -43,49 +43,7 @@
     margin-block-end: var(--space-m);
   }
 
-  /*
-   * A focusable region around a wide table: the table scrolls inside it, so
-   * the page itself never overflows at 320 px or 200 % zoom. Rows are ruled,
-   * row headers such as hours never wrap and a measurement's quality reads
-   * on its own line beneath the value. The region is positioned so visually
-   * hidden text inside the table stays within its scroll clip instead of
-   * widening the page.
-   */
-  .data-table {
-    position: relative;
-    overflow-x: auto;
-    margin-block-end: var(--space-m);
-  }
-
-  .data-table > table {
-    inline-size: 100%;
-    margin-block-end: 0;
-  }
-
-  /* The caption spans the table; it stays anchored to the visible region. */
-  .data-table caption {
-    position: sticky;
-    inset-inline-start: 0;
-    max-inline-size: min(var(--measure), calc(100vw - 2 * var(--page-gutter)));
-    padding-block-end: var(--space-xs);
-    font-weight: 700;
-    text-align: start;
-  }
-
-  .data-table :is(th, td) {
-    border-block-end: var(--border-thin) solid var(--color-rule);
-  }
-
-  .data-table thead th {
-    border-block-end-width: var(--focus-width);
-    border-block-end-color: var(--color-ink);
-    vertical-align: bottom;
-  }
-
-  .data-table th[scope='row'] {
-    white-space: nowrap;
-  }
-
+  /* A measurement's quality reads on its own line beneath the value. */
   .measure-quality {
     display: block;
     color: var(--color-ink-muted);

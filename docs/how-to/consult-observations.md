@@ -1,10 +1,21 @@
 # Consultar observacións históricas
 
 Os enderezos son relativos ao sitio que esteas a usar. Abre `/observacions/`
-en galego ou `/es/observaciones/` en castelán. Escolle unha estación e a data
-do rexistro en UTC e preme «Consultar». O arquivo mostra o que rexistrou esa
-estación. As observacións son independentes da predición e da valoración das
-xanelas de sendeirismo.
+en galego ou `/es/observaciones/` en castelán. Sen estación nin data no
+enderezo, a páxina abre Santiago-EOAS, ou a primeira estación con arquivo se
+falta, no seu último día arquivado, sen cambiar o enderezo. Para consultar
+outro rexistro, escribe no campo da estación para filtrala, escolle a data do
+rexistro en UTC e preme «Consultar». A data só admite días entre o primeiro e
+o último arquivados da estación; ao cambiar de estación, unha data fóra dese
+intervalo pasa ao límite máis próximo. Unha estación sen rexistros arquivados
+móstrase cun aviso e non se pode consultar. O arquivo mostra o que rexistrou
+esa estación. As observacións son independentes da predición e da valoración
+das xanelas de sendeirismo.
+
+«Estación máis próxima» pide a túa posición ao navegador só ao premelo e abre
+a estación con arquivo máis próxima no seu último día arquivado. A posición
+úsase só no navegador para escoller a estación: nin se garda nin se envía a
+Sae Fora. Se o navegador non a dá, mantense a estación actual cun aviso.
 
 ## Desde unha ruta ou localización
 
@@ -25,9 +36,9 @@ A ligazón do histórico leva o identificador da estación e a data.
 O resumo presenta a temperatura mínima e máxima, a precipitación acumulada
 e a racha máxima cando hai medidas dispoñibles. Un cero é unha medida e
 «Sen medida» sinala un oco. A calidade indica se o valor é orixinal válido ou
-interpolado. En «Cobertura do arquivo» podes ver o primeiro e o último día
-con valor e cantos días teñen medida por magnitude, con posibles ocos entre
-esas datas. O resumo identifica a fonte MeteoGalicia e liga a súa licenza.
+interpolado. En «Cobertura do arquivo» unha táboa mostra, por magnitude, o
+período entre o primeiro e o último día con valor e cantos días teñen medida,
+con posibles ocos entre esas datas. O resumo identifica a fonte MeteoGalicia e liga a súa licenza.
 
 O detalle horario cárgase ao abrir un día arquivado, amosa primeiro unha
 gráfica por magnitude (diferenciando medidas orixinais válidas e valores
@@ -37,8 +48,10 @@ etiquetadas de 01:00 UTC a 00:00 UTC do día seguinte, ambas incluídas.
 Se faltan as medidas diarias, o arquivo só amosa as horas que xa gardara.
 As comparacións poden estar dispoñibles aínda que o día consultado estea
 baleiro. Se falla a carga das horas, podes reintentar mantendo o resumo.
-Nunha pantalla estreita, cada táboa desprázase dentro do seu propio
-recadro e a calidade de cada lectura aparece baixo o seu valor.
+Nunha pantalla ancha, o formulario e o resumo ocupan unha columna e o
+detalle horario e as comparacións outra. Nunha pantalla estreita, todo
+queda nunha columna, cada táboa desprázase dentro do seu propio recadro e
+a calidade de cada lectura aparece baixo o seu valor.
 Un día arquivado sen rexistros, unha estación ou data inválida e un fallo
 do arquivo teñen avisos distintos.
 

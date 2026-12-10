@@ -191,7 +191,7 @@ describe('ObservationHours and ObservationComparisons chart integration', () => 
 
   it('passes seasonal bands only to scale-comparable hourly charts while keeping all comparison bands', async () => {
     history.replaceState({}, '', '/observacions/?station=10124&date=2026-10-25')
-    const station = { id: 10124, name: 'Santiago-EOAS' }
+    const station = { id: 10124, name: 'Santiago-EOAS', firstDate: '2008-01-01', lastDate: '2026-12-08' }
     const links = { sourceUrl: 'https://abertos.xunta.gal/', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/' }
     vi.stubGlobal('fetch', vi.fn(async (request: Request) => {
       const path = new URL(request.url).pathname

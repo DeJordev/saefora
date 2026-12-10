@@ -5,6 +5,7 @@ import { getObservationHours, type ObservationHourlyMeasurement, type Observatio
 import type { Locale } from '../i18n/messages'
 import ObservationChart from '../ui/ObservationChart.vue'
 import UiButton from '../ui/UiButton.vue'
+import UiDataTable, { type UiDataTableColumn } from '../ui/UiDataTable.vue'
 import UiTabs from '../ui/UiTabs.vue'
 import type { ObservationChartPoint, ObservationSeasonalBand } from '../ui/observation-chart'
 import { observationMessages } from './messages'
@@ -68,6 +69,11 @@ const rows = computed(() => {
     }
   })
 })
+
+const tableColumns = computed<UiDataTableColumn[]>(() => [
+  { key: 'label', label: text.value.hours.localTime, rowHeader: true },
+  ...Object.entries(columns.value).map(([key, label]) => ({ key, label, numeric: true })),
+])
 
 const chartParameters = computed(() => {
   if (rows.value.length === 0) return []
@@ -210,50 +216,28 @@ onBeforeUnmount(() => controller.abort())
       />
     </div>
 
-    <div
+    <UiDataTable
       v-if="rows.length"
-      class="data-table m-0"
-      role="region"
-      :aria-labelledby="titleId"
-      tabindex="0"
+      :caption="text.hours.interval"
+      :columns="tableColumns"
+      :rows="rows"
+      row-key="instant"
+      sticky-header
     >
-      <table>
-        <caption>{{ text.hours.interval }}</caption>
-        <thead>
-          <tr>
-            <th scope="col">
-              {{ text.hours.localTime }}
-            </th>
-            <th
-              v-for="(label, parameter) in columns"
-              :key="parameter"
-              scope="col"
-            >
-              {{ label }}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="row in rows"
-            :key="row.instant"
-          >
-            <th scope="row">
-              <time :datetime="row.instant">{{ row.label }}</time>
-            </th>
-            <td
-              v-for="(cell, index) in row.cells"
-              :key="index"
-            >
-              {{ cell.value }}<span
-                v-if="cell.quality"
-                class="measure-quality"
-              ><span class="visually-hidden"> · </span>{{ cell.quality }}</span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+      <template #cell-label="{ row }">
+        <time :datetime="row.instant">{{ row.label }}</time>
+      </template>
+      <template
+        v-for="(parameter, index) in Object.keys(columns)"
+        :key="parameter"
+        #[`cell-${parameter}`]="{ row }"
+      >
+        {{ row.cells[index]?.value }}<span
+          v-if="row.cells[index]?.quality"
+          class="measure-quality"
+        ><span class="visually-hidden"> · </span>{{ row.cells[index]?.quality }}</span>
+      </template>
+    </UiDataTable>
     <p
       v-if="detail"
       class="m-0 max-w-none text-sm text-ink-muted"

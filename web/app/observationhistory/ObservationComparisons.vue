@@ -5,6 +5,7 @@ import { getObservationComparisons, type ObservationComparisonSeries } from '../
 import type { Locale } from '../i18n/messages'
 import ObservationChart from '../ui/ObservationChart.vue'
 import UiButton from '../ui/UiButton.vue'
+import UiDataTable, { type UiDataTableColumn } from '../ui/UiDataTable.vue'
 import { seasonalBandFromMedians, type ObservationChartPoint, type ObservationSeasonalBand } from '../ui/observation-chart'
 import { observationMessages } from './messages'
 
@@ -23,6 +24,22 @@ const text = computed(() => observationMessages[props.locale])
 const labels = computed<Partial<Record<string, string>>>(() => text.value.fields)
 const numbers = computed(() => new Intl.NumberFormat(props.locale))
 const chartSeries = computed(() => series.value.map(item => ({ item, chart: comparisonChart(item) })))
+
+const tableColumns = computed<UiDataTableColumn[]>(() => [
+  { key: 'year', label: text.value.comparisons.year, rowHeader: true },
+  { key: 'exact', label: text.value.comparisons.exact, numeric: true },
+  { key: 'validDays', label: text.value.comparisons.validDays, numeric: true },
+  { key: 'median', label: text.value.comparisons.annualMedian, numeric: true },
+])
+
+function yearRows(item: ObservationComparisonSeries) {
+  return item.years.map(year => ({
+    year: year.year,
+    exact: year.exactDate ? measure(year.exactValue, item.unit) : text.value.comparisons.noEquivalent,
+    validDays: year.validDays,
+    median: measure(year.seasonalMedian, item.unit),
+  }))
+}
 
 function measure(value: number | undefined, unit: string) {
   return value === undefined ? text.value.missing : `${numbers.value.format(value)} ${unit}`
@@ -116,7 +133,7 @@ onBeforeUnmount(() => controller.abort())
     </p>
 
     <div
-      v-for="({ item, chart }, index) in chartSeries"
+      v-for="{ item, chart } in chartSeries"
       :key="JSON.stringify([item.parameter, item.unit])"
       class="space-y-4 border-t border-border pt-4 first:border-t-0 first:pt-0"
     >
@@ -128,47 +145,12 @@ onBeforeUnmount(() => controller.abort())
         :seasonal-band="chart.seasonalBand"
         :subtitle="text.comparisonChart"
       />
-      <div
-        class="data-table m-0"
-        role="region"
-        :aria-labelledby="`${titleId}-${index}`"
-        tabindex="0"
-      >
-        <table>
-          <caption :id="`${titleId}-${index}`">
-            {{ labels[item.parameter] ?? item.parameter }} ({{ item.unit }})
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">
-                {{ text.comparisons.year }}
-              </th>
-              <th scope="col">
-                {{ text.comparisons.exact }}
-              </th>
-              <th scope="col">
-                {{ text.comparisons.validDays }}
-              </th>
-              <th scope="col">
-                {{ text.comparisons.annualMedian }}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="year in item.years"
-              :key="year.year"
-            >
-              <th scope="row">
-                {{ year.year }}
-              </th>
-              <td>{{ year.exactDate ? measure(year.exactValue, item.unit) : text.comparisons.noEquivalent }}</td>
-              <td>{{ year.validDays }}</td>
-              <td>{{ measure(year.seasonalMedian, item.unit) }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <UiDataTable
+        :caption="`${chart.title} (${item.unit})`"
+        :columns="tableColumns"
+        :rows="yearRows(item)"
+        row-key="year"
+      />
       <p class="m-0 max-w-none text-sm text-ink-muted">
         {{ text.comparisons.contributingYears }}: <strong class="font-semibold text-ink tabular-nums">{{ item.contributingYears }}</strong>
         <template v-if="item.seasonalMedian !== undefined">

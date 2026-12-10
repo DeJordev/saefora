@@ -7,7 +7,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 it('opens a shared station date and distinguishes measured zero, interpolated data and gaps', async () => {
   history.replaceState({}, '', '/observacions/?station=10124&date=2024-02-29')
-  const station = { id: 10124, name: 'Santiago-EOAS' }
+  const station = { id: 10124, name: 'Santiago-EOAS', firstDate: '2008-01-01', lastDate: '2026-12-08' }
   const fetch = vi.fn()
     .mockResolvedValueOnce(Response.json([station]))
     .mockResolvedValueOnce(Response.json({
@@ -25,7 +25,9 @@ it('opens a shared station date and distinguishes measured zero, interpolated da
   expect(view.text()).toContain('0 L/m2')
   expect(view.text()).toContain('Interpolada')
   expect(view.text()).toContain('Sen medida')
-  expect(view.get('details').text()).toContain('Días con medida (1)')
+  const coverage = view.get('details tbody tr')
+  expect(coverage.get('th[scope="row"]').text()).toBe('Precipitación acumulada')
+  expect(coverage.findAll('td').map(cell => cell.text())).toEqual(['2024-02-29 – 2024-02-29', '1'])
   view.unmount()
 })
 
@@ -35,7 +37,7 @@ it.each([
 ])('shows a localized status for HTTP %i', async (status, message) => {
   history.replaceState({}, '', '/es/observaciones/?station=10124&date=2024-02-29')
   vi.stubGlobal('fetch', vi.fn()
-    .mockResolvedValueOnce(Response.json([{ id: 10124, name: 'Santiago-EOAS' }]))
+    .mockResolvedValueOnce(Response.json([{ id: 10124, name: 'Santiago-EOAS', firstDate: '2008-01-01', lastDate: '2026-12-08' }]))
     .mockResolvedValueOnce(Response.json({}, { status })))
   const view = mount(ObservationExplorer, { props: { locale: 'es', path: '/es/observaciones/' } })
   await flushPromises()
@@ -48,7 +50,7 @@ it.each([
   ['es', '/es/observaciones/', 'Cargando las horas…', 'No se pudieron consultar las horas.'],
 ] as const)('keeps the daily summary through hourly failure and retry in %s', async (locale, path, loading, failure) => {
   history.replaceState({}, '', `${path}?station=10124&date=2026-10-25`)
-  const station = { id: 10124, name: 'Santiago-EOAS' }
+  const station = { id: 10124, name: 'Santiago-EOAS', firstDate: '2008-01-01', lastDate: '2026-12-08' }
   const links = { sourceUrl: 'https://abertos.xunta.gal/', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/' }
   const hourly = Promise.withResolvers<Response>()
   const fetch = vi.fn()
@@ -92,7 +94,7 @@ it.each([
   ['es', '/es/observaciones/', 'Comparación interanual y contexto estacional', 'No se pudieron consultar las comparaciones.', 'Comparaciones disponibles.', 'Sin equivalente'],
 ] as const)('loads comparisons automatically and retries independently in %s', async (locale, path, title, failure, ready, noEquivalent) => {
   history.replaceState({}, '', `${path}?station=10124&date=2024-02-29`)
-  const station = { id: 10124, name: 'Santiago-EOAS' }
+  const station = { id: 10124, name: 'Santiago-EOAS', firstDate: '2008-01-01', lastDate: '2026-12-08' }
   const links = { sourceUrl: 'https://abertos.xunta.gal/', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/' }
   const hourly = Promise.withResolvers<Response>()
   const comparison = Promise.withResolvers<Response>()
@@ -141,7 +143,7 @@ it.each([
 
 it('shows no hourly readings for a valid archived day without daily measurements', async () => {
   history.replaceState({}, '', '/observacions/?station=10124&date=2024-02-29')
-  const station = { id: 10124, name: 'Santiago-EOAS' }
+  const station = { id: 10124, name: 'Santiago-EOAS', firstDate: '2008-01-01', lastDate: '2026-12-08' }
   const fetch = vi.fn(async (request: Request) => {
     const path = new URL(request.url).pathname
     if (path.endsWith('/hours')) return Response.json({ code: 'invalid_request' }, { status: 400 })
