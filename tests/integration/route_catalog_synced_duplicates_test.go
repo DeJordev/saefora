@@ -146,7 +146,35 @@ func TestRouteCatalogSyncedDuplicate_ACancelledManualRevisionStillBlocks(t *test
 	}
 }
 
-func TestRouteCatalogSyncedDuplicate_ARouteWithdrawnByItsSourceStillBlocks(t *testing.T) {
+func TestRouteCatalogSyncedDuplicate_ARouteWithdrawnOnlyByItsSourceDoesNotBlock(t *testing.T) {
+	f := newStagingFixture(t)
+	ctx := context.Background()
+	original := syncedRecord(5)
+	withdrawn := f.admitPublished(t, original).RouteID
+	if _, err := f.publisher(reviewTime).WithdrawSource(ctx, publication.WithdrawInput{
+		RouteID: withdrawn, RevisionNumber: 1, Actor: "sync:xunta", Reason: "confirmed_absent",
+	}); err != nil {
+		t.Fatalf("withdraw source route: %v", err)
+	}
+	recreated := original
+	recreated.Identity.Key = "9999/e09"
+
+	adm := f.admitPublished(t, recreated)
+	if adm.RouteID == withdrawn {
+		t.Fatalf("recreated identity reused withdrawn route %s", withdrawn)
+	}
+	assertPublicRevisionNumber(t, f.pool, adm.RouteID, 1)
+	assertSyncedRevisions(t, f, withdrawn, 1)
+	if n := f.countRows(t, `SELECT count(*) FROM route_source_identities WHERE route_id = $1 AND source_key = $2`,
+		withdrawn, original.Identity.Key); n != 1 {
+		t.Fatalf("withdrawn route keeps %d source identities, want its original one", n)
+	}
+	if n := f.countRows(t, `SELECT count(*) FROM routes WHERE id = $1 AND withdrawn_at IS NOT NULL`, withdrawn); n != 1 {
+		t.Fatalf("withdrawn route state changed")
+	}
+}
+
+func TestRouteCatalogSyncedDuplicate_ARevisionAdmittedAfterASourceWithdrawalStillBlocks(t *testing.T) {
 	f := newStagingFixture(t)
 	original := syncedRecord(5)
 	routeID := f.admitPublished(t, original).RouteID
@@ -155,12 +183,51 @@ func TestRouteCatalogSyncedDuplicate_ARouteWithdrawnByItsSourceStillBlocks(t *te
 	}); err != nil {
 		t.Fatalf("withdraw source route: %v", err)
 	}
+	assertReadmitted(t, f, syncedChange(original, "ef"), routeID, 2, 2)
+	record := original
+	record.Identity.Key = "9999/e09"
+
+	conflict := f.syncedDuplicate(t, f.synced(nil), record)
+	if conflict.RouteID != routeID || !slices.Equal(conflict.MatchedRevisionNumbers, []int{2}) {
+		t.Fatalf("conflict = %+v, want only the readmitted revision 2 of %s", conflict, routeID)
+	}
+}
+
+func TestRouteCatalogSyncedDuplicate_AManuallyWithdrawnSyncedRouteStillBlocks(t *testing.T) {
+	f := newStagingFixture(t)
+	original := syncedRecord(5)
+	routeID := f.admitPublished(t, original).RouteID
+	if _, err := f.publisher(reviewTime).Withdraw(context.Background(), withdrawal(routeID, 1)); err != nil {
+		t.Fatalf("withdraw route manually: %v", err)
+	}
 	record := original
 	record.Identity.Key = "9999/e09"
 
 	conflict := f.syncedDuplicate(t, f.synced(nil), record)
 	if conflict.RouteID != routeID || conflict.MatchKind != duplicates.MatchKindExact || conflict.IsPublished {
-		t.Fatalf("conflict = %+v, want the exact match with withdrawn route %s", conflict, routeID)
+		t.Fatalf("conflict = %+v, want the exact match with manually withdrawn route %s", conflict, routeID)
+	}
+}
+
+func TestRouteCatalogSyncedDuplicate_TheEditorialSearchStillSeesASourceWithdrawnRoute(t *testing.T) {
+	f := newStagingFixture(t)
+	original := syncedRecord(5)
+	routeID := f.admitPublished(t, original).RouteID
+	if _, err := f.publisher(reviewTime).WithdrawSource(context.Background(), publication.WithdrawInput{
+		RouteID: routeID, RevisionNumber: 1, Actor: "sync:xunta", Reason: "confirmed_absent",
+	}); err != nil {
+		t.Fatalf("withdraw source route: %v", err)
+	}
+	vertices := make([]string, len(original.Track))
+	for i, c := range original.Track {
+		vertices[i] = fmt.Sprintf("%v %v", c.Longitude, c.Latitude)
+	}
+	draft, _ := insertDraftWithWKT(t, f.pool, "SRID=4326;LINESTRING("+strings.Join(vertices, ", ")+")", "Borrador editorial", 280)
+	t.Cleanup(func() { deleteRouteAndRevisions(t, f.pool, draft) })
+
+	got, err := f.store.FindCandidates(context.Background(), draft, 1)
+	if err != nil || len(got) != 1 || got[0].RouteID != routeID || got[0].MatchKind != duplicates.MatchKindExact {
+		t.Fatalf("editorial candidates = %+v, %v, want the exact match with source-withdrawn route %s", got, err, routeID)
 	}
 }
 

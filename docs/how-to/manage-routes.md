@@ -110,7 +110,13 @@ Unha coincidencia coa revisión pública vixente ten prioridade, tamén se é
 unha ficha manual. A omisión conserva as fichas e os datos de orixe de cada
 ruta. Unha revisión sincronizada pechada que nunca se publicou non conta como
 duplicado para outra admisión sincronizada, pero a busca editorial segue
-mostrándoa. Unha ruta retirada segue contando.
+mostrándoa. Unha ruta retirada manualmente, ou cun bloqueo de sincronización
+activo, segue contando. Unha ruta retirada só pola súa fonte non conta para
+outra admisión sincronizada, así que unha identidade nova sobre o mesmo
+percorrido, como unha relación OSM recreada, pode publicarse como ficha nova.
+A ruta retirada conserva a súa identidade, as súas revisións e o seu
+historial. Unha revisión que a mesma fonte admita despois da retirada volve
+contar. A busca editorial segue mostrando todas estas rutas.
 
 O catálogo serializa as admisións que escriben, mesmo cando proceden de
 fontes distintas. Cada admisión comproba os duplicados despois de que a

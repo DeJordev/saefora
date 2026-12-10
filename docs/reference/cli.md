@@ -209,7 +209,10 @@ Todas as saídas exitosas van a stdout como liñas `etiqueta: valor`:
   orde estable, co UUID da ruta, `kind=exact|likely`, a marca `published` e
   as listas `revision_ids` e `revision_numbers`. Sen coincidencias escribe
   `candidates: none`. Unha busca incompleta ou fallida é un erro con código
-  1, nunca unha lista baleira.
+  1, nunca unha lista baleira. A busca só queda incompleta cando máis de 100
+  revisións doutras rutas poden coincidir: a menos de 100 m e cunha
+  diferenza de lonxitude de ata o 15 %. As revisións veciñas que non poden
+  coincidir non contan para ese límite.
 - **`resolve-duplicate`** escribe `decision_id` e `decision`. Con
   `existing_route` escribe tamén a ruta e a revisión privadas novas e a
   orixe (`source_route_id`, `source_revision_number`). Con

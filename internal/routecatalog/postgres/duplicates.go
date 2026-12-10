@@ -19,20 +19,43 @@ const checkSubjectExistsQuery = `
 SELECT 1 FROM route_revisions WHERE route_id = $1 AND revision_number = $2;
 `
 
-// nearbyRevisionIDsQuery preselects every revision the comparison may see.
-// With a publication instant ($4), a closed synced revision that was never
-// published is left out: it can no longer become public.
+// nearbyRevisionIDsQuery preselects every revision that can still be an exact
+// or likely duplicate: within 100 m and with a length difference of at most
+// 15 %, conditions both match kinds require. Unrelated revisions of a dense
+// area therefore do not count against the search bound.
+//
+// With a publication instant ($4), two kinds of revision are left out because
+// they can no longer become public: a closed synced revision that was never
+// published, and a revision covered by the current source withdrawal of its
+// route while no republication block is active. A revision admitted after
+// that withdrawal still counts.
 const nearbyRevisionIDsQuery = `
 WITH subject AS (
-    SELECT route_id, track FROM route_revisions
+    SELECT route_id, track, ST_Transform(track, 25829) AS track_m,
+           ST_Length(ST_Transform(track, 25829)) AS length_m
+    FROM route_revisions
     WHERE route_id = $1 AND revision_number = $2
+),
+source_withdrawn AS (
+    SELECT w.route_id, w.source_withdrawn_through_revision AS through_revision
+    FROM routes ro
+    JOIN route_withdrawal_decisions w ON w.route_revision_id = ro.current_public_revision_id
+    WHERE ro.withdrawn_at IS NOT NULL
+      AND w.source_withdrawn_through_revision IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM route_sync_blocks b WHERE b.route_id = ro.id AND b.lifted_at IS NULL)
 )
 SELECT r.id FROM route_revisions r CROSS JOIN subject s
 WHERE r.route_id != s.route_id
   AND r.track && ST_Expand(s.track, 0.005)
+  AND ST_DWithin(ST_Transform(r.track, 25829), s.track_m, 100.0)
+  AND abs(ST_Length(ST_Transform(r.track, 25829)) - s.length_m)
+      / GREATEST(ST_Length(ST_Transform(r.track, 25829)), s.length_m) <= 0.15
   AND NOT ($4::timestamptz IS NOT NULL AND r.origin = 'synced'
        AND EXISTS (SELECT 1 FROM route_target_stagings st WHERE st.route_revision_id = r.id AND st.status = 'closed')
        AND NOT EXISTS (SELECT 1 FROM route_publication_decisions d WHERE d.route_revision_id = r.id))
+  AND NOT ($4::timestamptz IS NOT NULL AND EXISTS (
+       SELECT 1 FROM source_withdrawn sw
+       WHERE sw.route_id = r.route_id AND r.revision_number <= sw.through_revision))
 LIMIT $3;
 `
 
@@ -167,8 +190,10 @@ func findCandidatesInTx(ctx context.Context, tx pgx.Tx, routeID uuid.UUID, revNu
 }
 
 // A publication instant prioritizes matches against revisions visible at that
-// instant and ignores closed synced revisions that were never published.
-// Editorial searches omit it and report every matching revision.
+// instant and ignores revisions that can no longer become public: closed
+// synced revisions that were never published and revisions covered by a
+// source-only withdrawal without an active republication block. Editorial
+// searches omit it and report every matching revision.
 func findCandidatesForTrack(ctx context.Context, tx pgx.Tx, routeID uuid.UUID, revNum int, publicAt *time.Time) ([]duplicates.Candidate, error) {
 	routeUUID := pgtype.UUID{Bytes: routeID, Valid: true}
 	var exists int
