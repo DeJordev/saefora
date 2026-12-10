@@ -75,12 +75,15 @@ a duración valorada. As xanelas comezan en horas en punto desde a consulta e
 chegan ata onde alcanza a predición dispoñible, non a un número fixo de días.
 
 O selector «Día» ofrece só os días con xanelas, segundo a data local de inicio
-en Europe/Madrid, e comeza no primeiro. Unha liña temporal resume visualmente as
-horas, as formas e as categorías das xanelas dese día antes da lista detallada.
-Cada xanela mostra a súa hora de inicio
-coa diferenza con UTC (por exemplo, `02:00 (UTC+01:00)`), a data do final se
-remata ao día seguinte e unha categoría en texto. A categoría é a da evidencia
-menos favorable, nesta orde: desfavorable, incompleta, mixta e favorable.
+en Europe/Madrid, e comeza no primeiro. O encabezado do día indica unha soa vez
+a data e a diferenza con UTC (por exemplo, `mércores, 21/10/2026 (UTC+02:00)`).
+Debaixo, unha liña temporal resume as horas, as formas e as categorías das
+xanelas dese día, e unha lista compacta dedica unha liña a cada xanela: horas
+de inicio e fin (`10:00–15:00`), «(día seguinte)» se remata despois da
+medianoite, a categoría en texto e, se a resposta a trae, a condición limitante
+principal. Nun día con cambio de hora, as horas da lista conservan a súa
+diferenza con UTC. A categoría é a da evidencia menos favorable, nesta orde:
+desfavorable, incompleta, mixta e favorable.
 
 - **Desfavorable**: polo menos unha condición coñecida é desfavorable, aínda
   que falten outros datos.
@@ -94,8 +97,13 @@ Se ningunha xanela é favorable, a páxina dío e segue mostrándoas todas.
 
 ## 5. Ver as condicións e a metodoloxía
 
-«Ver condicións» («Ver condiciones») abre a evidencia dunha xanela sen facer
-outra consulta. Mostra sempre catro indicadores, na orde precipitación, vento,
+Un único panel de condicións mostra a evidencia da xanela escollida. Ao cargar
+un día escóllese a primeira xanela favorable ou, se non hai ningunha, a primeira
+do día. Para ver outra, preme a súa liña na lista (rato, tabulador e Intro ou
+Espazo) ou a súa barra na liña temporal, onde as frechas, Inicio e Fin
+percorren as xanelas. Escoller non fai outra consulta. Sen JavaScript, a lista
+e as condicións da xanela inicial seguen lexibles. O panel mostra sempre catro
+indicadores nunha grella de dúas por dúas, na orde precipitación, vento,
 temperatura e luz diurna, coa súa categoría e o peor valor coñecido. Cando a
 resposta a trae, indica a condición limitante principal. Os datos ausentes
 aparecen co seu punto, o instante (na luz diurna, a data solar UTC) e a causa,

@@ -8,11 +8,11 @@
  * The owner holds the selection and passes it back as `selectedKey`; without
  * JavaScript the strip is only a picture and the owner's list stays readable.
  */
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 
 import type { Locale } from '../i18n/messages'
 import { uiMessages } from './messages'
-import { buildTimelineLayout, type TimelineBar, type WindowTimelineItem } from './window-timeline'
+import { buildTimelineLayout, placeTimelineLabel, type TimelineBar, type WindowTimelineItem } from './window-timeline'
 
 const props = defineProps<{
   locale: Locale
@@ -25,12 +25,13 @@ const props = defineProps<{
 
 const emit = defineEmits<{ select: [key: string] }>()
 
-const VIEW_WIDTH = 800
 const ROW_HEIGHT = 34
 const ROW_GAP = 8
 const AXIS_HEIGHT = 24
-const LABEL_FIT_MIN_WIDTH = 290
-const OUTSIDE_LABEL_RESERVE = 290
+
+// The strip draws in its rendered width once measured, so its type and rows
+// keep their nominal size at any width; 800 is the server-rendered width.
+const viewWidth = ref(800)
 
 const text = computed(() => uiMessages[props.locale].timeline)
 const layout = computed(() => buildTimelineLayout(props.items))
@@ -65,19 +66,11 @@ const summaryLabel = computed(() => {
 })
 
 function barMetrics(bar: TimelineBar, index: number) {
-  const y = index * (ROW_HEIGHT + ROW_GAP)
-  const x = (bar.xPercent / 100) * VIEW_WIDTH
-  const width = (bar.widthPercent / 100) * VIEW_WIDTH
-  const inside = width >= LABEL_FIT_MIN_WIDTH
-  const after = !inside && x + width + OUTSIDE_LABEL_RESERVE <= VIEW_WIDTH
-  const before = !inside && !after && x >= OUTSIDE_LABEL_RESERVE
-  if (inside || (!after && !before && VIEW_WIDTH - x >= x)) {
-    return { y, x, width, labelAnchor: 'start' as const, iconX: x + 10, textX: x + 28 }
-  }
-  if (after) {
-    return { y, x, width, labelAnchor: 'start' as const, iconX: x + width + 10, textX: x + width + 28 }
-  }
-  return { y, x, width, labelAnchor: 'end' as const, iconX: Math.max(4, x - 20), textX: Math.max(2, x - 26) }
+  const x = (bar.xPercent / 100) * viewWidth.value
+  const width = (bar.widthPercent / 100) * viewWidth.value
+  const full = `${bar.timeRange} · ${bar.categoryLabel}`
+  const label = placeTimelineLabel({ x, width, viewWidth: viewWidth.value, full, compact: bar.timeRange })
+  return { y: index * (ROW_HEIGHT + ROW_GAP), x, width, ...label, text: label.compact ? bar.timeRange : full }
 }
 
 function tickAnchor(xPercent: number): 'start' | 'middle' | 'end' {
@@ -107,6 +100,16 @@ const rows = computed(() => (
 ))
 const tabStop = computed(() => Math.max(0, rows.value.findIndex((row) => row.selected)))
 const svg = ref<SVGSVGElement>()
+
+watch(svg, (element, _previous, onCleanup) => {
+  if (typeof ResizeObserver === 'undefined' || element === undefined) return
+  const observer = new ResizeObserver(([entry]) => {
+    const width = Math.round(entry?.contentRect.width ?? 0)
+    if (width > 0) viewWidth.value = width
+  })
+  observer.observe(element)
+  onCleanup(() => observer.disconnect())
+}, { flush: 'sync' })
 
 const KEY_STEPS: Record<string, (index: number, last: number) => number> = {
   ArrowRight: (index, last) => (index >= last ? 0 : index + 1),
@@ -147,7 +150,7 @@ async function onKeydown(event: KeyboardEvent): Promise<void> {
       ref="svg"
       role="radiogroup"
       :aria-label="summaryLabel"
-      :viewBox="`0 0 ${VIEW_WIDTH} ${svgHeight}`"
+      :viewBox="`0 0 ${viewWidth} ${svgHeight}`"
       class="block h-auto w-full select-none"
       @keydown="onKeydown"
     >
@@ -166,7 +169,7 @@ async function onKeydown(event: KeyboardEvent): Promise<void> {
         <rect
           x="0"
           :y="row.metrics.y"
-          :width="VIEW_WIDTH"
+          :width="viewWidth"
           :height="ROW_HEIGHT"
           rx="8"
           fill="var(--color-surface)"
@@ -189,7 +192,7 @@ async function onKeydown(event: KeyboardEvent): Promise<void> {
           class="timeline-focus-ring"
           x="1"
           :y="row.metrics.y + 1"
-          :width="VIEW_WIDTH - 2"
+          :width="viewWidth - 2"
           :height="ROW_HEIGHT - 2"
           rx="8"
           fill="none"
@@ -199,12 +202,12 @@ async function onKeydown(event: KeyboardEvent): Promise<void> {
         <text
           :x="row.metrics.textX"
           :y="row.metrics.y + ROW_HEIGHT / 2 + 4.5"
-          :text-anchor="row.metrics.labelAnchor"
+          :text-anchor="row.metrics.anchor"
           :fill="row.colors.fg"
           font-size="13"
           font-weight="600"
           style="font-variant-numeric: tabular-nums"
-        >{{ row.bar.timeRange }} · {{ row.bar.categoryLabel }}</text>
+        >{{ row.metrics.text }}</text>
         <g
           :transform="`translate(${row.metrics.iconX}, ${row.metrics.y + (ROW_HEIGHT - 14) / 2})`"
           :color="row.colors.fg"
@@ -271,7 +274,7 @@ async function onKeydown(event: KeyboardEvent): Promise<void> {
         <text
           v-for="tick in layout.ticks"
           :key="`${tick.xPercent}-${tick.label}`"
-          :x="(tick.xPercent / 100) * VIEW_WIDTH"
+          :x="(tick.xPercent / 100) * viewWidth"
           y="0"
           :text-anchor="tickAnchor(tick.xPercent)"
         >{{ tick.label }}</text>

@@ -309,9 +309,12 @@ as auditorías con peso que deixaron unha categoría por baixo de 100. Serve
 `web/.output/public` en loopback e usa o Chromium de Playwright. Reenvía `/api/`
 a unha API de fixtures en loopback (`web/scripts/audit-fixture-api.mjs`) que
 responde só ás peticións que esas páxinas fan ao cargar: dispoñibilidade, estado
-da predición, a primeira páxina do catálogo e o inventario de estacións. Así o
+da predición, a primeira páxina do catálogo, o inventario de estacións e o día
+arquivado que Observacións precarga, coas súas horas e comparacións. Así o
 catálogo, Observacións e o estado do servizo audítanse xa cargados, sen base de
-datos nin provedor. `SAEFORA_AUDIT_API_ORIGIN` envía `/api/` a outra API, por
+datos nin provedor. Os mapas do catálogo e de Localizacións cargan ao hidratar
+e piden a cartografía real do IGN, polo que esas páxinas precisan rede e o
+arranque de MapLibre pesa no seu rendemento. `SAEFORA_AUDIT_API_ORIGIN` envía `/api/` a outra API, por
 exemplo unha local. As puntuacións varían entre execucións, así que a auditoría
 queda fóra de `make check` e só falla cando non pode executarse:
 
@@ -1080,13 +1083,14 @@ antes de JavaScript e despois
 o resumo en directo coas xanelas do primeiro día; en galego e en castelán, o
 selector «Día» alcanzado por teclado, que ofrece só os dous días con xanelas,
 filtra ao momento as do día escollido sen outra consulta, mantén o foco e
-anuncia o día e o número de xanelas; en galego e en castelán, os
-despregables «Ver condicións» («Ver condiciones»), nomeados polas horas da
-súa xanela, que se abren e pechan por teclado con Intro e Espazo mantendo o
-foco, poden quedar dous abertos á vez, amosan a peor observación, o aviso
-informativo de neve, a condición limitante principal e a ausencia dun dato
-coa súa causa, e péchanse ao cambiar de día e ao volver ao anterior, cunha
-soa consulta en total; Axe analiza a páxina cun despregable aberto; a páxina estática castelá dunha
+anuncia o día e o número de xanelas; en galego e en castelán, as
+liñas das xanelas no Master-Detail, que se escollen por teclado con Intro e
+Espazo mantendo o foco, e a liña temporal, cunha soa parada de tabulación na
+barra escollida e frechas que moven a escolla; o panel único amosa a peor
+observación, o aviso informativo de neve, a condición limitante principal e a
+ausencia dun dato coa súa causa, e ao cambiar de día e volver ao anterior
+escóllese de novo a primeira xanela, cunha soa consulta en total; Axe analiza
+a páxina coa xanela incompleta escollida; a páxina estática castelá dunha
 publicación substituída, que anuncia a vixente e actualiza o título; o
 «Reintentar» por teclado dunha valoración con fallo temporal, que move o foco
 ao título do resumo; a falta de execución promovida nunha páxina estática; a

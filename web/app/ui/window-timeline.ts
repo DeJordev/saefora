@@ -113,3 +113,67 @@ export function buildTimelineLayout(items: readonly WindowTimelineItem[]): Timel
     ticks: buildTicks(minMs, maxMs, startTime, endTime),
   }
 }
+
+/**
+ * Estimated advance, in SVG units, of one label character at the strip's
+ * 13 px semibold tabular type. The strip draws at its rendered width, so one
+ * unit is one CSS pixel and the estimate holds at any viewport width.
+ */
+export const TIMELINE_LABEL_CHAR_WIDTH = 7.5
+const ICON_SPACE = 28
+const EDGE = 6
+
+/** Where one bar's shape and label go and whether the label is the time range alone. */
+export interface TimelineLabelPlacement {
+  anchor: 'start' | 'end'
+  iconX: number
+  textX: number
+  compact: boolean
+}
+
+interface LabelRequest {
+  x: number
+  width: number
+  viewWidth: number
+  /** Time range and category. */
+  full: string
+  /** Time range alone, for a bar whose full label fits nowhere. */
+  compact: string
+}
+
+function fitting(x: number, width: number, viewWidth: number, text: string): TimelineLabelPlacement | undefined {
+  const need = ICON_SPACE + text.length * TIMELINE_LABEL_CHAR_WIDTH + EDGE
+  const compact = false
+  if (width >= need) {
+    return { anchor: 'start', iconX: x + 10, textX: x + ICON_SPACE, compact }
+  }
+  if (x + width + need <= viewWidth) {
+    return { anchor: 'start', iconX: x + width + 10, textX: x + width + ICON_SPACE, compact }
+  }
+  if (x >= need) {
+    return { anchor: 'end', iconX: x - 20, textX: x - 26, compact }
+  }
+  return undefined
+}
+
+/**
+ * Places a bar's label inside it, after it or before it, in that order,
+ * keeping the label within the strip; when the full label fits nowhere it
+ * falls back to the time range, whose category the shape, the accessible
+ * name and the owner's list still state. A label that fits nowhere at all
+ * starts at the bar and keeps the wider side.
+ */
+export function placeTimelineLabel({ x, width, viewWidth, full, compact }: LabelRequest): TimelineLabelPlacement {
+  const whole = fitting(x, width, viewWidth, full)
+  if (whole !== undefined) {
+    return whole
+  }
+  const short = fitting(x, width, viewWidth, compact)
+  if (short !== undefined) {
+    return { ...short, compact: true }
+  }
+  if (viewWidth - x >= x) {
+    return { anchor: 'start', iconX: x + 10, textX: x + ICON_SPACE, compact: true }
+  }
+  return { anchor: 'end', iconX: Math.max(4, x - 20), textX: Math.max(2, x - 26), compact: true }
+}

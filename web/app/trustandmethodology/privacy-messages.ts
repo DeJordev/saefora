@@ -30,6 +30,12 @@ export const privacyMessages = {
         ],
       },
       {
+        heading: 'Buscar a estación máis próxima',
+        paragraphs: [
+          'Nas observacións históricas, «Estación máis próxima» pide a túa posición ao navegador só ao premelo, e o navegador pode pedirche permiso. A posición úsase no navegador para escoller a estación con arquivo máis próxima; Sae Fora non a garda nin a envía a ningún servidor. Despois, como en calquera consulta do histórico, a API recibe o identificador da estación escollida e a data.',
+        ],
+      },
+      {
         heading: 'Compartir unha ligazón',
         paragraphs: [
           'Ao copiar a ligazón, compartes a coordenada confirmada, a duración e, se hai un día á vista, a súa data. Van no fragmento, a parte da ligazón que segue ao signo #. Copiar a ligazón non envía eses datos a Sae Fora. Quen reciba a ligazón pode ler o fragmento. O navegador non o envía ao pedir a páxina nin na cabeceira de procedencia. Ao abrir a ligazón con JavaScript, a páxina le o fragmento e consulta a API coa coordenada e a duración.',
@@ -71,6 +77,12 @@ export const privacyMessages = {
         heading: 'Ver el mapa',
         paragraphs: [
           'Al abrir una página con mapa, y cada vez que lo mueves o acercas, el navegador pide a los servidores de cartografía del IGN los recursos y las teselas de la zona que ves. Esas peticiones van directamente del navegador al IGN, que recibe, como cualquier servidor web, tu dirección de red y los datos técnicos de la petición. Indican la zona del mapa y no envían la página de procedencia ni las cookies de Sae Fora. Sae Fora no guarda la zona que miras.',
+        ],
+      },
+      {
+        heading: 'Buscar la estación más cercana',
+        paragraphs: [
+          'En las observaciones históricas, «Estación más cercana» pide tu posición al navegador solo al pulsarlo, y el navegador puede pedirte permiso. La posición se usa en el navegador para elegir la estación con archivo más cercana; Sae Fora no la guarda ni la envía a ningún servidor. Después, como en cualquier consulta del histórico, la API recibe el identificador de la estación elegida y la fecha.',
         ],
       },
       {

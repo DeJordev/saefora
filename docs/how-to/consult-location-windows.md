@@ -117,12 +117,13 @@ válidos, a consulta en curso continúa co punto anterior. Editar os campos sen
 confirmalos tampouco a cambia.
 
 A lista titúlase coa duración consultada, por exemplo «Xanelas candidatas de
-4 horas», e amosa un só día, encabezado por unha liña temporal coas franxas
-horarias, formas e categorías das xanelas. Cada xanela candidata indica o inicio e o fin na
-hora de Galicia, coa diferenza respecto a UTC, e a data do fin se cae noutro
-día. Na noite do
-cambio de hora de outono a mesma hora aparece dúas veces; a diferenza horaria
-distíngueas. A categoría aparece en texto: favorable, mixta, desfavorable ou
+4 horas», e amosa un só día. O encabezado do día indica unha vez a data e a
+diferenza respecto a UTC; debaixo van unha liña temporal coas franxas horarias,
+formas e categorías das xanelas e unha lista compacta cunha liña por xanela. Cada
+liña indica o inicio e o fin na hora de Galicia e «(día seguinte)» se o fin cae
+noutro día. Na noite do cambio de hora de outono a mesma hora aparece dúas
+veces; nese día as horas da lista levan a súa diferenza horaria, que as
+distingue. A categoría aparece en texto: favorable, mixta, desfavorable ou
 valoración incompleta. As mixtas e desfavorables nomean a condición limitante
 principal. A liña de estado conta as xanelas de todos os días e avisa se
 ningunha é favorable; as xanelas amósanse igualmente.
@@ -157,13 +158,15 @@ idade.
 
 ## 6. Ver as condicións dunha xanela
 
-Cada xanela ten despois do seu resumo un control «Ver condicións», pechado ao
-principio, que os lectores de pantalla nomean co inicio e o fin da xanela.
-Ábrese e péchase co rato, ou co tabulador e Intro ou Espazo, sen consultar
-nada nin mover o foco, e abrir un non pecha os demais. O horario, a categoría
-e a condición limitante principal seguen sempre fóra.
+Un único panel, nomeado co inicio e o fin da xanela, mostra as condicións da
+xanela escollida. Ao amosar un día escóllese a primeira xanela favorable ou, se
+non hai ningunha, a primeira do día. Para ver outra, preme a súa liña na lista
+co rato, ou co tabulador e Intro ou Espazo, ou a súa barra na liña temporal,
+onde as frechas, Inicio e Fin percorren as xanelas. Escoller non consulta nada.
+O horario, a categoría e a condición limitante principal seguen sempre na
+lista.
 
-Dentro aparecen a precipitación, o vento, a temperatura e a luz diúrna coa súa
+No panel aparecen, nunha grella de dúas por dúas, a precipitación, o vento, a temperatura e a luz diúrna coa súa
 categoría, os valores e unidades recibidos, o punto e o instante da peor
 observación e as horas de saída e posta do sol cando existen. Os datos que
 faltan figuran coa súa causa; unha condición desfavorable coñecida mantén a
@@ -172,9 +175,9 @@ incompleta non nomea ningunha condición limitante. A información de neve
 amósase á parte e non cambia a categoría; como non se compara coa altitude do
 punto, que non haxa aviso de neve non significa que non haxa neve.
 
-Ao cambiar de día, de duración ou de punto confirmado, todos os controis
-volven estar pechados, tamén se volves a un día ou punto anterior. Editar os
-campos sen confirmalos non os pecha.
+Ao cambiar de día, de duración ou de punto confirmado, volve escollerse a
+primeira xanela favorable ou a primeira do día, tamén se volves a un día ou
+punto anterior. Editar os campos sen confirmalos non cambia a escolla.
 
 ## 7. Resultados sen xanelas e fallos
 

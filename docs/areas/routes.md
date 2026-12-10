@@ -178,8 +178,9 @@ acompaña cada etiqueta vixente dunha icona e unha forma propias (círculo
 recheo para Favorable, rombo medio recheo para Mixta, cadrado con aspa para
 Desfavorable e contorno descontinuo para a valoración incompleta), que tamén
 usan os indicadores das condicións. As xanelas do día escollido van baixo un
-encabezado `h3` coa data, para que a lectura e a impresión comecen polas
-xanelas e a súa categoría antes do detalle despregable.
+encabezado `h3` coa data e, unha soa vez, a diferenza con UTC, para que a
+lectura e a impresión comecen polas xanelas e a súa categoría antes do panel
+de condicións.
 
 Un selector nativo co rótulo «Día» ofrece só as datas con xanelas, tamén cando
 hai unha soa, e escolle inicialmente o día válido da ligazón ou, se non o hai ou non
@@ -193,12 +194,17 @@ refírese sempre á valoración completa. Unha nova valoración conserva o día
 escollido se aínda ten xanelas; se non, amosa o primeiro e anuncia que o
 anterior xa non as ten. Sen xanelas desaparecen o selector e a lista.
 
-`CandidateConditions.vue` presenta a evidencia dunha xanela tras un
-despregable nativo `details`/`summary`, pechado ao comezo, co texto visible
-«Ver condicións» («Ver condiciones») e un nome accesible que inclúe as horas
-da xanela. Abrilo non fai ningunha consulta nin move o foco. Amosa os catro
-indicadores de condición sempre na orde precipitación, vento, temperatura e
-luz diurna, coa súa categoría en texto, a peor categoría cos datos coñecidos e
+`hikingevaluation/CandidateMasterDetail.vue`, compartido con Localizacións,
+compón as xanelas do día como Master-Detail: `WindowTimeline` (un grupo de
+botóns de opción con frechas, Inicio e Fin) e unha lista compacta de botóns
+cunha liña por xanela (horas sen data, marca de categoría e condición limitante
+principal se existe) escollen a única xanela detallada. Inicialmente escóllese
+a primeira favorable ou, se non hai, a primeira do día; unha nova valoración
+volve á escolla inicial. Escoller non fai ningunha consulta nin move o foco, e
+sen JavaScript o HTML conserva a lista e o detalle da xanela inicial.
+`CandidateConditions.vue` é ese panel, nomeado polas horas da xanela, e amosa
+nunha grella de dúas por dúas os catro indicadores de condición sempre na orde
+precipitación, vento, temperatura e luz diurna, coa súa categoría en texto, a peor categoría cos datos coñecidos e
 a peor observación se a resposta as trae; se non hai peor observación, dio,
 sen inventar valor, punto nin instante. Os valores van en mm de precipitación
 horaria, km/h coa dirección en graos se existe, e °C, co formato numérico do
