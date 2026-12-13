@@ -47,17 +47,30 @@ func (s Synchronizer) applyWithdrawal(ctx context.Context, report *ScopeReport, 
 	count int, present bool,
 ) RecordResult {
 	id := proof.Identity
-	switch {
-	case !report.Scope.includes(id) || count != 1 || !proof.namesOneRevision() || !proof.Cause.valid():
+	if !report.Scope.includes(id) || count != 1 || !proof.namesOneRevision() || !proof.Cause.valid() {
 		return RecordResult{Identity: id, Outcome: Failed, Err: errInvalidEvidence}
-	case proof.Cause == ConfirmedAbsent && (!report.Complete || present):
-		return RecordResult{Identity: id, Outcome: Omitted, Omission: errUnverifiedAbsence}
-	case report.Err != nil:
-		return RecordResult{Identity: id, Outcome: Omitted, Omission: errFailedCapture}
-	case proof.PendingRevision > 0:
+	}
+	if omission := withdrawalOmission(report, proof, present); omission != nil {
+		return RecordResult{Identity: id, Outcome: Omitted, Omission: omission}
+	}
+	if proof.PendingRevision > 0 {
 		return s.discard(ctx, proof)
 	}
 	return s.withdraw(ctx, proof)
+}
+
+// withdrawalOmission names why valid evidence cannot act in this scope, or
+// returns nil when it can.
+func withdrawalOmission(report *ScopeReport, proof WithdrawalEvidence, present bool) error {
+	switch {
+	case proof.Cause == ConfirmedAbsent && report.AbsenceDisabled:
+		return ErrAbsenceDisabled
+	case proof.Cause == ConfirmedAbsent && (!report.Complete || present):
+		return errUnverifiedAbsence
+	case report.Err != nil:
+		return errFailedCapture
+	}
+	return nil
 }
 
 func (cause WithdrawalCause) valid() bool {

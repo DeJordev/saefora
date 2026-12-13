@@ -40,6 +40,9 @@ func printReport(w io.Writer, report routesourcing.ScopeReport, notes map[synced
 		fmt.Fprintf(w, "dataset: %s\n", report.Scope.Dataset)
 	}
 	fmt.Fprintf(w, "complete: %t\n", report.Complete)
+	if report.AbsenceDisabled {
+		fmt.Fprintln(w, "absence_withdrawals: disabled_by_max_new")
+	}
 	counts := make(map[routesourcing.Outcome]int, len(reportedOutcomes))
 	unresolved := 0
 	for _, result := range report.Records {
@@ -112,7 +115,8 @@ var omissionCategories = []category{
 	{derive.ErrDurationOutOfRange, "duration_out_of_range"},
 	{syncedroute.ErrWithdrawn, "withdrawn"},
 	{publication.ErrSyncBlocked, "sync_blocked"},
-	{routesourcing.ErrOutsideXuntaSeed, "outside_seed"},
+	{routesourcing.ErrDeferredNewRoute, "deferred_max_new"},
+	{routesourcing.ErrAbsenceDisabled, "absence_disabled_by_max_new"},
 	{xuntaapi.ErrInvalidTrack, "invalid_track"},
 	{xuntaapi.ErrDiscontinuousTrack, "discontinuous_track"},
 	{xuntaapi.ErrUnverifiedEndpoints, "unverified_endpoints"},

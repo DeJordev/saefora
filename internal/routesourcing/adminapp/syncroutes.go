@@ -10,9 +10,12 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"slices"
+	"strconv"
 
 	"github.com/DeJordev/saefora/internal/routecatalog/syncedroute"
 	"github.com/DeJordev/saefora/internal/routesourcing"
+	xuntaapi "github.com/DeJordev/saefora/internal/routesourcing/xunta"
 )
 
 type osmCapturer interface {
@@ -20,7 +23,7 @@ type osmCapturer interface {
 }
 
 type xuntaCapturer interface {
-	Capture(ctx context.Context) routesourcing.Capture
+	Capture(ctx context.Context, dataset string) routesourcing.Capture
 }
 
 type synchronizer interface {
@@ -40,18 +43,27 @@ type session struct {
 	lock  lockFunc
 }
 
-// connectFunc opens a session, or fails before any source is contacted.
-type connectFunc func(ctx context.Context) (session, func(), error)
+// connectFunc opens a session whose synchronizer applies limit, or fails
+// before any source is contacted. A nil limit is unbounded.
+type connectFunc func(ctx context.Context, limit *routesourcing.AdmissionLimit) (session, func(), error)
 
-// xuntaScope is the only Xunta dataset this synchronization admits.
-var xuntaScope = routesourcing.Scope{Provider: syncedroute.ProviderXunta, Dataset: "0049"}
+// maxNewCeiling bounds --max-new, well above the admitted catalog.
+const maxNewCeiling = 10000
 
 var (
 	errDatasetWithoutXunta = errors.New("--dataset requires --source xunta")
-	errUnknownDataset      = errors.New("--dataset must be 0049, the only synchronized Xunta dataset")
+	errUnknownDataset      = errors.New("--dataset must be one of 0004, 0049, 0076, 0255, 0256, 0258, 0259, 0390 or 0391")
 	errUnknownSource       = errors.New("--source must be osm or xunta")
+	errInvalidMaxNew       = fmt.Errorf("--max-new must be an integer from 1 to %d", maxNewCeiling)
 	errPositionalArgs      = errors.New("unexpected positional arguments")
 )
+
+// selection is a validated command line: the scopes in processing order and
+// the admission limit of the run, nil when --max-new is absent.
+type selection struct {
+	scopes []routesourcing.Scope
+	limit  *routesourcing.AdmissionLimit
+}
 
 // Run executes 'admin route sync-routes' with the arguments that follow it.
 func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
@@ -64,7 +76,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 // pending forecast target retirement, a scope failure, a busy scope or a
 // cancellation that skips a selected scope exit 1 so the operator can retry.
 func run(ctx context.Context, args []string, stdout, stderr io.Writer, connect connectFunc) int {
-	scopes, err := parseArgs(args)
+	selected, err := parseArgs(args)
 	if errors.Is(err, flag.ErrHelp) {
 		printHelp(stdout)
 		return 0
@@ -73,13 +85,13 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, connect c
 		printHelp(stderr)
 		return 2
 	}
-	sources, release, err := connect(ctx)
+	sources, release, err := connect(ctx, selected.limit)
 	if err != nil {
 		return reportConnectError(stderr, err)
 	}
 	defer release()
 	status, unresolved := 0, 0
-	for _, scope := range scopes {
+	for _, scope := range selected.scopes {
 		// A cancelled run reports the scope it interrupted and starts no other.
 		if ctx.Err() != nil {
 			fmt.Fprintf(stderr, "error: sync-routes canceled before %s\n", scopeName(scope))
@@ -113,7 +125,7 @@ func (s session) synchronize(ctx context.Context, scope routesourcing.Scope, std
 	defer unlock()
 	var capture routesourcing.Capture
 	if scope.Provider == syncedroute.ProviderXunta {
-		capture = s.xunta.Capture(ctx)
+		capture = s.xunta.Capture(ctx, scope.Dataset)
 	} else {
 		capture = s.osm.Capture(ctx, routesourcing.OSMRelations)
 	}
@@ -132,32 +144,63 @@ func scopeName(scope routesourcing.Scope) string {
 	return fmt.Sprintf("source %s dataset %s", scope.Provider, scope.Dataset)
 }
 
-// parseArgs returns the selected scopes in processing order.
-func parseArgs(args []string) ([]routesourcing.Scope, error) {
+// parseArgs returns the selected scopes in processing order and the limit.
+func parseArgs(args []string) (selection, error) {
 	set := flag.NewFlagSet("admin route sync-routes", flag.ContinueOnError)
 	set.SetOutput(io.Discard)
 	source := set.String("source", "", "route source")
 	dataset := set.String("dataset", "", "Xunta dataset")
+	maxNew := set.String("max-new", "", "new route limit")
 	if err := set.Parse(args); err != nil {
-		return nil, err
+		return selection{}, err
 	}
-	given := make(map[string]bool, 2)
+	given := make(map[string]bool, 3)
 	set.Visit(func(f *flag.Flag) { given[f.Name] = true })
+	var selected selection
+	if given["max-new"] {
+		n, err := strconv.Atoi(*maxNew)
+		if err != nil || n < 1 || n > maxNewCeiling {
+			return selection{}, errInvalidMaxNew
+		}
+		selected.limit = routesourcing.NewAdmissionLimit(n)
+	}
+	scopes, err := selectScopes(set.NArg(), given, *source, *dataset)
+	selected.scopes = scopes
+	return selected, err
+}
+
+func selectScopes(positional int, given map[string]bool, source, dataset string) ([]routesourcing.Scope, error) {
+	osm := routesourcing.Scope{Provider: syncedroute.ProviderOSM}
 	switch {
-	case set.NArg() > 0:
+	case positional > 0:
 		return nil, errPositionalArgs
-	case given["dataset"] && *source != string(syncedroute.ProviderXunta):
+	case given["dataset"] && source != string(syncedroute.ProviderXunta):
 		return nil, errDatasetWithoutXunta
-	case given["dataset"] && *dataset != xuntaScope.Dataset:
+	case given["dataset"] && !slices.Contains(xuntaapi.Datasets, dataset):
 		return nil, errUnknownDataset
+	case given["dataset"]:
+		return []routesourcing.Scope{xuntaScope(dataset)}, nil
 	case !given["source"]:
-		return []routesourcing.Scope{xuntaScope, {Provider: syncedroute.ProviderOSM}}, nil
-	case *source == string(syncedroute.ProviderXunta):
-		return []routesourcing.Scope{xuntaScope}, nil
-	case *source == string(syncedroute.ProviderOSM):
-		return []routesourcing.Scope{{Provider: syncedroute.ProviderOSM}}, nil
+		return append(xuntaScopes(), osm), nil
+	case source == string(syncedroute.ProviderXunta):
+		return xuntaScopes(), nil
+	case source == string(syncedroute.ProviderOSM):
+		return []routesourcing.Scope{osm}, nil
 	}
 	return nil, errUnknownSource
+}
+
+func xuntaScope(dataset string) routesourcing.Scope {
+	return routesourcing.Scope{Provider: syncedroute.ProviderXunta, Dataset: dataset}
+}
+
+// xuntaScopes lists every admitted dataset in processing order.
+func xuntaScopes() []routesourcing.Scope {
+	scopes := make([]routesourcing.Scope, 0, len(xuntaapi.Datasets))
+	for _, dataset := range xuntaapi.Datasets {
+		scopes = append(scopes, xuntaScope(dataset))
+	}
+	return scopes
 }
 
 func reportConnectError(stderr io.Writer, err error) int {
@@ -171,22 +214,30 @@ func reportConnectError(stderr io.Writer, err error) int {
 }
 
 func printHelp(w io.Writer) {
-	fmt.Fprint(w, `Usage: admin route sync-routes [--source osm|xunta] [--dataset 0049]
+	fmt.Fprint(w, `Usage: admin route sync-routes [--source osm|xunta] [--dataset NNNN] [--max-new N]
 
 Synchronizes open route sources with their IGN MDT25 elevation: adds, changes
 or withdraws the synced routes. Without --source it processes Xunta and then
-OpenStreetMap; a failure in one source does not stop the other.
+OpenStreetMap; a failure in one source or dataset does not stop the next.
 
-  xunta  Dataset 0049 (Camiño Inglés). Only the Sigüeiro–Santiago stage is
-         admitted; its absence from a verified inventory withdraws it.
+  xunta  Datasets 0004, 0049, 0076, 0255, 0256, 0258, 0259, 0390 and 0391,
+         in that order. Only stages that reach their pinned landmarks are
+         admitted. A stage repeated in a later dataset is a duplicate. Only
+         0049, 0256 and 0390 publish a stage inventory, so only their
+         verified absences withdraw a stage.
   osm    The reviewed list of hiking relations. A fixed list never proves an
          absence; losing the admitted reference withdraws a route.
+
+--max-new N admits at most N new routes in the whole run, in processing
+order. Known routes still update; further new routes are reported as
+deferred_max_new, and no route is withdrawn because it is absent.
 
 One run per source and dataset at a time. Requires DATABASE_URL and access to
 the sources and to the IGN WCS.
 
 Flags:
   --source string    route source: osm or xunta
-  --dataset string   Xunta dataset: 0049; requires --source xunta
+  --dataset string   one Xunta dataset; requires --source xunta
+  --max-new int      new route limit, 1 to 10000; disables absence withdrawals
 `)
 }

@@ -28,7 +28,7 @@ datos. Os argumentos seguintes son os que anuncian esas axudas.
 | `admin route withdraw` | `--route-id <UUID> --revision <number> --actor <name> --reason <text>` | `DATABASE_URL` |
 | `admin route lift-sync-block` | `--route-id <UUID> --revision <number> --actor <name> --reason <text>` | `DATABASE_URL` |
 | `admin route reconcile` | `[--limit <number>]` | `DATABASE_URL` |
-| `admin route sync-routes` | `--source osm` | `DATABASE_URL`, acceso á API de OSM e ao WCS do IGN |
+| `admin route sync-routes` | `[--source osm\|xunta] [--dataset <NNNN>] [--max-new <N>]` | `DATABASE_URL`, acceso ao portal da Xunta, á API de OSM e ao WCS do IGN |
 | `worker forecast sync` | Sen argumentos | `DATABASE_URL`, `METEOSIX_API_KEY` |
 | `worker forecast prune` | Sen argumentos | `DATABASE_URL` |
 
@@ -465,18 +465,27 @@ evidencias de permiso, GPX, coordenadas, motivos nin referencias do rexistro.
 
 ### Sincronización de rutas
 
-`admin route sync-routes [--source osm|xunta] [--dataset 0049]` sincroniza
-as fontes abertas e aplica cada captura ao catálogo coa xanela de elevación
-MDT25 do WCS do IGN. Sen `--source` procesa primeiro a Xunta e despois OSM;
-un fallo nunha fonte infórmase e non impide procesar a outra.
+`admin route sync-routes [--source osm|xunta] [--dataset NNNN] [--max-new N]`
+sincroniza as fontes abertas e aplica cada captura ao catálogo coa xanela de
+elevación MDT25 do WCS do IGN. Sen `--source` procesa primeiro a Xunta e
+despois OSM; un fallo nunha fonte ou conxunto infórmase e non impide
+procesar o seguinte.
 
-- `--source xunta` descarga a ficha e o KMZ do conxunto 0049 (Camiño Inglés)
-  do portal de datos abertos da Xunta. Só admite a etapa Sigüeiro–Santiago
-  (`xunta:0049/e05`); as demais etapas do inventario figuran como omitidas
-  (`outside_seed`). Cando a ficha e o KMZ coinciden nun inventario que omite
-  precisamente esa etapa, retírase a súa revisión pública, ou descártase a
-  pendente se nunca foi pública. Unha captura fallida ou unha xeometría non
-  válida conserva a revisión vixente.
+- `--source xunta` descarga do portal de datos abertos da Xunta a ficha e o
+  KMZ dos conxuntos de etapas dos Camiños `0004`, `0049`, `0076`, `0255`,
+  `0256`, `0258`, `0259`, `0390` e `0391`, nesa orde e, dentro de cada un,
+  por código de etapa. Unha etapa só se publica se o seu trazado chega a
+  menos de 150 m dos dous fitos fixados para ela, situados nunha fonte
+  independente do KMZ; as demais figuran como omitidas
+  (`unverified_endpoints`). Hoxe teñen fitos `0004/e02`, `0004/e04`,
+  `0049/e05` e `0076/e05`. Unha etapa repetida nun conxunto posterior
+  omítese como `duplicate` da que xa está publicada. Só as fichas de `0049`,
+  `0256` e `0390` enumeran as súas etapas; se a ficha e o KMZ coinciden, o
+  ámbito figura como `complete: true` e unha etapa coñecida que ambos omiten
+  retírase, ou descártase a súa revisión pendente se nunca foi pública. Os
+  demais conxuntos, ou unha ficha cun texto non recoñecido, achegan altas e
+  cambios pero nunca retiran por ausencia. Unha captura fallida ou unha
+  xeometría non válida conserva a revisión vixente.
 - `--source osm` descarga da API oficial de OSM a lista revisada de
   relacións de sendeirismo, que hoxe só contén PR-G 170
   (`osm:relation/5434597`). Unha lista fixa nunca acredita unha ausencia.
@@ -485,8 +494,16 @@ un fallo nunha fonte infórmase e non impide procesar a outra.
   admitida retírase, ou descártase a súa revisión pendente se nunca foi
   pública.
 
-`--dataset` require `--source xunta` e só admite `0049`. Unha selección non
-válida remata con código 2 antes de abrir a base de datos.
+`--dataset` require `--source xunta` e admite un dos nove conxuntos.
+`--max-new N`, cun enteiro entre 1 e 10000, limita as rutas novas de toda a
+execución: unha identidade sen ruta sincronizada no catálogo consome o límite
+só cando o catálogo a admite, na orde de proceso. As rutas xa coñecidas
+actualízanse igual. Esgotado o límite, cada etapa ou relación nova válida
+figura como omitida (`deferred_max_new`) sen chegar ao catálogo, e a orde
+non remata con erro por iso. Con `--max-new` non se retira ningunha ruta por
+ausencia: cada ámbito engade a liña `absence_withdrawals: disabled_by_max_new`
+e unha evidencia de ausencia figura como `absence_disabled_by_max_new`. Unha
+selección non válida remata con código 2 antes de abrir a base de datos.
 
 Só se executa unha sincronización por fonte e conxunto de cada vez. Cada
 ámbito mantén o seu bloqueo durante a captura e a aplicación; se outra
@@ -512,8 +529,9 @@ failed: 0
 
 `outcome` é `added`, `changed`, `unchanged`, `withdrawn`, `discarded`,
 `omitted` ou `failed`. `omission` dá o motivo dunha omisión, como
-`ref_not_admitted`, `missing_name`, `outside_seed`, `invalid_track`,
+`ref_not_admitted`, `missing_name`, `invalid_track`,
 `discontinuous_track`, `unverified_endpoints`, `elevation_unavailable`,
+`deferred_max_new`, `absence_disabled_by_max_new`,
 `duplicate` (con `conflict_route_id`), `withdrawn` ou `sync_blocked`. `problem` só nomea
 categorías seguras: `relation_gone`, `relation_not_found`,
 `osm_unavailable`, `elevation_service_unavailable`, `retirement_pending`,

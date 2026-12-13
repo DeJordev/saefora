@@ -15,7 +15,8 @@ var (
 	ErrInvalidTrack = errors.New("invalid Xunta stage track")
 	// ErrDiscontinuousTrack identifies a gap greater than five metres between segments.
 	ErrDiscontinuousTrack = errors.New("discontinuous Xunta stage track")
-	// ErrUnverifiedEndpoints identifies a seed track that does not reach both landmarks.
+	// ErrUnverifiedEndpoints identifies a stage track without pinned landmarks or
+	// that does not reach both of them.
 	ErrUnverifiedEndpoints = errors.New("unverified Xunta stage endpoints")
 )
 
@@ -92,8 +93,5 @@ func readStage(dataset, code, name string, placemarks []kmlPlacemark) Stage {
 		return stage
 	}
 	stage.Track, stage.JoinsMeters, stage.Err = joinTrack(parts)
-	if stage.Err == nil && stage.Identity.Key == "0049/e05" && !seedEndpointsMatch(stage.Track) {
-		stage.Track, stage.Err = nil, ErrUnverifiedEndpoints
-	}
 	return stage
 }

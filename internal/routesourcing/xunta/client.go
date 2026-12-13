@@ -6,42 +6,46 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
+
+	"github.com/DeJordev/saefora/internal/routecatalog/syncedroute"
 )
 
 const (
-	dataset0049 = "0049"
-	portalBase  = "https://abertos.xunta.gal/catalogo/cultura-ocio-deporte/-/dataset/" + dataset0049 + "/"
-	portalAlias = portalBase + "ruta-camino-ingles"
-	downloadURL = portalAlias + "/001/descarga-directa-ficheiro.kmz"
-	fileURL     = "https://www.caminodesantiago.gal/documents/17639/872309/CIN.kmz"
-
 	maxPortalBytes = 1 << 20
 	attemptTimeout = 15 * time.Second
 	retryDelay     = time.Second
 	maxRedirects   = 3
 )
 
-// Dataset0049URL is the canonical source page for this dataset.
-const Dataset0049URL = portalBase + "ruta-del-camino-ingles"
+var (
+	errRedirect = errors.New("Xunta redirect refused")
+	// ErrUnknownDataset identifies a code outside the admitted datasets.
+	ErrUnknownDataset = errors.New("unknown Xunta dataset")
+)
 
-var errRedirect = errors.New("Xunta redirect refused")
-
-// Dataset contains verified provenance and stages for Xunta 0049. An
+// Dataset contains verified provenance and stages for one Xunta dataset. An
 // identified stage can have a geometry error and still count as present.
 // LastModified is zero when the distribution omits the header.
 // PortalUpdatedOn represents the portal's calendar date in UTC.
+// InventoryVerified is true only when the portal explicitly enumerates the
+// same unique stage identities as the complete KMZ distribution; Absent then
+// lists the known identities that this verified inventory omits.
 type Dataset struct {
-	Author          string
-	License         string
-	Character       string
-	PortalUpdatedOn time.Time
-	LastModified    time.Time
-	Stages          []Stage
+	URL               string
+	Author            string
+	License           string
+	Character         string
+	PortalUpdatedOn   time.Time
+	LastModified      time.Time
+	Stages            []Stage
+	InventoryVerified bool
+	Absent            []syncedroute.Identity
 }
 
-// Client fetches the Xunta 0049 portal and its KMZ distribution.
+// Client fetches the Xunta portal page of a dataset and its KMZ distribution.
 type Client struct {
 	httpClient *http.Client
 }
@@ -51,18 +55,24 @@ func NewClient(transport http.RoundTripper) *Client {
 	return &Client{httpClient: &http.Client{Transport: transport, CheckRedirect: checkRedirect}}
 }
 
-// Fetch0049 accepts a snapshot only when the portal explicitly enumerates
-// the same unique stage identities as the complete KMZ distribution.
-func (c *Client) Fetch0049(ctx context.Context) (Dataset, error) {
-	page, err := c.fetch(ctx, Dataset0049URL, maxPortalBytes)
+// Fetch reads one admitted dataset. A portal description that does not
+// enumerate the stages in a recognized form leaves the inventory unverified;
+// a recognized enumeration that disagrees with the KMZ fails the capture.
+// A stage whose track does not reach its pinned landmarks loses its track.
+func (c *Client) Fetch(ctx context.Context, code string) (Dataset, error) {
+	src, ok := sources[code]
+	if !ok {
+		return Dataset{}, ErrUnknownDataset
+	}
+	page, err := c.fetch(ctx, src.page, maxPortalBytes, false)
 	if err != nil {
 		return Dataset{}, fmt.Errorf("read Xunta portal: %w", err)
 	}
-	metadata, inventory, err := readPortal(page.body)
+	metadata, paragraphs, err := readPortal(page.body)
 	if err != nil {
 		return Dataset{}, fmt.Errorf("read Xunta portal: %w", err)
 	}
-	file, err := c.fetch(ctx, downloadURL, maxKMZBytes)
+	file, err := c.fetch(ctx, src.download, maxKMZBytes, true)
 	if err != nil {
 		return Dataset{}, fmt.Errorf("download Xunta KMZ: %w", err)
 	}
@@ -70,26 +80,51 @@ func (c *Client) Fetch0049(ctx context.Context) (Dataset, error) {
 	if err != nil {
 		return Dataset{}, err
 	}
-	metadata.Stages, err = ReadKMZ(file.body, dataset0049)
+	stages, err := ReadKMZ(file.body, code)
 	if err != nil {
 		return Dataset{}, err
 	}
-	if !matchesInventory(metadata.Stages, inventory) {
+	metadata.URL, metadata.Stages = src.page, verifyEndpoints(stages)
+	codes, recognized := src.inventory(paragraphs)
+	if recognized && !matchesInventory(stages, code, codes) {
 		return Dataset{}, errors.New("Xunta portal and KMZ stage inventories disagree")
+	}
+	if recognized {
+		metadata.InventoryVerified = true
+		metadata.Absent = absentStages(code, src.reference, codes)
 	}
 	return metadata, nil
 }
 
-func checkRedirect(req *http.Request, via []*http.Request) error {
-	// Check the entire destination so an official host cannot redirect the
-	// client to a different dataset, service, port or protocol.
-	if len(via) <= maxRedirects {
-		target := req.URL.String()
-		if via[0].URL.String() == Dataset0049URL && (target == Dataset0049URL || target == portalAlias) {
-			return nil
+func absentStages(dataset string, reference, present []string) []syncedroute.Identity {
+	var absent []syncedroute.Identity
+	for _, code := range reference {
+		if !slices.Contains(present, code) {
+			absent = append(absent, syncedroute.Identity{Provider: syncedroute.ProviderXunta, Key: dataset + "/" + code})
 		}
-		if via[0].URL.String() == downloadURL && (target == downloadURL || target == fileURL) {
-			return nil
+	}
+	return absent
+}
+
+// checkRedirect accepts only the pinned destinations of the dataset whose
+// page or download started the chain. Checking the entire destination keeps
+// an official host from sending the client to a different dataset, service,
+// port or protocol.
+func checkRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) > maxRedirects {
+		return errRedirect
+	}
+	start, target := via[0].URL.String(), req.URL.String()
+	for _, src := range sources {
+		switch start {
+		case src.page:
+			if target == src.page || target == src.pageAlias && src.pageAlias != "" {
+				return nil
+			}
+		case src.download:
+			if target == src.download || target == src.file {
+				return nil
+			}
 		}
 	}
 	return errRedirect
@@ -116,8 +151,8 @@ type transientFailure struct{ reason string }
 
 func (e transientFailure) Error() string { return e.reason }
 
-func (c *Client) fetch(ctx context.Context, target string, limit int64) (responseData, error) {
-	data, err := c.attempt(ctx, target, limit)
+func (c *Client) fetch(ctx context.Context, target string, limit int64, requireLength bool) (responseData, error) {
+	data, err := c.attempt(ctx, target, limit, requireLength)
 	var retry transientFailure
 	if !errors.As(err, &retry) {
 		return data, err
@@ -129,14 +164,14 @@ func (c *Client) fetch(ctx context.Context, target string, limit int64) (respons
 		return responseData{}, ctx.Err()
 	case <-timer.C:
 	}
-	data, err = c.attempt(ctx, target, limit)
+	data, err = c.attempt(ctx, target, limit, requireLength)
 	if errors.As(err, &retry) {
 		return responseData{}, fmt.Errorf("failed after two attempts: %w", retry)
 	}
 	return data, err
 }
 
-func (c *Client) attempt(ctx context.Context, target string, limit int64) (responseData, error) {
+func (c *Client) attempt(ctx context.Context, target string, limit int64, requireLength bool) (responseData, error) {
 	attempt, cancel := context.WithTimeout(ctx, attemptTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(attempt, http.MethodGet, target, nil)
@@ -156,7 +191,7 @@ func (c *Client) attempt(ctx context.Context, target string, limit int64) (respo
 	if err := checkStatus(resp.StatusCode); err != nil {
 		return responseData{}, err
 	}
-	return readResponse(ctx, resp, limit, target == downloadURL)
+	return readResponse(ctx, resp, limit, requireLength)
 }
 
 func checkStatus(status int) error {

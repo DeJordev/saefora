@@ -30,3 +30,34 @@ e o último a uns 122 m da [referencia da catedral en Turismo de
 Santiago](https://www.santiagoturismo.com/files/2016/07/Visitasrecomendadastmdidacticoescolarfamiliar.pdf).
 A tolerancia de 150 m comproba que o trazado chega a ambas contornas e
 mantén o sentido da etapa. As referencias non se incorporan á súa xeometría.
+
+`xunta-0004.kmz` e `xunta-0076.kmz` son os ficheiros distribuídos por
+Abert@s para os conxuntos [0004, Ruta do Camiño
+Francés](https://abertos.xunta.gal/catalogo/cultura-ocio-deporte/-/dataset/0004/ruta-camino-frances)
+e [0076, Ruta do Camiño
+Primitivo](https://abertos.xunta.gal/catalogo/cultura-ocio-deporte/-/dataset/0076/ruta-camino-primitivo).
+Recuperáronse o 23/11/2026, conservan os bytes orixinais e coincidían byte a
+byte cos descargados o 10/12/2026. Teñen o mesmo autor, licenza e
+cualificación de ruta non oficial que o conxunto 0049. As súas cabeceiras
+`Last-Modified` daban o 28/10/2020 e o 14/03/2022.
+
+SHA-256 de `xunta-0004.kmz`: `48c650f78de820cc7acc56028b9d68b0fe291b18030d8a67dc0135e252162cb1`.
+
+SHA-256 de `xunta-0076.kmz`: `d6ad2e10317ba331a081be5636f47c2b4fbcdcd1dbd4a855b6d716b91ad2831a`.
+
+Os fitos do primeiro lote controlado sitúanse en fontes independentes do
+KMZ e consultáronse o 13/12/2026: as casas do concello de Sarria, Palas de
+Rei e Melide na [Oficina Económica de
+Galicia](https://oficinaeconomicagalicia.xunta.gal/concellos/), e o albergue
+de peregrinos de Triacastela, a capela das Neves de Portomarín e a parroquia
+de San Romao da Retorta no xeocodificador de
+[CartoCiudad](https://www.cartociudad.es) do IGN. Os extremos dos trazados
+quedan a menos de 150 m de cada fito:
+
+| Etapa | Saída | Chegada |
+|---|---|---|
+| `0004/e02` Triacastela–Sarria | albergue, 67 m | concello, 116 m |
+| `0004/e04` Portomarín–Palas de Rei | capela das Neves, 29 m | concello, 18 m |
+| `0076/e05` San Romao da Retorta–Melide | parroquia, 25 m | concello, 13 m |
+
+As demais etapas non teñen fitos e non se publican.

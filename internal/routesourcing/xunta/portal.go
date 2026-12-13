@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -12,13 +13,11 @@ import (
 	"golang.org/x/net/html"
 )
 
-const (
-	portalDescription = "Ficheiro KMZ, achegado por Turismo de Galicia, que contén información xeográfica das etapas nas que se divide a ruta (non oficial) do camiño Inglés. " +
-		"Pola súa variante de Ferrol, as etapas son Ferrol-Neda, Neda-Miño e Miño-Bruma, mentres que pola variante de A Coruña a etapa discorre entre esta e Bruma. " +
-		"A partir de aquí o Camiño unifícase "
-	portalReference = "Tamén pode consultar a información na páxina http://www.caminodesantiago.gal/gl/planifica/as-rutas/camino-ingles"
-)
+// portalReference is the paragraph that only links the dataset to its route
+// page on caminodesantiago.gal; it carries no inventory.
+var portalReference = regexp.MustCompile(`^Tamén pode consultar a información na páxina http://www\.caminodesantiago\.gal/gl/planifica/as-rutas/[a-z-]+$`)
 
+// readPortal returns the verified metadata and the description paragraphs.
 func readPortal(data []byte) (Dataset, []string, error) {
 	doc, err := html.Parse(bytes.NewReader(data))
 	if err != nil {
@@ -28,12 +27,15 @@ func readPortal(data []byte) (Dataset, []string, error) {
 	if description == nil || info == nil {
 		return Dataset{}, nil, errors.New("missing or ambiguous Xunta portal sections")
 	}
-	inventory, err := readInventory(description)
+	paragraphs, err := readDescription(description)
 	if err != nil {
 		return Dataset{}, nil, err
 	}
+	if !touristRoute(paragraphs) {
+		return Dataset{}, nil, errors.New("Xunta description does not classify the route as unofficial")
+	}
 	metadata, err := readMetadata(info)
-	return metadata, inventory, err
+	return metadata, paragraphs, err
 }
 
 func uniqueSection(doc *html.Node, id string) *html.Node {
@@ -50,31 +52,27 @@ func uniqueSection(doc *html.Node, id string) *html.Node {
 	return section
 }
 
-func readInventory(section *html.Node) ([]string, error) {
+// readDescription returns the non-empty description blocks other than
+// the closing link to the route page.
+func readDescription(section *html.Node) ([]string, error) {
 	content := descriptionContent(section)
 	if content == nil {
 		return nil, errors.New("missing or ambiguous Xunta description container")
 	}
-	var paragraph string
+	var paragraphs []string
 	for node := range content.ChildNodes() {
 		switch {
 		case node.Type == html.CommentNode, node.Type == html.TextNode && strings.TrimSpace(node.Data) == "":
 			continue
-		case node.Type == html.ElementNode && node.Data == "p":
+		case node.Type == html.ElementNode && (node.Data == "p" || node.Data == "ul"):
 		default:
 			return nil, errors.New("unrecognized Xunta description markup")
 		}
-		switch content := nodeText(node); content {
-		case "", portalReference:
-			continue
-		default:
-			if paragraph != "" {
-				return nil, errors.New("ambiguous Xunta stage description")
-			}
-			paragraph = content
+		if text := nodeText(node); text != "" && !portalReference.MatchString(text) {
+			paragraphs = append(paragraphs, text)
 		}
 	}
-	return explicitInventory(paragraph)
+	return paragraphs, nil
 }
 
 func descriptionContent(section *html.Node) *html.Node {
@@ -91,32 +89,14 @@ func descriptionContent(section *html.Node) *html.Node {
 	return content
 }
 
-// The archived description names routes, not codes. Match the complete
-// enumeration before translating those names to the verified 0049 identities.
-// Only the full inventory and the explicit omission of e05 are in scope.
-func explicitInventory(paragraph string) ([]string, error) {
-	ending, ok := strings.CutPrefix(paragraph, portalDescription)
-	if !ok {
-		return nil, errors.New("unrecognized Xunta stage description")
-	}
-	codes := []string{"e01", "e01v", "e02", "e03", "e04"}
-	switch ending {
-	case "nas etapas Bruma-Sigueiro e Sigueiro-Santiago.":
-		return append(codes, "e05"), nil
-	case "na etapa Bruma-Sigueiro.":
-		return codes, nil
-	default:
-		return nil, errors.New("unrecognized Xunta stage inventory")
-	}
-}
-
-func matchesInventory(stages []Stage, codes []string) bool {
+// matchesInventory reports whether the stages carry exactly the listed codes.
+func matchesInventory(stages []Stage, dataset string, codes []string) bool {
 	if len(stages) != len(codes) {
 		return false
 	}
 	expected := make(map[string]struct{}, len(codes))
 	for _, code := range codes {
-		expected[dataset0049+"/"+code] = struct{}{}
+		expected[dataset+"/"+code] = struct{}{}
 	}
 	for _, stage := range stages {
 		if _, ok := expected[stage.Identity.Key]; !ok {

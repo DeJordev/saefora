@@ -125,14 +125,6 @@ func TestReadKMZAcceptsFiveMetresBetweenSegments(t *testing.T) {
 	}
 }
 
-func TestReadKMZCannotUseATruncatedSeedEvenIfItStartsInSigueiro(t *testing.T) {
-	first := placemark("e05t01", "-8.442228,42.969606 -8.446383,42.965614")
-	stages, err := xunta.ReadKMZ(kmz(t, kml(folder("e05- SIGÜEIRO-SANTIAGO", first))), "0049")
-	if err != nil || len(stages) != 1 || stages[0].Identity.Key != "0049/e05" || !errors.Is(stages[0].Err, xunta.ErrUnverifiedEndpoints) || len(stages[0].Track) != 0 {
-		t.Fatalf("truncated seed = %+v, %v", stages, err)
-	}
-}
-
 func TestReadKMZKeepsDuplicateIdentitiesVisibleAsAmbiguous(t *testing.T) {
 	stages, err := xunta.ReadKMZ(kmz(t, kml(folder("E01- first", placemark("e01t01", "0,0 0.01,0"))+folder("e01- second", ""))), "0049")
 	if err != nil || len(stages) != 2 || stages[0].Identity.Key != "0049/e01" || stages[0].Identity != stages[1].Identity {

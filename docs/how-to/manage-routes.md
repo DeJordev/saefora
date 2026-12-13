@@ -164,21 +164,34 @@ nunca foi pública. Non consultan as fontes reais.
 
 ## Sincronizar rutas das fontes abertas
 
-A orde sincroniza a etapa Sigüeiro–Santiago do conxunto 0049 da Xunta e a
-lista revisada de relacións de OpenStreetMap, hoxe só PR-G 170. Precisa
-acceso ao portal de datos abertos da Xunta, á API de OSM e ao WCS do IGN:
+A orde sincroniza os nove conxuntos de etapas dos Camiños da Xunta e a lista
+revisada de relacións de OpenStreetMap, hoxe só PR-G 170. Precisa acceso ao
+portal de datos abertos da Xunta, á API de OSM e ao WCS do IGN:
 
 ```sh
 go run ./cmd/admin route sync-routes
 ```
 
 Sen `--source` procesa primeiro a Xunta e despois OSM; un fallo nunha fonte
-non impide procesar a outra. Para unha soa fonte usa `--source xunta` (con
-`--dataset 0049` opcional) ou `--source osm`.
+ou conxunto non impide procesar o seguinte. Para unha soa fonte usa
+`--source xunta` (con `--dataset NNNN` opcional para un só conxunto) ou
+`--source osm`. Para ampliar o catálogo por lotes e medir a carga sobre
+MeteoSIX, limita as rutas novas da execución:
+
+```sh
+go run ./cmd/admin route sync-routes --source xunta --max-new 3
+```
+
+As rutas xa publicadas actualízanse igual; as novas que superan o límite
+figuran como `deferred_max_new` e entran nunha execución posterior. Mentres
+uses `--max-new` non se retira ningunha ruta por ausencia: para iso fai
+falla unha execución completa sen límite.
 
 O informe mostra, por fonte e conxunto, o resultado de cada identidade, as
-unións de tramos ou podas de ramais e os totais. A etapa da Xunta retírase
-cando o inventario verificado da ficha e do KMZ a omite; unha relación de OSM
+unións de tramos ou podas de ramais e os totais. Só se publican as etapas da
+Xunta con fitos fixados nos dous extremos. Unha etapa retírase cando o
+inventario verificado da ficha e do KMZ a omite, o que hoxe só permiten os
+conxuntos 0049, 0256 e 0390; unha relación de OSM
 retírase cando perde a referencia admitida. Se a orde remata con código 1,
 revisa as liñas `problem` e `scope_error` e repítea: o reintento non duplica
 rutas e, sen cambios nas fontes, informa `unchanged`. Non se executan dúas

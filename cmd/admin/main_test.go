@@ -187,12 +187,12 @@ func TestRunRoutesSyncRoutesToRouteSourcing(t *testing.T) {
 	}
 	stdout.Reset()
 	if status := run(context.Background(), []string{"route", "sync-routes", "--source", "xunta", "--dataset", "0048"}, &stdout, &stderr); status != 2 ||
-		!strings.Contains(stderr.String(), "--dataset must be 0049") {
+		!strings.Contains(stderr.String(), "--dataset must be one of") {
 		t.Fatalf("status %d, stderr %q", status, stderr.String())
 	}
 	stdout.Reset()
 	if status := run(context.Background(), []string{"route", "--help"}, &stdout, &stderr); status != 0 ||
-		!strings.Contains(stdout.String(), "sync-routes        [--source osm|xunta] [--dataset 0049]") {
+		!strings.Contains(stdout.String(), "sync-routes        [--source osm|xunta] [--dataset NNNN] [--max-new N]") {
 		t.Fatalf("route help lacks sync-routes: %q", stdout.String())
 	}
 }

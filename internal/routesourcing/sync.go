@@ -33,11 +33,13 @@ type Withdrawals interface {
 }
 
 // Synchronizer applies a run through catalog-owned ports. A caller provides
-// the captures for one run and serializes runs over the same scope.
+// the captures for one run and serializes runs over the same scope. A non-nil
+// Limit bounds the new routes of the run and disables absence withdrawals.
 type Synchronizer struct {
 	Inventory   Inventory
 	Admissions  Admissions
 	Withdrawals Withdrawals
+	Limit       *AdmissionLimit
 }
 
 // Outcome identifies the observable result of applying a record or withdrawal.
@@ -73,11 +75,13 @@ type RecordResult struct {
 
 // ScopeReport contains evidence of completeness and results for one scope.
 // Err identifies a scope failure separately from errors on individual records.
+// AbsenceDisabled records that an admission limit disabled absence withdrawals.
 type ScopeReport struct {
-	Scope    Scope
-	Complete bool
-	Err      error
-	Records  []RecordResult
+	Scope           Scope
+	Complete        bool
+	AbsenceDisabled bool
+	Err             error
+	Records         []RecordResult
 }
 
 // Run applies captures sequentially, with Xunta first and stable identity
@@ -103,7 +107,8 @@ func (s Synchronizer) Run(ctx context.Context, input []Capture) []ScopeReport {
 
 func (s Synchronizer) apply(ctx context.Context, capture Capture) ScopeReport {
 	present, unambiguous := capture.inventory()
-	report := ScopeReport{Scope: capture.Scope, Complete: capture.Complete && capture.Err == nil && unambiguous, Err: capture.Err}
+	report := ScopeReport{Scope: capture.Scope, Complete: capture.Complete && capture.Err == nil && unambiguous,
+		AbsenceDisabled: s.Limit != nil, Err: capture.Err}
 	records := slices.Clone(capture.Records)
 	slices.SortStableFunc(records, func(a, b CapturedRecord) int { return cmp.Compare(a.Record.Identity.Key, b.Record.Identity.Key) })
 	evidence := capture.evidence()
@@ -139,9 +144,15 @@ func (s Synchronizer) applyRecord(ctx context.Context, entry CapturedRecord, inv
 	if err != nil {
 		return RecordResult{Identity: id, Outcome: Failed, Err: err}
 	}
+	if before == nil && s.Limit.spent() {
+		return RecordResult{Identity: id, Outcome: Omitted, Omission: ErrDeferredNewRoute}
+	}
 	admission, err := s.Admissions.Admit(ctx, entry.Record)
 	if err != nil {
 		return catalogFailure(id, admission.RouteID, admission.RevisionNumber, err)
+	}
+	if before == nil {
+		s.Limit.consume()
 	}
 	published, err := s.Admissions.Publish(ctx, admission)
 	if published.RouteID == uuid.Nil {

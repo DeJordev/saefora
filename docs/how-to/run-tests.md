@@ -60,7 +60,11 @@ desde un servidor local. Comproban que un fallo do WCS non garda nada, a
 publicación coa procedencia e os obxectivos de predición, a repetición sen
 cambios, que un fallo da ficha conserva a ruta, a retirada cando o inventario
 verificado omite a etapa, a reaparición co mesmo identificador e que cada
-fonte ten o seu propio bloqueo na orde `sync-routes`.
+fonte e conxunto ten o seu propio bloqueo na orde `sync-routes`.
+`make test-integration RUN=TestRouteSourcingLimit` comproba co catálogo real
+que `--max-new` limita as altas de varios conxuntos, que a copia dunha etapa
+nun conxunto posterior é un duplicado que non consome o límite e que unha
+execución limitada non retira por ausencia.
 
 As probas `TestLocationExperienceHTTP` executan a consulta dunha localización
 coa API real, PostgreSQL/PostGIS e un dobre local de MeteoSIX. Comproban as

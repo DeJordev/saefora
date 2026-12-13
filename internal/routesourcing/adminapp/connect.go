@@ -41,9 +41,9 @@ func lockKey(scope routesourcing.Scope) string {
 }
 
 // connect opens the catalog database and composes the official OSM, Xunta
-// and MDT25 clients. Each scope's lock is taken later, on its own dedicated
-// connection. Releasing closes the pool.
-func connect(ctx context.Context) (session, func(), error) {
+// and MDT25 clients with a synchronizer that applies limit. Each scope's lock
+// is taken later, on its own dedicated connection. Releasing closes the pool.
+func connect(ctx context.Context, limit *routesourcing.AdmissionLimit) (session, func(), error) {
 	relations, relationsErr := osmapi.NewClient(osmapi.OfficialAPIEndpoint, nil)
 	elevation, elevationErr := mdt25.NewClient(mdt25.OfficialEndpoint, nil)
 	if err := errors.Join(relationsErr, elevationErr); err != nil {
@@ -68,7 +68,7 @@ func connect(ctx context.Context) (session, func(), error) {
 		osm: routesourcing.OSMCapture{Relations: relations, Elevation: elevation, Inventory: store, Now: time.Now},
 		xunta: routesourcing.XuntaCapture{Dataset: xuntaapi.NewClient(nil), Elevation: elevation, Inventory: store,
 			Now: time.Now},
-		sync: routesourcing.Synchronizer{Inventory: store, Withdrawals: published,
+		sync: routesourcing.Synchronizer{Inventory: store, Withdrawals: published, Limit: limit,
 			Admissions: syncedroute.NewUseCase(store, targets, published, time.Now)},
 		lock: func(ctx context.Context, scope routesourcing.Scope) (func(), error) {
 			return lockSource(ctx, pool, lockKey(scope))

@@ -157,16 +157,16 @@ func readKMZDocument(t *testing.T, archive []byte) (string, string) {
 }
 
 // sync applies one capture and returns the seed's result, after checking
-// that every other verified stage is omitted as outside the seed.
+// that every other stage, which has no pinned landmarks, is omitted.
 func (s *xuntaSources) sync(t *testing.T, f stagingFixture) (routesourcing.ScopeReport, routesourcing.RecordResult) {
 	t.Helper()
-	report := runRouteCapture(t, f.routeSynchronizer(nil), s.capture.Capture(context.Background()))
+	report := runRouteCapture(t, f.routeSynchronizer(nil), s.capture.Capture(context.Background(), "0049"))
 	var seed []routesourcing.RecordResult
 	for _, result := range report.Records {
 		if result.Identity == xuntaSeedIdentity {
 			seed = append(seed, result)
 		} else if result.Outcome != routesourcing.Omitted {
-			t.Fatalf("stage outside the seed was applied: %+v", result)
+			t.Fatalf("stage without landmarks was applied: %+v", result)
 		}
 	}
 	if len(seed) != 1 {
@@ -233,7 +233,7 @@ func assertXuntaPortalFailureKeepsTheSeed(t *testing.T, f stagingFixture, source
 	t.Helper()
 	sources.portalStatus.Store(http.StatusNotFound)
 	defer sources.portalStatus.Store(http.StatusOK)
-	report := runRouteCapture(t, f.routeSynchronizer(nil), sources.capture.Capture(context.Background()))
+	report := runRouteCapture(t, f.routeSynchronizer(nil), sources.capture.Capture(context.Background(), "0049"))
 	if report.Err == nil || report.Complete || len(report.Records) != 0 {
 		t.Fatalf("failed portal report = %+v", report)
 	}

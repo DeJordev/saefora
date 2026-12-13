@@ -152,16 +152,6 @@ func closestJoin(track, next []routecatalog.Coordinate, firstJoin bool) attachme
 	return slices.MinFunc(options, func(a, b attachment) int { return cmp.Compare(a.meters, b.meters) })
 }
 
-func seedEndpointsMatch(track []routecatalog.Coordinate) bool {
-	// The independently located landmarks delimit the tourist stage. The
-	// 150 m allowance covers the difference between each landmark's point
-	// and the trail endpoint in the pinned distribution.
-	const landmarkRadiusMeters = 150
-	start := routecatalog.Coordinate{Latitude: 42.968802, Longitude: -8.441743}   // Oroso town hall
-	end := routecatalog.Coordinate{Latitude: 42.88065530, Longitude: -8.54593100} // Santiago cathedral
-	return distance(track[0], start) <= landmarkRadiusMeters && distance(track[len(track)-1], end) <= landmarkRadiusMeters
-}
-
 func distance(a, b routecatalog.Coordinate) float64 {
 	const radians = math.Pi / 180
 	latSin := math.Sin((b.Latitude - a.Latitude) * radians / 2)

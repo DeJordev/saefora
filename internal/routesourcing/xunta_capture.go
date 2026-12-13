@@ -13,20 +13,14 @@ import (
 	xuntaapi "github.com/DeJordev/saefora/internal/routesourcing/xunta"
 )
 
-const xuntaSeedKey = "0049/e05"
-
-// ErrOutsideXuntaSeed is the omission of a verified 0049 stage that this
-// synchronization does not admit: only the Sigüeiro–Santiago seed is.
-var ErrOutsideXuntaSeed = errors.New("stage outside the admitted Xunta seed")
-
-// XuntaSource provides a 0049 dataset whose portal and KMZ inventories agree.
+// XuntaSource provides one admitted dataset with its verified provenance.
 type XuntaSource interface {
-	Fetch0049(context.Context) (xuntaapi.Dataset, error)
+	Fetch(ctx context.Context, dataset string) (xuntaapi.Dataset, error)
 }
 
-// XuntaCapture inventories dataset 0049 and admits only its Sigüeiro–Santiago
-// seed for processing. Inventory identifies the catalog revision affected
-// when the source proves the seed absent. Now stamps the extraction instant.
+// XuntaCapture inventories one Xunta dataset. Inventory identifies the catalog
+// revision affected when the dataset's verified inventory proves a known stage
+// absent. Now stamps the extraction instant.
 type XuntaCapture struct {
 	Dataset   XuntaSource
 	Elevation ElevationSource
@@ -34,30 +28,30 @@ type XuntaCapture struct {
 	Now       func() time.Time
 }
 
-// Capture preserves all verified stage identities, including invalid tracks.
-// Only the seed can yield a catalog record or evidence of absence.
-func (c XuntaCapture) Capture(ctx context.Context) Capture {
-	scope := Scope{Provider: syncedroute.ProviderXunta, Dataset: "0049"}
-	dataset, err := c.Dataset.Fetch0049(ctx)
+// Capture preserves all identified stage identities, including invalid
+// tracks, and derives a record for every stage the adapter verified. Only a
+// dataset whose portal inventory matches its KMZ is complete and can yield
+// evidence of absence.
+func (c XuntaCapture) Capture(ctx context.Context, code string) Capture {
+	scope := Scope{Provider: syncedroute.ProviderXunta, Dataset: code}
+	dataset, err := c.Dataset.Fetch(ctx, code)
 	if err != nil {
-		return Capture{Scope: scope, Err: fmt.Errorf("fetch Xunta 0049: %w", err)}
+		return Capture{Scope: scope, Err: fmt.Errorf("fetch Xunta %s: %w", code, err)}
 	}
 	if err := ctx.Err(); err != nil {
 		return Capture{Scope: scope, Err: err}
 	}
-	capture := Capture{Scope: scope, Complete: true, Records: make([]CapturedRecord, 0, len(dataset.Stages))}
-	seed := syncedroute.Identity{Provider: syncedroute.ProviderXunta, Key: xuntaSeedKey}
-	present := false
+	capture := Capture{Scope: scope, Complete: dataset.InventoryVerified, Records: make([]CapturedRecord, 0, len(dataset.Stages))}
 	for _, stage := range dataset.Stages {
-		entry := CapturedRecord{Record: syncedroute.Record{Identity: stage.Identity}, Omission: ErrOutsideXuntaSeed}
-		if stage.Identity == seed {
-			present = true
-			entry = c.captureSeed(ctx, stage, dataset, c.Now())
+		if err := ctx.Err(); err != nil {
+			return Capture{Scope: scope, Err: err}
 		}
-		capture.Records = append(capture.Records, entry)
+		capture.Records = append(capture.Records, c.captureStage(ctx, stage, dataset))
 	}
-	if !present {
-		capture.Withdrawals, capture.Err = c.absence(ctx, seed)
+	for _, id := range dataset.Absent {
+		proof, err := c.absence(ctx, id)
+		capture.Withdrawals = append(capture.Withdrawals, proof...)
+		capture.Err = errors.Join(capture.Err, err)
 	}
 	if err := ctx.Err(); err != nil {
 		return Capture{Scope: scope, Err: err}
@@ -65,7 +59,7 @@ func (c XuntaCapture) Capture(ctx context.Context) Capture {
 	return capture
 }
 
-func (c XuntaCapture) captureSeed(ctx context.Context, stage xuntaapi.Stage, dataset xuntaapi.Dataset, extracted time.Time) CapturedRecord {
+func (c XuntaCapture) captureStage(ctx context.Context, stage xuntaapi.Stage, dataset xuntaapi.Dataset) CapturedRecord {
 	entry := CapturedRecord{Record: syncedroute.Record{Identity: stage.Identity}, Omission: stage.Err}
 	if stage.Err != nil {
 		return entry
@@ -73,7 +67,7 @@ func (c XuntaCapture) captureSeed(ctx context.Context, stage xuntaapi.Stage, dat
 	for _, gap := range stage.JoinsMeters {
 		entry.Notes = append(entry.Notes, fmt.Sprintf("joined consecutive segments (%.2f m)", gap))
 	}
-	record, err := c.deriveSeed(ctx, stage, dataset, extracted)
+	record, err := c.deriveStage(ctx, stage, dataset, c.Now())
 	switch {
 	case expectedDerivationOmission(err):
 		entry.Omission = err
@@ -85,7 +79,7 @@ func (c XuntaCapture) captureSeed(ctx context.Context, stage xuntaapi.Stage, dat
 	return entry
 }
 
-func (c XuntaCapture) deriveSeed(ctx context.Context, stage xuntaapi.Stage, dataset xuntaapi.Dataset, extracted time.Time) (syncedroute.Record, error) {
+func (c XuntaCapture) deriveStage(ctx context.Context, stage xuntaapi.Stage, dataset xuntaapi.Dataset, extracted time.Time) (syncedroute.Record, error) {
 	coverage, err := c.Elevation.Coverage(ctx, stage.Track)
 	if err != nil {
 		return syncedroute.Record{}, err
@@ -124,7 +118,7 @@ func (c XuntaCapture) absence(ctx context.Context, id syncedroute.Identity) ([]W
 func xuntaRecord(stage xuntaapi.Stage, dataset xuntaapi.Dataset, derived derive.Result, elevationSHA256 string, extracted time.Time) (syncedroute.Record, error) {
 	portalDate := dataset.PortalUpdatedOn.UTC()
 	source := syncedroute.Source{
-		URL: xuntaapi.Dataset0049URL, Author: dataset.Author,
+		URL: dataset.URL, Author: dataset.Author,
 		License: dataset.License, LicenseURL: "https://creativecommons.org/licenses/by-sa/4.0/",
 		Attribution: "Fonte dos datos: Xunta de Galicia", AttributionURL: "https://abertos.xunta.gal",
 		ExtractedAt: extracted, PortalUpdatedOn: &portalDate, UpdatedOnKind: syncedroute.UpdatedOnExtraction,
@@ -153,9 +147,11 @@ func xuntaRecord(stage xuntaapi.Stage, dataset xuntaapi.Dataset, derived derive.
 }
 
 // xuntaRecordDigest identifies the normalized record before transport
-// metadata, like the raw MDT25 response hash, has been attached.
+// metadata, like the raw MDT25 response hash, has been attached. The portal
+// date advances daily even when the KMZ is unchanged, so only the provenance
+// keeps it.
 func xuntaRecordDigest(record syncedroute.Record) (string, error) {
-	record.Source.ExtractedAt = time.Time{}
+	record.Source.ExtractedAt, record.Source.PortalUpdatedOn = time.Time{}, nil
 	encoded, err := json.Marshal(record)
 	if err != nil {
 		return "", fmt.Errorf("encode Xunta revision: %w", err)

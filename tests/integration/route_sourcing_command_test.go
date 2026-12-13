@@ -14,15 +14,17 @@ import (
 
 // TestRouteSourcingXunta_SyncRoutesLocksEachScope holds one scope's lock and
 // runs the command against a proxy that refuses every connection: the held
-// scope is reported busy without being contacted and the other source is
+// scope is reported busy without being contacted and the other scopes are
 // still attempted, so the run exits 1.
 func TestRouteSourcingXunta_SyncRoutesLocksEachScope(t *testing.T) {
 	admin := buildAdminBinary(t)
+	// A proxied HTTPS request shows only its host, so the busy dataset is
+	// proven untouched by its missing report rather than by the proxy.
 	for _, tc := range []struct {
 		held, busy, attempted, failure, reached, untouched string
 	}{
-		{"sync:xunta:0049", "source xunta dataset 0049", "source: osm\n", "problem=osm_unavailable", "api.openstreetmap.org", "xunta.gal"},
-		{"sync:osm", "source osm", "source: xunta\ndataset: 0049\n", "scope_error: error", "abertos.xunta.gal", "openstreetmap.org"},
+		{"sync:xunta:0049", "source xunta dataset 0049", "source: xunta\ndataset: 0004\n", "dataset: 0076\n", "api.openstreetmap.org", ""},
+		{"sync:osm", "source osm", "source: xunta\ndataset: 0004\n", "scope_error: error", "abertos.xunta.gal", "openstreetmap.org"},
 	} {
 		t.Run(tc.held, func(t *testing.T) {
 			var mu sync.Mutex
@@ -44,11 +46,12 @@ func TestRouteSourcingXunta_SyncRoutesLocksEachScope(t *testing.T) {
 			mu.Lock()
 			defer mu.Unlock()
 			if status != 1 || !strings.HasPrefix(stdout, tc.attempted) || !strings.Contains(stdout, tc.failure) ||
+				strings.Contains(stdout, "dataset: 0049\n") == (tc.held == "sync:xunta:0049") ||
 				!strings.HasPrefix(stderr, "error: another sync-routes run for "+tc.busy+" is in progress; retry when it finishes\n") {
 				t.Fatalf("status %d, stdout %q, stderr %q", status, stdout, stderr)
 			}
 			if !slices.ContainsFunc(hosts, func(h string) bool { return strings.Contains(h, tc.reached) }) ||
-				slices.ContainsFunc(hosts, func(h string) bool { return strings.Contains(h, tc.untouched) }) {
+				tc.untouched != "" && slices.ContainsFunc(hosts, func(h string) bool { return strings.Contains(h, tc.untouched) }) {
 				t.Fatalf("proxy saw %v; want %s reached and %s untouched", hosts, tc.reached, tc.untouched)
 			}
 		})
