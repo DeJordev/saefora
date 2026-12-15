@@ -188,6 +188,17 @@ figuran como `deferred_max_new` e entran nunha execución posterior. Mentres
 uses `--max-new` non se retira ningunha ruta por ausencia: para iso fai
 falla unha execución completa sen límite.
 
+Cada ruta nova engade uns cinco obxectivos de predición, e cada obxectivo
+suma unha petición a MeteoSIX en cada `worker forecast sync`. Nas medicións
+de decembro de 2026, cada obxectivo levou entre 2 e 3 s. Antes de levantar o
+límite, multiplica as rutas novas por cinco para estimar as peticións e a
+duración que se engaden a cada pasada.
+
+A instancia pública de Overpass pode estar saturada: entón a orde reintenta
+e, se segue sen resposta, OSM remata con `scope_error:
+osm_inventory_unavailable` sen tocar o catálogo. Agarda uns minutos e
+repítea.
+
 O informe mostra, por fonte e conxunto, o resultado de cada identidade, as
 unións de tramos ou podas de ramais e os totais. Só se publican as etapas da
 Xunta con fitos fixados nos dous extremos. Unha etapa retírase cando o

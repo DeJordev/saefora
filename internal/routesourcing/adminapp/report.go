@@ -34,7 +34,7 @@ var reportedOutcomes = []routesourcing.Outcome{
 
 // printReport writes one scope with safe categories only and returns how many
 // of its results need a repeat. Each capture note follows its first record.
-func printReport(w io.Writer, report routesourcing.ScopeReport, notes map[syncedroute.Identity][]string) int {
+func printReport(w io.Writer, report routesourcing.ScopeReport, notes map[syncedroute.Identity][]string) unresolved {
 	fmt.Fprintf(w, "source: %s\n", report.Scope.Provider)
 	if report.Scope.Dataset != "" {
 		fmt.Fprintf(w, "dataset: %s\n", report.Scope.Dataset)
@@ -47,7 +47,7 @@ func printReport(w io.Writer, report routesourcing.ScopeReport, notes map[synced
 		fmt.Fprintln(w, "absence_withdrawals: disabled_by_max_new")
 	}
 	counts := make(map[routesourcing.Outcome]int, len(reportedOutcomes))
-	unresolved := 0
+	var pending unresolved
 	for _, result := range report.Records {
 		fmt.Fprintln(w, recordLine(result))
 		for _, note := range notes[result.Identity] {
@@ -56,7 +56,7 @@ func printReport(w io.Writer, report routesourcing.ScopeReport, notes map[synced
 		delete(notes, result.Identity)
 		counts[result.Outcome]++
 		if result.Outcome == routesourcing.Failed || result.Err != nil {
-			unresolved++
+			pending.records++
 		}
 	}
 	for _, outcome := range reportedOutcomes {
@@ -64,9 +64,9 @@ func printReport(w io.Writer, report routesourcing.ScopeReport, notes map[synced
 	}
 	if report.Err != nil {
 		fmt.Fprintf(w, "scope_error: %s\n", problemCategory(report.Err))
-		unresolved++
+		pending.scopes++
 	}
-	return unresolved
+	return pending
 }
 
 func recordLine(result routesourcing.RecordResult) string {

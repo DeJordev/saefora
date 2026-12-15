@@ -62,10 +62,13 @@ describe.each(locales)('$code sources page', ({ code, page, title, path, alterna
     expect(routes?.textContent).toMatch(/OpenStreetMap.*ODbL 1.0.*Turismo de Galicia.*CC BY-SA 4.0/s)
     expect(routes?.textContent).toMatch(routeDistinction)
     expect(routes?.querySelector('a[href="https://www.openstreetmap.org/copyright"]')).toBeTruthy()
-    expect(routes?.querySelector('a[href*="/dataset/0049/"]')).toBeTruthy()
+    expect(routes?.textContent).toMatch(/Cami[ñn]os de Santiago/)
+    for (const dataset of ['0004', '0049', '0076', '0255', '0256', '0258', '0259', '0390', '0391']) {
+      expect(routes?.querySelector(`a[href^="https://abertos.xunta.gal/catalogo/cultura-ocio-deporte/-/dataset/${dataset}/ruta-"]`)).toBeTruthy()
+    }
     expect(geography?.textContent).toMatch(/CartoCiudad.*NGBE Continua.*CC BY 4.0.*MDT25.*Obra derivada de BDLJE CC-BY 4.0 ign.es/s)
     expect(geography?.querySelector('a[href="https://www.scne.es/tablaProductos.html"]')).toBeTruthy()
     expect(code?.querySelector('a[href="https://www.gnu.org/licenses/agpl-3.0.html"]')).toBeTruthy()
-    expect(document.querySelectorAll('main a[rel="noreferrer"]')).toHaveLength(11)
+    expect(document.querySelectorAll('main a[rel="noreferrer"]')).toHaveLength(19)
   })
 })

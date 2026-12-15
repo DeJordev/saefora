@@ -293,7 +293,7 @@ for (const [name, text] of [
 test('accepts synced route attributions matching the static sources page while rejecting real leaks', async (t) => {
   const xunta = syncedPublication({
     rights: { publicAttribution: 'Fonte dos datos: Xunta de Galicia' },
-    source: { url: sourceReferences.camino },
+    source: { url: sourceReferences.caminoIngles },
   })
   const osm = { ...syncedPublication({ id: OTHER, rights: { publicAttribution: '© OpenStreetMap contributors' } }), publicationToken: OTHER_TOKEN }
   const sourcesHTML = {

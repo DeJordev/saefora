@@ -95,7 +95,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, connect c
 	if selected.limit != nil {
 		check = routesourcing.SkipAbsences
 	}
-	status, unresolved := 0, 0
+	status, pending := 0, unresolved{}
 	for _, scope := range selected.scopes {
 		// A cancelled run reports the scope it interrupted and starts no other.
 		if ctx.Err() != nil {
@@ -103,7 +103,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, connect c
 			status = 1
 			break
 		}
-		pending, err := sources.synchronize(ctx, scope, check, stdout)
+		scopePending, err := sources.synchronize(ctx, scope, check, stdout)
 		switch {
 		case errors.Is(err, errSyncInProgress):
 			fmt.Fprintf(stderr, "error: another sync-routes run for %s is in progress; retry when it finishes\n", scopeName(scope))
@@ -111,23 +111,48 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, connect c
 		case err != nil:
 			return reportConnectError(stderr, err)
 		}
-		unresolved += pending
+		pending.add(scopePending)
 	}
-	if unresolved > 0 {
-		fmt.Fprintf(stderr, "error: %d records failed or have pending forecast target retirement; repeat the command to retry\n", unresolved)
+	if summary := pending.summary(); summary != "" {
+		fmt.Fprintf(stderr, "error: %s; repeat the command to retry\n", summary)
 		return 1
 	}
 	return status
 }
 
+// unresolved counts what a repeated run must retry: failed records or
+// records with pending forecast target retirement, and failed scopes.
+type unresolved struct {
+	records, scopes int
+}
+
+func (u *unresolved) add(other unresolved) {
+	u.records += other.records
+	u.scopes += other.scopes
+}
+
+func (u unresolved) summary() string {
+	records := fmt.Sprintf("%d records failed or have pending forecast target retirement", u.records)
+	scopes := fmt.Sprintf("%d scopes failed", u.scopes)
+	switch {
+	case u.records > 0 && u.scopes > 0:
+		return records + " and " + scopes
+	case u.records > 0:
+		return records
+	case u.scopes > 0:
+		return scopes
+	}
+	return ""
+}
+
 // synchronize captures and applies one scope while holding its lock and
-// returns how many of its results need a repeat. check applies to OSM.
+// returns what of it needs a repeat. check applies to OSM.
 func (s session) synchronize(ctx context.Context, scope routesourcing.Scope, check routesourcing.AbsenceCheck,
 	stdout io.Writer,
-) (int, error) {
+) (unresolved, error) {
 	unlock, err := s.lock(ctx, scope)
 	if err != nil {
-		return 0, err
+		return unresolved{}, err
 	}
 	defer unlock()
 	var capture routesourcing.Capture
@@ -136,12 +161,12 @@ func (s session) synchronize(ctx context.Context, scope routesourcing.Scope, che
 	} else {
 		capture = s.osm.Capture(ctx, check)
 	}
-	unresolved := 0
+	var pending unresolved
 	notes := notesByIdentity(capture)
 	for _, report := range s.sync.Run(ctx, []routesourcing.Capture{capture}) {
-		unresolved += printReport(stdout, report, notes)
+		pending.add(printReport(stdout, report, notes))
 	}
-	return unresolved, nil
+	return pending, nil
 }
 
 func scopeName(scope routesourcing.Scope) string {

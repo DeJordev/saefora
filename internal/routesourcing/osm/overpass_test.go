@@ -38,7 +38,7 @@ func TestOverpassPostsThePinnedQuery(t *testing.T) {
 	if request.Method != http.MethodPost || request.URL.Path != "/api/interpreter" || request.URL.RawQuery != "" {
 		t.Fatalf("request = %s %s", request.Method, request.URL)
 	}
-	if request.Header.Get("User-Agent") != "saefora" ||
+	if request.Header.Get("User-Agent") != "saefora/1.0 (+https://github.com/DeJordev/saefora)" ||
 		request.Header.Get("Content-Type") != "application/x-www-form-urlencoded" {
 		t.Fatalf("headers = %v", request.Header)
 	}

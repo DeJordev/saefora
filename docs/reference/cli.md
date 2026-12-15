@@ -490,6 +490,10 @@ procesar o seguinte.
   relacións `type=route` con `route=hiking` ou `foot` da área de Galicia e
   descarga da API oficial de OSM, unha a unha e por identificador
   ascendente, as que teñen unha única referencia `PR-G`, `GR` ou `SL-G`.
+  As dúas APIs reciben `User-Agent: saefora/1.0
+  (+https://github.com/DeJordev/saefora)`, co contacto que piden as súas
+  políticas de uso; `overpass-api.de` rexeita un `saefora` sen máis con
+  `406`.
   O inventario é completo (`complete: true`) se a resposta non trae
   `remark`, empeza pola área de Galicia, remata cun reconto que coincide coas
   relacións recibidas, sen identificadores repetidos, a súa base de datos
@@ -561,7 +565,9 @@ Código 1: algunha entrada fallou ou ten retirada de referencias pendente, o
 ámbito fallou, outra sincronización dalgún ámbito seleccionado está en curso
 ou falla a conexión á base de datos. Se unha cancelación deixa unha fonte sen
 iniciar, indícaa en stderr e devolve tamén código 1. Ese código mantense aínda
-que a outra fonte complete o seu traballo. Repetir a orde reintenta sen
+que a outra fonte complete o seu traballo. A última liña de stderr conta por
+separado as entradas e os ámbitos que quedan por reintentar, por exemplo
+`error: 1 scopes failed; repeat the command to retry`. Repetir a orde reintenta sen
 duplicar rutas; sen cambios nas fontes, informa `unchanged`. Código 2: argumentos non válidos ou
 `DATABASE_URL` ausente ou non válido.
 

@@ -18,8 +18,10 @@ const (
 	// OfficialAPIEndpoint is the production OpenStreetMap API.
 	OfficialAPIEndpoint = "https://api.openstreetmap.org" + apiPath
 
-	// userAgent identifies the service to the OSM API, as its usage policy requires.
-	userAgent            = "saefora"
+	// userAgent identifies the service and a contact to the OSM API and
+	// Overpass, as their usage policies require; overpass-api.de answers a
+	// bare "saefora" with 406 Not Acceptable.
+	userAgent            = "saefora/1.0 (+https://github.com/DeJordev/saefora)"
 	requestTimeout       = 30 * time.Second
 	maximumRelationBytes = 8 << 20
 )

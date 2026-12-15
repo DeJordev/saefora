@@ -334,10 +334,18 @@ func TestSyncRoutesSucceedsWithoutUnresolvedWork(t *testing.T) {
 		t.Fatalf("a failed record without a cause exits %d", status)
 	}
 
+	mixed := newHarness(routesourcing.ScopeReport{Scope: scope, Err: context.Canceled, Records: []routesourcing.RecordResult{
+		{Identity: identity, Outcome: routesourcing.Failed},
+	}})
+	if status, _, stderr := mixed.run("--source", "osm"); status != 1 ||
+		stderr != "error: 1 records failed or have pending forecast target retirement and 1 scopes failed; repeat the command to retry\n" {
+		t.Fatalf("status %d, stderr %q", status, stderr)
+	}
+
 	stopped := newHarness(routesourcing.ScopeReport{Scope: scope, Err: context.Canceled})
 	status, stdout, stderr := stopped.run("--source", "osm")
 	if status != 1 || !strings.HasSuffix(stdout, "failed: 0\nscope_error: canceled\n") ||
-		stderr != "error: 1 records failed or have pending forecast target retirement; repeat the command to retry\n" {
+		stderr != "error: 1 scopes failed; repeat the command to retry\n" {
 		t.Fatalf("status %d, stdout %q, stderr %q", status, stdout, stderr)
 	}
 }
@@ -425,7 +433,7 @@ func TestSyncRoutesProcessesOSMAfterAXuntaFailure(t *testing.T) {
 	status, stdout, stderr := h.run()
 
 	if status != 1 || !strings.Contains(stdout, "dataset: 0391\ncomplete: false\n") || !strings.Contains(stdout, "scope_error: error\nsource: osm\n") ||
-		stderr != "error: 1 records failed or have pending forecast target retirement; repeat the command to retry\n" {
+		stderr != "error: 1 scopes failed; repeat the command to retry\n" {
 		t.Fatalf("status %d, stderr %q, stdout:\n%s", status, stderr, stdout)
 	}
 	if !slices.Contains(h.events, "sync sync:osm") || !slices.Contains(h.events, "unlock sync:xunta:0391") {
@@ -475,7 +483,7 @@ func TestSyncRoutesStopsAfterTheCurrentScopeWhenCanceled(t *testing.T) {
 
 	if status != 1 || !slices.Equal(h.events, xuntaRun("0004")) || !strings.HasSuffix(stdout, "scope_error: canceled\n") ||
 		stderr != "error: sync-routes canceled before source xunta dataset 0049\n"+
-			"error: 1 records failed or have pending forecast target retirement; repeat the command to retry\n" {
+			"error: 1 scopes failed; repeat the command to retry\n" {
 		t.Fatalf("status %d, events %v, stdout %q, stderr %q", status, h.events, stdout, stderr)
 	}
 }

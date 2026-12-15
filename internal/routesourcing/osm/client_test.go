@@ -83,7 +83,7 @@ func TestClientFetchesOneFullRelation(t *testing.T) {
 	if request.Method != http.MethodGet || request.URL.Path != "/api/0.6/relation/5434597/full" || request.URL.RawQuery != "" {
 		t.Fatalf("request = %s %s", request.Method, request.URL)
 	}
-	if request.Header.Get("User-Agent") != "saefora" {
+	if request.Header.Get("User-Agent") != "saefora/1.0 (+https://github.com/DeJordev/saefora)" {
 		t.Fatalf("User-Agent = %q", request.Header.Get("User-Agent"))
 	}
 	if _, err := Normalize(got, 5434597); err != nil {
