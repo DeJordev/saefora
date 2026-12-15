@@ -3,7 +3,6 @@
 package routesourcing
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -75,10 +74,12 @@ type RecordResult struct {
 
 // ScopeReport contains evidence of completeness and results for one scope.
 // Err identifies a scope failure separately from errors on individual records.
+// Incomplete is the capture's reason for not being complete, when it gave one.
 // AbsenceDisabled records that an admission limit disabled absence withdrawals.
 type ScopeReport struct {
 	Scope           Scope
 	Complete        bool
+	Incomplete      error
 	AbsenceDisabled bool
 	Err             error
 	Records         []RecordResult
@@ -108,9 +109,9 @@ func (s Synchronizer) Run(ctx context.Context, input []Capture) []ScopeReport {
 func (s Synchronizer) apply(ctx context.Context, capture Capture) ScopeReport {
 	present, unambiguous := capture.inventory()
 	report := ScopeReport{Scope: capture.Scope, Complete: capture.Complete && capture.Err == nil && unambiguous,
-		AbsenceDisabled: s.Limit != nil, Err: capture.Err}
+		Incomplete: capture.Incomplete, AbsenceDisabled: s.Limit != nil, Err: capture.Err}
 	records := slices.Clone(capture.Records)
-	slices.SortStableFunc(records, func(a, b CapturedRecord) int { return cmp.Compare(a.Record.Identity.Key, b.Record.Identity.Key) })
+	slices.SortStableFunc(records, func(a, b CapturedRecord) int { return compareIdentity(a.Record.Identity, b.Record.Identity) })
 	evidence := capture.evidence()
 	for _, entry := range records {
 		if ctx.Err() != nil {

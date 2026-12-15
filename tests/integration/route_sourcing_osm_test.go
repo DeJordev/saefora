@@ -5,30 +5,38 @@ package integration_test
 import (
 	"bytes"
 	"context"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"strings"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/DeJordev/saefora/internal/routecatalog/postgres"
 	"github.com/DeJordev/saefora/internal/routecatalog/syncedroute"
 	"github.com/DeJordev/saefora/internal/routesourcing"
 	"github.com/DeJordev/saefora/internal/routesourcing/mdt25"
 	"github.com/DeJordev/saefora/internal/routesourcing/osm"
+	sourcingpostgres "github.com/DeJordev/saefora/internal/routesourcing/postgres"
 )
 
 var seedIdentity = syncedroute.Identity{Provider: syncedroute.ProviderOSM, Key: "relation/5434597"}
 
-// osmSources serves the pinned PR-G 170 relation and MDT25 window. relation
-// and wcsStatus switch what the next request receives.
+// osmSources serves an Overpass inventory, the pinned PR-G 170 relation and
+// its MDT25 window. inventory, relation, current and wcsStatus switch what
+// the next request receives; confirmations counts relation/{id} requests.
 type osmSources struct {
-	relation  atomic.Pointer[[]byte]
-	wcsStatus atomic.Int32
-	capture   routesourcing.OSMCapture
+	inventory     atomic.Pointer[[]byte]
+	relation      atomic.Pointer[[]byte]
+	current       atomic.Int32
+	confirmations atomic.Int32
+	wcsStatus     atomic.Int32
+	capture       routesourcing.OSMCapture
 }
 
 func newOSMSources(t *testing.T, f stagingFixture) *osmSources {
@@ -37,18 +45,33 @@ func newOSMSources(t *testing.T, f stagingFixture) *osmSources {
 	window := readSample(t, "../../internal/routesourcing/derive/testdata/ign-mdt25-prg170.asc")
 	s := &osmSources{}
 	s.relation.Store(&relation)
+	s.setInventory(time.Now(), true)
+	s.current.Store(http.StatusServiceUnavailable)
 	s.wcsStatus.Store(http.StatusOK)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, "/api/0.6/relation/5434597/full") {
+		switch r.URL.Path {
+		case "/api/interpreter":
+			_, _ = w.Write(*s.inventory.Load())
+		case "/api/0.6/relation/5434597/full":
 			_, _ = w.Write(*s.relation.Load())
-			return
+		case "/api/0.6/relation/5434597":
+			s.confirmations.Add(1)
+			w.WriteHeader(int(s.current.Load()))
+			if s.current.Load() == http.StatusOK {
+				_, _ = w.Write(*s.relation.Load()) // Still admitted: Eligible reads the relation itself.
+			}
+		default:
+			w.Header().Set("Content-Type", "multipart/mixed; boundary=wcs")
+			w.WriteHeader(int(s.wcsStatus.Load()))
+			_, _ = w.Write(window)
 		}
-		w.Header().Set("Content-Type", "multipart/mixed; boundary=wcs")
-		w.WriteHeader(int(s.wcsStatus.Load()))
-		_, _ = w.Write(window)
 	}))
 	t.Cleanup(server.Close)
 	relations, err := osm.NewClient(server.URL+"/api/0.6", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	overpass, err := osm.NewOverpassClient(server.URL+"/api/interpreter", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,8 +79,57 @@ func newOSMSources(t *testing.T, f stagingFixture) *osmSources {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.capture = routesourcing.OSMCapture{Relations: relations, Elevation: elevation, Inventory: f.store, Now: time.Now}
+	s.capture = routesourcing.OSMCapture{Overpass: overpass, Relations: relations, Elevation: elevation, Inventory: f.store,
+		Identities: seedOnly{f.store}, Archive: sourcingpostgres.NewInventoryArchive(f.pool), Now: time.Now}
 	return s
+}
+
+// setInventory serves an inventory read at base that admits the seed or none.
+func (s *osmSources) setInventory(base time.Time, withSeed bool) {
+	elements, count := `{"type":"area","id":3600349036}`, 0
+	if withSeed {
+		elements += `,{"type":"relation","id":5434597,"tags":{"type":"route","route":"hiking","ref":"PR-G 170"}}`
+		count = 1
+	}
+	body := []byte(fmt.Sprintf(`{"osm3s":{"timestamp_osm_base":%q},"elements":[%s,`+
+		`{"type":"count","id":0,"tags":{"nodes":"0","ways":"0","areas":"0","relations":"%d","total":"%d"}}]}`,
+		base.UTC().Format(time.RFC3339), elements, count, count))
+	s.inventory.Store(&body)
+}
+
+// seedOnly lists only the seed among the synced OSM routes, so absences of
+// routes left by other tests in the shared database are never confirmed.
+type seedOnly struct{ store *postgres.Store }
+
+func (s seedOnly) ListIdentities(ctx context.Context, provider syncedroute.Provider) ([]syncedroute.Identity, error) {
+	ids, err := s.store.ListIdentities(ctx, provider)
+	if slices.Contains(ids, seedIdentity) {
+		return []syncedroute.Identity{seedIdentity}, err
+	}
+	return nil, err
+}
+
+// archiveBaseline appends an archived inventory that admits admitted
+// relations, so the next capture's drop bound does not depend on rows left
+// by earlier runs, and removes every row the test added at cleanup.
+func archiveBaseline(t *testing.T, f stagingFixture, admitted int) {
+	t.Helper()
+	ctx := context.Background()
+	var before int64
+	if err := f.pool.QueryRow(ctx, `SELECT COALESCE(max(id), 0) FROM route_osm_inventories`).Scan(&before); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if _, err := f.pool.Exec(context.Background(), `DELETE FROM route_osm_inventories WHERE id > $1`, before); err != nil {
+			t.Errorf("delete archived inventories: %v", err)
+		}
+	})
+	now := time.Now()
+	err := sourcingpostgres.NewInventoryArchive(f.pool).RecordComplete(ctx,
+		routesourcing.InventorySnapshot{SourceTimestamp: now, Admitted: admitted, CapturedAt: now})
+	if err != nil {
+		t.Fatal(err)
+	}
 }
 
 func readSample(t *testing.T, path string) []byte {
@@ -69,12 +141,12 @@ func readSample(t *testing.T, path string) []byte {
 	return body
 }
 
+// sync captures and applies the OSM scope and returns its only result.
 func (s *osmSources) sync(t *testing.T, f stagingFixture) routesourcing.RecordResult {
 	t.Helper()
-	capture := s.capture.Capture(context.Background(), routesourcing.OSMRelations)
-	report := runRouteCapture(t, f.routeSynchronizer(nil), capture)
-	if report.Complete || len(report.Records) != 1 {
-		t.Fatalf("report = %+v, want one result of an incomplete fixed list", report)
+	report := runRouteCapture(t, f.routeSynchronizer(nil), s.capture.Capture(context.Background(), routesourcing.ConfirmAbsences))
+	if !report.Complete || len(report.Records) != 1 {
+		t.Fatalf("report = %+v, want one result of a complete inventory", report)
 	}
 	return report.Records[0]
 }
@@ -92,6 +164,7 @@ func TestRouteSourcingOSM_PublishesTheSeedAndWithdrawsItOnLostReference(t *testi
 		t.Fatalf("seed %s already exists; use a test database without this route", seedIdentity)
 	}
 	f.cleanCapturedRoute(t, seedIdentity)
+	archiveBaseline(t, f, 1)
 	sources := newOSMSources(t, f)
 
 	sources.wcsStatus.Store(http.StatusServiceUnavailable)
@@ -114,6 +187,49 @@ func TestRouteSourcingOSM_PublishesTheSeedAndWithdrawsItOnLostReference(t *testi
 
 	lost := bytes.Replace(*sources.relation.Load(), []byte(`k="ref" v="PR-G 170"`), []byte(`k="ref" v="Ruta local"`), 1)
 	sources.relation.Store(&lost)
+	withdrawn := sources.sync(t, f)
+	assertCaptureOutcome(t, withdrawn, seedIdentity, routesourcing.Withdrawn, nil)
+	assertCaptureRevision(t, withdrawn, added.RouteID, 1)
+	assertCaptureHidden(t, f, added.RouteID)
+	if active := activeRouteReferences(t, f, added.RouteID); active != 0 {
+		t.Fatalf("withdrawn route keeps %d active forecast targets", active)
+	}
+}
+
+// TestRouteSourcingOSM_WithdrawsOnlyAConfirmedAbsence publishes PR-G 170
+// and then drops it from the inventory: a stale inventory confirms nothing,
+// an API that still admits the relation keeps it public, and only a deleted
+// relation in a complete inventory withdraws it and retires its targets.
+func TestRouteSourcingOSM_WithdrawsOnlyAConfirmedAbsence(t *testing.T) {
+	f := newStagingFixture(t)
+	holdSourceLock(t, f, "sync:osm")
+	f.cleanCapturedRoute(t, seedIdentity)
+	archiveBaseline(t, f, 1)
+	sources := newOSMSources(t, f)
+	added := sources.sync(t, f)
+	assertCaptureOutcome(t, added, seedIdentity, routesourcing.Added, nil)
+
+	sources.setInventory(time.Now().Add(-72*time.Hour), false)
+	stale := runRouteCapture(t, f.routeSynchronizer(nil), sources.capture.Capture(context.Background(), routesourcing.ConfirmAbsences))
+	if stale.Complete || !errors.Is(stale.Incomplete, osm.ErrIncompleteInventory) || len(stale.Records) != 0 || sources.confirmations.Load() != 0 {
+		t.Fatalf("stale report = %+v after %d confirmations", stale, sources.confirmations.Load())
+	}
+	assertCaptureVisible(t, f, added.RouteID, 1)
+
+	archiveBaseline(t, f, 0)
+	sources.setInventory(time.Now(), false)
+	sources.current.Store(http.StatusServiceUnavailable)
+	unconfirmed := sources.sync(t, f)
+	assertCaptureOutcome(t, unconfirmed, seedIdentity, routesourcing.Failed, osm.ErrUnavailable)
+	sources.current.Store(http.StatusOK)
+	discrepancy := sources.sync(t, f)
+	assertCaptureOutcome(t, discrepancy, seedIdentity, routesourcing.Omitted, nil)
+	if !errors.Is(discrepancy.Omission, routesourcing.ErrInventoryDiscrepancy) {
+		t.Fatalf("omission = %v, want the inventory discrepancy", discrepancy.Omission)
+	}
+	assertCaptureVisible(t, f, added.RouteID, 1)
+
+	sources.current.Store(http.StatusGone)
 	withdrawn := sources.sync(t, f)
 	assertCaptureOutcome(t, withdrawn, seedIdentity, routesourcing.Withdrawn, nil)
 	assertCaptureRevision(t, withdrawn, added.RouteID, 1)

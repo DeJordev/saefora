@@ -35,12 +35,25 @@ func compareScope(a, b Scope) int {
 	return cmp.Compare(a.Dataset, b.Dataset)
 }
 
+func compareIdentity(a, b syncedroute.Identity) int {
+	if a.Provider == syncedroute.ProviderOSM && b.Provider == syncedroute.ProviderOSM {
+		aID, aOK := relationID(a)
+		bID, bOK := relationID(b)
+		if aOK && bOK {
+			return cmp.Compare(aID, bID)
+		}
+	}
+	return cmp.Compare(a.Key, b.Key)
+}
+
 // Capture is the normalized inventory of a scope. Complete requires verified
-// provider-specific completeness. Err reports a capture failure. Independently
-// valid records can still be applied, but no withdrawal uses a failed capture.
+// provider-specific completeness; Incomplete gives the reason a readable
+// inventory failed it. Err reports a capture failure. Independently valid
+// records can still be applied, but no withdrawal uses a failed capture.
 type Capture struct {
 	Scope       Scope
 	Complete    bool
+	Incomplete  error
 	Err         error
 	Records     []CapturedRecord
 	Withdrawals []WithdrawalEvidence
@@ -94,6 +107,26 @@ type WithdrawalEvidence struct {
 	PublicRevision  int
 	PendingRevision int
 	Cause           WithdrawalCause
+}
+
+// absenceTarget names the one revision that a confirmed absence of id
+// withdraws or discards, or returns nil when none remains: an unknown route,
+// a manual withdrawal, which belongs to the operator, or no revision at all.
+// A route already withdrawn by its source is named again so the catalog can
+// finish retiring references or closing a replacement after a failure.
+func absenceTarget(id syncedroute.Identity, known *syncedroute.KnownRoute) *WithdrawalEvidence {
+	proof := WithdrawalEvidence{Identity: id, Cause: ConfirmedAbsent}
+	switch {
+	case known == nil || known.Withdrawn && known.SourceWithdrawnThrough == 0:
+		return nil
+	case known.Public.Number > 0:
+		proof.PublicRevision = known.Public.Number
+	case known.Latest.Number > 0:
+		proof.PendingRevision = known.Latest.Number
+	default:
+		return nil
+	}
+	return &proof
 }
 
 func (e WithdrawalEvidence) namesOneRevision() bool {

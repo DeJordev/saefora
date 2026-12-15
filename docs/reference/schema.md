@@ -659,6 +659,24 @@ erDiagram
     }
 ```
 
+`route_osm_inventories` arquiva cada inventario completo de OpenStreetMap que
+le a sincronización: a marca temporal da base de Overpass, cantas relacións
+tiñan unha referencia admitida e cando se leu. Non se relaciona con ningunha
+ruta. A última fila limita a caída do inventario seguinte: se admite máis dun
+20 % menos de relacións, non serve para retirar ningunha ruta por ausencia.
+As filas só se engaden. Reverter a migración elimina o arquivo, e o seguinte
+inventario completo volve ser a primeira referencia.
+
+```mermaid
+erDiagram
+    route_osm_inventories {
+        bigint id PK
+        timestamptz source_timestamp
+        integer admitted_count
+        timestamptz captured_at
+    }
+```
+
 ## Valores controlados
 
 As restricións `CHECK` das migracións admiten estes códigos. Unha fila de

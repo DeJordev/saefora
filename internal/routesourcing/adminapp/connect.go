@@ -17,6 +17,7 @@ import (
 	"github.com/DeJordev/saefora/internal/routesourcing"
 	"github.com/DeJordev/saefora/internal/routesourcing/mdt25"
 	osmapi "github.com/DeJordev/saefora/internal/routesourcing/osm"
+	sourcingpostgres "github.com/DeJordev/saefora/internal/routesourcing/postgres"
 	xuntaapi "github.com/DeJordev/saefora/internal/routesourcing/xunta"
 )
 
@@ -40,13 +41,14 @@ func lockKey(scope routesourcing.Scope) string {
 	return key
 }
 
-// connect opens the catalog database and composes the official OSM, Xunta
-// and MDT25 clients with a synchronizer that applies limit. Each scope's lock
+// connect opens the catalog database and composes the official OSM API,
+// Overpass, Xunta and MDT25 clients with a synchronizer that applies limit. Each scope's lock
 // is taken later, on its own dedicated connection. Releasing closes the pool.
 func connect(ctx context.Context, limit *routesourcing.AdmissionLimit) (session, func(), error) {
 	relations, relationsErr := osmapi.NewClient(osmapi.OfficialAPIEndpoint, nil)
+	overpass, overpassErr := osmapi.NewOverpassClient(osmapi.OfficialOverpassEndpoint, nil)
 	elevation, elevationErr := mdt25.NewClient(mdt25.OfficialEndpoint, nil)
-	if err := errors.Join(relationsErr, elevationErr); err != nil {
+	if err := errors.Join(relationsErr, overpassErr, elevationErr); err != nil {
 		return session{}, nil, err
 	}
 	rawURL := strings.TrimSpace(os.Getenv("DATABASE_URL"))
@@ -65,7 +67,8 @@ func connect(ctx context.Context, limit *routesourcing.AdmissionLimit) (session,
 	targets := staging.NewUseCase(store, forecastpostgres.NewTargetRegistry(pool), time.Now)
 	published := publication.NewUseCase(store, targets, time.Now)
 	return session{
-		osm: routesourcing.OSMCapture{Relations: relations, Elevation: elevation, Inventory: store, Now: time.Now},
+		osm: routesourcing.OSMCapture{Overpass: overpass, Relations: relations, Elevation: elevation, Inventory: store,
+			Identities: store, Archive: sourcingpostgres.NewInventoryArchive(pool), Now: time.Now},
 		xunta: routesourcing.XuntaCapture{Dataset: xuntaapi.NewClient(nil), Elevation: elevation, Inventory: store,
 			Now: time.Now},
 		sync: routesourcing.Synchronizer{Inventory: store, Withdrawals: published, Limit: limit,

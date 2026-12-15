@@ -78,3 +78,22 @@ func checkSourceWithdrawal(ctx context.Context, tx pgx.Tx, q *generated.Queries,
 	}
 	return nil
 }
+
+// ListIdentities returns the source identities of every synced route of
+// provider, whatever its state, in source key order.
+func (s *Store) ListIdentities(ctx context.Context, provider syncedroute.Provider) ([]syncedroute.Identity, error) {
+	rows, err := s.pool.Query(ctx,
+		`SELECT source_key FROM route_source_identities WHERE provider = $1 ORDER BY source_key`, string(provider))
+	if err != nil {
+		return nil, fmt.Errorf("list synced routes: %w", err)
+	}
+	keys, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, fmt.Errorf("list synced routes: %w", err)
+	}
+	ids := make([]syncedroute.Identity, len(keys))
+	for i, key := range keys {
+		ids[i] = syncedroute.Identity{Provider: provider, Key: key}
+	}
+	return ids, nil
+}

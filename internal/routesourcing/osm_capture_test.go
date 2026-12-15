@@ -26,6 +26,17 @@ type relationFake struct {
 	err       error
 	requested []int64
 	onFetch   func()
+	// current answers Current; confirmed lists its requests.
+	current   func(id int64) ([]byte, error)
+	confirmed []int64
+}
+
+func (f *relationFake) Current(_ context.Context, id int64) ([]byte, error) {
+	f.confirmed = append(f.confirmed, id)
+	if f.current == nil {
+		return nil, errUnavailable
+	}
+	return f.current(id)
 }
 
 func (f *relationFake) Relation(_ context.Context, id int64) ([]byte, error) {
@@ -77,23 +88,28 @@ func replace(old, replacement string) func([]byte) []byte {
 	return func(body []byte) []byte { return bytes.Replace(body, []byte(old), []byte(replacement), 1) }
 }
 
+// osmCapturer captures an inventory that admits only the seed relation.
+func osmCapturer(relations *relationFake, coverage *coverageFake, catalog *fixtureCatalog, at time.Time) OSMCapture {
+	return OSMCapture{Overpass: &overpassFake{body: overpassInventory(at, map[int64]string{5434597: "PR-G 170"})},
+		Relations: relations, Elevation: coverage, Inventory: catalog, Identities: catalog, Archive: &archiveFake{},
+		Now: func() time.Time { return at }}
+}
+
 func captureOne(t *testing.T, relations *relationFake, coverage *coverageFake, catalog *fixtureCatalog, at time.Time) (CapturedRecord, Capture) {
 	t.Helper()
-	capturer := OSMCapture{Relations: relations, Elevation: coverage, Inventory: catalog, Now: func() time.Time { return at }}
-	capture := capturer.Capture(context.Background(), []int64{5434597})
-	if capture.Scope != osmScope() || capture.Complete || len(capture.Records) != 1 {
-		t.Fatalf("capture = %+v, want one record of an incomplete OSM scope", capture)
+	capture := osmCapturer(relations, coverage, catalog, at).Capture(context.Background(), ConfirmAbsences)
+	if capture.Scope != osmScope() || !capture.Complete || len(capture.Records) != 1 {
+		t.Fatalf("capture = %+v, want one record of a complete OSM scope", capture)
 	}
 	return capture.Records[0], capture
 }
 
 var digestPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
-func TestOSMCaptureAssemblesTheFixedListWithProvenance(t *testing.T) {
+func TestOSMCaptureAssemblesTheInventoryWithProvenance(t *testing.T) {
 	relations := &relationFake{body: sampleRelation(t)}
 	coverage := &coverageFake{coverage: sampleCoverage(t, "elevation-digest", nil)}
-	capture := OSMCapture{Relations: relations, Elevation: coverage, Inventory: newCatalog(), Now: func() time.Time { return extractedAt }}.
-		Capture(context.Background(), OSMRelations)
+	capture := osmCapturer(relations, coverage, newCatalog(), extractedAt).Capture(context.Background(), ConfirmAbsences)
 	if !slices.Equal(relations.requested, []int64{5434597}) || capture.Err != nil || len(capture.Withdrawals) != 0 || len(capture.Records) != 1 {
 		t.Fatalf("requested %v, capture = %+v", relations.requested, capture)
 	}
@@ -293,19 +309,22 @@ func TestOSMCaptureStopsAtTheCallersCancellation(t *testing.T) {
 		requests, kept int
 	}{
 		{"before the first relation", false, 0, 0},
-		{"while fetching the last relation", true, 1, 1},
+		{"while fetching the first relation", true, 1, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
 			relations := &relationFake{err: context.Canceled}
-			ids := []int64{1, 2}
 			if tc.cancelOnFetch {
-				relations.onFetch, ids = cancel, ids[:1]
-			} else {
-				cancel()
+				relations.onFetch = cancel
 			}
-			capturer := OSMCapture{Relations: relations, Elevation: &coverageFake{}, Inventory: newCatalog(), Now: time.Now}
-			capture := capturer.Capture(ctx, ids)
+			capturer := osmCapturer(relations, &coverageFake{}, newCatalog(), extractedAt)
+			capturer.Overpass = &overpassFake{body: overpassInventory(extractedAt, map[int64]string{1: "GR 1", 2: "GR 2"}),
+				onFetch: func() {
+					if !tc.cancelOnFetch {
+						cancel()
+					}
+				}}
+			capture := capturer.Capture(ctx, ConfirmAbsences)
 			if !errors.Is(capture.Err, context.Canceled) || len(relations.requested) != tc.requests || len(capture.Records) != tc.kept {
 				t.Fatalf("capture = %+v after %v requests", capture, relations.requested)
 			}

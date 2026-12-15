@@ -23,14 +23,14 @@ import (
 )
 
 type captureFake struct {
-	capture   routesourcing.Capture
-	requested []int64
-	events    *[]string
+	capture routesourcing.Capture
+	checks  []routesourcing.AbsenceCheck
+	events  *[]string
 }
 
-func (f *captureFake) Capture(_ context.Context, ids []int64) routesourcing.Capture {
+func (f *captureFake) Capture(_ context.Context, check routesourcing.AbsenceCheck) routesourcing.Capture {
 	*f.events = append(*f.events, "capture osm")
-	f.requested = append(f.requested, ids...)
+	f.checks = append(f.checks, check)
 	return f.capture
 }
 
@@ -252,8 +252,29 @@ failed: 2
 	if status != 1 || stderr != "error: 3 records failed or have pending forecast target retirement; repeat the command to retry\n" {
 		t.Fatalf("status %d, stderr %q", status, stderr)
 	}
-	if !slices.Equal(h.capture.requested, routesourcing.OSMRelations) || len(h.sync.got) != 1 || h.released != 1 {
-		t.Fatalf("requested %v, synchronized %d captures, released %d", h.capture.requested, len(h.sync.got), h.released)
+	if !slices.Equal(h.capture.checks, []routesourcing.AbsenceCheck{routesourcing.ConfirmAbsences}) || len(h.sync.got) != 1 || h.released != 1 {
+		t.Fatalf("checks %v, synchronized %d captures, released %d", h.capture.checks, len(h.sync.got), h.released)
+	}
+}
+
+func TestSyncRoutesReportsAnIncompleteInventory(t *testing.T) {
+	for reason, want := range map[error]string{
+		fmt.Errorf("%w: stale", osmapi.ErrIncompleteInventory): "inventory_incomplete",
+		routesourcing.ErrInventoryDrop:                         "inventory_drop",
+	} {
+		h := newHarness(routesourcing.ScopeReport{Scope: osmScope, Incomplete: reason})
+		status, stdout, stderr := h.run("--source", "osm")
+		if status != 0 || stderr != "" || !strings.HasPrefix(stdout, "source: osm\ncomplete: false\nincomplete: "+want+"\nadded: 0\n") {
+			t.Fatalf("status %d, stdout %q, stderr %q", status, stdout, stderr)
+		}
+	}
+}
+
+func TestSyncRoutesSkipsAbsenceConfirmationsWithMaxNew(t *testing.T) {
+	h := newHarness()
+	if status, _, stderr := h.run("--source", "osm", "--max-new", "5"); status != 0 || stderr != "" ||
+		!slices.Equal(h.capture.checks, []routesourcing.AbsenceCheck{routesourcing.SkipAbsences}) {
+		t.Fatalf("status %d, checks %v, stderr %q", status, h.capture.checks, stderr)
 	}
 }
 
@@ -261,6 +282,7 @@ func TestSyncRoutesClassifiesProblems(t *testing.T) {
 	for err, want := range map[error]string{
 		osmapi.ErrRelationGone:            "relation_gone",
 		osmapi.ErrRelationNotFound:        "relation_not_found",
+		osmapi.ErrInventoryUnavailable:    "osm_inventory_unavailable",
 		mdt25.ErrUnavailable:              "elevation_service_unavailable",
 		publication.ErrRetirementPending:  "retirement_pending",
 		publication.ErrConflict:           "conflict",
@@ -285,6 +307,7 @@ func TestSyncRoutesClassifiesProblems(t *testing.T) {
 		xuntaapi.ErrInvalidTrack:               "invalid_track",
 		xuntaapi.ErrDiscontinuousTrack:         "discontinuous_track",
 		xuntaapi.ErrUnverifiedEndpoints:        "unverified_endpoints",
+		routesourcing.ErrInventoryDiscrepancy:  "inventory_discrepancy",
 		errors.New("absence is not verified"):  "unclassified",
 	} {
 		if got := omissionReason(fmt.Errorf("wrapped: %w", err)); got != want {

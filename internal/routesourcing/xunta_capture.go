@@ -96,23 +96,10 @@ func (c XuntaCapture) absence(ctx context.Context, id syncedroute.Identity) ([]W
 	if err != nil {
 		return nil, fmt.Errorf("find %s: %w", id, err)
 	}
-	if known == nil {
-		return nil, nil
+	if proof := absenceTarget(id, known); proof != nil {
+		return []WithdrawalEvidence{*proof}, nil
 	}
-	proof := WithdrawalEvidence{Identity: id, Cause: ConfirmedAbsent}
-	switch {
-	case known.Withdrawn && known.SourceWithdrawnThrough == 0:
-		return nil, nil // A manual withdrawal belongs to the operator.
-	case known.Public.Number > 0:
-		// Replay a source withdrawal so the catalog can finish retiring
-		// references or closing the replacement after a previous failure.
-		proof.PublicRevision = known.Public.Number
-	case known.Latest.Number > 0:
-		proof.PendingRevision = known.Latest.Number
-	default:
-		return nil, nil
-	}
-	return []WithdrawalEvidence{proof}, nil
+	return nil, nil
 }
 
 func xuntaRecord(stage xuntaapi.Stage, dataset xuntaapi.Dataset, derived derive.Result, elevationSHA256 string, extracted time.Time) (syncedroute.Record, error) {

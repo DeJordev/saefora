@@ -515,3 +515,33 @@ func (f fixture) xmlFor(id int64) []byte {
 	b.WriteString(" </relation>\n</osm>\n")
 	return []byte(b.String())
 }
+
+func TestEligible(t *testing.T) {
+	current := func(tags string) []byte {
+		return []byte(`<osm version="0.6"><relation id="7" version="3" timestamp="2026-12-01T10:00:00Z">` + tags + `</relation></osm>`)
+	}
+	for _, tc := range []struct {
+		name string
+		tags string
+		want bool
+	}{
+		{"admitted", `<tag k="type" v="route"/><tag k="route" v="foot"/><tag k="ref" v=" SL-G 4 "/>`, true},
+		{"lost reference", `<tag k="type" v="route"/><tag k="route" v="hiking"/>`, false},
+		{"composite reference", `<tag k="type" v="route"/><tag k="route" v="hiking"/><tag k="ref" v="PR-G 1;GR 2"/>`, false},
+		{"no longer hiking", `<tag k="type" v="route"/><tag k="route" v="bicycle"/><tag k="ref" v="PR-G 1"/>`, false},
+		{"superroute", `<tag k="type" v="superroute"/><tag k="route" v="hiking"/><tag k="ref" v="GR 1"/>`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := Eligible(current(tc.tags), 7)
+			if err != nil || got != tc.want {
+				t.Fatalf("Eligible() = %t, %v, want %t", got, err, tc.want)
+			}
+		})
+	}
+	if _, err := Eligible(current(""), 8); err == nil {
+		t.Fatal("Eligible() for another relation: error = nil")
+	}
+	if _, err := Eligible([]byte("<html/>"), 7); err == nil {
+		t.Fatal("Eligible() for a non-OSM document: error = nil")
+	}
+}

@@ -1,0 +1,5173 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.11 87bfad18",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-10T14:55:02Z",
+    "timestamp_areas_base": "2026-12-10T09:45:51Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "area",
+  "id": 3600349036
+},
+{
+  "type": "relation",
+  "id": 385098,
+  "tags": {
+    "distance": "150",
+    "from": "Santiago de Compostela",
+    "name": "Camiño de Fisterra-Muxía",
+    "name:gl": "Camiño de Fisterra-Muxía",
+    "network": "nwn",
+    "note": "most people walk this way leaving Santiago, so it is not really a pilgrimage trail, main route is Santiago to Finisterre",
+    "osmc:symbol": "blue:blue:shell_modern",
+    "pilgrimage": "Camino de Santiago",
+    "religion": "christian",
+    "route": "hiking",
+    "to": "Fisterra / Muxía",
+    "type": "route",
+    "wiki:symbol": "Symbol_Jakobsweg.png",
+    "wikidata": "Q31281727",
+    "wikipedia": "gl:Camiño de Fisterra-Muxía"
+  }
+},
+{
+  "type": "relation",
+  "id": 1102966,
+  "tags": {
+    "denomination": "roman_catholic",
+    "description": "A Coruña/Ferrol - Bruma - Santiago de Compostela",
+    "distance": "112",
+    "from": "Ferrol / A Coruña",
+    "name": "Camiño Inglés",
+    "name:en": "English Way",
+    "name:eo": "Jakoba Vojo de la Angloj",
+    "name:es": "Camino Inglés",
+    "name:eu": "Ingeles bidea",
+    "name:fr": "Chemin Anglais",
+    "name:gl": "Camiño Inglés",
+    "name:pl": "Angielska Droga św. Jakuba",
+    "name:pt": "Caminho Inglês",
+    "network": "iwn",
+    "network:type": "iwn",
+    "osmc:symbol": "blue:blue:shell_modern",
+    "pilgrimage": "yes",
+    "religion": "christian",
+    "route": "hiking",
+    "source": "https://www.caminodesantiago.gal/gl/planifica/as-rutas/camino-ingles",
+    "to": "Santiago de Compostela",
+    "type": "route",
+    "website": "https://www.caminodesantiago.gal/gl/planifica/as-rutas/camino-ingles",
+    "website:es": "https://www.caminodesantiago.gal/es/planifica/las-rutas/camino-ingles",
+    "wiki:symbol": "Symbol_Jakobsweg.png",
+    "wikidata": "Q5795426",
+    "wikipedia": "gl:Camiño Inglés"
+  }
+},
+{
+  "type": "relation",
+  "id": 1554697,
+  "tags": {
+    "alt_name": "Camiño da Costa (Galiza)",
+    "denomination": "catholic",
+    "description": "From Ribadeo to Arzúa, where it joins Camino Francés for the last 40 km up to Santiago",
+    "distance": "170",
+    "name": "Camiño do Norte (Galicia)",
+    "name:br": "Hent an Norzh (Galiza)",
+    "name:en": "Northern Route (Galiza)",
+    "name:es": "Camino del Norte (Galicia)",
+    "name:eu": "Donejakue bidea (Galiza)",
+    "name:gl": "Camiño do Norte (Galiza)",
+    "name:pt": "Caminho do Norte (Galiza)",
+    "network": "nwn",
+    "osmc:symbol": "blue:blue:shell_modern",
+    "pilgrimage": "yes",
+    "ref": "CdN",
+    "religion": "christian",
+    "route": "hiking",
+    "symbol": "yellow shell on blue;yellow arrow",
+    "type": "route",
+    "wiki:symbol": "Symbol_Jakobsweg.png",
+    "wikidata": "Q829469",
+    "wikipedia": "gl:Camiño do Norte"
+  }
+},
+{
+  "type": "relation",
+  "id": 1614485,
+  "tags": {
+    "distance": "118.5",
+    "from": "Vigo",
+    "name": "Sendeiro Rural de Galicia",
+    "name:es": "Sendero Rural de Galicia",
+    "name:gl": "Sendeiro Rural de Galicia",
+    "network": "nwn",
+    "operator": "Federación Galega de Montañismo",
+    "osmc:symbol": "red:white:red_lower:94:black",
+    "ref": "GR 94",
+    "route": "hiking",
+    "to": "Santiago de Compostela",
+    "type": "route",
+    "wikidata": "Q12399320",
+    "wikipedia": "gl:Rural de Galicia. G.R. 94"
+  }
+},
+{
+  "type": "relation",
+  "id": 1844694,
+  "tags": {
+    "denomination": "catholic",
+    "description": "some alternative routes that will not fit the main track (less known and transited)",
+    "distance": "140",
+    "foot": "yes",
+    "int_name": "Camino de Santiago",
+    "name": "Camiño Francés (Rutas alternativas)",
+    "name:br": "Hent Gall (Hentoù all)",
+    "network": "lwn",
+    "note": "Be careful to not map the bicycle way here. See the wiki.",
+    "osmc:symbol": "blue:blue:shell_modern",
+    "pilgrimage": "yes",
+    "religion": "christian",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 1868399,
+  "tags": {
+    "denomination": "catholic",
+    "distance": "263",
+    "name": "Camiño de Inverno",
+    "name:es": "Camino de Invierno",
+    "name:gl": "Camiño de Inverno",
+    "network": "nwn",
+    "osmc:symbol": "blue:blue:shell_modern",
+    "pilgrimage": "yes",
+    "religion": "christian",
+    "route": "hiking",
+    "source": "http://www.gpsies.com/map.do?fileId=kufspwavqgpbdkdu&authkey=D83E67C302D5C9EF4ABB65B864038D7809C6E2F6D1C045C7",
+    "symbol": "yellow arrow",
+    "type": "route",
+    "website": "https://caminodeinvierno.es/",
+    "wikidata": "Q60964413",
+    "wikipedia": "fr:Chemin d'Hiver"
+  }
+},
+{
+  "type": "relation",
+  "id": 2096316,
+  "tags": {
+    "alt_name": "Roteiro do río Sarela",
+    "name": "De ponte a ponte polo río Sarela",
+    "network": "lwn",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://www.parquefluvialdesantiago.org/roteiro-sarela/"
+  }
+},
+{
+  "type": "relation",
+  "id": 2163559,
+  "tags": {
+    "denomination": "roman_catholic",
+    "distance": "750",
+    "heritage": "1",
+    "heritage:operator": "whc",
+    "int_name": "Camiño de Santiago",
+    "name": "Camiño Francés - 08 Palas de Rei a Compostela",
+    "name:br": "Hent Gall - 08 Eus Palas de Rei da Sant-Jakez a Gompostel",
+    "name:es": "Camino Francés - 08 Palas de Rei a Compostela",
+    "name:eu": "Donejakue bidea (Frantses Bidea) - 08 Palas de Rei a Compostela",
+    "name:gl": "Camiño Francés - 08 Palas de Rei a Compostela",
+    "network": "iwn",
+    "note": "Be careful to not map the bicycle way here. See the wiki.",
+    "osmc:symbol": "blue:blue:shell_modern",
+    "pilgrimage": "Camiño de Santiago",
+    "religion": "christian",
+    "route": "hiking",
+    "section": "west (west)",
+    "symbol": "NNN",
+    "type": "route",
+    "wikidata": "Q1029584",
+    "wikipedia": "gl:Camiño Francés"
+  }
+},
+{
+  "type": "relation",
+  "id": 2163565,
+  "tags": {
+    "denomination": "catholic",
+    "distance": "750",
+    "int_name": "Camiño de Santiago",
+    "name": "Camino Francés - 07 Cacabelos a Palas de Rei",
+    "name:br": "Hent Gall - 07 Eus Cacabelos da bPalas de Rei",
+    "name:es": "Camino Francés - 07 Cacabelos a Palas de Rei",
+    "name:eu": "Donejakue bidea (Frantses Bidea) - 07 Cacabelos a Palas de Rei",
+    "name:gl": "Camiño Francés - 07 Cacabelos a Palas de Rei",
+    "network": "iwn",
+    "note": "Be careful to not map the bicycle way here. See the wiki.",
+    "osmc:symbol": "blue:blue:shell_modern",
+    "pilgrimage": "yes",
+    "ref": "66261",
+    "religion": "christian",
+    "route": "hiking",
+    "section": "west (east)",
+    "symbol": "NNN",
+    "type": "route",
+    "wikidata": "Q1029584",
+    "wikipedia": "gl:Camiño Francés"
+  }
+},
+{
+  "type": "relation",
+  "id": 2163939,
+  "tags": {
+    "distance": "11",
+    "name": "Etapa 8b: Variante da Proba de Burón",
+    "network": "nwn",
+    "osmc:symbol": "blue:blue:shell_modern",
+    "pilgrimage": "yes",
+    "religion": "christian",
+    "roundtrip": "no",
+    "route": "hiking",
+    "stage": "8",
+    "symbol": "yellow shell on blue;yellow arrow",
+    "type": "route",
+    "wiki:symbol": "Symbol_Jakobsweg.png"
+  }
+},
+{
+  "type": "relation",
+  "id": 2164353,
+  "tags": {
+    "description": "Granja to Santiago, connects with Via de la Plata which is South to North",
+    "distance": "400",
+    "from": "Granja de Moreruela",
+    "name": "Camino Sanabrés (Este) / Camiño Xabrés (Leste)",
+    "name:en": "Camino Sanabrés (East)",
+    "name:es": "Camino Sanabrés (Este)",
+    "name:gl": "Camiño Xabrés (Leste)",
+    "network": "nwn",
+    "osmc:symbol": "blue:blue:shell_modern",
+    "pilgrimage": "Camino de Santiago",
+    "religion": "christian",
+    "roundtrip": "no",
+    "route": "hiking",
+    "to": "A Alberguería",
+    "type": "route",
+    "wiki:symbol": "Symbol_Jakobsweg.png",
+    "wikidata": "Q41150",
+    "wikipedia": "es:Camino de Santiago"
+  }
+},
+{
+  "type": "relation",
+  "id": 2164354,
+  "tags": {
+    "description": "Granja to Santiago, connects with Via de la Plata which is South to North",
+    "distance": "400",
+    "from": "A Alberguería",
+    "name": "Camiño Xabrés (Oeste)",
+    "name:de": "Camino Sanabrés",
+    "name:es": "Camino Sanabrés (Oeste)",
+    "name:gl": "Camiño Xabrés (Oeste)",
+    "network": "nwn",
+    "osmc:symbol": "blue:blue:shell_modern",
+    "pilgrimage": "Camino de Santiago",
+    "religion": "christian",
+    "route": "hiking",
+    "to": "Santiago de Compostela",
+    "type": "route",
+    "wiki:symbol": "Symbol_Jakobsweg.png",
+    "wikidata": "Q41150",
+    "wikipedia": "es:Camino de Santiago"
+  }
+},
+{
+  "type": "relation",
+  "id": 2259725,
+  "tags": {
+    "name": "Tui - Caldelas - Tui",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:19:black",
+    "ref": "PR-G 19",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 2259878,
+  "tags": {
+    "name": "Paseo do Louro",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 2389913,
+  "tags": {
+    "distance": "15.3",
+    "name": "Sendero Quintá-Río Donsal",
+    "name:es": "Sendero Quintá-Río Donsal",
+    "name:gl": "Sendeiro de Quintá-Río Donsal",
+    "network": "rwn",
+    "operator": "Asociación Castaño y Nogal",
+    "osmc:symbol": "yellow:white:yellow_lower:164:black",
+    "ref": "PR-G 164",
+    "roundtrip": "no",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://www.asociacioncastanoynogal.com/"
+  }
+},
+{
+  "type": "relation",
+  "id": 2415483,
+  "tags": {
+    "name": "Senda litoral de Liméns-Areamilla",
+    "network": "lwn",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 2415545,
+  "tags": {
+    "name": "Sendeiro da Moura",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 2418246,
+  "tags": {
+    "name": "Sendeiro histórico de Mos",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:67:black",
+    "ref": "PR-G 67",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 2436453,
+  "tags": {
+    "name": "Camiño da Ventureira",
+    "route": "foot",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 2436454,
+  "tags": {
+    "name": "Senda dos encomendeiros",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 2536060,
+  "tags": {
+    "contact:phone": "+34 982370109",
+    "description": "Rutas de senderismos de galicia",
+    "from": "Pardiñas",
+    "name": "Ruta da agua de Guitiriz",
+    "network": "rwn",
+    "operator": "Concello de Guitiriz",
+    "osmc:symbol": "yellow:white:yellow_lower:99:black",
+    "ref": "PR-G 99",
+    "route": "hiking",
+    "to": "Capela e ponte",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 2583727,
+  "tags": {
+    "from": "San xuan da cova (mirador)",
+    "name": "Sendeiro de San Xoán da Cova",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:36:black",
+    "ref": "PR-G 36",
+    "route": "hiking",
+    "to": "Covelas",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 2591985,
+  "tags": {
+    "from": "Aciveiro",
+    "name": "Sendeiro Natural Aciveiro-Candán",
+    "network": "rwn",
+    "operator": "Galicia",
+    "osmc:symbol": "yellow:white:yellow_lower:100:black",
+    "ref": "PR-G 100",
+    "route": "hiking",
+    "to": "Aciveiro",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 2591989,
+  "tags": {
+    "name": "Rota da Ribeira do Ulla",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:93:black",
+    "ref": "PR-G 93",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 2598675,
+  "tags": {
+    "name": "Panorámico de Vigo",
+    "network": "nwn",
+    "osmc:symbol": "red:white:red_lower:53:black",
+    "ref": "GR 53",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 2598767,
+  "tags": {
+    "name": "Sendeiro das Greas",
+    "network": "nwn",
+    "osmc:symbol": "red:white:red_lower:58:black",
+    "ref": "GR 58",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 2598806,
+  "tags": {
+    "name": "Circular do Galiñeiro",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:1:black",
+    "ref": "PR-G 1",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 2598833,
+  "tags": {
+    "from": "Esgos",
+    "name": "Camiño Real de San Pedro de Rocas",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:4:black",
+    "ref": "PR-G 4",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "to": "Esgos",
+    "type": "route",
+    "website": "https://www.turismo.gal/recurso/-/detalle/33798/pr-g-4-camino-real-de-san-pedro-de-rocas"
+  }
+},
+{
+  "type": "relation",
+  "id": 2598849,
+  "tags": {
+    "name": "Galiñeiro-Aloia",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:2:black",
+    "ref": "PR-G 2",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 2608506,
+  "tags": {
+    "name": "Sendeiro das Greas",
+    "network": "nwn",
+    "osmc:symbol": "red:white:red_lower:58:black",
+    "ref": "GR 58",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 2824512,
+  "tags": {
+    "name": "Ruta dos Montes de San Cibrán",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:132:black",
+    "ref": "PR-G 132",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 3005937,
+  "tags": {
+    "name": "Sendeiro Frei Martín Sarmiento",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:64:black",
+    "ref": "PR-G 64",
+    "route": "hiking",
+    "state": "temporary",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 3170018,
+  "tags": {
+    "name": "Sendeiro das Fragas e levadas do Calvo e Deva",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:165:black",
+    "ref": "PR-G 165",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 3171938,
+  "tags": {
+    "name": "Ruta dos Tres Ríos",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:121:black",
+    "ref": "PR-G 121",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 3172155,
+  "tags": {
+    "ascent": "189",
+    "colour": "#ffff00",
+    "descent": "189",
+    "description": "O mar é o protagonista desta ruta que se pode definir como unha fermosísima excursión pola costa de Laxe, Soesto e Traba.",
+    "distance": "8",
+    "duration": "03:30",
+    "from": "Laxe",
+    "name": "Sendeiro Laxe-Traba",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:114:black",
+    "ref": "PR-G 114",
+    "roundtrip": "no",
+    "route": "hiking",
+    "symbol": "Gelber und Weißer Balken",
+    "to": "Traba",
+    "type": "route",
+    "website": "https://www.turismo.gal/recurso/-/detalle/277249645/pr-g-114-sendeiro-laxe-traba"
+  }
+},
+{
+  "type": "relation",
+  "id": 3172156,
+  "tags": {
+    "alt_name": "Sendeiro Laxe-Punta da Insua",
+    "ascent": "163",
+    "descent": "163",
+    "distance": "5.2",
+    "duration": "02:00",
+    "from": "Laxe",
+    "name": "Sendeiro Laxe-Punta Insua",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:70:black",
+    "ref": "PR-G 70",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "to": "Laxe",
+    "type": "route",
+    "website": "https://www.turismo.gal/recurso/-/detalle/33819/pr-g-70-sendeiro-laxe-punta-insua"
+  }
+},
+{
+  "type": "relation",
+  "id": 3172617,
+  "tags": {
+    "name": "Ruta dos ríos Vilacova e San Xusto",
+    "network": "lwn",
+    "operator": "Concello de Lousame",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://www.concellodelousame.gal/gl/turismo/rutas-de-sendeirismo/140-ruta-de-sendeirismo-rio-vilacoba-e-san-xusto"
+  }
+},
+{
+  "type": "relation",
+  "id": 3172666,
+  "tags": {
+    "description": "PR-G-125",
+    "name": "sendeiro de Visantoña",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:125:black",
+    "ref": "PR-G 125",
+    "route": "hiking",
+    "symbol": "PR-G-125",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 3172700,
+  "tags": {
+    "from": "Bamonde",
+    "name": "Roteiro da Batalla de Cacheiras",
+    "network": "lwn",
+    "operator": "Concello de Teo",
+    "route": "hiking",
+    "subject:wikidata": "Q20542418",
+    "to": "Montouto",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 3172784,
+  "tags": {
+    "name": "Ruta do Xabriña",
+    "name:gl": "Ruta do Xabriña",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:119:black",
+    "ref": "PR-G 119",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 3172813,
+  "tags": {
+    "distance": "10.8",
+    "name": "Ruta das Almiñas e foxo do lobo",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:109:black",
+    "ref": "PR-G 109",
+    "route": "hiking",
+    "source": "https://www.turismo.gal/recurso/-/detalle/277248486/pr-g109-rota-das-alminas-e-do-foxo-do-lobo?langId=es_ES&tp=6&ctre=23",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 3172832,
+  "tags": {
+    "name": "Sendeiro dos Muíños de Barosa",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:105:black",
+    "ref": "PR-G 105",
+    "route": "hiking",
+    "symbol": "PR-G 105",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 3173383,
+  "tags": {
+    "description": "Ruta local",
+    "name": "Caldas de Reis - Ruta",
+    "network": "Ruta local",
+    "operator": "Ruta local",
+    "route": "hiking",
+    "symbol": "Ruta local",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 3173499,
+  "tags": {
+    "name": "local",
+    "network": "local",
+    "operator": "local",
+    "route": "hiking",
+    "symbol": "local",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 3181385,
+  "tags": {
+    "name": "A Vía Escondida",
+    "network": "rwn",
+    "operator": "PRG",
+    "osmc:symbol": "yellow:white:yellow_lower:68:black",
+    "ref": "PR-G 68",
+    "route": "hiking",
+    "symbol": "PRG",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 3186603,
+  "tags": {
+    "fixme": "La fuente de la ruta no funciona, y parece muy desactualizada, la zona tiene senderos nuevos mucho más cuidados y muchos de los que indica están ya cerrados por la vegetación. También da vueltas innecesarias y errantes. Revisaría la ruta por completo.",
+    "name": "Costa Norte de Oleiros",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:87:black",
+    "ref": "PR-G 87",
+    "route": "hiking",
+    "source": "http://www.rutasasmarinas.com/ruta-5-costa-norte-oleiros",
+    "type": "route",
+    "website": "http://www.rutasasmarinas.com/ruta-5-costa-norte-oleiros"
+  }
+},
+{
+  "type": "relation",
+  "id": 3347840,
+  "tags": {
+    "colour": "blue",
+    "name": "Ruta Máxica",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 3501415,
+  "tags": {
+    "distance": "19.5",
+    "name": "As Fragas da Ribeira e Lostegal",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:147:black",
+    "ref": "PR-G 147",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "symbol": "franjas horizontales blanca-amarilla",
+    "symbol:en": "white-yellow horizontal bars",
+    "symbol:es": "franjas horizontales blanca-amarilla",
+    "type": "route",
+    "website": "https://www.turismo.gal/recurso/-/detalle/170526000748/pr-g-147-sendeiro-as-fragas-da-ribeira-e-do-lostegal?langId=es_ES&tp=6&ctre=23"
+  }
+},
+{
+  "type": "relation",
+  "id": 3599254,
+  "tags": {
+    "ascent": "905",
+    "distance": "18.7",
+    "duration": "06:00",
+    "name": "Canón do Sil - Santa Cristina",
+    "name:es": "Cañón del Sil - Santa Cristina",
+    "name:gl": "Canón do Sil - Santa Cristina",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:98:black",
+    "ref": "PR-G 98",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "symbol": "franjas horizontales blanca-amarilla",
+    "symbol:en": "white-yellow horizontal bars",
+    "symbol:es": "franjas horizontales blanca-amarilla",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 3631441,
+  "tags": {
+    "distance": "9",
+    "name": "Roteiro da Ermida",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:167:black",
+    "ref": "PR-G 167",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 3631442,
+  "tags": {
+    "distance": "12",
+    "name": "Ruta dos Megalitos",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:168:black",
+    "ref": "PR-G 168",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 3631551,
+  "tags": {
+    "ascent": "100",
+    "descent": "100",
+    "name": "Roteiro das Fervenzas de Toques",
+    "network": "rwn",
+    "operator": "FGM",
+    "osmc:symbol": "yellow:white:yellow_lower:166:black",
+    "ref": "PR-G 166",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 3668012,
+  "tags": {
+    "ascent": "230",
+    "descent": "23",
+    "description": "PR-G-142 - Ruta das Fervanzas - incompleto",
+    "distance": "21",
+    "name": "Ruta das Fervanzas",
+    "network": "rwn",
+    "operator": "FGM",
+    "osmc:symbol": "yellow:white:yellow_lower:142:black",
+    "ref": "PR-G 142",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 3728531,
+  "tags": {
+    "ascent": "350",
+    "descent": "90",
+    "description": "http://www.concellodeames.org/info.php?informacion=111&idioma=es&sec=102",
+    "distance": "7",
+    "name": "Ruta de riamonte",
+    "network": "lwn",
+    "operator": "concello de Ames",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 3736192,
+  "tags": {
+    "ascent": "20",
+    "descent": "30",
+    "description": "no mantenida",
+    "distance": "5",
+    "name": "riveira do rio tambre",
+    "network": "lwn",
+    "route": "hiking",
+    "symbol": "tipologia local",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 3860394,
+  "tags": {
+    "ascent": "300",
+    "descent": "200",
+    "distance": "7",
+    "name": "Os Cerqueiros",
+    "network": "lwn",
+    "operator": "Parque natural",
+    "ref": "4",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 3860395,
+  "tags": {
+    "ascent": "50",
+    "descent": "150",
+    "description": "suave",
+    "distance": "10",
+    "name": "Pena Fesa",
+    "network": "lwn",
+    "operator": "Ftahas do eume",
+    "ref": "5",
+    "roundtrip": "no",
+    "route": "hiking",
+    "symbol": "suave",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 3860412,
+  "tags": {
+    "name": "Os Cumios de Sanguiñedo",
+    "network": "lwn",
+    "operator": "Fragas Do eume",
+    "ref": "3",
+    "route": "hiking",
+    "symbol": "local",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 3916101,
+  "tags": {
+    "name": "Ruta do Mera",
+    "network": "lwn",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 4024615,
+  "tags": {
+    "distance": "12",
+    "name": "Ruta do Monte Faro",
+    "network": "rwn",
+    "operator": "Federación Española de Montaña y Escalada",
+    "osmc:symbol": "yellow:white:yellow_lower:7:black",
+    "ref": "PR-G 7",
+    "roundtrip": "no",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://www.turismo.gal/recurso/-/detalle/36338/pr-g-7-ruta-do-faro"
+  }
+},
+{
+  "type": "relation",
+  "id": 4096392,
+  "tags": {
+    "name": "Camiño Natural de San Rosendo",
+    "network": "rwn",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 4096778,
+  "tags": {
+    "name": "Camiño Natural do Río Barbantiño",
+    "operator": "Ministerio de Agricultura y Medio Ambiente",
+    "operator:type": "government",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 4147228,
+  "tags": {
+    "description": "Lugo - Camino del Norte (near Sobrado dos Monxes), well marked, mostly natural paths, avoiding roads, sometiimes you see yellow arrows, which is the more official way (mostly on small roads)",
+    "distance": "44",
+    "name": "Camino Primitivo (alternativa norte)",
+    "network": "nwn",
+    "osmc:symbol": "green:white:green_pointer",
+    "pilgrimage": "yes",
+    "ref": "CPN",
+    "religion": "christian",
+    "route": "hiking",
+    "symbol": "green arrow",
+    "type": "route",
+    "wiki:symbol": "Symbol_Jakobsweg.png",
+    "wikidata": "Q41150",
+    "wikipedia": "es:Camino de Santiago"
+  }
+},
+{
+  "type": "relation",
+  "id": 4224874,
+  "tags": {
+    "name": "Senda do Arenteiro",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:79:black",
+    "ref": "PR-G 79",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 4276094,
+  "tags": {
+    "name": "Sendero Fluvial Rio Grañal",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 4777136,
+  "tags": {
+    "ascent": "670",
+    "distance": "17",
+    "name": "Subida ao Monte da Muralla",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:15:black",
+    "ref": "PR-G 15",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 4834316,
+  "tags": {
+    "name": "Viacrucis",
+    "ref": "VC",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 4853921,
+  "tags": {
+    "name": "Sendeiro do río Aboal",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 4869170,
+  "tags": {
+    "bicycle": "yes",
+    "name": "Sendero del río Tea",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 5200853,
+  "tags": {
+    "name": "Senda da Fraga do Barragán",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:164:black",
+    "ref": "PR-G 164",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 5427724,
+  "tags": {
+    "fixme": "Añadir nombre y más información",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 5434597,
+  "tags": {
+    "distance": "6.6",
+    "name": "Ruta da Pedra e da Auga",
+    "name:en": "Stone and Water Route",
+    "name:es": "Ruta de la Piedra y del Agua",
+    "name:gl": "Ruta da Pedra e da Auga",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:170:black",
+    "ref": "PR-G 170",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 5434760,
+  "tags": {
+    "distance": "11",
+    "name": "Ruta do Río San Martiño",
+    "name:es": "Ruta del Río San Martin",
+    "name:gl": "Ruta do Río San Martiño",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:171:black",
+    "ref": "PR-G 171",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://www.turismo.gal/recurso/-/detalle/170512000119/pr-g-171-ruta-do-rio-san-martino"
+  }
+},
+{
+  "type": "relation",
+  "id": 5480612,
+  "tags": {
+    "ascent": "311",
+    "contact:website": "http://www.outeiroderei.org/docs/FOLLETO_PR-G_155.pdf",
+    "descent": "283",
+    "distance": "10.7",
+    "from": "Feira",
+    "name": "Miradoiro da Terra Chá",
+    "network": "rwn",
+    "operator": "Concello de Outeiro de Rei",
+    "osmc:symbol": "yellow:white:yellow_lower:7:black",
+    "ref": "PR-G 155",
+    "roundtrip": "no",
+    "route": "hiking",
+    "to": "Francos",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 5489221,
+  "tags": {
+    "name": "Ruta das Insuas do Miño",
+    "network": "lwn",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route",
+    "wheelchair": "no"
+  }
+},
+{
+  "type": "relation",
+  "id": 5507831,
+  "tags": {
+    "name": "Ruta do río de Ouro",
+    "network": "lwn",
+    "operator": "Concello de Foz",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 5510017,
+  "tags": {
+    "name": "Roteiro das Praias",
+    "operator": "Concello de Foz",
+    "route": "foot",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 5526128,
+  "tags": {
+    "distance": "136",
+    "name": "Transourensán",
+    "network": "nwn",
+    "osmc:symbol": "red:white:red_lower:56:black",
+    "ref": "GR 56",
+    "roundtrip": "no",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 5631924,
+  "tags": {
+    "name": "Camiño natural de San Rosendo (Foz - Mondoñedo)",
+    "name:es": "Camino natural de San Rosendo (Foz - Mondoñedo)",
+    "name:gl": "Camiño natural de San Rosendo (Foz - Mondoñedo)",
+    "network": "rwn",
+    "ref": "CSR",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 5674909,
+  "tags": {
+    "distance": "10.6",
+    "name": "Ruta de Sendeirismo das Bidueiras",
+    "network": "lwn",
+    "operator": "Consellería do Medio Rural",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 6056957,
+  "tags": {
+    "hiking": "lwn",
+    "name": "Ruta das Carballeiras do Dubra",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 6084982,
+  "tags": {
+    "fixme": "Añadir nombre",
+    "network": "lwn",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 6086885,
+  "tags": {
+    "distance": "4.4",
+    "name": "Ruta dos Miradoiros Lobeira - Faro das Lúas",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:126:black",
+    "ref": "PR-G 126",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 6095615,
+  "tags": {
+    "name": "Ruta dos Ancares",
+    "network": "rwn",
+    "operator": "Fempa",
+    "osmc:symbol": "yellow:white:yellow_lower:6:black",
+    "ref": "PR-AS 6",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 6251384,
+  "tags": {
+    "name": "Caminho Português de Nossa Senhora do Norte",
+    "name:gl": "Camiño Portugués de Nosa Señora do Norte",
+    "name:pt": "Caminho Português de Nossa Senhora do Norte",
+    "network": "nwn",
+    "osmc:symbol": "blue:blue:shell_modern",
+    "pilgrimage": "yes",
+    "ref": "CPC",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 6259246,
+  "tags": {
+    "denomination": "catholic",
+    "name": "Camiño Portugués Variante Espiritual",
+    "name:de": "Spiritueller Weg",
+    "name:es": "Camino Portugués variante espiritual",
+    "network": "nwn",
+    "osmc:symbol": "blue:blue:shell_modern",
+    "pilgrimage": "yes",
+    "religion": "christian",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 6259849,
+  "tags": {
+    "name": "Ruta do Umia",
+    "name:es": "Ruta do Umia",
+    "network": "lwn",
+    "osmc:symbol": "yellow:white:yellow_lower:173:black",
+    "ref": "PR-G 173",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 6271187,
+  "tags": {
+    "distance": "7",
+    "name": "Ruta do Río Chanca",
+    "name:es": "Ruta del Río Chanca",
+    "name:gl": "Ruta do Río Chanca",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:172:black",
+    "ref": "PR-G 172",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 6690032,
+  "tags": {
+    "name": "Ruta Cornería",
+    "network": "lwn",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 6690033,
+  "tags": {
+    "name": "Ruta Cornería",
+    "network": "lwn",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 6714598,
+  "tags": {
+    "name": "Planalto de Castro Laboreiro",
+    "network": "lwn",
+    "osmc:symbol": "red:yellow:red_lower:PCL:black",
+    "ref": "PCL",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 6994271,
+  "tags": {
+    "name": "Rota da Fraga da Becerreira",
+    "network": "rwn",
+    "operator": "Concello de Trabada",
+    "osmc:symbol": "yellow:white:yellow_lower:81:black",
+    "ref": "PR-G 81",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 6994272,
+  "tags": {
+    "distance": "7.9",
+    "name": "Rota do monte Roxal -Teixido",
+    "network": "rwn",
+    "operator": "Concello de Trabada",
+    "osmc:symbol": "yellow:white:yellow_lower:82:black",
+    "ref": "PR-G 82",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 7477955,
+  "tags": {
+    "name": "Sendeiro Histórico: Galicia",
+    "name:ca": "Sender Històric: Galícia",
+    "name:es": "Sendero Histórico: Galicia",
+    "name:gl": "Sendeiro Histórico: Galicia",
+    "network": "nwn",
+    "osmc:symbol": "red:white:red_lower:1:black",
+    "ref": "GR 1",
+    "roundtrip": "no",
+    "route": "hiking",
+    "symbol": "white strip on top of red strip",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 7514169,
+  "tags": {
+    "ascent": "74",
+    "descent": "78",
+    "distance": "18",
+    "name": "Ruta do Camiño do Miño",
+    "network": "lwn",
+    "operator": "Concello de Outeiro de Rei",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 7534244,
+  "tags": {
+    "denomination": "catholic",
+    "description": "Zamora-Braganza-Verín",
+    "distance": "200",
+    "foot": "yes",
+    "name": "Camino Portugués de la vía de la Plata",
+    "network": "nwn",
+    "osmc:symbol": "blue:blue:shell_modern",
+    "pilgrimage": "Camino de Santiago",
+    "religion": "christian",
+    "route": "hiking",
+    "type": "route",
+    "wiki:symbol": "Symbol_Jakobsweg.png"
+  }
+},
+{
+  "type": "relation",
+  "id": 7538341,
+  "tags": {
+    "description": "En esta etapa transitaremos por el corazón de O Camiño dos Faros y de A Costa da Morte. Una costa abrupta que recorreremos toda, parándonos en cada punto y contemplando la virginidad de sus paisajes. El pequeño Porto de Santa Mariña nos da acceso a la Pra",
+    "distance": "22.7",
+    "from": "Arou",
+    "name": "O Camiño dos faros. Etapa 5 Arou-Camariñas",
+    "network": "lwn",
+    "network:type": "Local",
+    "osmc:symbol": "green:white:green_dot",
+    "ref": "5",
+    "roundtrip": "no",
+    "route": "hiking",
+    "to": "Camariñas",
+    "type": "route",
+    "website": "https://www.caminodosfaros.com/etapa-5-arou-camarinas/"
+  }
+},
+{
+  "type": "relation",
+  "id": 7542697,
+  "tags": {
+    "denomination": "roman_catholic",
+    "description": "Faminhão-(Viseu)-Verín",
+    "distance": "205",
+    "name": "Caminho Português do Interior",
+    "network": "nwn",
+    "osmc:symbol": "blue:blue:shell_modern",
+    "pilgrimage": "Camino de Santiago",
+    "religion": "christian",
+    "route": "hiking",
+    "type": "route",
+    "wiki:symbol": "Symbol_Jakobsweg.png"
+  }
+},
+{
+  "type": "relation",
+  "id": 7542876,
+  "tags": {
+    "denomination": "catholic",
+    "description": "A Gudiña-Verín-Ourense",
+    "distance": "100",
+    "from": "A Gudiña",
+    "name": "Camiño Xabrés por Verín",
+    "name:es": "Camino Sanabrés por Verín",
+    "name:gl": "Camiño Xabrés por Verín",
+    "network": "nwn",
+    "osmc:symbol": "blue:blue:shell_modern",
+    "pilgrimage": "Camino de Santiago",
+    "religion": "christian",
+    "route": "hiking",
+    "to": "Pereiras",
+    "type": "route",
+    "via": "Verín",
+    "wiki:symbol": "Symbol_Jakobsweg.png"
+  }
+},
+{
+  "type": "relation",
+  "id": 7706902,
+  "tags": {
+    "name": "Ruta da Devesa da Rogueira",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:222:black",
+    "ref": "PR-G 222",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 7793688,
+  "tags": {
+    "name": "Ruta da Fraga Vella",
+    "network": "lwn",
+    "operator": "Concello de Mondoñedo",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 8054982,
+  "tags": {
+    "name": "Rota da Costa",
+    "name:es": "Ruta de la Costa",
+    "name:gl": "Rota da Costa",
+    "network": "lwn",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 8099566,
+  "tags": {
+    "description": "Vila Nova de Cerveira - A Guarda",
+    "name": "Camiño Portugués da Costa",
+    "name:gl": "Camiño Portugués da Costa",
+    "name:pt": "Caminho Português da Costa",
+    "network": "nwn",
+    "osmc:symbol": "blue:blue:shell_modern",
+    "pilgrimage": "yes",
+    "ref": "CPC",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 8142343,
+  "tags": {
+    "name": "Ruta dos Muíños",
+    "network": "lwn",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 8142348,
+  "tags": {
+    "name": "Ruta do Río Landro",
+    "network": "lwn",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 8142361,
+  "tags": {
+    "name": "Ruta do Penedo do Galo",
+    "network": "lwn",
+    "operator": "Concello de Viveiro+",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 8142376,
+  "tags": {
+    "name": "Via Crucis do Monte Castelo",
+    "network": "lwn",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 8142853,
+  "tags": {
+    "name": "Sendero Azul Playa de Abrela - Punta Socastro (Fuciño do Porco)",
+    "network": "lwn",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 8142942,
+  "tags": {
+    "distance": "13",
+    "name": "Costa de O Vicedo",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:156:black",
+    "ref": "PR-G 156",
+    "roundtrip": "no",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://www.turismo.gal/recurso/-/detalle/170526000694/pr-g-156-costa-do-vicedo?langId=es_ES&tp=6&ctre=23"
+  }
+},
+{
+  "type": "relation",
+  "id": 8145038,
+  "tags": {
+    "name": "Camiño do Pozo da Ferida",
+    "network": "lwn",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 8145051,
+  "tags": {
+    "name": "O Souto da Retorta",
+    "network": "lwn",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 8280580,
+  "tags": {
+    "name": "Roteiro Ecolóxico do Morrazo",
+    "network": "nwn",
+    "osmc:symbol": "red:white:red_lower:59:black",
+    "ref": "GR 59",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 8555649,
+  "tags": {
+    "name": "Ruta a Peña Trevinca (desde la Laguna de los Peces, Sanabria)",
+    "name:es": "Ruta a Peña Trevinca (desde la Laguna de los Peces, Sanabria)",
+    "name:gl": "Ruta a Pena Trevinca desde a Lagúa dos Peixes",
+    "network": "lwn",
+    "roundtrip": "no",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 9039191,
+  "tags": {
+    "name": "Sendeiro dos Pescadores",
+    "name:es": "Sendero de los Pescadores",
+    "name:gl": "Sendeiro dos Pescantíns",
+    "network": "rwn",
+    "network:type": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:112:black",
+    "ref": "PR-G 112",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 9044119,
+  "tags": {
+    "description": "alternative route marked by green arrows",
+    "name": "Camiño Portugués da Costa (Freixo)",
+    "name:gl": "Camiño Portugués da Costa (Freixo)",
+    "name:pt": "Caminho Português da Costa (Freixo)",
+    "network": "nwn",
+    "osmc:symbol": "green:white:green_arrow",
+    "pilgrimage": "yes",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 9044581,
+  "tags": {
+    "description": "details on gronze.com",
+    "name": "Camiño Portugués da Costa (Litoral)",
+    "name:gl": "Camiño Portugués da Costa (Litoral)",
+    "name:pt": "Caminho Português da Costa (Litoral)",
+    "network": "nwn",
+    "osmc:symbol": "blue:blue:shell_modern",
+    "pilgrimage": "yes",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 9499480,
+  "tags": {
+    "name": "Rota de subida ao Picato",
+    "network": "rwn",
+    "operator": "Concello de Trabada",
+    "osmc:symbol": "yellow:white:yellow_lower:84:black",
+    "ref": "PR-G 84",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://www.turismo.gal/recurso/-/detalle/33828/pr-g-84-ruta-de-subida-ao-picato?langId=es_ES&tp=6&ctre=23"
+  }
+},
+{
+  "type": "relation",
+  "id": 9503482,
+  "tags": {
+    "distance": "11.2",
+    "name": "Rota do Vento",
+    "network": "rwn",
+    "operator": "Concello de Trabada",
+    "osmc:symbol": "yellow:white:yellow_lower:83:black",
+    "ref": "PR-G 83",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://www.turismo.gal/recurso/-/detalle/200505000006/pr-g-83-ruta-do-vento?langId=es_ES&tp=6&ctre=23"
+  }
+},
+{
+  "type": "relation",
+  "id": 9523896,
+  "tags": {
+    "distance": "10.3",
+    "name": "Ruta da Fraga da Vilapena",
+    "network": "rwn",
+    "operator": "Concello de Trabada",
+    "osmc:symbol": "yellow:white:yellow_lower:85:black",
+    "ref": "PR-G 85",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://www.turismo.gal/recurso/-/detalle/200506000008/pr-g-85-ruta-da-fraga-de-vilapena?langId=es_ES&tp=6&ctre=23"
+  }
+},
+{
+  "type": "relation",
+  "id": 10322598,
+  "tags": {
+    "ascent": "155",
+    "descent": "107",
+    "description": "Dende a igrexa de San Martiño de Cerceda ata a praia fluvial de Portobrea",
+    "distance": "8.2",
+    "name": "Ruta Cerceda - Portobrea",
+    "network": "rwn",
+    "operator": "Federación Galega de Montañismo",
+    "osmc:symbol": "yellow:white:yellow_lower:131:black",
+    "ref": "PR-G 131",
+    "route": "hiking",
+    "sac_scale": "hiking",
+    "symbol": "White bar on top and yellow bar on bottom",
+    "trail_visibility": "bad",
+    "type": "route",
+    "website": "https://www.cerceda.org/attachments/varios/1309948727F_PRG131.pdf"
+  }
+},
+{
+  "type": "relation",
+  "id": 10464208,
+  "tags": {
+    "denomination": "roman_catholic",
+    "description": "some alternative routes that will not fit the main track (Historic route before 2017)",
+    "name": "Camiño Inglés (rutas alternativas)",
+    "name:en": "English Way (alternative route)",
+    "network": "nwn",
+    "osmc:symbol": "blue:blue:shell_modern",
+    "pilgrimage": "yes",
+    "religion": "christian",
+    "route": "hiking",
+    "source": "https://www.caminodesantiago.gal/gl/planifica/as-rutas/camino-ingles",
+    "type": "route",
+    "website": "https://www.caminodesantiago.gal/gl/planifica/as-rutas/camino-ingles",
+    "wiki:symbol": "Symbol_Jakobsweg.png",
+    "wikidata": "Q5795426",
+    "wikipedia": "gl:Camiño Inglés"
+  }
+},
+{
+  "type": "relation",
+  "id": 10526092,
+  "tags": {
+    "distance": "28",
+    "name": "Etapa 11: San Romao da Retorta - Melide",
+    "network": "nwn",
+    "osmc:symbol": "blue:blue:shell_modern",
+    "pilgrimage": "yes",
+    "religion": "christian",
+    "roundtrip": "no",
+    "route": "hiking",
+    "stage": "11",
+    "symbol": "yellow shell on blue;yellow arrow",
+    "type": "route",
+    "wiki:symbol": "Symbol_Jakobsweg.png"
+  }
+},
+{
+  "type": "relation",
+  "id": 10868596,
+  "tags": {
+    "description": "Uma peregrinação de Braga, Portugal a Santiago de Compostela, Galiza, seguindo uma rota mais direta para o interior",
+    "distance": "242",
+    "from": "Braga (Portugal)",
+    "name": "Caminho da Geira e dos Arrieiros",
+    "network": "iwn",
+    "osmc:symbol": "blue:blue:shell_modern",
+    "ref": "GRA",
+    "roundtrip": "no",
+    "route": "hiking",
+    "to": "Santiago de Compostela (Galiza)",
+    "type": "route",
+    "website": "https://www.debragaasantiago.com/geira-arrieiros/",
+    "wikidata": "Q115322004"
+  }
+},
+{
+  "type": "relation",
+  "id": 10978812,
+  "tags": {
+    "colour": "red",
+    "name": "Roteiro Illas Cíes 4: O Monteagudo",
+    "name:es": "Ruta Islas Cíes 4: O Monteagudo",
+    "name:gl": "Roteiro Illas Cíes 4: O Monteagudo",
+    "network": "lwn",
+    "osmc:symbol": "red:white:red_circle:4:black",
+    "ref": "4",
+    "roundtrip": "no",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 10978813,
+  "tags": {
+    "colour": "blue",
+    "name": "Roteiro Illas Cíes 3: O Alto do Príncipe",
+    "name:es": "Ruta Islas Cíes 3: Alto do Príncipe",
+    "name:gl": "Roteiro Illas Cíes 3: O Alto do Príncipe",
+    "network": "lwn",
+    "osmc:symbol": "blue:white:blue_circle:3:black",
+    "ref": "3",
+    "roundtrip": "no",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 10978814,
+  "tags": {
+    "colour": "green",
+    "name": "Roteiro Illas Cíes 2: O Faro da Porta",
+    "name:es": "Ruta Islas Cíes 2: O Faro da Porta",
+    "name:gl": "Roteiro Illas Cíes 2: O Faro da Porta",
+    "network": "lwn",
+    "osmc:symbol": "green:white:green_circle:2:black",
+    "ref": "2",
+    "roundtrip": "no",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 10978815,
+  "tags": {
+    "colour": "orange",
+    "name": "Roteiro Illas Cíes 1: O Monte Faro",
+    "name:es": "Ruta Islas Cíes 1: Monte Faro",
+    "name:gl": "Roteiro Illas Cíes 1: O Monte Faro",
+    "network": "lwn",
+    "osmc:symbol": "orange:white:orange_circle:1:black",
+    "ref": "1",
+    "roundtrip": "no",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 11075472,
+  "tags": {
+    "name": "Via Mariana",
+    "network": "nwn",
+    "osmc:symbol": "blue:blue:shell_modern",
+    "route": "hiking",
+    "type": "route",
+    "website": "http://viamarianalusogalaica.eu/"
+  }
+},
+{
+  "type": "relation",
+  "id": 11084647,
+  "tags": {
+    "colour": "#2AA086",
+    "description": "Pazo do Cotón, Pedra Mámoa, Bergando, Fontemirón, Pazo de Baladrón, A Ponte Maceira, Camiño de Fisterra, Pazo de Albariña, Pazo do Cotón",
+    "distance": "15.5",
+    "name": "Ruta dos Tres Pazos",
+    "network": "lwn",
+    "operator": "Concello de Negreira",
+    "osmc:symbol": "green:green:white_hiker:3 Pazos:white",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "source": "Concello de Negreira",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 11094727,
+  "tags": {
+    "colour": "#2AA086",
+    "description": "Ponte da Pedra, Mina, Montes de Lueiro, Lobios, Fonte da Cova, San Xoán do Carballoso",
+    "distance": "8",
+    "name": "Roteiro de Ponte da Pedra a San Xoán do Carballoso",
+    "network": "lwn",
+    "operator": "Concello de Negreira",
+    "osmc:symbol": "green:green:white_hiker:Local:white",
+    "roundtrip": "no",
+    "route": "hiking",
+    "symbol": "white hiker over green ground",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 11168716,
+  "tags": {
+    "distance": "185",
+    "from": "Ameijoeira",
+    "name": "Grande Rota Peneda-Gerês",
+    "network": "rwn",
+    "official_name": "GR50 Grande Rota Peneda-Gerês",
+    "operator": "ADERE Peneda Gerês",
+    "osmc:symbol": "red:white:red_lower:GR50:black",
+    "ref": "GR 50",
+    "route": "hiking",
+    "symbol": "White over Red",
+    "to": "Tourém",
+    "type": "route",
+    "website": "https://www.walkingpenedageres.pt/pt/"
+  }
+},
+{
+  "type": "relation",
+  "id": 11234329,
+  "tags": {
+    "name": "Vía Romana XIX",
+    "network": "iwn",
+    "operator": "INTERREG III A - Cooperación Transfronteriza España-Portugal",
+    "osmc:symbol": "orange:orange:tower:XIX:white",
+    "route": "hiking",
+    "symbol": "Torre negra sobre fondo laranxa",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 11482448,
+  "tags": {
+    "description": "La cuarta es la etapa más riquiña, corta y fácil y es la más indicada para iniciarse en esto de O Camiño dos Faros. Después de recorrer el Monte da Insua y el Faro de Laxe subimos al Peñón de Soesto para contemplar su maravillosa playa. Continuamos nuestr",
+    "distance": "17.7",
+    "from": "Laxe",
+    "name": "O Camiño dos Faros: Etapa 4 Laxe-Arou",
+    "network": "lwn",
+    "network:type": "Local",
+    "osmc:symbol": "green:white:green_dot",
+    "ref": "4",
+    "roundtrip": "no",
+    "route": "hiking",
+    "to": "Arou",
+    "type": "route",
+    "website": "https://www.caminodosfaros.com/etapa-4-laxe-arou/"
+  }
+},
+{
+  "type": "relation",
+  "id": 11496223,
+  "tags": {
+    "from": "Ribeira do Bispo",
+    "name": "Ruta Ribeira do Bispo - Miradoiro de Augas Caídas",
+    "network": "rwn",
+    "network:type": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:204:black",
+    "ref": "PR-G 204",
+    "route": "hiking",
+    "to": "Miradoiro Augas Caídas",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 11496522,
+  "tags": {
+    "distance": "6.4",
+    "from": "Ponte do Porto",
+    "name": "Ruta Ponte do Porto - Ponte Ulló",
+    "network": "rwn",
+    "network:type": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:212:black",
+    "ref": "PR-G 212",
+    "roundtrip": "no",
+    "route": "hiking",
+    "to": "Ponte Ulló",
+    "type": "route",
+    "website": "https://www.turismo.gal/recurso/-/detalle/200527000188/pr-g-212-ruta-ponte-do-porto-ponte-ullo?langId=es_ES&tp=6&ctre=23"
+  }
+},
+{
+  "type": "relation",
+  "id": 11500697,
+  "tags": {
+    "distance": "9.3",
+    "from": "O Morgallón",
+    "name": "Morgallón - Río Sor - Morgallon",
+    "network": "rwn",
+    "network:type": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:8:black",
+    "ref": "PR-G 8",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "to": "O Morgallón",
+    "type": "route",
+    "website": "https://www.turismo.gal/recurso/-/detalle/33804/pr-g-8-morgallon-rio-sor-morgallon?langId=es_ES&tp=6&ctre=23"
+  }
+},
+{
+  "type": "relation",
+  "id": 11500869,
+  "tags": {
+    "description": "O Camiño dos Faros comienza por el más pequeño, pero no por eso el menos importante. La primera etapa de nuestra ruta empieza en la pequeña luz de entrada del Puerto de Malpica para llegar a la Playa de Niñóns después de recorrer 22 Km, con mucho sube-baj",
+    "distance": "21.3",
+    "from": "Malpica",
+    "name": "O Camiño dos Faros. Etapa 1 Malpica-Niñóns",
+    "network": "lwn",
+    "network:type": "Local",
+    "osmc:symbol": "green:white:green_dot",
+    "ref": "1",
+    "route": "hiking",
+    "to": "Niñóns",
+    "type": "route",
+    "website": "https://www.caminodosfaros.com/etapa-1-malpica-ninons/"
+  }
+},
+{
+  "type": "relation",
+  "id": 11516508,
+  "tags": {
+    "description": "En este camino de diversidad natural única no podía faltar esta última etapa. Desde Nemiña a Fisterra una sucesión de acantilados y playas parecen ir surgiendo sin que haya manera de pararlos, uno tras otro. Entre medias, historias como las del Cason o la",
+    "distance": "26.9",
+    "from": "Nemiña",
+    "name": "O Camiño dos Faros: Etapa 8 Nemiña-Faro Fisterra",
+    "network": "lwn",
+    "network:type": "Local",
+    "osmc:symbol": "green:white:green_dot",
+    "ref": "8",
+    "roundtrip": "no",
+    "route": "hiking",
+    "to": "Cabo de Finsterre",
+    "type": "route",
+    "website": "https://www.caminodosfaros.com/etapa-8-nemina-cabo-finisterre/"
+  }
+},
+{
+  "type": "relation",
+  "id": 11518010,
+  "tags": {
+    "description": "La costa de Muxía hasta el Faro Touriñán es una costa agreste y casi inaccesible que los trasnos conseguimos unir creando una ruta espectacular. Estamos en el tramo más duro del camino y debemos tomarlo con tranquilidad hasta llegar a la Praia de Moreira.",
+    "distance": "25.3",
+    "from": "Muxia",
+    "name": "O Camiño dos Faros: Etapa 7 Muxía-Nemiña",
+    "network": "lwn",
+    "network:type": "Local",
+    "osmc:symbol": "green:white:green_dot",
+    "ref": "7",
+    "route": "hiking",
+    "to": "Nemiña",
+    "type": "route",
+    "website": "https://www.caminodosfaros.com/etapa-7-muxia-nemina/"
+  }
+},
+{
+  "type": "relation",
+  "id": 11518844,
+  "tags": {
+    "description": "La sexta es la etapa más larga de este camino pero también es totalmente plana. En ella recorreremos toda la Ría de Camariñas, con unos paisajes más suaves y hermosas aldeas que nos van a dar otro punto de visión a la ruta. En la segunda parte, tranquilos",
+    "distance": "32.6",
+    "from": "Camariñas",
+    "name": "O Camiño dos Faros: Etapa 6 Camariñas-Muxía",
+    "network": "lwn",
+    "osmc:symbol": "green:white:green_dot",
+    "ref": "6",
+    "roundtrip": "no",
+    "route": "hiking",
+    "to": "Muxía",
+    "type": "route",
+    "website": "https://www.caminodosfaros.com/etapa-6-camarinas-muxia/"
+  }
+},
+{
+  "type": "relation",
+  "id": 11521478,
+  "tags": {
+    "description": "El Estuario do Anllóns da inicio a la tercera etapa que nos adentrará en las construcciones de nuestros ancestros en Borneiro y Dombate, antes de subir al Monte Castelo de Lourido, cima de este Camiño dos Faros. A partir de ahí, bajaremos de nuevo a la rí",
+    "distance": "25.2",
+    "from": "Ponteceso",
+    "name": "O Camiño dos Faros: Etapa 3 Ponteceso-Laxe",
+    "network": "lwn",
+    "network:type": "Local",
+    "osmc:symbol": "green:white:green_dot",
+    "ref": "3",
+    "roundtrip": "no",
+    "route": "hiking",
+    "to": "Laxe",
+    "type": "route",
+    "website": "https://www.caminodosfaros.com/etapa-3-ponteceso-laxe/"
+  }
+},
+{
+  "type": "relation",
+  "id": 11527734,
+  "tags": {
+    "description": "La segunda etapa nos traslada por una variedad infinita de paisajes desde Niñóns a Ponteceso. Las primeras ensenadas y calas solitarias nos llevan a los acantilados del Cabo Roncudo y, de ahí, al interior de la Ría de Corme-Laxe, donde todo vuelve a cambi",
+    "distance": "26.1",
+    "from": "Niñóns",
+    "name": "O Camiño dos Faros: Etapa 2 Niñóns-Ponteceso",
+    "network": "lwn",
+    "network:type": "Local",
+    "osmc:symbol": "green:white:green_dot",
+    "ref": "2",
+    "roundtrip": "no",
+    "route": "hiking",
+    "to": "Ponteceso",
+    "type": "route",
+    "website": "https://www.caminodosfaros.com/"
+  }
+},
+{
+  "type": "relation",
+  "id": 11537853,
+  "tags": {
+    "name": "Sendeiro Local de Coruxo",
+    "network": "lwn",
+    "osmc:symbol": "green:white:green_lower:SLC:black",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 11561600,
+  "tags": {
+    "name": "Sendeiro Local de Saiáns",
+    "network": "lwn",
+    "osmc:symbol": "green:white:green_lower:SLS:black",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 11568643,
+  "tags": {
+    "name": "Sendeiro Local de Zamáns",
+    "network": "lwn",
+    "osmc:symbol": "green:white:green_lower:SLZ:black",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 11726783,
+  "tags": {
+    "name": "Sendeiro Local de Candeán",
+    "network": "lwn",
+    "osmc:symbol": "green:white:green_lower:SLC:black",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 11797066,
+  "tags": {
+    "name": "Ruta de senderismo Pozas de Melón",
+    "network": "lwn",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 11961357,
+  "tags": {
+    "name": "Senda do Lérez",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 11961358,
+  "tags": {
+    "distance": "6",
+    "name": "Sendeiro fluvial do Río Dos Gafos",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://www.edu.xunta.gal/centros/ceipcampolongo/system/files/Sendeiro%20Gafos.pdf"
+  }
+},
+{
+  "type": "relation",
+  "id": 11963253,
+  "tags": {
+    "name": "Xunqueira de Alba",
+    "route": "hiking",
+    "source": "https://www.visit-pontevedra.com/es/naturaleza/enil-xunqueira-de-alba",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 11963254,
+  "tags": {
+    "name": "Pontillón do Castro",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 12001714,
+  "tags": {
+    "from": "A Seara",
+    "name": "Ruta da Lagoa da Lucenza",
+    "network": "rwn",
+    "network:type": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:184:black",
+    "ref": "PR-G 184",
+    "route": "hiking",
+    "to": "A Seara",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 12003551,
+  "tags": {
+    "from": "Cibrisqueiros",
+    "name": "Ruta de Cibrisqueiros a San Cosmede",
+    "network": "rwn",
+    "network:type": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:181:black",
+    "ref": "PR-G 181",
+    "route": "hiking",
+    "to": "San Cosmede",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 12097648,
+  "tags": {
+    "name": "Sendeiro Local de Valadares",
+    "network": "lwn",
+    "osmc:symbol": "green:white:green_lower:SLV:black",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 12097913,
+  "tags": {
+    "name": "Sendeiro Local de Oia",
+    "network": "lwn",
+    "osmc:symbol": "green:white:green_lower:SLO:black",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 12181204,
+  "tags": {
+    "ascent": "170",
+    "descent": "174",
+    "description": "Ruta casi circular que puede hacerse en los dos sentidos partiendo del pueblo de A Ponte do Porto.",
+    "distance": "3.9",
+    "from": "Ponte do Porto",
+    "name": "Ruta dos Muíños da Ponte do Porto",
+    "network": "lwn",
+    "network:type": "Local",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "to": "Ponte do Porto",
+    "type": "route",
+    "website": "https://www.turismocamarinas.net/wp-content/uploads/2014/11/Topoguia-Muinos.pdf"
+  }
+},
+{
+  "type": "relation",
+  "id": 12295715,
+  "tags": {
+    "ascent": "139",
+    "colour": "Amarelo",
+    "distance": "7.3",
+    "name": "Roteiro do Río Mercurín",
+    "network": "rwn",
+    "operator": "Concello de Ordes",
+    "osmc:symbol": "yellow:white:yellow_lower:243:black",
+    "ref": "PR-G 243",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "start_date": "2019",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 12300074,
+  "tags": {
+    "ascent": "138",
+    "distance": "6.76",
+    "name": "Roteiro de San Paio",
+    "network": "rwn",
+    "operator": "Concello de Ordes",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 12302485,
+  "tags": {
+    "ascent": "170",
+    "distance": "22",
+    "from": "Bardaos",
+    "name": "Ruta dos Camiños Vellos de Tordoia",
+    "network": "rwn",
+    "operator": "Concello de Tordoia",
+    "osmc:symbol": "yellow:white:yellow_lower:88:black",
+    "ref": "PR-G 88",
+    "roundtrip": "no",
+    "route": "hiking",
+    "to": "Vilar",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 12335762,
+  "tags": {
+    "name": "Sendeiro Local de Matamá-Comesaña",
+    "network": "lwn",
+    "osmc:symbol": "green:white:green_lower:SLMC:black",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 12357395,
+  "tags": {
+    "name": "Sendeiro Local de Bembrive-Beade",
+    "network": "lwn",
+    "osmc:symbol": "green:white:green_lower:SLBB:black",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 12360804,
+  "tags": {
+    "name": "Sendeiro Local de Cabral",
+    "network": "lwn",
+    "osmc:symbol": "green:white:green_lower:SLC:black",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 12695934,
+  "tags": {
+    "from": "Fonteantiga",
+    "name": "Camiño Natural dos Arrieiros",
+    "name:gl": "Camiño Natural dos Arrieiros",
+    "network": "rwn",
+    "operator": "Ministerio de Agricultura",
+    "operator:type": "government",
+    "roundtrip": "no",
+    "route": "hiking",
+    "to": "O Penedo",
+    "type": "route",
+    "website": "https://www.mapa.gob.es/es/desarrollo-rural/temas/caminos-naturales/caminos-naturales/sector-noroeste/dos-arrieiros/default.aspx"
+  }
+},
+{
+  "type": "relation",
+  "id": 12696012,
+  "tags": {
+    "name": "Camiño Natural da Ribeira Sacra",
+    "name:es": "Camino Natural de la Ribera Sacra",
+    "name:gl": "Camiño Natural da Ribeira Sacra",
+    "network": "rwn",
+    "operator": "Ministerio de Agricultura, Pesca y Alimentación",
+    "operator:type": "government",
+    "roundtrip": "no",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://www.mapa.gob.es/es/desarrollo-rural/temas/caminos-naturales/caminos-naturales/sector-noroeste/ribeira-sacra/default.aspx"
+  }
+},
+{
+  "type": "relation",
+  "id": 12786089,
+  "tags": {
+    "denomination": "catholic",
+    "from": "A Guarda",
+    "name": "Camiño Portugués da Costa (A Guarda - Redondela)",
+    "name:en": "Camiño Portugués Coastal Route (A Guarda - Redondela)",
+    "name:gl": "Camiño Portugués da Costa (A Guarda - Redondela)",
+    "name:pt": "Caminho Português da Costa (A Guarda - Redondela)",
+    "network": "nwn",
+    "osmc:symbol": "blue:blue:shell_modern",
+    "pilgrimage": "Camino de Santiago",
+    "religion": "christian",
+    "roundtrip": "no",
+    "route": "hiking",
+    "to": "Redondela",
+    "type": "route",
+    "wiki:symbol": "Symbol_Jakobsweg.png",
+    "wikidata": "Q1029533"
+  }
+},
+{
+  "type": "relation",
+  "id": 12786090,
+  "tags": {
+    "alt_name": "Caminhos de Santiago dos Portugueses;Caminho Português",
+    "denomination": "catholic",
+    "name": "Caminho Português de Santiago",
+    "name:de": "Portugiesischer Jakobsweg",
+    "name:en": "Portuguese Way of St. James",
+    "name:es": "Camino Portugués",
+    "name:gl": "Camiño Portugués de Santiago",
+    "name:it": "Cammino portoghese di Santiago",
+    "name:pl": "Portugalska Droga św. Jakuba",
+    "name:pt": "Caminho Português de Santiago",
+    "network": "nwn",
+    "osmc:symbol": "blue:blue:shell_modern",
+    "pilgrimage": "Camino de Santiago",
+    "ref": "CP",
+    "religion": "christian",
+    "roundtrip": "no",
+    "route": "hiking",
+    "type": "route",
+    "wiki:symbol": "Symbol_Jakobsweg.png",
+    "wikidata": "Q1029533",
+    "wikipedia": "pt:Caminho Português de Santiago"
+  }
+},
+{
+  "type": "relation",
+  "id": 12837587,
+  "tags": {
+    "name": "Ruta dos Muíños de Coiro",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 12841996,
+  "tags": {
+    "name": "Sendeiro circular da serra da Madalena",
+    "network": "lwn",
+    "network:type": "Local",
+    "operator": "Concello de Cangas do Morrazo",
+    "osmc:symbol": "yellow:white:yellow_lower",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://cangas.gal/es/areas/turismo/rutas/sendero-circular-de-la-sierra-de-la-madalena"
+  }
+},
+{
+  "type": "relation",
+  "id": 12842734,
+  "tags": {
+    "name": "Sendeiro da Fraga de Coiro",
+    "name:es": "Sendero del Bosque de Coiro",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 12842735,
+  "tags": {
+    "name": "Sendeiro das pedras de Coiro",
+    "name:es": "Sendero de las piedras de Coiro",
+    "operator": "Concello de Cangas",
+    "osmc:symbol": "yellow:white:yellow_lower",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "source": "https://es.wikiloc.com/rutas-senderismo/sendeiro-das-pedras-de-coiro-68188630",
+    "type": "route",
+    "website": "https://cangas.gal/es/areas/turismo/rutas/sendero-circular-de-las-piedras-de-coiro"
+  }
+},
+{
+  "type": "relation",
+  "id": 12858963,
+  "tags": {
+    "colour": "#008000",
+    "name": "Sendeiro dos Bosques Máxicos do Castro de Caldelas",
+    "name:es": "Sendero de los Bosques Mágicos de Castro",
+    "name:gl": "Sendeiro dos Bosques Máxicos do Castro de Caldelas",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:213:black",
+    "ref": "PR-G 213",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 12859611,
+  "tags": {
+    "colour": "#800080",
+    "name": "Sendeiro do Miradoiro de Matacás",
+    "name:es": "Sendero del Mirador de Matacás",
+    "name:gl": "Sendeiro do Miradoiro de Matacás",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:237:black",
+    "ref": "PR-G 237",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 12859689,
+  "tags": {
+    "colour": "#FF8C00",
+    "name": "Roteiros de Matacás",
+    "network": "lwn",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 12868298,
+  "tags": {
+    "ascent": "409",
+    "colour": "yellow-white",
+    "descent": "409",
+    "distance": "21.8",
+    "duration": "07:00",
+    "from": "Camariñas",
+    "name": "Ruta da Costa da Morte",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:158:black",
+    "ref": "PR-G 158",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "to": "Camariñas",
+    "type": "route",
+    "website": "https://www.turismo.gal/recurso/-/detalle/150602000013/pr-g-158-ruta-da-costa-da-morte"
+  }
+},
+{
+  "type": "relation",
+  "id": 12871615,
+  "tags": {
+    "ascent": "46",
+    "descent": "4",
+    "description": "Esta ruta pertenece a la categoría de Rutas de Camariñasseñalizadas en color morado, es la nº 1 (RC-1) de estas rutas diseñadas y señalizadas por el Ayuntamiento de Camariñas.",
+    "distance": "5",
+    "from": "Parroquia de Xaviña",
+    "name": "Ruta de la Insua",
+    "network": "lwn",
+    "network:type": "lwn",
+    "ref": "RC-1",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "to": "Parroquia de Xaviña",
+    "type": "route",
+    "website": "https://www.turismocamarinas.net/wp-content/uploads/2014/11/Topoguia-Insua.pdf"
+  }
+},
+{
+  "type": "relation",
+  "id": 13022579,
+  "tags": {
+    "alt_name:gl": "Ruta del Ferrocarril",
+    "name": "Ruta del Ferrocarril",
+    "name:es": "Ruta del Ferrocarril",
+    "name:gl": "Ruta do Ferrocarril",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:41:black",
+    "ref": "PR-AS 300",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 13025894,
+  "tags": {
+    "distance": "5.2",
+    "name": "Ruta do Andoriña",
+    "network": "lwn",
+    "operator": "Concello de Ames",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 13046016,
+  "tags": {
+    "ascent": "298",
+    "descent": "298",
+    "description": "Entre Corme e Ponteceso esténdese unha franxa costeira coñecida pola bravura do mar. Tamén é a terra do poeta Eduardo Pondal cuxa inspiración foi alimentada polos asombrosos lugares que percorren este sendeiro.",
+    "distance": "11",
+    "duration": "03:00",
+    "from": "Corme",
+    "name": "Ruta do Mar de Corme e Ribeira do Anllóns",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:148:black",
+    "ref": "PR-G 148",
+    "roundtrip": "no",
+    "route": "hiking",
+    "to": "Ponteceso",
+    "type": "route",
+    "website": "https://www.turismo.gal/recurso/-/detalle/170526000768/pr-g-148-ruta-do-mar-de-corme-e-ribeira-do-anllons?langId=es_ES&tp=6&ctre=23"
+  }
+},
+{
+  "type": "relation",
+  "id": 13049950,
+  "tags": {
+    "description": "Entre Corme e Ponteceso esténdese unha franxa costeira coñecida pola bravura do mar. Tamén é a terra do poeta Eduardo Pondal cuxa inspiración foi alimentada polos asombrosos lugares que percorren este sendeiro.",
+    "distance": "9.7",
+    "duration": "02:30",
+    "from": "Corme",
+    "name": "Ruta do Mar de Corme e Ribeira do Anllóns",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:148.1:black",
+    "ref": "PR-G 148.1",
+    "roundtrip": "no",
+    "route": "hiking",
+    "to": "Ponteceso",
+    "type": "route",
+    "website": "https://www.turismo.gal/recurso/-/detalle/170526000768/pr-g-148-ruta-do-mar-de-corme-e-ribeira-do-anllons?langId=es_ES&tp=6&ctre=23"
+  }
+},
+{
+  "type": "relation",
+  "id": 13070679,
+  "tags": {
+    "ascent": "450",
+    "descent": "460",
+    "description": "Esta ruta de Camariñas recorre espacios de gran riqueza medioambiental, paisajística y ornitológica que están incluidos en la Red Natura 2000 Costa da Morte.",
+    "distance": "24",
+    "duration": "8",
+    "from": "Camelle",
+    "image": "https://s1.wklcdn.com/image_283/8513794/photo.jpg?1617027422581",
+    "name": "Ruta Litoral",
+    "network": "lwn",
+    "network:type": "Local",
+    "operator": "Concello de Camariñas",
+    "ref": "RC-2",
+    "roundtrip": "no",
+    "route": "hiking",
+    "to": "Camariñas",
+    "type": "route",
+    "url": "https://es.wikiloc.com/wikiloc/user.do?id=8513794",
+    "website": "https://es.wikiloc.com/rutas-senderismo/ruta-litoral-de-camarinas-71571777"
+  }
+},
+{
+  "type": "relation",
+  "id": 13476036,
+  "tags": {
+    "ascent": "40",
+    "distance": "11",
+    "from": "Praia Fluvial da Tarroeira",
+    "name": "Senda Fluvial da Tarroeira",
+    "network": "lwn",
+    "operator": "Concello do Pino",
+    "route": "hiking",
+    "to": "Muíño de Miguel",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 13765646,
+  "tags": {
+    "ascent": "336",
+    "descent": "336",
+    "description": "Pequeño Recorrido - Galicia 130: Ruta circular de Meirama ó Monte Xalo e volta a Meirama.",
+    "distance": "7.6",
+    "name": "Meirama - Xalo - Meirama",
+    "network": "rwn",
+    "operator": "Federación Galega de Montañismo",
+    "osmc:symbol": "yellow:white:yellow_lower:130:black",
+    "ref": "PR-G 130",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "symbol": "White bar on top and yellow bar on bottom",
+    "type": "route",
+    "website": "https://www.cerceda.org/attachments/varios/1309948523F_PRG130.pdf"
+  }
+},
+{
+  "type": "relation",
+  "id": 13767013,
+  "tags": {
+    "ascent": "360",
+    "descent": "360",
+    "distance": "12.5",
+    "name": "Senda Rodís - Xesteda",
+    "network": "rwn",
+    "operator": "Federación Galega de Montañismo",
+    "osmc:symbol": "yellow:white:yellow_lower:129:black",
+    "ref": "PR-G 129",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "symbol": "White bar on top and yellow bar on bottom",
+    "type": "route",
+    "website": "https://www.cerceda.org/attachments/varios/1309948342F_PRG129.pdf"
+  }
+},
+{
+  "type": "relation",
+  "id": 14321600,
+  "tags": {
+    "name": "Ruta do Lago das Encrobas",
+    "network": "lwn",
+    "network:type": "Perimetral",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 14324434,
+  "tags": {
+    "name": "Roteiro Mariñán - Costa da Égoa",
+    "network": "rwn",
+    "network:type": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:101:black",
+    "ref": "PR-G 101",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 14357502,
+  "tags": {
+    "name": "Ruta dos Montes do Bocelo - Teito da Coruña",
+    "network": "lcn",
+    "ref": "PR-G 259",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 14496226,
+  "tags": {
+    "distance": "6.4",
+    "from": "Praia Alba-Sabón",
+    "name": "Senda Azul de Arteixo",
+    "network": "lwn",
+    "network:type": "lwn",
+    "roundtrip": "no",
+    "route": "hiking",
+    "to": "Praia Barrañan",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 14567127,
+  "tags": {
+    "ascent": "509",
+    "descent": "465",
+    "description": "Camariñas tiene un lugar central en la historia de la Costa da Morte y especialmente en la historia de los naufragios. Así lo atestigua el faro Vilán – referente en la historia de la navegación y primero de España en emplear la luz eléctrica...",
+    "distance": "22.42",
+    "from": "Camelle",
+    "image": "https://s1.wklcdn.com/image_283/8513794/photo.jpg?1617027422581",
+    "name": "Ruta dos Naufraxios",
+    "network": "lwn",
+    "network:type": "lwn",
+    "operator": "Concello de Camariñas",
+    "roundtrip": "no",
+    "route": "hiking",
+    "to": "Camariñas (Cabo Vilán)",
+    "type": "route",
+    "url": "https://es.wikiloc.com/wikiloc/user.do?id=8513794",
+    "website": "https://es.wikiloc.com/rutas-senderismo/ruta-dos-naufraxios-71571685"
+  }
+},
+{
+  "type": "relation",
+  "id": 14567193,
+  "tags": {
+    "ascent": "41",
+    "descent": "41",
+    "description": "Ruta polivalente, apta para todo tipo de actividades, desde una agradable caminata hasta un entrenamiento corriendo o incluso un paseo en bicicleta. Se trata de una ruta circular con dos derivaciones que nos permiten acceder al mirador de Lobeiras...",
+    "distance": "8.97",
+    "from": "Camelle",
+    "image": "https://s1.wklcdn.com/image_283/8513794/photo.jpg?1617027422581",
+    "name": "Camelle - Miradoiro de Lobeiras",
+    "network": "lwn",
+    "network:type": "lwn",
+    "operator": "Concello de Camariñas",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "to": "Camelle",
+    "type": "route",
+    "url": "https://es.wikiloc.com/wikiloc/user.do?id=8513794",
+    "website": "https://es.wikiloc.com/rutas-senderismo/camelle-miradoiro-de-lobeiras-69177675"
+  }
+},
+{
+  "type": "relation",
+  "id": 14567644,
+  "tags": {
+    "ascent": "69",
+    "descent": "69",
+    "description": "Este trazado urbano sin apenas desnivel es apto para todos los públicos, muy recomendable para la realización de ejercicio físico suave y de mantenimiento.",
+    "distance": "5.38",
+    "from": "Ponte do Porto",
+    "image": "https://es.wikiloc.com/rutas-a-pie/ruta-do-centro-cultural-69177280",
+    "name": "Ruta do centro cultural",
+    "network": "lwn",
+    "network:type": "lwn",
+    "operator": "Concello de Camariñas",
+    "route": "hiking",
+    "to": "Ponte do Porto",
+    "type": "route",
+    "url": "https://es.wikiloc.com/wikiloc/user.do?id=8513794",
+    "website": "https://es.wikiloc.com/rutas-a-pie/ruta-do-centro-cultural-69177280"
+  }
+},
+{
+  "type": "relation",
+  "id": 14590444,
+  "tags": {
+    "ascent": "30",
+    "descent": "7",
+    "description": "A través de este recorrido disfrutaremos de la ensenada en la que se encuentra el núcleo de Camelle, para continuar por un bonito sendero entre abundante vegetación que nos llevará hasta Camelle de Arriba...",
+    "distance": "2.5",
+    "from": "Camariñas",
+    "image": "https://s1.wklcdn.com/image_283/8513794/photo.jpg?1617027422581",
+    "name": "Sendeiro de Camelle",
+    "network": "lwn",
+    "network:type": "lwn",
+    "operator": "Concello de Camariñas",
+    "roundtrip": "no",
+    "route": "hiking",
+    "to": "Camariñas",
+    "type": "route",
+    "url": "https://es.wikiloc.com/wikiloc/user.do?id=8513794",
+    "website": "https://es.wikiloc.com/rutas-a-pie/sendeiro-de-camelle-69175678"
+  }
+},
+{
+  "type": "relation",
+  "id": 14591092,
+  "tags": {
+    "ascent": "198",
+    "descent": "198",
+    "description": "Esta ruta pondrá a prueba tus límites con sus fuertes pendientes. Como recompensa al esfuerzo, llegarás al Alto de Pena Forcada, desde donde se obtienen unas fantásticas vistas de la península de Camariñas y su costa Norte...",
+    "distance": "5.61",
+    "from": "Arou",
+    "image": "https://s1.wklcdn.com/image_283/8513794/photo.jpg?1617027422581",
+    "name": "Arou - Pena Forcada",
+    "network": "lwn",
+    "network:type": "lwn",
+    "operator": "Concello de Camariñas",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "to": "Arou",
+    "type": "route",
+    "url": "https://es.wikiloc.com/wikiloc/user.do?id=8513794",
+    "website": "https://es.wikiloc.com/rutas-carrera-por-montana/arou-pena-forcada-69169438"
+  }
+},
+{
+  "type": "relation",
+  "id": 14593538,
+  "tags": {
+    "ascent": "142",
+    "descent": "142",
+    "description": "En el primer tramo del sendero podrás contemplar las fantásticas vistas del litoral. Es muy recomendable acercarse al faro de Cabo Vilán. Después del faro encontrarás una zona con espectaculares acantilados...",
+    "distance": "12.5",
+    "from": "Camariñas",
+    "image": "https://s1.wklcdn.com/image_283/8513794/photo.jpg?1617027422581",
+    "name": "Roteiro da Aldea",
+    "network": "lwn",
+    "network:type": "lwn",
+    "operator": "Concello de Camariñas",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "to": "Camariñas",
+    "type": "route",
+    "url": "https://es.wikiloc.com/wikiloc/user.do?id=8513794",
+    "website": "https://es.wikiloc.com/rutas-senderismo/roteiro-da-aldea-69167740"
+  }
+},
+{
+  "type": "relation",
+  "id": 14606945,
+  "tags": {
+    "name": "Moaña na Mochila - Sendeiro de Rialdarca",
+    "network": "lwn",
+    "network:type": "local",
+    "operator": "Concello de Moaña",
+    "ref": "Rial",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://concellodemoana.org/moana-na-mochila/"
+  }
+},
+{
+  "type": "relation",
+  "id": 14610653,
+  "tags": {
+    "denomination": "catholic",
+    "from": "Moaña",
+    "name": "Camiño Portugués pola Costa - Moaña no Camiño",
+    "name:de": "Portugiesischer Jakobsweg - Variante Moaña",
+    "name:en": "Portuguese Way of St. James - Moaña",
+    "name:es": "Camino Portugués por la Costa - Moaña",
+    "name:gl": "Camiño Portugués pola Costa - Moaña no Camiño",
+    "network": "nwn",
+    "operator": "Concello de Moaña",
+    "osmc:symbol": "blue:blue:shell_modern",
+    "pilgrimage": "Camino de Santiago",
+    "ref": "CP",
+    "religion": "christian",
+    "roundtrip": "no",
+    "route": "hiking",
+    "to": "Pontevedra",
+    "type": "route",
+    "website": "https://concellodemoana.org/wp-content/uploads/2022/05/Moana-no-camino.pdf"
+  }
+},
+{
+  "type": "relation",
+  "id": 14610882,
+  "tags": {
+    "name": "Moaña na Mochila - Roteiro dos Muíños do Río da Fraga",
+    "network": "lwn",
+    "network:type": "Local",
+    "operator": "Concello de Moaña",
+    "osmc:symbol": "blue:white:blue_lower:Fraga:black",
+    "ref": "Fraga",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://concellodemoana.org/wp-content/uploads/2021/11/Folleto-sendeiro-Fraga-2021.pdf"
+  }
+},
+{
+  "type": "relation",
+  "id": 14611115,
+  "tags": {
+    "name": "Moaña na Mochila - Pazo da Moura/Ruta do Rio Freixa e da Miñouba",
+    "network": "lwn",
+    "network:type": "Local",
+    "operator": "Concello de Moaña",
+    "osmc:symbol": "blue:blue:white_arrow",
+    "ref": "Moura",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://concellodemoana.org/moana-na-mochila/"
+  }
+},
+{
+  "type": "relation",
+  "id": 14611417,
+  "tags": {
+    "name": "Moaña na Mochila - Tirán - Moaña",
+    "network": "lwn",
+    "network:type": "Local",
+    "operator": "Concello de Moaña",
+    "ref": "Ti-Mo",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://concellodemoana.org/moana-na-mochila/"
+  }
+},
+{
+  "type": "relation",
+  "id": 14611418,
+  "tags": {
+    "name": "Moaña na Mochila - Miradores do Monte Faro Candóns e Chan da Arquiña",
+    "network": "lwn",
+    "network:type": "Local",
+    "operator": "Concello de Moaña",
+    "ref": "FeC",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://concellodemoana.org/moana-na-mochila/"
+  }
+},
+{
+  "type": "relation",
+  "id": 14614054,
+  "tags": {
+    "name": "Moaña na Mochila - San Martiño-Cruz de Xestoso",
+    "network": "lwn",
+    "network:type": "Local",
+    "operator": "Concello de Moaña",
+    "ref": "Cruz",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://concellodemoana.org/moana-na-mochila/"
+  }
+},
+{
+  "type": "relation",
+  "id": 14614055,
+  "tags": {
+    "name": "Moaña na Mochila - Petróglifos de Meira",
+    "network": "lwn",
+    "network:type": "Local",
+    "operator": "Concello de Moaña",
+    "ref": "Petróglifos",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://concellodemoana.org/moana-na-mochila/"
+  }
+},
+{
+  "type": "relation",
+  "id": 14614056,
+  "tags": {
+    "name": "Moaña na Mochila - Torre de Meira",
+    "network": "lwn",
+    "network:type": "Local",
+    "operator": "Concello de Moaña",
+    "ref": "Torre",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://concellodemoana.org/moana-na-mochila/"
+  }
+},
+{
+  "type": "relation",
+  "id": 14614190,
+  "tags": {
+    "name": "Sendeiro dos Muíños de Riomaior",
+    "network": "rwn",
+    "network:type": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:102:black",
+    "ref": "PR-G 102",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://www.turismo.gal/recurso/-/detalle/277248464/pr-g-102-sendeiro-dos-muinos-de-riomaior?langId=es_ES&tp=6&ctre=23"
+  }
+},
+{
+  "type": "relation",
+  "id": 14614191,
+  "tags": {
+    "name": "Sendeiro de Pedra Miranda",
+    "network": "rwn",
+    "network:type": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:107:black",
+    "ref": "PR-G 107",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://www.turismo.gal/recurso/-/detalle/277248483/pr-g-107-sendeiro-de-pedra-miranda?langId=es_ES&tp=6&ctre=23"
+  }
+},
+{
+  "type": "relation",
+  "id": 14614192,
+  "tags": {
+    "name": "Sendeiro dos Petroglifos dos Cobres",
+    "network": "rwn",
+    "network:type": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:103:black",
+    "ref": "PR-G 103",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://www.turismo.gal/recurso/-/detalle/277248467/pr-g-103-sendeiro-dos-petroglifos-de-cobres?langId=es_ES&tp=6&ctre=23"
+  }
+},
+{
+  "type": "relation",
+  "id": 14616741,
+  "tags": {
+    "name": "Sendero Circular de la Costa de Soavela. O Hío",
+    "network": "lwn",
+    "network:type": "Local",
+    "operator": "Concello de Cangas do Morrazo",
+    "osmc:symbol": "yellow:white:yellow_lower",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://cangas.gal/es/areas/turismo/rutas/sendero-circular-de-la-costa-de-soavela-o-hio"
+  }
+},
+{
+  "type": "relation",
+  "id": 14617374,
+  "tags": {
+    "name": "Sendeiro de Varalonga",
+    "network": "lwn",
+    "network:type": "Local",
+    "operator": "Concello de Cangas do Morrazo",
+    "osmc:symbol": "yellow:white:yellow_lower",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://cangas.gal/es/areas/turismo/rutas/sendero-circular-de-varalonga"
+  }
+},
+{
+  "type": "relation",
+  "id": 14617375,
+  "tags": {
+    "name": "Sendeiro do Monte do Castelo",
+    "network": "lwn",
+    "network:type": "Local",
+    "operator": "Concello de Cangas do Morrazo",
+    "osmc:symbol": "yellow:white:yellow_lower",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://cangas.gal/es/areas/turismo/rutas/sendero-circular-de-monte-castelo"
+  }
+},
+{
+  "type": "relation",
+  "id": 14617376,
+  "tags": {
+    "name": "Ruta dos Muíños de Aldán e Finca do Frendoal ('Bosque Encantado')",
+    "network": "lwn",
+    "network:type": "Local",
+    "operator": "Concello de Cangas do Morrazo",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://es.wikiloc.com/rutas-a-pie/ruta-dos-muinos-de-aldan-e-finca-do-frendoal-bosque-encantado-81336319"
+  }
+},
+{
+  "type": "relation",
+  "id": 14617377,
+  "tags": {
+    "name": "Ruta dos Muíños de Coiro",
+    "network": "lwn",
+    "network:type": "Local",
+    "operator": "Concello de Cangas do Morrazo",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://es.wikiloc.com/rutas-senderismo/ruta-dos-muinos-de-coiro-81337090"
+  }
+},
+{
+  "type": "relation",
+  "id": 14617659,
+  "tags": {
+    "from": "Moaña",
+    "name": "Camiño Real Moaña - Cangas de Morrazo",
+    "network": "rwn",
+    "network:type": "rwn",
+    "operator": "Concello de Cangas de Morrazo e Concello de Moaña",
+    "osmc:symbol": "blue:white:blue_lower:CR:black",
+    "ref": "CR",
+    "route": "hiking",
+    "to": "Cangas de Morrazo",
+    "type": "route",
+    "website": "https://es.wikiloc.com/rutas-a-pie/camino-real-de-cangas-a-moana-81337368"
+  }
+},
+{
+  "type": "relation",
+  "id": 14617660,
+  "tags": {
+    "name": "Roteiro de Donón - Sendeiro Azul",
+    "network": "lwn",
+    "network:type": "Local",
+    "operator": "Concello de Cangas do Morrazo",
+    "osmc:symbol": "blue:white:blue_lower:39-03:black",
+    "ref": "SA 39-03",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://cangas.gal/es/areas/turismo/rutas/sendero-azul-rutero-de-donon"
+  }
+},
+{
+  "type": "relation",
+  "id": 14617661,
+  "tags": {
+    "from": "Cangas",
+    "name": "Senda Costeira Cangas-Donón",
+    "name:gl": "Senda Costeira Cangas-Donón",
+    "network": "lwn",
+    "network:type": "Local",
+    "operator": "Concello de Cangas do Morrazo",
+    "osmc:symbol": "blue:white:blue_lower",
+    "route": "hiking",
+    "to": "Donón",
+    "type": "route",
+    "website": "https://cangas.gal/es/areas/turismo/rutas/senda-costera-cangas-donon"
+  }
+},
+{
+  "type": "relation",
+  "id": 14618927,
+  "tags": {
+    "name": "Ruta dos Abades",
+    "network": "lwn",
+    "network:type": "Local",
+    "operator": "Concello de Bueu",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://concellodebueu.gal/rutas-de-sendeirismo/"
+  }
+},
+{
+  "type": "relation",
+  "id": 14618928,
+  "tags": {
+    "name": "Chans de Cela",
+    "network": "lwn",
+    "network:type": "Local",
+    "operator": "Concello de Bueu",
+    "roundtrip": "no",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://concellodebueu.gal/rutas-de-sendeirismo/"
+  }
+},
+{
+  "type": "relation",
+  "id": 14620790,
+  "tags": {
+    "name": "Ruta de Ermelo",
+    "network": "lwn",
+    "network:type": "Local",
+    "operator": "Concello de Bueu",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://concellodebueu.gal/rutas-de-sendeirismo/"
+  }
+},
+{
+  "type": "relation",
+  "id": 14620791,
+  "tags": {
+    "name": "Ruta dos Pazos",
+    "network": "lwn",
+    "network:type": "Local",
+    "operator": "Concello de Bueu",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://concellodebueu.gal/rutas-de-sendeirismo/"
+  }
+},
+{
+  "type": "relation",
+  "id": 14620836,
+  "tags": {
+    "name": "Ruta Arquelóxico de Ons",
+    "network": "lwn",
+    "network:type": "Local",
+    "operator": "Concello de Bueu",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://concellodebueu.gal/rutas-de-sendeirismo/"
+  }
+},
+{
+  "type": "relation",
+  "id": 14620837,
+  "tags": {
+    "name": "Ruta dos Moiños",
+    "network": "lwn",
+    "network:type": "Local",
+    "operator": "Concello de Bueu",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://concellodebueu.gal/rutas-de-sendeirismo/"
+  }
+},
+{
+  "type": "relation",
+  "id": 14620901,
+  "tags": {
+    "name": "Sendeiro Litoral",
+    "network": "lwn",
+    "network:type": "Local",
+    "operator": "Concello de Bueu",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://concellodebueu.gal/rutas-de-sendeirismo/"
+  }
+},
+{
+  "type": "relation",
+  "id": 14622357,
+  "tags": {
+    "name": "Montes e Praias - Longa (Sendeiro Azul)",
+    "network": "lwn",
+    "network:type": "Local",
+    "operator": "Concello de Marín",
+    "osmc:symbol": "white:white:purple_arrow",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://www.concellodemarin.es/roteiros/"
+  }
+},
+{
+  "type": "relation",
+  "id": 14622381,
+  "tags": {
+    "name": "Montes e Praias - corta (Sendeiro Azul)",
+    "network": "lwn",
+    "network:type": "Local",
+    "operator": "Concello de Marín",
+    "osmc:symbol": "white:white:purple_arrow",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://www.concellodemarin.es/roteiros/"
+  }
+},
+{
+  "type": "relation",
+  "id": 14622393,
+  "tags": {
+    "name": "Ruta Monte Penizas",
+    "network": "lwn",
+    "network:type": "Local",
+    "operator": "Concello de Marín",
+    "osmc:symbol": "blue:white:blue_lower",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://www.concellodemarin.es/roteiros/"
+  }
+},
+{
+  "type": "relation",
+  "id": 14622402,
+  "tags": {
+    "name": "Ruta Variante de San Tomé de Piñeiro",
+    "network": "lwn",
+    "network:type": "Local",
+    "operator": "Concello de Marín",
+    "osmc:symbol": "blue:white:blue_lower",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://www.concellodemarin.es/roteiros/"
+  }
+},
+{
+  "type": "relation",
+  "id": 14622474,
+  "tags": {
+    "name": "Ruta das Praias (Sendeiro Azul)",
+    "network": "lwn",
+    "network:type": "Local",
+    "operator": "Concello de Marín",
+    "osmc:symbol": "blue:white:blue_lower",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://www.concellodemarin.es/roteiros/"
+  }
+},
+{
+  "type": "relation",
+  "id": 14622485,
+  "tags": {
+    "name": "Roteiro dos Cinco Miradoiros",
+    "network": "lwn",
+    "network:type": "Local",
+    "operator": "Concello de Marín",
+    "osmc:symbol": "blue:white:blue_lower",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://www.concellodemarin.es/roteiros/"
+  }
+},
+{
+  "type": "relation",
+  "id": 14622944,
+  "tags": {
+    "name": "Sendeiro de Croa",
+    "network": "rwn",
+    "network:type": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:104:black",
+    "ref": "PR-G 104",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 14626898,
+  "tags": {
+    "name": "Roteiro Ecolóxico do Morrazo (MBM)",
+    "network": "nwn",
+    "osmc:symbol": "red:white:red_lower:59:black",
+    "ref": "GR 59",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 14648109,
+  "tags": {
+    "name": "Ruta dos Sete Camiños",
+    "network": "lwn",
+    "network:type": "Local",
+    "operator": "Concello de Pontevedra",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://acitania.carto.com/viz/e171ff1a-c32a-11e4-a545-0e4fddd5de28/public_map"
+  }
+},
+{
+  "type": "relation",
+  "id": 14671916,
+  "tags": {
+    "ascent": "137",
+    "distance": "5.6",
+    "name": "Roteiro das Mámoas",
+    "network": "lwn",
+    "network:type": "Local",
+    "operator": "Comunidade de Montes de San Martiño de Vilaboa",
+    "osmc:symbol": "yellow:white:yellow_lower:",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://es.wikiloc.com/rutas-senderismo/roteiro-das-mamoas-79335422"
+  }
+},
+{
+  "type": "relation",
+  "id": 14675508,
+  "tags": {
+    "distance": "1.5",
+    "educational": "yes",
+    "name": "Camiño do Vento",
+    "network": "lwn",
+    "route": "foot",
+    "type": "route",
+    "website": "https://patrimonionatural.xunta.gal/gl/node/61",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "relation",
+  "id": 14675517,
+  "tags": {
+    "distance": "3.5",
+    "name": "Camiño do Río do Mar",
+    "network": "lwn",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://patrimonionatural.xunta.gal/gl/node/59"
+  }
+},
+{
+  "type": "relation",
+  "id": 14675551,
+  "tags": {
+    "distance": "1.5",
+    "name": "Camiño da Praia",
+    "network": "lwn",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://patrimonionatural.xunta.gal/gl/node/57"
+  }
+},
+{
+  "type": "relation",
+  "id": 14675611,
+  "tags": {
+    "name": "Camiño da Gandarela",
+    "network": "lwn",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://patrimonionatural.xunta.gal/gl/node/55"
+  }
+},
+{
+  "type": "relation",
+  "id": 14675679,
+  "tags": {
+    "name": "Camiño da Auga",
+    "network": "lwn",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://patrimonionatural.xunta.gal/gl/node/53"
+  }
+},
+{
+  "type": "relation",
+  "id": 14691507,
+  "tags": {
+    "name": "Rota Natural dos Castros a Nivieira",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:144:black",
+    "ref": "PR-G 144",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 14694589,
+  "tags": {
+    "distance": "6",
+    "name": "Ruta da Ermida de Santo Estevo",
+    "network": "lwn",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://patrimonionatural.xunta.gal/gl/node/83"
+  }
+},
+{
+  "type": "relation",
+  "id": 14699553,
+  "tags": {
+    "distance": "3.7",
+    "name": "Sendeiro Litoral de Coroso - Río Azor",
+    "network": "lwn",
+    "operator": "Red Senderos Azules",
+    "osmc:symbol": "blue:white:blue_right_pointer",
+    "route": "foot",
+    "type": "route",
+    "website": "https://www.senderosazules.org/sendero-litoral-de-coroso-rio-azor-ribeira-coruna"
+  }
+},
+{
+  "type": "relation",
+  "id": 16134770,
+  "tags": {
+    "alt_name": "Camiño do Barbanza",
+    "denomination": "catholic",
+    "int_name": "Camino de Santiago",
+    "name": "Camiño A Orixe",
+    "network": "rwn",
+    "osmc:symbol": "blue:blue:shell_modern",
+    "pilgrimage": "Camino de Santiago",
+    "religion": "christian",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://barbanzarousa.gal/camino-de-santiago/"
+  }
+},
+{
+  "type": "relation",
+  "id": 16205199,
+  "tags": {
+    "alt_name": "Ruta subida al Monte Pindo (O Fieiro-A Moa-Cova da Xoana-Peñafiel)",
+    "ascent": "434",
+    "colour": "#ffff00",
+    "descent": "434",
+    "description": "La ruta de A Moa del Monte Pindo es un recorrido que sale desde la parte de atrás del Pindo, en la aldea de O Fieiro, sube el pico de A Moa, visita la Cueva da Casa Xoana y pasa por el Pico Peñafiel para volver al punto de inicio.",
+    "distance": "9.5",
+    "from": "O Fieiro",
+    "name": "Ruta A Moa",
+    "network": "lwn",
+    "network:type": "lwn",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "to": "O Fieiro",
+    "type": "route",
+    "website": "http://www.queverengalicia.com/2012/12/senderismo-ruta-subida-al-monte-pindo-o.html"
+  }
+},
+{
+  "type": "relation",
+  "id": 16216090,
+  "tags": {
+    "ascent": "691",
+    "colour": "#ffff00",
+    "descent": "691",
+    "distance": "9.7",
+    "from": "O Pindo",
+    "name": "Ruta á Moa desde O Pindo",
+    "network": "lwn",
+    "network:type": "lwn",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "to": "O Pindo",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 16767327,
+  "tags": {
+    "highway": "footway",
+    "name": "Porto Cedeira - Centro da vila",
+    "network": "lwn",
+    "operator": "Concello de Redondela",
+    "route": "foot",
+    "surface": "compacted",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 17707304,
+  "tags": {
+    "denomination": "catholic",
+    "description": "some alternative routes that will not fit the main track (less known and transited)",
+    "distance": "140",
+    "foot": "yes",
+    "int_name": "Camino de Santiago",
+    "name": "Camiño Francés (Rutas alternativas)",
+    "network": "lwn",
+    "note": "Be careful to not map the bicycle way here. See the wiki.",
+    "osmc:symbol": "blue:blue:shell_modern",
+    "pilgrimage": "yes",
+    "religion": "christian",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 17752719,
+  "tags": {
+    "name": "Senda Litoral de (A Guarda)",
+    "network": "lwn",
+    "route": "foot",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 17871937,
+  "tags": {
+    "name": "Ruta do Adro Vello",
+    "network": "rwn",
+    "note": "Variante circular",
+    "osmc:symbol": "yellow:white:yellow_lower:115:black",
+    "ref": "PR-G 115",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 17872074,
+  "tags": {
+    "name": "Ruta do Con Negro",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:116:black",
+    "ref": "PR-G 116",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 17874707,
+  "tags": {
+    "name": "Ruta da Fervenza do Rexedoiro",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:202:black",
+    "ref": "PR-G 202",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://www.turismo.gal/recurso/-/detalle/200520000114/pr-g-202-ruta-da-fervenza-do-rexedoiro"
+  }
+},
+{
+  "type": "relation",
+  "id": 17875685,
+  "tags": {
+    "distance": "7.8",
+    "name": "Ruta do Monte Cido",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:221:black",
+    "ref": "PR-G 221",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://www.turismo.gal/recurso/-/detalle/200528000193/pr-g-221-ruta-do-monte-cido"
+  }
+},
+{
+  "type": "relation",
+  "id": 17878783,
+  "tags": {
+    "name": "Ruta da Fraga aos Muíños",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:117:black",
+    "ref": "PR-G 117",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://www.turismo.gal/recurso/-/detalle/277249654/pr-g-117-ruta-da-fraga-aos-muinos"
+  }
+},
+{
+  "type": "relation",
+  "id": 17878880,
+  "tags": {
+    "distance": "5.4",
+    "from": "A Ponte da Gándara",
+    "name": "Ruta dos Muíños do Río das Gándaras",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:195:black",
+    "ref": "PR-G 195",
+    "route": "hiking",
+    "to": "A Ponte do Sapo",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 17879001,
+  "tags": {
+    "distance": "12.3",
+    "name": "Ruta da Fervenza das Hortas ao Río Lañas",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:233:black",
+    "ref": "PR-G 233",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 17887903,
+  "tags": {
+    "distance": "9.3",
+    "name": "Arredor de Cambre",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:17:black",
+    "ref": "PR-G 17",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 17888084,
+  "tags": {
+    "name": "O Río dos Dous Nomes",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:35:black",
+    "ref": "PR-G 35",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 17938085,
+  "tags": {
+    "name": "Ruta dos Soutos",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:118:black",
+    "ref": "PR-G 118",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://www.turismo.gal/recurso/-/detalle/277249657/pr-g-118-ruta-dos-soutos"
+  }
+},
+{
+  "type": "relation",
+  "id": 17941090,
+  "tags": {
+    "name": "Senda Peonil da Ponte do Ramo",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:123:black",
+    "ref": "PR-G 123",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 17943788,
+  "tags": {
+    "name": "Ruta das Troitas",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 17946670,
+  "tags": {
+    "name": "Ruta dos Cercos",
+    "network": "lwn",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 17949201,
+  "tags": {
+    "distance": "7.1",
+    "duration": "02:45",
+    "name": "Roteiro da Escuadra",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:135:black",
+    "ref": "PR-G 135",
+    "roundtrip": "no",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://www.turismo.gal/recurso/-/detalle/277249699/pr-g-135-roteiro-da-escuadra"
+  }
+},
+{
+  "type": "relation",
+  "id": 17949332,
+  "tags": {
+    "distance": "3.5",
+    "duration": "01:00",
+    "name": "Ruta dos Muíños do Folón e do Picón",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:94:black",
+    "ref": "PR-G 94",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 17949659,
+  "tags": {
+    "from": "Godás do Río",
+    "name": "Senda de Boborás",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:77:black",
+    "ref": "PR-G 77",
+    "route": "hiking",
+    "to": "Pazos de Arenteiro",
+    "type": "route",
+    "website": "https://www.turismo.gal/recurso/-/detalle/200430000176/pr-g-77-senda-de-boboras"
+  }
+},
+{
+  "type": "relation",
+  "id": 17951735,
+  "tags": {
+    "name": "Sendeiro de Zobra",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:188:black",
+    "ref": "PR-G 188",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://www.turismo.gal/recurso/-/detalle/200514000059/pr-g-188-sendeiro-de-zobra"
+  }
+},
+{
+  "type": "relation",
+  "id": 17952752,
+  "tags": {
+    "name": "Sendeiro dos Carranos",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:95:black",
+    "ref": "PR-G 95",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 17990610,
+  "tags": {
+    "from": "Centro de Interpretación da Lagoa de Cospeito",
+    "name": "Ruta das Lagoas",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:151:black",
+    "ref": "PR-G 151",
+    "route": "hiking",
+    "to": "Igrexa de San Martiño de Lamas",
+    "type": "route",
+    "website": "https://www.turismo.gal/recurso/-/detalle/170526000738/pr-g-151-ruta-das-lagoas"
+  }
+},
+{
+  "type": "relation",
+  "id": 18030768,
+  "tags": {
+    "name": "Caminho privilegiado do Couto Misto",
+    "name:gl": "Camiño privilexiado do Couto Mixto",
+    "name:pt": "Caminho privilegiado do Couto Misto",
+    "network": "lcn",
+    "route": "foot",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 18168169,
+  "tags": {
+    "name": "Caminho Português da Costa (Viana do Castelo - A Guarda)",
+    "name:es": "Camino Portugués de la Costa (Viana do Castelo - A Guarda)",
+    "name:gl": "Camiño Portugués da Costa (Viana do Castelo - A Guarda)",
+    "name:pt": "Caminho Português da Costa (Viana do Castelo - A Guarda)",
+    "network": "nwn",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 18173128,
+  "tags": {
+    "name": "Camiño Portugués da Costa (A Guarda - A Ramallosa)",
+    "name:gl": "Camiño Portugués da Costa (A Guarda - A Ramallosa)",
+    "name:pt": "Caminho Português da Costa (A Guarda - A Ramallosa)",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 18173296,
+  "tags": {
+    "name": "Caminho Português da Costa (A Ramalosa - Vigo)",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 18559313,
+  "tags": {
+    "description": "Ruta principal",
+    "distance": "7.2",
+    "from": "Paradela",
+    "name": "Ruta do Loio",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:14:black",
+    "ref": "PR-G 14",
+    "route": "hiking",
+    "to": "Loio",
+    "type": "route",
+    "website": "https://www.turismo.gal/recurso/-/detalle/34904/pr-g-14-ruta-do-loio"
+  }
+},
+{
+  "type": "relation",
+  "id": 18559470,
+  "tags": {
+    "from": "Vilardíaz",
+    "name": "Sendeiro de Pena Guímara",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:139:black",
+    "ref": "PR-G 139",
+    "route": "hiking",
+    "to": "Vilardíaz",
+    "type": "route",
+    "website": "https://www.turismo.gal/recurso/-/detalle/170526000758/pr-g-139-sendeiro-de-pena-guimara"
+  }
+},
+{
+  "type": "relation",
+  "id": 18562178,
+  "tags": {
+    "name": "Sendeiro do Gallol",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:140:black",
+    "ref": "PR-G 140",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://www.turismo.gal/recurso/-/detalle/170526000754/pr-g-140-sendeiro-do-gallol"
+  }
+},
+{
+  "type": "relation",
+  "id": 18562551,
+  "tags": {
+    "distance": "7",
+    "from": "Museo Arqueolóxico do Castro de Viladonga",
+    "name": "Ruta do Azúmara",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:154:black",
+    "ref": "PR-G 154",
+    "route": "hiking",
+    "to": "Área recreativa do Río Azúmara",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 18563371,
+  "tags": {
+    "from": "Rugando",
+    "name": "Camiño do Ferradal",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:187:black",
+    "ref": "PR-G 187",
+    "roundtrip": "no",
+    "route": "hiking",
+    "to": "O Soldón",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 18563695,
+  "tags": {
+    "name": "Ruta do Val do Río Quiroga",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:193:black",
+    "ref": "PR-G 193",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://www.turismo.gal/recurso/-/detalle/200514000066/pr-g-193-ruta-do-val-do-rio-quiroga"
+  }
+},
+{
+  "type": "relation",
+  "id": 18585132,
+  "tags": {
+    "colour": "green",
+    "distance": "4.57",
+    "from": "Monte do Viso",
+    "name": "Xiro dos Montes 01 Monte do Viso - Monte do Gozo",
+    "network": "lwn",
+    "osmc:symbol": "green:green:yellow_rectangle:XP:black",
+    "ref": "XP",
+    "route": "hiking",
+    "to": "Monte do Gozo",
+    "type": "route",
+    "website": "https://www.parqueforestaldesantiago.org/xp-etapa-1-monte-viso-monte-gozo/"
+  }
+},
+{
+  "type": "relation",
+  "id": 18585416,
+  "tags": {
+    "colour": "green",
+    "distance": "6.7",
+    "from": "Monte do Gozo",
+    "name": "Xiro dos Montes 02 Monte do Gozo - Monte de Deus",
+    "network": "lwn",
+    "osmc:symbol": "green:green:yellow_rectangle:XP:black",
+    "ref": "XP",
+    "route": "hiking",
+    "to": "Monte de Deus",
+    "type": "route",
+    "website": "https://www.parqueforestaldesantiago.org/xp-etapa-2-monte-gozo-monte-deus/"
+  }
+},
+{
+  "type": "relation",
+  "id": 18585833,
+  "tags": {
+    "colour": "green",
+    "distance": "5.28",
+    "from": "Monte de Deus",
+    "name": "Xiro dos Montes 03 Monte de Deus - Monte Pedroso",
+    "network": "lwn",
+    "osmc:symbol": "green:green:yellow_rectangle:XP:black",
+    "ref": "XP",
+    "route": "hiking",
+    "to": "Monte Pedroso",
+    "type": "route",
+    "website": "https://www.parqueforestaldesantiago.org/xp-etapa-3-monte-deus-monte-pedroso/"
+  }
+},
+{
+  "type": "relation",
+  "id": 18585903,
+  "tags": {
+    "colour": "green",
+    "distance": "3.5",
+    "from": "Monte Pedroso",
+    "name": "Xiro dos Montes 04 Monte Pedroso - Monte de Vidán",
+    "network": "lwn",
+    "osmc:symbol": "green:green:yellow_rectangle:XP:black",
+    "ref": "XP",
+    "route": "hiking",
+    "to": "Monte de Vidán",
+    "type": "route",
+    "website": "https://www.parqueforestaldesantiago.org/xp-etapa-4-monte-pedroso-monte-vidan/"
+  }
+},
+{
+  "type": "relation",
+  "id": 18590827,
+  "tags": {
+    "colour": "green",
+    "distance": "4.6",
+    "from": "Monte de Vidán",
+    "name": "Xiro dos Montes 05 Monte de Vidán - Monte de Conxo",
+    "network": "lwn",
+    "osmc:symbol": "green:green:yellow_rectangle:XP:black",
+    "ref": "XP",
+    "route": "hiking",
+    "to": "Monte de Conxo",
+    "type": "route",
+    "website": "https://www.parqueforestaldesantiago.org/xp-etapa-5-monte-vidan-monte-de-conxo/"
+  }
+},
+{
+  "type": "relation",
+  "id": 18591073,
+  "tags": {
+    "colour": "green",
+    "distance": "3.6",
+    "from": "Monte de Conxo",
+    "name": "Xiro dos Montes 06 Monte de Conxo - Monte Santas Mariñas",
+    "network": "lwn",
+    "osmc:symbol": "green:green:yellow_rectangle:XP:black",
+    "ref": "XP",
+    "route": "hiking",
+    "to": "Monte Santas Mariñas",
+    "type": "route",
+    "website": "https://www.parqueforestaldesantiago.org/xp-etapa-6-monte-de-conxo-monte-santas-marinas/"
+  }
+},
+{
+  "type": "relation",
+  "id": 18591455,
+  "tags": {
+    "colour": "green",
+    "distance": "2.9",
+    "from": "Monte Santas Mariñas",
+    "name": "Xiro dos Montes 07 Monte Santas Mariñas - Monte Gaiás",
+    "network": "lwn",
+    "osmc:symbol": "green:green:yellow_rectangle:XP:black",
+    "ref": "XP",
+    "route": "hiking",
+    "to": "Monte Gaiás",
+    "type": "route",
+    "website": "https://www.parqueforestaldesantiago.org/xp-etapa-7-monte-santas-marinas-monte-gaias/"
+  }
+},
+{
+  "type": "relation",
+  "id": 18591527,
+  "tags": {
+    "colour": "green",
+    "distance": "2.5",
+    "from": "Monte Gaiás",
+    "name": "Xiro dos Montes 08 Monte Gaiás - Monte do Viso",
+    "network": "lwn",
+    "osmc:symbol": "green:green:yellow_rectangle:XP:black",
+    "ref": "XP",
+    "route": "hiking",
+    "to": "Monte do Viso",
+    "type": "route",
+    "website": "https://www.parqueforestaldesantiago.org/xp-etapa-8-monte-gaias-monte-viso/"
+  }
+},
+{
+  "type": "relation",
+  "id": 18595157,
+  "tags": {
+    "from": "Luíntra",
+    "name": "Ruta Maquino Largaño",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:178:black",
+    "ref": "PR-G 178",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "to": "Luíntra",
+    "type": "route",
+    "website": "https://www.turismo.gal/recurso/-/detalle/200511000031/pr-g-178-ruta-maquino-largano"
+  }
+},
+{
+  "type": "relation",
+  "id": 18605875,
+  "tags": {
+    "name": "Ruta Canón do Río Mao",
+    "name:es": "Ruta Canón del Río Mao",
+    "name:gl": "Ruta Canón do Río Mao",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:177:black",
+    "ref": "PR-G 177",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://www.turismo.gal/recurso/-/detalle/200511000030/pr-g-177-ruta-canon-do-rio-mao"
+  }
+},
+{
+  "type": "relation",
+  "id": 18696451,
+  "tags": {
+    "colour": "green",
+    "distance": "13.3",
+    "from": "Ermida de Santa Lucía",
+    "name": "Xiro Grande dos Montes 01 Ermida de Santa Lucía - A Lavacolla",
+    "network": "lwn",
+    "osmc:symbol": "green:green:yellow_rectangle:XG:black",
+    "ref": "XG",
+    "route": "hiking",
+    "to": "A Lavacolla",
+    "type": "route",
+    "website": "https://www.parqueforestaldesantiago.org/etapa-1-ermida-santa-lucia-lavacolla/"
+  }
+},
+{
+  "type": "relation",
+  "id": 18696452,
+  "tags": {
+    "colour": "green",
+    "distance": "11.3",
+    "from": "A Lavacolla",
+    "name": "Xiro Grande dos Montes 02 A Lavacolla - A Igrexa",
+    "network": "lwn",
+    "osmc:symbol": "green:green:yellow_rectangle:XG:black",
+    "ref": "XG",
+    "route": "hiking",
+    "to": "A Igrexa (Cesar)",
+    "type": "route",
+    "website": "https://www.parqueforestaldesantiago.org/etapa-2-lavacolla-a-igrexa-cesar/"
+  }
+},
+{
+  "type": "relation",
+  "id": 18696856,
+  "tags": {
+    "colour": "green",
+    "distance": "10",
+    "from": "A Igrexa (Cesar)",
+    "name": "Xiro Grande dos Montes 03 A Igrexa - Carballeira de Nemenzo",
+    "network": "lwn",
+    "osmc:symbol": "green:green:yellow_rectangle:XG:black",
+    "ref": "XG",
+    "route": "hiking",
+    "to": "Carballeira de Nemenzo",
+    "type": "route",
+    "website": "https://www.parqueforestaldesantiago.org/etapa-3-a-igrexa-cesar-carballeira-de-nemenzo/"
+  }
+},
+{
+  "type": "relation",
+  "id": 18696857,
+  "tags": {
+    "colour": "green",
+    "distance": "16",
+    "from": "Carballeira de Nemenzo",
+    "name": "Xiro Grande dos Montes 04 Carballeira de Nemenzo - Igrexa de Grixoa",
+    "network": "lwn",
+    "osmc:symbol": "green:green:yellow_rectangle:XG:black",
+    "ref": "XG",
+    "route": "hiking",
+    "to": "Igrexa de Grixoa",
+    "type": "route",
+    "website": "https://www.parqueforestaldesantiago.org/etapa-4-carballeira-de-nemenzo-igrexa-de-grixoa/"
+  }
+},
+{
+  "type": "relation",
+  "id": 18697629,
+  "tags": {
+    "colour": "green",
+    "distance": "11",
+    "from": "A Igrexa de Grixoa",
+    "name": "Xiro Grande dos Montes 05 Igrexa de Grixoa - Castromaior",
+    "network": "lwn",
+    "osmc:symbol": "green:green:yellow_rectangle:XG:black",
+    "ref": "XG",
+    "route": "hiking",
+    "to": "O Castro Maior",
+    "type": "route",
+    "website": "https://www.parqueforestaldesantiago.org/etapa-5-igrexa-de-grixoa-castromaior/"
+  }
+},
+{
+  "type": "relation",
+  "id": 18697630,
+  "tags": {
+    "colour": "green",
+    "distance": "9.5",
+    "from": "O Castro Maior",
+    "name": "Xiro Grandes dos Montes 06 Castromaior - Portela de Figueiras",
+    "network": "lwn",
+    "osmc:symbol": "green:green:yellow_rectangle:XG:black",
+    "ref": "XG",
+    "route": "hiking",
+    "to": "A Portela de Figueiras",
+    "type": "route",
+    "website": "https://www.parqueforestaldesantiago.org/etapa-6-castromaior-portela-de-figueiras/"
+  }
+},
+{
+  "type": "relation",
+  "id": 18697631,
+  "tags": {
+    "colour": "green",
+    "distance": "8.3",
+    "from": "A Portela de Figueiras",
+    "name": "Xiro Grande dos Montes 07 Portela de Figueiras - Portela de Villestro",
+    "network": "lwn",
+    "osmc:symbol": "green:green:yellow_rectangle:XG:black",
+    "ref": "XG",
+    "route": "hiking",
+    "to": "A Portela de Villestro",
+    "type": "route",
+    "website": "https://www.parqueforestaldesantiago.org/etapa-7-portela-de-figueiras-portela-de-villestro/"
+  }
+},
+{
+  "type": "relation",
+  "id": 18697868,
+  "tags": {
+    "colour": "green",
+    "distance": "9.7",
+    "from": "Portela de Villestro",
+    "name": "Xiro Grande dos Montes 08 Portela de Villestro - Monte da Curuxeira",
+    "network": "lwn",
+    "osmc:symbol": "green:green:yellow_rectangle:XG:black",
+    "ref": "XG",
+    "route": "hiking",
+    "to": "Monte da Curuxeira",
+    "type": "route",
+    "website": "https://www.parqueforestaldesantiago.org/etapa-8-portela-de-villestro-monte-a-cruxeira/"
+  }
+},
+{
+  "type": "relation",
+  "id": 18697869,
+  "tags": {
+    "colour": "green",
+    "distance": "8.5",
+    "from": "Monte da Curuxeira",
+    "name": "Xiro Grande dos Montes 09 Monte da Curuxeira - Ermida de Santa Lucía",
+    "network": "lwn",
+    "osmc:symbol": "green:green:yellow_rectangle:XG:black",
+    "ref": "XG",
+    "route": "hiking",
+    "to": "Ermida de Santa Lucía",
+    "type": "route",
+    "website": "https://www.parqueforestaldesantiago.org/etapa-9-monte-a-cruxeira-ermida-de-santa-lucia/"
+  }
+},
+{
+  "type": "relation",
+  "id": 19031836,
+  "tags": {
+    "denomination": "roman_catholic",
+    "description": "Camiño do Norte (rutas alternativas Galicia)",
+    "from": "Baamonde",
+    "network": "nwn",
+    "osmc:symbol": "blue:blue:shell_modern",
+    "pilgrimage": "yes",
+    "religion": "christian",
+    "route": "hiking",
+    "to": "San Breixo de Parga",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 19031837,
+  "tags": {
+    "denomination": "roman_catholic",
+    "description": "Camiño do Norte (rutas alternativas Galicia)",
+    "from": "A Gándara",
+    "network": "nwn",
+    "osmc:symbol": "blue:blue:shell_modern",
+    "pilgrimage": "yes",
+    "religion": "christian",
+    "route": "hiking",
+    "to": "Oxén",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 19352706,
+  "tags": {
+    "distance": "6",
+    "name": "Senda da Ribeira",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:203:black",
+    "ref": "PR-G 203",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://www.turismo.gal/recurso/-/detalle/200522000137/pr-g-203-senda-da-ribeira"
+  }
+},
+{
+  "type": "relation",
+  "id": 19586852,
+  "tags": {
+    "distance": "0.8",
+    "name": "Etapa 10b: Variante da Porta de Santiago",
+    "network": "nwn",
+    "osmc:symbol": "blue:blue:shell_modern",
+    "pilgrimage": "yes",
+    "religion": "christian",
+    "roundtrip": "no",
+    "route": "hiking",
+    "stage": "10",
+    "symbol": "yellow shell on blue;yellow arrow",
+    "type": "route",
+    "wiki:symbol": "Symbol_Jakobsweg.png"
+  }
+},
+{
+  "type": "relation",
+  "id": 19586853,
+  "tags": {
+    "distance": "19",
+    "name": "Etapa 10: Lugo - San Romao da Retorta",
+    "network": "nwn",
+    "osmc:symbol": "blue:blue:shell_modern",
+    "pilgrimage": "yes",
+    "religion": "christian",
+    "roundtrip": "no",
+    "route": "hiking",
+    "stage": "10",
+    "symbol": "yellow shell on blue;yellow arrow",
+    "type": "route",
+    "wiki:symbol": "Symbol_Jakobsweg.png"
+  }
+},
+{
+  "type": "relation",
+  "id": 19586854,
+  "tags": {
+    "distance": "36",
+    "name": "Etapa 9: O Cádavo - Lugo",
+    "network": "nwn",
+    "osmc:symbol": "blue:blue:shell_modern",
+    "pilgrimage": "yes",
+    "religion": "christian",
+    "roundtrip": "no",
+    "route": "hiking",
+    "stage": "9",
+    "symbol": "yellow shell on blue;yellow arrow",
+    "type": "route",
+    "wiki:symbol": "Symbol_Jakobsweg.png"
+  }
+},
+{
+  "type": "relation",
+  "id": 19586855,
+  "tags": {
+    "distance": "24",
+    "name": "Etapa 8: A Fonsagrada - O Cádavo",
+    "network": "nwn",
+    "osmc:symbol": "blue:blue:shell_modern",
+    "pilgrimage": "yes",
+    "religion": "christian",
+    "roundtrip": "no",
+    "route": "hiking",
+    "stage": "8",
+    "symbol": "yellow shell on blue;yellow arrow",
+    "type": "route",
+    "wiki:symbol": "Symbol_Jakobsweg.png"
+  }
+},
+{
+  "type": "relation",
+  "id": 19586856,
+  "tags": {
+    "distance": "27",
+    "name": "Etapa 7: Grandas de Salime - A Fonsagrada",
+    "network": "nwn",
+    "osmc:symbol": "blue:blue:shell_modern",
+    "pilgrimage": "yes",
+    "religion": "christian",
+    "roundtrip": "no",
+    "route": "hiking",
+    "stage": "7",
+    "symbol": "yellow shell on blue;yellow arrow",
+    "type": "route",
+    "wiki:symbol": "Symbol_Jakobsweg.png"
+  }
+},
+{
+  "type": "relation",
+  "id": 19608728,
+  "tags": {
+    "name": "Ruta do Faro",
+    "network": "lwn",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 19618705,
+  "tags": {
+    "distance": "13.7",
+    "name": "Ruta da Teixeira",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:224:black",
+    "ref": "PR-G 224",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 19740019,
+  "tags": {
+    "name": "Ruta do Río Miño",
+    "name:es": "Ruta del Río Miño",
+    "name:gl": "Ruta do Río Miño",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:179:black",
+    "ref": "PR-G 179",
+    "route": "hiking",
+    "source": "survey",
+    "type": "route",
+    "website": "https://turismo.ribeirasacra.org/ruta/pr-g-179-ruta-do-rio-mino"
+  }
+},
+{
+  "type": "relation",
+  "id": 19758597,
+  "tags": {
+    "from": "San Miguel de Rosende",
+    "name": "Sendeiro dos Viñedos da Ribeira Sacra",
+    "name:es": "Sendero de los Viñedos de la Ribera Sacra",
+    "name:gl": "Sendeiro dos Viñedos da Ribeira Sacra",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:86:black",
+    "ref": "PR-G 86",
+    "route": "hiking",
+    "to": "Os Chancís",
+    "type": "route",
+    "website": "https://turismo.ribeirasacra.org/ruta/pr-g-86-sendeiro-dos-vinedos-da-ribeira-sacra"
+  }
+},
+{
+  "type": "relation",
+  "id": 19762809,
+  "tags": {
+    "fixme": "Pendiente completar ruta",
+    "name": "Ruta da Ribeira Sacra do Río Miño",
+    "name:es": "Ruta de la Ribeira Sacra del Río Miño",
+    "name:gl": "Ruta da Ribeira Sacra do Río Miño",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:162:black",
+    "ref": "PR-G 162",
+    "roundtrip": "no",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://turismo.ribeirasacra.org/rutas/pr-g-162-ruta-da-ribeira-sacra-do-mino"
+  }
+},
+{
+  "type": "relation",
+  "id": 19771510,
+  "tags": {
+    "name": "Ruta dos Viñedos de Belesar",
+    "name:es": "Ruta de los Viñedos de Belesar",
+    "name:gl": "Ruta dos Viñedos de Belesar",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:183:black",
+    "ref": "PR-G 183",
+    "roundtrip": "no",
+    "route": "hiking",
+    "type": "route",
+    "website": "https://turismo.ribeirasacra.org/ruta/pr-g-183-ruta-dos-vinedos-de-belesar"
+  }
+},
+{
+  "type": "relation",
+  "id": 20199666,
+  "tags": {
+    "ascent": "244",
+    "descent": "245",
+    "distance": "9.12",
+    "name": "Ares Verde",
+    "network": "lwn",
+    "ref": "1",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 20599956,
+  "tags": {
+    "distance": "11.3",
+    "from": "Padrendo",
+    "name": "Ruta de Padrendo",
+    "network": "rwn",
+    "operator": "Federación Galega de Montañismo",
+    "osmc:symbol": "yellow:white:yellow_lower:28:black",
+    "ref": "PR-G 28",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "to": "Padrendo",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 20745397,
+  "tags": {
+    "ascent": "104",
+    "colour": "#303de8",
+    "descent": "104",
+    "description": "Recorrido corto y accesible entre Castelo y Lamas de Castelo, en un entorno de pinares. Presenta baja dificultad salvo el tramo final hacia Bico do Santo, más exigente. En la cima destaca una cruz y vistas panorámicas de Carnota.",
+    "distance": "3.01",
+    "from": "Lamas de Castelo",
+    "name": "Ruta do Miradoiro do Bico do Santo",
+    "network": "lwn",
+    "network:type": "lwn",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "to": "Lamas de Castelo",
+    "type": "route",
+    "website": "https://es.carnotaturismo.com/bico-do-santo"
+  }
+},
+{
+  "type": "relation",
+  "id": 20779607,
+  "tags": {
+    "ascent": "208",
+    "colour": "#39b81f",
+    "descent": "208",
+    "description": "La ruta parte del cruce del Bañal y recorre formaciones como La Cachucha, El Cantor, El Sauro o Pena Forcada, pasando por miradores y zonas rocosas. Tras visitar Torre da Moa, se desciende con precaución y se regresa al cruce del Bañal.",
+    "distance": "5.7",
+    "from": "Cruce do Bañal",
+    "name": "Ruta circular desde el cruce del Bañal",
+    "name:gl": "Ruta Circular dende O Cruce do Bañal",
+    "network": "lwn",
+    "network:type": "lwn",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "to": "Cruce do Bañal",
+    "type": "route",
+    "website": "https://turismolaxe.gal/wp-content/uploads/2021/07/Mapa-Penedos.pdf"
+  }
+},
+{
+  "type": "relation",
+  "id": 20779684,
+  "tags": {
+    "ascent": "208",
+    "colour": "#ff8000",
+    "descent": "208",
+    "description": "La ruta parte de O Penedo y recorre formaciones como La Cachucha, El Cantor, El Sauro o Pena Forcada, pasando por La Atalaya y Torre da Moa. Tras disfrutar de vistas al valle de Traba, se desciende con precaución y se regresa a Penedo.",
+    "distance": "7.8",
+    "from": "O Penedo",
+    "name": "Ruta circular desde Pasarela",
+    "name:gl": "Ruta Circular dende Pasarela",
+    "network": "lwn",
+    "network:type": "lwn",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "to": "O Penedo",
+    "type": "route",
+    "website": "https://turismolaxe.gal/wp-content/uploads/2021/07/Mapa-Penedos.pdf"
+  }
+},
+{
+  "type": "relation",
+  "id": 20781316,
+  "tags": {
+    "ascent": "287",
+    "colour": "#ff4242",
+    "descent": "344",
+    "description": "La ruta parte de O Penedo y recorre formaciones como La Cachucha, El Cantor, El Sauro y Pena Forcada. Tras pasar por La Atalaya y ascender con precaución a Torre da Moa, con vistas al valle de Traba, se desciende hacia A Cabanela.",
+    "distance": "6.2",
+    "from": "O Penedo",
+    "name": "Ruta lineal Pasarela-Traba",
+    "network": "lwn",
+    "network:type": "lwn",
+    "roundtrip": "no",
+    "route": "hiking",
+    "to": "A Cabanela",
+    "type": "route",
+    "website": "https://turismolaxe.gal/wp-content/uploads/2021/07/Mapa-Penedos.pdf"
+  }
+},
+{
+  "type": "relation",
+  "id": 20828736,
+  "tags": {
+    "name": "Ruta do Castro de Doade",
+    "name:gl": "Ruta do Castro de Doade",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:210:black",
+    "ref": "PR-G 210",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 20957219,
+  "tags": {
+    "name": "Ruta da Cubela",
+    "name:gl": "Ruta da Cubela",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:180:black",
+    "ref": "PR-G 180",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 20968924,
+  "tags": {
+    "name": "Ruta do Ferro",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:225:black",
+    "ref": "PR-G 225",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 20971140,
+  "tags": {
+    "name": "Ruta do Maluro e Pena Trevinca",
+    "name:gl": "Ruta do Maluro e Pena Trevinca",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:198:black",
+    "ref": "PR-G 198",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 20971238,
+  "tags": {
+    "name": "Ruta Pena Trevinca polo Sestil Alto",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:199:black",
+    "ref": "PR-G 199",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 20971629,
+  "tags": {
+    "name": "Ruta das Lagoas Glaciares da Serpe e de Ocelo",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:200:black",
+    "ref": "PR-G 200",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 21039857,
+  "tags": {
+    "name": "Camiño dos Muíños do Rego Fondón",
+    "network": "lwn",
+    "route": "foot",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 21041570,
+  "tags": {
+    "from": "Irixo de Arriba",
+    "name": "Ruta dos Castros do Irixo",
+    "name:gl": "Ruta dos Castros do Irixo",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:189:black",
+    "ref": "PR-G 189",
+    "route": "hiking",
+    "to": "Valdesoiro",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 21043490,
+  "tags": {
+    "name": "Senda de Santa Marta",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:80:black",
+    "ref": "PR-G 80",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 21044706,
+  "tags": {
+    "name": "Ruta do Ouro e do Camiño Real",
+    "name:gl": "Ruta do Ouro e do Camiño Real",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:141:black",
+    "ref": "PR-G 141",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 21050003,
+  "tags": {
+    "from": "Leiro",
+    "name": "Senda da Pena Corneira",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:78:black",
+    "ref": "PR-G 78",
+    "route": "hiking",
+    "to": "Pena Corneira",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 21052467,
+  "tags": {
+    "name": "Ruta dos Muíños",
+    "name:gl": "Ruta dos Muíños",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:152:black",
+    "ref": "PR-G 152",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 21052801,
+  "tags": {
+    "from": "Pazos de Arenteiro",
+    "name": "Senda do Río Avia",
+    "name:gl": "Senda do Río Avia",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:76:black",
+    "ref": "PR-G 76",
+    "route": "hiking",
+    "to": "Ribadavia",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 21089841,
+  "tags": {
+    "from": "Agromaior",
+    "name": "Ribeira do Ulla Teense",
+    "name:gl": "Ribeira do Ulla Teense",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:280:black",
+    "ref": "PR-G 280",
+    "route": "hiking",
+    "to": "Xirimbao",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 21112910,
+  "tags": {
+    "name": "Ruta Apego das Muiñeiras de Luou",
+    "network": "lwn",
+    "operator": "Concello de Teo",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 21112911,
+  "tags": {
+    "name": "Ruta dos Petróglifos de Teo",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:238:black",
+    "ref": "PR-G 238",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 21112912,
+  "tags": {
+    "name": "Ruta Per Caminho de Lampai",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:256:black",
+    "ref": "PR-G 256",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 21118482,
+  "tags": {
+    "name": "Subida á Curota polo Río das Pedras",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:263:black",
+    "ref": "PR-G 263",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 21122777,
+  "tags": {
+    "name": "Ruta das Loras",
+    "name:gl": "Ruta das Loras",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:245:black",
+    "ref": "PR-G 245",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 21123853,
+  "tags": {
+    "from": "Aldosende",
+    "name": "Camiño Vello de Aldosende",
+    "name:gl": "Camiño Vello de Aldosende",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:249:black",
+    "ref": "PR-G 249",
+    "route": "hiking",
+    "to": "Cabo de Vila",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 21127576,
+  "tags": {
+    "name": "Ruta do Río Arnoia",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:143:black",
+    "ref": "PR-G 143",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 21158044,
+  "tags": {
+    "name": "Punta Coitelada",
+    "network": "lwn",
+    "ref": "2",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 21158766,
+  "tags": {
+    "name": "Punta do Segaño",
+    "network": "lwn",
+    "ref": "3",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 21178764,
+  "tags": {
+    "colour": "#ffff00",
+    "name": "Senda Sisalde Amarilla",
+    "network": "rwn",
+    "network:type": "rwn",
+    "operator": "Arteixo",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 21178814,
+  "tags": {
+    "colour": "#FF0000",
+    "name": "Senda Sisalde Roja",
+    "network": "rwn",
+    "network:type": "rwn",
+    "operator": "Arteixo",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 21281252,
+  "tags": {
+    "distance": "13.5",
+    "name": "Ruta do río Pequeno",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:219:black",
+    "ref": "PR-G 219",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 21634066,
+  "tags": {
+    "fixme": "tags correctos/estandarizados?",
+    "name": "Ruta da Fontaneira",
+    "network": "rwn",
+    "osmc:symbol": "yellow:white:yellow_lower:244:black",
+    "ref": "PR-G 244",
+    "roundtrip": "yes",
+    "route": "hiking",
+    "sac_scale": "hiking",
+    "symbol": "White bar on top and yellow bar on bottom",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 21862693,
+  "tags": {
+    "name": "Sendeiro Natural Ruta Pastora-Umia",
+    "operator": "Concello de Cambados",
+    "roundtrip": "yes",
+    "route": "foot",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 21862695,
+  "tags": {
+    "name": "Sendeiro Natural Ruta Pastora-Umia",
+    "operator": "Concello de Cambados",
+    "roundtrip": "yes",
+    "route": "foot",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 21862696,
+  "tags": {
+    "name": "Sendeiro Natural Ruta Pastora-Umia",
+    "operator": "Concello de Cambados",
+    "roundtrip": "yes",
+    "route": "foot",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 21862697,
+  "tags": {
+    "name": "Sendeiro Natural Ruta Pastora-Umia",
+    "operator": "Concello de Cambados",
+    "roundtrip": "yes",
+    "route": "foot",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 21862698,
+  "tags": {
+    "name": "Sendeiro Natural Ruta Pastora-Umia",
+    "operator": "Concello de Cambados",
+    "roundtrip": "yes",
+    "route": "foot",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 21862699,
+  "tags": {
+    "name": "Sendeiro Natural Ruta Pastora-Umia",
+    "operator": "Concello de Cambados",
+    "roundtrip": "yes",
+    "route": "foot",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 21862700,
+  "tags": {
+    "name": "Sendeiro Natural Ruta Pastora-Umia",
+    "operator": "Concello de Cambados",
+    "roundtrip": "yes",
+    "route": "foot",
+    "type": "route"
+  }
+},
+{
+  "type": "relation",
+  "id": 21862701,
+  "tags": {
+    "name": "Sendeiro Natural Ruta Pastora-Umia",
+    "operator": "Concello de Cambados",
+    "roundtrip": "yes",
+    "route": "foot",
+    "type": "route"
+  }
+},
+{
+  "type": "count",
+  "id": 0,
+  "tags": {
+    "nodes": "0",
+    "ways": "0",
+    "relations": "347",
+    "areas": "0",
+    "total": "347"
+  }
+}
+
+  ]
+}

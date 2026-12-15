@@ -58,23 +58,27 @@ type Client struct {
 // through transport, or http.DefaultTransport when nil.
 func NewClient(endpoint string, transport http.RoundTripper) (*Client, error) {
 	parsed, err := url.Parse(endpoint)
-	if err != nil || !isBareEndpoint(parsed) || !allowedScheme(parsed) {
+	if err != nil || !isBareEndpoint(parsed, apiPath) || !allowedScheme(parsed) {
 		return nil, ErrInvalidEndpoint
 	}
 	return &Client{
-		endpoint: parsed,
-		httpClient: &http.Client{
-			Transport:     transport,
-			CheckRedirect: func(*http.Request, []*http.Request) error { return errRedirect },
-		},
+		endpoint:       parsed,
+		httpClient:     newHTTPClient(transport),
 		requestTimeout: requestTimeout,
 		retryDelays:    []time.Duration{time.Second, 4 * time.Second},
 	}, nil
 }
 
-func isBareEndpoint(parsed *url.URL) bool {
+func newHTTPClient(transport http.RoundTripper) *http.Client {
+	return &http.Client{
+		Transport:     transport,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return errRedirect },
+	}
+}
+
+func isBareEndpoint(parsed *url.URL, path string) bool {
 	return parsed.IsAbs() && parsed.Host != "" && parsed.User == nil && parsed.RawQuery == "" &&
-		!parsed.ForceQuery && parsed.Fragment == "" && parsed.Path == apiPath
+		!parsed.ForceQuery && parsed.Fragment == "" && parsed.Path == path
 }
 
 // allowedScheme accepts HTTPS, and HTTP only for a loopback host.
@@ -89,20 +93,37 @@ func allowedScheme(parsed *url.URL) bool {
 
 // Relation returns the raw relation/{id}/full document for Normalize.
 func (c *Client) Relation(ctx context.Context, id int64) ([]byte, error) {
+	return c.read(ctx, id, "full")
+}
+
+// Current returns the raw relation/{id} document, without members' data, for
+// Eligible. A deleted relation is ErrRelationGone and one never known is
+// ErrRelationNotFound.
+func (c *Client) Current(ctx context.Context, id int64) ([]byte, error) {
+	return c.read(ctx, id)
+}
+
+func (c *Client) read(ctx context.Context, id int64, suffix ...string) ([]byte, error) {
 	if id <= 0 {
 		return nil, ErrInvalidRelationID
 	}
-	requestURL := c.endpoint.JoinPath("relation", strconv.FormatInt(id, 10), "full")
-	for attempt := 0; ; attempt++ {
-		body, err := c.get(ctx, requestURL.String())
-		var retry retryableError
-		if !errors.As(err, &retry) {
+	requestURL := c.endpoint.JoinPath(append([]string{"relation", strconv.FormatInt(id, 10)}, suffix...)...).String()
+	return retry(ctx, c.retryDelays, ErrUnavailable, func() ([]byte, error) { return c.get(ctx, requestURL) })
+}
+
+// retry repeats attempt after each delay while it fails with a
+// retryableError, and reports the last one as unavailable.
+func retry(ctx context.Context, delays []time.Duration, unavailable error, attempt func() ([]byte, error)) ([]byte, error) {
+	for n := 0; ; n++ {
+		body, err := attempt()
+		var failure retryableError
+		if !errors.As(err, &failure) {
 			return body, err
 		}
-		if attempt == len(c.retryDelays) {
-			return nil, fmt.Errorf("%w: %s after %d attempts", ErrUnavailable, retry.stage, attempt+1)
+		if n == len(delays) {
+			return nil, fmt.Errorf("%w: %s after %d attempts", unavailable, failure.stage, n+1)
 		}
-		if err := wait(ctx, c.retryDelays[attempt]); err != nil {
+		if err := wait(ctx, delays[n]); err != nil {
 			return nil, err
 		}
 	}
@@ -115,29 +136,49 @@ func (e retryableError) Error() string { return "retryable osm failure: " + e.st
 
 // get performs one bounded attempt. The body is closed before it returns.
 func (c *Client) get(ctx context.Context, requestURL string) ([]byte, error) {
-	attemptContext, cancel := context.WithTimeout(ctx, c.requestTimeout)
-	defer cancel()
-	request, err := http.NewRequestWithContext(attemptContext, http.MethodGet, requestURL, nil)
-	if err != nil {
-		return nil, fmt.Errorf("%w: request", ErrUnavailable)
-	}
-	request.Header.Set("Accept", "application/xml")
-	request.Header.Set("User-Agent", userAgent)
+	policy := exchange{timeout: c.requestTimeout, limit: maximumRelationBytes, classify: classify, unavailable: ErrUnavailable}
+	return policy.do(ctx, c.httpClient, func(ctx context.Context) (*http.Request, error) {
+		request, err := http.NewRequestWithContext(ctx, http.MethodGet, requestURL, nil)
+		if err == nil {
+			request.Header.Set("Accept", "application/xml")
+		}
+		return request, err
+	})
+}
 
-	response, err := c.httpClient.Do(request)
+// exchange bounds one attempt: its duration, the body read and the error
+// that reports a final failure. classify maps a status to nil for success.
+type exchange struct {
+	timeout     time.Duration
+	limit       int
+	classify    func(status int) error
+	unavailable error
+}
+
+// do sends the request newRequest builds with the project User-Agent and
+// reads at most limit bytes of a successful response.
+func (e exchange) do(ctx context.Context, client *http.Client, newRequest func(context.Context) (*http.Request, error)) ([]byte, error) {
+	attemptContext, cancel := context.WithTimeout(ctx, e.timeout)
+	defer cancel()
+	request, err := newRequest(attemptContext)
 	if err != nil {
-		return nil, transportFailure(ctx, err, "transport")
+		return nil, fmt.Errorf("%w: request", e.unavailable)
+	}
+	request.Header.Set("User-Agent", userAgent)
+	response, err := client.Do(request)
+	if err != nil {
+		return nil, e.transportFailure(ctx, err, "transport")
 	}
 	defer response.Body.Close()
-	if err := classify(response.StatusCode); err != nil {
+	if err := e.classify(response.StatusCode); err != nil {
 		return nil, err
 	}
-	body, err := io.ReadAll(io.LimitReader(response.Body, maximumRelationBytes+1))
+	body, err := io.ReadAll(io.LimitReader(response.Body, int64(e.limit)+1))
 	if err != nil {
-		return nil, transportFailure(ctx, err, "read")
+		return nil, e.transportFailure(ctx, err, "read")
 	}
-	if len(body) > maximumRelationBytes {
-		return nil, fmt.Errorf("%w: response too large", ErrUnavailable)
+	if len(body) > e.limit {
+		return nil, fmt.Errorf("%w: response too large", e.unavailable)
 	}
 	return body, nil
 }
@@ -159,12 +200,12 @@ func classify(status int) error {
 
 // transportFailure returns the caller's own context error, so cancellation
 // stays distinguishable from a failed attempt, and refuses a redirect.
-func transportFailure(ctx context.Context, err error, stage string) error {
+func (e exchange) transportFailure(ctx context.Context, err error, stage string) error {
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return ctxErr
 	}
 	if errors.Is(err, errRedirect) {
-		return fmt.Errorf("%w: redirect", ErrUnavailable)
+		return fmt.Errorf("%w: redirect", e.unavailable)
 	}
 	return retryableError{stage: stage}
 }

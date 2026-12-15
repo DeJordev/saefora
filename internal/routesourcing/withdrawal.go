@@ -1,7 +1,6 @@
 package routesourcing
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -32,7 +31,7 @@ func (s Synchronizer) applyWithdrawals(ctx context.Context, capture Capture, rep
 	claims map[syncedroute.Identity]evidenceClaim, present map[syncedroute.Identity]int,
 ) {
 	proofs := slices.Clone(capture.Withdrawals)
-	slices.SortStableFunc(proofs, func(a, b WithdrawalEvidence) int { return cmp.Compare(a.Identity.Key, b.Identity.Key) })
+	slices.SortStableFunc(proofs, func(a, b WithdrawalEvidence) int { return compareIdentity(a.Identity, b.Identity) })
 	for _, proof := range proofs {
 		if ctx.Err() != nil {
 			return

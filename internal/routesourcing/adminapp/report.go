@@ -40,6 +40,9 @@ func printReport(w io.Writer, report routesourcing.ScopeReport, notes map[synced
 		fmt.Fprintf(w, "dataset: %s\n", report.Scope.Dataset)
 	}
 	fmt.Fprintf(w, "complete: %t\n", report.Complete)
+	if report.Incomplete != nil {
+		fmt.Fprintf(w, "incomplete: %s\n", categorize(report.Incomplete, incompleteCategories, "unclassified"))
+	}
 	if report.AbsenceDisabled {
 		fmt.Fprintln(w, "absence_withdrawals: disabled_by_max_new")
 	}
@@ -99,6 +102,7 @@ var problemCategories = []category{
 	{osmapi.ErrRelationGone, "relation_gone"},
 	{osmapi.ErrRelationNotFound, "relation_not_found"},
 	{osmapi.ErrUnavailable, "osm_unavailable"},
+	{osmapi.ErrInventoryUnavailable, "osm_inventory_unavailable"},
 	{mdt25.ErrUnavailable, "elevation_service_unavailable"},
 	{publication.ErrRetirementPending, "retirement_pending"},
 	{staging.ErrRetirementPending, "retirement_pending"},
@@ -120,6 +124,13 @@ var omissionCategories = []category{
 	{xuntaapi.ErrInvalidTrack, "invalid_track"},
 	{xuntaapi.ErrDiscontinuousTrack, "discontinuous_track"},
 	{xuntaapi.ErrUnverifiedEndpoints, "unverified_endpoints"},
+	{routesourcing.ErrInventoryDiscrepancy, "inventory_discrepancy"},
+}
+
+// incompleteCategories name why a readable inventory cannot prove an absence.
+var incompleteCategories = []category{
+	{osmapi.ErrIncompleteInventory, "inventory_incomplete"},
+	{routesourcing.ErrInventoryDrop, "inventory_drop"},
 }
 
 func problemCategory(err error) string {

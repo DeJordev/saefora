@@ -19,7 +19,7 @@ import (
 )
 
 type osmCapturer interface {
-	Capture(ctx context.Context, ids []int64) routesourcing.Capture
+	Capture(ctx context.Context, check routesourcing.AbsenceCheck) routesourcing.Capture
 }
 
 type xuntaCapturer interface {
@@ -90,6 +90,11 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, connect c
 		return reportConnectError(stderr, err)
 	}
 	defer release()
+	// A limited run never withdraws by absence, so it confirms none.
+	check := routesourcing.ConfirmAbsences
+	if selected.limit != nil {
+		check = routesourcing.SkipAbsences
+	}
 	status, unresolved := 0, 0
 	for _, scope := range selected.scopes {
 		// A cancelled run reports the scope it interrupted and starts no other.
@@ -98,7 +103,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, connect c
 			status = 1
 			break
 		}
-		pending, err := sources.synchronize(ctx, scope, stdout)
+		pending, err := sources.synchronize(ctx, scope, check, stdout)
 		switch {
 		case errors.Is(err, errSyncInProgress):
 			fmt.Fprintf(stderr, "error: another sync-routes run for %s is in progress; retry when it finishes\n", scopeName(scope))
@@ -116,8 +121,10 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, connect c
 }
 
 // synchronize captures and applies one scope while holding its lock and
-// returns how many of its results need a repeat.
-func (s session) synchronize(ctx context.Context, scope routesourcing.Scope, stdout io.Writer) (int, error) {
+// returns how many of its results need a repeat. check applies to OSM.
+func (s session) synchronize(ctx context.Context, scope routesourcing.Scope, check routesourcing.AbsenceCheck,
+	stdout io.Writer,
+) (int, error) {
 	unlock, err := s.lock(ctx, scope)
 	if err != nil {
 		return 0, err
@@ -127,7 +134,7 @@ func (s session) synchronize(ctx context.Context, scope routesourcing.Scope, std
 	if scope.Provider == syncedroute.ProviderXunta {
 		capture = s.xunta.Capture(ctx, scope.Dataset)
 	} else {
-		capture = s.osm.Capture(ctx, routesourcing.OSMRelations)
+		capture = s.osm.Capture(ctx, check)
 	}
 	unresolved := 0
 	notes := notesByIdentity(capture)
@@ -225,15 +232,19 @@ OpenStreetMap; a failure in one source or dataset does not stop the next.
          admitted. A stage repeated in a later dataset is a duplicate. Only
          0049, 0256 and 0390 publish a stage inventory, so only their
          verified absences withdraw a stage.
-  osm    The reviewed list of hiking relations. A fixed list never proves an
-         absence; losing the admitted reference withdraws a route.
+  osm    The PR-G, GR and SL-G hiking relations of the Overpass inventory
+         of Galicia. Only a complete inventory, under 48 h old and no more
+         than 20 % smaller than the last complete one, proves an absence,
+         which the OSM API then confirms route by route. Losing the admitted
+         reference withdraws a route.
 
 --max-new N admits at most N new routes in the whole run, in processing
 order. Known routes still update; further new routes are reported as
-deferred_max_new, and no route is withdrawn because it is absent.
+deferred_max_new, and no route is withdrawn because it is absent, so no
+absence is confirmed.
 
 One run per source and dataset at a time. Requires DATABASE_URL and access to
-the sources and to the IGN WCS.
+the sources, the Overpass API and the IGN WCS.
 
 Flags:
   --source string    route source: osm or xunta

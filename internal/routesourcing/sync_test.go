@@ -460,6 +460,7 @@ type fixtureCatalog struct {
 	byRoute     map[uuid.UUID]syncedroute.Identity
 	reject      func(syncedroute.Identity) error
 	findErr     error
+	listErr     error
 	publishErr  error
 	withdrawErr error
 	closeErr    error

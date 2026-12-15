@@ -13,13 +13,23 @@ import (
 	osmapi "github.com/DeJordev/saefora/internal/routesourcing/osm"
 )
 
-// OSMRelations is the reviewed fixed list of OpenStreetMap relations that the
-// synchronization imports. Extending it is a reviewed code change.
-var OSMRelations = []int64{5434597}
-
-// RelationSource fetches one raw OSM API relation/{id}/full document.
+// RelationSource fetches raw OSM API relation documents, one at a time.
 type RelationSource interface {
+	// Relation returns relation/{id}/full for osmapi.Normalize.
 	Relation(ctx context.Context, id int64) ([]byte, error)
+	// Current returns relation/{id} for osmapi.Eligible.
+	Current(ctx context.Context, id int64) ([]byte, error)
+}
+
+// InventorySource returns the raw Overpass inventory of Galicia.
+type InventorySource interface {
+	Inventory(ctx context.Context) ([]byte, error)
+}
+
+// SyncedIdentities lists the identities of a provider's synced routes,
+// whatever their state.
+type SyncedIdentities interface {
+	ListIdentities(ctx context.Context, provider syncedroute.Provider) ([]syncedroute.Identity, error)
 }
 
 // ElevationSource fetches the elevation window around a track.
@@ -27,23 +37,49 @@ type ElevationSource interface {
 	Coverage(ctx context.Context, track []routecatalog.Coordinate) (mdt25.Coverage, error)
 }
 
-// OSMCapture captures a fixed list of OSM relations. Inventory names the
-// catalog revision to withdraw when a downloaded relation has lost its
-// admitted reference. Now stamps each record's extraction instant.
+// AbsenceCheck says whether a capture confirms the absences its inventory
+// shows. A run with an admission limit never withdraws by absence, so it
+// skips the confirmations instead of spending requests on them.
+type AbsenceCheck int
+
+const (
+	// ConfirmAbsences queries each known route missing from a complete inventory.
+	ConfirmAbsences AbsenceCheck = iota
+	// SkipAbsences confirms no absence.
+	SkipAbsences
+)
+
+// OSMCapture captures the Overpass inventory of Galicia. Inventory names the
+// catalog revision to withdraw when a relation has lost its admitted
+// reference or its absence is confirmed; Identities lists the routes whose
+// absence a complete inventory can prove; Archive keeps the reference that
+// bounds the inventory's drop. Now stamps the extraction and checks the
+// inventory's freshness.
 type OSMCapture struct {
-	Relations RelationSource
-	Elevation ElevationSource
-	Inventory Inventory
-	Now       func() time.Time
+	Overpass   InventorySource
+	Relations  RelationSource
+	Elevation  ElevationSource
+	Inventory  Inventory
+	Identities SyncedIdentities
+	Archive    InventoryArchive
+	Now        func() time.Time
 }
 
-// Capture fetches, normalizes and derives each relation in order. A fixed list
-// is never a complete inventory, so the capture cannot prove an absence. A
-// relation that cannot be fetched, including a deleted one, is a record error
-// that keeps its current revision; the caller's cancellation stops the capture.
-func (c OSMCapture) Capture(ctx context.Context, ids []int64) Capture {
+// Capture reads the inventory, then fetches, normalizes and derives each
+// admitted relation in ascending id order. A relation that cannot be fetched
+// is a record error that keeps its current revision. Only a complete
+// inventory, verified and within the drop bound, is archived and can prove an
+// absence, which check then confirms against the OSM API one route at a time.
+// The caller's cancellation stops the capture.
+func (c OSMCapture) Capture(ctx context.Context, check AbsenceCheck) Capture {
 	capture := Capture{Scope: Scope{Provider: syncedroute.ProviderOSM}}
-	for _, id := range ids {
+	inventory, err := c.inventory(ctx)
+	if err != nil {
+		capture.Err = err
+		return capture
+	}
+	capture.Complete, capture.Incomplete = inventory.Incomplete == nil, inventory.Incomplete
+	for _, id := range inventory.Relations {
 		if capture.Err = ctx.Err(); capture.Err != nil {
 			return capture
 		}
@@ -53,7 +89,10 @@ func (c OSMCapture) Capture(ctx context.Context, ids []int64) Capture {
 			capture.Withdrawals = append(capture.Withdrawals, *evidence)
 		}
 	}
-	capture.Err = ctx.Err()
+	if capture.Complete && check == ConfirmAbsences && ctx.Err() == nil {
+		c.confirmAbsences(ctx, &capture, inventory.Relations)
+	}
+	capture.Err = errors.Join(capture.Err, ctx.Err())
 	return capture
 }
 

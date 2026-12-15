@@ -28,7 +28,7 @@ datos. Os argumentos seguintes son os que anuncian esas axudas.
 | `admin route withdraw` | `--route-id <UUID> --revision <number> --actor <name> --reason <text>` | `DATABASE_URL` |
 | `admin route lift-sync-block` | `--route-id <UUID> --revision <number> --actor <name> --reason <text>` | `DATABASE_URL` |
 | `admin route reconcile` | `[--limit <number>]` | `DATABASE_URL` |
-| `admin route sync-routes` | `[--source osm\|xunta] [--dataset <NNNN>] [--max-new <N>]` | `DATABASE_URL`, acceso ao portal da Xunta, á API de OSM e ao WCS do IGN |
+| `admin route sync-routes` | `[--source osm\|xunta] [--dataset <NNNN>] [--max-new <N>]` | `DATABASE_URL`, acceso ao portal da Xunta, á API de Overpass, á API de OSM e ao WCS do IGN |
 | `worker forecast sync` | Sen argumentos | `DATABASE_URL`, `METEOSIX_API_KEY` |
 | `worker forecast prune` | Sen argumentos | `DATABASE_URL` |
 
@@ -486,13 +486,26 @@ procesar o seguinte.
   demais conxuntos, ou unha ficha cun texto non recoñecido, achegan altas e
   cambios pero nunca retiran por ausencia. Unha captura fallida ou unha
   xeometría non válida conserva a revisión vixente.
-- `--source osm` descarga da API oficial de OSM a lista revisada de
-  relacións de sendeirismo, que hoxe só contén PR-G 170
-  (`osm:relation/5434597`). Unha lista fixa nunca acredita unha ausencia.
-  Unha relación eliminada (`410`) ou descoñecida (`404`) conserva a súa
-  revisión e figura como fallo. Unha relación que perde a referencia
-  admitida retírase, ou descártase a súa revisión pendente se nunca foi
-  pública.
+- `--source osm` consulta en Overpass (`overpass-api.de`) o inventario das
+  relacións `type=route` con `route=hiking` ou `foot` da área de Galicia e
+  descarga da API oficial de OSM, unha a unha e por identificador
+  ascendente, as que teñen unha única referencia `PR-G`, `GR` ou `SL-G`.
+  O inventario é completo (`complete: true`) se a resposta non trae
+  `remark`, empeza pola área de Galicia, remata cun reconto que coincide coas
+  relacións recibidas, sen identificadores repetidos, a súa base de datos
+  ten 48 h como moito e admite como mínimo o 80 % das relacións do último
+  inventario completo, que a orde arquiva. Se non, a liña
+  `incomplete: inventory_incomplete` ou `incomplete: inventory_drop` indica
+  o motivo, as relacións do inventario seguen actualizándose e non se retira
+  nada por ausencia. Cun inventario completo e sen `--max-new`, cada ruta
+  sincronizada que falta nel compróbase na API de OSM: se a relación está
+  eliminada (`410`) ou non existe (`404`), retírase; se xa non é unha ruta de
+  sendeirismo con referencia admitida, tamén; se segue admitida, consérvase
+  e figura como omitida (`inventory_discrepancy`); se a consulta falla,
+  consérvase e figura como fallo. Unha relación descargada que perde a
+  referencia admitida retírase, ou descártase a súa revisión pendente se
+  nunca foi pública. Unha relación que non se pode descargar conserva a súa
+  revisión e figura como fallo.
 
 `--dataset` require `--source xunta` e admite un dos nove conxuntos.
 `--max-new N`, cun enteiro entre 1 e 10000, limita as rutas novas de toda a
@@ -501,8 +514,9 @@ só cando o catálogo a admite, na orde de proceso. As rutas xa coñecidas
 actualízanse igual. Esgotado o límite, cada etapa ou relación nova válida
 figura como omitida (`deferred_max_new`) sen chegar ao catálogo, e a orde
 non remata con erro por iso. Con `--max-new` non se retira ningunha ruta por
-ausencia: cada ámbito engade a liña `absence_withdrawals: disabled_by_max_new`
-e unha evidencia de ausencia figura como `absence_disabled_by_max_new`. Unha
+ausencia: cada ámbito engade a liña `absence_withdrawals: disabled_by_max_new`,
+unha evidencia de ausencia figura como `absence_disabled_by_max_new` e OSM
+non consulta a API para confirmar ausencias. Unha
 selección non válida remata con código 2 antes de abrir a base de datos.
 
 Só se executa unha sincronización por fonte e conxunto de cada vez. Cada
@@ -515,7 +529,7 @@ Escribe o ámbito, unha liña por identidade, as notas da captura e os totais:
 ```text
 $ admin route sync-routes --source osm
 source: osm
-complete: false
+complete: true
 record: identity=osm:relation/5434597 outcome=added route_id=<UUID> revision_number=1
 note: identity=osm:relation/5434597 text="pruned dangling way 1474358700 (6.7 m)"
 added: 1
@@ -531,10 +545,11 @@ failed: 0
 `omitted` ou `failed`. `omission` dá o motivo dunha omisión, como
 `ref_not_admitted`, `missing_name`, `invalid_track`,
 `discontinuous_track`, `unverified_endpoints`, `elevation_unavailable`,
-`deferred_max_new`, `absence_disabled_by_max_new`,
+`deferred_max_new`, `absence_disabled_by_max_new`, `inventory_discrepancy`,
 `duplicate` (con `conflict_route_id`), `withdrawn` ou `sync_blocked`. `problem` só nomea
 categorías seguras: `relation_gone`, `relation_not_found`,
-`osm_unavailable`, `elevation_service_unavailable`, `retirement_pending`,
+`osm_unavailable`, `osm_inventory_unavailable`,
+`elevation_service_unavailable`, `retirement_pending`,
 `conflict`, `canceled`, `storage_failure`, `target_registry_failure` ou
 `error`. As notas recollen os axustes da captura, como cada ramal podado ou
 a unión de dous tramos consecutivos. Cada ámbito da Xunta engade a liña

@@ -164,9 +164,10 @@ nunca foi pública. Non consultan as fontes reais.
 
 ## Sincronizar rutas das fontes abertas
 
-A orde sincroniza os nove conxuntos de etapas dos Camiños da Xunta e a lista
-revisada de relacións de OpenStreetMap, hoxe só PR-G 170. Precisa acceso ao
-portal de datos abertos da Xunta, á API de OSM e ao WCS do IGN:
+A orde sincroniza os nove conxuntos de etapas dos Camiños da Xunta e as
+relacións de sendeirismo de OpenStreetMap con referencia `PR-G`, `GR` ou
+`SL-G` do inventario de Galicia en Overpass. Precisa acceso ao portal de
+datos abertos da Xunta, á API de Overpass, á API de OSM e ao WCS do IGN:
 
 ```sh
 go run ./cmd/admin route sync-routes
@@ -191,8 +192,11 @@ O informe mostra, por fonte e conxunto, o resultado de cada identidade, as
 unións de tramos ou podas de ramais e os totais. Só se publican as etapas da
 Xunta con fitos fixados nos dous extremos. Unha etapa retírase cando o
 inventario verificado da ficha e do KMZ a omite, o que hoxe só permiten os
-conxuntos 0049, 0256 e 0390; unha relación de OSM
-retírase cando perde a referencia admitida. Se a orde remata con código 1,
+conxuntos 0049, 0256 e 0390. Unha relación de OSM retírase cando perde a
+referencia admitida ou cando falta dun inventario completo e a API de OSM
+confirma que se eliminou ou que xa non está admitida. Se o inventario non é
+completo, o informe indica o motivo na liña `incomplete` e non retira nada
+por ausencia. Se a orde remata con código 1,
 revisa as liñas `problem` e `scope_error` e repítea: o reintento non duplica
 rutas e, sen cambios nas fontes, informa `unchanged`. Non se executan dúas
 sincronizacións da mesma fonte e conxunto á vez. Os detalles están na

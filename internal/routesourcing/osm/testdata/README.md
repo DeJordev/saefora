@@ -8,3 +8,9 @@ on 2026-11-23.
 © OpenStreetMap contributors. The data is available under the
 [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/);
 see <https://www.openstreetmap.org/copyright>.
+
+`overpass-galicia-inventory.json` is the unmodified response of the pinned
+Galicia inventory query (`osm.GaliciaInventoryQuery`) posted to
+`https://overpass-api.de/api/interpreter`, with `timestamp_osm_base`
+2026-12-10T14:55:02Z: 347 route relations, 130 of them with an admitted
+reference. Same data and licence as above.
