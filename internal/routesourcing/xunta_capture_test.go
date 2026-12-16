@@ -95,9 +95,10 @@ func TestXuntaCaptureKeepsTheVerifiedInventoryAndDerivesVerifiedStages(t *testin
 	}
 	checkXuntaMeasurements(t, entry.Record)
 	checkXuntaProvenance(t, sample, entry.Record)
+	// The other stages are invalid or lie outside the sample MDT25 window.
 	for _, entry := range capture.Records {
 		if entry.Record.Identity != seedXuntaID && (entry.Omission == nil || len(entry.Record.Track) != 0) {
-			t.Fatalf("unverified stage %s was not omitted: %+v", entry.Record.Identity, entry)
+			t.Fatalf("stage %s without usable track or elevation was not omitted: %+v", entry.Record.Identity, entry)
 		}
 	}
 }
@@ -275,7 +276,7 @@ func TestXuntaCaptureAccreditsOnlyTheAbsenceOfAVerifiedInventory(t *testing.T) {
 			catalog := newCatalog()
 			catalog.known[seedXuntaID] = tc.known
 			catalog.seed(syncedroute.Identity{Provider: syncedroute.ProviderXunta, Key: "0049/e09"}, 9)
-			capturer := XuntaCapture{Dataset: xuntaFixture{dataset: sample}, Inventory: catalog}
+			capturer := XuntaCapture{Dataset: xuntaFixture{dataset: sample}, Elevation: xuntaCoverage(t), Inventory: catalog, Now: func() time.Time { return extractedAt }}
 			got := capturer.Capture(t.Context(), "0049")
 			if !got.Complete || got.Err != nil || len(got.Records) != 5 {
 				t.Fatalf("verified inventory not preserved: %+v", got)
@@ -302,7 +303,7 @@ func TestXuntaCaptureReportsInventoryLookupFailureWithoutProof(t *testing.T) {
 	catalog := newCatalog()
 	catalog.seed(seedXuntaID, 3)
 	catalog.findErr = errors.New("catalog unavailable")
-	capturer := XuntaCapture{Dataset: xuntaFixture{dataset: sample}, Inventory: catalog}
+	capturer := XuntaCapture{Dataset: xuntaFixture{dataset: sample}, Elevation: xuntaCoverage(t), Inventory: catalog, Now: func() time.Time { return extractedAt }}
 	got := capturer.Capture(t.Context(), "0049")
 	if !errors.Is(got.Err, catalog.findErr) || len(got.Withdrawals) != 0 {
 		t.Fatalf("lookup failure not reported safely: %+v", got)
@@ -315,7 +316,7 @@ func TestXuntaCaptureWithoutAVerifiedInventoryIsIncompleteAndProvesNoAbsence(t *
 	sample.Stages = slices.DeleteFunc(sample.Stages, func(stage xuntaapi.Stage) bool { return stage.Identity == seedXuntaID })
 	catalog := newCatalog()
 	catalog.seed(seedXuntaID, 3)
-	capturer := XuntaCapture{Dataset: xuntaFixture{dataset: sample}, Inventory: catalog}
+	capturer := XuntaCapture{Dataset: xuntaFixture{dataset: sample}, Elevation: xuntaCoverage(t), Inventory: catalog, Now: func() time.Time { return extractedAt }}
 	got := capturer.Capture(t.Context(), "0004")
 	if got.Scope != (Scope{Provider: syncedroute.ProviderXunta, Dataset: "0004"}) || got.Complete || got.Err != nil ||
 		len(got.Withdrawals) != 0 || len(got.Records) != 5 {

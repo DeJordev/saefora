@@ -201,7 +201,8 @@ repítea.
 
 O informe mostra, por fonte e conxunto, o resultado de cada identidade, as
 unións de tramos ou podas de ramais e os totais. Só se publican as etapas da
-Xunta con fitos fixados nos dous extremos. Unha etapa retírase cando o
+Xunta cunha lonxitude entre o 85 % e o 115 % da súa lonxitude oficial
+fixada. Unha etapa retírase cando o
 inventario verificado da ficha e do KMZ a omite, o que hoxe só permiten os
 conxuntos 0049, 0256 e 0390. Unha relación de OSM retírase cando perde a
 referencia admitida ou cando falta dun inventario completo e a API de OSM

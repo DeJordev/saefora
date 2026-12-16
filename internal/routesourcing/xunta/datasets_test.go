@@ -147,31 +147,38 @@ func TestFetchNamesTheKnownStagesThatAVerifiedInventoryOmits(t *testing.T) {
 	}
 }
 
-func TestFetchPublishesOnlyStagesThatReachTheirPinnedLandmarks(t *testing.T) {
+func TestFetchVerifiesThePinnedDistributionAgainstOfficialLengths(t *testing.T) {
 	got := fetchStages(t, fixture(t, "xunta-0049.kmz"))
 	if seed := got["0049/e05"]; seed.Err != nil || len(seed.Track) != 328 {
 		t.Fatalf("pinned seed = %d vertices, error = %v", len(seed.Track), seed.Err)
 	}
-	// e04 joins into a valid chain, but no landmark accredits that it is whole.
-	if other := got["0049/e04"]; !errors.Is(other.Err, xunta.ErrUnverifiedEndpoints) || len(other.Track) != 0 {
-		t.Fatalf("stage without landmarks = %d vertices, error = %v", len(other.Track), other.Err)
+	// The boundary rule acts later, in the catalog; every assembled stage
+	// within its official length band keeps its track here.
+	for _, key := range []string{"0049/e01", "0049/e01v", "0049/e03", "0049/e04"} {
+		if stage := got[key]; stage.Err != nil || len(stage.Track) < 2 {
+			t.Fatalf("%s = %d vertices, error = %v", key, len(stage.Track), stage.Err)
+		}
+	}
+	if broken := got["0049/e02"]; broken.Err == nil || len(broken.Track) != 0 {
+		t.Fatalf("0049/e02 = %d vertices, error = %v", len(broken.Track), broken.Err)
 	}
 	truncated := folder("e05- SIGÜEIRO-SANTIAGO", placemark("e05t01", "-8.442228,42.969606 -8.446383,42.965614"))
 	got = fetchStages(t, kmz(t, kml(fiveStageFolders()+truncated)))
-	if seed := got["0049/e05"]; !errors.Is(seed.Err, xunta.ErrUnverifiedEndpoints) || len(seed.Track) != 0 {
+	if seed := got["0049/e05"]; !errors.Is(seed.Err, xunta.ErrLengthOutOfRange) || len(seed.Track) != 0 {
 		t.Fatalf("truncated seed = %d vertices, error = %v", len(seed.Track), seed.Err)
 	}
 }
 
-// The pinned distributions of the first controlled batch reach their landmarks;
-// every other assembled stage lacks them, and none is published.
-func TestFetchPublishesThePinnedBatchFromTheRecordedDistributions(t *testing.T) {
+// Assembled stages of the recorded distributions are published only within
+// their official length band; truncated prefixes of 0076 are withdrawn.
+func TestFetchPublishesTheStagesOfTheRecordedDistributionsWithinTheirOfficialLength(t *testing.T) {
 	for _, tc := range []struct {
 		mirror    mirror
 		published []string
+		truncated []string
 	}{
-		{caminoFrances, []string{"0004/e02", "0004/e04"}},
-		{caminoPrimitivo, []string{"0076/e05"}},
+		{caminoFrances, []string{"0004/e01", "0004/e02", "0004/e04", "0004/e05", "0004/e08"}, nil},
+		{caminoPrimitivo, []string{"0076/e05"}, []string{"0076/e02", "0076/e08"}},
 	} {
 		t.Run(tc.mirror.code, func(t *testing.T) {
 			page := withDescription(t, head+"etapas nas que se divide a ruta (non oficial) do camiño.")
@@ -180,18 +187,28 @@ func TestFetchPublishesThePinnedBatchFromTheRecordedDistributions(t *testing.T) 
 			if err != nil || got.InventoryVerified {
 				t.Fatalf("verified = %t, error = %v", got.InventoryVerified, err)
 			}
-			var published []string
-			for _, stage := range got.Stages {
-				if stage.Err == nil && len(stage.Track) > 1 {
-					published = append(published, stage.Identity.Key)
-				}
-			}
-			slices.Sort(published)
-			if !slices.Equal(published, tc.published) {
-				t.Fatalf("published stages = %v, want %v", published, tc.published)
+			published, truncated := publishedAndOutOfRange(got.Stages)
+			if !slices.Equal(published, tc.published) || !slices.Equal(truncated, tc.truncated) {
+				t.Fatalf("published = %v, want %v; out of range = %v, want %v", published, tc.published, truncated, tc.truncated)
 			}
 		})
 	}
+}
+
+// publishedAndOutOfRange returns the sorted keys of the stages that keep a
+// track and of those withdrawn for falling outside their official length.
+func publishedAndOutOfRange(stages []xunta.Stage) (published, outOfRange []string) {
+	for _, stage := range stages {
+		switch {
+		case stage.Err == nil && len(stage.Track) > 1:
+			published = append(published, stage.Identity.Key)
+		case errors.Is(stage.Err, xunta.ErrLengthOutOfRange) && len(stage.Track) == 0:
+			outOfRange = append(outOfRange, stage.Identity.Key)
+		}
+	}
+	slices.Sort(published)
+	slices.Sort(outOfRange)
+	return published, outOfRange
 }
 
 func fetchStages(t *testing.T, archive []byte) map[string]xunta.Stage {

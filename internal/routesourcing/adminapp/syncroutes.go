@@ -253,10 +253,10 @@ or withdraws the synced routes. Without --source it processes Xunta and then
 OpenStreetMap; a failure in one source or dataset does not stop the next.
 
   xunta  Datasets 0004, 0049, 0076, 0255, 0256, 0258, 0259, 0390 and 0391,
-         in that order. Only stages that reach their pinned landmarks are
-         admitted. A stage repeated in a later dataset is a duplicate. Only
-         0049, 0256 and 0390 publish a stage inventory, so only their
-         verified absences withdraw a stage.
+         in that order. Only stages whose length lies within 85 %–115 % of
+         their pinned official length are admitted. A stage repeated in a
+         later dataset is a duplicate. Only 0049, 0256 and 0390 publish a
+         stage inventory, so only their verified absences withdraw a stage.
   osm    The PR-G, GR and SL-G hiking relations of the Overpass inventory
          of Galicia. Only a complete inventory, under 48 h old and no more
          than 20 % smaller than the last complete one, proves an absence,

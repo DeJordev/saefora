@@ -58,7 +58,8 @@ func NewClient(transport http.RoundTripper) *Client {
 // Fetch reads one admitted dataset. A portal description that does not
 // enumerate the stages in a recognized form leaves the inventory unverified;
 // a recognized enumeration that disagrees with the KMZ fails the capture.
-// A stage whose track does not reach its pinned landmarks loses its track.
+// A stage whose length lacks a pinned official figure or falls outside
+// 85 %–115 % of it loses its track.
 func (c *Client) Fetch(ctx context.Context, code string) (Dataset, error) {
 	src, ok := sources[code]
 	if !ok {
@@ -84,7 +85,7 @@ func (c *Client) Fetch(ctx context.Context, code string) (Dataset, error) {
 	if err != nil {
 		return Dataset{}, err
 	}
-	metadata.URL, metadata.Stages = src.page, verifyEndpoints(stages)
+	metadata.URL, metadata.Stages = src.page, verifyLengths(stages)
 	codes, recognized := src.inventory(paragraphs)
 	if recognized && !matchesInventory(stages, code, codes) {
 		return Dataset{}, errors.New("Xunta portal and KMZ stage inventories disagree")

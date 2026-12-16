@@ -123,7 +123,8 @@ var omissionCategories = []category{
 	{routesourcing.ErrAbsenceDisabled, "absence_disabled_by_max_new"},
 	{xuntaapi.ErrInvalidTrack, "invalid_track"},
 	{xuntaapi.ErrDiscontinuousTrack, "discontinuous_track"},
-	{xuntaapi.ErrUnverifiedEndpoints, "unverified_endpoints"},
+	{xuntaapi.ErrUnverifiedLength, "unverified_length"},
+	{xuntaapi.ErrLengthOutOfRange, "length_out_of_range"},
 	{routesourcing.ErrInventoryDiscrepancy, "inventory_discrepancy"},
 }
 

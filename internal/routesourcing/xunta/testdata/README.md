@@ -21,16 +21,6 @@ As probas reproducen a redirección da descarga ao ficheiro `CIN.kmz` de
 
 SHA-256 da mostra HTML: `a5545bc3a593caaa256539df56b4a3b7042019a07c143b9e6c695e1078ce9f7b`.
 
-Para comprobar os extremos da etapa `e05`, a [Federación Española de
-Asociaciones de Amigos del Camino de Santiago](https://www.caminosantiago.org/cpperegrino/caminos/ifretapa.asp?AsociacionId=720&CaminoId=6&EtapaId=289&kCamino=ES06a06a)
-sitúa a saída na Praza de Isaac Díaz Pardo e a chegada na contorna da
-catedral. O primeiro vértice do trazado unido queda a uns 98 m da [Casa
-do Concello de Oroso](https://oficinaeconomicagalicia.xunta.gal/concellos/oroso/)
-e o último a uns 122 m da [referencia da catedral en Turismo de
-Santiago](https://www.santiagoturismo.com/files/2016/07/Visitasrecomendadastmdidacticoescolarfamiliar.pdf).
-A tolerancia de 150 m comproba que o trazado chega a ambas contornas e
-mantén o sentido da etapa. As referencias non se incorporan á súa xeometría.
-
 `xunta-0004.kmz` e `xunta-0076.kmz` son os ficheiros distribuídos por
 Abert@s para os conxuntos [0004, Ruta do Camiño
 Francés](https://abertos.xunta.gal/catalogo/cultura-ocio-deporte/-/dataset/0004/ruta-camino-frances)
@@ -45,19 +35,31 @@ SHA-256 de `xunta-0004.kmz`: `48c650f78de820cc7acc56028b9d68b0fe291b18030d8a67dc
 
 SHA-256 de `xunta-0076.kmz`: `d6ad2e10317ba331a081be5636f47c2b4fbcdcd1dbd4a855b6d716b91ad2831a`.
 
-Os fitos do primeiro lote controlado sitúanse en fontes independentes do
-KMZ e consultáronse o 13/12/2026: as casas do concello de Sarria, Palas de
-Rei e Melide na [Oficina Económica de
-Galicia](https://oficinaeconomicagalicia.xunta.gal/concellos/), e o albergue
-de peregrinos de Triacastela, a capela das Neves de Portomarín e a parroquia
-de San Romao da Retorta no xeocodificador de
-[CartoCiudad](https://www.cartociudad.es) do IGN. Os extremos dos trazados
-quedan a menos de 150 m de cada fito:
+## Lonxitudes oficiais
 
-| Etapa | Saída | Chegada |
-|---|---|---|
-| `0004/e02` Triacastela–Sarria | albergue, 67 m | concello, 116 m |
-| `0004/e04` Portomarín–Palas de Rei | capela das Neves, 29 m | concello, 18 m |
-| `0076/e05` San Romao da Retorta–Melide | parroquia, 25 m | concello, 13 m |
+Unha etapa ensamblada só se publica se a súa lonxitude está entre o 85 % e
+o 115 %, ambos incluídos, da lonxitude oficial que Turismo de Galicia
+publica para ela en [caminodesantiago.gal](https://www.caminodesantiago.gal/gl/planifica/as-rutas).
+As cifras consultáronse o 16/12/2026 na páxina de cada etapa e quedan
+fixadas en `lengths.go`. Unha etapa sen cifra única fixada omítese como
+`unverified_length`; unha fóra da banda, como `length_out_of_range`.
 
-As demais etapas non teñen fitos e non se publican.
+A banda detecta os prefixos truncados: algúns KMZ gardan o último tramo
+dunha etapa nun subcartafol de alternativas que o ensamblado non le. Así,
+`0076/e02` remata en O Cádavo e mide o 61,45 % da cifra oficial, e
+`0076/e08` remata no Monte do Gozo e mide o 77,22 %. As etapas completas
+das distribucións consultadas quedan entre o 94,51 % e o 104,10 %.
+
+Nas etapas `0255/e03a` e `0255/e06a` a cifra é a dun tramo único que a
+páxina da etapa publica coa súa propia lonxitude: Olveiroa–Hospital, 5 km,
+e Fisterra–Faro de Fisterra, 3,3 km.
+
+| Etapa | Ensamblada | Oficial | Proporción | Fonte |
+|---|---|---|---|---|
+| `0004/e02` Triacastela–Sarria por Samos | 25 027 m | 25,1 km | 99,71 % | [páxina](https://www.caminodesantiago.gal/gl/planifica/as-rutas/camino-frances/etapa-triacastela-sarria-por-samos?vid=V2) |
+| `0004/e04` Portomarín–Palas de Rei | 25 012 m | 25,1 km | 99,65 % | [páxina](https://www.caminodesantiago.gal/gl/planifica/as-rutas/camino-frances/etapa-portomarin-palas-de-rei?vid=V1) |
+| `0004/e05` Palas de Rei–Melide | 14 624 m | 14,6 km | 100,17 % | [páxina](https://www.caminodesantiago.gal/gl/planifica/as-rutas/camino-frances/etapa-palas-de-rei-melide?vid=V1) |
+| `0049/e05` Sigüeiro–Santiago | 16 139 m | 16,1 km | 100,24 % | [páxina](https://www.caminodesantiago.gal/gl/planifica/as-rutas/camino-ingles/etapa-sigueiro-santiago-de-compostela?vid=V1) |
+| `0076/e02` Paradavella–Castroverde | 12 168 m | 19,8 km | 61,45 % | [páxina](https://www.caminodesantiago.gal/gl/planifica/as-rutas/camino-primitivo/etapa-paradavella-castroverde?vid=V1) |
+| `0076/e05` San Romao da Retorta–Melide | 28 420 m | 28,4 km | 100,07 % | [páxina](https://www.caminodesantiago.gal/gl/planifica/as-rutas/camino-primitivo/etapa-san-romao-da-retorta-melide?vid=V1) |
+| `0076/e08` Arca–Santiago | 15 598 m | 20,2 km | 77,22 % | [páxina](https://www.caminodesantiago.gal/gl/planifica/as-rutas/camino-primitivo/etapa-arca-santiago-de-compostela?vid=V1) |

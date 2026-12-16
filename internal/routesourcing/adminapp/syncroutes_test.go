@@ -306,7 +306,8 @@ func TestSyncRoutesClassifiesProblems(t *testing.T) {
 		routesourcing.ErrAbsenceDisabled:       "absence_disabled_by_max_new",
 		xuntaapi.ErrInvalidTrack:               "invalid_track",
 		xuntaapi.ErrDiscontinuousTrack:         "discontinuous_track",
-		xuntaapi.ErrUnverifiedEndpoints:        "unverified_endpoints",
+		xuntaapi.ErrUnverifiedLength:           "unverified_length",
+		xuntaapi.ErrLengthOutOfRange:           "length_out_of_range",
 		routesourcing.ErrInventoryDiscrepancy:  "inventory_discrepancy",
 		errors.New("absence is not verified"):  "unclassified",
 	} {
@@ -394,8 +395,10 @@ record: identity=xunta:0049/e04 outcome=omitted omission=deferred_max_new
 func TestSyncRoutesReportsEachSourceAndDataset(t *testing.T) {
 	seed := syncedroute.Identity{Provider: syncedroute.ProviderXunta, Key: "0049/e05"}
 	other := syncedroute.Identity{Provider: syncedroute.ProviderXunta, Key: "0049/e01"}
+	truncated := syncedroute.Identity{Provider: syncedroute.ProviderXunta, Key: "0049/e04"}
 	h := newHarness(routesourcing.ScopeReport{Scope: inglesScope, Complete: true, Records: []routesourcing.RecordResult{
-		{Identity: other, Outcome: routesourcing.Omitted, Omission: fmt.Errorf("stage: %w", xuntaapi.ErrUnverifiedEndpoints)},
+		{Identity: other, Outcome: routesourcing.Omitted, Omission: fmt.Errorf("stage: %w", xuntaapi.ErrUnverifiedLength)},
+		{Identity: truncated, Outcome: routesourcing.Omitted, Omission: fmt.Errorf("stage: %w", xuntaapi.ErrLengthOutOfRange)},
 		{Identity: seed, RouteID: uuid.MustParse("44444444-4444-4444-8444-444444444444"), Revision: 1, Outcome: routesourcing.Added},
 	}})
 	h.xunta.captures["0049"] = routesourcing.Capture{Scope: inglesScope, Complete: true,
@@ -406,7 +409,8 @@ func TestSyncRoutesReportsEachSourceAndDataset(t *testing.T) {
 	want := `source: xunta
 dataset: 0049
 complete: true
-record: identity=xunta:0049/e01 outcome=omitted omission=unverified_endpoints
+record: identity=xunta:0049/e01 outcome=omitted omission=unverified_length
+record: identity=xunta:0049/e04 outcome=omitted omission=length_out_of_range
 record: identity=xunta:0049/e05 outcome=added route_id=44444444-4444-4444-8444-444444444444 revision_number=1
 note: identity=xunta:0049/e05 text="joined consecutive segments (1.19 m)"
 added: 1
@@ -414,7 +418,7 @@ changed: 0
 unchanged: 0
 withdrawn: 0
 discarded: 0
-omitted: 1
+omitted: 2
 failed: 0
 source: xunta
 dataset: 0076

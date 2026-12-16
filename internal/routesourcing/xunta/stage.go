@@ -15,9 +15,12 @@ var (
 	ErrInvalidTrack = errors.New("invalid Xunta stage track")
 	// ErrDiscontinuousTrack identifies a gap greater than five metres between segments.
 	ErrDiscontinuousTrack = errors.New("discontinuous Xunta stage track")
-	// ErrUnverifiedEndpoints identifies a stage track without pinned landmarks or
-	// that does not reach both of them.
-	ErrUnverifiedEndpoints = errors.New("unverified Xunta stage endpoints")
+	// ErrUnverifiedLength identifies an assembled stage without a pinned
+	// official length.
+	ErrUnverifiedLength = errors.New("unverified Xunta stage length")
+	// ErrLengthOutOfRange identifies an assembled stage whose length falls
+	// outside 85 %–115 % of its pinned official length.
+	ErrLengthOutOfRange = errors.New("Xunta stage length out of official range")
 )
 
 // Stage is one named folder in the dataset inventory. Err describes why an

@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -34,14 +35,16 @@ type xuntaDistribution struct {
 	page, archive []byte
 }
 
-// xuntaSources serves dataset 0049 and the Sigüeiro–Santiago MDT25 window
-// from one httptest server. The Xunta client keeps its official URLs; its
-// transport redirects every request to the server. distribution and the
-// status fields switch what the next request receives.
+// xuntaSources serves one Xunta dataset and the Sigüeiro–Santiago MDT25
+// window from one httptest server. The Xunta client keeps its official URLs;
+// its transport redirects every request to the server. distribution and the
+// status fields switch what the next request receives; wcsRequests counts
+// the elevation requests.
 type xuntaSources struct {
 	distribution atomic.Pointer[xuntaDistribution]
 	portalStatus atomic.Int32
 	wcsStatus    atomic.Int32
+	wcsRequests  atomic.Int32
 	capture      routesourcing.XuntaCapture
 }
 
@@ -55,14 +58,15 @@ func newXuntaSources(t *testing.T, f stagingFixture, initial xuntaDistribution) 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		current := s.distribution.Load()
 		switch {
-		case strings.HasSuffix(r.URL.Path, "/ruta-del-camino-ingles"):
-			w.WriteHeader(int(s.portalStatus.Load()))
-			_, _ = w.Write(current.page)
 		case strings.HasSuffix(r.URL.Path, ".kmz"):
 			w.Header().Set("Last-Modified", "Mon, 26 Oct 2020 10:08:06 GMT")
 			w.Header().Set("Content-Length", strconv.Itoa(len(current.archive)))
 			_, _ = w.Write(current.archive)
+		case strings.Contains(r.URL.Path, "/-/dataset/"):
+			w.WriteHeader(int(s.portalStatus.Load()))
+			_, _ = w.Write(current.page)
 		default:
+			s.wcsRequests.Add(1)
 			w.Header().Set("Content-Type", "multipart/mixed; boundary=wcs")
 			w.WriteHeader(int(s.wcsStatus.Load()))
 			_, _ = w.Write(window)
@@ -95,13 +99,20 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
-// xuntaSixStages is the pinned distribution; xuntaFiveStages is the same
-// evidence with the seed omitted from both the portal inventory and the KMZ.
+// xuntaSixStages is the pinned distribution with every stage but the seed
+// cut short, so that only the seed, inside the sample MDT25 window, reaches
+// derivation: e01 loses its first segment (an invalid track), and e01v, e03
+// and e04 keep only their first one (below 85 % of their official length).
+// xuntaFiveStages is the same evidence with the seed omitted from both the
+// portal inventory and the KMZ.
 func xuntaSixStages(t *testing.T) xuntaDistribution {
 	t.Helper()
+	archive := readSample(t, "../../internal/routesourcing/xunta/testdata/xunta-0049.kmz")
 	return xuntaDistribution{
-		page:    readSample(t, "../../internal/routesourcing/xunta/testdata/xunta-0049.html"),
-		archive: readSample(t, "../../internal/routesourcing/xunta/testdata/xunta-0049.kmz"),
+		page: readSample(t, "../../internal/routesourcing/xunta/testdata/xunta-0049.html"),
+		archive: rewriteKMZ(t, archive, func(document string) string {
+			return dropSegments(t, document, "e01t01-", "e01Vt02-", "e01Vt03-", "e01Vt04-", "e01Vt05-", "e03t02-", "e03t03-", "e04t02-")
+		}),
 	}
 }
 
@@ -119,14 +130,23 @@ func xuntaFiveStages(t *testing.T) xuntaDistribution {
 // segments are direct placemarks.
 func withoutSeedFolder(t *testing.T, archive []byte) []byte {
 	t.Helper()
+	return rewriteKMZ(t, archive, func(document string) string {
+		seed := strings.Index(document, "<name>e05- SIGÜEIRO-SANTIAGO</name>")
+		start := strings.LastIndex(document[:max(seed, 0)], "<Folder")
+		end := strings.Index(document[max(seed, 0):], "</Folder>")
+		if seed < 0 || start < 0 || end < 0 || strings.Contains(document[seed:seed+end], "<Folder") {
+			t.Fatal("pinned KML lacks a flat e05 stage folder")
+		}
+		return document[:start] + document[seed+end+len("</Folder>"):]
+	})
+}
+
+// rewriteKMZ returns a KMZ whose only KML document is edit applied to the
+// archive's.
+func rewriteKMZ(t *testing.T, archive []byte, edit func(string) string) []byte {
+	t.Helper()
 	name, document := readKMZDocument(t, archive)
-	seed := strings.Index(document, "<name>e05- SIGÜEIRO-SANTIAGO</name>")
-	start := strings.LastIndex(document[:max(seed, 0)], "<Folder")
-	end := strings.Index(document[max(seed, 0):], "</Folder>")
-	if seed < 0 || start < 0 || end < 0 || strings.Contains(document[seed:seed+end], "<Folder") {
-		t.Fatal("pinned KML lacks a flat e05 stage folder")
-	}
-	document = document[:start] + document[seed+end+len("</Folder>"):]
+	document = edit(document)
 	var out bytes.Buffer
 	writer := zip.NewWriter(&out)
 	entry, err := writer.Create(name)
@@ -157,16 +177,21 @@ func readKMZDocument(t *testing.T, archive []byte) (string, string) {
 }
 
 // sync applies one capture and returns the seed's result, after checking
-// that every other stage, which has no pinned landmarks, is omitted.
+// that every other stage is omitted: the cut-short ones because they fall
+// below their official length, the others because they have no valid track.
 func (s *xuntaSources) sync(t *testing.T, f stagingFixture) (routesourcing.ScopeReport, routesourcing.RecordResult) {
 	t.Helper()
 	report := runRouteCapture(t, f.routeSynchronizer(nil), s.capture.Capture(context.Background(), "0049"))
+	cutShort := []string{"0049/e01v", "0049/e03", "0049/e04"}
 	var seed []routesourcing.RecordResult
 	for _, result := range report.Records {
-		if result.Identity == xuntaSeedIdentity {
+		switch {
+		case result.Identity == xuntaSeedIdentity:
 			seed = append(seed, result)
-		} else if result.Outcome != routesourcing.Omitted {
-			t.Fatalf("stage without landmarks was applied: %+v", result)
+		case result.Outcome != routesourcing.Omitted:
+			t.Fatalf("stage outside its official length was applied: %+v", result)
+		case slices.Contains(cutShort, result.Identity.Key) != errors.Is(result.Omission, xunta.ErrLengthOutOfRange):
+			t.Fatalf("omission of %s = %v", result.Identity, result.Omission)
 		}
 	}
 	if len(seed) != 1 {

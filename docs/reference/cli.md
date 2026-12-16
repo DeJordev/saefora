@@ -474,11 +474,12 @@ procesar o seguinte.
 - `--source xunta` descarga do portal de datos abertos da Xunta a ficha e o
   KMZ dos conxuntos de etapas dos Camiños `0004`, `0049`, `0076`, `0255`,
   `0256`, `0258`, `0259`, `0390` e `0391`, nesa orde e, dentro de cada un,
-  por código de etapa. Unha etapa só se publica se o seu trazado chega a
-  menos de 150 m dos dous fitos fixados para ela, situados nunha fonte
-  independente do KMZ; as demais figuran como omitidas
-  (`unverified_endpoints`). Hoxe teñen fitos `0004/e02`, `0004/e04`,
-  `0049/e05` e `0076/e05`. Unha etapa repetida nun conxunto posterior
+  por código de etapa. Unha etapa só se publica se a lonxitude do seu
+  trazado está entre o 85 % e o 115 %, ambos incluídos, da lonxitude oficial
+  fixada para ela a partir de caminodesantiago.gal. Unha etapa sen
+  lonxitude oficial fixada omítese como `unverified_length`, e unha fóra da
+  banda, por exemplo un trazado truncado, como `length_out_of_range`. Unha
+  etapa repetida nun conxunto posterior
   omítese como `duplicate` da que xa está publicada. Só as fichas de `0049`,
   `0256` e `0390` enumeran as súas etapas; se a ficha e o KMZ coinciden, o
   ámbito figura como `complete: true` e unha etapa coñecida que ambos omiten
@@ -548,8 +549,9 @@ failed: 0
 `outcome` é `added`, `changed`, `unchanged`, `withdrawn`, `discarded`,
 `omitted` ou `failed`. `omission` dá o motivo dunha omisión, como
 `ref_not_admitted`, `missing_name`, `invalid_track`,
-`discontinuous_track`, `unverified_endpoints`, `elevation_unavailable`,
-`deferred_max_new`, `absence_disabled_by_max_new`, `inventory_discrepancy`,
+`discontinuous_track`, `unverified_length`, `length_out_of_range`,
+`elevation_unavailable`, `deferred_max_new`, `absence_disabled_by_max_new`,
+`inventory_discrepancy`,
 `duplicate` (con `conflict_route_id`), `withdrawn` ou `sync_blocked`. `problem` só nomea
 categorías seguras: `relation_gone`, `relation_not_found`,
 `osm_unavailable`, `osm_inventory_unavailable`,
