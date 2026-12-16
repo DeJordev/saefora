@@ -188,11 +188,20 @@ figuran como `deferred_max_new` e entran nunha execución posterior. Mentres
 uses `--max-new` non se retira ningunha ruta por ausencia: para iso fai
 falla unha execución completa sen límite.
 
-Cada ruta nova engade uns cinco obxectivos de predición, e cada obxectivo
-suma unha petición a MeteoSIX en cada `worker forecast sync`. Nas medicións
-de decembro de 2026, cada obxectivo levou entre 2 e 3 s. Antes de levantar o
-límite, multiplica as rutas novas por cinco para estimar as peticións e a
-duración que se engaden a cada pasada.
+Cada ruta nova engade entre catro e cinco obxectivos de predición, e cada
+obxectivo suma unha petición a MeteoSIX en cada `worker forecast sync`. Nas
+medicións de decembro de 2026, cada obxectivo levou uns 2 s: un catálogo de
+87 rutas sincronizadas (364 obxectivos) completou a pasada en 12 min. Antes
+de levantar o límite, multiplica as rutas novas por cinco para estimar as
+peticións e a duración que se engaden a cada pasada.
+
+Se MeteoSIX publica unha execución nova mentres dura a pasada, os obxectivos
+consultados despois fallan con `run_identity`, o resultado é `partial` e a
+pasada non se promove; a seguinte colle a execución nova. Canto máis longa
+é a pasada, máis probable é esa coincidencia, e cada repetición volve
+consultar todos os obxectivos. Ao medir un lote, lanza `worker forecast
+sync` pouco despois da publicación dunha execución e consulta
+[como executar a sincronización](run-sync.md) para ler o resultado.
 
 A instancia pública de Overpass pode estar saturada: entón a orde reintenta
 e, se segue sen resposta, OSM remata con `scope_error:
