@@ -397,3 +397,33 @@ describe('RouteCatalogueMap view restoration', () => {
     expect(sessions[1]!.request.view).toBeUndefined()
   })
 })
+
+describe('RouteCatalogueMap collapsible toggle', () => {
+  it.each<Locale>(['gl', 'es'])('toggles the map body while keeping reset accessible and no space-y/max-w-2xl (%s)', async (locale) => {
+    const text = messages[locale].catalogueMap
+    const map = mountMap({ locale, appliedArea: AREA })
+    await openedReady()
+    const toggle = map.get<HTMLButtonElement>('button[data-map-toggle]')
+    const body = map.get(`#${toggle.attributes('aria-controls')}`)
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(toggle.text()).toBe(text.hideMap)
+    expect(body.isVisible()).toBe(true)
+    expect(map.find('button[data-area-search]').exists()).toBe(true)
+    expect(map.html()).not.toContain('space-y-')
+    expect(map.html()).not.toContain('max-w-2xl')
+
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(toggle.text()).toBe(text.showMap)
+    expect(body.isVisible()).toBe(false)
+    expect(map.find('button[data-area-search]').exists()).toBe(false)
+    expect(resetButton(map).isVisible()).toBe(true)
+    expect(sessions).toHaveLength(1)
+
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(body.isVisible()).toBe(true)
+    expect(map.find('button[data-area-search]').exists()).toBe(true)
+    expect(sessions).toHaveLength(1)
+  })
+})

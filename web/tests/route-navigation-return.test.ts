@@ -1,6 +1,7 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { messages } from '../app/i18n/messages'
 import RouteCatalogue from '../app/routeexperience/RouteCatalogue.vue'
 import RouteDetail from '../app/routeexperience/RouteDetail.vue'
 import { catalogueReturn } from '../app/routeexperience/catalogue-return'
@@ -10,7 +11,6 @@ import type { RouteList, RouteSummary } from '../generated/types.gen'
 
 vi.mock('../generated', () => ({
   listRoutes: vi.fn(),
-  // The detail's live consultation stays pending: only its catalogue link is under test.
   getRouteEvaluation: vi.fn(() => new Promise(() => {})),
 }))
 
@@ -29,6 +29,7 @@ function deferredRequests() {
 function summary(id: string): RouteSummary {
   return {
     id,
+    origin: 'manual',
     name: { gl: `Ruta ${id}` },
     shortDescription: { gl: 'Descrición' },
     distanceMeters: 1000,
@@ -43,7 +44,6 @@ function page(ids: string[], nextCursor?: string): ListResult {
   return { data, error: undefined } as ListResult
 }
 
-// A tab's catalogue history entry: a router position, a query and the paths it opened.
 function fakeLocation(initial: QueryInput, position: number | null = 2) {
   const opened: string[] = []
   let current: QueryInput = initial
@@ -75,32 +75,24 @@ function mountCatalogue(fake: Fake) {
   return wrapper
 }
 
-function links(catalogue: VueWrapper) {
-  return catalogue.findAll('ul > li a')
-}
+const routeLink = (catalogue: VueWrapper, id: string) => catalogue.get(`a[data-route-link="${id}"]`)
+const continuation = (catalogue: VueWrapper) => catalogue.find('button[data-catalogue-continue]')
+const query = (call: number) => mockedListRoutes.mock.calls[call]![0]!.query
 
-function continuation(catalogue: VueWrapper) {
-  return catalogue.find('ul ~ button')
-}
-
-function query(call: number) {
-  return mockedListRoutes.mock.calls[call]![0]!.query
-}
-
-function click(catalogue: VueWrapper, index: number, init: MouseEventInit = {}) {
+function click(catalogue: VueWrapper, id: string, init: MouseEventInit = {}) {
   const event = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ...init })
-  links(catalogue)[index]!.element.dispatchEvent(event)
+  routeLink(catalogue, id).element.dispatchEvent(event)
   return event
 }
 
-// Opens a filtered catalogue holding two loaded pages and a further cursor.
 async function explored(fake: Fake) {
   const settlements = deferredRequests()
   const catalogue = mountCatalogue(fake)
   settlements[0]!(page(['route-a', 'route-b'], 'cursor-2'))
   await flushPromises()
-  await continuation(catalogue).trigger('click')
   settlements[1]!(page(['route-c'], 'cursor-3'))
+  await flushPromises()
+  settlements[2]!({ data: undefined, error: {} } as ListResult)
   await flushPromises()
   return { catalogue, settlements }
 }
@@ -126,11 +118,11 @@ describe('RouteCatalogue departure', () => {
     const fake = fakeLocation({ maxDurationMinutes: '240' })
     const { catalogue } = await explored(fake)
 
-    const event = click(catalogue, 1)
+    const event = click(catalogue, 'route-b')
 
     expect(event.defaultPrevented).toBe(true)
     expect(fake.opened).toEqual(['/rutas/route-b/'])
-    expect(links(catalogue)[1]!.attributes('href')).toBe('/rutas/route-b/')
+    expect(routeLink(catalogue, 'route-b').attributes('href')).toBe('/rutas/route-b/')
   })
 
   it.each([
@@ -143,7 +135,7 @@ describe('RouteCatalogue departure', () => {
     const fake = fakeLocation({})
     const { catalogue } = await explored(fake)
 
-    const event = click(catalogue, 0, init)
+    const event = click(catalogue, 'route-a', init)
 
     expect(event.defaultPrevented).toBe(false)
     expect(fake.opened).toEqual([])
@@ -152,10 +144,10 @@ describe('RouteCatalogue departure', () => {
 })
 
 describe('RouteCatalogue return', () => {
-  it('restores every loaded card, the filters and the continuation without a request', async () => {
+  it('restores loaded routes, filters and retryable cursor without a request', async () => {
     const fake = fakeLocation({ maxDurationMinutes: '240' })
     const { catalogue } = await explored(fake)
-    click(catalogue, 1)
+    click(catalogue, 'route-b')
     leave(catalogue)
     mockedListRoutes.mockReset()
 
@@ -163,15 +155,15 @@ describe('RouteCatalogue return', () => {
     await flushPromises()
 
     expect(mockedListRoutes).not.toHaveBeenCalled()
-    expect(links(returned).map((link) => link.text())).toEqual(['Ruta route-a', 'Ruta route-b', 'Ruta route-c'])
+    expect(returned.findAll('a[data-route-link]').map(link => link.text())).toEqual(['Ruta route-a', 'Ruta route-b', 'Ruta route-c'])
     expect((returned.get('select').element as HTMLSelectElement).value).toBe('240')
-    expect(continuation(returned).text()).toBe('Cargar máis')
+    expect(continuation(returned).text()).toBe(messages.gl.catalogue.retry)
   })
 
-  it('continues a restored list with the applied filters and the saved cursor', async () => {
+  it('continues a restored list with the applied filters and saved cursor', async () => {
     const fake = fakeLocation({ maxDurationMinutes: '240' })
     const { catalogue } = await explored(fake)
-    click(catalogue, 0)
+    click(catalogue, 'route-a')
     leave(catalogue)
     mockedListRoutes.mockReset()
     const settlements = deferredRequests()
@@ -182,45 +174,30 @@ describe('RouteCatalogue return', () => {
     settlements[0]!(page(['route-d']))
     await flushPromises()
 
-    expect(query(0)).toEqual({ limit: 20, bbox: undefined, maxDurationMinutes: 240, cursor: 'cursor-3' })
-    expect(links(returned)).toHaveLength(4)
+    expect(query(0)).toEqual({ limit: 100, bbox: undefined, maxDurationMinutes: 240, cursor: 'cursor-3' })
+    expect(returned.findAll('a[data-route-link]')).toHaveLength(4)
   })
 
-  it('restores an interrupted continuation as idle and retryable with the same cursor', async () => {
+  it('returns keyboard focus to the followed link on page 2 when nothing else holds it', async () => {
     const fake = fakeLocation({})
-    const { catalogue } = await explored(fake)
-    await continuation(catalogue).trigger('click')
-    const pending = mockedListRoutes.mock.calls[2]![0]!.signal as AbortSignal
-    click(catalogue, 0)
-    leave(catalogue)
-    mockedListRoutes.mockReset()
-    deferredRequests()
-
-    const returned = mountCatalogue(fake)
+    const settlements = deferredRequests()
+    const catalogue = mountCatalogue(fake)
+    settlements[0]!(page(Array.from({ length: 12 }, (_, idx) => `route-${idx + 1}`)))
     await flushPromises()
-
-    expect(pending.aborted).toBe(true)
-    expect(continuation(returned).text()).toBe('Cargar máis')
-    await continuation(returned).trigger('click')
-    expect(query(0)!.cursor).toBe('cursor-3')
-  })
-
-  it('returns keyboard focus to the followed link when nothing else holds it', async () => {
-    const fake = fakeLocation({})
-    const { catalogue } = await explored(fake)
-    click(catalogue, 1)
+    await catalogue.get('button[aria-label="Páxina seguinte"]').trigger('click')
+    click(catalogue, 'route-12')
     leave(catalogue)
 
     const returned = mountCatalogue(fake)
     await flushPromises()
 
-    expect(document.activeElement).toBe(links(returned)[1]!.element)
+    expect(document.activeElement).toBe(routeLink(returned, 'route-12').element)
   })
 
   it('leaves focus alone when the visitor already moved it', async () => {
     const fake = fakeLocation({})
     const { catalogue } = await explored(fake)
-    click(catalogue, 1)
+    click(catalogue, 'route-b')
     leave(catalogue)
     const elsewhere = document.createElement('button')
     document.body.append(elsewhere)
@@ -236,7 +213,7 @@ describe('RouteCatalogue return', () => {
   it('loads the first page for another history entry', async () => {
     const fake = fakeLocation({})
     const { catalogue } = await explored(fake)
-    click(catalogue, 0)
+    click(catalogue, 'route-a')
     leave(catalogue)
     mockedListRoutes.mockReset()
     deferredRequests()
@@ -252,7 +229,7 @@ describe('RouteCatalogue return', () => {
     const fake = fakeLocation({}, null)
     const { catalogue } = await explored(fake)
 
-    click(catalogue, 0)
+    click(catalogue, 'route-a')
 
     expect(fake.opened).toEqual(['/rutas/route-a/'])
     expect(catalogueReturn.restore({ position: 2, fullPath: '/rutas/' })).toBeUndefined()
@@ -261,7 +238,7 @@ describe('RouteCatalogue return', () => {
   it('forgets the origin once new filters are applied', async () => {
     const fake = fakeLocation({})
     const { catalogue } = await explored(fake)
-    click(catalogue, 0)
+    click(catalogue, 'route-a')
     leave(catalogue)
     deferredRequests()
     const returned = mountCatalogue(fake)
@@ -273,7 +250,6 @@ describe('RouteCatalogue return', () => {
   })
 })
 
-// The detail side of a tab's history: an optional return path, Back and pushes.
 function fakeReturn(returnPath: string | undefined) {
   const calls: string[] = []
   return {
@@ -297,9 +273,7 @@ function mountDetail(locale: 'gl' | 'es', navigation?: ReturnType<typeof fakeRet
   return wrapper
 }
 
-function catalogueLink(detail: VueWrapper) {
-  return detail.get('article > a')
-}
+const catalogueLink = (detail: VueWrapper) => detail.get('article > a')
 
 function clickLink(detail: VueWrapper, init: MouseEventInit = {}) {
   const event = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ...init })

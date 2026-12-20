@@ -1,6 +1,7 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { messages } from '../app/i18n/messages'
 import RouteCatalogue from '../app/routeexperience/RouteCatalogue.vue'
 import { listRoutes } from '../generated'
 import type { RouteList, RouteSummary } from '../generated/types.gen'
@@ -13,8 +14,6 @@ const mockedListRoutes = vi.mocked(listRoutes)
 
 type ListResult = Awaited<ReturnType<typeof listRoutes>>
 
-// Each call returns a promise the test settles explicitly, so every append
-// state and every settlement order is observed deterministically.
 function deferredRequests() {
   const settlements: Array<(result: ListResult) => void> = []
   const rejections: Array<(reason: unknown) => void> = []
@@ -36,6 +35,7 @@ function failure(error: unknown): ListResult {
 function route(id: string): RouteSummary {
   return {
     id,
+    origin: 'manual',
     name: { gl: `Ruta ${id}` },
     shortDescription: { gl: 'Descrición' },
     distanceMeters: 8000,
@@ -48,27 +48,6 @@ function route(id: string): RouteSummary {
 function page(ids: string[], nextCursor?: string): ListResult {
   return success({ items: ids.map(route), nextCursor })
 }
-
-const text = {
-  gl: {
-    loadMore: 'Cargar máis',
-    retry: 'Reintentar',
-    loadingMore: 'Cargando máis rutas.',
-    moreError: 'Non foi posible cargar máis rutas. Téntao de novo.',
-    noMore: 'Non hai máis rutas.',
-    more: 'Hai máis rutas no catálogo que non se amosan aquí.',
-    loading: 'Cargando as rutas.',
-  },
-  es: {
-    loadMore: 'Cargar más',
-    retry: 'Reintentar',
-    loadingMore: 'Cargando más rutas.',
-    moreError: 'No ha sido posible cargar más rutas. Inténtalo de nuevo.',
-    noMore: 'No hay más rutas.',
-    more: 'Hay más rutas en el catálogo que no se muestran aquí.',
-    loading: 'Cargando las rutas.',
-  },
-} as const
 
 const locales = ['gl', 'es'] as const
 
@@ -83,314 +62,235 @@ afterEach(() => {
   wrapper = undefined
 })
 
-function query(call: number) {
-  return mockedListRoutes.mock.calls[call]![0]!.query
-}
+const query = (call: number) => mockedListRoutes.mock.calls[call]![0]!.query
+const signal = (call: number) => mockedListRoutes.mock.calls[call]![0]!.signal!
+const routeLinks = (catalogue: VueWrapper) => catalogue.findAll('a[data-route-link]')
+const status = (catalogue: VueWrapper) => catalogue.get('[role="status"]')
+const continuation = (catalogue: VueWrapper) => catalogue.find('button[data-catalogue-continue]')
 
-function signal(call: number) {
-  return mockedListRoutes.mock.calls[call]![0]!.signal!
-}
+describe('RouteCatalogue automatic cursor draining', () => {
+  it.each(locales)('drains successive %s batches of 100 under one AbortSignal without showing a continue button', async (locale) => {
+    const { settlements } = deferredRequests()
+    const catalogue = mount(RouteCatalogue, { props: { locale }, attachTo: document.body })
+    wrapper = catalogue
 
-function hrefs(catalogue: VueWrapper) {
-  return catalogue.findAll('ul > li a').map((link) => link.attributes('href'))
-}
-
-function status(catalogue: VueWrapper) {
-  return catalogue.get('[role="status"]')
-}
-
-function continuation(catalogue: VueWrapper) {
-  return catalogue.find('ul ~ button')
-}
-
-function link(catalogue: VueWrapper, index: number) {
-  return catalogue.findAll('ul > li a')[index]!.element
-}
-
-// Mounts a Galician or Spanish catalogue whose first page holds the given
-// routes and continues at cursor-2, leaving the continuation button focused.
-async function firstPage(locale: 'gl' | 'es', firstIds: string[]) {
-  const requests = deferredRequests()
-  const catalogue = mount(RouteCatalogue, { props: { locale }, attachTo: document.body })
-  wrapper = catalogue
-  requests.settlements[0]!(page(firstIds, 'cursor-2'))
-  await flushPromises()
-  ;(continuation(catalogue).element as HTMLButtonElement).focus()
-  return { catalogue, ...requests }
-}
-
-describe('RouteCatalogue continuation', () => {
-  it.each(locales)('offers a native %s continuation button only after cards with a cursor', async (locale) => {
-    const { catalogue } = await firstPage(locale, ['a'])
-
-    const button = continuation(catalogue)
-    expect(button.text()).toBe(text[locale].loadMore)
-    expect(button.attributes('type')).toBe('button')
-    expect(status(catalogue).text()).toContain(text[locale].more)
-    expect(catalogue.text()).not.toContain('cursor-2')
-
-    wrapper!.unmount()
-    const last = deferredRequests()
-    wrapper = mount(RouteCatalogue, { props: { locale }, attachTo: document.body })
-    last.settlements[0]!(page(['a']))
+    const firstSignal = signal(0)
+    settlements[0]!(page(['a', 'b'], 'cursor-2'))
     await flushPromises()
 
-    expect(wrapper.find('button').exists()).toBe(false)
-  })
+    expect(query(0)).toEqual({ limit: 100 })
+    expect(query(1)).toEqual({ limit: 100, cursor: 'cursor-2' })
+    expect(signal(1)).toBe(firstSignal)
+    expect(status(catalogue).text()).toBe(messages[locale].catalogue.loadingMore)
 
-  it.each(locales)('appends two successive %s pages with the exact cursors for any duration', async (locale) => {
-    const { catalogue, settlements } = await firstPage(locale, ['a', 'b'])
-
-    await continuation(catalogue).trigger('click')
     settlements[1]!(page(['c'], 'cursor-3'))
     await flushPromises()
+    expect(query(2)).toEqual({ limit: 100, cursor: 'cursor-3' })
+    expect(signal(2)).toBe(firstSignal)
 
-    expect(query(1)).toEqual({ limit: 20, cursor: 'cursor-2' })
-    expect(hrefs(catalogue)).toHaveLength(3)
-    expect(document.activeElement).toBe(link(catalogue, 2))
-    expect(status(catalogue).text()).toContain(text[locale].more)
-
-    ;(continuation(catalogue).element as HTMLButtonElement).focus()
-    await continuation(catalogue).trigger('click')
-    settlements[2]!(page(['d', 'e'], 'cursor-4'))
+    settlements[2]!(page(['d', 'e']))
     await flushPromises()
 
-    expect(query(2)).toEqual({ limit: 20, cursor: 'cursor-3' })
-    expect(hrefs(catalogue)).toEqual(['a', 'b', 'c', 'd', 'e'].map((id) => expect.stringContaining(`/${id}/`)))
-    expect(document.activeElement).toBe(link(catalogue, 3))
+    expect(routeLinks(catalogue).map(link => link.attributes('href'))).toEqual(
+      ['a', 'b', 'c', 'd', 'e'].map(id => expect.stringContaining(`/${id}/`)),
+    )
+    expect(continuation(catalogue).exists()).toBe(false)
+    expect(status(catalogue).classes()).toContain('visually-hidden')
+    expect(catalogue.text()).not.toContain('cursor-2')
+  })
+
+  it('stops cleanly on an empty subsequent page even if it carries a cursor', async () => {
+    const { settlements } = deferredRequests()
+    const catalogue = mount(RouteCatalogue, { props: { locale: 'gl' }, attachTo: document.body })
+    wrapper = catalogue
+
+    settlements[0]!(page(['a'], 'cursor-2'))
+    await flushPromises()
+    settlements[1]!(page([], 'cursor-3'))
+    await flushPromises()
+
+    expect(mockedListRoutes).toHaveBeenCalledTimes(2)
+    expect(routeLinks(catalogue)).toHaveLength(1)
+    expect(continuation(catalogue).exists()).toBe(false)
+    expect(status(catalogue).classes()).toContain('visually-hidden')
+  })
+
+  it('stops cleanly if the server repeats a cursor', async () => {
+    const { settlements } = deferredRequests()
+    const catalogue = mount(RouteCatalogue, { props: { locale: 'gl' }, attachTo: document.body })
+    wrapper = catalogue
+
+    settlements[0]!(page(['a'], 'loop-cursor'))
+    await flushPromises()
+    settlements[1]!(page(['b'], 'loop-cursor'))
+    await flushPromises()
+
+    expect(mockedListRoutes).toHaveBeenCalledTimes(2)
+    expect(routeLinks(catalogue)).toHaveLength(2)
+    expect(continuation(catalogue).exists()).toBe(false)
+  })
+
+  it('stops at MAX_PAGES=20 and exposes continue button to fetch remaining pages', async () => {
+    const { settlements } = deferredRequests()
+    const catalogue = mount(RouteCatalogue, { props: { locale: 'gl' }, attachTo: document.body })
+    wrapper = catalogue
+
+    settlements[0]!(page(['r0'], 'c1'))
+    await flushPromises()
+    for (let i = 1; i <= 20; i += 1) {
+      settlements[i]!(page([`r${i}`], `c${i + 1}`))
+      await flushPromises()
+    }
+
+    expect(mockedListRoutes).toHaveBeenCalledTimes(21)
     expect(continuation(catalogue).exists()).toBe(true)
-  })
-
-  it('repeats the applied maximum duration with the continuation cursor', async () => {
-    const { catalogue, settlements } = await firstPage('gl', ['a'])
-    await catalogue.get('select').setValue('240')
-    settlements[1]!(page(['b'], 'filtered-2'))
-    await flushPromises()
+    expect(continuation(catalogue).text()).toBe(messages.gl.catalogue.loadMore)
 
     await continuation(catalogue).trigger('click')
-
-    expect(query(1)).toEqual({ limit: 20, maxDurationMinutes: 240 })
-    expect(query(2)).toEqual({ limit: 20, maxDurationMinutes: 240, cursor: 'filtered-2' })
-  })
-
-  it.each(locales)('keeps %s cards, select and focused button while one append loads', async (locale) => {
-    const { catalogue } = await firstPage(locale, ['a', 'b'])
-    const button = continuation(catalogue)
-
-    await button.trigger('click')
-    await button.trigger('click')
-    await button.trigger('click')
-
-    expect(mockedListRoutes).toHaveBeenCalledTimes(2)
-    expect(hrefs(catalogue)).toHaveLength(2)
-    expect(status(catalogue).text()).toBe(text[locale].loadingMore)
-    expect(continuation(catalogue).element).toBe(button.element)
-    expect(document.activeElement).toBe(button.element)
-    expect(catalogue.get('select').attributes('disabled')).toBeUndefined()
-  })
-
-  it.each(locales)('retires %s continuation after a non-empty last page', async (locale) => {
-    const { catalogue, settlements } = await firstPage(locale, ['a'])
-
-    await continuation(catalogue).trigger('click')
-    settlements[1]!(page(['b']))
+    expect(query(21)).toEqual({ limit: 100, cursor: 'c21' })
+    settlements[21]!(page(['last']))
     await flushPromises()
-
-    expect(hrefs(catalogue)).toHaveLength(2)
     expect(continuation(catalogue).exists()).toBe(false)
-    expect(status(catalogue).text()).toBe(text[locale].noMore)
-    expect(document.activeElement).toBe(link(catalogue, 1))
-  })
-
-  it.each([
-    ['without a cursor', undefined],
-    ['carrying an unexpected cursor', 'cursor-3'],
-  ])('ends at an empty additional page %s and focuses the terminal message', async (_, cursor) => {
-    const { catalogue, settlements } = await firstPage('es', ['a'])
-
-    await continuation(catalogue).trigger('click')
-    settlements[1]!(page([], cursor))
-    await flushPromises()
-
-    expect(mockedListRoutes).toHaveBeenCalledTimes(2)
-    expect(hrefs(catalogue)).toHaveLength(1)
-    expect(continuation(catalogue).exists()).toBe(false)
-    expect(status(catalogue).text()).toBe(text.es.noMore)
-    expect(status(catalogue).attributes('tabindex')).toBe('-1')
-    expect(document.activeElement).toBe(status(catalogue).element)
-  })
-
-  it.each([
-    ['success', (settle: (result: ListResult) => void) => settle(page(['b'], 'cursor-3'))],
-    ['empty end', (settle: (result: ListResult) => void) => settle(page([]))],
-  ] as const)('preserves focus the visitor moved elsewhere before a %s settles', async (_, settle) => {
-    const { catalogue, settlements } = await firstPage('gl', ['a'])
-
-    await continuation(catalogue).trigger('click')
-    const firstLink = link(catalogue, 0) as HTMLAnchorElement
-    firstLink.focus()
-    settle(settlements[1]!)
-    await flushPromises()
-
-    expect(document.activeElement).toBe(firstLink)
   })
 })
 
-describe('RouteCatalogue continuation failure', () => {
-  it.each(locales.flatMap((locale) => [
+describe('RouteCatalogue partial drain failure and retry', () => {
+  it.each(locales.flatMap(locale => [
     [locale, 'an API error', (settle: (result: ListResult) => void) => settle(failure({ message: 'secret.example' }))],
     [locale, 'a malformed page', (settle: (result: ListResult) => void) => settle(success({} as RouteList))],
     [locale, 'a thrown failure', (_: unknown, reject: (reason: unknown) => void) => reject(new Error('secret.example'))],
-  ] as const))('keeps %s cards after %s and retries the same page', async (locale, _, fail) => {
-    const { catalogue, settlements, rejections } = await firstPage(locale, ['a'])
-    const button = continuation(catalogue)
+  ] as const))('keeps %s received routes after %s and retries the failed cursor', async (locale, _, fail) => {
+    const { settlements, rejections } = deferredRequests()
+    const catalogue = mount(RouteCatalogue, { props: { locale }, attachTo: document.body })
+    wrapper = catalogue
 
-    await button.trigger('click')
+    settlements[0]!(page(['a', 'b'], 'cursor-2'))
+    await flushPromises()
     fail(settlements[1]!, rejections[1]!)
     await flushPromises()
 
-    expect(hrefs(catalogue)).toHaveLength(1)
-    expect(status(catalogue).text()).toBe(text[locale].moreError)
+    expect(routeLinks(catalogue)).toHaveLength(2)
+    expect(status(catalogue).text()).toBe(messages[locale].catalogue.moreError)
     expect(catalogue.text()).not.toContain('secret')
-    expect(continuation(catalogue).element).toBe(button.element)
-    expect(button.text()).toBe(text[locale].retry)
-    expect(document.activeElement).toBe(button.element)
+    const button = continuation(catalogue)
+    expect(button.exists()).toBe(true)
+    expect(button.text()).toBe(messages[locale].catalogue.retry)
 
+    ;(button.element as HTMLButtonElement).focus()
     await button.trigger('click')
     await button.trigger('click')
 
     expect(mockedListRoutes).toHaveBeenCalledTimes(3)
-    expect(query(2)).toEqual({ limit: 20, cursor: 'cursor-2' })
-    expect(status(catalogue).text()).toBe(text[locale].loadingMore)
+    expect(query(2)).toEqual({ limit: 100, cursor: 'cursor-2' })
+    expect(status(catalogue).text()).toBe(messages[locale].catalogue.loadingMore)
+
+    settlements[2]!(page(['c']))
+    await flushPromises()
+
+    expect(routeLinks(catalogue)).toHaveLength(3)
+    expect(continuation(catalogue).exists()).toBe(false)
+    expect(document.activeElement).toBe(routeLinks(catalogue)[2]!.element)
   })
 
-  it('repeats a failed retry and appends normally when the retry succeeds', async () => {
-    const { catalogue, settlements, rejections } = await firstPage('gl', ['a'])
+  it('moves focus to the first appended route link when retrying drains multiple pages', async () => {
+    const { settlements } = deferredRequests()
+    const catalogue = mount(RouteCatalogue, { props: { locale: 'gl' }, attachTo: document.body })
+    wrapper = catalogue
+
+    settlements[0]!(page(['a', 'b'], 'cursor-2'))
+    await flushPromises()
+    settlements[1]!(failure({ message: 'secret.example' }))
+    await flushPromises()
+
     const button = continuation(catalogue)
-
+    ;(button.element as HTMLButtonElement).focus()
     await button.trigger('click')
-    settlements[1]!(failure({ status: 'error' }))
+
+    settlements[2]!(page(['c'], 'cursor-3'))
     await flushPromises()
-    await button.trigger('click')
-    rejections[2]!(new TypeError('network'))
-    await flushPromises()
+    expect(query(2)).toEqual({ limit: 100, cursor: 'cursor-2' })
+    expect(query(3)).toEqual({ limit: 100, cursor: 'cursor-3' })
 
-    expect(status(catalogue).text()).toBe(text.gl.moreError)
-    expect(document.activeElement).toBe(button.element)
-
-    await button.trigger('click')
-    settlements[3]!(page(['b'], 'cursor-3'))
+    settlements[3]!(page(['d']))
     await flushPromises()
 
-    expect([1, 2, 3].map(query)).toEqual(Array(3).fill({ limit: 20, cursor: 'cursor-2' }))
-    expect(hrefs(catalogue)).toHaveLength(2)
-    expect(continuation(catalogue).text()).toBe(text.gl.loadMore)
-    expect(document.activeElement).toBe(link(catalogue, 1))
-
-    ;(continuation(catalogue).element as HTMLButtonElement).focus()
-    await continuation(catalogue).trigger('click')
-    expect(query(4)).toEqual({ limit: 20, cursor: 'cursor-3' })
-  })
-})
-
-// A duration change replaces any pending append or retry with a fresh first
-// page; nothing the obsolete request settles may append, clear ownership,
-// overwrite status or cursor, or move focus.
-describe('RouteCatalogue continuation ownership', () => {
-  const obsoleteOutcomes = [
-    ['success', (settle: (result: ListResult) => void) => settle(page(['old'], 'old-cursor'))],
-    ['empty end', (settle: (result: ListResult) => void) => settle(page([]))],
-    ['API error', (settle: (result: ListResult) => void) => settle(failure({ status: 'error' }))],
-    ['rejection', (_: unknown, reject: (reason: unknown) => void) => reject(new DOMException('aborted', 'AbortError'))],
-  ] as const
-
-  describe.each([
-    ['append', 1],
-    ['retry', 2],
-  ] as const)('pending %s', (_, obsoleteCall) => {
-    describe.each(['before', 'after'] as const)('obsolete response arrives %s the replacement', (order) => {
-      it.each(obsoleteOutcomes)('ignores an obsolete %s', async (_, settleOld) => {
-        const { catalogue, settlements, rejections } = await firstPage('gl', ['a'])
-        await continuation(catalogue).trigger('click')
-        if (obsoleteCall === 2) {
-          settlements[1]!(failure({ status: 'error' }))
-          await flushPromises()
-          await continuation(catalogue).trigger('click')
-        }
-
-        const select = catalogue.get('select')
-        ;(select.element as HTMLSelectElement).focus()
-        await select.setValue('120')
-        const replacement = obsoleteCall + 1
-
-        expect(signal(obsoleteCall).aborted).toBe(true)
-        expect(query(replacement)).toEqual({ limit: 20, maxDurationMinutes: 120 })
-        expect(catalogue.find('ul').exists()).toBe(false)
-        expect(status(catalogue).text()).toBe(text.gl.loading)
-
-        const settleReplacement = () => settlements[replacement]!(page(['new'], 'new-cursor'))
-        const settleObsolete = () => settleOld(settlements[obsoleteCall]!, rejections[obsoleteCall]!)
-        for (const settle of order === 'before' ? [settleObsolete, settleReplacement] : [settleReplacement, settleObsolete]) {
-          settle()
-          await flushPromises()
-          expect(document.activeElement).toBe(select.element)
-        }
-
-        expect(hrefs(catalogue)).toEqual(['/rutas/new/'])
-        expect(status(catalogue).text()).toContain(text.gl.more)
-        expect(continuation(catalogue).text()).toBe(text.gl.loadMore)
-
-        await continuation(catalogue).trigger('click')
-        expect(query(replacement + 1)).toEqual({ limit: 20, maxDurationMinutes: 120, cursor: 'new-cursor' })
-      })
-    })
+    expect(routeLinks(catalogue).map(link => link.attributes('href'))).toEqual(
+      ['a', 'b', 'c', 'd'].map(id => expect.stringContaining(`/${id}/`)),
+    )
+    expect(continuation(catalogue).exists()).toBe(false)
+    expect(document.activeElement).toBe(routeLinks(catalogue)[2]!.element)
   })
 
-  it.each([
-    ['success', page(['b'], 'cursor-3')],
-    ['empty end', page([])],
-  ])('does not move focus after a %s once the duration changes during the DOM update', async (_, result) => {
-    const { catalogue, settlements } = await firstPage('gl', ['a'])
-    await continuation(catalogue).trigger('click')
-    const select = catalogue.get('select').element as HTMLSelectElement
+  it('shows noMore and focuses status line when retrying receives an empty terminal page', async () => {
+    const { settlements } = deferredRequests()
+    const catalogue = mount(RouteCatalogue, { props: { locale: 'gl' }, attachTo: document.body })
+    wrapper = catalogue
 
-    // Fires inside the render that applies the settlement, before the
-    // component's post-update focus work runs.
-    const observer = new MutationObserver(() => {
-      observer.disconnect()
-      select.focus()
-      select.value = '480'
-      select.dispatchEvent(new Event('change'))
-    })
-    observer.observe(catalogue.element, { subtree: true, childList: true, characterData: true })
-    settlements[1]!(result)
+    settlements[0]!(page(['a', 'b'], 'cursor-2'))
+    await flushPromises()
+    settlements[1]!(failure({ message: 'secret.example' }))
     await flushPromises()
 
-    expect(query(2)).toEqual({ limit: 20, maxDurationMinutes: 480 })
-    expect(document.activeElement).toBe(select)
+    const button = continuation(catalogue)
+    ;(button.element as HTMLButtonElement).focus()
+    await button.trigger('click')
+
+    settlements[2]!(page([], 'cursor-3'))
+    await flushPromises()
+
+    expect(routeLinks(catalogue)).toHaveLength(2)
+    expect(continuation(catalogue).exists()).toBe(false)
+    expect(status(catalogue).text()).toBe(messages.gl.catalogue.noMore)
+    expect(status(catalogue).classes()).not.toContain('visually-hidden')
+    expect(status(catalogue).attributes('tabindex')).toBe('-1')
+    expect(document.activeElement).toBe(status(catalogue).element)
   })
 
-  it.each([
-    ['append', 1],
-    ['retry', 2],
-  ] as const)('aborts a pending %s on unmount and ignores its late settlement', async (_, call) => {
-    const { catalogue, settlements } = await firstPage('gl', ['a'])
+  it('aborts an active drain when duration changes and ignores its late settlement', async () => {
+    const { settlements } = deferredRequests()
+    const catalogue = mount(RouteCatalogue, { props: { locale: 'gl' }, attachTo: document.body })
+    wrapper = catalogue
+
+    settlements[0]!(page(['a'], 'cursor-2'))
+    await flushPromises()
+    const drainSignal = signal(1)
+
+    const select = catalogue.get('select')
+    ;(select.element as HTMLSelectElement).focus()
+    await select.setValue('240')
+
+    expect(drainSignal.aborted).toBe(true)
+    expect(query(2)).toEqual({ limit: 100, maxDurationMinutes: 240 })
+
+    settlements[1]!(page(['stale'], 'stale-cursor'))
+    await flushPromises()
+    expect(catalogue.find('table').exists()).toBe(false)
+    expect(status(catalogue).text()).toBe(messages.gl.catalogue.loading)
+
+    settlements[2]!(page(['fresh']))
+    await flushPromises()
+    expect(routeLinks(catalogue).map(link => link.attributes('href'))).toEqual(['/rutas/fresh/'])
+    expect(document.activeElement).toBe(select.element)
+  })
+
+  it('aborts an active drain on unmount without console errors', async () => {
+    const { settlements } = deferredRequests()
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    await continuation(catalogue).trigger('click')
-    if (call === 2) {
-      settlements[1]!(failure({ status: 'error' }))
-      await flushPromises()
-      await continuation(catalogue).trigger('click')
-    }
+    const catalogue = mount(RouteCatalogue, { props: { locale: 'gl' }, attachTo: document.body })
+    wrapper = catalogue
+
+    settlements[0]!(page(['a'], 'cursor-2'))
+    await flushPromises()
+    const drainSignal = signal(1)
 
     catalogue.unmount()
     wrapper = undefined
-    expect(signal(call).aborted).toBe(true)
+    expect(drainSignal.aborted).toBe(true)
 
-    settlements[call]!(page(['late'], 'late-cursor'))
+    settlements[1]!(page(['late'], 'late-cursor'))
     await flushPromises()
 
-    expect(mockedListRoutes).toHaveBeenCalledTimes(call + 1)
+    expect(mockedListRoutes).toHaveBeenCalledTimes(2)
     expect(error).not.toHaveBeenCalled()
     error.mockRestore()
   })

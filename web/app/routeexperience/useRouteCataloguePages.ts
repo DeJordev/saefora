@@ -3,13 +3,14 @@
  * loaded summaries in response order, the opaque continuation cursor and the
  * first-page and continuation states.
  *
- * Owns exactly one in-flight generated listRoutes request at a time: a new
+ * Owns exactly one in-flight generated listRoutes chain at a time: a new
  * first page or unmount of the owning component aborts it, and a settlement
  * that no longer belongs to the active request never changes state or cursor.
- * Continuations repeat the applied filters with the exact opaque cursor of the
- * last successful page; a failed page keeps its cursor for retry and an empty
- * additional page ends the catalogue. Failures are reported only as states,
- * never as upstream details. Call only during component setup.
+ * `load()` requests batches of 100 and drains `nextCursor` automatically up to
+ * a defensive page limit and without repeating cursors. A failed later page
+ * keeps the routes loaded so far and its cursor for retry via `loadMore()`.
+ * Failures are reported only as states, never as upstream details. Call only
+ * during component setup.
  */
 import { onBeforeUnmount, ref, shallowRef, type Ref } from 'vue'
 
@@ -18,7 +19,8 @@ import type { RouteList, RouteSummary } from '../../generated/types.gen'
 import type { CatalogueSnapshot } from './catalogue-return'
 import type { CatalogueFilters } from './navigation-query'
 
-const PAGE_SIZE = 20
+const PAGE_SIZE = 100
+const MAX_PAGES = 20
 
 /** First-page state of the catalogue. */
 export type CataloguePageState = 'loading' | 'empty' | 'success' | 'error'
@@ -65,9 +67,55 @@ export function useRouteCataloguePages(filters: Readonly<Ref<CatalogueFilters>>,
     return activeRequest !== undefined
   }
 
+  async function drainCursors(
+    request: AbortController,
+    startCursor: string,
+    onFirstAccepted?: () => void,
+  ): Promise<{ settled: boolean, firstNew: number | undefined }> {
+    const seenCursors = new Set<string>()
+    const initialLength = routes.value.length
+    let cursor: string | undefined = startCursor
+    let pagesFetched = 0
+    let firstNew: number | undefined
+
+    while (cursor !== undefined && pagesFetched < MAX_PAGES && !seenCursors.has(cursor)) {
+      seenCursors.add(cursor)
+      nextCursor.value = cursor
+      appendState.value = 'loading'
+
+      const page = await requestPage(filters.value, cursor, request.signal)
+      if (activeRequest !== request) {
+        return { settled: false, firstNew }
+      }
+      if (page === undefined) {
+        settle(request)
+        nextCursor.value = cursor
+        appendState.value = 'error'
+        return { settled: true, firstNew }
+      }
+      pagesFetched += 1
+      if (firstNew === undefined) {
+        firstNew = routes.value.length
+        onFirstAccepted?.()
+      }
+      if (page.items.length === 0) {
+        cursor = undefined
+        break
+      }
+      routes.value = [...routes.value, ...page.items]
+      cursor = page.nextCursor
+    }
+
+    settle(request)
+    nextCursor.value = cursor !== undefined && !seenCursors.has(cursor) ? cursor : undefined
+    appendState.value = onFirstAccepted !== undefined && routes.value.length === initialLength ? 'end' : 'idle'
+    return { settled: true, firstNew }
+  }
+
   /**
-   * Replaces the catalogue with the first page of the applied filters.
-   * Resolves true only when this load settled as the active request.
+   * Replaces the catalogue with the applied filters, draining `nextCursor`
+   * automatically in batches of 100. Resolves true only when this load settled
+   * as the active request.
    */
   async function load(): Promise<boolean> {
     const request = startRequest()
@@ -77,49 +125,51 @@ export function useRouteCataloguePages(filters: Readonly<Ref<CatalogueFilters>>,
     state.value = 'loading'
 
     const page = await requestPage(filters.value, undefined, request.signal)
-    if (!settle(request)) {
+    if (activeRequest !== request) {
       return false
     }
     if (page === undefined) {
+      settle(request)
       state.value = 'error'
       return true
     }
+    if (page.items.length === 0) {
+      settle(request)
+      state.value = 'empty'
+      return true
+    }
     routes.value = page.items
-    nextCursor.value = page.nextCursor
-    state.value = page.items.length === 0 ? 'empty' : 'success'
-    return true
+    state.value = 'success'
+    if (page.nextCursor === undefined) {
+      settle(request)
+      return true
+    }
+    return (await drainCursors(request, page.nextCursor)).settled
   }
 
   /**
-   * Appends the page after the current cursor, unless a request is in flight
-   * or none remains. `accepting` runs synchronously when the page is accepted,
-   * before the change renders, so the caller can observe the page as it was;
-   * its result is resolved, or undefined when no page was accepted.
+   * Resumes draining from the current cursor, unless a request is in flight or
+   * none remains. `accepting` runs synchronously when the first page is
+   * accepted, before the change renders, so the caller can observe the list as
+   * it was; resolves with the final append range and its result, or undefined
+   * when no page was accepted.
    */
-  async function loadMore<T>(accepting: (append: CatalogueAppend) => T): Promise<T | undefined> {
+  async function loadMore<T>(accepting: () => T): Promise<{ append: CatalogueAppend, value: T } | undefined> {
     const cursor = nextCursor.value
     if (activeRequest !== undefined || cursor === undefined) {
       return undefined
     }
     const request = startRequest()
-    appendState.value = 'loading'
-
-    const page = await requestPage(filters.value, cursor, request.signal)
-    if (!settle(request)) {
+    let hasAccepted = false
+    let value: T | undefined
+    const result = await drainCursors(request, cursor, () => {
+      hasAccepted = true
+      value = accepting()
+    })
+    if (!result.settled || !hasAccepted || result.firstNew === undefined) {
       return undefined
     }
-    if (page === undefined) {
-      appendState.value = 'error'
-      return undefined
-    }
-    // An empty page is terminal even if it unexpectedly carries a cursor.
-    const ended = page.items.length === 0 || page.nextCursor === undefined
-    const appended = [...routes.value, ...page.items]
-    const accepted = accepting({ firstNew: routes.value.length, routes: appended })
-    routes.value = appended
-    nextCursor.value = ended ? undefined : page.nextCursor
-    appendState.value = ended ? 'end' : 'idle'
-    return accepted
+    return { append: { firstNew: result.firstNew, routes: routes.value }, value: value as T }
   }
 
   onBeforeUnmount(() => {

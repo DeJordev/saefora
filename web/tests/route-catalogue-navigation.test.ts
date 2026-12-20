@@ -1,6 +1,7 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { messages } from '../app/i18n/messages'
 import RouteCatalogue from '../app/routeexperience/RouteCatalogue.vue'
 import type { QueryInput, QueryOutput } from '../app/routeexperience/navigation-query'
 import { listRoutes } from '../generated'
@@ -25,6 +26,7 @@ function deferredRequests() {
 function summary(id: string): RouteSummary {
   return {
     id,
+    origin: 'manual',
     name: { gl: `Ruta ${id}` },
     shortDescription: { gl: 'Descrición' },
     distanceMeters: 1000,
@@ -39,7 +41,6 @@ function page(ids: string[], nextCursor?: string): ListResult {
   return { data, error: undefined } as ListResult
 }
 
-// A browser location whose query the catalogue reads and replaces.
 function fakeLocation(initial: QueryInput) {
   const replacements: QueryOutput[] = []
   let current: QueryInput = initial
@@ -57,23 +58,6 @@ function fakeLocation(initial: QueryInput) {
   }
 }
 
-const text = {
-  gl: {
-    bboxNotice: 'A zona indicada na ligazón non é válida e non se aplicou.',
-    durationNotice: 'A duración máxima indicada na ligazón non é válida e non se aplicou.',
-    areaEmpty: 'Non hai rutas na zona indicada.',
-    areaDurationEmpty: 'Non hai rutas na zona indicada que se axusten á duración máxima escollida.',
-    durationEmpty: 'Non hai rutas que se axusten á duración máxima escollida.',
-  },
-  es: {
-    bboxNotice: 'La zona indicada en el enlace no es válida y no se ha aplicado.',
-    durationNotice: 'La duración máxima indicada en el enlace no es válida y no se ha aplicado.',
-    areaEmpty: 'No hay rutas en la zona indicada.',
-    areaDurationEmpty: 'No hay rutas en la zona indicada que se ajusten a la duración máxima elegida.',
-    durationEmpty: 'No hay rutas que se ajusten a la duración máxima elegida.',
-  },
-} as const
-
 const locales = ['gl', 'es'] as const
 const AREA = '-8.75,42.1,-8.2,42.9'
 
@@ -85,21 +69,10 @@ function mountCatalogue(locale: 'gl' | 'es', initial: QueryInput) {
   return { catalogue: wrapper, ...fake }
 }
 
-function query(call: number) {
-  return mockedListRoutes.mock.calls[call]![0]!.query
-}
-
-function status(catalogue: VueWrapper) {
-  return catalogue.get('[role="status"]').text()
-}
-
-function notices(catalogue: VueWrapper) {
-  return catalogue.findAll('[data-link-notices] p').map((notice) => notice.text())
-}
-
-async function choose(catalogue: VueWrapper, value: string) {
-  await catalogue.get('select').setValue(value)
-}
+const query = (call: number) => mockedListRoutes.mock.calls[call]![0]!.query
+const status = (catalogue: VueWrapper) => catalogue.get('[role="status"]').text()
+const notices = (catalogue: VueWrapper) => catalogue.findAll('[data-link-notices] p').map(notice => notice.text())
+const choose = (catalogue: VueWrapper, value: string) => catalogue.get('select').setValue(value)
 
 beforeEach(() => {
   mockedListRoutes.mockReset()
@@ -117,21 +90,19 @@ describe('RouteCatalogue linked filters', () => {
     await flushPromises()
 
     expect(mockedListRoutes).toHaveBeenCalledTimes(1)
-    expect(query(0)).toEqual({ limit: 20, bbox: [-8.75, 42.1, -8.2, 42.9], maxDurationMinutes: 240, cursor: undefined })
+    expect(query(0)).toEqual({ limit: 100, bbox: [-8.75, 42.1, -8.2, 42.9], maxDurationMinutes: 240, cursor: undefined })
     expect((catalogue.get('select').element as HTMLSelectElement).value).toBe('240')
     expect(replacements).toEqual([])
     expect(notices(catalogue)).toEqual([])
   })
 
-  it('repeats the linked area and duration with the cursor on every continuation', async () => {
+  it('repeats the linked area and duration when automatically draining cursor pages', async () => {
     const settlements = deferredRequests()
-    const { catalogue } = mountCatalogue('gl', { bbox: AREA, maxDurationMinutes: '480' })
+    mountCatalogue('gl', { bbox: AREA, maxDurationMinutes: '480' })
     settlements[0]!(page(['a'], 'cursor-2'))
     await flushPromises()
 
-    await catalogue.get('ul ~ button').trigger('click')
-
-    expect(query(1)).toEqual({ limit: 20, bbox: [-8.75, 42.1, -8.2, 42.9], maxDurationMinutes: 480, cursor: 'cursor-2' })
+    expect(query(1)).toEqual({ limit: 100, bbox: [-8.75, 42.1, -8.2, 42.9], maxDurationMinutes: 480, cursor: 'cursor-2' })
   })
 
   it.each(locales)('announces a malformed %s area, keeps the valid duration and repairs the URL once', async (locale) => {
@@ -139,8 +110,8 @@ describe('RouteCatalogue linked filters', () => {
     const { catalogue, replacements } = mountCatalogue(locale, { bbox: '1,2,3', maxDurationMinutes: '120', ref: 'mail' })
     await flushPromises()
 
-    expect(query(0)).toEqual({ limit: 20, bbox: undefined, maxDurationMinutes: 120, cursor: undefined })
-    expect(notices(catalogue)).toEqual([text[locale].bboxNotice])
+    expect(query(0)).toEqual({ limit: 100, bbox: undefined, maxDurationMinutes: 120, cursor: undefined })
+    expect(notices(catalogue)).toEqual([messages[locale].catalogue.linkNotices.bbox])
     expect(replacements).toEqual([{ maxDurationMinutes: '120', ref: 'mail' }])
   })
 
@@ -149,9 +120,9 @@ describe('RouteCatalogue linked filters', () => {
     const { catalogue, replacements } = mountCatalogue(locale, { bbox: AREA, maxDurationMinutes: ['120', '240'] })
     await flushPromises()
 
-    expect(query(0)).toEqual({ limit: 20, bbox: [-8.75, 42.1, -8.2, 42.9], maxDurationMinutes: undefined, cursor: undefined })
+    expect(query(0)).toEqual({ limit: 100, bbox: [-8.75, 42.1, -8.2, 42.9], maxDurationMinutes: undefined, cursor: undefined })
     expect((catalogue.get('select').element as HTMLSelectElement).value).toBe('')
-    expect(notices(catalogue)).toEqual([text[locale].durationNotice])
+    expect(notices(catalogue)).toEqual([messages[locale].catalogue.linkNotices.maxDurationMinutes])
     expect(replacements).toEqual([{ bbox: AREA }])
   })
 
@@ -170,7 +141,7 @@ describe('RouteCatalogue linked filters', () => {
     const { replacements } = mountCatalogue('gl', { cursor: 'injected', limit: '5', date: '2026-10-05' })
     await flushPromises()
 
-    expect(query(0)).toEqual({ limit: 20, bbox: undefined, maxDurationMinutes: undefined, cursor: undefined })
+    expect(query(0)).toEqual({ limit: 100, bbox: undefined, maxDurationMinutes: undefined, cursor: undefined })
     expect(replacements).toEqual([])
   })
 
@@ -184,16 +155,16 @@ describe('RouteCatalogue linked filters', () => {
 })
 
 describe('RouteCatalogue duration choice with a location', () => {
-  it('replaces the URL with the new duration, keeps the area and restarts paging', async () => {
+  it('replaces the URL with the new duration, keeps the area and restarts loading', async () => {
     const settlements = deferredRequests()
     const { catalogue, replacements } = mountCatalogue('gl', { bbox: AREA, ref: 'mail' })
-    settlements[0]!(page(['a'], 'cursor-2'))
+    settlements[0]!(page(['a']))
     await flushPromises()
 
     await choose(catalogue, '360')
 
     expect(replacements).toEqual([{ ref: 'mail', bbox: AREA, maxDurationMinutes: '360' }])
-    expect(query(1)).toEqual({ limit: 20, bbox: [-8.75, 42.1, -8.2, 42.9], maxDurationMinutes: 360, cursor: undefined })
+    expect(query(1)).toEqual({ limit: 100, bbox: [-8.75, 42.1, -8.2, 42.9], maxDurationMinutes: 360, cursor: undefined })
   })
 
   it('removes the duration from the URL when any duration is chosen and clears link notices', async () => {
@@ -227,7 +198,7 @@ describe('RouteCatalogue filtered empty results', () => {
     settlements[0]!(page([]))
     await flushPromises()
 
-    expect(status(catalogue)).toBe(text[locale].areaEmpty)
+    expect(status(catalogue)).toBe(messages[locale].catalogue.areaEmpty)
   })
 
   it.each(locales)('names the %s area and duration when both filter every route out', async (locale) => {
@@ -236,7 +207,7 @@ describe('RouteCatalogue filtered empty results', () => {
     settlements[0]!(page([]))
     await flushPromises()
 
-    expect(status(catalogue)).toBe(text[locale].areaDurationEmpty)
+    expect(status(catalogue)).toBe(messages[locale].catalogue.areaDurationEmpty)
   })
 
   it.each(locales)('keeps the %s duration-only empty message', async (locale) => {
@@ -245,6 +216,6 @@ describe('RouteCatalogue filtered empty results', () => {
     settlements[0]!(page([]))
     await flushPromises()
 
-    expect(status(catalogue)).toBe(text[locale].durationEmpty)
+    expect(status(catalogue)).toBe(messages[locale].catalogue.filteredEmpty)
   })
 })

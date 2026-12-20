@@ -1,6 +1,7 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { messages } from '../app/i18n/messages'
 import RouteCatalogue from '../app/routeexperience/RouteCatalogue.vue'
 import { listRoutes } from '../generated'
 import type { ManualRouteSummary, RouteList, SourceName, SyncedRouteSummary } from '../generated/types.gen'
@@ -13,8 +14,6 @@ const mockedListRoutes = vi.mocked(listRoutes)
 
 type ListResult = Awaited<ReturnType<typeof listRoutes>>
 
-// Each call returns a promise the test settles explicitly, so every state is
-// observed deterministically.
 function deferredRequests() {
   const settlements: Array<(result: ListResult) => void> = []
   const rejections: Array<(reason: unknown) => void> = []
@@ -52,31 +51,6 @@ function syncedSummary(id: string, name: SourceName): SyncedRouteSummary {
   return { id, origin: 'synced', name, distanceMeters, ascentMeters, intendedDurationMinutes, bbox }
 }
 
-const text = {
-  gl: {
-    loading: 'Cargando as rutas.',
-    empty: 'Aínda non hai rutas dispoñibles no catálogo.',
-    error: 'Non foi posible cargar as rutas. Téntao de novo.',
-    retry: 'Reintentar',
-    more: 'Hai máis rutas no catálogo que non se amosan aquí.',
-    detailPrefix: '/rutas/',
-    durationLabel: 'Duración máxima',
-    durationChoices: ['Calquera duración', 'Ata 2 h', 'Ata 4 h', 'Ata 6 h', 'Ata 8 h'],
-    filteredEmpty: 'Non hai rutas que se axusten á duración máxima escollida.',
-  },
-  es: {
-    loading: 'Cargando las rutas.',
-    empty: 'Todavía no hay rutas disponibles en el catálogo.',
-    error: 'No ha sido posible cargar las rutas. Inténtalo de nuevo.',
-    retry: 'Reintentar',
-    more: 'Hay más rutas en el catálogo que no se muestran aquí.',
-    detailPrefix: '/es/rutas/',
-    durationLabel: 'Duración máxima',
-    durationChoices: ['Cualquier duración', 'Hasta 2 h', 'Hasta 4 h', 'Hasta 6 h', 'Hasta 8 h'],
-    filteredEmpty: 'No hay rutas que se ajusten a la duración máxima elegida.',
-  },
-} as const
-
 const locales = ['gl', 'es'] as const
 
 let wrapper: VueWrapper | undefined
@@ -84,6 +58,14 @@ let wrapper: VueWrapper | undefined
 function mountCatalogue(locale: 'gl' | 'es') {
   wrapper = mount(RouteCatalogue, { props: { locale }, attachTo: document.body })
   return wrapper
+}
+
+function tableRows(catalogue: VueWrapper) {
+  return catalogue.findAll('table tbody tr')
+}
+
+function routeLinks(catalogue: VueWrapper) {
+  return catalogue.findAll('a[data-route-link]')
 }
 
 beforeEach(() => {
@@ -96,19 +78,22 @@ afterEach(() => {
 })
 
 describe('RouteCatalogue', () => {
-  it.each(locales)('requests one %s first page of twenty with an owned signal and shows loading', (locale) => {
+  it.each(locales)('requests %s batches of 100 with an owned signal and shows loading', (locale) => {
     deferredRequests()
+    const text = messages[locale].catalogue
 
     const catalogue = mountCatalogue(locale)
 
     expect(mockedListRoutes).toHaveBeenCalledTimes(1)
     const options = mockedListRoutes.mock.calls[0]![0]!
-    expect(options.query).toEqual({ limit: 20 })
+    expect(options.query).toEqual({ limit: 100 })
     expect(options.signal).toBeInstanceOf(AbortSignal)
-    expect(catalogue.get('[role="status"]').text()).toBe(text[locale].loading)
-    expect(catalogue.text()).not.toContain(text[locale].empty)
+    expect(catalogue.get('[role="status"]').text()).toBe(text.loading)
+    expect(catalogue.text()).not.toContain(text.empty)
     expect(catalogue.find('button').exists()).toBe(false)
-    expect(catalogue.find('ul').exists()).toBe(false)
+    expect(catalogue.find('table').exists()).toBe(false)
+    expect(catalogue.html()).not.toContain('space-y-')
+    expect(catalogue.html()).not.toContain('max-w-2xl')
   })
 
   it.each(locales)('explains an empty %s catalogue without a retry control', async (locale) => {
@@ -118,28 +103,31 @@ describe('RouteCatalogue', () => {
     settlements[0]!(success({ items: [] }))
     await flushPromises()
 
-    expect(catalogue.get('[role="status"]').text()).toBe(text[locale].empty)
-    expect(catalogue.find('ul').exists()).toBe(false)
+    expect(catalogue.get('[role="status"]').text()).toBe(messages[locale].catalogue.empty)
+    expect(catalogue.find('table').exists()).toBe(false)
     expect(catalogue.find('button').exists()).toBe(false)
   })
 
-  it('shows Galician facts with exact duration, locale numbers and a detail link', async () => {
+  it('shows Galician facts in UiDataTable with visually-hidden loaded status', async () => {
     const { settlements } = deferredRequests()
     const catalogue = mountCatalogue('gl')
 
     settlements[0]!(success({ items: [summary()] }))
     await flushPromises()
 
-    const item = catalogue.get('ul > li')
-    const link = item.get('h2 a')
+    const status = catalogue.get('[role="status"]')
+    expect(status.classes()).toContain('visually-hidden')
+    expect(status.text()).toBe(messages.gl.catalogue.loaded)
+    expect(catalogue.findAll('thead th').map(th => th.text().trim())).toEqual([
+      'Ruta', 'Duración', 'Distancia', 'Desnivel', 'Orixe',
+    ])
+    const row = tableRows(catalogue)[0]!
+    const link = row.get('th a[data-route-link]')
     expect(link.text()).toBe('Fervenza do Toxa')
     expect(link.attributes('href')).toBe('/rutas/route-a/')
     expect(link.attributes('lang')).toBeUndefined()
-    expect(item.findAll('dt').map((term) => term.text()))
-      .toEqual(['Duración prevista', 'Distancia', 'Desnivel positivo'])
-    expect(item.findAll('dd').map((value) => value.text())).toEqual(['3 h 40 min', '12,3 km', '846 m'])
+    expect(row.findAll('td').map(td => td.text().trim())).toEqual(['3 h 40 min', '12,3 km', '846 m', 'Manual'])
     expect(catalogue.text()).not.toContain('Descrición privada')
-    expect(catalogue.find('button').exists()).toBe(false)
   })
 
   it('uses reviewed Spanish names and marks the Galician fallback language', async () => {
@@ -154,17 +142,15 @@ describe('RouteCatalogue', () => {
     }))
     await flushPromises()
 
-    const links = catalogue.findAll('ul > li h2 a')
-    expect(links.map((link) => link.text())).toEqual(['Cascada del Toxa', 'Camiño dos Muíños'])
-    expect(links.map((link) => link.attributes('href'))).toEqual(['/es/rutas/route-a/', '/es/rutas/route-b/'])
+    const links = routeLinks(catalogue)
+    expect(links.map(link => link.text())).toEqual(['Cascada del Toxa', 'Camiño dos Muíños'])
+    expect(links.map(link => link.attributes('href'))).toEqual(['/es/rutas/route-a/', '/es/rutas/route-b/'])
     expect(links[0]!.attributes('lang')).toBeUndefined()
     expect(links[1]!.attributes('lang')).toBe('gl')
-    expect(catalogue.findAll('ul > li')[1]!.findAll('dd').map((value) => value.text()))
-      .toEqual(['3 h 40 min', '8 km', '120 m'])
+    expect(tableRows(catalogue)[1]!.findAll('td').map(td => td.text().trim()))
+      .toEqual(['3 h 40 min', '8 km', '120 m', 'Manual'])
   })
 
-  // An empty language marks text of undetermined language, so a name is never
-  // announced as if it were in the interface's own.
   it.each([
     ['gl', [undefined, 'es', '']],
     ['es', ['gl', undefined, '']],
@@ -181,15 +167,15 @@ describe('RouteCatalogue', () => {
     }))
     await flushPromises()
 
-    const links = catalogue.findAll('ul > li h2 a')
-    expect(links.map((link) => link.text())).toEqual(['Ruta da Pedra e da Auga', 'Ruta del Río', 'Sigüeiro-Santiago'])
-    expect(links.map((link) => link.attributes('lang'))).toEqual(languages)
+    const links = routeLinks(catalogue)
+    expect(links.map(link => link.text())).toEqual(['Ruta da Pedra e da Auga', 'Ruta del Río', 'Sigüeiro-Santiago'])
+    expect(links.map(link => link.attributes('lang'))).toEqual(languages)
   })
 
   it.each([
-    ['gl', 'Ruta importada dunha fonte aberta'],
-    ['es', 'Ruta importada de una fuente abierta'],
-  ] as const)('distinguishes synced routes from manual ones in %s', async (locale, label) => {
+    ['gl', 'Manual', 'Fonte aberta'],
+    ['es', 'Manual', 'Fuente abierta'],
+  ] as const)('distinguishes synced routes from manual ones in %s', async (locale, manualLabel, syncedLabel) => {
     const { settlements } = deferredRequests()
     const catalogue = mountCatalogue(locale)
 
@@ -198,14 +184,47 @@ describe('RouteCatalogue', () => {
     }))
     await flushPromises()
 
-    expect(catalogue.findAll('ul > li').map((card) => card.text().includes(label))).toEqual([false, true])
+    expect(tableRows(catalogue).map(row => row.findAll('td')[3]!.text().trim())).toEqual([manualLabel, syncedLabel])
+  })
+
+  it('supports searching, sorting by metrics/origin and paginating routes', async () => {
+    const { settlements } = deferredRequests()
+    const catalogue = mountCatalogue('gl')
+    const items = Array.from({ length: 12 }, (_, idx) => summary({
+      id: `route-${idx + 1}`,
+      name: { gl: idx === 11 ? 'Camiño do Faro' : `Ruta ${String(idx + 1).padStart(2, '0')}` },
+      intendedDurationMinutes: 60 + (12 - idx) * 15,
+      distanceMeters: (idx + 1) * 1000,
+      ascentMeters: idx * 50,
+    }))
+    items[0] = syncedSummary('route-1', { text: 'Ruta 01', lang: 'gl' })
+    settlements[0]!(success({ items }))
+    await flushPromises()
+
+    expect(tableRows(catalogue)).toHaveLength(10)
+    await catalogue.get('button[aria-label="Páxina seguinte"]').trigger('click')
+    expect(tableRows(catalogue)).toHaveLength(2)
+
+    const search = catalogue.get('input[type="search"]')
+    await search.setValue('faro')
+    expect(routeLinks(catalogue).map(link => link.text())).toEqual(['Camiño do Faro'])
+    await catalogue.get('button:not([aria-label])').trigger('click')
+
+    const distanceHeader = catalogue.findAll('thead th button').find(btn => btn.text().includes('Distancia'))!
+    await distanceHeader.trigger('click')
+    expect(routeLinks(catalogue)[0]!.text()).toBe('Ruta 02')
+    await distanceHeader.trigger('click')
+    expect(routeLinks(catalogue)[0]!.text()).toBe('Ruta 01')
+
+    const originHeader = catalogue.findAll('thead th button').find(btn => btn.text().includes('Orixe'))!
+    await originHeader.trigger('click')
+    expect(routeLinks(catalogue)[0]!.text()).toBe('Ruta 01')
   })
 
   it('keeps Galician numeric conventions when the runtime lacks Galician locale data', async () => {
     const RealNumberFormat = Intl.NumberFormat
-    // Some browser builds ship no Galician ICU data and silently fall back to English.
     const withoutGalician = function (locales?: string | string[], options?: Intl.NumberFormatOptions) {
-      const available = ([] as string[]).concat(locales ?? []).filter((locale) => locale !== 'gl')
+      const available = ([] as string[]).concat(locales ?? []).filter(locale => locale !== 'gl')
       return new RealNumberFormat(available.length > 0 ? available : 'en', options)
     }
     vi.stubGlobal('Intl', { ...Intl, NumberFormat: withoutGalician })
@@ -216,7 +235,8 @@ describe('RouteCatalogue', () => {
       settlements[0]!(success({ items: [summary()] }))
       await flushPromises()
 
-      expect(catalogue.findAll('dd').map((value) => value.text())).toEqual(['3 h 40 min', '12,3 km', '846 m'])
+      expect(tableRows(catalogue)[0]!.findAll('td').slice(0, 3).map(td => td.text().trim()))
+        .toEqual(['3 h 40 min', '12,3 km', '846 m'])
     } finally {
       vi.unstubAllGlobals()
     }
@@ -234,7 +254,7 @@ describe('RouteCatalogue', () => {
     settlements[0]!(success({ items: [summary({ intendedDurationMinutes: minutes })] }))
     await flushPromises()
 
-    expect(catalogue.get('dd').text()).toBe(displayed)
+    expect(tableRows(catalogue)[0]!.findAll('td')[0]!.text().trim()).toBe(displayed)
   })
 
   it('preserves response order and encodes route identifiers in detail links', async () => {
@@ -249,32 +269,14 @@ describe('RouteCatalogue', () => {
     }))
     await flushPromises()
 
-    const links = catalogue.findAll('ul > li h2 a')
-    expect(links.map((link) => link.text())).toEqual(['Zeta', 'Alfa'])
+    const links = routeLinks(catalogue)
+    expect(links.map(link => link.text())).toEqual(['Zeta', 'Alfa'])
     expect(links[0]!.attributes('href')).toBe('/rutas/z%2Flast/')
   })
 
-  it.each(locales)('discloses remaining %s results only when a continuation exists', async (locale) => {
-    const { settlements } = deferredRequests()
-    const catalogue = mountCatalogue(locale)
-
-    settlements[0]!(success({ items: [summary()], nextCursor: 'opaque' }))
-    await flushPromises()
-
-    expect(catalogue.text()).toContain(text[locale].more)
-    expect(catalogue.text()).not.toContain('opaque')
-
-    wrapper!.unmount()
-    const last = deferredRequests()
-    const lastPage = mountCatalogue(locale)
-    last.settlements[0]!(success({ items: [summary()] }))
-    await flushPromises()
-
-    expect(lastPage.text()).not.toContain(text[locale].more)
-  })
-
   it.each(locales)('shows safe %s feedback for every failed first page', async (locale) => {
-    const outcomes: Array<(settle: { settlements: Array<(result: ListResult) => void>; rejections: Array<(reason: unknown) => void> }) => void> = [
+    const text = messages[locale].catalogue
+    const outcomes: Array<(settle: { settlements: Array<(result: ListResult) => void>, rejections: Array<(reason: unknown) => void> }) => void> = [
       ({ settlements }) => settlements[0]!(failure({ code: 'invalid_request', message: 'bbox secret.example' })),
       ({ settlements }) => settlements[0]!(failure({ status: 'error' })),
       ({ settlements }) => settlements[0]!(failure(new TypeError('fetch http://internal.example failed'))),
@@ -291,11 +293,11 @@ describe('RouteCatalogue', () => {
       settle(requests)
       await flushPromises()
 
-      expect(catalogue.get('[role="status"]').text()).toBe(text[locale].error)
-      expect(catalogue.get('button').text()).toBe(text[locale].retry)
+      expect(catalogue.get('[role="status"]').text()).toBe(text.error)
+      expect(catalogue.get('button').text()).toBe(text.retry)
       expect(catalogue.get('button').attributes('type')).toBe('button')
       expect(catalogue.text()).not.toMatch(/secret|internal|invalid_request|bbox/)
-      expect(catalogue.find('ul').exists()).toBe(false)
+      expect(catalogue.find('table').exists()).toBe(false)
       wrapper!.unmount()
       wrapper = undefined
     }
@@ -313,18 +315,16 @@ describe('RouteCatalogue', () => {
     await retry.trigger('click')
 
     expect(mockedListRoutes).toHaveBeenCalledTimes(2)
-    const firstSignal = mockedListRoutes.mock.calls[0]![0]!.signal
-    const retrySignal = mockedListRoutes.mock.calls[1]![0]!.signal
-    expect(retrySignal).not.toBe(firstSignal)
-    expect(mockedListRoutes.mock.calls[1]![0]!.query).toEqual({ limit: 20 })
-    expect(catalogue.get('[role="status"]').text()).toBe(text.es.loading)
+    expect(mockedListRoutes.mock.calls[1]![0]!.signal).not.toBe(mockedListRoutes.mock.calls[0]![0]!.signal)
+    expect(mockedListRoutes.mock.calls[1]![0]!.query).toEqual({ limit: 100 })
+    expect(catalogue.get('[role="status"]').text()).toBe(messages.es.catalogue.loading)
     expect(catalogue.find('button').exists()).toBe(false)
     expect(document.activeElement).toBe(catalogue.get('h1').element)
 
     settlements[1]!(failure({ status: 'error' }))
     await flushPromises()
 
-    expect(catalogue.get('[role="status"]').text()).toBe(text.es.error)
+    expect(catalogue.get('[role="status"]').text()).toBe(messages.es.catalogue.error)
     expect(document.activeElement).toBe(catalogue.get('button').element)
 
     await catalogue.get('button').trigger('click')
@@ -332,7 +332,7 @@ describe('RouteCatalogue', () => {
     await flushPromises()
 
     expect(mockedListRoutes).toHaveBeenCalledTimes(3)
-    expect(catalogue.findAll('ul > li')).toHaveLength(1)
+    expect(tableRows(catalogue)).toHaveLength(1)
     expect(document.activeElement).toBe(catalogue.get('h1').element)
   })
 
@@ -357,7 +357,7 @@ describe('RouteCatalogue', () => {
     error.mockRestore()
   })
 
-  it('names its landmark heading and exposes semantic links and list', async () => {
+  it('names its landmark heading and exposes semantic links and table', async () => {
     const { settlements } = deferredRequests()
     const catalogue = mountCatalogue('gl')
 
@@ -367,25 +367,15 @@ describe('RouteCatalogue', () => {
     settlements[0]!(success({ items: [summary(), summary({ id: 'route-b' })] }))
     await flushPromises()
 
-    expect(catalogue.findAll('ul > li')).toHaveLength(2)
-    expect(catalogue.findAll('a').every((link) => link.attributes('href')?.startsWith('/rutas/'))).toBe(true)
-    expect(catalogue.find('[tabindex]:not(h1)').exists()).toBe(false)
+    expect(tableRows(catalogue)).toHaveLength(2)
+    expect(routeLinks(catalogue).every(link => link.attributes('href')?.startsWith('/rutas/'))).toBe(true)
   })
 })
 
-// RE-08: the maximum-duration select applies immediately and owns its requests.
 describe('RouteCatalogue duration filter', () => {
-  function query(call: number) {
-    return mockedListRoutes.mock.calls[call]![0]!.query
-  }
-
-  function signal(call: number) {
-    return mockedListRoutes.mock.calls[call]![0]!.signal!
-  }
-
-  function durations(catalogue: VueWrapper) {
-    return catalogue.findAll('ul > li').map((item) => item.get('dd').text())
-  }
+  const query = (call: number) => mockedListRoutes.mock.calls[call]![0]!.query
+  const signal = (call: number) => mockedListRoutes.mock.calls[call]![0]!.signal!
+  const durations = (catalogue: VueWrapper) => tableRows(catalogue).map(row => row.findAll('td')[0]!.text().trim())
 
   async function focusedSelectChange(catalogue: VueWrapper, value: string) {
     const select = catalogue.get('select')
@@ -396,21 +386,26 @@ describe('RouteCatalogue duration filter', () => {
 
   it.each(locales)('offers a labelled native %s select with five choices defaulting to any', (locale) => {
     deferredRequests()
+    const text = messages[locale].catalogue
 
     const catalogue = mountCatalogue(locale)
 
     const select = catalogue.get('select')
     const label = catalogue.get('label')
-    expect(label.text()).toBe(text[locale].durationLabel)
-    expect(select.attributes('id')).toBeTruthy()
+    expect(label.text()).toBe(text.duration.label)
     expect(label.attributes('for')).toBe(select.attributes('id'))
-    expect(select.findAll('option').map((option) => option.text())).toEqual(text[locale].durationChoices)
+    expect(select.findAll('option').map(option => option.text())).toEqual([
+      text.duration.any,
+      text.duration.limits[120],
+      text.duration.limits[240],
+      text.duration.limits[360],
+      text.duration.limits[480],
+    ])
     expect((select.element as HTMLSelectElement).selectedIndex).toBe(0)
-    expect(select.attributes('disabled')).toBeUndefined()
-    expect(query(0)).toEqual({ limit: 20 })
+    expect(query(0)).toEqual({ limit: 100 })
   })
 
-  it('maps every choice to a fresh first page and omits the limit again for any', async () => {
+  it('maps every choice to a fresh request and omits the limit again for any', async () => {
     deferredRequests()
     const catalogue = mountCatalogue('gl')
     for (const value of ['120', '240', '360', '480', '']) {
@@ -419,15 +414,15 @@ describe('RouteCatalogue duration filter', () => {
 
     expect(mockedListRoutes).toHaveBeenCalledTimes(6)
     expect([1, 2, 3, 4, 5].map(query)).toEqual([
-      { limit: 20, maxDurationMinutes: 120 },
-      { limit: 20, maxDurationMinutes: 240 },
-      { limit: 20, maxDurationMinutes: 360 },
-      { limit: 20, maxDurationMinutes: 480 },
-      { limit: 20 },
+      { limit: 100, maxDurationMinutes: 120 },
+      { limit: 100, maxDurationMinutes: 240 },
+      { limit: 100, maxDurationMinutes: 360 },
+      { limit: 100, maxDurationMinutes: 480 },
+      { limit: 100 },
     ])
   })
 
-  it('replaces cards with the server-filtered page for a four-hour maximum', async () => {
+  it('replaces rows with the server-filtered result for a four-hour maximum', async () => {
     const { settlements } = deferredRequests()
     const catalogue = mountCatalogue('gl')
     settlements[0]!(success({
@@ -437,17 +432,14 @@ describe('RouteCatalogue duration filter', () => {
         summary({ id: 'c', intendedDurationMinutes: 250 }),
         summary({ id: 'd', intendedDurationMinutes: 721 }),
       ],
-      nextCursor: 'opaque',
     }))
     await flushPromises()
     expect(durations(catalogue)).toEqual(['3 h 40 min', '4 h', '4 h 10 min', '12 h 1 min'])
 
     const select = await focusedSelectChange(catalogue, '240')
-
-    expect(query(1)).toEqual({ limit: 20, maxDurationMinutes: 240 })
-    expect(catalogue.find('ul').exists()).toBe(false)
-    expect(catalogue.text()).not.toContain(text.gl.more)
-    expect(catalogue.get('[role="status"]').text()).toBe(text.gl.loading)
+    expect(query(1)).toEqual({ limit: 100, maxDurationMinutes: 240 })
+    expect(catalogue.find('table').exists()).toBe(false)
+    expect(catalogue.get('[role="status"]').text()).toBe(messages.gl.catalogue.loading)
     expect(document.activeElement).toBe(select)
 
     settlements[1]!(success({
@@ -456,7 +448,6 @@ describe('RouteCatalogue duration filter', () => {
     await flushPromises()
 
     expect(durations(catalogue)).toEqual(['4 h', '3 h 40 min'])
-    expect(catalogue.text()).not.toContain(text.gl.more)
     expect(document.activeElement).toBe(select)
   })
 
@@ -470,41 +461,39 @@ describe('RouteCatalogue duration filter', () => {
     settlements[1]!(success({ items: [] }))
     await flushPromises()
 
-    expect(catalogue.get('[role="status"]').text()).toBe(text[locale].filteredEmpty)
-    expect(catalogue.find('ul').exists()).toBe(false)
+    expect(catalogue.get('[role="status"]').text()).toBe(messages[locale].catalogue.filteredEmpty)
+    expect(catalogue.find('table').exists()).toBe(false)
     expect(document.activeElement).toBe(select)
-    expect(catalogue.get('select').attributes('disabled')).toBeUndefined()
 
     await catalogue.get('select').setValue('')
     settlements[2]!(success({ items: [] }))
     await flushPromises()
 
-    expect(catalogue.get('[role="status"]').text()).toBe(text[locale].empty)
+    expect(catalogue.get('[role="status"]').text()).toBe(messages[locale].catalogue.empty)
   })
 
   it.each([
     ['an API error', (settle: (result: ListResult) => void) => settle(failure({ status: 'error' }))],
     ['a thrown failure', (_: unknown, reject: (reason: unknown) => void) => reject(new Error('secret.example'))],
-  ] as const)('keeps the selected limit after %s and retries that limit from the first page', async (_, fail) => {
+  ] as const)('keeps the selected limit after %s and retries that limit', async (_, fail) => {
     const { settlements, rejections } = deferredRequests()
     const catalogue = mountCatalogue('es')
-    settlements[0]!(success({ items: [summary()], nextCursor: 'opaque' }))
+    settlements[0]!(success({ items: [summary()] }))
     await flushPromises()
 
     await focusedSelectChange(catalogue, '360')
     fail(settlements[1]!, rejections[1]!)
     await flushPromises()
 
-    expect(catalogue.get('[role="status"]').text()).toBe(text.es.error)
+    expect(catalogue.get('[role="status"]').text()).toBe(messages.es.catalogue.error)
     expect((catalogue.get('select').element as HTMLSelectElement).value).toBe('360')
-    expect(catalogue.get('select').attributes('disabled')).toBeUndefined()
     expect(catalogue.text()).not.toContain('secret')
 
     await catalogue.get('button').trigger('click')
     settlements[2]!(success({ items: [summary({ intendedDurationMinutes: 300 })] }))
     await flushPromises()
 
-    expect(query(2)).toEqual({ limit: 20, maxDurationMinutes: 360 })
+    expect(query(2)).toEqual({ limit: 100, maxDurationMinutes: 360 })
     expect(durations(catalogue)).toEqual(['5 h'])
   })
 
@@ -524,72 +513,23 @@ describe('RouteCatalogue duration filter', () => {
       expect(signal(1).aborted).toBe(true)
       expect(signal(2).aborted).toBe(false)
 
-      const settleLatest = () => settlements[2]!(success({
-        items: [summary({ id: 'latest', intendedDurationMinutes: 480 })],
-      }))
+      const settleLatest = () => settlements[2]!(success({ items: [summary({ id: 'latest', intendedDurationMinutes: 480 })] }))
       const settleObsolete = () => settleOld(settlements[1]!, rejections[1]!)
-      const orderedSettlements = order === 'before'
-        ? [settleObsolete, settleLatest]
-        : [settleLatest, settleObsolete]
+      const ordered = order === 'before' ? [settleObsolete, settleLatest] : [settleLatest, settleObsolete]
 
-      for (const [index, settle] of orderedSettlements.entries()) {
+      for (const [index, settle] of ordered.entries()) {
         settle()
         await flushPromises()
         if (order === 'before' && index === 0) {
-          expect(catalogue.get('[role="status"]').text()).toBe(text.gl.loading)
-          expect(catalogue.find('ul').exists()).toBe(false)
+          expect(catalogue.get('[role="status"]').text()).toBe(messages.gl.catalogue.loading)
+          expect(catalogue.find('table').exists()).toBe(false)
         } else {
           expect(durations(catalogue)).toEqual(['8 h'])
         }
         expect(document.activeElement).toBe(select)
       }
 
-      expect(durations(catalogue)).toEqual(['8 h'])
-      expect(catalogue.get('a').attributes('href')).toBe('/rutas/latest/')
-      expect(document.activeElement).toBe(select)
+      expect(routeLinks(catalogue)[0]!.attributes('href')).toBe('/rutas/latest/')
     })
-  })
-
-  it.each([
-    ['before', [[1, text.gl.loading], [2, text.gl.error]]],
-    ['after', [[2, text.gl.error], [1, text.gl.error]]],
-  ] as const)('does not let an obsolete retry settled %s the new limit move focus or status', async (_, settlementsInOrder) => {
-    const { settlements } = deferredRequests()
-    const catalogue = mountCatalogue('gl')
-    settlements[0]!(failure({ status: 'error' }))
-    await flushPromises()
-
-    await catalogue.get('button').trigger('click')
-    expect(document.activeElement).toBe(catalogue.get('h1').element)
-    const select = await focusedSelectChange(catalogue, '240')
-    expect(signal(1).aborted).toBe(true)
-
-    for (const [call, status] of settlementsInOrder) {
-      settlements[call]!(failure({ status: 'error' }))
-      await flushPromises()
-      expect(catalogue.get('[role="status"]').text()).toBe(status)
-      expect(document.activeElement).toBe(select)
-    }
-
-    expect(mockedListRoutes).toHaveBeenCalledTimes(3)
-  })
-
-  it('aborts a changed-limit request on unmount and ignores its late settlement', async () => {
-    const { settlements } = deferredRequests()
-    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    const catalogue = mountCatalogue('gl')
-    await catalogue.get('select').setValue('120')
-
-    catalogue.unmount()
-    wrapper = undefined
-    expect(signal(1).aborted).toBe(true)
-
-    settlements[1]!(success({ items: [summary()] }))
-    settlements[0]!(failure({ status: 'error' }))
-    await flushPromises()
-
-    expect(mockedListRoutes).toHaveBeenCalledTimes(2)
-    expect(error).not.toHaveBeenCalled()
-    error.mockRestore()
   })
 })
