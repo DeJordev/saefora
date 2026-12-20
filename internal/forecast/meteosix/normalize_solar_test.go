@@ -188,6 +188,8 @@ func TestNormalizeSolarRejectsMalformedTimestamp(t *testing.T) {
 		{name: "malformed sunrise", body: `{"name":"solar","sunrise":"not-a-time","midday":"2026-03-07T14:29:32+00:00","sunset":"2026-03-07T21:30:46+00:00","duration":"14h 2m"}`},
 		{name: "malformed midday", body: `{"name":"solar","sunrise":"2026-03-07T07:28:18+00:00","midday":"not-a-time","sunset":"2026-03-07T21:30:46+00:00","duration":"14h 2m"}`},
 		{name: "malformed sunset", body: `{"name":"solar","sunrise":"2026-03-07T07:28:18+00:00","midday":"2026-03-07T14:29:32+00:00","sunset":"not-a-time","duration":"14h 2m"}`},
+		{name: "missing offset sunrise", body: `{"name":"solar","sunrise":"2026-03-07T07:28:18","midday":"2026-03-07T14:29:32+00:00","sunset":"2026-03-07T21:30:46+00:00","duration":"14h 2m"}`},
+		{name: "incomplete offset sunset", body: `{"name":"solar","sunrise":"2026-03-07T07:28:18+00:00","midday":"2026-03-07T14:29:32+00:00","sunset":"2026-03-07T21:30:46+01:","duration":"14h 2m"}`},
 	}
 
 	for _, testCase := range testCases {
@@ -280,5 +282,35 @@ func TestNormalizeSolarMixedFixturePreservesValidSiblings(t *testing.T) {
 		if byCause[cause] != want {
 			t.Errorf("absences with cause %q = %d, want %d", cause, byCause[cause], want)
 		}
+	}
+}
+
+func TestNormalizeSolarAcceptsHourOnlyTimezoneOffsets(t *testing.T) {
+	raw := []byte(`{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"days":[{"timePeriod":{"begin":{"timeInstant":"2026-12-19T01:00:00+01"}},"variables":[{"name":"solar","sunrise":"2026-12-19T08:55:00+01","midday":"2026-12-19T13:20:00+01","sunset":"2026-12-19T17:50:00+01","duration":"8h 55m"}]}]}}]}`)
+	batch := SolarBatch{FirstPointIndex: 0, PointCount: 1, RawResponse: raw}
+
+	days, absences, err := NormalizeSolar(batch, []Point{{Longitude: -8, Latitude: 42}})
+	if err != nil {
+		t.Fatalf("NormalizeSolar: %v", err)
+	}
+	if len(absences) != 0 {
+		t.Fatalf("expected no absences, got %+v", absences)
+	}
+	if len(days) != 1 {
+		t.Fatalf("expected 1 solar day, got %+v", days)
+	}
+	day := days[0]
+	wantDate := forecast.CivilDate{Year: 2026, Month: 12, Day: 19}
+	if day.Date != wantDate {
+		t.Fatalf("day.Date = %+v, want %+v", day.Date, wantDate)
+	}
+	if want := time.Date(2026, 12, 19, 7, 55, 0, 0, time.UTC); !day.Sunrise.Equal(want) {
+		t.Errorf("Sunrise = %s, want %s", day.Sunrise, want)
+	}
+	if want := time.Date(2026, 12, 19, 12, 20, 0, 0, time.UTC); !day.SolarNoon.Equal(want) {
+		t.Errorf("SolarNoon = %s, want %s", day.SolarNoon, want)
+	}
+	if want := time.Date(2026, 12, 19, 16, 50, 0, 0, time.UTC); !day.Sunset.Equal(want) {
+		t.Errorf("Sunset = %s, want %s", day.Sunset, want)
 	}
 }

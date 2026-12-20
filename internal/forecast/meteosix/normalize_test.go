@@ -718,3 +718,84 @@ func TestNormalizeNumericKeepsExtremeButFiniteValues(t *testing.T) {
 		t.Fatalf("expected both extreme values to survive, got %+v", values)
 	}
 }
+
+func TestNormalizeNumericAcceptsHourOnlyTimezoneOffsets(t *testing.T) {
+	testCases := []struct {
+		name             string
+		timeInstant      string
+		modelRun         string
+		wantValidInstant time.Time
+		wantModelRun     time.Time
+	}{
+		{
+			name:             "positive hour-only offset",
+			timeInstant:      "2026-12-19T01:00:00+01",
+			modelRun:         "2026-12-18T13:00:00+01",
+			wantValidInstant: time.Date(2026, 12, 19, 0, 0, 0, 0, time.UTC),
+			wantModelRun:     time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC),
+		},
+		{
+			name:             "negative hour-only offset",
+			timeInstant:      "2026-12-19T00:00:00-02",
+			modelRun:         "2026-12-18T22:00:00-02",
+			wantValidInstant: time.Date(2026, 12, 19, 2, 0, 0, 0, time.UTC),
+			wantModelRun:     time.Date(2026, 12, 19, 0, 0, 0, 0, time.UTC),
+		},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			raw := []byte(fmt.Sprintf(
+				`{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"properties":{"days":[{"variables":[{"name":"temperature","model":"WRF","grid":"1km","units":"degC","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"values":[{"timeInstant":%q,"modelRun":%q,"value":7.5}]},{"name":"sky_state","model":"WRF","grid":"1km","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"values":[{"timeInstant":%q,"modelRun":%q,"value":"SUNNY"}]}]}]}}]}`,
+				testCase.timeInstant, testCase.modelRun, testCase.timeInstant, testCase.modelRun,
+			))
+			batch := NumericBatch{FirstPointIndex: 0, PointCount: 1, RawResponse: raw}
+
+			values, skyConditions, absences, err := NormalizeNumeric(batch, []Point{{Longitude: -8.5, Latitude: 43.2}})
+			if err != nil {
+				t.Fatalf("NormalizeNumeric: %v", err)
+			}
+			if len(absences) != 0 {
+				t.Fatalf("expected no absences, got %+v", absences)
+			}
+			if len(values) != 1 || !values[0].ValidInstant.Equal(testCase.wantValidInstant) || !values[0].ModelRun.Equal(testCase.wantModelRun) {
+				t.Fatalf("unexpected normalized values %+v (want valid=%s run=%s)", values, testCase.wantValidInstant, testCase.wantModelRun)
+			}
+			if len(skyConditions) != 1 || !skyConditions[0].ValidInstant.Equal(testCase.wantValidInstant) || !skyConditions[0].ModelRun.Equal(testCase.wantModelRun) {
+				t.Fatalf("unexpected normalized skyConditions %+v (want valid=%s run=%s)", skyConditions, testCase.wantValidInstant, testCase.wantModelRun)
+			}
+		})
+	}
+}
+
+func TestNormalizeNumericRejectsInvalidAndMissingOffsetTimestamps(t *testing.T) {
+	testCases := []struct {
+		name        string
+		timeInstant string
+		modelRun    string
+	}{
+		{name: "missing timezone offset in timeInstant", timeInstant: "2026-12-19T01:00:00", modelRun: "2026-12-18T12:00:00+00:00"},
+		{name: "missing timezone offset in modelRun", timeInstant: "2026-12-19T01:00:00+01", modelRun: "2026-12-18T12:00:00"},
+		{name: "out-of-range hour offset", timeInstant: "2026-12-19T01:00:00+25", modelRun: "2026-12-18T12:00:00+00:00"},
+		{name: "incomplete timezone offset", timeInstant: "2026-12-19T01:00:00+01:", modelRun: "2026-12-18T12:00:00+00:00"},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			raw := []byte(fmt.Sprintf(
+				`{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"properties":{"days":[{"variables":[{"name":"temperature","model":"WRF","grid":"1km","units":"degC","geometry":{"type":"Point","coordinates":[-8.5,43.2]},"values":[{"timeInstant":%q,"modelRun":%q,"value":15}]}]}]}}]}`,
+				testCase.timeInstant, testCase.modelRun,
+			))
+			batch := NumericBatch{FirstPointIndex: 0, PointCount: 1, RawResponse: raw}
+
+			values, _, absences, err := NormalizeNumeric(batch, []Point{{Longitude: -8.5, Latitude: 43.2}})
+			if err != nil {
+				t.Fatalf("NormalizeNumeric: %v", err)
+			}
+			if len(values) != 0 {
+				t.Fatalf("expected no values for invalid timestamp, got %+v", values)
+			}
+			assertSingleAbsence(t, absences, forecast.CauseNormalizationRejected, "invalid_timestamp")
+		})
+	}
+}

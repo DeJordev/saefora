@@ -56,7 +56,7 @@ func decodeFiniteFloat(raw json.RawMessage) (value *float64, detail string) {
 // instant is rejected, the instant is absent, or its model run is rejected,
 // it returns instead the absence to record for raw.
 func valueInstants(raw numericValue, sourceField string, requestedPoint forecast.Point, absent bool) (validInstant, modelRun time.Time, absence *forecast.NumericAbsence) {
-	validInstant, rejected := parseRFC3339(raw.TimeInstant, sourceField, requestedPoint, time.Time{})
+	validInstant, rejected := parseNumericInstant(raw.TimeInstant, sourceField, requestedPoint, time.Time{})
 	if rejected != nil {
 		return time.Time{}, time.Time{}, rejected
 	}
@@ -64,7 +64,7 @@ func valueInstants(raw numericValue, sourceField string, requestedPoint forecast
 		sourceAbsent := sourceAbsentInstant(sourceField, requestedPoint, validInstant)
 		return time.Time{}, time.Time{}, &sourceAbsent
 	}
-	modelRun, rejected = parseRFC3339(*raw.ModelRun, sourceField, requestedPoint, validInstant)
+	modelRun, rejected = parseNumericInstant(*raw.ModelRun, sourceField, requestedPoint, validInstant)
 	if rejected != nil {
 		return time.Time{}, time.Time{}, rejected
 	}
@@ -196,12 +196,30 @@ func newProvenance(sourceField string) forecast.Provenance {
 	return forecast.Provenance{SourceField: sourceField, SourceVersion: sourceContractVersion}
 }
 
-// parseRFC3339 parses one of a value's RFC3339 instants (timeInstant or
-// modelRun). knownInstant is the zero time.Time when parsing timeInstant
+// iso8601HourOffsetLayout accepts hour-only offsets (e.g. "+01") observed on
+// the tail of MeteoSIX horizons alongside full RFC 3339 offsets.
+const iso8601HourOffsetLayout = "2006-01-02T15:04:05Z07"
+
+// parseMeteoSIXInstant parses a MeteoSIX timestamp with a mandatory timezone
+// offset. MeteoSIX documents RFC 3339 instants, yet occasionally emits
+// ISO-8601 hour-only offsets ("+01" without ":00") on the horizon tail.
+func parseMeteoSIXInstant(raw string) (time.Time, error) {
+	parsed, err := time.Parse(time.RFC3339, raw)
+	if err != nil {
+		parsed, err = time.Parse(iso8601HourOffsetLayout, raw)
+		if err != nil {
+			return time.Time{}, err
+		}
+	}
+	return parsed.UTC(), nil
+}
+
+// parseNumericInstant parses one of a value's MeteoSIX instants (timeInstant
+// or modelRun). knownInstant is the zero time.Time when parsing timeInstant
 // itself (not yet known), or the already-parsed ValidInstant when parsing
 // modelRun, so a rejection can carry it when available.
-func parseRFC3339(raw, sourceField string, requestedPoint forecast.Point, knownInstant time.Time) (time.Time, *forecast.NumericAbsence) {
-	parsed, err := time.Parse(time.RFC3339, raw)
+func parseNumericInstant(raw, sourceField string, requestedPoint forecast.Point, knownInstant time.Time) (time.Time, *forecast.NumericAbsence) {
+	parsed, err := parseMeteoSIXInstant(raw)
 	if err != nil {
 		return time.Time{}, &forecast.NumericAbsence{
 			Cause:          forecast.CauseNormalizationRejected,
@@ -211,7 +229,7 @@ func parseRFC3339(raw, sourceField string, requestedPoint forecast.Point, knownI
 			Detail:         detailInvalidTimestamp,
 		}
 	}
-	return parsed.UTC(), nil
+	return parsed, nil
 }
 
 func sourceAbsentInstant(sourceField string, requestedPoint forecast.Point, validInstant time.Time) forecast.NumericAbsence {

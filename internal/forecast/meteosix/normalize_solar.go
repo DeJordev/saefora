@@ -161,26 +161,25 @@ func findSolarVariable(variables []solarVariable) (solarVariable, bool) {
 // parseCivilDateFromTimeInstant derives a day's CivilDate from its
 // timePeriod.begin instant (the first instant of the day, manual §4.5).
 func parseCivilDateFromTimeInstant(raw string) (forecast.CivilDate, error) {
-	parsed, err := time.Parse(time.RFC3339, raw)
+	utc, err := parseMeteoSIXInstant(raw)
 	if err != nil {
 		return forecast.CivilDate{}, err
 	}
 
-	utc := parsed.UTC()
 	return forecast.CivilDate{Year: utc.Year(), Month: utc.Month(), Day: utc.Day()}, nil
 }
 
-// parseSolarInstants parses a variable's three RFC3339 instants, returning
-// the first error encountered (the caller reports the same
-// normalization_rejected absence regardless of which instant failed).
+// parseSolarInstants parses a variable's three instants, returning the first
+// error encountered (the caller reports the same normalization_rejected absence
+// regardless of which instant failed).
 func parseSolarInstants(sunrise, midday, sunset string) (sunriseTime, middayTime, sunsetTime time.Time, err error) {
-	if sunriseTime, err = time.Parse(time.RFC3339, sunrise); err != nil {
+	if sunriseTime, err = parseMeteoSIXInstant(sunrise); err != nil {
 		return
 	}
-	if middayTime, err = time.Parse(time.RFC3339, midday); err != nil {
+	if middayTime, err = parseMeteoSIXInstant(midday); err != nil {
 		return
 	}
-	sunsetTime, err = time.Parse(time.RFC3339, sunset)
+	sunsetTime, err = parseMeteoSIXInstant(sunset)
 	return
 }
 
