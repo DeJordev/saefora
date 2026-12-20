@@ -97,8 +97,8 @@ afterEach(() => {
 
 describe('RouteEvaluationSummary', () => {
   it.each([
-    ['gl', 'Valoración meteorolóxica', 'Consultando a valoración meteorolóxica.'],
-    ['es', 'Valoración meteorológica', 'Consultando la valoración meteorológica.'],
+    ['gl', 'Valoración meteorolóxica', 'Consultando a predición.'],
+    ['es', 'Valoración meteorológica', 'Consultando la predicción.'],
   ] as const)('announces initial %s loading under its own heading without results or retry', (locale, title, loading) => {
     const summary = mountSummary({ kind: 'loading', retrying: false }, locale)
 
@@ -114,10 +114,10 @@ describe('RouteEvaluationSummary', () => {
       candidate('2026-10-04T08:00:00Z', '2026-10-04T12:00:00Z'),
     ])))
 
-    expect(status(summary)).toBe('Valoración meteorolóxica cargada.')
+    expect(status(summary)).toBe('Valoración lista.')
     expect(items(summary)).toEqual([
       '10:00–14:00 Favorable',
-      '12:00–16:00 Mixta Condición limitante principal: vento',
+      '12:00–16:00 Mixta Factor limitante: vento',
     ])
     expect(summary.get('h3').text()).toBe('domingo, 4/10/2026 (UTC+02:00)')
     const times = summary.findAll('ol > li > button')[0]!.findAll('time')
@@ -128,7 +128,7 @@ describe('RouteEvaluationSummary', () => {
     const summary = mountSummary(evaluated(ready([candidate('2026-10-04T08:00:00Z', '2026-10-04T12:00:00Z')])))
 
     expect(summary.findAll('dt').map((term) => term.text())).toEqual([
-      'Duración prevista', 'Duración valorada (redondeada á hora superior)',
+      'Duración prevista', 'Duración valorada',
     ])
     expect(summary.findAll('dd').map((value) => value.text())).toEqual(['3 h 40 min', '4 h'])
   })
@@ -143,7 +143,7 @@ describe('RouteEvaluationSummary', () => {
       candidate('2026-10-04T08:00:00Z', '2026-10-04T12:00:00Z', { category: 'unfavorable', limitingCondition: limit(name, 'unfavorable') }),
     ])))
 
-    expect(items(summary)[0]).toContain(`Desfavorable Condición limitante principal: ${label}`)
+    expect(items(summary)[0]).toContain(`Desfavorable Factor limitante: ${label}`)
   })
 
   it('explains an incomplete window as missing data, not bad weather, without inventing a limit', async () => {
@@ -157,7 +157,7 @@ describe('RouteEvaluationSummary', () => {
     expect(favorable).not.toContain('limitante')
     await select(summary, 0)
     expect(panel(summary).get('[data-panel-summary]').text())
-      .toContain('Valoración incompleta: faltan datos necesarios e non se asigna categoría')
+      .toContain('Valoración incompleta: faltan datos para asignar categoría')
     expect(panel(summary).text()).not.toMatch(/Desfavorable|limitante/)
   })
 
@@ -167,7 +167,7 @@ describe('RouteEvaluationSummary', () => {
       candidate('2026-10-04T09:00:00Z', '2026-10-04T13:00:00Z', { category: 'incomplete' }),
     ])))
 
-    expect(status(summary)).toBe('Ningunha xanela candidata ten unha valoración favorable; amósanse todas coa súa categoría.')
+    expect(status(summary)).toBe('Ningún tramo sae favorable; amósanse todos coa súa categoría.')
     expect(items(summary)).toHaveLength(2)
   })
 
@@ -175,8 +175,9 @@ describe('RouteEvaluationSummary', () => {
     const summary = mountSummary(evaluated(ready([candidate('2026-07-10T20:00:00Z', '2026-07-11T00:00:00Z')])))
 
     expect(items(summary)[0]).toBe('22:00–02:00 (día seguinte) Favorable')
-    expect(panel(summary).get('[data-panel-summary]').text())
+    expect(panel(summary).attributes('aria-label'))
       .toContain('venres, 10/7/2026, 22:00 (UTC+02:00) – sábado, 11/7/2026, 02:00 (UTC+02:00)')
+    expect(panel(summary).get('[data-panel-summary]').text()).toBe('22:00–02:00 (día seguinte) Favorable')
   })
 
   it('distinguishes windows starting at the repeated autumn hour by their offsets', () => {
@@ -190,9 +191,9 @@ describe('RouteEvaluationSummary', () => {
   })
 
   it.each([
-    [{ status: 'no_forecast', reason: 'no_promoted_run' }, 'Non hai ningunha execución da predición dispoñible, polo que non se ofrecen xanelas candidatas.'],
-    [{ status: 'no_forecast', reason: 'no_horizon', ...EVIDENCE, candidates: [] }, 'A predición dispoñible xa non cobre ningunha hora futura, polo que non se ofrecen xanelas candidatas.'],
-    [{ status: 'insufficient_horizon', reason: 'horizon_shorter_than_duration', ...EVIDENCE, candidates: [] }, 'O horizonte da predición dispoñible non cobre a duración completa da ruta, polo que non se ofrecen xanelas candidatas.'],
+    [{ status: 'no_forecast', reason: 'no_promoted_run' }, 'Non hai ningunha predición dispoñible neste momento.'],
+    [{ status: 'no_forecast', reason: 'no_horizon', ...EVIDENCE, candidates: [] }, 'A predición dispoñible xa non cobre horas futuras.'],
+    [{ status: 'insufficient_horizon', reason: 'horizon_shorter_than_duration', ...EVIDENCE, candidates: [] }, 'A predición non cobre aínda a duración completa da ruta.'],
   ] as const)('explains a no-candidate outcome without results or retry', (outcome, message) => {
     const summary = mountSummary(evaluated(outcome as RouteEvaluationOutcome))
 
@@ -209,8 +210,8 @@ describe('RouteEvaluationSummary', () => {
   })
 
   it.each([
-    ['gl', 'A valoración só cobre rutas de ata 12 h redondeadas; esta ruta non se valora nin se substitúe por unha xanela máis curta.'],
-    ['es', 'La valoración solo cubre rutas de hasta 12 h redondeadas; esta ruta no se valora ni se sustituye por una ventana más corta.'],
+    ['gl', 'Só se valoran rutas de ata 12 h redondeadas; esta ruta non se valora nin se acurta.'],
+    ['es', 'Solo se valoran rutas de hasta 12 h redondeadas; esta ruta no se valora ni se acorta.'],
   ] as const)('explains the %s unsupported duration with both durations and no window', (locale, message) => {
     const summary = mountSummary(evaluated({ status: 'unsupported_duration', maximumDurationHours: 12 }, 13), locale, 721)
 
@@ -221,8 +222,8 @@ describe('RouteEvaluationSummary', () => {
   })
 
   it.each([
-    ['temporary failure', evaluated({ status: 'temporary_failure' }), 'Non foi posible valorar a predición neste momento. Téntao de novo.'],
-    ['invalid evaluation', { kind: 'invalid' } as const, 'Non foi posible amosar a valoración. Téntao de novo.'],
+    ['temporary failure', evaluated({ status: 'temporary_failure' }), 'Non puidemos valorar a predición agora. Téntao de novo.'],
+    ['invalid evaluation', { kind: 'invalid' } as const, 'Non puidemos amosar a valoración. Téntao de novo.'],
   ])('offers retry once for a %s', async (_, view, message) => {
     const summary = mountSummary(view)
 
@@ -240,7 +241,7 @@ describe('RouteEvaluationSummary', () => {
     await summary.setProps({ view: { kind: 'loading', retrying: true } })
     await summary.get('button').trigger('click')
 
-    expect(status(summary)).toBe('Consultando a valoración meteorolóxica.')
+    expect(status(summary)).toBe('Consultando a predición.')
     expect(summary.get('button').attributes('aria-disabled')).toBe('true')
     expect(document.activeElement).toBe(summary.get('button').element)
     expect(summary.emitted('retry')).toBeUndefined()
@@ -265,13 +266,13 @@ describe('RouteEvaluationSummary', () => {
     ])), 'es')
 
     expect(items(summary)).toEqual([
-      '10:00–14:00 Mixta Condición limitante principal: viento',
+      '10:00–14:00 Mixta Factor limitante: viento',
       '11:00–15:00 Valoración incompleta',
     ])
     expect(summary.findAll('dt').map((term) => term.text())).toEqual([
-      'Duración prevista', 'Duración valorada (redondeada a la hora superior)',
+      'Duración prevista', 'Duración valorada',
     ])
-    expect(status(summary)).toBe('Ninguna ventana candidata tiene una valoración favorable; se muestran todas con su categoría.')
+    expect(status(summary)).toBe('Ningún tramo sale favorable; se muestran todos con su categoría.')
   })
 
   describe('day selection', () => {
@@ -295,7 +296,7 @@ describe('RouteEvaluationSummary', () => {
       ])
       expect((daySelect(summary).element as HTMLSelectElement).value).toBe('2026-10-04')
       expect(items(summary)).toEqual([
-        '10:00–14:00 Desfavorable Condición limitante principal: vento',
+        '10:00–14:00 Desfavorable Factor limitante: vento',
       ])
       expect(dayStatus(summary)).toBe('')
       expect(document.activeElement).toBe(document.body)
@@ -325,10 +326,10 @@ describe('RouteEvaluationSummary', () => {
     })
 
     it.each([
-      ['gl', '2026-10-05', 'luns, 5/10/2026: 2 xanelas candidatas.', 2],
-      ['gl', '2026-10-08', 'xoves, 8/10/2026: 1 xanela candidata.', 1],
-      ['es', '2026-10-05', 'lunes, 5/10/2026: 2 ventanas candidatas.', 2],
-      ['es', '2026-10-08', 'jueves, 8/10/2026: 1 ventana candidata.', 1],
+      ['gl', '2026-10-05', 'luns, 5/10/2026: 2 tramos.', 2],
+      ['gl', '2026-10-08', 'xoves, 8/10/2026: 1 tramo.', 1],
+      ['es', '2026-10-05', 'lunes, 5/10/2026: 2 tramos.', 2],
+      ['es', '2026-10-08', 'jueves, 8/10/2026: 1 tramo.', 1],
     ] as const)('in %s, choosing %s shows its rows at once, keeps focus and announces the count', async (locale, date, announcement, count) => {
       const summary = mountSummary(evaluated(ready([SUNDAY, MONDAY_MORNING, MONDAY_NOON, THURSDAY])), locale)
 
@@ -345,7 +346,7 @@ describe('RouteEvaluationSummary', () => {
       const summary = mountSummary(evaluated(ready([SUNDAY, MONDAY_MORNING])))
 
       expect(items(summary)[0]).toContain('Desfavorable')
-      expect(status(summary)).toBe('Valoración meteorolóxica cargada.')
+      expect(status(summary)).toBe('Valoración lista.')
     })
 
     it('retains a selected day that a replacement evaluation still offers, without a notice', async () => {
@@ -360,8 +361,8 @@ describe('RouteEvaluationSummary', () => {
     })
 
     it.each([
-      ['gl', 'O día seleccionado antes xa non ten xanelas candidatas. domingo, 4/10/2026: 1 xanela candidata.'],
-      ['es', 'El día seleccionado antes ya no tiene ventanas candidatas. domingo, 4/10/2026: 1 ventana candidata.'],
+      ['gl', 'O día seleccionado antes xa non ten tramos dispoñibles. domingo, 4/10/2026: 1 tramo.'],
+      ['es', 'El día seleccionado antes ya no tiene tramos disponibles. domingo, 4/10/2026: 1 tramo.'],
     ] as const)('in %s, falls back to the first day and explains a disappeared selection', async (locale, announcement) => {
       const summary = mountSummary(evaluated(ready([SUNDAY, THURSDAY])), locale)
       await chooseDay(summary, '2026-10-08')
@@ -418,8 +419,8 @@ describe('RouteEvaluationSummary', () => {
     const MONDAY_FAVORABLE = candidate('2026-10-05T09:00:00Z', '2026-10-05T13:00:00Z')
 
     it.each([
-      ['gl', 'Condicións da xanela domingo, 4/10/2026, 11:00 (UTC+02:00) – 15:00 (UTC+02:00)'],
-      ['es', 'Condiciones de la ventana domingo, 4/10/2026, 11:00 (UTC+02:00) – 15:00 (UTC+02:00)'],
+      ['gl', 'Condicións do tramo domingo, 4/10/2026, 11:00 (UTC+02:00) – 15:00 (UTC+02:00)'],
+      ['es', 'Condiciones del tramo domingo, 4/10/2026, 11:00 (UTC+02:00) – 15:00 (UTC+02:00)'],
     ] as const)('details only the first favourable %s window in one panel named after it', (locale, name) => {
       const summary = mountSummary(evaluated(ready([SUNDAY_MIXED, SUNDAY_LATER, SUNDAY_LAST])), locale)
 
@@ -434,7 +435,7 @@ describe('RouteEvaluationSummary', () => {
       const summary = mountSummary(evaluated(ready([SUNDAY_MIXED, SUNDAY_LAST])))
 
       expect(pressed(summary)).toEqual(['true', 'false'])
-      expect(panel(summary).get('[data-principal]').text()).toContain('Condición limitante principal: vento')
+      expect(panel(summary).get('[data-principal]').text()).toContain('Vento de')
     })
 
     it('details a chosen row without a request or retry, keeping focus on it', async () => {
@@ -492,7 +493,7 @@ describe('RouteEvaluationSummary', () => {
       await summary.setProps({ view, locale: 'es' })
 
       expect(pressed(summary)).toEqual(['true', 'false'])
-      expect(panel(summary).attributes('aria-label')).toContain('Condiciones de la ventana domingo, 4/10/2026, 10:00')
+      expect(panel(summary).attributes('aria-label')).toContain('Condiciones del tramo domingo, 4/10/2026, 10:00')
     })
 
     it('shows no stale evidence while loading', async () => {

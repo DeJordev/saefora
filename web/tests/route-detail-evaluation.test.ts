@@ -24,10 +24,10 @@ const REPLACED = 'Ruta cargada coa publicación vixente, que pode non coincidir 
 const ROUTE_LOADING = 'Cargando a ruta.'
 const ROUTE_ERROR = 'Non foi posible cargar a ruta. Téntao de novo.'
 const UNAVAILABLE = 'Esta ruta non está dispoñible.'
-const EVALUATION_LOADING = 'Consultando a valoración meteorolóxica.'
-const EVALUATION_LOADED = 'Valoración meteorolóxica cargada.'
-const TEMPORARY_FAILURE = 'Non foi posible valorar a predición neste momento. Téntao de novo.'
-const INVALID = 'Non foi posible amosar a valoración. Téntao de novo.'
+const EVALUATION_LOADING = 'Consultando a predición.'
+const EVALUATION_LOADED = 'Valoración lista.'
+const TEMPORARY_FAILURE = 'Non puidemos valorar a predición agora. Téntao de novo.'
+const INVALID = 'Non puidemos amosar a valoración. Téntao de novo.'
 
 // Each call returns a promise the test settles explicitly.
 function deferredRequests() {
@@ -467,7 +467,7 @@ describe('RouteDetail candidate day selection', () => {
 
     expect(selectedDate(detail)).toBe('2026-10-04')
     expect(dayStatus(detail)).toBe(
-      'O día seleccionado antes xa non ten xanelas candidatas. domingo, 4/10/2026: 1 xanela candidata.',
+      'O día seleccionado antes xa non ten tramos dispoñibles. domingo, 4/10/2026: 1 tramo.',
     )
   })
 

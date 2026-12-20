@@ -113,7 +113,7 @@ describe('Location day across duration changes', () => {
     expect(pending.map((call) => call.durationHours)).toEqual([2, 4, 6])
     expect(options(view)).toEqual(['2026-10-21'])
     expect(rows(view)).toEqual(['2026-10-21T10:00:00Z'])
-    expect(dayStatus(view)).toBe('O día seleccionado antes xa non ten xanelas candidatas. mércores, 21/10/2026: 1 xanela candidata.')
+    expect(dayStatus(view)).toBe('O día seleccionado antes xa non ten tramos dispoñibles. mércores, 21/10/2026: 1 tramo.')
   })
 
   it('offers no day for a short horizon and recovers the kept day afterwards', async () => {

@@ -445,14 +445,14 @@ describe('LocationConsultation availability distinctions', () => {
     await activate(view, '[data-refresh]')
 
     expect(summaries(view)).toEqual([
-      '15:00–17:00 Mixta Condición limitante principal: vento',
-      '17:00–19:00 Desfavorable Condición limitante principal: precipitación',
+      '15:00–17:00 Mixta Factor limitante: vento',
+      '17:00–19:00 Desfavorable Factor limitante: precipitación',
       '19:00–21:00 Valoración incompleta',
     ])
     expect(view.findAll('[data-row-limit]')).toHaveLength(2)
     const temperatures = await temperatureEvidence(view)
-    expect(temperatures[0]).toContain('a fonte non ofreceu o dato')
-    expect(temperatures[1]).toContain('a fonte non ofreceu o dato')
+    expect(temperatures[0]).toContain('a fonte non enviou este dato')
+    expect(temperatures[1]).toContain('a fonte non enviou este dato')
     expect(temperatures[2]).toContain('falta o dato')
     expect(status(view)).toBe('Ningunha xanela candidata de ningún día ten unha valoración favorable; cada día amosa as súas xanelas coa súa categoría.')
   })

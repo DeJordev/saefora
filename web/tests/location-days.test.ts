@@ -108,7 +108,7 @@ describe('Location candidate days', () => {
 
     expect(rows(view)).toEqual([
       '12:00–14:00 Favorable',
-      '14:00–16:00 Desfavorable Condición limitante principal: precipitación',
+      '14:00–16:00 Desfavorable Factor limitante: precipitación',
       '15:00–17:00 Valoración incompleta',
     ])
     const times = view.findAll('#candidates-heading ~ [data-candidate-master-detail] ol > li:first-child time').map((time) => time.attributes('datetime'))
@@ -151,8 +151,8 @@ describe('Location candidate days', () => {
     await chooseDay(view, '2026-10-22')
 
     expect(fetchSpy).toHaveBeenCalledTimes(1)
-    expect(rows(view)).toEqual(['10:00–12:00 Mixta Condición limitante principal: vento'])
-    expect(dayStatus(view)).toBe('xoves, 22/10/2026: 1 xanela candidata. Ningunha xanela deste día ten unha valoración favorable.')
+    expect(rows(view)).toEqual(['10:00–12:00 Mixta Factor limitante: vento'])
+    expect(dayStatus(view)).toBe('xoves, 22/10/2026: 1 tramo. Ningunha xanela deste día ten unha valoración favorable.')
     expect(view.get('[data-day-status]').attributes('role')).toBe('status')
     expect(document.activeElement).toBe(view.get('#location-day').element)
   })
@@ -165,7 +165,7 @@ describe('Location candidate days', () => {
     await chooseDay(view, '2026-10-22')
     await chooseDay(view, '2026-10-21')
 
-    expect(dayStatus(view)).toBe('mércores, 21/10/2026: 3 xanelas candidatas.')
+    expect(dayStatus(view)).toBe('mércores, 21/10/2026: 3 tramos.')
   })
 
   it('groups a window crossing midnight by its start day and names its end date', async () => {
@@ -256,7 +256,7 @@ describe('Location candidate day ownership', () => {
     await chooseDuration(view, 6)
 
     expect(selectedDay(view)).toBe('2026-10-21')
-    expect(dayStatus(view)).toBe('O día seleccionado antes xa non ten xanelas candidatas. mércores, 21/10/2026: 1 xanela candidata.')
+    expect(dayStatus(view)).toBe('O día seleccionado antes xa non ten tramos dispoñibles. mércores, 21/10/2026: 1 tramo.')
   })
 
   it('starts a newly confirmed point at its first day', async () => {
@@ -332,7 +332,7 @@ describe('Spanish location candidate days', () => {
 
     await chooseDay(view, '2026-10-22')
 
-    expect(dayStatus(view)).toBe('jueves, 22/10/2026: 1 ventana candidata. Ninguna ventana de este día tiene una valoración favorable.')
+    expect(dayStatus(view)).toBe('jueves, 22/10/2026: 1 tramo. Ninguna ventana de este día tiene una valoración favorable.')
   })
 
   it('explains the Spanish first-day fallback', async () => {
@@ -344,6 +344,6 @@ describe('Spanish location candidate days', () => {
 
     await chooseDuration(view, 6)
 
-    expect(dayStatus(view)).toBe('El día seleccionado antes ya no tiene ventanas candidatas. miércoles, 21/10/2026: 1 ventana candidata.')
+    expect(dayStatus(view)).toBe('El día seleccionado antes ya no tiene tramos disponibles. miércoles, 21/10/2026: 1 tramo.')
   })
 })

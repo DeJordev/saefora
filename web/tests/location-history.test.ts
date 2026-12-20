@@ -192,7 +192,7 @@ describe('an explicit day across a duration change', () => {
     await flushPromises()
 
     expect(shownDay(view)).toBe('2026-10-21')
-    expect(dayStatus(view)).toContain('O día seleccionado antes xa non ten xanelas candidatas.')
+    expect(dayStatus(view)).toContain('O día seleccionado antes xa non ten tramos dispoñibles.')
     expect(address()).toBe('/localizacions/#lat=42.8806&lon=-8.5457&durationHours=6')
     expect(replaceState).toHaveBeenCalledTimes(3)
     expect(fetchSpy).toHaveBeenCalledTimes(2)

@@ -232,11 +232,11 @@ describe('LocationConsultation locale', () => {
     expect(view.get('#candidates-heading').text()).toBe('Ventanas candidatas de 2 horas')
     expect(rows(view)).toEqual([
       '12:00–14:00 Favorable',
-      '13:00–15:00 Mixta Condición limitante principal: viento',
-      '14:00–16:00 Desfavorable Condición limitante principal: precipitación',
+      '13:00–15:00 Mixta Factor limitante: viento',
+      '14:00–16:00 Desfavorable Factor limitante: precipitación',
       '15:00–17:00 Valoración incompleta',
-      '16:00–18:00 Desfavorable Condición limitante principal: temperatura',
-      '17:00–19:00 Mixta Condición limitante principal: luz diurna',
+      '16:00–18:00 Desfavorable Factor limitante: temperatura',
+      '17:00–19:00 Mixta Factor limitante: luz diurna',
     ])
   })
 

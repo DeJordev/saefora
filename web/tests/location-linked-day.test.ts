@@ -66,7 +66,7 @@ describe('Location candidate days without a linked day', () => {
     await chooseDay(view, '2026-10-22')
 
     expect(lastDayReport(view)).toEqual({ cause: 'choice', date: '2026-10-22' })
-    expect(dayStatus(view)).toBe('xoves, 22/10/2026: 1 xanela candidata. Ningunha xanela deste día ten unha valoración favorable.')
+    expect(dayStatus(view)).toBe('xoves, 22/10/2026: 1 tramo. Ningunha xanela deste día ten unha valoración favorable.')
   })
 
   it('reports no displayed day while no evaluation is accepted, without exposing the remembered day', async () => {
@@ -99,7 +99,7 @@ describe('Location candidate days without a linked day', () => {
     await view.setProps({ candidates: LATER_DAY })
 
     expect(shownDay(view)).toBe('2026-10-23')
-    expect(dayStatus(view)).toBe('O día seleccionado antes xa non ten xanelas candidatas. venres, 23/10/2026: 1 xanela candidata.')
+    expect(dayStatus(view)).toBe('O día seleccionado antes xa non ten tramos dispoñibles. venres, 23/10/2026: 1 tramo.')
     expect(lastDayReport(view)).toEqual({ cause: 'reconciliation', date: '2026-10-23' })
   })
 })

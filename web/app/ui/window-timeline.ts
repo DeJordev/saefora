@@ -8,12 +8,21 @@ import { localInstant } from '../hikingevaluation/candidate-time'
 
 export type CategoryShape = 'circle' | 'diamond' | 'crossed-square' | 'dashed-outline'
 
+/** Metadata for a collapsed bar representing two or more contiguous dark windows. */
+export interface TimelineGroupMeta {
+  id: string
+  count: number
+  label: string
+  actionLabel: string
+}
+
 export interface WindowTimelineItem {
   key: string
   startInstant: string
   endInstant: string
   category: WindowCategory
   categoryLabel: string
+  group?: TimelineGroupMeta
 }
 
 export interface TimelineBar {
@@ -24,6 +33,7 @@ export interface TimelineBar {
   timeRange: string
   xPercent: number
   widthPercent: number
+  group?: TimelineGroupMeta
 }
 
 export interface TimelineTick {
@@ -103,6 +113,7 @@ export function buildTimelineLayout(items: readonly WindowTimelineItem[]): Timel
       timeRange: `${from}–${to}`,
       xPercent,
       widthPercent,
+      group: item.group,
     }
   })
 
@@ -176,4 +187,78 @@ export function placeTimelineLabel({ x, width, viewWidth, full, compact }: Label
     return { anchor: 'start', iconX: x + 10, textX: x + ICON_SPACE, compact: true }
   }
   return { anchor: 'end', iconX: Math.max(4, x - 20), textX: Math.max(2, x - 26), compact: true }
+}
+
+/** Semantic colour tokens for each evaluation category bar in `WindowTimeline`. */
+export const BAR_COLORS: Record<WindowCategory, { fill: string, stroke: string, fg: string }> = {
+  favorable: { fill: 'var(--color-eval-favorable-bg)', stroke: 'var(--color-eval-favorable-border)', fg: 'var(--color-eval-favorable-fg)' },
+  mixed: { fill: 'var(--color-eval-mixed-bg)', stroke: 'var(--color-eval-mixed-border)', fg: 'var(--color-eval-mixed-fg)' },
+  unfavorable: { fill: 'var(--color-eval-unfavorable-bg)', stroke: 'var(--color-eval-unfavorable-border)', fg: 'var(--color-eval-unfavorable-fg)' },
+  incomplete: { fill: 'var(--color-eval-incomplete-bg)', stroke: 'var(--color-eval-incomplete-border)', fg: 'var(--color-eval-incomplete-fg)' },
+}
+
+const KEY_STEPS: Record<string, (index: number, last: number) => number> = {
+  ArrowRight: (index, last) => (index >= last ? 0 : index + 1),
+  ArrowDown: (index, last) => (index >= last ? 0 : index + 1),
+  ArrowLeft: (index, last) => (index <= 0 ? last : index - 1),
+  ArrowUp: (index, last) => (index <= 0 ? last : index - 1),
+  Home: () => 0,
+  End: (_index, last) => last,
+}
+
+/** Resolves the target radio index for a navigation key, or `undefined` to ignore the key. */
+export function stepRadioIndex(key: string, current: number, count: number): number | undefined {
+  const step = KEY_STEPS[key]
+  if (step === undefined || count <= 0) {
+    return undefined
+  }
+  return step(current, count - 1)
+}
+
+/** SVG vertical rhythm constants shared by `WindowTimeline.vue`. */
+export const TIMELINE_ROW_HEIGHT = 34
+export const TIMELINE_ROW_GAP = 8
+
+/** Rendered row geometry and selection metadata for `WindowTimeline.vue`. */
+export interface RenderedTimelineRow {
+  bar: TimelineBar
+  metrics: TimelineLabelPlacement & { y: number, x: number, width: number, text: string }
+  colors: { fill: string, stroke: string, fg: string }
+  selected: boolean
+  radioIndex: number
+}
+
+/** Maps a tick's normalized x-position to its SVG text anchor. */
+export function tickAnchor(xPercent: number): 'start' | 'middle' | 'end' {
+  if (xPercent <= 1) return 'start'
+  if (xPercent >= 99) return 'end'
+  return 'middle'
+}
+
+/** Builds rendered row metrics, colours and radio indices for `WindowTimeline.vue`. */
+export function buildTimelineRows(
+  bars: readonly TimelineBar[],
+  viewWidth: number,
+  selectedKey: string | undefined,
+): RenderedTimelineRow[] {
+  let radioIndex = 0
+  return bars.map((bar, index) => {
+    const isGroup = bar.group !== undefined
+    const assignedRadio = isGroup ? -1 : radioIndex
+    if (!isGroup) radioIndex += 1
+    const x = (bar.xPercent / 100) * viewWidth
+    const width = (bar.widthPercent / 100) * viewWidth
+    const full = bar.group
+      ? `${bar.group.label} · ${bar.timeRange} · ${bar.group.actionLabel}`
+      : `${bar.timeRange} · ${bar.categoryLabel}`
+    const compact = bar.group ? `${bar.group.label} · ${bar.group.actionLabel}` : bar.timeRange
+    const label = placeTimelineLabel({ x, width, viewWidth, full, compact })
+    return {
+      bar,
+      metrics: { y: index * (TIMELINE_ROW_HEIGHT + TIMELINE_ROW_GAP), x, width, ...label, text: label.compact ? compact : full },
+      colors: BAR_COLORS[bar.category],
+      selected: !isGroup && bar.key === selectedKey,
+      radioIndex: assignedRadio,
+    }
+  })
 }

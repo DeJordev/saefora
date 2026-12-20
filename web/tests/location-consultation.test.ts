@@ -177,8 +177,8 @@ describe('LocationConsultation summaries', () => {
 
     expect(rows(view)).toEqual([
       '12:00–14:00 Favorable',
-      '13:00–15:00 Mixta Condición limitante principal: vento',
-      '14:00–16:00 Desfavorable Condición limitante principal: precipitación',
+      '13:00–15:00 Mixta Factor limitante: vento',
+      '14:00–16:00 Desfavorable Factor limitante: precipitación',
       '15:00–17:00 Valoración incompleta',
     ])
     expect(view.findAll(`${candidateRow} time`).map((time) => time.attributes('datetime')).slice(0, 2))
@@ -622,7 +622,7 @@ describe('LocationConsultation duration', () => {
     const end = String(12 + hours).padStart(2, '0')
     expect(rows(view)).toEqual([
       `12:00–${end}:00 Favorable`,
-      `13:00–${String(13 + hours).padStart(2, '0')}:00 Mixta Condición limitante principal: vento`,
+      `13:00–${String(13 + hours).padStart(2, '0')}:00 Mixta Factor limitante: vento`,
     ])
     expect(status(view)).toBe('Valoración cargada: 2 xanelas candidatas en total.')
 

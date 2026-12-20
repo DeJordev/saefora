@@ -86,12 +86,12 @@ describe('LocationConsultation applied methodology', () => {
 
     const section = methodology(view)
     expect(section.get('h3').text()).toBe('Política de valoración desta consulta')
-    expect(identity(view)).toBe('Esta valoración aplicou a política hiking-v1.')
+    expect(identity(view)).toBe('Criterios aplicados: hiking-v1.')
     expect(section.get('[data-methodology-identity]').element.closest('details')).toBeNull()
     const details = section.get('details')
     expect((details.element as HTMLDetailsElement).open).toBe(false)
     expect(details.get('summary').text()).toBe('Como valoramos as condicións')
-    expect(details.get('caption').text()).toBe('Límites da política hiking-v1. Os límites inferiores de cada tramo inclúense.')
+    expect(details.get('caption').text()).toBe('Límites da política hiking-v1. O límite inferior de cada tramo inclúese.')
     expect(details.findAll('thead th').map((cell) => cell.text()))
       .toEqual(['Indicador', 'Favorable', 'Mixta', 'Desfavorable'])
     expect(rows(view)).toEqual([
@@ -100,9 +100,9 @@ describe('LocationConsultation applied methodology', () => {
       ['Temperatura do aire', '≥ 5 e < 25 °C', '≥ 0 e < 5 °C, ou ≥ 25 e < 30 °C', '< 0 ou ≥ 30 °C'],
       [
         'Luz diúrna',
-        'Toda a xanela entre a saída e a posta do sol, extremos incluídos',
-        'Noutro caso, dentro dos 30 minutos anteriores á saída ou posteriores á posta do sol',
-        'Fóra desas marxes, ou se a xanela alcanza a seguinte data UTC',
+        'Todo o tramo entre a saída e a posta do sol',
+        'Dentro dos 30 minutos antes da saída ou despois da posta do sol',
+        'Fóra desas marxes, ou se o tramo pasa ao día seguinte en horario UTC',
       ],
     ])
     const prose = details.text()
@@ -119,7 +119,7 @@ describe('LocationConsultation applied methodology', () => {
     const view = await consulted(evaluated(ready('hiking-v1')), 'es')
 
     expect(methodology(view).get('h3').text()).toBe('Política de valoración de esta consulta')
-    expect(identity(view)).toBe('Esta valoración aplicó la política hiking-v1.')
+    expect(identity(view)).toBe('Criterios aplicados: hiking-v1.')
     expect(methodology(view).get('summary').text()).toBe('Cómo valoramos las condiciones')
     expect(rows(view)[1]).toEqual(['Viento medio', '< 20 km/h', '≥ 20 y < 35 km/h', '≥ 35 km/h'])
     expect(methodology(view).get('details').text())
@@ -134,7 +134,7 @@ describe('LocationConsultation applied methodology', () => {
     const view = await consulted(evaluated(ready(version)))
 
     const section = methodology(view)
-    expect(identity(view)).toBe(`Esta valoración aplicou a política ${version}. Os seus criterios non están dispoñibles nesta páxina.`)
+    expect(identity(view)).toBe(`Criterios aplicados: ${version}. O detalle non está dispoñible nesta páxina.`)
     expect(section.find('b').exists()).toBe(false)
     expect(section.find('details').exists()).toBe(false)
     expect(section.find('table').exists()).toBe(false)
@@ -147,7 +147,7 @@ describe('LocationConsultation applied methodology', () => {
   ])('names the applied policy of a run-bearing outcome with %s', async (_case, outcome) => {
     const view = await consulted(evaluated(outcome('hiking-v1')))
 
-    expect(identity(view)).toBe('Esta valoración aplicou a política hiking-v1.')
+    expect(identity(view)).toBe('Criterios aplicados: hiking-v1.')
     expect(methodology(view).find('table').exists()).toBe(true)
   })
 
@@ -160,7 +160,7 @@ describe('LocationConsultation applied methodology', () => {
     const view = await consulted(response())
 
     expect(methodology(view).exists()).toBe(false)
-    expect(view.text()).not.toContain('aplicou a política')
+    expect(view.text()).not.toContain('Criterios aplicados:')
   })
 
   it('claims no applied policy while a consultation loads', async () => {

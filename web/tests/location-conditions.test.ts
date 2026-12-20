@@ -137,10 +137,10 @@ describe('Location candidate conditions', () => {
       names.push((await selectRow(view, index)).attributes('aria-label'))
     }
     expect(names).toEqual([
-      'Condicións da xanela mércores, 21/10/2026, 12:00 (UTC+02:00) – 14:00 (UTC+02:00)',
-      'Condicións da xanela mércores, 21/10/2026, 14:00 (UTC+02:00) – 16:00 (UTC+02:00)',
-      'Condicións da xanela mércores, 21/10/2026, 16:00 (UTC+02:00) – 18:00 (UTC+02:00)',
-      'Condicións da xanela mércores, 21/10/2026, 18:00 (UTC+02:00) – 20:00 (UTC+02:00)',
+      'Condicións do tramo mércores, 21/10/2026, 12:00 (UTC+02:00) – 14:00 (UTC+02:00)',
+      'Condicións do tramo mércores, 21/10/2026, 14:00 (UTC+02:00) – 16:00 (UTC+02:00)',
+      'Condicións do tramo mércores, 21/10/2026, 16:00 (UTC+02:00) – 18:00 (UTC+02:00)',
+      'Condicións do tramo mércores, 21/10/2026, 18:00 (UTC+02:00) – 20:00 (UTC+02:00)',
     ])
     expect(view.find('details[data-candidate-panel], #candidates-heading ~ [data-candidate-master-detail] details').exists()).toBe(false)
   })
@@ -154,7 +154,7 @@ describe('Location candidate conditions', () => {
 
     await confirm(view)
 
-    expect(panelName(view)).toBe(`Condicións da xanela ${label}`)
+    expect(panelName(view)).toBe(`Condicións do tramo ${label}`)
   })
 
   it('presents the supplied values, units, point and instants of every indicator', async () => {
@@ -165,12 +165,16 @@ describe('Location candidate conditions', () => {
     const favorable = panel(view)
     expect(favorable.findAll('[data-indicator]').map((item) => item.attributes('data-indicator')))
       .toEqual(['precipitation', 'wind', 'temperature', 'daylight'])
-    expect(indicatorText(favorable, 'precipitation')).toContain('0,2 mm de precipitación horaria, Punto 1')
-    expect(indicatorText(favorable, 'wind')).toContain('12,5 km/h, dirección 270°, Punto 1')
-    expect(indicatorText(favorable, 'temperature')).toContain('14,5 °C, Punto 1')
+    expect(indicatorText(favorable, 'precipitation')).toContain('0,2 mm/h')
+    expect(indicatorText(favorable, 'precipitation')).toContain('punto 1')
+    expect(indicatorText(favorable, 'wind')).toContain('12,5 km/h')
+    expect(indicatorText(favorable, 'wind')).toContain('dirección 270°')
+    expect(indicatorText(favorable, 'wind')).toContain('punto 1')
+    expect(indicatorText(favorable, 'temperature')).toContain('14,5 °C')
+    expect(indicatorText(favorable, 'temperature')).toContain('punto 1')
     const daylight = favorable.get('[data-indicator="daylight"]')
     expect(daylight.findAll('time').map((time) => time.attributes('datetime')))
-      .toEqual([DAYLIGHT.instant, DAYLIGHT.sunrise, DAYLIGHT.sunset])
+      .toEqual([DAYLIGHT.sunrise, DAYLIGHT.sunset, DAYLIGHT.instant])
   })
 
   it('keeps a known adverse category with its supplied limit beside absences and snow information', async () => {
@@ -178,15 +182,15 @@ describe('Location candidate conditions', () => {
     const view = mountConsultation()
     await confirm(view)
 
-    expect(view.findAll(candidateRow)[2]!.text()).toContain('Desfavorable Condición limitante principal: precipitación')
+    expect(view.findAll(candidateRow)[2]!.text()).toContain('Desfavorable Factor limitante: precipitación')
     const adverse = await selectRow(view, 2)
-    expect(adverse.get('[data-principal]').text()).toContain('Condición limitante principal: precipitación, 4,5 mm')
-    expect(indicatorText(adverse, 'temperature')).toContain('a fonte non ofreceu o dato')
+    expect(adverse.get('[data-principal]').text()).toContain('Chuvia prevista de 4,5 mm/h')
+    expect(indicatorText(adverse, 'temperature')).toContain('a fonte non enviou este dato')
     const snow = adverse.get('[data-snow]').text()
     expect(snow).toContain('cota de neve de 900 m')
     expect(snow).toContain('falta o dato')
     expect(snow).toContain('mínima de 850 m')
-    expect(snow).not.toContain('Non se subministrou información de cota de neve')
+    expect(snow).not.toContain('Sen datos nin avisos de cota de neve')
   })
 
   it('gives favourable and incomplete candidates no principal limit and names a daylight absence by its UTC solar date', async () => {
@@ -195,14 +199,14 @@ describe('Location candidate conditions', () => {
     await confirm(view)
 
     expect(panel(view).find('[data-principal]').exists()).toBe(false)
-    expect((await selectRow(view, 1)).get('[data-principal]').text()).toContain('Condición limitante principal: vento, 38,5 km/h')
+    expect((await selectRow(view, 1)).get('[data-principal]').text()).toContain('Vento de 38,5 km/h')
     const incomplete = await selectRow(view, 3)
     expect(incomplete.find('[data-principal]').exists()).toBe(false)
     expect(indicatorText(incomplete, 'temperature')).toContain('falta o dato')
     const daylight = incomplete.get('[data-indicator="daylight"]')
-    expect(daylight.text()).toContain('data solar UTC')
+    expect(daylight.text()).toContain('día 21/10/2026')
     expect(daylight.get('time').attributes('datetime')).toBe('2026-10-21')
-    expect(incomplete.get('[data-snow]').text()).toContain('Non se subministrou información de cota de neve para esta xanela.')
+    expect(incomplete.get('[data-snow]').text()).toContain('Sen datos nin avisos de cota de neve para este tramo.')
   })
 
   it('explains a window reaching the next UTC date without inventing solar times', async () => {
@@ -218,8 +222,8 @@ describe('Location candidate conditions', () => {
     await confirm(view)
 
     const daylight = panel(view).get('[data-indicator="daylight"]')
-    expect(daylight.text()).toContain('a xanela remata na data UTC seguinte e non hai información solar do día de inicio')
-    expect(daylight.text()).not.toContain('saída do sol')
+    expect(daylight.text()).toContain('o tramo pasa ao día seguinte sen datos solares')
+    expect(daylight.text()).not.toContain('saída')
   })
 
   it('presents the conditions in Spanish', async () => {
@@ -227,10 +231,10 @@ describe('Location candidate conditions', () => {
     const view = mountConsultation('es')
     await confirm(view)
 
-    expect(panelName(view)).toBe('Condiciones de la ventana miércoles, 21/10/2026, 12:00 (UTC+02:00) – 14:00 (UTC+02:00)')
+    expect(panelName(view)).toBe('Condiciones del tramo miércoles, 21/10/2026, 12:00 (UTC+02:00) – 14:00 (UTC+02:00)')
     const adverse = await selectRow(view, 2)
-    expect(adverse.get('[data-principal]').text()).toContain('Condición limitante principal: precipitación, 4,5 mm')
-    expect(indicatorText(adverse, 'temperature')).toContain('la fuente no ofreció el dato')
+    expect(adverse.get('[data-principal]').text()).toContain('Lluvia prevista de 4,5 mm/h')
+    expect(indicatorText(adverse, 'temperature')).toContain('la fuente no envió este dato')
     expect(adverse.get('[data-snow]').text()).toContain('cota de nieve de 900 m')
   })
 

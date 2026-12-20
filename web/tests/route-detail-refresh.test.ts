@@ -21,8 +21,8 @@ const NEW_TOKEN = 'C'.repeat(42) + '-'
 const LOADED = 'Ruta cargada.'
 const REPLACED = 'Ruta cargada coa publicación vixente, que pode non coincidir coa amosada antes.'
 const UNAVAILABLE = 'Esta ruta non está dispoñible.'
-const EVALUATION_LOADED = 'Valoración meteorolóxica cargada.'
-const TEMPORARY_FAILURE = 'Non foi posible valorar a predición neste momento. Téntao de novo.'
+const EVALUATION_LOADED = 'Valoración lista.'
+const TEMPORARY_FAILURE = 'Non puidemos valorar a predición agora. Téntao de novo.'
 const REFRESH = 'Actualizar predición'
 const UPDATING = 'Actualizando a predición. Mentres tanto amósase a consulta anterior.'
 const UPDATED = 'Predición actualizada.'
@@ -268,7 +268,7 @@ describe('RouteDetail manual refresh', () => {
 
     expect(selectedDay(detail)).toBe('2026-10-04')
     expect(summary(detail).get('[data-day-status]').text())
-      .toContain('O día seleccionado antes xa non ten xanelas candidatas.')
+      .toContain('O día seleccionado antes xa non ten tramos dispoñibles.')
     expect(routeStatus(detail)).toBe(LOADED)
   })
 

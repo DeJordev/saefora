@@ -80,3 +80,73 @@ describe('CandidateMasterDetail print visibility', () => {
     expect(printSource).not.toMatch(/\bmain button\s*[,{]/)
   })
 })
+
+function darkRow(key: string, startHourUtc: number, daylight: 'unfavorable' | 'favorable') {
+  const start = new Date(Date.parse('2026-12-04T00:00:00Z') + startHourUtc * 3_600_000).toISOString().replace('.000Z', 'Z')
+  const end = new Date(Date.parse('2026-12-04T00:00:00Z') + (startHourUtc + 2) * 3_600_000).toISOString().replace('.000Z', 'Z')
+  return candidateRow({
+    start,
+    end,
+    category: daylight === 'unfavorable' ? 'unfavorable' : 'favorable',
+    indicators: [
+      { indicator: 'precipitation', category: 'favorable', absences: [] },
+      { indicator: 'wind', category: 'favorable', absences: [] },
+      { indicator: 'temperature', category: 'favorable', absences: [] },
+      { indicator: 'daylight', category: daylight, absences: [] },
+    ],
+    snowReadings: [],
+    snowAbsences: [],
+    warnings: [],
+  }, 'gl', key)
+}
+
+describe('CandidateMasterDetail night groups', () => {
+  it('collapses contiguous dark rows by default in both list and timeline and toggles from either', async () => {
+    const wrapper = mount(CandidateMasterDetail, {
+      props: {
+        locale: 'gl',
+        rows: [
+          darkRow('n1', 0, 'unfavorable'),
+          darkRow('n2', 1, 'unfavorable'),
+          darkRow('n3', 2, 'unfavorable'),
+          darkRow('d1', 9, 'favorable'),
+        ],
+      },
+    })
+
+    expect(wrapper.findAll('[data-candidate-row]')).toHaveLength(1)
+    expect(wrapper.findAll('[data-timeline-bar]')).toHaveLength(1)
+    expect(wrapper.findAll('[data-timeline-group]')).toHaveLength(1)
+    expect(wrapper.get('[data-night-group-toggle]').attributes('aria-expanded')).toBe('false')
+    expect(wrapper.get('[data-night-group-toggle]').text()).toContain('3 tramos sen luz')
+
+    await wrapper.get('[data-night-group-toggle]').trigger('click')
+    expect(wrapper.get('[data-night-group-toggle]').attributes('aria-expanded')).toBe('true')
+    expect(wrapper.findAll('[data-candidate-row]')).toHaveLength(4)
+    expect(wrapper.findAll('[data-timeline-bar]')).toHaveLength(4)
+    expect(wrapper.findAll('[data-timeline-group]')).toHaveLength(0)
+
+    await wrapper.get('[data-night-group-toggle]').trigger('click')
+    expect(wrapper.findAll('[data-candidate-row]')).toHaveLength(1)
+    expect(wrapper.findAll('[data-timeline-group]')).toHaveLength(1)
+
+    await wrapper.get('[data-timeline-group]').trigger('click')
+    expect(wrapper.findAll('[data-candidate-row]')).toHaveLength(4)
+  })
+
+  it('auto-expands the group when every row in the day is dark', () => {
+    const wrapper = mount(CandidateMasterDetail, {
+      props: {
+        locale: 'gl',
+        rows: [
+          darkRow('n1', 0, 'unfavorable'),
+          darkRow('n2', 1, 'unfavorable'),
+        ],
+      },
+    })
+
+    expect(wrapper.get('[data-night-group-toggle]').attributes('aria-expanded')).toBe('true')
+    expect(wrapper.findAll('[data-candidate-row]')).toHaveLength(2)
+    expect(wrapper.findAll('[data-timeline-bar]')).toHaveLength(2)
+  })
+})

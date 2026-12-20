@@ -71,17 +71,17 @@ function evaluated(evaluation: unknown = READY, consultedAt = '2026-10-04T07:12:
 
 const text = {
   gl: {
-    invalidFirstDay: 'O día indicado na ligazón non é válido; amósase o primeiro día dispoñible.',
-    invalidNoDays: 'O día indicado na ligazón non é válido.',
-    unavailableFirstDay: 'O día indicado na ligazón non ten xanelas candidatas; amósase o primeiro día dispoñible.',
-    unavailableNoDays: 'Non se pode amosar o día indicado na ligazón porque non hai xanelas candidatas.',
-    firstDayShown: 'domingo, 4/10/2026: 1 xanela candidata.',
+    invalidFirstDay: 'O día da ligazón non é válido; amósase o primeiro dispoñible.',
+    invalidNoDays: 'O día da ligazón non é válido.',
+    unavailableFirstDay: 'O día da ligazón non ten tramos; amósase o primeiro dispoñible.',
+    unavailableNoDays: 'O día da ligazón non ten tramos dispoñibles.',
+    firstDayShown: 'domingo, 4/10/2026: 1 tramo.',
   },
   es: {
-    invalidFirstDay: 'El día indicado en el enlace no es válido; se muestra el primer día disponible.',
-    invalidNoDays: 'El día indicado en el enlace no es válido.',
-    unavailableFirstDay: 'El día indicado en el enlace no tiene ventanas candidatas; se muestra el primer día disponible.',
-    unavailableNoDays: 'No se puede mostrar el día indicado en el enlace porque no hay ventanas candidatas.',
+    invalidFirstDay: 'El día del enlace no es válido; se muestra el primero disponible.',
+    invalidNoDays: 'El día del enlace no es válido.',
+    unavailableFirstDay: 'El día del enlace no tiene tramos; se muestra el primero disponible.',
+    unavailableNoDays: 'El día del enlace no tiene tramos disponibles.',
   },
 } as const
 

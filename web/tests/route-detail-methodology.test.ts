@@ -17,10 +17,10 @@ const ROUTE_ID = '0b5c3f2e-6a1d-4c8e-9f7a-2d4b6e8a0c11'
 const OTHER_ID = '7e9d1c3b-5a2f-4e6d-8c0b-1a3f5e7d9b22'
 const TOKEN = 'A'.repeat(42) + '_'
 
-const APPLIED = 'Esta valoración aplicou a política hiking-v1.'
-const DOCUMENTED = 'Esta consulta non ten dispoñible ningunha política de valoración aplicada. Descríbese a política documentada hiking-v1, sen afirmar que se usase nesta consulta.'
-const UNKNOWN = 'Esta valoración aplicou a política hiking-v9. Os seus criterios non están dispoñibles nesta páxina.'
-const NO_RUN = 'Esta consulta non ten ningunha execución da predición.'
+const APPLIED = 'Criterios aplicados: hiking-v1.'
+const DOCUMENTED = 'Non figura a versión usada nesta consulta. Amosamos os criterios documentados (hiking-v1), sen confirmar que se aplicasen aquí.'
+const UNKNOWN = 'Criterios aplicados: hiking-v9. O detalle non está dispoñible nesta páxina.'
+const NO_RUN = 'Esta consulta non ten predición asociada.'
 
 // Each call returns a promise the test settles explicitly.
 function deferredRequests() {

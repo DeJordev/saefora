@@ -211,6 +211,51 @@ describe('WindowTimeline selection', () => {
     await first.get('svg').trigger('keydown', { key: 'ArrowLeft' })
     expect(first.emitted('select')).toEqual([['3']])
   })
+
+  it('renders collapsed night-group bars as expandable buttons outside radio navigation', async () => {
+    const groupedItems: WindowTimelineItem[] = [
+      makeItem({
+        key: 'night-1-2',
+        startInstant: '2026-12-04T00:00:00Z',
+        endInstant: '2026-12-04T06:00:00Z',
+        category: 'unfavorable',
+        group: { id: 'night-1-2', count: 4, label: '4 tramos sen luz', actionLabel: 'Mostrar' },
+      }),
+      makeItem({
+        key: 'day-1',
+        startInstant: '2026-12-04T09:00:00Z',
+        endInstant: '2026-12-04T13:00:00Z',
+        category: 'favorable',
+      }),
+      makeItem({
+        key: 'day-2',
+        startInstant: '2026-12-04T11:00:00Z',
+        endInstant: '2026-12-04T15:00:00Z',
+        category: 'mixed',
+      }),
+    ]
+    timeline = mount(WindowTimeline, {
+      props: { locale: 'gl', items: groupedItems, selectedKey: 'day-1' },
+      attachTo: document.body,
+    })
+
+    const groupBar = timeline.get('[data-timeline-group]')
+    expect(groupBar.attributes('role')).toBe('button')
+    expect(groupBar.attributes('aria-expanded')).toBe('false')
+    expect(groupBar.attributes('tabindex')).toBe('0')
+    expect(groupBar.text()).toContain('4 tramos sen luz')
+    expect(timeline.get('svg').attributes('aria-label')).toContain('6 ')
+    expect(timeline.findAll('[data-timeline-bar]')).toHaveLength(2)
+    expect(timeline.find('button').exists()).toBe(false)
+
+    await groupBar.trigger('click')
+    await groupBar.trigger('keydown', { key: 'Enter' })
+    await groupBar.trigger('keydown', { key: ' ' })
+    expect(timeline.emitted('toggleGroup')).toEqual([['night-1-2'], ['night-1-2'], ['night-1-2']])
+
+    await timeline.get('svg').trigger('keydown', { key: 'ArrowRight' })
+    expect(timeline.emitted('select')).toEqual([['day-2']])
+  })
 })
 
 describe('RouteCandidateWindows timeline integration', () => {

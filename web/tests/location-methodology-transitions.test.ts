@@ -115,7 +115,7 @@ describe('Location methodology across transitions', () => {
       expect(policyDetails(view)).toBe(details)
       expect(details.open).toBe(true)
     }
-    expect(view.get('[data-methodology-identity]').text()).toBe('Esta valoración aplicou a política hiking-v1.')
+    expect(view.get('[data-methodology-identity]').text()).toBe('Criterios aplicados: hiking-v1.')
     expect(document.activeElement).toBe(summary)
     expect(pending).toHaveLength(1)
   })
@@ -158,7 +158,7 @@ describe('Location methodology across transitions', () => {
     await settle(1, ready('hiking-2026-10', 4))
 
     expect(view.get('[data-methodology-identity]').text())
-      .toBe('Esta valoración aplicou a política hiking-2026-10. Os seus criterios non están dispoñibles nesta páxina.')
+      .toBe('Criterios aplicados: hiking-2026-10. O detalle non está dispoñible nesta páxina.')
     expect(methodology(view).find('details').exists()).toBe(false)
     expect(methodology(view).find('table').exists()).toBe(false)
   })
