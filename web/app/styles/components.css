@@ -6,12 +6,18 @@
  * class, so markup without the class keeps the base element styles.
  */
 @layer components {
+  /* Default vertical rhythm inside cards; utilities override cleanly by layer. */
+  .ui-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-m);
+  }
+
   /* Label and value side by side; a long label wraps inside its half. */
   .fact-list {
     display: grid;
     grid-template-columns: fit-content(50%) minmax(0, 1fr);
     gap: var(--space-2xs) var(--space-m);
-    max-inline-size: var(--measure);
   }
 
   .fact-list > dt {

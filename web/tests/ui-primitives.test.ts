@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 
@@ -8,6 +11,9 @@ import UiInput from '../app/ui/UiInput.vue'
 import UiSheet from '../app/ui/UiSheet.vue'
 import UiStatusBadge from '../app/ui/UiStatusBadge.vue'
 import UiTabs from '../app/ui/UiTabs.vue'
+
+const baseCss = readFileSync(resolve(import.meta.dirname, '../app/styles/base.css'), 'utf8')
+const componentsCss = readFileSync(resolve(import.meta.dirname, '../app/styles/components.css'), 'utf8')
 
 describe('UiButton', () => {
   it('renders a button with 44px minimum target or an anchor when href is provided', () => {
@@ -62,8 +68,10 @@ describe('UiCard', () => {
     const header = card.get('[data-card-header]')
 
     expect(header.text()).toBe('TítuloAcción')
+    expect(header.classes()).not.toContain('mb-4')
     expect(header.element.nextElementSibling?.textContent).toBe('Corpo')
     expect(mount(UiCard, { slots: { default: '<p>Corpo</p>' } }).find('[data-card-header]').exists()).toBe(false)
+    expect(componentsCss).toMatch(/\.ui-card\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*gap:\s*var\(--space-m\);/s)
   })
 })
 
@@ -134,15 +142,37 @@ describe('UiTabs', () => {
 })
 
 describe('UiDisclosure', () => {
-  it('uses native details/summary semantics', () => {
+  it('uses native details/summary semantics and spaces multiple body children with flex gap', () => {
     const wrapper = mount(UiDisclosure, {
       props: { summary: 'Ver condicións', open: true },
-      slots: { default: '<p>Precipitación: 0 mm</p>' },
+      slots: { default: '<p class="m-0">Precipitación: 0 mm</p><p class="m-0">Vento: 10 km/h</p>' },
     })
     const details = wrapper.get('details')
+    const body = details.get('div')
     expect(details.attributes('open')).toBeDefined()
     expect(wrapper.get('summary').text()).toBe('Ver condicións')
+    expect(body.classes()).toEqual(expect.arrayContaining(['flex', 'flex-col', 'gap-3']))
     expect(wrapper.text()).toContain('Precipitación: 0 mm')
+  })
+})
+
+describe('foundation CSS layers (WP-21)', () => {
+  it('lets .fact-list fill its container width instead of clipping at --measure', () => {
+    const factListBlock = componentsCss.match(/\.fact-list\s*\{[^}]*\}/s)?.[0] ?? ''
+    expect(factListBlock).toContain('display: grid')
+    expect(factListBlock).not.toContain('var(--measure)')
+  })
+
+  it('scopes heading text-wrap: balance to .editorial and unifies base form controls on design tokens', () => {
+    const globalHeadingBlock = baseCss.match(/h1,\s*h2,\s*h3,\s*h4\s*\{[^}]*\}/s)?.[0] ?? ''
+    expect(globalHeadingBlock).not.toContain('text-wrap: balance')
+    expect(baseCss).toMatch(/\.editorial\s+:where\(h1,\s*h2,\s*h3,\s*h4\)\s*\{[^}]*text-wrap:\s*balance;/s)
+    expect(baseCss).toContain('accent-color: var(--color-primary);')
+    expect(baseCss).not.toContain('border-radius: 0.25rem;')
+    expect(baseCss).not.toContain('solid var(--color-ink);')
+    expect(baseCss).toContain('solid var(--color-border-strong);')
+    expect(baseCss).toContain(':user-invalid')
+    expect(baseCss).toContain('min-block-size: var(--target-min);')
   })
 })
 

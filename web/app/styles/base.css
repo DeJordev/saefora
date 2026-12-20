@@ -7,6 +7,7 @@
   html {
     background-color: var(--color-paper);
     color: var(--color-ink);
+    accent-color: var(--color-primary);
   }
 
   body {
@@ -23,8 +24,11 @@
     font-family: var(--font-heading);
     line-height: var(--line-height-heading);
     font-weight: 650;
-    text-wrap: balance;
     margin-block-end: var(--space-s);
+  }
+
+  .editorial :where(h1, h2, h3, h4) {
+    text-wrap: balance;
   }
 
   h1 {
@@ -100,28 +104,45 @@
   }
 
   /*
-   * Native controls stay native but become recognizable targets of at least
-   * 44 × 44 px: a bordered button or field in the page's ink, and a
-   * disclosure summary styled as an action next to its marker.
+   * Native controls stay native and meet the 44 × 44 px minimum target while
+   * sharing the «Atlántico y Monte» borders and radii; :where() lets any
+   * component or utility class override without specificity wars.
    */
-  :is(button, select, input:not([type='checkbox'], [type='radio'])) {
+  :where(select, textarea, input:not([type='checkbox'], [type='radio'], [type='range'])) {
     min-block-size: var(--target-min);
     min-inline-size: var(--target-min);
-    padding: var(--space-2xs) var(--space-m);
-    border: var(--border-thin) solid var(--color-ink);
-    border-radius: 0.25rem;
+    padding: var(--space-xs) var(--space-s);
+    border: var(--border-thin) solid var(--color-border-strong);
+    border-radius: 0.75rem;
     background-color: var(--color-surface);
     color: var(--color-ink);
+    transition: border-color 150ms ease, background-color 150ms ease;
   }
 
-  button {
-    font-weight: 700;
+  :where(select) {
     cursor: pointer;
   }
 
-  button[aria-disabled='true'] {
+  :where(select, textarea, input:not([type='checkbox'], [type='radio'], [type='range'])):is(:user-invalid, [aria-invalid='true']) {
+    border-color: var(--color-eval-unfavorable-border);
+  }
+
+  :where(button) {
+    min-block-size: var(--target-min);
+    min-inline-size: var(--target-min);
+    padding: var(--space-xs) var(--space-m);
+    border: var(--border-thin) solid var(--color-border-strong);
+    border-radius: 9999px;
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  :where(button[aria-disabled='true'], button:disabled) {
     border-style: dashed;
     cursor: not-allowed;
+    opacity: 0.7;
   }
 
   summary {

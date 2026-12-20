@@ -24,7 +24,7 @@ defineProps<{
         aria-hidden="true"
       />
     </summary>
-    <div class="border-t border-border px-4 py-3 text-base text-ink">
+    <div class="flex flex-col gap-3 border-t border-border px-4 py-3 text-base text-ink">
       <slot />
     </div>
   </details>
