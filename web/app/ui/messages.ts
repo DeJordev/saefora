@@ -38,6 +38,18 @@ export const uiMessages = {
       gapNote: 'Os ocos sen medida non se interpolan nin se unen na gráfica.',
       summary: 'Gráfica de {title} ({unit}): {count} valores rexistrados',
     },
+    table: {
+      searchLabel: 'Buscar na táboa',
+      searchPlaceholder: 'Filtrar filas…',
+      clearSearch: 'Limpar busca',
+      noMatches: 'Ningunha fila coincide coa busca.',
+      showing: 'Mostrando {start}–{end} de {total}',
+      showingEmpty: 'Mostrando 0 de 0',
+      rowsPerPage: 'Filas por páxina',
+      previousPage: 'Páxina anterior',
+      nextPage: 'Páxina seguinte',
+      pageStatus: 'Páxina {page} de {totalPages}',
+    },
   },
   es: {
     theme: {
@@ -74,6 +86,18 @@ export const uiMessages = {
       seasonalMedian: 'Mediana de referencia',
       gapNote: 'Los huecos sin medida no se interpolan ni se unen en la gráfica.',
       summary: 'Gráfica de {title} ({unit}): {count} valores registrados',
+    },
+    table: {
+      searchLabel: 'Buscar en la tabla',
+      searchPlaceholder: 'Filtrar filas…',
+      clearSearch: 'Limpiar búsqueda',
+      noMatches: 'Ninguna fila coincide con la búsqueda.',
+      showing: 'Mostrando {start}–{end} de {total}',
+      showingEmpty: 'Mostrando 0 de 0',
+      rowsPerPage: 'Filas por página',
+      previousPage: 'Página anterior',
+      nextPage: 'Página siguiente',
+      pageStatus: 'Página {page} de {totalPages}',
     },
   },
 } satisfies Record<Locale, unknown>
