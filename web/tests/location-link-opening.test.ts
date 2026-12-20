@@ -74,7 +74,7 @@ const address = () => `${location.pathname}${location.search}${location.hash}`
 const field = (view: VueWrapper, id: string) => (view.get(id).element as HTMLInputElement | HTMLSelectElement).value
 const linkStatus = (view: VueWrapper) => view.get('[data-link-status]')
 const consultationStatus = (view: VueWrapper) => view.get('[data-consultation-status]').text()
-const shownDay = (view: VueWrapper) => field(view, '#location-day')
+const shownDay = (view: VueWrapper) => view.get('#location-day button[aria-pressed="true"]').attributes('data-day-date')
 
 describe('opening a location link', () => {
   it('consults the linked point and duration once, without confirmation, showing them in the form', async () => {

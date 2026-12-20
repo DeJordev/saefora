@@ -79,7 +79,7 @@ async function copy(): Promise<void> {
 <template>
   <div
     data-share
-    :class="selection !== undefined || phase !== 'idle' ? 'space-y-3 rounded-2xl border border-border bg-surface-subtle p-4 sm:p-5' : ''"
+    :class="selection !== undefined || phase !== 'idle' ? 'flex flex-col gap-3 rounded-2xl border border-border bg-surface-subtle p-4 sm:p-5' : ''"
   >
     <template v-if="selection !== undefined">
       <p

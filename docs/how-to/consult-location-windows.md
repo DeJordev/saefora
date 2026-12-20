@@ -116,24 +116,30 @@ mostra, chegue cando chegue. Se os campos novos non son
 válidos, a consulta en curso continúa co punto anterior. Editar os campos sen
 confirmalos tampouco a cambia.
 
-A lista titúlase coa duración consultada, por exemplo «Xanelas candidatas de
-4 horas», e amosa un só día. O encabezado do día indica unha vez a data e a
+«Tramos do día» indica a duración consultada, por exemplo «4 h», e amosa
+un só día. Xunto aos botóns de data aparece a
 diferenza respecto a UTC; debaixo van unha liña temporal coas franxas horarias,
-formas e categorías das xanelas e unha lista compacta cunha liña por xanela. Cada
-liña indica o inicio e o fin na hora de Galicia e «(día seguinte)» se o fin cae
+formas e categorías das xanelas e unha lista compacta. Se hai dous ou máis
+tramos seguidos sen luz, podes abrir o grupo para velos por separado.
+Cada liña indica o inicio e o fin na hora de Galicia e «(día seguinte)» se o fin cae
 noutro día. Na noite do cambio de hora de outono a mesma hora aparece dúas
 veces; nese día as horas da lista levan a súa diferenza horaria, que as
 distingue. A categoría aparece en texto: favorable, mixta, desfavorable ou
 valoración incompleta. As mixtas e desfavorables nomean a condición limitante
-principal. A liña de estado conta as xanelas de todos os días e avisa se
-ningunha é favorable; as xanelas amósanse igualmente.
+principal. Se hai algunha xanela favorable, o lector de pantalla anuncia o
+total de xanelas de todos os días. Se non hai ningunha favorable, aparece un
+aviso e podes consultar igualmente todos os tramos.
+
+Abre «Predición e coordenadas do modelo» para ver a hora e a antigüidade
+da execución e as coordenadas que se usaron. Se a predición é antiga, verás
+o aviso aínda que o panel estea pechado.
 
 ## 5. Elixir o día
 
 O selector «Día» lista só as datas, na hora de Galicia, nas que empeza algunha
 xanela, e parte da primeira. Unha xanela que remata despois da medianoite
-aparece no día no que empeza. Co teclado chégase a el co tabulador e
-manéxase coma calquera lista despregable. O cambio só filtra o resultado
+aparece no día no que empeza. Co tabulador chegas ao botón de cada data.
+Preme Intro ou a barra de espazo para escollela. O cambio só filtra o resultado
 xa recibido: non se fai outra consulta e o foco segue no selector. Unha liña
 de estado anuncia o día, o seu número de xanelas e, se é o caso, que ningunha
 dese día é favorable.
@@ -149,9 +155,8 @@ actual do historial, sen consultar de novo. O primeiro día amosado
 automaticamente non se escribe. «Copiar ligazón» inclúe o día que se está a
 amosar (sección 9).
 
-Por riba das xanelas figuran a hora da consulta, o modelo e a malla da
-predición, a súa execución e a súa antigüidade, e un aviso se a execución é
-antiga. A antigüidade da execución non é a hora da consulta: unha execución
+A hora da consulta aparece por riba das xanelas. Para ver o modelo e a malla,
+abre «Predición e coordenadas do modelo». Unha execución
 antiga ou parcial conserva as categorías que recibiu e os datos que faltan coa
 súa causa, sen completalos con outra execución nin baixar de categoría pola
 idade.
@@ -183,9 +188,9 @@ punto anterior. Editar os campos sen confirmalos non cambia a escolla.
 
 | Mensaxe | Que significa | Actualizar | Reintentar |
 |---|---|---|---|
-| Non hai ningunha execución da predición dispoñible | Non hai predición utilizable para o punto | Si | Non |
-| A predición xa non cobre ningunha hora futura | A execución vixente esgotou o seu horizonte | Si | Non |
-| O horizonte non cobre unha xanela completa de 2, 4 ou 6 horas | Queda menos predición que a duración elixida | Si | Non |
+| Aínda non hai predición para este punto | Non hai predición utilizable para o punto | Si | Non |
+| A predición só cobre horas que xa pasaron | A execución vixente esgotou o seu horizonte | Si | Non |
+| A predición non chega para valorar un tramo completo de 2 horas | Queda menos predición que a duración elixida (2, 4 ou 6 horas) | Si | Non |
 | O punto está fóra de Galicia | O límite oficial non cobre o punto | Non | Non |
 | O servizo non aceptou a consulta | O servidor rexeitou a petición | Non | Non |
 | Non foi posible valorar a predición neste momento | Fallo temporal da predición | Non | Si |
@@ -282,9 +287,11 @@ nin cambia a dirección ou o historial do navegador.
 
 ## 10. Ver e preparar o punto nun mapa
 
-Xunto ao resultado está o bloque «Mapa do punto» («Mapa del punto»): á
-dereita na pantalla ancha, debaixo nas estreitas. Avisa de que o mapa descarga
-a cartografía directamente dos servidores do Instituto Geográfico Nacional
+«Mapa do punto» aparece á dereita do formulario en pantallas anchas e
+debaixo nas estreitas. «Ocultar o mapa» deixa todo o ancho para o formulario.
+«Mostrar o mapa» recupera a vista sen facer outra consulta. O mapa segue
+activo aínda que o ocultes. A cartografía descárgase directamente dos
+servidores do Instituto Geográfico Nacional
 (IGN): ao abrir a páxina, e cada vez que o moves ou achegas, reciben o teu
 enderezo IP e a zona que miras. A consulta funciona igual sen el.
 
@@ -357,7 +364,7 @@ as horas e as comparacións.
 - As ligazóns levan as coordenadas no fragmento, que non chega ao servidor.
   As páxinas non envían a dirección a servizos externos como `Referer`. Quen
   reciba a ligazón ve as coordenadas.
-- O mapa só carga cando o pides. Desde ese momento, os servidores do IGN
+- O mapa carga ao abrir a páxina. Os servidores do IGN
   reciben o teu enderezo IP e a zona que miras.
 - Nada disto impide que cada provedor trate tecnicamente as súas peticións, e
   Sae Fora non garante a súa conservación nin a súa dispoñibilidade.

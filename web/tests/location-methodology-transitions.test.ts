@@ -108,10 +108,9 @@ describe('Location methodology across transitions', () => {
     await settle(0, ready())
     const summary = await openPolicy(view)
     const details = policyDetails(view)
-    const select = view.get<HTMLSelectElement>('#location-day')
-
     for (const date of ['2026-10-22', '2026-10-21']) {
-      await select.setValue(date)
+      const pill = view.get<HTMLButtonElement>(`#location-day button[data-day-date="${date}"]`)
+      await pill.trigger('click')
       expect(policyDetails(view)).toBe(details)
       expect(details.open).toBe(true)
     }

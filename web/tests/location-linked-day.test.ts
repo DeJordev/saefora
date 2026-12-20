@@ -43,11 +43,11 @@ function mountDays(props: Fields): VueWrapper {
 const dayReports = (view: VueWrapper) => view.emitted('day')?.map(([report]) => report) ?? []
 const lastDayReport = (view: VueWrapper) => dayReports(view).at(-1)
 const linkedOutcomes = (view: VueWrapper) => view.emitted('linked')?.map(([resolution]) => resolution) ?? []
-const shownDay = (view: VueWrapper) => view.find<HTMLSelectElement>('#location-day').element?.value
+const shownDay = (view: VueWrapper) => view.find('#location-day button[aria-pressed="true"]').element?.getAttribute('data-day-date')
 const dayStatus = (view: VueWrapper) => view.get('[data-day-status]').text()
 
 async function chooseDay(view: VueWrapper, date: string) {
-  await view.get('#location-day').setValue(date)
+  await view.get(`#location-day button[data-day-date="${date}"]`).trigger('click')
   await flushPromises()
 }
 

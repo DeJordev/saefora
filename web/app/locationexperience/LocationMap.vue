@@ -157,7 +157,7 @@ onBeforeUnmount(() => session?.dispose())
 <template>
   <section
     data-location-map
-    class="location-map space-y-4 rounded-2xl border border-border bg-surface-subtle p-5 sm:p-6"
+    class="location-map h-full flex flex-col gap-4 rounded-2xl border border-border bg-surface-subtle p-5 sm:p-6"
     :aria-labelledby="headingId"
   >
     <h2
@@ -219,7 +219,7 @@ onBeforeUnmount(() => session?.dispose())
     <p
       role="status"
       aria-live="polite"
-      class="m-0 min-h-5 text-sm text-ink-muted"
+      :class="state === 'ready' && !announcement ? 'visually-hidden' : 'm-0 min-h-5 text-sm text-ink-muted'"
     >
       {{ statusMessage }}
     </p>
@@ -227,7 +227,7 @@ onBeforeUnmount(() => session?.dispose())
       v-if="state !== 'failed'"
       ref="canvas"
       data-map-canvas
-      class="location-map-canvas h-[clamp(16rem,60vh,28rem)] w-full overflow-hidden rounded-xl border border-border [color-scheme:light]"
+      class="location-map-canvas grow h-[clamp(16rem,60vh,28rem)] w-full overflow-hidden rounded-xl border border-border [color-scheme:light]"
       @focusin="mapFocus.entered"
       @focusout="mapFocus.left"
     />

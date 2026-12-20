@@ -66,9 +66,9 @@ async function confirm(view: VueWrapper, point = SELECTED) {
 }
 
 async function chooseDay(view: VueWrapper, date: string) {
-  const select = view.get<HTMLSelectElement>('#location-day')
-  select.element.focus()
-  await select.setValue(date)
+  const pill = view.get<HTMLButtonElement>(`#location-day button[data-day-date="${date}"]`)
+  pill.element.focus()
+  await pill.trigger('click')
   await flushPromises()
 }
 
@@ -83,19 +83,23 @@ const candidateRow = '#candidates-heading ~ [data-candidate-master-detail] ol > 
 /** A row's visible summary, excluding any nested condition disclosure. */
 const summaryText = (row: Element) => (row.textContent ?? '').trim()
 const rows = (view: VueWrapper) => view.findAll(candidateRow).map((row) => summaryText(row.element))
-const options = (view: VueWrapper) => view.findAll('#location-day option').map((option) => [option.attributes('value'), option.text()])
-const selectedDay = (view: VueWrapper) => view.get<HTMLSelectElement>('#location-day').element.value
+const options = (view: VueWrapper) => view.findAll('#location-day button').map((option) => [option.attributes('data-day-date'), option.text()])
+const selectedDay = (view: VueWrapper) => view.get('#location-day button[aria-pressed="true"]').attributes('data-day-date')
 
 describe('Location candidate days', () => {
-  it('lists every Europe/Madrid start day in a labelled native select and starts with the first', async () => {
+  it('lists every Europe/Madrid start day in a labelled group of day buttons and starts with the first', async () => {
     fetchSpy.mockResolvedValue(evaluated(TWO_DAYS))
     const view = mountConsultation()
 
     await confirm(view)
 
-    expect(view.get('label[for="location-day"]').text()).toBe('Día')
-    expect(view.get('#location-day').element.tagName).toBe('SELECT')
+    expect(view.get('#location-day[role="group"]').attributes('aria-label')).toBe('Día')
+    expect(view.findAll('#location-day button[aria-pressed="true"]')).toHaveLength(1)
     expect(options(view)).toEqual([['2026-10-21', 'mércores, 21/10/2026'], ['2026-10-22', 'xoves, 22/10/2026']])
+    expect(view.get('[data-day-zone]').text()).toBe('UTC+02:00')
+    const original = location.href
+    await chooseDay(view, '2026-10-21')
+    expect(location.href).toBe(original)
     expect(selectedDay(view)).toBe('2026-10-21')
     expect(dayStatus(view)).toBe('')
   })
@@ -154,7 +158,7 @@ describe('Location candidate days', () => {
     expect(rows(view)).toEqual(['10:00–12:00 Mixta Factor limitante: vento'])
     expect(dayStatus(view)).toBe('xoves, 22/10/2026: 1 tramo. Ningunha xanela deste día ten unha valoración favorable.')
     expect(view.get('[data-day-status]').attributes('role')).toBe('status')
-    expect(document.activeElement).toBe(view.get('#location-day').element)
+    expect(document.activeElement).toBe(view.get('#location-day button[aria-pressed="true"]').element)
   })
 
   it('announces the count of a day with favourable windows without a no-favourable notice', async () => {
@@ -326,7 +330,7 @@ describe('Spanish location candidate days', () => {
     const view = mountConsultation('es')
     await confirm(view)
 
-    expect(view.get('label[for="location-day"]').text()).toBe('Día')
+    expect(view.get('#location-day[role="group"]').attributes('aria-label')).toBe('Día')
     expect(options(view)).toEqual([['2026-10-21', 'miércoles, 21/10/2026'], ['2026-10-22', 'jueves, 22/10/2026']])
     expect(status(view)).toBe('Valoración cargada: 4 ventanas candidatas en total.')
 

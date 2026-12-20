@@ -12,6 +12,7 @@ import { computed } from 'vue'
 import type { Coordinate, LocationEvaluationResponse } from '../../generated/types.gen'
 import type { Locale } from '../i18n/messages'
 import { localDateLabel, localInstant } from '../hikingevaluation/candidate-time'
+import UiDisclosure from '../ui/UiDisclosure.vue'
 import { fill } from './consultation-status'
 import LocationCandidateDays, { type CandidateAvailability, type DayReport, type LinkedDayResolution } from './LocationCandidateDays.vue'
 import LocationMethodology from './LocationMethodology.vue'
@@ -74,7 +75,7 @@ const runText = computed(() => (run.value === undefined
   <div
     v-if="response !== undefined"
     data-consultation-context
-    class="space-y-4 rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6"
+    class="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6"
   >
     <p
       v-if="retained"
@@ -87,23 +88,28 @@ const runText = computed(() => (run.value === undefined
       {{ consultedText }}
     </p>
     <p
-      v-if="run !== undefined"
-      class="m-0 text-sm text-ink-muted tabular-nums"
-    >
-      {{ runText }}
-    </p>
-    <p
       v-if="run !== undefined && run.warnings.length > 0"
       class="m-0 max-w-none rounded-xl border border-eval-mixed-border bg-eval-mixed-bg px-3.5 py-2.5 text-sm font-medium text-eval-mixed-fg"
     >
       {{ text.staleRun }}
     </p>
-    <LocationProvenance
-      v-if="forecastPoint !== undefined"
-      :locale="locale"
-      :selected="response.selected"
-      :point="forecastPoint"
-    />
+    <UiDisclosure
+      v-if="run || forecastPoint"
+      :summary="text.forecastDetails"
+    >
+      <p
+        v-if="run !== undefined"
+        class="m-0 text-sm text-ink-muted tabular-nums"
+      >
+        {{ runText }}
+      </p>
+      <LocationProvenance
+        v-if="forecastPoint !== undefined"
+        :locale="locale"
+        :selected="response.selected"
+        :point="forecastPoint"
+      />
+    </UiDisclosure>
     <LocationMethodology
       v-if="policyVersion !== undefined"
       :locale="locale"

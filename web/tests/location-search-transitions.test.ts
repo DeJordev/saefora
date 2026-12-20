@@ -98,7 +98,7 @@ async function displayed(locale: 'gl' | 'es') {
   const view = await open(A_LINK, locale)
   weather[0]!.settle(ready('2026-10-21T09:00:00Z'))
   await flushPromises()
-  await view.get('#location-day').setValue(DAYS[1])
+  await view.get(`#location-day button[data-day-date="${DAYS[1]}"]`).trigger('click')
   await view.get('[data-share] button').trigger('click')
   await flushPromises()
   return view
@@ -287,7 +287,7 @@ describe('search revoked by the page', () => {
     await answer(0, found([POPULATION]))
     await view.get('[data-search-results] input[type="radio"]').setValue(true)
 
-    await view.get('#location-day').setValue(DAYS[0])
+    await view.get(`#location-day button[data-day-date="${DAYS[0]}"]`).trigger('click')
     await flushPromises()
     expect(location.hash).toContain(`date=${DAYS[0]}`)
     await view.get('#location-duration').setValue('4')

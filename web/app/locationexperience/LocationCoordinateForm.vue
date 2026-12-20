@@ -40,10 +40,10 @@ function onDraftInput(axis: CoordinateAxis, event: Event): void {
   <form
     novalidate
     data-coordinate-form
-    class="space-y-5 rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6"
+    class="flex flex-col gap-5"
     @submit.prevent="emit('submit')"
   >
-    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div class="grid gap-4 sm:grid-cols-2">
       <div
         v-for="axis in COORDINATE_AXES"
         :key="axis"
@@ -80,7 +80,7 @@ function onDraftInput(axis: CoordinateAxis, event: Event): void {
           {{ text.fieldErrors[axis][fieldErrors[axis]!] }}
         </p>
       </div>
-      <div class="field m-0 gap-1.5">
+      <div class="field m-0 gap-1.5 sm:col-span-2">
         <label
           for="location-duration"
           class="text-sm font-semibold text-ink"

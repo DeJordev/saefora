@@ -113,7 +113,7 @@ describe('copying a location consultation', () => {
 
   it('copies the displayed chosen day and confirmed coordinates instead of editable drafts', async () => {
     const view = await open()
-    await view.get('#location-day').setValue(secondDate)
+    await view.get(`#location-day button[data-day-date="${secondDate}"]`).trigger('click')
     await view.get('#location-latitude').setValue('43.3623')
     await view.get('#location-longitude').setValue('invalid draft')
     await copy(view)
@@ -134,7 +134,7 @@ describe('copying a location consultation', () => {
 
   it('copies a changed duration while loading without the remembered day, then includes the reconciled day', async () => {
     const view = await open()
-    await view.get('#location-day').setValue(secondDate)
+    await view.get(`#location-day button[data-day-date="${secondDate}"]`).trigger('click')
     let settle!: (response: Response) => void
     fetchSpy.mockImplementationOnce(() => new Promise<Response>((resolve) => { settle = resolve }))
     await view.get('#location-duration').setValue('4')
@@ -222,7 +222,7 @@ describe('copying a location consultation', () => {
       await view.get('[data-coordinate-form]').trigger('submit')
     }
     if (change === 'duration') await view.get('#location-duration').setValue('4')
-    if (change === 'day') await view.get('#location-day').setValue(secondDate)
+    if (change === 'day') await view.get(`#location-day button[data-day-date="${secondDate}"]`).trigger('click')
     if (change === 'locale') await view.setProps({ locale: 'es' })
     if (change === 'unmount') { view.unmount(); wrapper = undefined }
     await flushPromises()
@@ -243,7 +243,7 @@ describe('copying a location consultation', () => {
     await copy(view)
     await vi.advanceTimersByTimeAsync(3000)
     expect(view.find(fallback).exists()).toBe(true)
-    await view.get('#location-day').setValue(secondDate)
+    await view.get(`#location-day button[data-day-date="${secondDate}"]`).trigger('click')
     expect(view.get(status).text()).toBe('')
     expect(view.find(fallback).exists()).toBe(false)
     await copy(view)

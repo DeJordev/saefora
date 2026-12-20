@@ -10,7 +10,7 @@ export const locationMessages = {
     title: 'Localizacións',
     description: 'Valoración das condicións para o sendeirismo nun punto de Galicia, en xanelas de dúas, catro ou seis horas coa predición meteorolóxica.',
     heading: 'Consultar o tempo nunha localización',
-    explanation: 'Valóranse as condicións para o sendeirismo nun único punto de Galicia, durante xanelas de dúas, catro ou seis horas dentro do horizonte da predición. O punto non se engade ao arquivo meteorolóxico nin se asocia a quen o consulta.',
+    explanation: 'Escolle un punto de Galicia para consultar as condicións para o sendeirismo. Podes ver tramos de dúas, catro ou seis horas mentres haxa predición. O punto non se engade ao arquivo meteorolóxico nin se asocia a quen o consulta.',
     uncertainty: 'A predición é unha estimación con incerteza, non unha observación. Unha categoría favorable non garante o tempo futuro nin certifica que a actividade sexa segura nin que o lugar sexa practicable. Tampouco indica ningunha ruta nin garante que se poida acceder ao lugar.',
     snow: 'Non se compara a cota de neve coa altitude do punto. Que non haxa aviso de neve non significa que non haxa neve.',
     methodology: {
@@ -78,8 +78,8 @@ export const locationMessages = {
         window: 'Valórase un único punto durante toda a xanela, sen supoñer cando se chega a el nin percorrer ningunha ruta. A temperatura e o vento examínanse desde o inicio ata o final, ambos incluídos. A precipitación describe a hora anterior, polo que se examina desde unha hora despois do inicio ata o final.',
         notices: 'Un dato que falta non se trata como cero nin como mal tempo. Os avisos informativos, como o de execución antiga, non cambian as categorías.',
       },
-      /** {hours} is the consulted duration. */
-      candidates: 'Xanelas candidatas de {hours} horas',
+      forecastDetails: 'Predición e coordenadas do modelo',
+      candidates: 'Tramos do día',
       /** Appended to the announcement of a chosen day without favourable windows. */
       dayNoFavorable: 'Ningunha xanela deste día ten unha valoración favorable.',
       status: {
@@ -89,11 +89,11 @@ export const locationMessages = {
         /** {count} is the number of candidate windows over every day. */
         loaded: 'Valoración cargada: {count} xanelas candidatas en total.',
         loadedOne: 'Valoración cargada: 1 xanela candidata en total.',
-        noFavorable: 'Ningunha xanela candidata de ningún día ten unha valoración favorable; cada día amosa as súas xanelas coa súa categoría.',
-        noUsableRun: 'Non hai ningunha execución da predición dispoñible para este punto, polo que non se ofrecen xanelas candidatas.',
-        noHorizon: 'A predición dispoñible xa non cobre ningunha hora futura, polo que non se ofrecen xanelas candidatas.',
+        noFavorable: 'Non hai tramos favorables. Escolle un día para ver a valoración de cada tramo.',
+        noUsableRun: 'Aínda non hai predición para este punto. Non podemos valorar os tramos.',
+        noHorizon: 'A predición só cobre horas que xa pasaron. Non quedan tramos por valorar.',
         /** {hours} is the consulted duration. */
-        insufficientHorizon: 'O horizonte da predición dispoñible non cobre unha xanela completa de {hours} horas, polo que non se ofrecen xanelas candidatas.',
+        insufficientHorizon: 'A predición non chega para valorar un tramo completo de {hours} horas.',
         temporaryFailure: 'Non foi posible valorar a predición neste momento. Téntao de novo.',
         outside_galicia: 'O punto está fóra de Galicia. Sae Fora só valora puntos situados en Galicia.',
         eligibility_unavailable: 'Non foi posible comprobar se o punto está en Galicia. Téntao de novo.',
@@ -125,7 +125,7 @@ export const locationMessages = {
     title: 'Localizaciones',
     description: 'Valoración de las condiciones para el senderismo en un punto de Galicia, en ventanas de dos, cuatro o seis horas con la predicción meteorológica.',
     heading: 'Consultar el tiempo en una localización',
-    explanation: 'Se valoran las condiciones para el senderismo en un único punto de Galicia, durante ventanas de dos, cuatro o seis horas dentro del horizonte de la predicción. El punto no se añade al archivo meteorológico ni se asocia a quien lo consulta.',
+    explanation: 'Elige un punto de Galicia para consultar las condiciones para el senderismo. Puedes ver tramos de dos, cuatro o seis horas mientras haya predicción. El punto no se añade al archivo meteorológico ni se asocia a quien lo consulta.',
     uncertainty: 'La predicción es una estimación con incertidumbre, no una observación. Una categoría favorable no garantiza el tiempo futuro ni certifica que la actividad sea segura ni que el lugar sea practicable. Tampoco indica ninguna ruta ni garantiza que se pueda acceder al lugar.',
     snow: 'No se compara la cota de nieve con la altitud del punto. Que no haya aviso de nieve no significa que no haya nieve.',
     methodology: {
@@ -186,7 +186,8 @@ export const locationMessages = {
         window: 'Se valora un único punto durante toda la ventana, sin suponer cuándo se llega a él ni recorrer ninguna ruta. La temperatura y el viento se examinan desde el inicio hasta el final, ambos incluidos. La precipitación describe la hora anterior, por lo que se examina desde una hora después del inicio hasta el final.',
         notices: 'Un dato que falta no se trata como cero ni como mal tiempo. Los avisos informativos, como el de ejecución antigua, no cambian las categorías.',
       },
-      candidates: 'Ventanas candidatas de {hours} horas',
+      forecastDetails: 'Predicción y coordenadas del modelo',
+      candidates: 'Tramos del día',
       dayNoFavorable: 'Ninguna ventana de este día tiene una valoración favorable.',
       status: {
         invalidFields: 'Revisa los campos marcados.',
@@ -194,10 +195,10 @@ export const locationMessages = {
         updating: 'Actualizando la valoración meteorológica del punto.',
         loaded: 'Valoración cargada: {count} ventanas candidatas en total.',
         loadedOne: 'Valoración cargada: 1 ventana candidata en total.',
-        noFavorable: 'Ninguna ventana candidata de ningún día tiene una valoración favorable; cada día muestra sus ventanas con su categoría.',
-        noUsableRun: 'No hay ninguna ejecución de la predicción disponible para este punto, por lo que no se ofrecen ventanas candidatas.',
-        noHorizon: 'La predicción disponible ya no cubre ninguna hora futura, por lo que no se ofrecen ventanas candidatas.',
-        insufficientHorizon: 'El horizonte de la predicción disponible no cubre una ventana completa de {hours} horas, por lo que no se ofrecen ventanas candidatas.',
+        noFavorable: 'No hay tramos favorables. Elige un día para ver la valoración de cada tramo.',
+        noUsableRun: 'Aún no hay predicción para este punto. No podemos valorar los tramos.',
+        noHorizon: 'La predicción solo cubre horas que ya han pasado. No quedan tramos por valorar.',
+        insufficientHorizon: 'La predicción no alcanza para valorar un tramo completo de {hours} horas.',
         temporaryFailure: 'No ha sido posible valorar la predicción en este momento. Inténtalo de nuevo.',
         outside_galicia: 'El punto está fuera de Galicia. Sae Fora solo valora puntos situados en Galicia.',
         eligibility_unavailable: 'No ha sido posible comprobar si el punto está en Galicia. Inténtalo de nuevo.',

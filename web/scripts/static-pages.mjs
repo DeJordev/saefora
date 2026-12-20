@@ -76,7 +76,7 @@ const locationContent = {
   gl: [
     '<meta name="referrer" content="same-origin">',
     'Consultar o tempo nunha localización',
-    'Valóranse as condicións para o sendeirismo nun único punto de Galicia',
+    'Escolle un punto de Galicia para consultar as condicións para o sendeirismo',
     'Unha categoría favorable non garante o tempo futuro',
     'Que non haxa aviso de neve non significa que non haxa neve.',
     '<section aria-labelledby="methodology-heading">',
@@ -87,7 +87,7 @@ const locationContent = {
   es: [
     '<meta name="referrer" content="same-origin">',
     'Consultar el tiempo en una localización',
-    'Se valoran las condiciones para el senderismo en un único punto de Galicia',
+    'Elige un punto de Galicia para consultar las condiciones para el senderismo',
     'Una categoría favorable no garantiza el tiempo futuro',
     'Que no haya aviso de nieve no significa que no haya nieve.',
     '<section aria-labelledby="methodology-heading">',

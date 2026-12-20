@@ -172,9 +172,9 @@ describe('LocationConsultation locale', () => {
   })
 
   it.each([
-    ['no usable run', () => evaluated({ status: 'no_forecast', reason: 'no_usable_run' }), 'No hay ninguna ejecución de la predicción disponible para este punto, por lo que no se ofrecen ventanas candidatas.', false],
-    ['no horizon', () => evaluated({ status: 'no_forecast', reason: 'no_horizon', ...RUN_BEARING }), 'La predicción disponible ya no cubre ninguna hora futura, por lo que no se ofrecen ventanas candidatas.', false],
-    ['an insufficient horizon', () => evaluated({ status: 'insufficient_horizon', reason: 'horizon_shorter_than_duration', ...RUN_BEARING }), 'El horizonte de la predicción disponible no cubre una ventana completa de 2 horas, por lo que no se ofrecen ventanas candidatas.', false],
+    ['no usable run', () => evaluated({ status: 'no_forecast', reason: 'no_usable_run' }), 'Aún no hay predicción para este punto. No podemos valorar los tramos.', false],
+    ['no horizon', () => evaluated({ status: 'no_forecast', reason: 'no_horizon', ...RUN_BEARING }), 'La predicción solo cubre horas que ya han pasado. No quedan tramos por valorar.', false],
+    ['an insufficient horizon', () => evaluated({ status: 'insufficient_horizon', reason: 'horizon_shorter_than_duration', ...RUN_BEARING }), 'La predicción no alcanza para valorar un tramo completo de 2 horas.', false],
     ['a temporary failure', () => evaluated({ status: 'temporary_failure' }), 'No ha sido posible valorar la predicción en este momento. Inténtalo de nuevo.', true],
     ['a point outside Galicia', () => refused(422, 'outside_galicia'), 'El punto está fuera de Galicia. Sae Fora solo valora puntos situados en Galicia.', false],
     ['unavailable eligibility', () => refused(503, 'eligibility_unavailable'), 'No ha sido posible comprobar si el punto está en Galicia. Inténtalo de nuevo.', true],
@@ -229,7 +229,7 @@ describe('LocationConsultation locale', () => {
     await confirm(view)
 
     expect(status(view)).toBe('Valoración cargada: 6 ventanas candidatas en total.')
-    expect(view.get('#candidates-heading').text()).toBe('Ventanas candidatas de 2 horas')
+    expect(view.get('#candidates-heading').text()).toBe('Tramos del día 2 h')
     expect(rows(view)).toEqual([
       '12:00–14:00 Favorable',
       '13:00–15:00 Mixta Factor limitante: viento',
@@ -258,7 +258,7 @@ describe('LocationConsultation locale', () => {
 
     await confirm(view)
 
-    expect(status(view)).toBe('Ninguna ventana candidata de ningún día tiene una valoración favorable; cada día muestra sus ventanas con su categoría.')
+    expect(status(view)).toBe('No hay tramos favorables. Elige un día para ver la valoración de cada tramo.')
     expect(rows(view)).toHaveLength(2)
   })
 
@@ -286,7 +286,7 @@ describe('LocationConsultation locale', () => {
     await confirm(view)
 
     expect(rows(view)).toEqual(['23:00–01:00 (día siguiente) Favorable'])
-    await view.get('#location-day').setValue('2026-10-25')
+    await view.get('#location-day button[data-day-date="2026-10-25"]').trigger('click')
     expect(rows(view)).toEqual([
       '02:00 (UTC+02:00)–03:00 (UTC+01:00) Favorable',
       '02:00 (UTC+01:00)–04:00 (UTC+01:00) Favorable',
@@ -300,10 +300,10 @@ describe('LocationConsultation locale', () => {
     await view.get('#location-duration').setValue(String(hours))
 
     await confirm(view)
-    expect(view.get('#candidates-heading').text()).toBe(`Ventanas candidatas de ${hours} horas`)
+    expect(view.get('#candidates-heading').text()).toBe(`Tramos del día ${hours} h`)
     await confirm(view)
 
-    expect(status(view)).toBe(`El horizonte de la predicción disponible no cubre una ventana completa de ${hours} horas, por lo que no se ofrecen ventanas candidatas.`)
+    expect(status(view)).toBe(`La predicción no alcanza para valorar un tramo completo de ${hours} horas.`)
   })
 })
 
@@ -361,7 +361,7 @@ describe('Spanish location entry', () => {
 
     expect(page.findAll('h1').map((heading) => heading.text())).toEqual(['Consultar el tiempo en una localización'])
     const main = page.get('main').text()
-    expect(main).toContain('Se valoran las condiciones para el senderismo en un único punto de Galicia')
+    expect(main).toContain('Elige un punto de Galicia para consultar las condiciones para el senderismo')
     expect(main).toContain('La predicción es una estimación con incertidumbre, no una observación.')
     expect(main).toContain('no garantiza el tiempo futuro ni certifica que la actividad sea segura ni que el lugar sea practicable')
     expect(main).toContain('No se compara la cota de nieve con la altitud del punto. Que no haya aviso de nieve no significa que no haya nieve.')

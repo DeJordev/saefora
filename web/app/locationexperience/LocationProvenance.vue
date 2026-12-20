@@ -41,7 +41,7 @@ function located(coordinate: Coordinate): string {
   <section
     aria-labelledby="provenance-heading"
     data-provenance
-    class="space-y-3 rounded-xl border border-border bg-surface-subtle p-4 text-sm text-ink"
+    class="flex flex-col gap-3 rounded-xl border border-border bg-surface-subtle p-4 text-sm text-ink"
   >
     <h3
       id="provenance-heading"
@@ -106,7 +106,7 @@ function located(coordinate: Coordinate): string {
       {{ text.noEffective }}
     </p>
     <UiDisclosure :summary="text.notes">
-      <div class="space-y-2 text-sm text-ink-muted">
+      <div class="flex flex-col gap-2 text-sm text-ink-muted">
         <p class="m-0">
           {{ text.grid }}
         </p>

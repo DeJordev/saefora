@@ -179,6 +179,31 @@ const position = (point: Coordinate): [number, number] => [point.longitude, poin
 const markersOf = (role: 'confirmed' | 'draft') => library.markers.filter((marker) => marker.element.dataset.markerRole === role)
 
 describe('stale map sessions in the mounted consultation', () => {
+  it('keeps the map session and draft when toggled without consulting or navigating', async () => {
+    const view = await open()
+    await library.settle()
+    const map = library.maps[0]!
+    await render(map)
+    const toggle = view.get<HTMLButtonElement>('button[aria-controls="location-map"]')
+    const panel = view.get('#location-map')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(toggle.text()).toBe('Ocultar o mapa')
+    toggle.element.focus()
+    await toggle.trigger('click')
+    expect(panel.isVisible()).toBe(false)
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(toggle.text()).toBe('Mostrar o mapa')
+    await view.get('#location-latitude').setValue(String(A.latitude))
+    await view.get('#location-longitude').setValue(String(A.longitude))
+    await toggle.trigger('click')
+    expect(panel.isVisible()).toBe(true)
+    expect(document.activeElement).toBe(toggle.element)
+    expect(map.removed).toBe(false)
+    expect(markersOf('draft')[0]?.placements.at(-1)).toEqual(position(A))
+    expect(weather).toHaveLength(0)
+    expect(location.href).toBe(new URL('/localizacions/', location.origin).href)
+  })
+
   it('starts at the latest confirmed point when history moves during the import', async () => {
     const view = await open()
     await confirm(view, A)
@@ -255,7 +280,7 @@ describe('the map beside a consultation that keeps its point', () => {
 
     await view.get('#location-duration').setValue('4')
     await answerLatest()
-    await view.get('#location-day').setValue(DAYS[1])
+    await view.get(`#location-day button[data-day-date="${DAYS[1]}"]`).trigger('click')
     await flushPromises()
     await view.get('[data-refresh]').trigger('click')
     await answerLatest()

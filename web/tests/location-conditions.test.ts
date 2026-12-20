@@ -262,9 +262,9 @@ describe('Location candidate conditions', () => {
     await confirm(view)
     await selectRow(view, 0)
 
-    await view.get('#location-day').setValue('2026-10-22')
+    await view.get('#location-day button[data-day-date="2026-10-22"]').trigger('click')
     expect(pressed(view)).toEqual([true])
-    await view.get('#location-day').setValue('2026-10-21')
+    await view.get('#location-day button[data-day-date="2026-10-21"]').trigger('click')
 
     expect(pressed(view)).toEqual([false, true])
     expect(fetchSpy).toHaveBeenCalledTimes(1)

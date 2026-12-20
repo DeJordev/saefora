@@ -219,7 +219,7 @@ describe('LocationConsultation summaries', () => {
     await confirm(view, '42,8806', '-8,5457')
 
     expect(rows(view)).toEqual(['23:00–01:00 (día seguinte) Favorable'])
-    await view.get('#location-day').setValue('2026-10-25')
+    await view.get('#location-day button[data-day-date="2026-10-25"]').trigger('click')
     expect(rows(view)).toEqual([
       '02:00 (UTC+02:00)–03:00 (UTC+01:00) Favorable',
       '02:00 (UTC+01:00)–04:00 (UTC+01:00) Favorable',
@@ -236,7 +236,7 @@ describe('LocationConsultation summaries', () => {
     await confirm(view, '42,8806', '-8,5457')
 
     expect(rows(view)).toHaveLength(2)
-    expect(status(view)).toBe('Ningunha xanela candidata de ningún día ten unha valoración favorable; cada día amosa as súas xanelas coa súa categoría.')
+    expect(status(view)).toBe('Non hai tramos favorables. Escolle un día para ver a valoración de cada tramo.')
   })
 
   it('escapes response text instead of rendering it as markup', async () => {
@@ -251,9 +251,9 @@ describe('LocationConsultation summaries', () => {
   })
 
   it.each([
-    ['no usable run', () => evaluated({ status: 'no_forecast', reason: 'no_usable_run' }), 'Non hai ningunha execución da predición dispoñible para este punto, polo que non se ofrecen xanelas candidatas.', false],
-    ['no horizon', () => evaluated({ status: 'no_forecast', reason: 'no_horizon', ...RUN_BEARING }), 'A predición dispoñible xa non cobre ningunha hora futura, polo que non se ofrecen xanelas candidatas.', false],
-    ['an insufficient horizon', () => evaluated({ status: 'insufficient_horizon', reason: 'horizon_shorter_than_duration', ...RUN_BEARING }), 'O horizonte da predición dispoñible non cobre unha xanela completa de 2 horas, polo que non se ofrecen xanelas candidatas.', false],
+    ['no usable run', () => evaluated({ status: 'no_forecast', reason: 'no_usable_run' }), 'Aínda non hai predición para este punto. Non podemos valorar os tramos.', false],
+    ['no horizon', () => evaluated({ status: 'no_forecast', reason: 'no_horizon', ...RUN_BEARING }), 'A predición só cobre horas que xa pasaron. Non quedan tramos por valorar.', false],
+    ['an insufficient horizon', () => evaluated({ status: 'insufficient_horizon', reason: 'horizon_shorter_than_duration', ...RUN_BEARING }), 'A predición non chega para valorar un tramo completo de 2 horas.', false],
     ['a temporary failure', () => evaluated({ status: 'temporary_failure' }), 'Non foi posible valorar a predición neste momento. Téntao de novo.', true],
     ['a point outside Galicia', () => refused(422, 'outside_galicia'), 'O punto está fóra de Galicia. Sae Fora só valora puntos situados en Galicia.', false],
     ['unavailable eligibility', () => refused(503, 'eligibility_unavailable'), 'Non foi posible comprobar se o punto está en Galicia. Téntao de novo.', true],
@@ -618,7 +618,7 @@ describe('LocationConsultation duration', () => {
 
     await confirm(view, '42,8806', '-8,5457')
 
-    expect(view.get('#candidates-heading').text()).toBe(`Xanelas candidatas de ${hours} horas`)
+    expect(view.get('#candidates-heading').text()).toBe(`Tramos do día ${hours} h`)
     const end = String(12 + hours).padStart(2, '0')
     expect(rows(view)).toEqual([
       `12:00–${end}:00 Favorable`,
@@ -628,7 +628,7 @@ describe('LocationConsultation duration', () => {
 
     fetchSpy.mockResolvedValueOnce(evaluated({ status: 'insufficient_horizon', reason: 'horizon_shorter_than_duration', ...RUN_BEARING }, SELECTED, hours))
     await confirm(view, '42,8806', '-8,5457')
-    expect(status(view)).toBe(`O horizonte da predición dispoñible non cobre unha xanela completa de ${hours} horas, polo que non se ofrecen xanelas candidatas.`)
+    expect(status(view)).toBe(`A predición non chega para valorar un tramo completo de ${hours} horas.`)
     expect(duration(view)).toBe(String(hours))
   })
 
@@ -658,7 +658,7 @@ describe('LocationConsultation duration', () => {
     expect(duration(view)).toBe('4')
     pending[0]!.settle(evaluated(day(4), SELECTED, 4))
     await flushPromises()
-    expect(view.get('#candidates-heading').text()).toBe('Xanelas candidatas de 4 horas')
+    expect(view.get('#candidates-heading').text()).toBe('Tramos do día 4 h')
   })
 
   it.each([
@@ -678,7 +678,7 @@ describe('LocationConsultation duration', () => {
     }
 
     expect(pending.map(({ request }) => request.signal.aborted)).toEqual([true, true, false])
-    expect(view.get('#candidates-heading').text()).toBe('Xanelas candidatas de 6 horas')
+    expect(view.get('#candidates-heading').text()).toBe('Tramos do día 6 h')
     expect(view.get(`${candidateRow} time:last-of-type`).attributes('datetime')).toBe('2026-10-21T16:00:00Z')
   })
 
@@ -698,7 +698,7 @@ describe('LocationConsultation duration', () => {
     pending[1]!.settle(evaluated(day(4), SELECTED, 4))
     await flushPromises()
     expect(pending.map(({ request }) => request.signal.aborted)).toEqual([true, true, false])
-    expect(view.get('#candidates-heading').text()).toBe('Xanelas candidatas de 2 horas')
+    expect(view.get('#candidates-heading').text()).toBe('Tramos do día 2 h')
   })
 
   it('keeps only the latest of interleaved point and duration changes', async () => {
@@ -750,7 +750,7 @@ describe('LocationConsultation duration', () => {
       await view.get('[data-retry]').trigger('click')
       await vi.advanceTimersByTimeAsync(0)
       expect(await sent(fetchSpy.mock.calls[2]![0])).toEqual({ ...SELECTED, durationHours: 6 })
-      expect(view.get('#candidates-heading').text()).toBe('Xanelas candidatas de 6 horas')
+      expect(view.get('#candidates-heading').text()).toBe('Tramos do día 6 h')
     } finally {
       vi.useRealTimers()
     }

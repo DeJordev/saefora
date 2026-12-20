@@ -90,14 +90,14 @@ const mainContent = {
   },
   locations: {
     gl: '<h1>Consultar o tempo nunha localización</h1>'
-      + '<p>Valóranse as condicións para o sendeirismo nun único punto de Galicia, durante xanelas.</p>'
+      + '<p>Escolle un punto de Galicia para consultar as condicións para o sendeirismo.</p>'
       + '<p>Unha categoría favorable non garante o tempo futuro nin certifica que a actividade sexa segura.</p>'
       + '<p>Que non haxa aviso de neve non significa que non haxa neve.</p>'
       + '<noscript>A consulta dunha localización necesita JavaScript. Esta páxina explica igualmente.</noscript>'
       + '<section aria-labelledby="methodology-heading"><h2 id="methodology-heading">Como valoramos as condicións</h2>'
       + '<p>Os datos proceden de MeteoGalicia (MeteoSIX).</p></section>',
     es: '<h1>Consultar el tiempo en una localización</h1>'
-      + '<p>Se valoran las condiciones para el senderismo en un único punto de Galicia, durante ventanas.</p>'
+      + '<p>Elige un punto de Galicia para consultar las condiciones para el senderismo.</p>'
       + '<p>Una categoría favorable no garantiza el tiempo futuro ni certifica que la actividad sea segura.</p>'
       + '<p>Que no haya aviso de nieve no significa que no haya nieve.</p>'
       + '<noscript>La consulta de una localización necesita JavaScript. Esta página explica igualmente.</noscript>'
@@ -263,8 +263,8 @@ const rejectedArtifacts = [
   },
   {
     name: 'missing explanation',
-    mutate: replaceInLocation('nun único punto de Galicia', 'nun lugar'),
-    message: /does not contain "Valóranse as condicións para o sendeirismo nun único punto de Galicia"/,
+    mutate: replaceInLocation('un punto de Galicia', 'un lugar'),
+    message: /does not contain "Escolle un punto de Galicia para consultar as condicións para o sendeirismo"/,
   },
   {
     name: 'missing uncertainty statement',

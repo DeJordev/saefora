@@ -173,7 +173,7 @@ function retry() {
   <section
     aria-labelledby="location-search-heading"
     data-location-search
-    class="space-y-4 rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6"
+    class="flex flex-col gap-4"
   >
     <h2
       id="location-search-heading"
@@ -210,7 +210,7 @@ function retry() {
       class="flex flex-col gap-3 sm:flex-row sm:items-start"
       @submit.prevent="submit"
     >
-      <div class="field m-0 flex-1 gap-1.5">
+      <div class="field m-0 min-w-0 flex-1 gap-1.5">
         <label
           for="location-search-text"
           class="text-sm font-semibold text-ink"
@@ -271,7 +271,7 @@ function retry() {
     <fieldset
       v-if="results.length > 0"
       data-search-results
-      class="m-0 space-y-2.5 rounded-xl border border-border bg-surface-subtle p-4"
+      class="m-0 flex flex-col gap-2.5 rounded-xl border border-border bg-surface-subtle p-4"
     >
       <legend class="px-1 text-sm font-semibold text-ink">
         {{ text.results }}

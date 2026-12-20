@@ -144,10 +144,11 @@ describe('LocationConsultation forecast provenance', () => {
 
     const context = view.get('[data-consultation-context]')
     const lines = context.findAll(':scope > p').map((line) => line.text())
-    expect(lines).toEqual([
-      expect.stringMatching(/^Consulta feita o /),
-      expect.stringMatching(/^Predición WRF 1km da execución do /),
-    ])
+    expect(lines).toEqual([expect.stringMatching(/^Consulta feita o /)])
+    const details = context.get<HTMLDetailsElement>(':scope > details')
+    expect(details.element.open).toBe(false)
+    expect(details.get('summary').text()).toBe('Predición e coordenadas do modelo')
+    expect(details.get('p').text()).toMatch(/^Predición WRF 1km da execución do /)
     expect(provenance(view).text()).not.toMatch(/Consulta feita|execución do/)
   })
 

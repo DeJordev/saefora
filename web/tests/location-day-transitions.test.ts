@@ -69,9 +69,9 @@ async function settle(index: number, evaluation: Fields) {
 }
 
 async function chooseDay(view: VueWrapper, date: string) {
-  const select = view.get<HTMLSelectElement>('#location-day')
-  select.element.focus()
-  await select.setValue(date)
+  const pill = view.get<HTMLButtonElement>(`#location-day button[data-day-date="${date}"]`)
+  pill.element.focus()
+  await pill.trigger('click')
   await flushPromises()
 }
 
@@ -85,8 +85,8 @@ const dayStatus = (view: VueWrapper) => view.get('[data-day-status]').text()
 const heading = (view: VueWrapper) => view.get('#candidates-heading').text()
 const candidateRow = '#candidates-heading ~ [data-candidate-master-detail] ol > li > button'
 const rows = (view: VueWrapper) => view.findAll(`${candidateRow} time:first-of-type`).map((time) => time.attributes('datetime'))
-const options = (view: VueWrapper) => view.findAll('#location-day option').map((option) => option.attributes('value'))
-const selectedDay = (view: VueWrapper) => view.get<HTMLSelectElement>('#location-day').element.value
+const options = (view: VueWrapper) => view.findAll('#location-day button').map((option) => option.attributes('data-day-date'))
+const selectedDay = (view: VueWrapper) => view.get('#location-day button[aria-pressed="true"]').attributes('data-day-date')
 
 function snapshot(view: VueWrapper) {
   return {
@@ -149,8 +149,8 @@ describe('Location day across duration changes', () => {
     await settle(1, ready(['2026-10-21T10:00:00Z', '2026-10-23T08:00:00Z'], 4))
 
     expect(snapshot(view)).toEqual(shown)
-    expect(shown.heading).toBe('Xanelas candidatas de 6 horas')
-    expect(shown.focus).toBe(view.get('#location-day').element)
+    expect(shown.heading).toBe('Tramos do día 6 h')
+    expect(shown.focus).toBe(view.get('#location-day button[aria-pressed="true"]').element)
   })
 })
 
@@ -167,7 +167,7 @@ describe('Location day across point changes', () => {
 
     expect(snapshot(view)).toEqual(shown)
     expect(shown.options).toEqual(['2026-10-24', '2026-10-25'])
-    expect(shown.focus).toBe(view.get('#location-day').element)
+    expect(shown.focus).toBe(view.get('#location-day button[aria-pressed="true"]').element)
   })
 
   it('keeps the last A when the first A and B settle after it', async () => {

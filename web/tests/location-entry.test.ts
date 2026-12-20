@@ -96,7 +96,7 @@ describe('Galician location entry', () => {
     const wrapper = mountEntry()
 
     const text = wrapper.get('main').text()
-    expect(text).toContain('Valóranse as condicións para o sendeirismo nun único punto de Galicia')
+    expect(text).toContain('Escolle un punto de Galicia para consultar as condicións para o sendeirismo')
     expect(text).toContain('A predición é unha estimación con incerteza, non unha observación.')
     expect(text).toContain('non garante o tempo futuro nin certifica que a actividade sexa segura nin que o lugar sexa practicable')
     expect(text).toContain('Non se compara a cota de neve coa altitude do punto. Que non haxa aviso de neve non significa que non haxa neve.')

@@ -66,7 +66,7 @@ function limitValues(limits: HikingCriteria, indicator: (typeof INDICATORS)[numb
   <section
     aria-labelledby="applied-policy-heading"
     data-methodology
-    class="space-y-3"
+    class="flex flex-col gap-3"
   >
     <h3
       id="applied-policy-heading"
@@ -82,7 +82,7 @@ function limitValues(limits: HikingCriteria, indicator: (typeof INDICATORS)[numb
     </p>
     <details
       v-if="criteria"
-      class="group space-y-3 rounded-xl border border-border bg-surface-subtle open:pb-4"
+      class="group flex flex-col gap-3 rounded-xl border border-border bg-surface-subtle open:pb-4"
     >
       <summary class="m-0 flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-2.5 text-sm font-semibold text-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus group-open:border-b group-open:border-border [&::-webkit-details-marker]:hidden">
         <span>{{ shared.summary }}</span>

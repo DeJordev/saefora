@@ -70,7 +70,7 @@ async function confirm(view: VueWrapper, latitude = '42,8806', longitude = '-8,5
 }
 
 const address = () => `${location.pathname}${location.search}${location.hash}`
-const shownDay = (view: VueWrapper) => (view.get('#location-day').element as HTMLSelectElement).value
+const shownDay = (view: VueWrapper) => view.get('#location-day button[aria-pressed="true"]').attributes('data-day-date')
 const dayStatus = (view: VueWrapper) => view.get('[data-day-status]').text()
 
 describe('writing a confirmed location selection into the address', () => {
@@ -82,7 +82,7 @@ describe('writing a confirmed location selection into the address', () => {
     expect(address()).toBe('/localizacions/?ref=menu#lat=42.8806&lon=-8.5457&durationHours=2&utm=a%20b')
     expect(history.state).toEqual(HISTORY_STATE)
 
-    await view.get('#location-day').setValue('2026-10-22')
+    await view.get('#location-day button[data-day-date="2026-10-22"]').trigger('click')
     await confirm(view)
 
     expect(pushState).toHaveBeenCalledTimes(2)
@@ -130,7 +130,7 @@ describe('writing a confirmed location selection into the address', () => {
     expect(shownDay(view)).toBe('2026-10-21')
     expect(replaceState).not.toHaveBeenCalled()
 
-    await view.get('#location-day').setValue('2026-10-22')
+    await view.get('#location-day button[data-day-date="2026-10-22"]').trigger('click')
 
     expect(replaceState).toHaveBeenCalledTimes(1)
     expect(address()).toBe('/localizacions/#lat=42.8806&lon=-8.5457&durationHours=2&date=2026-10-22')
@@ -163,7 +163,7 @@ describe('an explicit day across a duration change', () => {
     await confirm(view)
     pending[0]!.settle(evaluated(TWO_DAYS))
     await flushPromises()
-    await view.get('#location-day').setValue('2026-10-22')
+    await view.get('#location-day button[data-day-date="2026-10-22"]').trigger('click')
 
     await view.get('#location-duration').setValue('4')
     expect(address()).toBe('/localizacions/#lat=42.8806&lon=-8.5457&durationHours=4&date=2026-10-22')
@@ -186,7 +186,7 @@ describe('an explicit day across a duration change', () => {
       .mockResolvedValueOnce(evaluated(ready(6, '2026-10-21T10:00:00Z'), 6))
     const { view, replaceState } = await open('/localizacions/')
     await confirm(view)
-    await view.get('#location-day').setValue('2026-10-22')
+    await view.get('#location-day button[data-day-date="2026-10-22"]').trigger('click')
 
     await view.get('#location-duration').setValue('6')
     await flushPromises()
@@ -204,7 +204,7 @@ describe('an explicit day across a duration change', () => {
       .mockResolvedValueOnce(evaluated({ status: 'insufficient_horizon', reason: 'horizon_shorter_than_duration', policyVersion: 'hiking-2026-10', forecast: RUN, point: POINT, candidates: [] }, 6))
     const { view } = await open('/localizacions/')
     await confirm(view)
-    await view.get('#location-day').setValue('2026-10-22')
+    await view.get('#location-day button[data-day-date="2026-10-22"]').trigger('click')
 
     await view.get('#location-duration').setValue('6')
     await flushPromises()
@@ -372,7 +372,7 @@ describe('restoring address entries', () => {
       .mockResolvedValueOnce(evaluated(ready(2, '2026-10-21T10:00:00Z')))
     const { view } = await open('/localizacions/')
     await confirm(view)
-    await view.get('#location-day').setValue('2026-10-22')
+    await view.get('#location-day button[data-day-date="2026-10-22"]').trigger('click')
     await confirm(view, '43,1', '-8,2')
 
     await traverse('back')
@@ -484,7 +484,7 @@ describe('work left behind by a traversal', () => {
 
     await traverse('back')
 
-    const days = view.findAll('#location-day option').map((option) => option.attributes('value'))
+    const days = view.findAll('#location-day button').map((option) => option.attributes('data-day-date'))
     expect(days).toEqual(['2026-10-22', '2026-10-23'])
     expect(shownDay(view)).toBe('2026-10-22')
     expect(view.get('[data-link-status]').text()).toBe('')

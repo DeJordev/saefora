@@ -106,7 +106,7 @@ function snapshot(view: VueWrapper) {
 }
 
 function day(view: VueWrapper) {
-  return (view.get('#location-day').element as HTMLSelectElement).value
+  return view.get('#location-day button[aria-pressed="true"]').attributes('data-day-date')
 }
 
 function expected(point = A, hours = 2, date?: string, locale = 'gl') {
@@ -136,7 +136,7 @@ describe.each(['point', 'duration'] as const)('linked consultation after %s repl
 
     await settle(latest, ready(target))
     expect(day(view)).toBe(replacement === 'point' ? DAYS[0] : DAYS[1])
-    await view.get('#location-day').setValue(DAYS[0])
+    await view.get(`#location-day button[data-day-date="${DAYS[0]}"]`).trigger('click')
     await copy(view)
     const shown = snapshot(view)
     if (replacement === 'duration') await settle(1, outcome)
@@ -153,7 +153,7 @@ describe('linked point superseded after settlement', () => {
     const view = await open('es')
     await confirm(view)
     await settle(1, ready(B))
-    await view.get('#location-day').setValue(DAYS[1])
+    await view.get(`#location-day button[data-day-date="${DAYS[1]}"]`).trigger('click')
     await copy(view)
     const shown = snapshot(view)
     await settle(0, outcome)
@@ -206,7 +206,7 @@ describe('pending linked day and copying', () => {
     const count = pending.length
     const replace = vi.spyOn(history, 'replaceState')
     const push = vi.spyOn(history, 'pushState')
-    await view.get('#location-day').setValue(DAYS[0])
+    await view.get(`#location-day button[data-day-date="${DAYS[0]}"]`).trigger('click')
     await copy(view)
     expect(writeText).toHaveBeenLastCalledWith(expected(A, 2, DAYS[0]))
     expect(pending).toHaveLength(count)
@@ -240,7 +240,7 @@ describe('pending linked day and copying', () => {
     writeText.mockImplementationOnce(() => new Promise<void>((yes, no) => { resolve = yes; reject = no }))
     await copy(view)
     expect(writeText).toHaveBeenLastCalledWith(expected(A, 2, DAYS[1]))
-    await view.get('#location-day').setValue(DAYS[0])
+    await view.get(`#location-day button[data-day-date="${DAYS[0]}"]`).trigger('click')
     const shown = snapshot(view)
     if (outcome === 'success') resolve()
     else reject(new Error('private clipboard failure'))

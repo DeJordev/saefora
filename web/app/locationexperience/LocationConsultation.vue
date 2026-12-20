@@ -30,6 +30,7 @@ import LocationSearch from './LocationSearch.vue'
 import LocationShare from './LocationShare.vue'
 import { consultationStatus, fill } from './consultation-status'
 import type { CoordinateAxis } from './coordinate-input'
+import { mapMessages } from './map-messages'
 import { locationMessages } from './messages'
 import { plainDecimal, type LocationLinkRecognition } from './navigation-query'
 import { useLocationCoordinateEntry } from './useLocationCoordinateEntry'
@@ -39,6 +40,8 @@ import { useLocationNamedPoint } from './useLocationNamedPoint'
 
 const props = withDefaults(defineProps<{ locale?: Locale, styleUrl?: string }>(), { locale: 'gl', styleUrl: undefined })
 const text = computed(() => locationMessages[props.locale].consultation)
+const mapVisible = ref(true)
+const mapText = computed(() => mapMessages[props.locale])
 const DURATIONS: readonly LocationDurationHours[] = [2, 4, 6]
 
 const durationHours = ref<LocationDurationHours>(2)
@@ -86,6 +89,11 @@ const statusMessage = computed(() => consultationStatus(text.value.status, {
   invalidSubmit: invalidSubmit.value,
   durationHours: durationHours.value,
 }))
+
+const passiveStatus = computed(() => {
+  const evaluation = settledResponse.value?.evaluation
+  return !invalidSubmit.value && evaluation?.status === 'ready' && evaluation.candidates.some((window) => window.category === 'favorable')
+})
 
 const confirmedText = computed(() => (confirmed.value === undefined
   ? ''
@@ -152,111 +160,57 @@ function updateDraft(axis: CoordinateAxis, value: string): void {
 <template>
   <section
     aria-labelledby="consultation-heading"
-    class="space-y-6"
+    class="flex flex-col gap-6"
   >
-    <h2
-      id="consultation-heading"
-      class="m-0 font-heading text-2xl font-bold tracking-tight text-ink"
-    >
-      {{ text.heading }}
-    </h2>
-    <LocationSearch
-      :locale="locale"
-      :entry="openedEntry"
-      v-on="named.searchEvents"
-    />
-    <LocationNameSelection
-      :locale="locale"
-      v-bind="named.review.value"
-    />
-    <LocationCoordinateForm
-      :locale="locale"
-      :drafts="drafts"
-      :field-errors="fieldErrors"
-      :duration-hours="durationHours"
-      :durations="DURATIONS"
-      :bind-input="bindInput"
-      :described-by="describedBy"
-      @submit="submit"
-      @update-draft="updateDraft"
-      @change-duration="changeDuration"
-    />
-    <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-      <div class="space-y-5 lg:col-span-7">
-        <p
-          v-if="confirmed !== undefined"
-          data-confirmed-point
-          class="m-0 font-heading text-xl font-bold text-ink tabular-nums"
-        >
-          {{ confirmedText }}
-        </p>
-        <p
-          role="status"
-          data-consultation-status
-          class="m-0 text-sm text-ink-muted"
-        >
-          {{ statusMessage }}
-        </p>
-        <p
-          role="status"
-          data-link-status
-          class="m-0 text-sm text-ink-muted"
-        >
-          {{ linkMessage }}
-        </p>
-        <div
-          v-if="retryable || retryStarted || refreshable || refreshStarted"
-          class="flex flex-wrap items-center gap-3"
-        >
-          <button
-            v-if="retryable || retryStarted"
-            type="button"
-            data-retry
-            :aria-disabled="loading || !retryable ? 'true' : undefined"
-            class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-primary bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-disabled:cursor-not-allowed aria-disabled:opacity-70"
-            @click="retry"
-          >
-            {{ text.retry }}
-          </button>
-          <button
-            v-if="refreshable || refreshStarted"
-            type="button"
-            data-refresh
-            :aria-disabled="loading || !refreshable ? 'true' : undefined"
-            class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-ink transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-disabled:cursor-not-allowed aria-disabled:opacity-70"
-            @click="refresh"
-          >
-            <RefreshCw
-              class="size-4 shrink-0"
-              :stroke-width="1.75"
-              aria-hidden="true"
-            />{{ text.refresh }}
-          </button>
-        </div>
-        <LocationConsultationResult
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2
+        id="consultation-heading"
+        class="m-0 font-heading text-2xl font-bold tracking-tight text-ink"
+      >
+        {{ text.heading }}
+      </h2>
+      <button
+        type="button"
+        aria-controls="location-map"
+        :aria-expanded="mapVisible"
+        class="min-h-11 cursor-pointer rounded-full border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-ink hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        @click="mapVisible = !mapVisible"
+      >
+        {{ mapVisible ? mapText.hide : mapText.show }}
+      </button>
+    </div>
+    <div class="grid grid-cols-1 gap-6 print:hidden lg:grid-cols-12">
+      <div
+        class="flex min-w-0 flex-col gap-5 rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6"
+        :class="mapVisible ? 'lg:col-span-5' : 'lg:col-span-12'"
+      >
+        <LocationSearch
           :locale="locale"
           :entry="openedEntry"
-          :point="confirmed"
-          :response="response"
-          :retained="retained"
-          :duration-hours="durationHours"
-          :linked-date="linkedDate"
-          @linked="resolveLinkedDay"
-          @day="showDay"
-        >
-          <LocationShare
-            :locale="locale"
-            :selection="selection"
-            :date="displayedDate"
-          />
-        </LocationConsultationResult>
-        <ObservationContext
-          v-if="confirmed"
+          v-on="named.searchEvents"
+        />
+        <LocationNameSelection
           :locale="locale"
-          :location="confirmed"
+          v-bind="named.review.value"
+        />
+        <LocationCoordinateForm
+          :locale="locale"
+          :drafts="drafts"
+          :field-errors="fieldErrors"
+          :duration-hours="durationHours"
+          :durations="DURATIONS"
+          :bind-input="bindInput"
+          :described-by="describedBy"
+          @submit="submit"
+          @update-draft="updateDraft"
+          @change-duration="changeDuration"
         />
       </div>
-      <div class="lg:col-span-5">
+      <div
+        v-show="mapVisible"
+        id="location-map"
+        class="min-w-0 lg:col-span-7"
+      >
         <LocationMap
           :locale="locale"
           :point="confirmed"
@@ -266,5 +220,77 @@ function updateDraft(axis: CoordinateAxis, value: string): void {
         />
       </div>
     </div>
+    <p
+      v-if="confirmed !== undefined"
+      data-confirmed-point
+      class="m-0 font-heading text-xl font-bold text-ink tabular-nums"
+    >
+      {{ confirmedText }}
+    </p>
+    <p
+      role="status"
+      data-consultation-status
+      :class="passiveStatus || !statusMessage ? 'visually-hidden' : 'm-0 text-sm text-ink-muted'"
+    >
+      {{ statusMessage }}
+    </p>
+    <p
+      role="status"
+      data-link-status
+      :class="linkMessage ? 'm-0 text-sm text-ink-muted' : 'visually-hidden'"
+    >
+      {{ linkMessage }}
+    </p>
+    <div
+      v-if="retryable || retryStarted || refreshable || refreshStarted"
+      class="flex flex-wrap items-center gap-3"
+    >
+      <button
+        v-if="retryable || retryStarted"
+        type="button"
+        data-retry
+        :aria-disabled="loading || !retryable ? 'true' : undefined"
+        class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-primary bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-disabled:cursor-not-allowed aria-disabled:opacity-70"
+        @click="retry"
+      >
+        {{ text.retry }}
+      </button>
+      <button
+        v-if="refreshable || refreshStarted"
+        type="button"
+        data-refresh
+        :aria-disabled="loading || !refreshable ? 'true' : undefined"
+        class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-ink transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-disabled:cursor-not-allowed aria-disabled:opacity-70"
+        @click="refresh"
+      >
+        <RefreshCw
+          class="size-4 shrink-0"
+          :stroke-width="1.75"
+          aria-hidden="true"
+        />{{ text.refresh }}
+      </button>
+    </div>
+    <LocationConsultationResult
+      :locale="locale"
+      :entry="openedEntry"
+      :point="confirmed"
+      :response="response"
+      :retained="retained"
+      :duration-hours="durationHours"
+      :linked-date="linkedDate"
+      @linked="resolveLinkedDay"
+      @day="showDay"
+    >
+      <LocationShare
+        :locale="locale"
+        :selection="selection"
+        :date="displayedDate"
+      />
+    </LocationConsultationResult>
+    <ObservationContext
+      v-if="confirmed"
+      :locale="locale"
+      :location="confirmed"
+    />
   </section>
 </template>

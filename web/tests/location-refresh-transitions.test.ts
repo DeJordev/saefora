@@ -128,7 +128,7 @@ async function back() {
 
 const address = () => `${location.pathname}${location.search}${location.hash}`
 const context = (view: VueWrapper) => view.find('[data-consultation-context]')
-const shownDay = (view: VueWrapper) => (view.find('#location-day').exists() ? (view.get('#location-day').element as HTMLSelectElement).value : undefined)
+const shownDay = (view: VueWrapper) => (view.find('#location-day').exists() ? view.get('#location-day button[aria-pressed="true"]').attributes('data-day-date') : undefined)
 const snapshot = (view: VueWrapper) => ({ html: view.html(), url: location.href, state: history.state, focus: document.activeElement })
 const requests = () => pending.map(({ coordinate, hours }) => [coordinate, hours])
 
@@ -157,7 +157,7 @@ describe.each(TRANSITIONS)('refresh superseded by $name', ({ initial, act, expec
     if (initial !== '') await settle(0, ready([DAYS[0]!], FIRST_TIME, RUN, B))
     await confirm(view, A)
     await settle(pending.length - 1, ready())
-    await view.get('#location-day').setValue(DAYS[1])
+    await view.get(`#location-day button[data-day-date="${DAYS[1]}"]`).trigger('click')
     await activate(view, '[data-refresh]')
     const refresh = pending.length - 1
     await copy(view)
@@ -238,7 +238,7 @@ describe('address writes settled by a refresh', () => {
       const link = `${A_LINK}&ref=a%20b`
       const view = await open(origin === 'link' ? `${link}&date=${DAYS[1]}` : link)
       await settle(0, ready())
-      if (origin === 'choice') await view.get('#location-day').setValue(DAYS[1])
+      if (origin === 'choice') await view.get(`#location-day button[data-day-date="${DAYS[1]}"]`).trigger('click')
       expect(shownDay(view)).toBe(origin === 'automatic' ? DAYS[0] : DAYS[1])
       const push = vi.spyOn(history, 'pushState')
       const replace = vi.spyOn(history, 'replaceState')
@@ -259,7 +259,7 @@ describe('address writes settled by a refresh', () => {
   it('shares the retained day while pending and only the current day after the replacement', async () => {
     const view = await open(A_LINK)
     await settle(0, ready())
-    await view.get('#location-day').setValue(DAYS[1])
+    await view.get(`#location-day button[data-day-date="${DAYS[1]}"]`).trigger('click')
     await activate(view, '[data-refresh]')
     await copy(view)
     expect(writeText).toHaveBeenLastCalledWith(`${location.origin}${PATH}${A_LINK}&date=${DAYS[1]}`)

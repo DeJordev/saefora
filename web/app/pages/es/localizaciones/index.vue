@@ -22,17 +22,17 @@ useHead({ ...head, meta: [...head.meta, { name: 'referrer', content: 'same-origi
 
 <template>
   <main id="main-content">
-    <div class="mb-6 space-y-3">
+    <div class="mb-6 flex flex-col gap-3">
       <h1 class="m-0 font-heading text-3xl font-bold tracking-tight text-ink sm:text-4xl">
         {{ text.heading }}
       </h1>
-      <p class="m-0 max-w-3xl text-lg leading-relaxed text-ink">
+      <p class="m-0 text-lg leading-relaxed text-ink">
         {{ text.explanation }}
       </p>
-      <p class="m-0 max-w-3xl text-base leading-relaxed text-ink-muted">
+      <p class="m-0 text-base leading-relaxed text-ink-muted">
         {{ text.uncertainty }}
       </p>
-      <p class="m-0 max-w-3xl text-base leading-relaxed text-ink-muted">
+      <p class="m-0 text-base leading-relaxed text-ink-muted">
         {{ text.snow }}
       </p>
     </div>
@@ -48,7 +48,7 @@ useHead({ ...head, meta: [...head.meta, { name: 'referrer', content: 'same-origi
     </ClientOnly>
     <div class="mt-8 rounded-2xl border border-border bg-surface-subtle p-5 sm:p-6">
       <section aria-labelledby="methodology-heading">
-        <div class="space-y-3">
+        <div class="flex flex-col gap-3">
           <h2
             id="methodology-heading"
             class="m-0 font-heading text-xl font-semibold text-ink"

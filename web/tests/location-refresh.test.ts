@@ -87,7 +87,7 @@ const status = (view: VueWrapper) => view.get('[data-consultation-status]').text
 const context = (view: VueWrapper) => view.find('[data-consultation-context]')
 const rowButtons = '#candidates-heading ~ [data-candidate-master-detail] ol > li > button'
 const rowStarts = (view: VueWrapper) => view.findAll(`${rowButtons} time:first-child`).map((time) => time.attributes('datetime'))
-const shownDay = (view: VueWrapper) => (view.find('#location-day').exists() ? (view.get('#location-day').element as HTMLSelectElement).value : undefined)
+const shownDay = (view: VueWrapper) => (view.find('#location-day').exists() ? view.get('#location-day button[aria-pressed="true"]').attributes('data-day-date') : undefined)
 
 describe('LocationConsultation refresh offer', () => {
   it('offers no update before a consultation or while the first one loads', async () => {
@@ -146,7 +146,7 @@ describe('LocationConsultation pending refresh', () => {
 
   it('keeps the previous result, its time and day visible and announces the update', async () => {
     const view = await consulted(FIRST())
-    await view.get('#location-day').setValue(SECOND_DAY)
+    await view.get(`#location-day button[data-day-date="${SECOND_DAY}"]`).trigger('click')
     const pending = controlledRequests()
 
     await activate(view, '[data-refresh]')
@@ -197,7 +197,7 @@ describe('LocationConsultation pending refresh', () => {
 describe('LocationConsultation accepted refresh', () => {
   it('replaces the result, consultation time and run while keeping an available day', async () => {
     const view = await consulted(FIRST())
-    await view.get('#location-day').setValue(SECOND_DAY)
+    await view.get(`#location-day button[data-day-date="${SECOND_DAY}"]`).trigger('click')
     fetchSpy.mockResolvedValueOnce(NEXT())
 
     await activate(view, '[data-refresh]')
@@ -214,7 +214,7 @@ describe('LocationConsultation accepted refresh', () => {
 
   it('falls back to the first day with its explanation when the shown day disappears', async () => {
     const view = await consulted(FIRST())
-    await view.get('#location-day').setValue(SECOND_DAY)
+    await view.get(`#location-day button[data-day-date="${SECOND_DAY}"]`).trigger('click')
     fetchSpy.mockResolvedValueOnce(evaluated(ready(['2026-10-21T15:00:00Z'], NEXT_RUN), NEXT_TIME))
 
     await activate(view, '[data-refresh]')
@@ -224,10 +224,10 @@ describe('LocationConsultation accepted refresh', () => {
   })
 
   it.each([
-    ['no usable run', NO_USABLE_RUN, 'Non hai ningunha execución da predición dispoñible para este punto, polo que non se ofrecen xanelas candidatas.'],
-    ['no horizon', NO_HORIZON, 'A predición dispoñible xa non cobre ningunha hora futura, polo que non se ofrecen xanelas candidatas.'],
+    ['no usable run', NO_USABLE_RUN, 'Aínda non hai predición para este punto. Non podemos valorar os tramos.'],
+    ['no horizon', NO_HORIZON, 'A predición só cobre horas que xa pasaron. Non quedan tramos por valorar.'],
     ['insufficient horizon', SHORT_HORIZON,
-      'O horizonte da predición dispoñible non cobre unha xanela completa de 2 horas, polo que non se ofrecen xanelas candidatas.'],
+      'A predición non chega para valorar un tramo completo de 2 horas.'],
   ])('replaces the previous windows with an accepted %s outcome and offers another update', async (_, evaluation, message) => {
     const view = await consulted(FIRST())
     fetchSpy.mockResolvedValueOnce(evaluated(evaluation, NEXT_TIME))
@@ -273,7 +273,7 @@ describe('LocationConsultation failed refresh', () => {
     ['network failure', () => Promise.reject(new TypeError('offline')), 'Non foi posible conectar co servizo. Téntao de novo.'],
   ] as const)('keeps the previous result and original time after a %s and offers a retry', async (_, response, message) => {
     const view = await consulted(FIRST())
-    await view.get('#location-day').setValue(SECOND_DAY)
+    await view.get(`#location-day button[data-day-date="${SECOND_DAY}"]`).trigger('click')
     fetchSpy.mockImplementationOnce(() => Promise.resolve().then(response))
 
     await activate(view, '[data-refresh]')
@@ -401,18 +401,18 @@ describe('LocationConsultation availability distinctions', () => {
   const UNFAVOURABLE = { ...STALE_PARTIAL, forecast: FIRST_RUN }
 
   it.each([
-    ['gl', 'no usable run', NO_USABLE_RUN, 0, 'Non hai ningunha execución da predición dispoñible para este punto, polo que non se ofrecen xanelas candidatas.'],
-    ['gl', 'exhausted horizon', NO_HORIZON, 0, 'A predición dispoñible xa non cobre ningunha hora futura, polo que non se ofrecen xanelas candidatas.'],
+    ['gl', 'no usable run', NO_USABLE_RUN, 0, 'Aínda non hai predición para este punto. Non podemos valorar os tramos.'],
+    ['gl', 'exhausted horizon', NO_HORIZON, 0, 'A predición só cobre horas que xa pasaron. Non quedan tramos por valorar.'],
     ['gl', 'insufficient horizon', SHORT_HORIZON, 0,
-      'O horizonte da predición dispoñible non cobre unha xanela completa de 2 horas, polo que non se ofrecen xanelas candidatas.'],
+      'A predición non chega para valorar un tramo completo de 2 horas.'],
     ['gl', 'no favourable window', UNFAVOURABLE, 3,
-      'Ningunha xanela candidata de ningún día ten unha valoración favorable; cada día amosa as súas xanelas coa súa categoría.'],
-    ['es', 'no usable run', NO_USABLE_RUN, 0, 'No hay ninguna ejecución de la predicción disponible para este punto, por lo que no se ofrecen ventanas candidatas.'],
-    ['es', 'exhausted horizon', NO_HORIZON, 0, 'La predicción disponible ya no cubre ninguna hora futura, por lo que no se ofrecen ventanas candidatas.'],
+      'Non hai tramos favorables. Escolle un día para ver a valoración de cada tramo.'],
+    ['es', 'no usable run', NO_USABLE_RUN, 0, 'Aún no hay predicción para este punto. No podemos valorar los tramos.'],
+    ['es', 'exhausted horizon', NO_HORIZON, 0, 'La predicción solo cubre horas que ya han pasado. No quedan tramos por valorar.'],
     ['es', 'insufficient horizon', SHORT_HORIZON, 0,
-      'El horizonte de la predicción disponible no cubre una ventana completa de 2 horas, por lo que no se ofrecen ventanas candidatas.'],
+      'La predicción no alcanza para valorar un tramo completo de 2 horas.'],
     ['es', 'no favourable window', UNFAVOURABLE, 3,
-      'Ninguna ventana candidata de ningún día tiene una valoración favorable; cada día muestra sus ventanas con su categoría.'],
+      'No hay tramos favorables. Elige un día para ver la valoración de cada tramo.'],
   ] as const)('in %s, tells an accepted %s apart and offers only an update', async (locale, _, evaluation, rows, message) => {
     const view = await consulted(evaluated(evaluation), locale)
 
@@ -454,7 +454,7 @@ describe('LocationConsultation availability distinctions', () => {
     expect(temperatures[0]).toContain('a fonte non enviou este dato')
     expect(temperatures[1]).toContain('a fonte non enviou este dato')
     expect(temperatures[2]).toContain('falta o dato')
-    expect(status(view)).toBe('Ningunha xanela candidata de ningún día ten unha valoración favorable; cada día amosa as súas xanelas coa súa categoría.')
+    expect(status(view)).toBe('Non hai tramos favorables. Escolle un día para ver a valoración de cada tramo.')
   })
 
   it('shows a stale run\'s age and warning apart from the consultation time', async () => {
@@ -464,11 +464,13 @@ describe('LocationConsultation availability distinctions', () => {
     await activate(view, '[data-refresh]')
 
     const paragraphs = context(view).findAll(':scope > p').map((paragraph) => paragraph.text())
-    expect(paragraphs.slice(0, 3)).toEqual([
+    expect(paragraphs).toEqual([
       'Consulta feita o mércores, 21/10/2026, 15:00 (UTC+02:00).',
-      'Predición WRF 1km da execución do mércores, 21/10/2026, 02:00 (UTC+02:00), con 28 h de antigüidade.',
       'Esta execución é antiga: debería existir unha máis recente.',
     ])
+    expect(context(view).get(':scope > details p').text()).toBe(
+      'Predición WRF 1km da execución do mércores, 21/10/2026, 02:00 (UTC+02:00), con 28 h de antigüidade.',
+    )
   })
 
   it('tells a failed update apart from a first failure by keeping the previous result', async () => {

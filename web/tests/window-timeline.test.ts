@@ -327,7 +327,7 @@ describe('LocationCandidateDays timeline integration', () => {
     const list = wrapper.get('ol.candidate-windows')
     expect(timeline.element.compareDocumentPosition(list.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
-    await wrapper.get('#location-day').setValue('2026-10-22')
+    await wrapper.get('#location-day button[data-day-date="2026-10-22"]').trigger('click')
     const updated = wrapper.get('figure[data-window-timeline]')
     expect(updated.findAll('[data-timeline-bar]').map((b) => b.attributes('data-category'))).toEqual(['unfavorable'])
 

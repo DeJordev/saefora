@@ -135,14 +135,13 @@ describe('Location condition selection across transitions', () => {
     await confirm(view)
     const nextDay = ['2026-10-22T10:00:00Z', '2026-10-22T12:00:00Z']
     await settle(0, { ...ready(), candidates: [...STARTS, ...nextDay].map((start) => window(start, 2, 'favorable')) })
-    const select = view.get<HTMLSelectElement>('#location-day')
-
     for (const date of ['2026-10-22', '2026-10-21']) {
+      const pill = view.get<HTMLButtonElement>(`#location-day button[data-day-date="${date}"]`)
       await selectSecond(view)
-      select.element.focus()
-      await select.setValue(date)
+      pill.element.focus()
+      await pill.trigger('click')
       expect(selection(view)).toEqual([true, false])
-      expect(document.activeElement).toBe(select.element)
+      expect(document.activeElement).toBe(pill.element)
     }
     expect(pending).toHaveLength(1)
   })

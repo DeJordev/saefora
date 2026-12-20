@@ -71,7 +71,7 @@ function retry() {
 <template>
   <div
     data-name-selection
-    class="space-y-3"
+    class="flex flex-col gap-3"
   >
     <p
       role="status"
@@ -93,7 +93,7 @@ function retry() {
     <div
       v-if="resolved"
       data-resolution-review
-      class="space-y-3 rounded-2xl border border-border bg-surface-subtle p-4 sm:p-5"
+      class="flex flex-col gap-3 rounded-2xl border border-border bg-surface-subtle p-4 sm:p-5"
     >
       <dl class="fact-list m-0 max-w-none text-sm tabular-nums">
         <dt>{{ text.name }}</dt>

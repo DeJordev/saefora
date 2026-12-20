@@ -110,18 +110,18 @@ describe('accepted consultation result', () => {
     const view = shown({ response: READY, linkedDate: '2026-10-22' })
 
     expect(view.emitted('linked')).toEqual([[{ date: '2026-10-22', outcome: 'shown' }]])
-    await view.get('#location-day').setValue('2026-10-21')
+    await view.get('#location-day button[data-day-date="2026-10-21"]').trigger('click')
 
     expect(view.emitted('day')!.at(-1)).toEqual([{ cause: 'choice', date: '2026-10-21' }])
   })
 
   it('forgets the chosen day when a new entry opens', async () => {
     const view = shown({ response: READY })
-    await view.get('#location-day').setValue('2026-10-22')
+    await view.get('#location-day button[data-day-date="2026-10-22"]').trigger('click')
 
     await view.setProps({ entry: 1 })
 
-    expect((view.get('#location-day').element as HTMLSelectElement).value).toBe('2026-10-21')
+    expect(view.get('#location-day button[aria-pressed="true"]').attributes('data-day-date')).toBe('2026-10-21')
     expect(view.emitted('day')!.at(-1)).toEqual([{ cause: 'reconciliation', date: '2026-10-21' }])
   })
 })

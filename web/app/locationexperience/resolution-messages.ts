@@ -14,7 +14,7 @@ export const resolutionMessages = {
     latitude: 'Latitude',
     longitude: 'Lonxitude',
     representative: 'Este é o punto que a fonte usa para representar o lugar. O tempo calcularase só para este punto, non para toda a área que poida abarcar o nome.',
-    confirmation: 'Revisa as coordenadas e confírmaas no formulario de coordenadas para consultar o tempo.',
+    confirmation: 'Revisa as coordenadas. Cando estean ben, preme «Consultar o punto» para ver o tempo.',
     retry: 'Obter o punto de novo',
     status: {
       loading: 'Obtendo o punto do lugar escollido.',
@@ -34,7 +34,7 @@ export const resolutionMessages = {
     latitude: 'Latitud',
     longitude: 'Longitud',
     representative: 'Este es el punto que la fuente usa para representar el lugar. El tiempo se calculará solo para este punto, no para toda el área que pueda abarcar el nombre.',
-    confirmation: 'Revisa las coordenadas y confírmalas en el formulario de coordenadas para consultar el tiempo.',
+    confirmation: 'Revisa las coordenadas. Cuando estén bien, pulsa «Consultar el punto» para ver el tiempo.',
     retry: 'Obtener el punto de nuevo',
     status: {
       loading: 'Obteniendo el punto del lugar elegido.',

@@ -10,7 +10,7 @@ export const searchMessages = {
   gl: {
     heading: 'Buscar un lugar polo nome',
     disclosure: 'Ao premer «Buscar», o texto envíase a CartoCiudad a través do servidor de Sae Fora; ao Nomenclátor Xeográfico Básico de España (NGBE) só chegan os identificadores dos resultados. Ao escoller un resultado, envíanse só a súa fonte e o seu identificador, a través do mesmo servidor, a CartoCiudad ou ao NGBE para obter o punto que o representa. Mentres escribes non se envía nada. Non podemos garantir como conservan as fontes as peticións nin que estean dispoñibles.',
-    coordinateAlternative: 'Se xa coñeces as coordenadas, podes escribilas no formulario de coordenadas sen buscar.',
+    coordinateAlternative: 'Se xa sabes as coordenadas, escríbeas abaixo sen buscar o nome.',
     label: 'Nome do lugar',
     hint: 'Entre 2 e 100 caracteres, por exemplo Monte Pindo.',
     submit: 'Buscar',
@@ -56,7 +56,7 @@ export const searchMessages = {
   es: {
     heading: 'Buscar un lugar por el nombre',
     disclosure: 'Al pulsar «Buscar», el texto se envía a CartoCiudad a través del servidor de Sae Fora; al Nomenclátor Geográfico Básico de España (NGBE) solo llegan los identificadores de los resultados. Al elegir un resultado, se envían solo su fuente y su identificador, a través del mismo servidor, a CartoCiudad o al NGBE para obtener el punto que lo representa. Mientras escribes no se envía nada. No podemos garantizar cómo conservan las fuentes las peticiones ni que estén disponibles.',
-    coordinateAlternative: 'Si ya conoces las coordenadas, puedes escribirlas en el formulario de coordenadas sin buscar.',
+    coordinateAlternative: 'Si ya sabes las coordenadas, escríbelas abajo sin buscar el nombre.',
     label: 'Nombre del lugar',
     hint: 'Entre 2 y 100 caracteres, por ejemplo Monte Pindo.',
     submit: 'Buscar',
