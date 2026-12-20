@@ -101,7 +101,7 @@ function summary(detail: VueWrapper) {
 }
 
 function selectedDay(detail: VueWrapper) {
-  return (summary(detail).get('select').element as HTMLSelectElement).value
+  return summary(detail).get('[data-day-pill][aria-pressed="true"]').attributes('data-day-date')
 }
 
 function dayStatus(detail: VueWrapper) {
@@ -186,7 +186,7 @@ describe('RouteDetail linked day', () => {
     settlements[0]!(evaluated(NO_HORIZON))
     await flushPromises()
 
-    expect(summary(detail).find('select').exists()).toBe(false)
+    expect(summary(detail).find('[data-day-selector]').exists()).toBe(false)
     expect(dayStatus(detail)).toBe(text[locale].unavailableNoDays)
     expect(days(detail)).toEqual(['2026-10-05'])
   })
@@ -236,7 +236,7 @@ describe('RouteDetail day changes', () => {
     settlements[0]!(evaluated())
     await flushPromises()
 
-    await summary(detail).get('select').setValue('2026-10-05')
+    await summary(detail).get('[data-day-pill][data-day-date="2026-10-05"]').trigger('click')
     await flushPromises()
 
     expect(days(detail)).toEqual(['2026-10-04', '2026-10-05'])
@@ -255,7 +255,7 @@ describe('RouteDetail day changes', () => {
 
     settlements[1]!(evaluated(NO_HORIZON, '2026-10-04T08:30:00Z'))
     await flushPromises()
-    expect(summary(detail).find('select').exists()).toBe(false)
+    expect(summary(detail).find('[data-day-selector]').exists()).toBe(false)
     expect(dayStatus(detail)).toBe(text[locale].unavailableNoDays)
     expect(days(detail)).toEqual(['2026-10-05'])
 

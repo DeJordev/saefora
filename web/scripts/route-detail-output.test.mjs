@@ -156,7 +156,7 @@ test('adds localized route error documents with catalogue and retry links', asyn
   assert.doesNotMatch(notFound, /Reintentar/)
   const failure = await readFile(join(paths.release, 'errors/es/error.html'), 'utf8')
   assert.match(failure, /<html lang="es">/)
-  assert.match(failure, /<h1>No ha sido posible cargar la ruta\. Inténtalo de nuevo\.<\/h1>/)
+  assert.match(failure, /<h1>No pudimos cargar la ruta\. Inténtalo de nuevo\.<\/h1>/)
   assert.match(failure, /<a href="">Reintentar<\/a>/)
   assert.match(failure, /<a href="\/es\/rutas\/">Volver al catálogo de rutas<\/a>/)
   assert.doesNotMatch(failure, /<script/)

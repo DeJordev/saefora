@@ -63,14 +63,22 @@ function dayStatus(summary: VueWrapper) {
   return summary.get('[data-day-status]').text()
 }
 
-function daySelect(summary: VueWrapper) {
-  return summary.get('select')
+function dayPills(summary: VueWrapper) {
+  return summary.findAll('[data-day-pill]')
+}
+
+function dayPill(summary: VueWrapper, date: string) {
+  return summary.get(`[data-day-pill][data-day-date="${date}"]`)
+}
+
+function selectedDayValue(summary: VueWrapper) {
+  return summary.get('[data-day-pill][aria-pressed="true"]').attributes('data-day-date')
 }
 
 async function chooseDay(summary: VueWrapper, date: string) {
-  const select = daySelect(summary)
-  ;(select.element as HTMLSelectElement).focus()
-  await select.setValue(date)
+  const pill = dayPill(summary, date)
+  ;(pill.element as HTMLButtonElement).focus()
+  await pill.trigger('click')
 }
 
 // The compact line of each candidate row; the evidence belongs to the single detail panel.
@@ -115,22 +123,27 @@ describe('RouteEvaluationSummary', () => {
     ])))
 
     expect(status(summary)).toBe('Valoración lista.')
+    expect(summary.get('[role="status"]').classes()).toContain('visually-hidden')
     expect(items(summary)).toEqual([
       '10:00–14:00 Favorable',
       '12:00–16:00 Mixta Factor limitante: vento',
     ])
+    expect(summary.get('[data-day-zone]').text()).toBe('UTC+02:00')
+    expect(summary.get('[data-day-selector]').classes()).toContain('print:hidden')
     expect(summary.get('h3').text()).toBe('domingo, 4/10/2026 (UTC+02:00)')
+    expect(summary.get('h3').classes()).toEqual(expect.arrayContaining(['hidden', 'print:block']))
     const times = summary.findAll('ol > li > button')[0]!.findAll('time')
     expect(times.map((time) => time.attributes('datetime'))).toEqual(['2026-10-04T08:00:00Z', '2026-10-04T12:00:00Z'])
   })
 
-  it('shows the exact editorial duration and the rounded evaluated duration separately', () => {
-    const summary = mountSummary(evaluated(ready([candidate('2026-10-04T08:00:00Z', '2026-10-04T12:00:00Z')])))
+  it('shows a single duration chip, naming the intended duration only when rounded', () => {
+    const rounded = mountSummary(evaluated(ready([candidate('2026-10-04T08:00:00Z', '2026-10-04T12:00:00Z')]), 4), 'gl', 220)
+    expect(rounded.find('dl').exists()).toBe(false)
+    expect(rounded.get('[data-duration-chip]').text()).toBe('Tramos de 4 h (ruta de 3 h 40 min)')
+    rounded.unmount()
 
-    expect(summary.findAll('dt').map((term) => term.text())).toEqual([
-      'Duración prevista', 'Duración valorada',
-    ])
-    expect(summary.findAll('dd').map((value) => value.text())).toEqual(['3 h 40 min', '4 h'])
+    const exact = mountSummary(evaluated(ready([candidate('2026-10-04T08:00:00Z', '2026-10-04T12:00:00Z')]), 4), 'gl', 240)
+    expect(exact.get('[data-duration-chip]').text()).toBe('Tramos de 4 h')
   })
 
   it.each([
@@ -168,6 +181,7 @@ describe('RouteEvaluationSummary', () => {
     ])))
 
     expect(status(summary)).toBe('Ningún tramo sae favorable; amósanse todos coa súa categoría.')
+    expect(summary.get('[role="status"]').classes()).not.toContain('visually-hidden')
     expect(items(summary)).toHaveLength(2)
   })
 
@@ -205,7 +219,7 @@ describe('RouteEvaluationSummary', () => {
   it('accepts the 12-hour boundary as an evaluated duration', () => {
     const summary = mountSummary(evaluated(ready([candidate('2026-10-04T08:00:00Z', '2026-10-04T20:00:00Z')]), 12), 'gl', 720)
 
-    expect(summary.findAll('dd').map((value) => value.text())).toEqual(['12 h', '12 h'])
+    expect(summary.get('[data-duration-chip]').text()).toBe('Tramos de 12 h')
     expect(items(summary)).toHaveLength(1)
   })
 
@@ -216,7 +230,7 @@ describe('RouteEvaluationSummary', () => {
     const summary = mountSummary(evaluated({ status: 'unsupported_duration', maximumDurationHours: 12 }, 13), locale, 721)
 
     expect(status(summary)).toBe(message)
-    expect(summary.findAll('dd').map((value) => value.text())).toEqual(['12 h 1 min', '13 h'])
+    expect(summary.get('[data-duration-chip]').text()).toBe('Tramos de 13 h (ruta de 12 h 1 min)')
     expect(summary.find('ol').exists()).toBe(false)
     expect(summary.find('button').exists()).toBe(false)
   })
@@ -269,9 +283,7 @@ describe('RouteEvaluationSummary', () => {
       '10:00–14:00 Mixta Factor limitante: viento',
       '11:00–15:00 Valoración incompleta',
     ])
-    expect(summary.findAll('dt').map((term) => term.text())).toEqual([
-      'Duración prevista', 'Duración valorada',
-    ])
+    expect(summary.get('[data-duration-chip]').text()).toBe('Tramos de 4 h (ruta de 3 h 40 min)')
     expect(status(summary)).toBe('Ningún tramo sale favorable; se muestran todos con su categoría.')
   })
 
@@ -284,17 +296,16 @@ describe('RouteEvaluationSummary', () => {
     // Thursday after a gap of two days without candidates.
     const THURSDAY = candidate('2026-10-08T08:00:00Z', '2026-10-08T12:00:00Z')
 
-    it('labels a native selector with only the available days and shows the first day initially', () => {
+    it('labels a day pill group with only the available days and shows the first day initially', () => {
       const summary = mountSummary(evaluated(ready([THURSDAY, MONDAY_NOON, SUNDAY, MONDAY_MORNING])))
 
-      expect(summary.get('label').text()).toBe('Día')
-      expect(summary.get('label').attributes('for')).toBe(daySelect(summary).attributes('id'))
-      expect(daySelect(summary).findAll('option').map((option) => [option.attributes('value'), option.text()])).toEqual([
-        ['2026-10-04', 'domingo, 4/10/2026'],
-        ['2026-10-05', 'luns, 5/10/2026'],
-        ['2026-10-08', 'xoves, 8/10/2026'],
+      expect(summary.get('[role="group"]').attributes('aria-label')).toBe('Día')
+      expect(dayPills(summary).map((pill) => [pill.attributes('data-day-date'), pill.text(), pill.attributes('aria-pressed')])).toEqual([
+        ['2026-10-04', 'domingo, 4/10/2026', 'true'],
+        ['2026-10-05', 'luns, 5/10/2026', 'false'],
+        ['2026-10-08', 'xoves, 8/10/2026', 'false'],
       ])
-      expect((daySelect(summary).element as HTMLSelectElement).value).toBe('2026-10-04')
+      expect(selectedDayValue(summary)).toBe('2026-10-04')
       expect(items(summary)).toEqual([
         '10:00–14:00 Desfavorable Factor limitante: vento',
       ])
@@ -302,10 +313,10 @@ describe('RouteEvaluationSummary', () => {
       expect(document.activeElement).toBe(document.body)
     })
 
-    it('shows the selector even when only one day is available', () => {
+    it('shows the day pill even when only one day is available', () => {
       const summary = mountSummary(evaluated(ready([MONDAY_MORNING, MONDAY_NOON])))
 
-      expect(daySelect(summary).findAll('option').map((option) => option.text())).toEqual(['luns, 5/10/2026'])
+      expect(dayPills(summary).map((pill) => pill.text())).toEqual(['luns, 5/10/2026'])
       expect(items(summary)).toHaveLength(2)
     })
 
@@ -338,7 +349,8 @@ describe('RouteEvaluationSummary', () => {
       expect(items(summary)).toHaveLength(count)
       expect(summary.findAll('li time').map((time) => time.attributes('datetime'))[0]!.slice(0, 10)).toBe(date)
       expect(dayStatus(summary)).toBe(announcement)
-      expect(document.activeElement).toBe(daySelect(summary).element)
+      expect(summary.get('[data-day-status]').classes()).toContain('visually-hidden')
+      expect(document.activeElement).toBe(dayPill(summary, date).element)
       expect(summary.emitted('retry')).toBeUndefined()
     })
 
@@ -355,7 +367,7 @@ describe('RouteEvaluationSummary', () => {
 
       await summary.setProps({ view: evaluated(ready([SUNDAY, MONDAY_MORNING, MONDAY_NOON])) })
 
-      expect((daySelect(summary).element as HTMLSelectElement).value).toBe('2026-10-05')
+      expect(selectedDayValue(summary)).toBe('2026-10-05')
       expect(items(summary)).toHaveLength(2)
       expect(dayStatus(summary)).toBe('')
     })
@@ -369,9 +381,10 @@ describe('RouteEvaluationSummary', () => {
 
       await summary.setProps({ view: evaluated(ready([SUNDAY, MONDAY_MORNING])) })
 
-      expect((daySelect(summary).element as HTMLSelectElement).value).toBe('2026-10-04')
+      expect(selectedDayValue(summary)).toBe('2026-10-04')
       expect(items(summary)).toHaveLength(1)
       expect(dayStatus(summary)).toBe(announcement)
+      expect(summary.get('[data-day-status]').classes()).not.toContain('visually-hidden')
     })
 
     it.each([
@@ -388,13 +401,13 @@ describe('RouteEvaluationSummary', () => {
 
       await summary.setProps({ view })
 
-      expect(summary.find('select').exists()).toBe(false)
+      expect(summary.find('[data-day-selector]').exists()).toBe(false)
       expect(summary.find('li').exists()).toBe(false)
       expect(dayStatus(summary)).toBe('')
 
       await summary.setProps({ view: evaluated(ready([SUNDAY, MONDAY_NOON])) })
 
-      expect((daySelect(summary).element as HTMLSelectElement).value).toBe('2026-10-05')
+      expect(selectedDayValue(summary)).toBe('2026-10-05')
       expect(items(summary)[0]).toContain('Valoración incompleta')
       expect(dayStatus(summary)).toBe('')
     })
@@ -404,7 +417,7 @@ describe('RouteEvaluationSummary', () => {
 
       await summary.setProps({ view: evaluated(ready([MONDAY_MORNING, THURSDAY])) })
 
-      expect((daySelect(summary).element as HTMLSelectElement).value).toBe('2026-10-05')
+      expect(selectedDayValue(summary)).toBe('2026-10-05')
       expect(dayStatus(summary)).toBe('')
       expect(document.activeElement).toBe(document.body)
     })
@@ -473,7 +486,7 @@ describe('RouteEvaluationSummary', () => {
       await chooseDay(summary, '2026-10-04')
 
       expect(pressed(summary)).toEqual(['false', 'true'])
-      expect(document.activeElement).toBe(daySelect(summary).element)
+      expect(document.activeElement).toBe(dayPill(summary, '2026-10-04').element)
     })
 
     it('starts over for a replacement evaluation with the same starts and day', async () => {

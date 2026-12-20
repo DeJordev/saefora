@@ -194,7 +194,7 @@ describe('RouteDetail methodology', () => {
     const { detail } = await opened()
     await openMethodology(detail)
 
-    await detail.get('section[aria-labelledby="route-evaluation-title"] select').setValue('2026-10-05')
+    await detail.get('section[aria-labelledby="route-evaluation-title"] [data-day-pill][data-day-date="2026-10-05"]').trigger('click')
 
     expect(methodologyElement(detail).open).toBe(true)
   })

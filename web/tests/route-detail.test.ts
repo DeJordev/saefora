@@ -80,21 +80,21 @@ const text = {
     title: 'Ruta de sendeirismo',
     loading: 'Cargando a ruta.',
     unavailable: 'Esta ruta non está dispoñible.',
-    error: 'Non foi posible cargar a ruta. Téntao de novo.',
+    error: 'Non puidemos cargar a ruta. Téntao de novo.',
     catalogue: 'Volver ao catálogo de rutas',
     catalogueHref: '/rutas/',
     terms: ['Duración prevista', 'Distancia', 'Desnivel positivo', 'Última revisión do acceso', 'Autoría e fonte'],
-    accessNote: 'É a data da última revisión rexistrada do acceso; non garante que hoxe se poida acceder nin que a ruta sexa segura.',
+    accessNote: 'Última revisión rexistrada do acceso; non garante que hoxe se poida pasar nin que a ruta sexa segura.',
   },
   es: {
     title: 'Ruta de senderismo',
     loading: 'Cargando la ruta.',
     unavailable: 'Esta ruta no está disponible.',
-    error: 'No ha sido posible cargar la ruta. Inténtalo de nuevo.',
+    error: 'No pudimos cargar la ruta. Inténtalo de nuevo.',
     catalogue: 'Volver al catálogo de rutas',
     catalogueHref: '/es/rutas/',
     terms: ['Duración prevista', 'Distancia', 'Desnivel positivo', 'Última revisión del acceso', 'Autoría y fuente'],
-    accessNote: 'Es la fecha de la última revisión registrada del acceso; no garantiza que hoy se pueda acceder ni que la ruta sea segura.',
+    accessNote: 'Última revisión registrada del acceso; no garantiza que hoy se pueda pasar ni que la ruta sea segura.',
   },
 } as const
 
@@ -141,9 +141,10 @@ describe('RouteDetail facts', () => {
     expect(heading.text()).toBe('Fervenza do Toxa')
     expect(heading.attributes('lang')).toBeUndefined()
     expect(detail.text()).toContain('Camiño entre carballos ata a fervenza.')
-    expect(detail.findAll('[data-route-facts] > dl > dt').map((term) => term.text())).toEqual(text.gl.terms)
-    expect(detail.findAll('[data-route-facts] > dl > dd').map((value) => value.text()))
+    expect(detail.findAll('[data-route-facts] dt').map((term) => term.text())).toEqual(text.gl.terms)
+    expect(detail.findAll('[data-route-facts] dd').map((value) => value.text()))
       .toEqual(['3 h 40 min', '12,3 km', '846 m', '5/9/2026', 'Trazado: Concello de Silleda, CC BY 4.0'])
+    expect(detail.get('[role="status"]').classes()).toContain('visually-hidden')
     expect(detail.get('time').attributes('datetime')).toBe('2026-09-05')
     expect(detail.text()).toContain(text.gl.accessNote)
     expect(detail.find('button').exists()).toBe(false)
@@ -159,7 +160,7 @@ describe('RouteDetail facts', () => {
     expect(detail.get('h1').attributes('lang')).toBeUndefined()
     expect(detail.get('[data-description]').text()).toBe('Camino entre robles hasta la cascada.')
     expect(detail.get('[data-description]').attributes('lang')).toBeUndefined()
-    expect(detail.findAll('[data-route-facts] > dl > dt').map((term) => term.text())).toEqual(text.es.terms)
+    expect(detail.findAll('[data-route-facts] dt').map((term) => term.text())).toEqual(text.es.terms)
     expect(detail.text()).toContain(text.es.accessNote)
     expectCatalogueLink(detail, 'es')
   })
@@ -186,7 +187,7 @@ describe('RouteDetail facts', () => {
       initial: { route: route({ intendedDurationMinutes: minutes, ascentMeters: ascent }), publicationToken: TOKEN },
     })
 
-    const values = detail.findAll('[data-route-facts] > dl > dd').map((value) => value.text())
+    const values = detail.findAll('[data-route-facts] dd').map((value) => value.text())
     expect(values[0]).toBe(duration)
     expect(values[2]).toBe(ascentText)
   })
@@ -209,7 +210,7 @@ describe('RouteDetail facts', () => {
     try {
       const detail = mountDetail({ locale: 'gl', routeId: ROUTE_ID, initial: { route: route(), publicationToken: TOKEN } })
 
-      expect(detail.findAll('[data-route-facts] > dl > dd').map((value) => value.text()).slice(0, 4))
+      expect(detail.findAll('[data-route-facts] dd').map((value) => value.text()).slice(0, 4))
         .toEqual(['3 h 40 min', '12,3 km', '846 m', '5/9/2026'])
     } finally {
       vi.unstubAllGlobals()
@@ -240,6 +241,7 @@ describe('RouteDetail facts', () => {
 
     expect(mockedGetRouteEvaluation).not.toHaveBeenCalled()
     expect(detail.get('[role="status"]').text()).toBe(text[locale].unavailable)
+    expect(detail.get('[role="status"]').classes()).not.toContain('visually-hidden')
     expect(detail.get('h1').text()).toBe(text[locale].title)
     expectNoFacts(detail)
     expectCatalogueLink(detail, locale)
@@ -272,6 +274,7 @@ describe('RouteDetail live consultation', () => {
     expect(options.path).toEqual({ routeId: ROUTE_ID })
     expect(options.signal).toBeInstanceOf(AbortSignal)
     expect(detail.get('[role="status"]').text()).toBe(text[locale].loading)
+    expect(detail.get('[role="status"]').classes()).not.toContain('visually-hidden')
     expect(detail.get('h1').text()).toBe(text[locale].title)
     expectNoFacts(detail)
     expectCatalogueLink(detail, locale)
@@ -287,7 +290,8 @@ describe('RouteDetail live consultation', () => {
     await flushPromises()
 
     expect(detail.get('h1').text()).toBe('Fervenza do Toxa')
-    expect(detail.get('dl').findAll('dd')).toHaveLength(5)
+    expect(detail.findAll('[data-route-facts] dd')).toHaveLength(5)
+    expect(detail.get('[role="status"]').classes()).toContain('visually-hidden')
     expect(detail.find('article > button').exists()).toBe(false)
     expect(document.activeElement).toBe(document.body)
     expect(detail.text()).not.toContain(TOKEN)
@@ -312,6 +316,7 @@ describe('RouteDetail live consultation', () => {
     await flushPromises()
 
     expect(detail.get('[role="status"]').text()).toBe(text[locale].unavailable)
+    expect(detail.get('[role="status"]').classes()).not.toContain('visually-hidden')
     expect(detail.find('button').exists()).toBe(false)
     expectNoFacts(detail)
     expectCatalogueLink(detail, locale)
@@ -336,6 +341,7 @@ describe('RouteDetail live consultation', () => {
     await flushPromises()
 
     expect(detail.get('[role="status"]').text()).toBe(text.es.error)
+    expect(detail.get('[role="status"]').classes()).not.toContain('visually-hidden')
     expect(detail.get('button').text()).toBe('Reintentar')
     expect(detail.text()).not.toContain('internal detail')
     expect(detail.text()).not.toContain('network down')

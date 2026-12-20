@@ -59,7 +59,7 @@ describe('detailHead', () => {
     const meta = Object.fromEntries(head.meta.map((item) => ['name' in item ? item.name : item.property, item.content]))
 
     expect(meta).toMatchObject({
-      'description': 'Ruta de sendeirismo Fervenza do Toxa: duración, distancia, desnivel e xanelas candidatas valoradas coa predición meteorolóxica.',
+      'description': 'Ruta de sendeirismo Fervenza do Toxa: duración, distancia, desnivel e tramos horarios valorados coa predición meteorolóxica.',
       'og:title': 'Fervenza do Toxa · Ruta de sendeirismo · Sae Fora',
       'og:url': `https://saefora.com/rutas/${ROUTE_ID}/`,
       'og:locale': 'gl_ES',
@@ -76,7 +76,7 @@ describe('detailHead', () => {
     expect(reviewed.link[0]).toEqual({ rel: 'canonical', href: `https://saefora.com/es/rutas/${ROUTE_ID}/` })
     expect(reviewed.meta).toContainEqual({
       name: 'description',
-      content: 'Ruta de senderismo Cascada del Toxa: duración, distancia, desnivel y ventanas candidatas valoradas con la predicción meteorológica.',
+      content: 'Ruta de senderismo Cascada del Toxa: duración, distancia, desnivel y tramos horarios valorados con la predicción meteorológica.',
     })
   })
 })

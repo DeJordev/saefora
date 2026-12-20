@@ -1,45 +1,27 @@
 <script setup lang="ts">
 /**
- * Candidate window summary of one route evaluation. It presents the server's
- * outcome as supplied: every candidate separately in start order, in
- * Europe/Madrid time with its UTC offset, with a textual category and the
- * principal limiting condition only when the server supplies one. It never
- * evaluates, shortens a window or chooses a limit. RouteCandidateWindows
- * renders the shown day as a Master-Detail view whose selected window shows
- * its condition evidence (CandidateConditions.vue); run details belong elsewhere.
+ * Candidate window summary of one route evaluation. Presents the server's
+ * outcome as supplied in start order (Europe/Madrid with UTC offset), with a
+ * textual category and principal limiting condition when supplied; never
+ * evaluates or chooses a limit. RouteCandidateWindows renders the shown day
+ * via CandidateMasterDetail (CandidateConditions.vue).
  *
- * Candidates are shown one Europe/Madrid start day at a time through a native
- * selector, initially the day requested by a shared link or else the first
- * available day. The selected day is presentation state: a later evaluation
- * keeps it while it still has candidates and otherwise falls back to the
- * first day with an announced explanation. Choosing a day filters the current
- * evaluation without a consultation and announces the day and its window
- * count.
- *
- * A linked day waits for the first evaluation that answers for the forecast
- * horizon; a temporary failure does not. That evaluation explains a malformed
- * or unavailable link, and without candidates keeps a valid linked day for a
- * later evaluation of the same route. From then on every change of the
- * accepted day, including that first one, is emitted as `day` so the owner can
- * share it; nothing is emitted before.
- *
- * The Master-Detail selection resets to the day's initial window for every
- * shown day and every new evaluation object, even one with the same starts;
- * rendering the same evaluation again keeps it. Starting over changes no
- * focus.
- *
- * Its own status line announces evaluation loading and outcomes separately
- * from the route facts. The owner performs consultations: `retry` is emitted
- * only for a retryable outcome and not while a retry is pending, when the
- * control stays mounted and focusable. The owner decides focus after a retry
- * with `retryHasFocus` and `focusHeading`.
+ * One Europe/Madrid start day is shown at a time through day pills, initially
+ * the linked day or first available day. Choosing a day filters locally and
+ * announces the count in a polite status region; later evaluations keep the
+ * day if present or fall back with an explanation. A linked day waits for the
+ * first non-temporary evaluation answering for the horizon and then emits
+ * `day` on every accepted change. Master-Detail selection resets on each day
+ * or new evaluation object without moving focus. `retry` is emitted only for
+ * retryable, non-pending outcomes; `retryHasFocus`/`focusHeading` let the
+ * owner manage focus after retry.
  */
 import { computed, ref, watch } from 'vue'
 
 import type { CandidateWindow } from '../../generated/types.gen'
 import { messages, type Locale } from '../i18n/messages'
 import { candidateDays, reconcileDay, type CandidateDay, type DaySelection } from '../hikingevaluation/candidate-day'
-import { candidateRow as presentCandidate, type CandidateRow } from '../hikingevaluation/candidate-row'
+import { candidateRow as presentCandidate, dayZone, type CandidateRow } from '../hikingevaluation/candidate-row'
 import { localDateLabel } from '../hikingevaluation/candidate-time'
 import type { DateRecognition } from './navigation-query'
 import RouteCandidateWindows from './RouteCandidateWindows.vue'
@@ -71,11 +53,30 @@ const outcome = computed(() => evaluation.value?.outcome)
 const days = computed(() => (outcome.value?.status === 'ready' ? candidateDays(outcome.value.candidates) : []))
 const selectedDate = ref<string>()
 const dayMessage = ref('')
+const dayNoticeVisible = ref(false)
 // True until an evaluation answers for the horizon and so settles the link.
 let linkPending = true
 let reported: { date: string | undefined } | undefined
 const selectedDay = computed(() => days.value.find((day) => day.date === selectedDate.value))
 const rows = computed(() => selectedDay.value?.candidates.map(candidateRow) ?? [])
+const zone = computed(() => dayZone(rows.value))
+const durationChip = computed(() => {
+  const current = evaluation.value
+  if (current === undefined) {
+    return ''
+  }
+  const evaluatedMinutes = current.durationHours * 60
+  const evaluatedLabel = facts.value.duration(evaluatedMinutes)
+  if (evaluatedMinutes === props.intendedDurationMinutes) {
+    return text.value.durationChip.replace('{evaluated}', evaluatedLabel)
+  }
+  return text.value.durationChipRounded
+    .replace('{evaluated}', evaluatedLabel)
+    .replace('{intended}', facts.value.duration(props.intendedDurationMinutes))
+})
+const passiveStatus = computed(() => (
+  outcome.value?.status === 'ready' && outcome.value.candidates.some((window) => window.category === 'favorable')
+))
 // Counts evaluation objects so that a replacement starts a fresh selection.
 const evaluationGeneration = ref(0)
 watch(evaluation, () => {
@@ -168,13 +169,15 @@ watch(days, (current) => {
   const selection = reconcileDay(current, settling ? props.linkedDate?.date : selectedDate.value)
   selectedDate.value = selection.date
   dayMessage.value = settling ? linkedDayMessage(selection) : fallbackMessage(selection)
+  dayNoticeVisible.value = dayMessage.value !== ''
   report(selection.date)
 }, { immediate: true })
 
-function onDayChange(event: Event): void {
-  selectedDate.value = (event.target as HTMLSelectElement).value
+function selectDay(date: string): void {
+  selectedDate.value = date
   dayMessage.value = selectedDay.value === undefined ? '' : shownMessage(selectedDay.value)
-  report(selectedDate.value)
+  dayNoticeVisible.value = false
+  report(date)
 }
 
 function onRetry(): void {
@@ -193,21 +196,30 @@ defineExpose({
 
 <template>
   <section
-    class="route-evaluation space-y-5 rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6"
+    class="route-evaluation flex flex-col gap-5 rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6"
     aria-labelledby="route-evaluation-title"
   >
-    <h2
-      id="route-evaluation-title"
-      ref="heading"
-      tabindex="-1"
-      class="m-0 font-heading text-2xl font-bold text-ink"
-    >
-      {{ text.title }}
-    </h2>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2
+        id="route-evaluation-title"
+        ref="heading"
+        tabindex="-1"
+        class="m-0 font-heading text-2xl font-bold text-ink"
+      >
+        {{ text.title }}
+      </h2>
+      <p
+        v-if="evaluation"
+        data-duration-chip
+        class="m-0 inline-flex flex-wrap items-center rounded-full border border-border bg-surface-subtle px-3.5 py-1.5 text-sm font-medium text-ink tabular-nums"
+      >
+        {{ durationChip }}
+      </p>
+    </div>
     <p
       role="status"
       aria-live="polite"
-      class="m-0 text-sm text-ink-muted"
+      :class="passiveStatus ? 'visually-hidden' : 'm-0 text-sm text-ink-muted'"
     >
       {{ statusMessage }}
     </p>
@@ -216,48 +228,50 @@ defineExpose({
       ref="retryButton"
       type="button"
       :aria-disabled="retrying ? 'true' : undefined"
-      class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-primary bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-disabled:cursor-not-allowed aria-disabled:opacity-70"
+      class="inline-flex min-h-11 self-start cursor-pointer items-center justify-center rounded-full border border-primary bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-disabled:cursor-not-allowed aria-disabled:opacity-70"
       @click="onRetry"
     >
       {{ text.retry }}
     </button>
-    <dl
-      v-if="evaluation"
-      class="fact-list m-0 max-w-none rounded-xl border border-border bg-surface-subtle px-4 py-3 tabular-nums"
-    >
-      <dt>{{ text.editorialDuration }}</dt>
-      <dd>{{ facts.duration(intendedDurationMinutes) }}</dd>
-      <dt>{{ text.evaluatedDuration }}</dt>
-      <dd>{{ facts.duration(evaluation.durationHours * 60) }}</dd>
-    </dl>
-    <p
+    <div
       v-if="days.length > 0"
-      class="field m-0 flex-row flex-wrap items-center gap-3"
+      data-day-selector
+      class="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4 print:hidden"
     >
-      <label
-        for="route-evaluation-day"
-        class="text-sm font-semibold text-ink-muted"
-      >{{ text.day }}</label>
-      <select
-        id="route-evaluation-day"
-        :value="selectedDate"
-        class="min-h-11 rounded-xl border border-border-strong bg-surface px-3.5 py-2 text-sm font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-        @change="onDayChange"
+      <div
+        role="group"
+        :aria-label="text.day"
+        class="flex flex-wrap items-center gap-2"
       >
-        <option
+        <button
           v-for="day in days"
           :key="day.date"
-          :value="day.date"
+          type="button"
+          data-day-pill
+          :data-day-date="day.date"
+          :aria-pressed="day.date === selectedDate ? 'true' : 'false'"
+          class="inline-flex min-h-11 cursor-pointer items-center rounded-full border px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          :class="day.date === selectedDate
+            ? 'border-primary bg-primary text-on-primary shadow-[var(--shadow-card)]'
+            : 'border-border-strong bg-surface text-ink hover:bg-surface-subtle'"
+          @click="selectDay(day.date)"
         >
           {{ dayLabel(day) }}
-        </option>
-      </select>
-    </p>
+        </button>
+      </div>
+      <span
+        v-if="zone"
+        data-day-zone
+        class="text-sm font-medium text-ink-muted tabular-nums"
+      >
+        {{ zone }}
+      </span>
+    </div>
     <p
       role="status"
       aria-live="polite"
       data-day-status
-      class="m-0 text-sm text-ink-muted"
+      :class="dayNoticeVisible && dayMessage ? 'm-0 text-sm text-ink-muted' : 'visually-hidden'"
     >
       {{ dayMessage }}
     </p>

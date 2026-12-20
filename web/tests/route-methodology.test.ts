@@ -140,13 +140,13 @@ describe('RouteMethodology', () => {
       ['Fonte da predición', 'MeteoGalicia (MeteoSIX)'],
       ['Modelo', 'WRF'],
       ['Malla', '1km'],
-      ['Instante de referencia da execución', 'domingo, 4/10/2026, 02:00 (UTC+02:00)'],
+      ['Referencia do modelo', 'domingo, 4/10/2026, 02:00 (UTC+02:00)'],
     ]],
     ['es', [
       ['Fuente de la predicción', 'MeteoGalicia (MeteoSIX)'],
       ['Modelo', 'WRF'],
       ['Malla', '1km'],
-      ['Instante de referencia de la ejecución', 'domingo, 4/10/2026, 02:00 (UTC+02:00)'],
+      ['Referencia del modelo', 'domingo, 4/10/2026, 02:00 (UTC+02:00)'],
     ]],
   ] as const)('identifies the source and the shown run in %s', (locale, expected) => {
     const methodology = mountMethodology(APPLIED, RUN, locale)

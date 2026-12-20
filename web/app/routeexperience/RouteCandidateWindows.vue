@@ -26,7 +26,7 @@ const zone = computed(() => dayZone(props.rows))
 <template>
   <h3
     v-if="day"
-    class="candidate-day-heading m-0 border-t border-border pt-4 font-heading text-xl font-semibold text-ink"
+    class="candidate-day-heading m-0 hidden border-t border-border pt-4 font-heading text-xl font-semibold text-ink print:block"
   >
     {{ day }}<span
       v-if="zone"

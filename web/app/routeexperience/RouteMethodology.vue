@@ -79,7 +79,7 @@ function onToggle(event: Event): void {
 <template>
   <details
     :open="open"
-    class="group space-y-4 rounded-2xl border border-border bg-surface shadow-[var(--shadow-card)] open:pb-5 sm:open:pb-6"
+    class="group rounded-2xl border border-border bg-surface-subtle"
     @toggle="onToggle"
   >
     <summary class="m-0 flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-5 py-3.5 font-heading text-base font-semibold text-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus group-open:border-b group-open:border-border sm:px-6 [&::-webkit-details-marker]:hidden">
@@ -90,108 +90,110 @@ function onToggle(event: Event): void {
         aria-hidden="true"
       />
     </summary>
-    <p class="mx-5 my-0 text-sm leading-relaxed text-ink sm:mx-6">
-      {{ identity }}
-    </p>
-    <dl class="fact-list mx-5 my-0 max-w-none rounded-xl border border-border bg-surface-subtle px-4 py-3 text-sm tabular-nums sm:mx-6">
-      <dt>{{ text.source }}</dt>
-      <dd>{{ text.sourceName }}</dd>
-      <template v-if="run && reference">
-        <dt>{{ runText.model }}</dt>
-        <dd>{{ run.model }}</dd>
-        <dt>{{ runText.grid }}</dt>
-        <dd>{{ run.grid }}</dd>
-        <dt>{{ runText.referenceTime }}</dt>
-        <dd>
-          <time :datetime="reference.datetime">{{ reference.label }}</time>
-        </dd>
-      </template>
-    </dl>
-    <p
-      v-if="!run"
-      class="mx-5 my-0 text-sm text-ink-muted sm:mx-6"
-    >
-      {{ text.noRun }}
-    </p>
-    <template v-if="criteria">
-      <div
-        class="methodology-limits mx-5 overflow-x-auto rounded-xl border border-border sm:mx-6"
-        role="region"
-        tabindex="0"
-        :aria-labelledby="captionId"
+    <div class="flex flex-col gap-4 px-5 pb-5 pt-4 sm:px-6 sm:pb-6">
+      <p class="m-0 text-sm leading-relaxed text-ink">
+        {{ identity }}
+      </p>
+      <dl class="fact-list m-0 rounded-xl border border-border bg-surface px-4 py-3 text-sm tabular-nums">
+        <dt>{{ text.source }}</dt>
+        <dd>{{ text.sourceName }}</dd>
+        <template v-if="run && reference">
+          <dt>{{ runText.model }}</dt>
+          <dd>{{ run.model }}</dd>
+          <dt>{{ runText.grid }}</dt>
+          <dd>{{ run.grid }}</dd>
+          <dt>{{ runText.referenceTime }}</dt>
+          <dd>
+            <time :datetime="reference.datetime">{{ reference.label }}</time>
+          </dd>
+        </template>
+      </dl>
+      <p
+        v-if="!run"
+        class="m-0 text-sm text-ink-muted"
       >
-        <table class="w-full border-collapse text-left text-sm">
-          <caption
-            :id="captionId"
-            class="px-4 py-3 text-left font-heading font-semibold text-ink"
-          >
-            {{ fill(text.caption, { version: policy.version }) }}
-          </caption>
-          <thead class="bg-surface-subtle text-xs font-semibold uppercase tracking-wide text-ink-muted">
-            <tr>
-              <th
-                scope="col"
-                class="border-y border-border px-4 py-2.5"
-              >
-                {{ text.indicator }}
-              </th>
-              <th
-                v-for="category in CATEGORIES"
-                :key="category"
-                scope="col"
-                class="border-y border-border px-4 py-2.5"
-              >
-                {{ categoryText[category] }}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="indicator in INDICATORS"
-              :key="indicator"
-              class="border-b border-border last:border-b-0"
+        {{ text.noRun }}
+      </p>
+      <template v-if="criteria">
+        <div
+          class="methodology-limits overflow-x-auto rounded-xl border border-border bg-surface"
+          role="region"
+          tabindex="0"
+          :aria-labelledby="captionId"
+        >
+          <table class="w-full border-collapse text-left text-sm">
+            <caption
+              :id="captionId"
+              class="px-4 py-3 text-left font-heading font-semibold text-ink"
             >
-              <th
-                scope="row"
-                class="px-4 py-2.5 font-semibold text-ink"
+              {{ fill(text.caption, { version: policy.version }) }}
+            </caption>
+            <thead class="bg-surface-subtle text-xs font-semibold uppercase tracking-wide text-ink-muted">
+              <tr>
+                <th
+                  scope="col"
+                  class="border-y border-border px-4 py-2.5"
+                >
+                  {{ text.indicator }}
+                </th>
+                <th
+                  v-for="category in CATEGORIES"
+                  :key="category"
+                  scope="col"
+                  class="border-y border-border px-4 py-2.5"
+                >
+                  {{ categoryText[category] }}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="indicator in INDICATORS"
+                :key="indicator"
+                class="border-b border-border last:border-b-0"
               >
-                {{ text.limits[indicator].label }}
-              </th>
-              <td
-                v-for="category in CATEGORIES"
-                :key="category"
-                class="px-4 py-2.5 text-ink-muted tabular-nums"
-              >
-                {{ fill(text.limits[indicator][category], limitValues(criteria, indicator)) }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <p class="mx-5 my-0 text-sm leading-relaxed text-ink-muted sm:mx-6">
-        {{ fill(text.wind, {
-          factor: criteria.windKilometresPerHour.metresPerSecondFactor,
-          step: criteria.windKilometresPerHour.roundingStep,
-        }) }}
+                <th
+                  scope="row"
+                  class="px-4 py-2.5 font-semibold text-ink"
+                >
+                  {{ text.limits[indicator].label }}
+                </th>
+                <td
+                  v-for="category in CATEGORIES"
+                  :key="category"
+                  class="px-4 py-2.5 text-ink-muted tabular-nums"
+                >
+                  {{ fill(text.limits[indicator][category], limitValues(criteria, indicator)) }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="m-0 text-sm leading-relaxed text-ink-muted">
+          {{ fill(text.wind, {
+            factor: criteria.windKilometresPerHour.metresPerSecondFactor,
+            step: criteria.windKilometresPerHour.roundingStep,
+          }) }}
+        </p>
+        <p class="m-0 text-sm leading-relaxed text-ink-muted">
+          {{ text.daylight }}
+        </p>
+        <p class="m-0 text-sm leading-relaxed text-ink-muted">
+          {{ text.window }}
+        </p>
+        <p class="m-0 text-sm leading-relaxed text-ink-muted">
+          {{ text.precedence }}
+        </p>
+        <p class="m-0 text-sm leading-relaxed text-ink-muted">
+          {{ text.notices }}
+        </p>
+      </template>
+      <p class="m-0 text-sm leading-relaxed text-ink-muted">
+        {{ text.uncertainty }}
       </p>
-      <p class="mx-5 my-0 text-sm leading-relaxed text-ink-muted sm:mx-6">
-        {{ text.daylight }}
+      <p class="m-0 text-sm leading-relaxed text-ink-muted">
+        {{ origin === 'synced' ? messages[locale].routeSource.accessNote : text.access }}
       </p>
-      <p class="mx-5 my-0 text-sm leading-relaxed text-ink-muted sm:mx-6">
-        {{ text.window }}
-      </p>
-      <p class="mx-5 my-0 text-sm leading-relaxed text-ink-muted sm:mx-6">
-        {{ text.precedence }}
-      </p>
-      <p class="mx-5 my-0 text-sm leading-relaxed text-ink-muted sm:mx-6">
-        {{ text.notices }}
-      </p>
-    </template>
-    <p class="mx-5 my-0 text-sm leading-relaxed text-ink-muted sm:mx-6">
-      {{ text.uncertainty }}
-    </p>
-    <p class="mx-5 my-0 text-sm leading-relaxed text-ink-muted sm:mx-6">
-      {{ origin === 'synced' ? messages[locale].routeSource.accessNote : text.access }}
-    </p>
+    </div>
   </details>
 </template>

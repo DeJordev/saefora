@@ -105,7 +105,7 @@ onBeforeUnmount(() => session?.dispose())
   <section
     ref="block"
     data-route-map
-    class="route-map space-y-4 rounded-2xl border border-border bg-surface-subtle p-5 sm:p-6"
+    class="route-map flex flex-col gap-4 rounded-2xl border border-border bg-surface-subtle p-5 sm:p-6"
     :aria-labelledby="headingId"
   >
     <h2
@@ -118,7 +118,7 @@ onBeforeUnmount(() => session?.dispose())
     </h2>
     <template v-if="track">
       <div class="flex flex-wrap items-start justify-between gap-4">
-        <p class="m-0 max-w-2xl text-sm text-ink-muted">
+        <p class="m-0 text-sm text-ink-muted">
           {{ text.notice }}
         </p>
         <button

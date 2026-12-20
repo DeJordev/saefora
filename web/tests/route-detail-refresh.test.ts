@@ -19,14 +19,14 @@ const TOKEN = 'A'.repeat(42) + '_'
 const NEW_TOKEN = 'C'.repeat(42) + '-'
 
 const LOADED = 'Ruta cargada.'
-const REPLACED = 'Ruta cargada coa publicación vixente, que pode non coincidir coa amosada antes.'
+const REPLACED = 'Amósase a versión actual da ruta, que pode diferir da que estaba en pantalla.'
 const UNAVAILABLE = 'Esta ruta non está dispoñible.'
 const EVALUATION_LOADED = 'Valoración lista.'
 const TEMPORARY_FAILURE = 'Non puidemos valorar a predición agora. Téntao de novo.'
 const REFRESH = 'Actualizar predición'
-const UPDATING = 'Actualizando a predición. Mentres tanto amósase a consulta anterior.'
+const UPDATING = 'Actualizando a predición. Mentres tanto amósase a anterior.'
 const UPDATED = 'Predición actualizada.'
-const FAILED = 'Non foi posible actualizar a predición. Amósase a consulta anterior, coas súas datas. Téntao de novo.'
+const FAILED = 'Non puidemos actualizar a predición. Mantense a anterior coas súas datas. Téntao de novo.'
 const FIRST_CONSULTATION = 'domingo, 4/10/2026, 09:12 (UTC+02:00)'
 const SECOND_CONSULTATION = 'domingo, 4/10/2026, 10:30 (UTC+02:00)'
 
@@ -152,7 +152,7 @@ function selection(detail: VueWrapper) {
 }
 
 function selectedDay(detail: VueWrapper) {
-  return (summary(detail).get('select').element as HTMLSelectElement).value
+  return summary(detail).get('[data-day-pill][aria-pressed="true"]').attributes('data-day-date')
 }
 
 // Opens a detail whose first consultation has settled with `first`.
@@ -202,13 +202,13 @@ describe('RouteDetail manual refresh', () => {
 
   it('keeps the whole earlier result operable while one refresh is pending', async () => {
     const { detail } = await opened()
-    await summary(detail).get('select').setValue('2026-10-05')
+    await summary(detail).get('[data-day-pill][data-day-date="2026-10-05"]').trigger('click')
     const before = rows(detail)
 
     await refresh(detail)
     await control(detail).trigger('click')
     await control(detail).trigger('dblclick')
-    await summary(detail).get('select').setValue('2026-10-04')
+    await summary(detail).get('[data-day-pill][data-day-date="2026-10-04"]').trigger('click')
     summary(detail).get('ol > li > button').element.click()
     await flushPromises()
 
@@ -226,7 +226,7 @@ describe('RouteDetail manual refresh', () => {
 
   it('replaces the whole pair and run, keeps the selected day and starts the selection over', async () => {
     const { detail, settlements } = await opened()
-    await summary(detail).get('select').setValue('2026-10-05')
+    await summary(detail).get('[data-day-pill][data-day-date="2026-10-05"]').trigger('click')
     summary(detail).get('ol > li > button').element.click()
     await refresh(detail)
 
@@ -260,7 +260,7 @@ describe('RouteDetail manual refresh', () => {
 
   it('announces the fallback day when the refreshed result no longer has the selected day', async () => {
     const { detail, settlements } = await opened()
-    await summary(detail).get('select').setValue('2026-10-05')
+    await summary(detail).get('[data-day-pill][data-day-date="2026-10-05"]').trigger('click')
     await refresh(detail)
 
     settlements[1]!(success(response({ ...REFRESHED, evaluation: { ...READY, candidates: [FIRST_DAY] } })))
@@ -284,7 +284,7 @@ describe('RouteDetail manual refresh', () => {
 
     expect(summary(detail).find('ol').exists()).toBe(false)
     expect(consultedAt(detail)).toBe(SECOND_CONSULTATION)
-    expect(forecastContext(detail).text().includes('Este resultado non usou ningunha execución')).toBe(!hasRun)
+    expect(forecastContext(detail).text().includes('Esta consulta non usou ningunha predición')).toBe(!hasRun)
     expect(contextStatus(detail)).toBe(UPDATED)
   })
 
@@ -323,7 +323,7 @@ describe('RouteDetail manual refresh', () => {
   it.each(failures)('retains the whole earlier result after %s and recovers on retry', async (_, fail) => {
     const requests = await opened()
     const { detail, settlements } = requests
-    await summary(detail).get('select').setValue('2026-10-05')
+    await summary(detail).get('[data-day-pill][data-day-date="2026-10-05"]').trigger('click')
     const before = rows(detail)
     const shownBefore = detail.emitted('shown')!.length
     await refresh(detail)

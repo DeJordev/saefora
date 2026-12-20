@@ -1,46 +1,24 @@
 <script setup lang="ts">
 /**
- * One published route for one interface locale: its name and facts followed by
- * the summary of its live evaluation.
+ * One published route for one interface locale: name, facts and live summary.
+ * Static publication renders before JavaScript; opening makes one live
+ * consultation, announcing token replacement without naming what changed.
  *
- * A static publication for the same route renders before JavaScript. Every
- * valid opening then makes one live consultation; a token other than the
- * shown one is announced without naming what changed.
+ * useRouteDetailConsultation owns consultation and shown state; this component
+ * owns focus. Retries are explicit: focus stays on the control while loading
+ * and moves afterwards only if it still owns focus and the consultation is
+ * current. Initial loading never moves focus. Shown-publication changes emit
+ * `shown`; the summary is keyed by routeId so the selected day survives
+ * same-route replacements. Linked days pass down; accepted days re-emit `day`.
  *
- * The consultation, its ownership and the shown pair belong to
- * useRouteDetailConsultation; this component owns focus. Route and evaluation
- * retries are explicit. A retry keeps focus on its control while loading and
- * moves focus afterwards only when that control still owns it and the
- * consultation is still current. Initial loading never moves focus. Changes
- * of the shown publication, including its removal, are emitted as `shown` so
- * the page can describe the route it presents. The summary is keyed by route
- * id, so its selected day survives a same-route replacement, even with a
- * changed token, but never reaches another route. A day requested by a
- * shared link is handed to the summary, and the summary's accepted day is
- * re-emitted as `day` for the page to share.
+ * The catalogue link keeps a real href and resolves same-tab return after
+ * mount. Forecast context follows any recognized evaluation, withholding
+ * refresh on temporary failure. Refresh keeps focus unless withdrawal removes
+ * the focused control (then focuses statusLine). With a style URL, the map
+ * follows facts; withdrawal removing a focused control focuses statusLine.
  *
- * The catalogue link keeps a real href. With navigation, a plain click on it
- * goes back to the catalogue this visit was opened from in this tab, whose
- * filtered URL the href then shows, so it restores like browser Back; any
- * other visit opens the initial catalogue of its locale. The return is
- * resolved after mounting, so the generated page never depends on it.
- *
- * The forecast context follows the summary for any recognized evaluation.
- * Its refresh control is withheld for a temporary failure, whose summary
- * retry already covers it. Refresh keeps focus on its control; only when an
- * unavailable answer removes the focused control does focus move to the
- * route status line, and only if the consultation is still current.
- *
- * With a configured style, the shown publication's map follows the facts. A
- * withdrawal that removes a focused route control moves focus to the
- * unavailable status line, unless focus has since moved elsewhere.
- *
- * The methodology disclosure comes last for as long as route facts are shown,
- * explaining the applied policy or, without one, the documented policy. It is
- * closed by each newly accepted evaluation, including an identical refresh,
- * and by any change of the shown route; a day change, a rerender or a pending
- * or failed refresh keeps it as it is. Closing reuses the same element, so a
- * focused summary keeps focus.
+ * Methodology stays last while facts show, closing on each newly accepted
+ * evaluation or route change (preserving the element and summary focus).
  */
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { ArrowLeft } from 'lucide-vue-next'
@@ -208,7 +186,7 @@ watch([shownEvaluation, () => shownRoute.value?.id], ([evaluation, id], [, previ
 </script>
 
 <template>
-  <article class="route-detail space-y-6">
+  <article class="route-detail flex flex-col gap-6">
     <h1
       ref="heading"
       tabindex="-1"
@@ -222,7 +200,7 @@ watch([shownEvaluation, () => shownRoute.value?.id], ([evaluation, id], [, previ
       role="status"
       aria-live="polite"
       :tabindex="state === 'unavailable' ? -1 : undefined"
-      class="m-0 text-sm text-ink-muted"
+      :class="state === 'shown' && !replaced ? 'visually-hidden' : 'm-0 text-sm text-ink-muted'"
     >
       {{ statusMessage }}
     </p>
@@ -230,7 +208,7 @@ watch([shownEvaluation, () => shownRoute.value?.id], ([evaluation, id], [, previ
       v-if="state === 'error'"
       ref="retryButton"
       type="button"
-      class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-primary bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      class="inline-flex min-h-11 self-start cursor-pointer items-center justify-center rounded-full border border-primary bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       @click="retry"
     >
       {{ text.retry }}
@@ -243,7 +221,7 @@ watch([shownEvaluation, () => shownRoute.value?.id], ([evaluation, id], [, previ
       >
         <div
           data-route-facts
-          class="space-y-6"
+          class="flex flex-col gap-6"
           :class="{ 'lg:col-span-5': mapStyleUrl && shownPublication }"
         >
           <RouteFacts
@@ -298,7 +276,7 @@ watch([shownEvaluation, () => shownRoute.value?.id], ([evaluation, id], [, previ
       />
     </template>
     <a
-      class="route-detail-return inline-flex min-h-11 items-center gap-2 rounded-full border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-secondary no-underline transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      class="route-detail-return inline-flex min-h-11 self-start items-center gap-2 rounded-full border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-secondary no-underline transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       :href="catalogueHref"
       @click="toCatalogue"
     >

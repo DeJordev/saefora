@@ -20,9 +20,9 @@ const TOKEN = 'A'.repeat(42) + '_'
 const NEW_TOKEN = 'C'.repeat(42) + '-'
 
 const LOADED = 'Ruta cargada.'
-const REPLACED = 'Ruta cargada coa publicación vixente, que pode non coincidir coa amosada antes.'
+const REPLACED = 'Amósase a versión actual da ruta, que pode diferir da que estaba en pantalla.'
 const ROUTE_LOADING = 'Cargando a ruta.'
-const ROUTE_ERROR = 'Non foi posible cargar a ruta. Téntao de novo.'
+const ROUTE_ERROR = 'Non puidemos cargar a ruta. Téntao de novo.'
 const UNAVAILABLE = 'Esta ruta non está dispoñible.'
 const EVALUATION_LOADING = 'Consultando a predición.'
 const EVALUATION_LOADED = 'Valoración lista.'
@@ -192,6 +192,7 @@ describe('RouteDetail evaluation opening', () => {
 
     expect(detail.get('h1').text()).toBe('Fervenza nova')
     expect(routeStatus(detail)).toBe(REPLACED)
+    expect(detail.get('article > [role="status"]').classes()).not.toContain('visually-hidden')
     expect(summaryStatus(detail)).toBe(EVALUATION_LOADED)
     expect(detail.emitted('shown')).toEqual([[replacement]])
     expect(detail.text()).not.toContain(NEW_TOKEN)
@@ -310,6 +311,7 @@ describe('RouteDetail evaluation retry', () => {
 
     expect(detail.get('h1').text()).toBe('Fervenza nova')
     expect(routeStatus(detail)).toBe(REPLACED)
+    expect(detail.get('article > [role="status"]').classes()).not.toContain('visually-hidden')
   })
 
   it('keeps focus on the control when the evaluation fails temporarily again', async () => {
@@ -417,7 +419,7 @@ describe('RouteDetail candidate day selection', () => {
   }
 
   function selectedDate(detail: VueWrapper) {
-    return (summary(detail).get('select').element as HTMLSelectElement).value
+    return summary(detail).get('[data-day-pill][aria-pressed="true"]').attributes('data-day-date')
   }
 
   function dayStatus(detail: VueWrapper) {
@@ -429,9 +431,9 @@ describe('RouteDetail candidate day selection', () => {
     const detail = mountDetail({ routeId: ROUTE_ID, initial: STATIC })
     settlements[0]!(success(response({ evaluation: readyWith([SUNDAY, MONDAY]) })))
     await flushPromises()
-    const select = summary(detail).get('select')
-    ;(select.element as HTMLSelectElement).focus()
-    await select.setValue('2026-10-05')
+    const pill = summary(detail).get('[data-day-pill][data-day-date="2026-10-05"]')
+    ;(pill.element as HTMLButtonElement).focus()
+    await pill.trigger('click')
     return { detail, settlements }
   }
 
@@ -441,14 +443,14 @@ describe('RouteDetail candidate day selection', () => {
     expect(mockedGetRouteEvaluation).toHaveBeenCalledTimes(1)
     expect(summaryStatus(detail)).toBe(EVALUATION_LOADED)
     expect(summary(detail).findAll('li time')[0]!.attributes('datetime')).toBe('2026-10-05T08:00:00Z')
-    expect(document.activeElement).toBe(summary(detail).get('select').element)
+    expect(document.activeElement).toBe(summary(detail).get('[data-day-pill][data-day-date="2026-10-05"]').element)
   })
 
   it('keeps the selected day across a same-route replacement with a changed token and transient loading', async () => {
     const { detail, settlements } = await openWithMondaySelected()
 
     await detail.setProps({ initial: { route: route(), publicationToken: NEW_TOKEN } })
-    expect(summary(detail).find('select').exists()).toBe(false)
+    expect(summary(detail).find('[data-day-selector]').exists()).toBe(false)
     expect(summary(detail).find('li').exists()).toBe(false)
 
     settlements[1]!(success(response({ publicationToken: NEW_TOKEN, evaluation: readyWith([SUNDAY, MONDAY, TUESDAY]) })))

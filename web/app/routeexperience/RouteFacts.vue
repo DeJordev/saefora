@@ -30,13 +30,6 @@ const facts = computed(() => routeFactFormat(props.locale))
 const description = computed(() => (
   props.route.shortDescription && displayText(props.route.shortDescription, props.locale)
 ))
-const duration = computed(() => {
-  const exact = facts.value.duration(props.route.intendedDurationMinutes)
-  return props.route.origin === 'synced'
-    ? `${exact} (${sourceText.value.durationKinds[props.route.source.durationKind]})`
-    : exact
-})
-// Without a date of its own the source is dated only by its extraction.
 const updatedLabel = computed(() => {
   if (props.route.origin !== 'synced' || props.route.source.updatedOnKind === 'extraction') {
     return undefined
@@ -50,38 +43,64 @@ const updatedLabel = computed(() => {
     v-if="description"
     data-description
     :lang="description.lang"
-    class="m-0 max-w-2xl text-base leading-relaxed text-ink-muted"
+    class="m-0 text-base leading-relaxed text-ink-muted"
   >
     {{ description.text }}
   </p>
-  <dl class="fact-list m-0 max-w-none rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] tabular-nums sm:p-6">
-    <dt>{{ labels.duration }}</dt>
-    <dd>{{ duration }}</dd>
-    <dt>{{ labels.distance }}</dt>
-    <dd>{{ facts.distance(route.distanceMeters) }}</dd>
-    <dt>{{ labels.ascent }}</dt>
-    <dd>{{ facts.ascent(route.ascentMeters) }}</dd>
-    <template v-if="route.origin !== 'synced'">
+  <dl
+    data-route-metrics
+    class="m-0 grid grid-cols-1 gap-3 tabular-nums sm:grid-cols-3"
+  >
+    <div class="flex flex-col gap-1 rounded-2xl border border-border bg-surface p-4 shadow-[var(--shadow-card)]">
+      <dt class="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+        {{ labels.duration }}
+      </dt>
+      <dd class="m-0 font-heading text-xl font-bold text-ink">
+        {{ facts.duration(route.intendedDurationMinutes) }}<template v-if="route.origin === 'synced'">
+          {{ ' ' }}<span class="block font-body text-xs font-normal text-ink-muted">({{ sourceText.durationKinds[route.source.durationKind] }})</span>
+        </template>
+      </dd>
+    </div>
+    <div class="flex flex-col gap-1 rounded-2xl border border-border bg-surface p-4 shadow-[var(--shadow-card)]">
+      <dt class="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+        {{ labels.distance }}
+      </dt>
+      <dd class="m-0 font-heading text-xl font-bold text-ink">
+        {{ facts.distance(route.distanceMeters) }}
+      </dd>
+    </div>
+    <div class="flex flex-col gap-1 rounded-2xl border border-border bg-surface p-4 shadow-[var(--shadow-card)]">
+      <dt class="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+        {{ labels.ascent }}
+      </dt>
+      <dd class="m-0 font-heading text-xl font-bold text-ink">
+        {{ facts.ascent(route.ascentMeters) }}
+      </dd>
+    </div>
+  </dl>
+  <div
+    v-if="route.origin !== 'synced'"
+    data-route-manual-meta
+    class="flex flex-col gap-3 rounded-2xl border border-border bg-surface-subtle p-5"
+  >
+    <dl class="fact-list m-0 tabular-nums">
       <dt>{{ text.accessReviewed }}</dt>
       <dd>
         <time :datetime="route.accessReviewedOn">{{ facts.calendarDay(route.accessReviewedOn) }}</time>
       </dd>
       <dt>{{ text.attribution }}</dt>
       <dd>{{ route.rights.publicAttribution }}</dd>
-    </template>
-  </dl>
-  <p
-    v-if="route.origin !== 'synced'"
-    class="m-0 text-sm text-ink-muted"
-  >
-    {{ text.accessNote }}
-  </p>
+    </dl>
+    <p class="m-0 text-sm text-ink-muted">
+      {{ text.accessNote }}
+    </p>
+  </div>
   <section
     v-else
     ref="sourceSection"
     :aria-labelledby="sourceHeadingId"
     data-route-source
-    class="space-y-4 rounded-2xl border border-border bg-surface-subtle p-5 sm:p-6"
+    class="flex flex-col gap-4 rounded-2xl border border-border bg-surface-subtle p-5 sm:p-6"
   >
     <h2
       :id="sourceHeadingId"

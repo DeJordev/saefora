@@ -38,18 +38,18 @@ afterEach(() => {
 describe('RouteForecastContext', () => {
   it.each([
     ['gl', 'Predición consultada', [
-      ['Consulta da predición', 'domingo, 4/10/2026, 09:12 (UTC+02:00)'],
+      ['Consultada', 'domingo, 4/10/2026, 09:12 (UTC+02:00)'],
       ['Modelo', 'WRF'],
       ['Malla', '1km'],
-      ['Instante de referencia da execución', 'domingo, 4/10/2026, 02:00 (UTC+02:00)'],
-      ['Antigüidade da execución no momento da consulta', '7 h 12 min 0 s'],
+      ['Referencia do modelo', 'domingo, 4/10/2026, 02:00 (UTC+02:00)'],
+      ['Antigüidade na consulta', '7 h 12 min 0 s'],
     ]],
     ['es', 'Predicción consultada', [
-      ['Consulta de la predicción', 'domingo, 4/10/2026, 09:12 (UTC+02:00)'],
+      ['Consultada', 'domingo, 4/10/2026, 09:12 (UTC+02:00)'],
       ['Modelo', 'WRF'],
       ['Malla', '1km'],
-      ['Instante de referencia de la ejecución', 'domingo, 4/10/2026, 02:00 (UTC+02:00)'],
-      ['Antigüedad de la ejecución en el momento de la consulta', '7 h 12 min 0 s'],
+      ['Referencia del modelo', 'domingo, 4/10/2026, 02:00 (UTC+02:00)'],
+      ['Antigüedad en la consulta', '7 h 12 min 0 s'],
     ]],
   ] as const)('labels the %s consultation apart from its run', (locale, title, expected) => {
     const context = mountContext(WITH_RUN, 'idle', locale)
@@ -62,8 +62,8 @@ describe('RouteForecastContext', () => {
   })
 
   it.each([
-    ['gl', 'Este resultado non usou ningunha execución da predición.'],
-    ['es', 'Este resultado no usó ninguna ejecución de la predicción.'],
+    ['gl', 'Esta consulta non usou ningunha predición do modelo.'],
+    ['es', 'Esta consulta no usó ninguna predicción del modelo.'],
   ] as const)('shows only the %s consultation when no run was evaluated', (locale, noRun) => {
     const context = mountContext(WITHOUT_RUN, 'idle', locale)
 
@@ -93,8 +93,8 @@ describe('RouteForecastContext', () => {
   })
 
   it.each([
-    ['gl', 'Execución antiga: segue usándose aínda que xa debería haber unha máis recente. Antigüidade indicada no aviso: 25 h 0 min 0 s.'],
-    ['es', 'Ejecución antigua: se sigue utilizando aunque ya debería existir una más reciente. Antigüedad indicada en el aviso: 25 h 0 min 0 s.'],
+    ['gl', 'Predición antiga: leva 25 h 0 min 0 s sen actualizarse e xa debería haber unha máis recente.'],
+    ['es', 'Predicción antigua: lleva 25 h 0 min 0 s sin actualizarse y ya debería haber una más reciente.'],
   ] as const)('shows each supplied %s stale-run warning with its own age', (locale, warning) => {
     const context = mountContext({ ...WITH_RUN, run: { ...RUN, ageSeconds: 90_500, staleAges: [90_000] } }, 'idle', locale)
 
@@ -132,8 +132,8 @@ describe('RouteForecastContext', () => {
   })
 
   it.each([
-    ['gl', 'Actualizando a predición. Mentres tanto amósase a consulta anterior.'],
-    ['es', 'Actualizando la predicción. Mientras tanto se muestra la consulta anterior.'],
+    ['gl', 'Actualizando a predición. Mentres tanto amósase a anterior.'],
+    ['es', 'Actualizando la predicción. Mientras tanto se muestra la anterior.'],
   ] as const)('keeps the %s control mounted, focused and inert while updating', async (locale, progress) => {
     const context = mountContext(WITH_RUN, 'idle', locale)
     ;(context.get('button').element as HTMLButtonElement).focus()
@@ -164,8 +164,8 @@ describe('RouteForecastContext', () => {
   })
 
   it.each([
-    ['gl', 'Non foi posible actualizar a predición. Amósase a consulta anterior, coas súas datas. Téntao de novo.'],
-    ['es', 'No ha sido posible actualizar la predicción. Se muestra la consulta anterior, con sus fechas. Inténtalo de nuevo.'],
+    ['gl', 'Non puidemos actualizar a predición. Mantense a anterior coas súas datas. Téntao de novo.'],
+    ['es', 'No pudimos actualizar la predicción. Se mantiene la anterior con sus fechas. Inténtalo de nuevo.'],
   ] as const)('explains a %s failed update and offers retry from the same control', async (locale, failed) => {
     const context = mountContext(WITH_RUN, 'updating', locale)
     const control = context.get('button').element

@@ -80,15 +80,33 @@ defineExpose({
 <template>
   <section
     aria-labelledby="route-forecast-context-title"
-    class="space-y-4 rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6"
+    class="flex flex-col gap-3 rounded-2xl border border-border bg-surface-subtle p-4 sm:p-5"
   >
-    <h2
-      id="route-forecast-context-title"
-      class="m-0 font-heading text-lg font-semibold text-ink"
-    >
-      {{ text.title }}
-    </h2>
-    <dl class="fact-list m-0 max-w-none rounded-xl border border-border bg-surface-subtle px-4 py-3 tabular-nums">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2
+        id="route-forecast-context-title"
+        class="m-0 font-heading text-base font-semibold text-ink"
+      >
+        {{ text.title }}
+      </h2>
+      <button
+        v-if="refresh !== 'withheld'"
+        ref="control"
+        type="button"
+        :aria-disabled="updating ? 'true' : undefined"
+        class="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-secondary transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-disabled:cursor-not-allowed aria-disabled:opacity-70"
+        @click="onRefresh"
+      >
+        <RefreshCw
+          class="size-4 shrink-0"
+          :class="updating ? 'animate-spin' : undefined"
+          :stroke-width="1.75"
+          aria-hidden="true"
+        />
+        <span>{{ refresh === 'failed' ? text.retry : text.refresh }}</span>
+      </button>
+    </div>
+    <dl class="fact-list m-0 text-sm tabular-nums">
       <dt>{{ text.consultedAt }}</dt>
       <dd>
         <time :datetime="consulted.datetime">{{ consulted.label }}</time>
@@ -125,25 +143,9 @@ defineExpose({
     <p
       role="status"
       aria-live="polite"
-      class="m-0 text-sm text-ink-muted"
+      :class="statusMessage ? 'm-0 text-sm text-ink-muted' : 'visually-hidden'"
     >
       {{ statusMessage }}
     </p>
-    <button
-      v-if="refresh !== 'withheld'"
-      ref="control"
-      type="button"
-      :aria-disabled="updating ? 'true' : undefined"
-      class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full border border-primary bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-disabled:cursor-not-allowed aria-disabled:opacity-70"
-      @click="onRefresh"
-    >
-      <RefreshCw
-        class="size-4 shrink-0"
-        :class="updating ? 'animate-spin' : undefined"
-        :stroke-width="1.75"
-        aria-hidden="true"
-      />
-      <span>{{ refresh === 'failed' ? text.retry : text.refresh }}</span>
-    </button>
   </section>
 </template>

@@ -103,7 +103,7 @@ describe('RouteDetail of a synced route', () => {
 
     expect(detail.get('h1').text()).toBe('Sigüeiro-Santiago')
     expect(detail.get('h1').attributes('lang')).toBe('')
-    expect(rows(detail, '[data-route-facts] > dl')).toEqual([
+    expect(rows(detail, '[data-route-metrics] div')).toEqual([
       ['Duración prevista', '4 h 43 min (estimada por Sae Fora)'],
       ['Distancia', '16,1 km'],
       ['Desnivel positivo', '266 m'],
@@ -114,12 +114,12 @@ describe('RouteDetail of a synced route', () => {
       ['Autoría', 'Turismo de Galicia'],
       ['Atribución', 'Fonte dos datos: Xunta de Galicia'],
       ['Licenza', 'CC BY-SA 4.0'],
-      ['Última actualización do ficheiro', '1/2/2023'],
+      ['Actualización do ficheiro', '1/2/2023'],
       ['Data de extracción', '20/11/2026'],
       ['Modelo de elevacións', 'IGN MDT25: scne.es, CC BY 4.0'],
     ])
     expect(notices(detail)).toEqual([
-      'A fonte describe este trazado como turístico, non como oficial.',
+      'A fonte marca este trazado como turístico, non como oficial.',
       'Sae Fora non comprobou o estado da ruta nin o seu acceso.',
     ])
     expect(detail.findAll('[data-route-source] a').map((link) => [link.text(), link.attributes('href')])).toEqual([
@@ -135,13 +135,13 @@ describe('RouteDetail of a synced route', () => {
     const detail = mountDetail('es', route({ name: { text: 'Ruta da Pedra e da Auga', lang: 'gl' }, source: osmSource() }))
 
     expect(detail.get('h1').attributes('lang')).toBe('gl')
-    expect(rows(detail, '[data-route-facts] > dl')[0]).toEqual(['Duración prevista', '4 h 43 min (indicada por la fuente)'])
+    expect(rows(detail, '[data-route-metrics] div')[0]).toEqual(['Duración prevista', '4 h 43 min (indicada por la fuente)'])
     expect(rows(detail, '[data-route-source] > dl').map(([term]) => term)).toEqual([
-      'Fuente', 'Autoría', 'Atribución', 'Licencia', 'Última actualización del registro en la fuente',
+      'Fuente', 'Autoría', 'Atribución', 'Licencia', 'Actualizada en la fuente',
       'Fecha de extracción', 'Modelo de elevaciones',
     ])
     expect(notices(detail)).toEqual([
-      'Los datos de esta ruta proceden de la comunidad de OpenStreetMap, incluida su referencia como ruta homologada.',
+      'Datos aportados por la comunidad de OpenStreetMap, incluida la referencia como ruta homologada.',
       'Sae Fora no ha comprobado el estado de la ruta ni su acceso.',
     ])
   })
@@ -161,7 +161,7 @@ describe('RouteDetail of a synced route', () => {
     expect(detail.text()).not.toContain('data de revisión do acceso')
     expect(detail.text()).not.toContain('data da última revisión')
     // The methodology carries the same limit in place of the review date.
-    expect(detail.findAll('details > p').at(-1)?.text()).toBe('Sae Fora non comprobou o estado da ruta nin o seu acceso.')
+    expect(detail.findAll('details p').at(-1)?.text()).toBe('Sae Fora non comprobou o estado da ruta nin o seu acceso.')
   })
 
   it('marks a source description as Galician in the Spanish interface', () => {
