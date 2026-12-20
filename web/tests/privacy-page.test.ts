@@ -79,5 +79,6 @@ describe.each(locales)('$code privacy and terms', ({ code, page, title, path, al
       expect(section.querySelector('h2')?.textContent).toBeTruthy()
       expect(section.textContent).toMatch(disclosures[index]!)
     }
+    expect(html).not.toMatch(/\bspace-y-/)
   })
 })

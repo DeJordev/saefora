@@ -39,10 +39,10 @@ const locales = [
     lang: 'gl',
     url: 'https://saefora.com/',
     title: 'Tempo para o sendeirismo en Galicia · Sae Fora',
-    presentation: 'Información meteorolóxica para escoller rutas de sendeirismo e entender as condicións previstas.',
+    presentation: 'Consulta o tempo previsto para saír camiñar por Galicia e mira que condicións atoparás en cada tramo.',
     entries: [['Escoller unha ruta', '/rutas/'], ['Consultar un punto', '/localizacions/']],
     observations: ['Ver as observacións históricas', '/observacions/'],
-    note: 'As valoracións explican as condicións previstas e non certifican que a actividade sexa segura.',
+    note: 'As valoracións axúdanche a ler a predición, pero non garanten o tempo nin que a saída sexa segura.',
     methodology: ['Como valoramos as condicións', '/metodoloxia/'],
   },
   {
@@ -51,10 +51,10 @@ const locales = [
     lang: 'es',
     url: 'https://saefora.com/es/',
     title: 'Tiempo para el senderismo en Galicia · Sae Fora',
-    presentation: 'Información meteorológica para elegir rutas de senderismo y entender las condiciones previstas.',
+    presentation: 'Consulta el tiempo previsto para salir a caminar por Galicia y mira qué condiciones encontrarás en cada tramo.',
     entries: [['Elegir una ruta', '/es/rutas/'], ['Consultar un punto', '/es/localizaciones/']],
     observations: ['Ver las observaciones históricas', '/es/observaciones/'],
-    note: 'Las valoraciones explican las condiciones previstas y no certifican que la actividad sea segura.',
+    note: 'Las valoraciones te ayudan a leer la predicción, pero no garantizan el tiempo ni que la salida sea segura.',
     methodology: ['Cómo valoramos las condiciones', '/es/metodologia/'],
   },
 ]
@@ -66,6 +66,14 @@ describe.each(locales)('$name home page', (locale) => {
     expect(main.findAll('h1').map((heading) => heading.text())).toEqual(['Sae Fora'])
     expect(main.text()).toContain(locale.presentation)
     expect(main.findAll('.home-entries a').map((link) => [link.text(), link.attributes('href')])).toEqual(locale.entries)
+  })
+
+  it('uses fluid hero width and gap spacing instead of space-y utilities', () => {
+    const wrapper = mount(locale.page)
+    const html = wrapper.html()
+
+    expect(wrapper.find('.home-hero .max-w-2xl').exists()).toBe(false)
+    expect(html).not.toMatch(/\bspace-y-/)
   })
 
   it('offers the observation archive as a secondary entry and a note linked to the methodology', () => {

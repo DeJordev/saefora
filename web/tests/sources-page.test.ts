@@ -70,5 +70,6 @@ describe.each(locales)('$code sources page', ({ code, page, title, path, alterna
     expect(geography?.querySelector('a[href="https://www.scne.es/tablaProductos.html"]')).toBeTruthy()
     expect(code?.querySelector('a[href="https://www.gnu.org/licenses/agpl-3.0.html"]')).toBeTruthy()
     expect(document.querySelectorAll('main a[rel="noreferrer"]')).toHaveLength(19)
+    expect(html).not.toMatch(/\bspace-y-/)
   })
 })

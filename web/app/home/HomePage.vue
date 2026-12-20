@@ -27,7 +27,7 @@ useHead(siteHead({
 <template>
   <main
     id="main-content"
-    class="home space-y-8"
+    class="home flex flex-col gap-8"
   >
     <section class="home-hero relative overflow-hidden rounded-2xl border border-border bg-surface px-6 py-8 sm:px-10 sm:py-12">
       <svg
@@ -49,7 +49,7 @@ useHead(siteHead({
           stroke-width="1"
         />
       </svg>
-      <div class="relative z-10 max-w-2xl space-y-3">
+      <div class="relative z-10 flex flex-col gap-3">
         <p class="mb-0 text-sm font-semibold uppercase tracking-wide text-primary">
           {{ text.title }}
         </p>
@@ -62,10 +62,13 @@ useHead(siteHead({
       </div>
     </section>
 
-    <section aria-labelledby="home-entries">
+    <section
+      aria-labelledby="home-entries"
+      class="flex flex-col gap-5"
+    >
       <h2
         id="home-entries"
-        class="mt-0 mb-4"
+        class="m-0"
       >
         {{ text.entries }}
       </h2>
@@ -75,7 +78,7 @@ useHead(siteHead({
             variant="interactive"
             class="flex h-full flex-col justify-between gap-5"
           >
-            <div class="space-y-3">
+            <div class="flex flex-col gap-3">
               <span class="inline-flex size-11 items-center justify-center rounded-xl bg-surface-subtle text-primary">
                 <Footprints
                   class="size-5"
@@ -97,7 +100,7 @@ useHead(siteHead({
             variant="interactive"
             class="flex h-full flex-col justify-between gap-5"
           >
-            <div class="space-y-3">
+            <div class="flex flex-col gap-3">
               <span class="inline-flex size-11 items-center justify-center rounded-xl bg-surface-subtle text-secondary">
                 <Compass
                   class="size-5"
@@ -118,7 +121,7 @@ useHead(siteHead({
 
       <UiCard
         variant="default"
-        class="home-observations mt-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center"
+        class="home-observations flex flex-col justify-between gap-4 sm:flex-row sm:items-center"
       >
         <div class="flex items-start gap-4">
           <span class="inline-flex size-11 shrink-0 items-center justify-center rounded-xl bg-surface-subtle text-ink">

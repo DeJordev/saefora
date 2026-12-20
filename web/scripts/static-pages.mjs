@@ -55,19 +55,19 @@ function sectionPage(section, locale, { content, forbidden = [] }) {
 
 const homeContent = {
   gl: [
-    'Información meteorolóxica para escoller rutas de sendeirismo e entender as condicións previstas.',
+    'Consulta o tempo previsto para saír camiñar por Galicia e mira que condicións atoparás en cada tramo.',
     '<a href="/rutas/">Escoller unha ruta</a>',
     '<a href="/localizacions/">Consultar un punto</a>',
     '<a href="/observacions/">Ver as observacións históricas</a>',
-    'As valoracións explican as condicións previstas e non certifican que a actividade sexa segura.',
+    'As valoracións axúdanche a ler a predición, pero non garanten o tempo nin que a saída sexa segura.',
     '<a href="/metodoloxia/">Como valoramos as condicións</a>',
   ],
   es: [
-    'Información meteorológica para elegir rutas de senderismo y entender las condiciones previstas.',
+    'Consulta el tiempo previsto para salir a caminar por Galicia y mira qué condiciones encontrarás en cada tramo.',
     '<a href="/es/rutas/">Elegir una ruta</a>',
     '<a href="/es/localizaciones/">Consultar un punto</a>',
     '<a href="/es/observaciones/">Ver las observaciones históricas</a>',
-    'Las valoraciones explican las condiciones previstas y no certifican que la actividad sea segura.',
+    'Las valoraciones te ayudan a leer la predicción, pero no garantizan el tiempo ni que la salida sea segura.',
     '<a href="/es/metodologia/">Cómo valoramos las condiciones</a>',
   ],
 }

@@ -75,14 +75,14 @@ function footer(locale, section) {
 
 const mainContent = {
   home: {
-    gl: '<h1>Sae Fora</h1><p>Información meteorolóxica para escoller rutas de sendeirismo e entender as condicións previstas.</p>'
+    gl: '<h1>Sae Fora</h1><p>Consulta o tempo previsto para saír camiñar por Galicia e mira que condicións atoparás en cada tramo.</p>'
       + '<ul><li><a href="/rutas/">Escoller unha ruta</a></li><li><a href="/localizacions/">Consultar un punto</a></li></ul>'
       + '<p><a href="/observacions/">Ver as observacións históricas</a></p>'
-      + '<p>As valoracións explican as condicións previstas e non certifican que a actividade sexa segura. <a href="/metodoloxia/">Como valoramos as condicións</a></p>',
-    es: '<h1>Sae Fora</h1><p>Información meteorológica para elegir rutas de senderismo y entender las condiciones previstas.</p>'
+      + '<p>As valoracións axúdanche a ler a predición, pero non garanten o tempo nin que a saída sexa segura. <a href="/metodoloxia/">Como valoramos as condicións</a></p>',
+    es: '<h1>Sae Fora</h1><p>Consulta el tiempo previsto para salir a caminar por Galicia y mira qué condiciones encontrarás en cada tramo.</p>'
       + '<ul><li><a href="/es/rutas/">Elegir una ruta</a></li><li><a href="/es/localizaciones/">Consultar un punto</a></li></ul>'
       + '<p><a href="/es/observaciones/">Ver las observaciones históricas</a></p>'
-      + '<p>Las valoraciones explican las condiciones previstas y no certifican que la actividad sea segura. <a href="/es/metodologia/">Cómo valoramos las condiciones</a></p>',
+      + '<p>Las valoraciones te ayudan a leer la predicción, pero no garantizan el tiempo ni que la salida sea segura. <a href="/es/metodologia/">Cómo valoramos las condiciones</a></p>',
   },
   routes: {
     gl: '<h1>Rutas de sendeirismo</h1><p>Cargando as rutas.</p>',
@@ -420,8 +420,8 @@ const rejectedArtifacts = [
   },
   {
     name: 'a home page without its methodology note',
-    mutate: replaceInHome('As valoracións explican as condicións previstas e non certifican que a actividade sexa segura.', ''),
-    message: /\/index\.html does not contain "As valoracións explican/,
+    mutate: replaceInHome('As valoracións axúdanche a ler a predición, pero non garanten o tempo nin que a saída sexa segura.', ''),
+    message: /\/index\.html does not contain "As valoracións axúdanche/,
   },
   {
     name: 'a safety promise on the home page',

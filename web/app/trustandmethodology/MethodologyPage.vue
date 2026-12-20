@@ -26,11 +26,11 @@ useHead(siteHead({ locale, title: text.title, description: text.description, pat
 <template>
   <main
     id="main-content"
-    class="editorial space-y-6"
+    class="editorial flex flex-col gap-6"
   >
-    <div class="space-y-3">
+    <div class="flex flex-col gap-3">
       <h1>{{ text.title }}</h1>
-      <p class="text-lg text-ink-muted">
+      <p class="m-0 text-lg text-ink-muted">
         {{ text.introduction }}
       </p>
     </div>
@@ -38,7 +38,7 @@ useHead(siteHead({ locale, title: text.title, description: text.description, pat
     <UiCard
       as="section"
       variant="default"
-      class="space-y-4"
+      class="gap-4"
     >
       <template #header>
         <h2 class="mt-0 mb-0">
@@ -49,7 +49,7 @@ useHead(siteHead({ locale, title: text.title, description: text.description, pat
         </p>
       </template>
 
-      <ul class="mx-0 mt-0 flex list-none flex-wrap items-center gap-2 p-0">
+      <ul class="m-0 flex list-none flex-wrap items-center gap-2 p-0">
         <li
           v-for="item in precedence"
           :key="item.tone"
@@ -62,18 +62,20 @@ useHead(siteHead({ locale, title: text.title, description: text.description, pat
         </li>
       </ul>
 
-      <p>{{ text.indicators }}</p>
+      <p class="m-0">
+        {{ text.indicators }}
+      </p>
 
       <div class="grid gap-4 md:grid-cols-2">
         <UiCard
           as="div"
           variant="subtle"
-          class="space-y-2"
+          class="gap-2"
         >
-          <h3 class="mt-0">
+          <h3 class="m-0">
             {{ text.limitingHeading }}
           </h3>
-          <p class="mb-0">
+          <p class="m-0">
             {{ text.limitingExample }}
           </p>
         </UiCard>
@@ -81,12 +83,12 @@ useHead(siteHead({ locale, title: text.title, description: text.description, pat
         <UiCard
           as="div"
           variant="subtle"
-          class="space-y-2"
+          class="gap-2"
         >
-          <h3 class="mt-0">
+          <h3 class="m-0">
             {{ text.missingHeading }}
           </h3>
-          <p class="mb-0">
+          <p class="m-0">
             {{ text.missingExample }}
           </p>
         </UiCard>
@@ -100,14 +102,18 @@ useHead(siteHead({ locale, title: text.title, description: text.description, pat
     <UiCard
       as="section"
       variant="default"
-      class="space-y-3"
+      class="gap-3"
     >
-      <h2 class="mt-0">
+      <h2 class="m-0">
         {{ text.observations }}
       </h2>
-      <p>{{ text.source }}</p>
-      <p>{{ text.coverage }}</p>
-      <p class="mb-0">
+      <p class="m-0">
+        {{ text.source }}
+      </p>
+      <p class="m-0">
+        {{ text.coverage }}
+      </p>
+      <p class="m-0">
         <a :href="observationPaths[locale]">{{ text.archive }}</a>
       </p>
     </UiCard>

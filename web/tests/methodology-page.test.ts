@@ -80,5 +80,6 @@ describe.each(locales)('$code methodology page', (locale) => {
       expect(html).toMatch(content)
     }
     expect(html).not.toMatch(/<(form|input|button|noscript)\b/)
+    expect(html).not.toMatch(/\bspace-y-/)
   })
 })

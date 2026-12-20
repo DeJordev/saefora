@@ -15,7 +15,7 @@ useHead(siteHead({ locale, title: text.title, description: text.description, pat
 <template>
   <main
     id="main-content"
-    class="editorial space-y-6"
+    class="editorial flex flex-col gap-6"
   >
     <h1>{{ text.title }}</h1>
 
@@ -25,19 +25,21 @@ useHead(siteHead({ locale, title: text.title, description: text.description, pat
         :key="section.heading"
         as="section"
         variant="default"
-        class="space-y-3"
+        class="gap-3"
       >
-        <h2 class="mt-0">
+        <h2 class="m-0">
           {{ section.heading }}
         </h2>
         <template
           v-for="entry in section.entries"
           :key="entry.description"
         >
-          <p>{{ entry.description }}</p>
+          <p class="m-0">
+            {{ entry.description }}
+          </p>
           <ul
             v-if="entry.links"
-            class="mb-0 space-y-1"
+            class="m-0 flex flex-col gap-1"
           >
             <li
               v-for="{ reference, label } in entry.links"

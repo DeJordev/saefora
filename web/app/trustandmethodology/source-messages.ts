@@ -49,11 +49,11 @@ export const sourceMessages: Record<'gl' | 'es', SourceCopy> = {
         heading: 'Predición e observacións',
         entries: [
           {
-            description: 'MeteoGalicia (Xunta de Galicia) fornece a predición do modelo WRF de 1 km a través de MeteoSIX. Sae Fora úsaa para valorar as xanelas de sendeirismo. A ficha de MeteoSIX en Abert@s indica CC BY-SA 4.0.',
+            description: 'MeteoGalicia (Xunta de Galicia) publica a predición do modelo WRF de 1 km a través de MeteoSIX. Sae Fora úsaa para valorar os tramos de sendeirismo. A ficha en Abert@s indica licenza CC BY-SA 4.0.',
             links: [{ reference: 'meteosix', label: 'Ficha de MeteoSIX en Abert@s' }],
           },
           {
-            description: 'A rede de estacións de MeteoGalicia fornece os datos que Sae Fora presenta no arquivo de observacións e usa nas comparacións de días e anos. Abert@s indica CC BY-SA 4.0 nas fichas dos datos diarios e do histórico horario. O arquivo identifica a fonte xunto ás medidas.',
+            description: 'Os datos do arquivo histórico veñen da rede de estacións de MeteoGalicia, con licenza CC BY-SA 4.0 indicada por Abert@s nos conxuntos diarios e horarios. Xunto a cada medida mostramos a súa fonte.',
             links: [
               { reference: 'dailyStations', label: 'Ficha dos datos diarios das estacións' },
               { reference: 'hourlyStations', label: 'Ficha do histórico horario das estacións' },
@@ -65,7 +65,7 @@ export const sourceMessages: Record<'gl' | 'es', SourceCopy> = {
         heading: 'Rutas',
         entries: [
           {
-            description: 'O catálogo incorpora trazados e datos comunitarios de OpenStreetMap baixo ODbL 1.0, con crédito a © OpenStreetMap contributors. Turismo de Galicia fornece, a través da Xunta de Galicia, os trazados turísticos non oficiais das etapas dos Camiños de Santiago en nove conxuntos de Abert@s. As fichas deses conxuntos indican CC BY-SA 4.0. O crédito é «Fonte dos datos: Xunta de Galicia»; a ficha da ruta indica a data de actualización cando está dispoñible.',
+            description: 'O catálogo incorpora trazados comunitarios de OpenStreetMap baixo ODbL 1.0 (© OpenStreetMap contributors) e os trazados turísticos non oficiais das etapas dos Camiños de Santiago publicados por Turismo de Galicia en nove conxuntos de Abert@s baixo CC BY-SA 4.0. O crédito é «Fonte dos datos: Xunta de Galicia» e na ficha mostramos a data de actualización cando a fonte a facilita.',
             links: [
               { reference: 'openStreetMap', label: 'Atribución e licenza de OpenStreetMap' },
               { reference: 'caminoFrances', label: 'Ficha do Camiño Francés en Abert@s' },
@@ -81,7 +81,7 @@ export const sourceMessages: Record<'gl' | 'es', SourceCopy> = {
             ],
           },
           {
-            description: 'A ficha dunha ruta sincronizada identifica o rexistro, o crédito e a licenza da súa fonte. A sincronización non inclúe unha revisión manual individual do estado ou do acceso. Nunha ruta revisada manualmente, a ficha indica a última revisión do acceso e a atribución aplicable. As condicións de reutilización que non consten na fonte ou na ficha quedan sen documentar.',
+            description: 'Cada ruta sincronizada indica na súa ficha o rexistro, o crédito e a licenza de orixe, sen revisión manual individual do estado nin do acceso. Nunha ruta revisada manualmente constan a última revisión do acceso e a atribución aplicable. Se a fonte non especifica condicións de reutilización, quedan sen documentar.',
           },
         ],
       },
@@ -124,11 +124,11 @@ export const sourceMessages: Record<'gl' | 'es', SourceCopy> = {
         heading: 'Predicción y observaciones',
         entries: [
           {
-            description: 'MeteoGalicia (Xunta de Galicia) proporciona la predicción del modelo WRF de 1 km a través de MeteoSIX. Sae Fora la utiliza para valorar las ventanas de senderismo. La ficha de MeteoSIX en Abert@s indica CC BY-SA 4.0.',
+            description: 'MeteoGalicia (Xunta de Galicia) publica la predicción del modelo WRF de 1 km a través de MeteoSIX. Sae Fora la usa para valorar los tramos de senderismo. La ficha en Abert@s indica licencia CC BY-SA 4.0.',
             links: [{ reference: 'meteosix', label: 'Ficha de MeteoSIX en Abert@s' }],
           },
           {
-            description: 'La red de estaciones de MeteoGalicia proporciona los datos que Sae Fora presenta en el archivo de observaciones y utiliza en las comparaciones de días y años. Abert@s indica CC BY-SA 4.0 en las fichas de los datos diarios y del histórico horario. El archivo identifica la fuente junto a las medidas.',
+            description: 'Los datos del archivo histórico vienen de la red de estaciones de MeteoGalicia, con licencia CC BY-SA 4.0 indicada por Abert@s en los conjuntos diarios y horarios. Junto a cada medida mostramos su fuente.',
             links: [
               { reference: 'dailyStations', label: 'Ficha de los datos diarios de las estaciones' },
               { reference: 'hourlyStations', label: 'Ficha del histórico horario de las estaciones' },
@@ -140,7 +140,7 @@ export const sourceMessages: Record<'gl' | 'es', SourceCopy> = {
         heading: 'Rutas',
         entries: [
           {
-            description: 'El catálogo incorpora trazados y datos comunitarios de OpenStreetMap bajo ODbL 1.0, con crédito a © OpenStreetMap contributors. Turismo de Galicia proporciona, a través de la Xunta de Galicia, los trazados turísticos no oficiales de las etapas de los Caminos de Santiago en nueve conjuntos de Abert@s. Las fichas de esos conjuntos indican CC BY-SA 4.0. El crédito es «Fonte dos datos: Xunta de Galicia» y la ficha de la ruta indica la fecha de actualización cuando está disponible.',
+            description: 'El catálogo incorpora trazados comunitarios de OpenStreetMap bajo ODbL 1.0 (© OpenStreetMap contributors) y los trazados turísticos no oficiales de las etapas de los Caminos de Santiago publicados por Turismo de Galicia en nueve conjuntos de Abert@s bajo CC BY-SA 4.0. El crédito es «Fonte dos datos: Xunta de Galicia» y en la ficha mostramos la fecha de actualización cuando la fuente la facilita.',
             links: [
               { reference: 'openStreetMap', label: 'Atribución y licencia de OpenStreetMap' },
               { reference: 'caminoFrances', label: 'Ficha del Camino Francés en Abert@s' },
@@ -156,7 +156,7 @@ export const sourceMessages: Record<'gl' | 'es', SourceCopy> = {
             ],
           },
           {
-            description: 'La ficha de una ruta sincronizada identifica el registro, el crédito y la licencia de su fuente. La sincronización no incluye una revisión manual individual del estado o del acceso. En una ruta revisada manualmente, la ficha indica la última revisión del acceso y la atribución aplicable. Las condiciones de reutilización que no consten en la fuente o en la ficha quedan sin documentar.',
+            description: 'Cada ruta sincronizada indica en su ficha el registro, el crédito y la licencia de origen, sin revisión manual individual del estado ni del acceso. En una ruta revisada manualmente constan la última revisión del acceso y la atribución aplicable. Si la fuente no especifica condiciones de reutilización, quedan sin documentar.',
           },
         ],
       },

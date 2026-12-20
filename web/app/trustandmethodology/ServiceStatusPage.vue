@@ -88,11 +88,11 @@ async function readForecast(signal: AbortSignal) {
 <template>
   <main
     id="main-content"
-    class="editorial space-y-6"
+    class="editorial flex flex-col gap-6"
   >
-    <div class="space-y-3">
+    <div class="flex flex-col gap-3">
       <h1>{{ text.title }}</h1>
-      <p class="text-lg text-ink-muted">
+      <p class="m-0 text-lg text-ink-muted">
         {{ text.intro }}
       </p>
     </div>
@@ -103,7 +103,7 @@ async function readForecast(signal: AbortSignal) {
         variant="default"
         class="flex flex-col justify-between gap-4"
       >
-        <div class="space-y-3">
+        <div class="flex flex-col gap-3">
           <div class="flex flex-col items-start gap-2">
             <h2
               id="api-heading"
@@ -132,7 +132,7 @@ async function readForecast(signal: AbortSignal) {
         variant="default"
         class="flex flex-col justify-between gap-4"
       >
-        <div class="space-y-3">
+        <div class="flex flex-col gap-3">
           <div class="flex flex-col items-start gap-2">
             <h2
               id="forecast-heading"

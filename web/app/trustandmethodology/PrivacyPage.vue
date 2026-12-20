@@ -16,7 +16,7 @@ useHead(siteHead({ locale, title: text.title, description: text.description, pat
 <template>
   <main
     id="main-content"
-    class="editorial space-y-6"
+    class="editorial flex flex-col gap-6"
   >
     <h1>{{ text.title }}</h1>
 
@@ -26,15 +26,15 @@ useHead(siteHead({ locale, title: text.title, description: text.description, pat
         :key="heading"
         as="section"
         variant="default"
-        class="space-y-3"
+        class="gap-3"
       >
-        <h2 class="mt-0">
+        <h2 class="m-0">
           {{ heading }}
         </h2>
         <p
           v-for="paragraph in paragraphs"
           :key="paragraph"
-          class="last:mb-0"
+          class="m-0"
         >
           {{ paragraph }}
         </p>
