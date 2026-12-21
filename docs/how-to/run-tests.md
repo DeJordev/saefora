@@ -348,9 +348,11 @@ metadatos, carcasa sen JavaScript e API non dispoñible) e
 `web/tests/e2e/route-detail-refresh.spec.ts` (actualización e metodoloxía),
 `web/tests/e2e/route-detail-map.spec.ts` (o mapa da ficha) e
 `web/tests/e2e/route-detail-smoke.spec.ts` (a proba real da ficha),
-`web/tests/e2e/trust-and-methodology.spec.ts` (as páxinas de confianza) e
+`web/tests/e2e/trust-and-methodology.spec.ts` (as páxinas de confianza),
 `web/tests/e2e/visual-system.spec.ts` (enlace para saltar ao contido, fontes
-propias e temas claro e escuro). Os demais módulos dese
+propias e temas claro e escuro) e `web/tests/e2e/locales.spec.ts` (nos cinco
+idiomas: seccións con Axe nos dous temas a 320 px e 640 px, cambio de idioma
+por teclado conservando consulta e fragmento, e sen JavaScript). Os demais módulos dese
 directorio pertencen a outros harnesses. Cada proba leva a etiqueta do seu
 escenario (`@ready`, `@unavailable`, `@smoke`, `@detail-ready` ou `@detail-smoke`) e a configuración
 selecciona as do escenario en curso antes de executalas, polo que ningunha

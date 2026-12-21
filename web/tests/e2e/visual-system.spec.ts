@@ -14,6 +14,18 @@ const locales = {
     skipLink: 'Saltar al contenido',
     paths: ['/es/', '/es/rutas/', '/es/localizaciones/', '/es/observaciones/', '/es/metodologia/'],
   },
+  en: {
+    skipLink: 'Skip to content',
+    paths: ['/en/', '/en/routes/', '/en/locations/', '/en/observations/', '/en/methodology/'],
+  },
+  fr: {
+    skipLink: 'Aller au contenu',
+    paths: ['/fr/', '/fr/itineraires/', '/fr/lieux/', '/fr/observations/', '/fr/methodologie/'],
+  },
+  de: {
+    skipLink: 'Zum Inhalt springen',
+    paths: ['/de/', '/de/routen/', '/de/orte/', '/de/beobachtungen/', '/de/methodik/'],
+  },
 } as const
 
 async function computed(page: Page, selector: string, property: string) {

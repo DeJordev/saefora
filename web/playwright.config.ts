@@ -22,7 +22,7 @@ export default defineConfig({
     '**/route-detail.spec.ts', '**/route-detail-states.spec.ts',
     '**/route-detail-navigation.spec.ts', '**/route-detail-refresh.spec.ts',
     '**/route-detail-map.spec.ts', '**/route-detail-smoke.spec.ts', '**/trust-and-methodology.spec.ts',
-    '**/visual-system.spec.ts'],
+    '**/visual-system.spec.ts', '**/locales.spec.ts'],
   grep: scenarioGrep(scenario),
   use: {
     baseURL,
