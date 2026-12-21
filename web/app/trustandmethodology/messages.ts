@@ -1,10 +1,15 @@
+import { withGalicianFallback } from '../i18n/locales.ts'
+
 /** Editorial paths and equivalent Galician and Spanish methodology copy. */
 export const methodologyPaths = {
   gl: '/metodoloxia/',
   es: '/es/metodologia/',
+  en: '/en/methodology/',
+  fr: '/fr/methodologie/',
+  de: '/de/methodik/',
 } as const
 
-export const methodologyMessages = {
+export const methodologyMessages = withGalicianFallback({
   gl: {
     title: 'Metodoloxía',
     description: 'Como valora Sae Fora as condicións para o sendeirismo: indicadores, que empeora un tramo, valoración incompleta e alcance do histórico.',
@@ -39,4 +44,4 @@ export const methodologyMessages = {
     coverage: 'La distancia y la diferencia de altitud marcan hasta qué punto una estación representa otro sitio. Además, la calidad y la cobertura real de cada variable deciden cuántos días y años entran en la comparación. El histórico describe solo lo que pasó en la estación.',
     archive: 'Consultar observaciones históricas',
   },
-}
+})

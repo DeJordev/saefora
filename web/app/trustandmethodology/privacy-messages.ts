@@ -1,11 +1,16 @@
+import { withGalicianFallback } from '../i18n/locales.ts'
+
 /** Static privacy and terms entries, by language. */
 export const privacyPaths = {
   gl: '/privacidade-e-condicions/',
   es: '/es/privacidad-y-condiciones/',
+  en: '/en/privacy-and-terms/',
+  fr: '/fr/confidentialite-et-conditions/',
+  de: '/de/datenschutz-und-bedingungen/',
 } as const
 
 /** Editorial account of the consultation data flows and service limits. */
-export const privacyMessages = {
+export const privacyMessages = withGalicianFallback({
   gl: {
     title: 'Privacidade e condicións',
     description: 'Como trata Sae Fora os datos das túas consultas e en que condicións se ofrece o servizo.',
@@ -106,4 +111,4 @@ export const privacyMessages = {
       },
     ],
   },
-} as const
+} as const)

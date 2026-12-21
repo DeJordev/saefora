@@ -1,4 +1,4 @@
-import type { Locale } from '../i18n/messages'
+import { withGalicianFallback } from '../i18n/locales.ts'
 
 /**
  * Canonical Galician and semantically equivalent Spanish strings of the
@@ -7,7 +7,7 @@ import type { Locale } from '../i18n/messages'
  * mention trying again, and every failure keeps coordinates as an
  * alternative.
  */
-export const resolutionMessages = {
+export const resolutionMessages = withGalicianFallback({
   gl: {
     name: 'Nome',
     municipality: 'Concello',
@@ -48,4 +48,4 @@ export const resolutionMessages = {
       timeout: 'El punto del lugar elegido ha tardado demasiado en llegar. Inténtalo de nuevo o escribe las coordenadas.',
     },
   },
-} as const satisfies Record<Locale, unknown>
+} as const satisfies Record<'gl' | 'es', unknown>)

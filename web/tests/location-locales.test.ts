@@ -86,7 +86,7 @@ const placeholderShape = (resources: object) => Object.fromEntries(Object.entrie
 
 describe('location resources', () => {
   it('give Spanish exactly the Galician keys and interpolation placeholders', () => {
-    expect(Object.keys(locationMessages).sort()).toEqual(['es', 'gl'])
+    expect(Object.keys(locationMessages).sort()).toEqual(['de', 'en', 'es', 'fr', 'gl'])
     expect(placeholderShape(locationMessages.es)).toEqual(placeholderShape(locationMessages.gl))
   })
 

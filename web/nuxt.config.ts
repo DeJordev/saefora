@@ -2,6 +2,7 @@ import { readdirSync } from 'node:fs'
 
 import tailwindcss from '@tailwindcss/vite'
 
+import { publishedLocales, type Locale } from './app/i18n/locales'
 import { methodologyPaths } from './app/trustandmethodology/messages'
 import { privacyPaths } from './app/trustandmethodology/privacy-messages'
 import { sourcePaths } from './app/trustandmethodology/source-messages'
@@ -23,6 +24,9 @@ function routeDetailPaths(directory: string): string[] {
     .sort()
   return [SHELL_ROUTE_ID, ...ids].flatMap((id) => [`/rutas/${id}/`, `/es/rutas/${id}/`])
 }
+
+// Path tables name every locale; only the published ones have pages.
+const publishedPaths = (paths: Record<Locale, string>) => publishedLocales.map((locale) => paths[locale])
 
 export default defineNuxtConfig({
   typescript: {
@@ -73,10 +77,10 @@ export default defineNuxtConfig({
       // route facts or coordinates.
       routes: [
         '/rutas/', '/es/rutas/', '/localizacions/', '/es/localizaciones/', '/observacions/', '/es/observaciones/',
-        ...Object.values(methodologyPaths),
-        ...Object.values(sourcePaths),
-        ...Object.values(privacyPaths),
-        ...Object.values(serviceStatusPaths),
+        ...publishedPaths(methodologyPaths),
+        ...publishedPaths(sourcePaths),
+        ...publishedPaths(privacyPaths),
+        ...publishedPaths(serviceStatusPaths),
         ...(routeDetailInput ? routeDetailPaths(routeDetailInput) : []),
       ],
     },

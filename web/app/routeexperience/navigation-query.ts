@@ -50,14 +50,20 @@ export type DateRecognition = {
 
 const CATALOGUE_PARAMETERS: readonly CatalogueParameter[] = ['bbox', 'maxDurationMinutes']
 const DATE_PARAMETER = 'date'
-const catalogueBase: Record<Locale, string> = { gl: '/rutas/', es: '/es/rutas/' }
+const catalogueBase: Record<Locale, string> = {
+  gl: '/rutas/',
+  es: '/es/rutas/',
+  en: '/en/routes/',
+  fr: '/fr/itineraires/',
+  de: '/de/routen/',
+}
 
 // Decimal numbers only: no sign-less infinity, NaN, hexadecimal or whitespace.
 const DECIMAL = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/
 const DIGITS = /^\d+$/
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/
 
-/** The catalogue path for a locale: Galician unprefixed, Spanish under /es/. */
+/** The catalogue path for a locale: Galician unprefixed, the rest under their language code. */
 export function cataloguePath(locale: Locale): string {
   return catalogueBase[locale]
 }

@@ -69,7 +69,7 @@ onMounted(() => {
     <div class="site-header-controls">
       <LanguageSwitch
         :locale="page.locale"
-        :alternate-path="page.alternatePath"
+        :alternate-paths="page.alternatePaths"
         :carries-address-state="page.carriesAddressState"
       />
       <div

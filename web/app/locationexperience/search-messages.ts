@@ -1,4 +1,4 @@
-import type { Locale } from '../i18n/messages'
+import { withGalicianFallback } from '../i18n/locales.ts'
 
 /**
  * Canonical Galician and semantically equivalent Spanish strings of the
@@ -6,7 +6,7 @@ import type { Locale } from '../i18n/messages'
  * locales. Attribution texts are the licensors' required formulas and stay
  * verbatim in every locale.
  */
-export const searchMessages = {
+export const searchMessages = withGalicianFallback({
   gl: {
     heading: 'Buscar un lugar polo nome',
     disclosure: 'Ao premer «Buscar», o texto envíase a CartoCiudad a través do servidor de Sae Fora; ao Nomenclátor Xeográfico Básico de España (NGBE) só chegan os identificadores dos resultados. Ao escoller un resultado, envíanse só a súa fonte e o seu identificador, a través do mesmo servidor, a CartoCiudad ou ao NGBE para obter o punto que o representa. Mentres escribes non se envía nada. Non podemos garantir como conservan as fontes as peticións nin que estean dispoñibles.',
@@ -94,7 +94,7 @@ export const searchMessages = {
       timeout: 'La búsqueda ha tardado demasiado en responder. Inténtalo de nuevo o escribe las coordenadas.',
     },
   },
-} as const satisfies Record<Locale, unknown>
+} as const satisfies Record<'gl' | 'es', unknown>)
 
 /** Licensor attribution formulas, identical in every locale, each linked to its source. */
 export const searchAttributions = [

@@ -1,13 +1,17 @@
 import type { Locale } from '../i18n/messages'
+import { withGalicianFallback } from '../i18n/locales.ts'
 
 /** Public paths to the direct station selector. */
 export const observationPaths: Record<Locale, string> = {
   gl: '/observacions/',
   es: '/es/observaciones/',
+  en: '/en/observations/',
+  fr: '/fr/observations/',
+  de: '/de/beobachtungen/',
 }
 
 /** Labels for the observation archive in the two public languages. */
-export const observationMessages = {
+export const observationMessages = withGalicianFallback({
   gl: {
     title: 'Observacións históricas',
     description: 'Arquivo de observacións das estacións de MeteoGalicia: resumo diario, detalle horario e comparación coa mesma data doutros anos.',
@@ -178,4 +182,4 @@ export const observationMessages = {
       'VV_MAX_10m': 'Racha máxima',
     },
   },
-} as const
+} as const)

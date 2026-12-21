@@ -1,7 +1,7 @@
-import type { Locale } from '../i18n/messages'
+import { withGalicianFallback } from '../i18n/locales.ts'
 
 /** Localized labels for reusable base UI controls (`app/ui/`). */
-export const uiMessages = {
+export const uiMessages = withGalicianFallback({
   gl: {
     theme: {
       current: {
@@ -100,4 +100,4 @@ export const uiMessages = {
       pageStatus: 'Página {page} de {totalPages}',
     },
   },
-} satisfies Record<Locale, unknown>
+} satisfies Record<'gl' | 'es', unknown>)

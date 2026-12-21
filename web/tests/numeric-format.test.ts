@@ -27,8 +27,8 @@ function withoutGalicianIcu() {
 }
 
 describe('numberLocales', () => {
-  it('falls back from Galician to Spanish and keeps Spanish alone', () => {
-    expect(numberLocales).toEqual({ gl: ['gl', 'es'], es: ['es'] })
+  it('falls back from Galician to Spanish and gives every other locale its own', () => {
+    expect(numberLocales).toEqual({ gl: ['gl', 'es'], es: ['es'], en: ['en-GB'], fr: ['fr'], de: ['de'] })
   })
 
   it('keeps Spanish separators when Galician ICU data is unavailable', () => {

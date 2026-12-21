@@ -9,7 +9,13 @@ import type { Locale } from './messages'
  * would otherwise fall back to English separators; Spanish shares Galician
  * numeric conventions.
  */
-export const numberLocales: Record<Locale, string[]> = { gl: ['gl', 'es'], es: ['es'] }
+export const numberLocales: Record<Locale, string[]> = {
+  gl: ['gl', 'es'],
+  es: ['es'],
+  en: ['en-GB'],
+  fr: ['fr'],
+  de: ['de'],
+}
 
 /**
  * Formats a YYYY-MM-DD calendar day numerically in the interface locale. It

@@ -8,16 +8,15 @@
  */
 import { onMounted, onUnmounted, useTemplateRef } from 'vue'
 
-import type { Locale } from '../i18n/messages'
+import { publishedLocales, type Locale } from '../i18n/locales'
 import { languageNames, siteChromeMessages } from './messages'
 
 const props = defineProps<{
   locale: Locale
-  alternatePath: string
+  alternatePaths: Record<Locale, string>
   carriesAddressState: boolean
 }>()
 
-const languages = Object.keys(languageNames) as Locale[]
 const menu = useTemplateRef<HTMLDetailsElement>('menu')
 
 // The address is read when the link is about to be used rather than tracked:
@@ -26,7 +25,7 @@ const menu = useTemplateRef<HTMLDetailsElement>('menu')
 function carryAddressState(event: Event) {
   if (!props.carriesAddressState) return
   const link = event.currentTarget as HTMLAnchorElement
-  link.setAttribute('href', `${props.alternatePath}${window.location.search}${window.location.hash}`)
+  link.setAttribute('href', `${props.alternatePaths[link.hreflang as Locale]}${window.location.search}${window.location.hash}`)
 }
 
 function closeOnEscape(event: KeyboardEvent) {
@@ -85,7 +84,7 @@ onUnmounted(() => {
     </summary>
     <ul>
       <li
-        v-for="language in languages"
+        v-for="language in publishedLocales"
         :key="language"
       >
         <strong
@@ -95,7 +94,7 @@ onUnmounted(() => {
         >{{ languageNames[language] }}</strong>
         <a
           v-else
-          :href="alternatePath"
+          :href="alternatePaths[language]"
           :hreflang="language"
           :lang="language"
           @focus="carryAddressState"

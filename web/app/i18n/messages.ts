@@ -1,11 +1,12 @@
-/** Supported public locales. */
-export type Locale = 'gl' | 'es'
+import { withGalicianFallback, type Locale } from './locales.ts'
+
+export type { Locale }
 
 /**
  * Canonical Galician and semantically equivalent Spanish interface strings.
  * Components must not define visitor-facing strings.
  */
-export const messages = {
+export const messages = withGalicianFallback({
   gl: {
     brand: 'Sae Fora',
     catalogue: {
@@ -668,4 +669,4 @@ export const messages = {
       },
     },
   },
-} as const
+} as const)

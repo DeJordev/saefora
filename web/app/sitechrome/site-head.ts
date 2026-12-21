@@ -1,9 +1,16 @@
 import { messages, type Locale } from '../i18n/messages'
+import { publishedLocales } from '../i18n/locales'
 
 /** Public origin every canonical and alternate address points to. */
 export const siteOrigin = 'https://saefora.com'
 
-const openGraphLocales: Record<Locale, string> = { gl: 'gl_ES', es: 'es_ES' }
+const openGraphLocales: Record<Locale, string> = {
+  gl: 'gl_ES',
+  es: 'es_ES',
+  en: 'en_GB',
+  fr: 'fr_FR',
+  de: 'de_DE',
+}
 
 /** The translated head facts of one prerendered page. */
 export type SiteHeadInput = {
@@ -19,21 +26,20 @@ export type SiteHeadInput = {
 
 /**
  * Builds the head conventions shared by every prerendered page: language,
- * title, description, canonical, gl/es/x-default alternates and basic Open
- * Graph without an image.
+ * title, description, canonical, the alternates of the published locales plus
+ * x-default, and basic Open Graph without an image.
  */
 export function siteHead({ locale, title, description, paths, website = false }: SiteHeadInput) {
   const brand = messages[locale].brand
   const fullTitle = `${title} · ${brand}`
   const url = `${siteOrigin}${paths[locale]}`
-  const other: Locale = locale === 'gl' ? 'es' : 'gl'
   return {
     title: fullTitle,
     htmlAttrs: { lang: locale },
     link: [
       { rel: 'canonical' as const, href: url },
-      { rel: 'alternate' as const, hreflang: 'gl', href: `${siteOrigin}${paths.gl}` },
-      { rel: 'alternate' as const, hreflang: 'es', href: `${siteOrigin}${paths.es}` },
+      ...publishedLocales.map((language) => (
+        { rel: 'alternate' as const, hreflang: language, href: `${siteOrigin}${paths[language]}` })),
       { rel: 'alternate' as const, hreflang: 'x-default', href: `${siteOrigin}${paths.gl}` },
     ],
     meta: [
@@ -44,7 +50,8 @@ export function siteHead({ locale, title, description, paths, website = false }:
       { property: 'og:description', content: description },
       { property: 'og:url', content: url },
       { property: 'og:locale', content: openGraphLocales[locale] },
-      { property: 'og:locale:alternate', content: openGraphLocales[other] },
+      ...publishedLocales.filter((language) => language !== locale).map((language) => (
+        { property: 'og:locale:alternate', content: openGraphLocales[language] })),
     ],
     script: website
       ? [{

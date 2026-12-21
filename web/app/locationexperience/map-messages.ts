@@ -1,4 +1,4 @@
-import type { Locale } from '../i18n/messages'
+import { withGalicianFallback } from '../i18n/locales.ts'
 
 /**
  * Canonical Galician and semantically equivalent Spanish strings of the
@@ -10,7 +10,7 @@ import type { Locale } from '../i18n/messages'
  * and `prepared` is the polite announcement of a prepared point. The IGN
  * credit keeps the licensor's formula verbatim.
  */
-export const mapMessages = {
+export const mapMessages = withGalicianFallback({
   gl: {
     title: 'Mapa do punto',
     hide: 'Ocultar o mapa',
@@ -75,7 +75,7 @@ export const mapMessages = {
       'CooperativeGesturesHandler.MobileHelpText': 'Usa dos dedos para mover el mapa',
     },
   },
-} as const satisfies Record<Locale, unknown>
+} as const satisfies Record<'gl' | 'es', unknown>)
 
 /** IGN licensor and data-policy pages linked from the HTML credit. */
 export const IGN_LINKS = {

@@ -1,11 +1,16 @@
+import { withGalicianFallback } from '../i18n/locales.ts'
+
 /** Language-equivalent static entries for the service status. */
 export const serviceStatusPaths = {
   gl: '/estado-do-servizo/',
   es: '/es/estado-del-servicio/',
+  en: '/en/service-status/',
+  fr: '/fr/etat-du-service/',
+  de: '/de/dienststatus/',
 }
 
 /** Service status labels and independent outcomes for each public reading. */
-export const serviceStatusMessages = {
+export const serviceStatusMessages = withGalicianFallback({
   gl: {
     title: 'Estado do servizo',
     description: 'Dispoñibilidade da API de Sae Fora e antigüidade da última predición de MeteoGalicia (WRF 1 km) en uso.',
@@ -56,4 +61,4 @@ export const serviceStatusMessages = {
       noRun: 'Sin predicción',
     },
   },
-}
+})

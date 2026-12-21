@@ -1,7 +1,12 @@
+import { withGalicianFallback } from '../i18n/locales.ts'
+
 /** Public entries for the bilingual source and licence inventory. */
 export const sourcePaths = {
   gl: '/fontes-e-licenzas/',
   es: '/es/fuentes-y-licencias/',
+  en: '/en/sources-and-licenses/',
+  fr: '/fr/sources-et-licences/',
+  de: '/de/quellen-und-lizenzen/',
 } as const
 
 /** Publisher references shared by both translations. */
@@ -40,7 +45,7 @@ type SourceCopy = {
 }
 
 /** Source, use and attribution wording for each editorial page. */
-export const sourceMessages: Record<'gl' | 'es', SourceCopy> = {
+export const sourceMessages = withGalicianFallback<Record<'gl' | 'es', SourceCopy>>({
   gl: {
     title: 'Fontes e licenzas',
     description: 'Fontes de datos, licenzas e atribucións de Sae Fora: MeteoGalicia, IGN, CartoCiudad, OpenStreetMap e datos abertos da Xunta de Galicia.',
@@ -191,4 +196,4 @@ export const sourceMessages: Record<'gl' | 'es', SourceCopy> = {
       },
     ],
   },
-}
+})

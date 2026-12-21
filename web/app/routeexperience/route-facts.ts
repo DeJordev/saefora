@@ -34,10 +34,10 @@ export function displayText(text: LocalizedText | SourceName, locale: Locale): D
   if ('lang' in text) {
     return text.lang === locale ? { text: text.text } : { text: text.text, lang: text.lang === 'und' ? '' : text.lang }
   }
-  if (locale === 'gl') {
-    return { text: text.gl }
+  if (locale === 'es' && text.es !== undefined) {
+    return { text: text.es }
   }
-  return text.es === undefined ? { text: text.gl, lang: 'gl' } : { text: text.es }
+  return locale === 'gl' ? { text: text.gl } : { text: text.gl, lang: 'gl' }
 }
 
 /** Builds the fact formatters for one interface locale. */

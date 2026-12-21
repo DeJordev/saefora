@@ -14,7 +14,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { Link2 } from 'lucide-vue-next'
 
 import type { Locale } from '../i18n/messages'
-import { locationMessages } from './messages'
+import { locationPaths, locationMessages } from './messages'
 import { sharedLocationHash, type SharedSelection } from './navigation-query'
 
 const props = withDefaults(defineProps<{
@@ -53,7 +53,7 @@ async function copy(): Promise<void> {
   revoke()
   const attempt = Symbol()
   current = attempt
-  const path = props.locale === 'gl' ? '/localizacions/' : '/es/localizaciones/'
+  const path = locationPaths[props.locale]
   const url = new URL(path, location.origin)
   url.hash = sharedLocationHash({ ...props.selection, date: props.date })
   copyLink.value = url.href

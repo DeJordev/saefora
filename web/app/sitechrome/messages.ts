@@ -1,7 +1,8 @@
 import type { Locale } from '../i18n/messages'
+import { withGalicianFallback } from '../i18n/locales.ts'
 
 /** Site chrome texts, with Galician as the canonical source. */
-export const siteChromeMessages = {
+export const siteChromeMessages = withGalicianFallback({
   gl: {
     skipToContent: 'Saltar ao contido',
     language: 'Idioma',
@@ -46,10 +47,13 @@ export const siteChromeMessages = {
     },
     attribution: 'Predicción: MeteoSIX (MeteoGalicia) · Observaciones: MeteoGalicia · Cartografía: IGN',
   },
-} satisfies Record<Locale, unknown>
+} satisfies Record<'gl' | 'es', unknown>)
 
 /** Each locale's own name, written in that locale, as the language switch shows it. */
 export const languageNames: Record<Locale, string> = {
   gl: 'Galego',
   es: 'Español',
+  en: 'English',
+  fr: 'Français',
+  de: 'Deutsch',
 }

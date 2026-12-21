@@ -1,11 +1,20 @@
-import type { Locale } from '../i18n/messages'
+import { withGalicianFallback, type Locale } from '../i18n/locales.ts'
+
+/** Public paths of the location consultation. */
+export const locationPaths: Record<Locale, string> = {
+  gl: '/localizacions/',
+  es: '/es/localizaciones/',
+  en: '/en/locations/',
+  fr: '/fr/lieux/',
+  de: '/de/orte/',
+}
 
 /**
  * Canonical Galician and semantically equivalent Spanish strings of the
  * location entry, with the same keys and placeholders in both locales;
  * components must not define visitor-facing strings.
  */
-export const locationMessages = {
+export const locationMessages = withGalicianFallback({
   gl: {
     title: 'Localizacións',
     description: 'Valoración das condicións para o sendeirismo nun punto de Galicia, en xanelas de dúas, catro ou seis horas coa predición meteorolóxica.',
@@ -225,4 +234,4 @@ export const locationMessages = {
       },
     },
   },
-} as const satisfies Record<Locale, unknown>
+} as const satisfies Record<'gl' | 'es', unknown>)

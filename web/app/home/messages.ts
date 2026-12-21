@@ -1,7 +1,7 @@
-import type { Locale } from '../i18n/messages'
+import { withGalicianFallback } from '../i18n/locales.ts'
 
 /** Home page texts, with Galician as the canonical source. */
-export const homeMessages = {
+export const homeMessages = withGalicianFallback({
   gl: {
     title: 'Tempo para o sendeirismo en Galicia',
     description: 'Predición de MeteoGalicia interpretada para o sendeirismo: escolle unha ruta ou consulta calquera punto de Galicia para ver as condicións previstas.',
@@ -30,4 +30,4 @@ export const homeMessages = {
     note: 'Las valoraciones te ayudan a leer la predicción, pero no garantizan el tiempo ni que la salida sea segura.',
     methodology: 'Cómo valoramos las condiciones',
   },
-} satisfies Record<Locale, unknown>
+} satisfies Record<'gl' | 'es', unknown>)

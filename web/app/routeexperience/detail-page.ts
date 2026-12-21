@@ -12,6 +12,8 @@ import { messages } from '../i18n/messages'
 import { siteHead } from '../sitechrome/site-head'
 import { displayText } from './route-facts'
 import { isRouteId, routePublication, type RoutePublication } from './route-publication'
+import { byLocale } from '../i18n/locales'
+import { detailPath } from './navigation-query'
 
 /** Document head of a detail page, following the site head conventions. */
 export type DetailHead = ReturnType<typeof siteHead>
@@ -35,13 +37,13 @@ export function detailHead(locale: Locale, publication: RoutePublication | undef
   }
   const { id, name } = publication.route
   const shownName = displayText(name, locale).text
-  // The page type keeps the two locales' titles distinct when a route has
+  // The page type keeps the locales' titles distinct when a route has
   // only a Galician name.
   return siteHead({
     locale,
     title: `${shownName} · ${text.title}`,
     description: text.description.replace('{name}', () => shownName),
-    paths: { gl: `/rutas/${id}/`, es: `/es/rutas/${id}/` },
+    paths: byLocale((target) => detailPath(target, id)),
   })
 }
 
