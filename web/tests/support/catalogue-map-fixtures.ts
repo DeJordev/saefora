@@ -9,16 +9,12 @@
  * requests are matched by their other parameters and a valid area that is
  * either new or the one applied before; requests without an area fall through
  * to the list script. Cartography the map itself cancels after a view change
- * is the only tolerated failed request.
+ * is tolerated by the catalogue fixture, which never records it as a failed
+ * request: how many tiles are cancelled depends on timing.
  */
 import type { Locator, Page, Request, Route } from '@playwright/test'
 
-import {
-  cancelledCartography,
-  guardGeolocation,
-  interceptCartography,
-  STYLE_PATH,
-} from '../e2e/route-detail-map-scenarios.mjs'
+import { guardGeolocation, interceptCartography, STYLE_PATH } from '../e2e/route-detail-map-scenarios.mjs'
 import { type CatalogueLocale, expect, listPath, type ListQuery, test as catalogueTest } from './catalogue-fixtures'
 
 /** Localized catalogue map text, mirroring the reviewed locale resources. */
@@ -84,7 +80,6 @@ type Cartography = {
 export class CatalogueMapFixture {
   readonly #page: Page
   readonly #cartography: Cartography
-  readonly #cancelled: string[] = []
   readonly #answers: AreaAnswer[] = []
   readonly #unmatched: string[] = []
   readonly #areas: string[] = []
@@ -98,11 +93,6 @@ export class CatalogueMapFixture {
   /** Installs cartography, geolocation guard and area route before navigation. */
   static async install(page: Page, baseURL: string): Promise<CatalogueMapFixture> {
     const fixture = new CatalogueMapFixture(page, await interceptCartography(page, baseURL))
-    page.on('requestfailed', (request) => {
-      if (cancelledCartography(`failed ${request.url()} ${request.failure()?.errorText}`)) {
-        fixture.#cancelled.push(request.url())
-      }
-    })
     await guardGeolocation(page)
     await page.route((url) => url.pathname === listPath && url.searchParams.has('bbox'), (route) => fixture.#answer(route))
     return fixture
@@ -126,11 +116,6 @@ export class CatalogueMapFixture {
   /** URLs of the answered area requests, for matching an induced failure. */
   get requests(): readonly string[] {
     return this.#requests
-  }
-
-  /** Cartography requests the map cancelled, to tolerate exactly those. */
-  get cancelledCartography(): string[] {
-    return [...this.#cancelled]
   }
 
   /** The style URL, whose induced 500 a failure case tolerates. */

@@ -130,7 +130,7 @@ function limit(row: CandidateRow): string | undefined {
       @select="selectedKey = $event"
       @toggle-group="toggleGroup"
     />
-    <div class="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
+    <div class="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
       <ol
         class="candidate-windows m-0 flex list-none flex-col gap-2 p-0"
         :aria-label="text.candidates"

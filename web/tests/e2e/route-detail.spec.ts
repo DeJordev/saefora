@@ -205,6 +205,12 @@ for (const viewport of viewports) {
           .toEqual(indicatorOrder)
         await expect(conditionsPanel(page).locator('[data-principal]')).toHaveCount(0)
         await expect(summary(page).locator('[data-timeline-bar][aria-checked="true"]')).toHaveCount(1)
+        // Each solar time reads on one line, never broken between digits.
+        expect(await conditionsPanel(page).locator('[data-indicator="daylight"] div time').evaluateAll((times) => times.map((time) => {
+          const range = document.createRange()
+          range.selectNodeContents(time)
+          return range.getClientRects().length
+        }))).toEqual([1, 1])
         await expectNoHorizontalOverflow(page)
         expect(await detail.blockingAxeViolations(testInfo)).toEqual([])
       })
@@ -229,6 +235,12 @@ for (const viewport of viewports) {
         await page.keyboard.press('Enter')
         await expect(rows.nth(2)).toBeFocused()
         await expect(conditionsPanel(page).locator('[data-principal]')).toHaveText(locale.rainLimit)
+        // The five-point snow matrix scrolls inside its panel, never the page.
+        await conditionsPanel(page).locator('[data-snow] summary').click()
+        await expect(conditionsPanel(page).locator('[data-snow] thead th')).toHaveCount(6)
+        await expectNoHorizontalOverflow(page)
+        expect(await detail.blockingAxeViolations(testInfo)).toEqual([])
+        await rows.nth(2).focus()
         await tabTo(page, rows.nth(3))
         await page.keyboard.press('Space')
         await expect.poll(() => selection(page)).toEqual([false, false, false, true])

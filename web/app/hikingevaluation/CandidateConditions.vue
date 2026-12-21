@@ -109,7 +109,7 @@ const Segments: FunctionalComponent<{ segments: EvidenceSegment[] }> = ({ segmen
         <template v-if="row.headline">
           <div
             v-if="row.headline.daylight"
-            class="grid grid-cols-2 gap-2"
+            class="grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-2"
           >
             <div class="flex min-w-0 items-center gap-2 rounded-lg border border-border/70 bg-surface px-2.5 py-2">
               <Sunrise
@@ -120,7 +120,7 @@ const Segments: FunctionalComponent<{ segments: EvidenceSegment[] }> = ({ segmen
               <div class="flex min-w-0 flex-col">
                 <span class="text-xs font-medium capitalize text-ink-muted">{{ evidence.sunrise }}</span>
                 <time
-                  class="text-base font-bold leading-tight text-ink tabular-nums"
+                  class="text-base font-bold leading-tight whitespace-nowrap text-ink tabular-nums"
                   :datetime="row.headline.daylight.sunrise.datetime"
                 >{{ row.headline.daylight.sunrise.label }}</time>
               </div>
@@ -134,7 +134,7 @@ const Segments: FunctionalComponent<{ segments: EvidenceSegment[] }> = ({ segmen
               <div class="flex min-w-0 flex-col">
                 <span class="text-xs font-medium capitalize text-ink-muted">{{ evidence.sunset }}</span>
                 <time
-                  class="text-base font-bold leading-tight text-ink tabular-nums"
+                  class="text-base font-bold leading-tight whitespace-nowrap text-ink tabular-nums"
                   :datetime="row.headline.daylight.sunset.datetime"
                 >{{ row.headline.daylight.sunset.label }}</time>
               </div>

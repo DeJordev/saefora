@@ -52,6 +52,10 @@ const mixed = window('2026-10-05T09:00:00Z', '2026-10-05T13:00:00Z', 'mixed', {
 const unfavourable = window('2026-10-05T10:00:00Z', '2026-10-05T14:00:00Z', 'unfavorable', {
   limitingCondition: rainLimit,
   indicators: [known(rainLimit), calm[1], calm[2], calm[3]],
+  // Every route point at two hours: the widest snow matrix a route can show.
+  snowReadings: [1, 2, 3, 4, 5].flatMap((pointOrder) => ['10', '11'].map((hour) => (
+    { pointOrder, instant: `2026-10-05T${hour}:00:00Z`, levelMeters: 1_300 + pointOrder * 97 }
+  ))),
 })
 // One precipitation value is missing, so the window has no category or limit.
 const incomplete = window('2026-10-05T11:00:00Z', '2026-10-05T15:00:00Z', 'incomplete', {

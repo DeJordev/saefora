@@ -87,7 +87,7 @@ for (const viewport of viewports) {
         await tabTo(page, cardLinks(page).first())
         expect(await catalogue.blockingAxeViolations(testInfo)).toEqual([])
         await expectNoHorizontalOverflow(page)
-        catalogue.expectClean({ abortedRequests: catalogueMap.cancelledCartography })
+        catalogue.expectClean()
         await catalogueMap.expectPrivateAndAnswered()
       })
 
@@ -115,7 +115,7 @@ for (const viewport of viewports) {
         await expect(markers(page, text)).toHaveCount(3)
         await expect(mapBlock(page, text).getByText(text.moreRemaining)).toHaveCount(0)
         await expectNoHorizontalOverflow(page)
-        catalogue.expectClean({ abortedRequests: catalogueMap.cancelledCartography })
+        catalogue.expectClean()
         await catalogueMap.expectPrivateAndAnswered()
       })
 
@@ -167,7 +167,7 @@ for (const viewport of viewports) {
         await expect(select).toHaveValue('120')
         expect(new URL(page.url()).searchParams.has('bbox')).toBe(false)
         await expectNoHorizontalOverflow(page)
-        catalogue.expectClean({ abortedRequests: catalogueMap.cancelledCartography })
+        catalogue.expectClean()
         await catalogueMap.expectPrivateAndAnswered()
       })
 
@@ -189,10 +189,7 @@ for (const viewport of viewports) {
 
         await expect(cardLinks(page)).toHaveText([entry.names[0]])
         await expect(mapBlock(page, text).getByText(text.appliedArea)).toBeVisible()
-        catalogue.expectClean({
-          responses: [{ status: 500, url: catalogueMap.requests[0]! }],
-          abortedRequests: catalogueMap.cancelledCartography,
-        })
+        catalogue.expectClean({ responses: [{ status: 500, url: catalogueMap.requests[0]! }] })
         await catalogueMap.expectPrivateAndAnswered()
       })
 
@@ -212,7 +209,7 @@ for (const viewport of viewports) {
         await expect(mapBlock(page, text).getByText(text.appliedArea)).toHaveCount(0)
         await expect(reset).toBeFocused()
         await expectNoHorizontalOverflow(page)
-        catalogue.expectClean({ abortedRequests: catalogueMap.cancelledCartography })
+        catalogue.expectClean()
         await catalogueMap.expectPrivateAndAnswered()
       })
 
@@ -257,10 +254,7 @@ for (const viewport of viewports) {
         await expect(mapControl(page, text)).toBeFocused()
         await expect(markers(page, text)).toHaveCount(1)
         await expectNoHorizontalOverflow(page)
-        catalogue.expectClean({
-          responses: [{ status: 500, url: catalogueMap.styleURL }],
-          abortedRequests: catalogueMap.cancelledCartography,
-        })
+        catalogue.expectClean({ responses: [{ status: 500, url: catalogueMap.styleURL }] })
         await catalogueMap.expectPrivateAndAnswered()
       })
     }

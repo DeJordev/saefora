@@ -140,7 +140,10 @@ const Segments: FunctionalComponent<{ segments: EvidenceSegment[] }> = ({ segmen
     >
       <div
         v-if="summary"
-        class="overflow-x-auto"
+        class="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        role="group"
+        :aria-label="snowText.title"
+        tabindex="0"
       >
         <table class="w-full border-collapse text-left text-xs tabular-nums">
           <thead>
