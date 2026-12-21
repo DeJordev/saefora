@@ -243,9 +243,23 @@ export const messages = {
           title: 'Neve',
           note: 'Información complementaria; non cambia a categoría. Que non haxa avisos non quere dicir que non haxa neve.',
           none: 'Sen datos nin avisos de cota de neve para este tramo.',
-          readings: 'Cotas de neve',
-          /** {value} is the supplied snow level. */
-          reading: 'cota de neve de {value} m',
+          /** {min} and {max} are the supplied lowest and highest snow levels. */
+          range: 'Cota entre {min} m e {max} m',
+          /** {value} is the single supplied snow level value. */
+          single: 'Cota de {value} m',
+          /** {value} is the lowest supplied snow level. */
+          lowest: 'Máis baixa: {value} m',
+          /** {count} is the number of snow readings in the matrix. */
+          detailSummary: 'Ver desglose por punto e hora ({count})',
+          /** {count} is the number of snow readings for a single point. */
+          detailSummarySinglePoint: 'Ver cotas por hora ({count})',
+          absenceSingle: '1 dato de cota de neve sen dispoñibilidade',
+          /** {count} is the number of missing snow readings. */
+          absencesSummary: '{count} datos de cota de neve sen dispoñibilidade',
+          hourColumn: 'Hora',
+          levelColumn: 'Cota',
+          /** {order} is the 1-based point order column header. */
+          pointColumn: 'P{order}',
           absences: 'Cotas de neve que faltan',
           warnings: 'Avisos informativos',
           /** {value} is the supplied lowest snow level. */
@@ -557,8 +571,16 @@ export const messages = {
           title: 'Nieve',
           note: 'Información complementaria; no cambia la categoría. Que no haya avisos no quiere decir que no haya nieve.',
           none: 'Sin datos ni avisos de cota de nieve para este tramo.',
-          readings: 'Cotas de nieve',
-          reading: 'cota de nieve de {value} m',
+          range: 'Cota entre {min} m y {max} m',
+          single: 'Cota de {value} m',
+          lowest: 'Más baja: {value} m',
+          detailSummary: 'Ver desglose por punto y hora ({count})',
+          detailSummarySinglePoint: 'Ver cotas por hora ({count})',
+          absenceSingle: '1 dato de cota de nieve sin disponibilidad',
+          absencesSummary: '{count} datos de cota de nieve sin disponibilidad',
+          hourColumn: 'Hora',
+          levelColumn: 'Cota',
+          pointColumn: 'P{order}',
           absences: 'Cotas de nieve que faltan',
           warnings: 'Avisos informativos',
           nearPoint: 'cota de nieve cerca del punto, mínima de {value} m',

@@ -139,8 +139,10 @@ describe('CandidateConditions', () => {
     expect(indicatorText(conditions, 'temperature')).toContain('-2,5 °C')
     expect(indicatorText(conditions, 'temperature')).toContain('luns, 5/10/2026, 00:00 · punto 2')
     expect(indicatorText(conditions, 'temperature')).not.toContain('ás luns')
-    expect(indicatorText(conditions, 'daylight')).toContain('saída 08:30 · posta 20:10')
+    expect(indicatorText(conditions, 'daylight')).toContain('08:30')
+    expect(indicatorText(conditions, 'daylight')).toContain('20:10')
     expect(indicatorText(conditions, 'daylight')).toContain('valorado ás 20:00 · punto 1')
+    expect(indicatorText(conditions, 'daylight')).not.toMatch(/luns|2026/)
     expect(conditions.get('[data-indicator="daylight"] time[datetime="2026-10-04T06:30:00Z"]').exists()).toBe(true)
     expect(conditions.get('[data-indicator="daylight"] time[datetime="2026-10-04T18:10:00Z"]').exists()).toBe(true)
     expect(conditions.get('[data-indicator="daylight"] time[datetime="2026-10-04T18:00:00Z"]').exists()).toBe(true)
@@ -168,9 +170,9 @@ describe('CandidateConditions', () => {
   })
 
   it.each([
-    ['gl', 'o luns, 5/10/2026, 01:00', 'valorado o luns, 5/10/2026, 01:00 · punto 1'],
-    ['es', 'el lunes, 5/10/2026, 01:00', 'valorado el lunes, 5/10/2026, 01:00 · punto 1'],
-  ] as const)('formats next-day limiting and daylight instants without a bare clock preposition in %s', (locale, principalTime, daylightTime) => {
+    ['gl', 'o luns, 5/10/2026, 01:00', 'valorado ás 01:00 (05/10) · punto 1'],
+    ['es', 'el lunes, 5/10/2026, 01:00', 'valorado a las 01:00 (05/10) · punto 1'],
+  ] as const)('formats next-day limiting and daylight instants with a single short date in %s', (locale, principalTime, daylightTime) => {
     const nextDayRain = {
       indicator: 'precipitation', category: 'unfavorable', pointOrder: 2, instant: '2026-10-04T23:00:00Z', value: 4.5,
     } as const
@@ -193,8 +195,37 @@ describe('CandidateConditions', () => {
 
     expect(conditions.get('[data-principal]').text()).toContain(principalTime)
     expect(conditions.get('[data-principal]').text()).not.toMatch(/ás luns|a las lunes/)
-    expect(indicatorText(conditions, 'daylight')).toContain(daylightTime)
-    expect(indicatorText(conditions, 'daylight')).not.toMatch(/ás luns|a las lunes/)
+    const daylight = indicatorText(conditions, 'daylight')
+    expect(daylight).toContain('08:30')
+    expect(daylight).toContain('20:10')
+    expect(daylight).toContain(daylightTime)
+    expect(daylight).not.toMatch(/luns|lunes|2026/)
+  })
+
+  it('shows the short solar date once when sunrise and sunset fall on the next local day', () => {
+    const conditions = mountConditions(candidate({
+      start: '2026-12-20T19:00:00Z',
+      end: '2026-12-20T23:00:00Z',
+      indicators: [
+        indicator('precipitation'),
+        indicator('wind'),
+        indicator('temperature'),
+        indicator('daylight', {
+          category: 'unfavorable',
+          worstKnown: 'unfavorable',
+          worstObservation: {
+            indicator: 'daylight', category: 'unfavorable', pointOrder: 1, instant: '2026-12-20T21:00:00Z',
+            sunrise: '2026-12-21T08:01:00Z', sunset: '2026-12-21T17:04:00Z',
+          },
+        }),
+      ],
+    }))
+
+    const daylight = indicatorText(conditions, 'daylight')
+    expect(daylight).toContain('09:01')
+    expect(daylight).toContain('18:04')
+    expect(daylight).toContain('valorado ás 22:00 (21/12) · punto 1')
+    expect(daylight).not.toMatch(/luns|2026/)
   })
 
   it('keeps a wind observation without direction and preserves both offsets of the autumn repeated hour', () => {
@@ -315,20 +346,79 @@ describe('CandidateConditions', () => {
     expect(conditions.text()).not.toContain('Factor limitante')
   })
 
-  it('presents every supplied snow reading, absence and warning as information outside the indicators', () => {
+  it('presents snow summary, prominent warning and collapsed detail table outside the indicators', () => {
     const conditions = mountConditions(candidate({
       snowReadings: [{ pointOrder: 3, instant: '2026-10-04T10:00:00Z', levelMeters: 1450 }],
       snowAbsences: [{ indicator: 'snow_level', pointOrder: 2, instant: '2026-10-04T09:00:00Z', cause: 'attempt_failed' }],
       warnings: [{ code: 'snow_level_near_point', pointOrder: 3, instant: '2026-10-04T10:00:00Z', lowestLevelMeters: 1200 }],
     }))
-    const snow = conditions.get('[data-snow]').text()
+    const snow = conditions.get('[data-snow]')
+    const details = snow.get('details')
 
     expect(conditions.findAll('[data-indicator]')).toHaveLength(4)
-    expect(snow).toContain('Información complementaria; non cambia a categoría.')
-    expect(snow).toContain('Que non haxa avisos non quere dicir que non haxa neve.')
-    expect(snow).toContain('Punto 3, 12:00: cota de neve de 1450 m')
-    expect(snow).toContain('Punto 2, 11:00: fallou a descarga deste dato')
-    expect(snow).toContain('Punto 3, 12:00: cota de neve preto do punto, mínima de 1200 m')
+    expect(snow.text()).toContain('Información complementaria; non cambia a categoría.')
+    expect(snow.text()).toContain('Que non haxa avisos non quere dicir que non haxa neve.')
+    expect(snow.get('[data-snow-summary]').text()).toContain('Cota de 1450 m')
+    expect(snow.text()).toContain('Punto 3, 12:00: cota de neve preto do punto, mínima de 1200 m')
+    expect(details.attributes('open')).toBeUndefined()
+    expect(details.findAll('thead th').map((cell) => cell.text())).toEqual(['Hora', 'Cota'])
+    expect(details.get('table').text()).toContain('1450 m')
+    expect(details.text()).toContain('Punto 2, 11:00: fallou a descarga deste dato')
+  })
+
+  it('summarizes multi-point snow readings as a range with a collapsed hour × point matrix', () => {
+    const readings = [
+      { pointOrder: 1, instant: '2026-10-04T08:00:00Z', levelMeters: 1883 },
+      { pointOrder: 2, instant: '2026-10-04T08:00:00Z', levelMeters: 1806 },
+      { pointOrder: 3, instant: '2026-10-04T08:00:00Z', levelMeters: 1793 },
+      { pointOrder: 4, instant: '2026-10-04T08:00:00Z', levelMeters: 1770 },
+      { pointOrder: 5, instant: '2026-10-04T08:00:00Z', levelMeters: 1774 },
+      { pointOrder: 1, instant: '2026-10-04T09:00:00Z', levelMeters: 1578.5 },
+      { pointOrder: 5, instant: '2026-10-04T09:00:00Z', levelMeters: 1374 },
+    ] as const
+    const conditions = mountConditions(candidate({ snowReadings: [...readings] }))
+    const snow = conditions.get('[data-snow]')
+    const details = snow.get('details')
+
+    expect(snow.get('[data-snow-summary]').text()).toContain('Cota entre 1374 m e 1883 m')
+    expect(snow.get('[data-snow-summary]').text()).toContain('Máis baixa: 1374 m · P5, 11:00')
+    expect(details.attributes('open')).toBeUndefined()
+    expect(details.findAll('thead th').map((cell) => cell.text())).toEqual(['Hora', 'P1', 'P2', 'P3', 'P4', 'P5'])
+    expect(details.findAll('tbody tr')).toHaveLength(2)
+    expect(details.get('table').text()).toContain('1578,5 m')
+    expect(details.get('table').text()).toContain('—')
+  })
+
+  it('shows absence count without an invented range when only snow absences are present', () => {
+    const conditions = mountConditions(candidate({
+      snowAbsences: [
+        { indicator: 'snow_level', pointOrder: 1, instant: '2026-10-04T08:00:00Z', cause: 'missing' },
+        { indicator: 'snow_level', pointOrder: 2, instant: '2026-10-04T09:00:00Z', cause: 'source_absent' },
+      ],
+    }))
+    const snow = conditions.get('[data-snow]')
+
+    expect(snow.find('[data-snow-summary]').exists()).toBe(false)
+    expect(snow.text()).toContain('2 datos de cota de neve sen dispoñibilidade')
+    expect(snow.get('details').attributes('open')).toBeUndefined()
+    expect(snow.get('details').find('table').exists()).toBe(false)
+    expect(snow.get('details').text()).toContain('Punto 1, 10:00: falta o dato')
+  })
+
+  it.each([
+    ['gl', '1 dato de cota de neve sen dispoñibilidade'],
+    ['es', '1 dato de cota de nieve sin disponibilidad'],
+  ] as const)('uses singular grammar when only one snow absence is present in %s', (locale, expected) => {
+    const conditions = mountConditions(candidate({
+      snowAbsences: [
+        { indicator: 'snow_level', pointOrder: 1, instant: '2026-10-04T08:00:00Z', cause: 'missing' },
+      ],
+    }), locale)
+    const snow = conditions.get('[data-snow]')
+
+    expect(snow.find('[data-snow-summary]').exists()).toBe(false)
+    expect(snow.text()).toContain(expected)
+    expect(snow.get('details > summary').text()).toBe(expected)
   })
 
   it.each([

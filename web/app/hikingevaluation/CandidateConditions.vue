@@ -11,16 +11,16 @@
  * turns missing data into weather. It performs no request.
  */
 import { computed, h, type FunctionalComponent } from 'vue'
-import { CloudRain, Info, Sun, Thermometer, Wind } from 'lucide-vue-next'
+import { CloudRain, Sun, Sunrise, Sunset, Thermometer, Wind } from 'lucide-vue-next'
 
-import type { AbsenceCause, CandidateWindow, ConditionIndicator } from '../../generated/types.gen'
+import type { CandidateWindow, ConditionIndicator } from '../../generated/types.gen'
 import { messages, type Locale } from '../i18n/messages'
+import CandidateSnowSection from './CandidateSnowSection.vue'
 import CategoryMark from './CategoryMark.vue'
 import {
   absenceSegments,
   compactWindowRange,
   createEvidenceNumberFormatter,
-  findingSegments,
   hasMultipleOffsets,
   indicatorHeadline,
   principalSegments,
@@ -44,11 +44,7 @@ const windowStartDate = computed(() => localInstant(props.candidate.start).date)
 const includeOffset = computed(() => hasMultipleOffsets(props.candidate))
 const rangeLabel = computed(() => compactWindowRange(props.candidate, props.locale, includeOffset.value))
 const principal = computed(() => props.candidate.limitingCondition)
-const hasSnowInformation = computed(() => (
-  props.candidate.snowReadings.length + props.candidate.snowAbsences.length + props.candidate.warnings.length > 0
-))
 
-const causeText = (cause: AbsenceCause) => evidence.value.causes[cause]
 const shortCategory = (category: ConditionIndicator['category']) => text.value.categories[category].split(':')[0]!
 const showWorstKnown = (item: ConditionIndicator) => (
   item.worstKnown !== undefined && (item.absences.length > 0 || item.category === 'incomplete')
@@ -111,7 +107,43 @@ const Segments: FunctionalComponent<{ segments: EvidenceSegment[] }> = ({ segmen
           />
         </p>
         <template v-if="row.headline">
-          <p class="m-0 text-lg font-bold leading-tight tracking-tight text-ink tabular-nums">
+          <div
+            v-if="row.headline.daylight"
+            class="grid grid-cols-2 gap-2"
+          >
+            <div class="flex min-w-0 items-center gap-2 rounded-lg border border-border/70 bg-surface px-2.5 py-2">
+              <Sunrise
+                class="size-4 shrink-0 text-secondary"
+                :stroke-width="1.75"
+                aria-hidden="true"
+              />
+              <div class="flex min-w-0 flex-col">
+                <span class="text-xs font-medium capitalize text-ink-muted">{{ evidence.sunrise }}</span>
+                <time
+                  class="text-base font-bold leading-tight text-ink tabular-nums"
+                  :datetime="row.headline.daylight.sunrise.datetime"
+                >{{ row.headline.daylight.sunrise.label }}</time>
+              </div>
+            </div>
+            <div class="flex min-w-0 items-center gap-2 rounded-lg border border-border/70 bg-surface px-2.5 py-2">
+              <Sunset
+                class="size-4 shrink-0 text-secondary"
+                :stroke-width="1.75"
+                aria-hidden="true"
+              />
+              <div class="flex min-w-0 flex-col">
+                <span class="text-xs font-medium capitalize text-ink-muted">{{ evidence.sunset }}</span>
+                <time
+                  class="text-base font-bold leading-tight text-ink tabular-nums"
+                  :datetime="row.headline.daylight.sunset.datetime"
+                >{{ row.headline.daylight.sunset.label }}</time>
+              </div>
+            </div>
+          </div>
+          <p
+            v-else
+            class="m-0 text-lg font-bold leading-tight tracking-tight text-ink tabular-nums"
+          >
             <Segments :segments="row.headline.primary" /><span
               v-if="row.headline.secondary"
               class="ms-1.5 text-xs font-medium text-ink-muted"
@@ -148,73 +180,12 @@ const Segments: FunctionalComponent<{ segments: EvidenceSegment[] }> = ({ segmen
         </template>
       </li>
     </ul>
-    <p
-      v-if="!hasSnowInformation"
-      data-snow
-      class="m-0 flex items-center gap-2 text-xs text-ink-muted"
-    >
-      <Info
-        class="size-4 shrink-0 text-secondary"
-        :stroke-width="1.75"
-        aria-hidden="true"
-      />
-      <span>{{ evidence.snow.none }}</span>
-    </p>
-    <div
-      v-else
-      data-snow
-      class="flex flex-col gap-1.5 rounded-xl border border-border bg-surface-subtle p-3.5 text-sm text-ink"
-    >
-      <p class="m-0 flex items-center gap-2 font-semibold text-ink">
-        <Info
-          class="size-4 shrink-0 text-secondary"
-          :stroke-width="1.75"
-          aria-hidden="true"
-        />
-        <strong>{{ evidence.snow.title }}</strong>
-      </p>
-      <p class="m-0 text-xs text-ink-muted">
-        {{ evidence.snow.note }}
-      </p>
-      <template v-if="candidate.snowReadings.length > 0">
-        <p class="m-0 pt-1 text-xs font-semibold text-ink-muted">
-          {{ evidence.snow.readings }}
-        </p>
-        <ul class="m-0 flex flex-col gap-1 ps-4 text-xs text-ink tabular-nums">
-          <li
-            v-for="(reading, index) in candidate.snowReadings"
-            :key="index"
-          >
-            <Segments :segments="findingSegments(reading, evidence.snow.reading.replace('{value}', numbers.format(reading.levelMeters)), locale, windowStartDate, includeOffset)" />
-          </li>
-        </ul>
-      </template>
-      <template v-if="candidate.snowAbsences.length > 0">
-        <p class="m-0 pt-1 text-xs font-semibold text-ink-muted">
-          {{ evidence.snow.absences }}
-        </p>
-        <ul class="m-0 flex flex-col gap-1 ps-4 text-xs text-ink-muted">
-          <li
-            v-for="(absence, index) in candidate.snowAbsences"
-            :key="index"
-          >
-            <Segments :segments="findingSegments(absence, causeText(absence.cause), locale, windowStartDate, includeOffset)" />
-          </li>
-        </ul>
-      </template>
-      <template v-if="candidate.warnings.length > 0">
-        <p class="m-0 pt-1 text-xs font-semibold text-ink-muted">
-          {{ evidence.snow.warnings }}
-        </p>
-        <ul class="m-0 flex flex-col gap-1 ps-4 text-xs text-ink tabular-nums">
-          <li
-            v-for="(warning, index) in candidate.warnings"
-            :key="index"
-          >
-            <Segments :segments="findingSegments(warning, evidence.snow.nearPoint.replace('{value}', numbers.format(warning.lowestLevelMeters)), locale, windowStartDate, includeOffset)" />
-          </li>
-        </ul>
-      </template>
-    </div>
+    <CandidateSnowSection
+      :locale="locale"
+      :candidate="candidate"
+      :numbers="numbers"
+      :window-start-date="windowStartDate"
+      :include-offset="includeOffset"
+    />
   </section>
 </template>

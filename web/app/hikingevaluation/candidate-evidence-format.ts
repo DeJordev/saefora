@@ -15,8 +15,14 @@ import { messages, type Locale } from '../i18n/messages'
 import { formatCalendarDay, numberLocales } from '../i18n/numeric-format'
 import { localDateLabel, localInstant } from './candidate-time'
 
+/** Machine-readable date or instant rendered as a time element. */
+export type TimeSegment = { datetime: string, label: string }
+
 /** Inline text, or a date or instant rendered as a machine-readable time element. */
-export type EvidenceSegment = { text: string } | { datetime: string, label: string }
+export type EvidenceSegment = { text: string } | TimeSegment
+
+/** Separate sunrise and sunset time segments for the daylight indicator card. */
+export type DaylightPair = { sunrise: TimeSegment, sunset: TimeSegment }
 
 /** Formats a supplied number without truncating small doubles. */
 export function createEvidenceNumberFormatter(locale: Locale): Intl.NumberFormat {
@@ -62,6 +68,11 @@ export function hasMultipleOffsets(candidate: CandidateWindow): boolean {
 function clock(value: string, includeOffset: boolean): string {
   const local = localInstant(value)
   return includeOffset ? `${local.time} (UTC${local.utcOffset})` : local.time
+}
+
+function shortLocalDate(value: string): string {
+  const [, month, day] = localInstant(value).date.split('-')
+  return `${day}/${month}`
 }
 
 /** Concise local range for the detail panel header, keeping offsets on clock-change days. */
@@ -114,25 +125,36 @@ export function indicatorHeadline(
   formatter: Intl.NumberFormat,
   windowStartDate: string,
   includeOffset: boolean,
-): { primary: EvidenceSegment[], secondary?: string, timeSegments: EvidenceSegment[] } {
+): { primary: EvidenceSegment[], secondary?: string, daylight?: DaylightPair, timeSegments: EvidenceSegment[] } {
   const evidence = messages[locale].evaluation.evidence
   const pointText = evidence.pointShort.replace('{order}', String(observation.pointOrder))
   const evalSeg = briefInstant(observation.instant, windowStartDate, includeOffset, locale)
   const sameDay = localInstant(observation.instant).date === windowStartDate
   if (observation.indicator === 'daylight') {
-    const evaluatedLabel = sameDay ? evidence.evaluatedInstant : evidence.evaluatedOn
-    const timeSegments: EvidenceSegment[] = [
-      { text: `${evaluatedLabel} ` },
-      evalSeg,
-      { text: ` · ${pointText}` },
-    ]
     if (observation.sunrise === undefined || observation.sunset === undefined) {
+      const evaluatedLabel = sameDay ? evidence.evaluatedInstant : evidence.evaluatedOn
+      const timeSegments: EvidenceSegment[] = [
+        { text: `${evaluatedLabel} ` },
+        evalSeg,
+        { text: ` · ${pointText}` },
+      ]
       return { primary: [{ text: evidence.nextUtcDateWithoutSolar }], timeSegments }
     }
-    const rise = briefInstant(observation.sunrise, windowStartDate, includeOffset, locale)
-    const set = briefInstant(observation.sunset, windowStartDate, includeOffset, locale)
+    const evalClock = clock(observation.instant, includeOffset)
+    const solarDiffers = localInstant(observation.sunrise).date !== windowStartDate
+    const evalLabel = sameDay ? evalClock : `${evalClock} (${shortLocalDate(observation.instant)})`
+    const extraDate = sameDay && solarDiffers ? ` (${shortLocalDate(observation.sunrise)})` : ''
+    const timeSegments: EvidenceSegment[] = [
+      { text: `${evidence.evaluatedInstant} ` },
+      { datetime: observation.instant, label: evalLabel },
+      { text: `${extraDate} · ${pointText}` },
+    ]
     return {
-      primary: [{ text: `${evidence.sunrise} ` }, rise, { text: ` · ${evidence.sunset} ` }, set],
+      primary: [],
+      daylight: {
+        sunrise: { datetime: observation.sunrise, label: clock(observation.sunrise, includeOffset) },
+        sunset: { datetime: observation.sunset, label: clock(observation.sunset, includeOffset) },
+      },
       timeSegments,
     }
   }

@@ -187,7 +187,7 @@ describe('Location candidate conditions', () => {
     expect(adverse.get('[data-principal]').text()).toContain('Chuvia prevista de 4,5 mm/h')
     expect(indicatorText(adverse, 'temperature')).toContain('a fonte non enviou este dato')
     const snow = adverse.get('[data-snow]').text()
-    expect(snow).toContain('cota de neve de 900 m')
+    expect(snow).toContain('Cota de 900 m')
     expect(snow).toContain('falta o dato')
     expect(snow).toContain('mínima de 850 m')
     expect(snow).not.toContain('Sen datos nin avisos de cota de neve')
@@ -235,7 +235,7 @@ describe('Location candidate conditions', () => {
     const adverse = await selectRow(view, 2)
     expect(adverse.get('[data-principal]').text()).toContain('Lluvia prevista de 4,5 mm/h')
     expect(indicatorText(adverse, 'temperature')).toContain('la fuente no envió este dato')
-    expect(adverse.get('[data-snow]').text()).toContain('cota de nieve de 900 m')
+    expect(adverse.get('[data-snow]').text()).toContain('Cota de 900 m')
   })
 
   it('selects one window locally, without a request, keeping focus on its row', async () => {
