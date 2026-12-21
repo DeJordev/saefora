@@ -1,4 +1,7 @@
-import { withGalicianFallback, type Locale } from '../i18n/locales.ts'
+import type { Locale } from '../i18n/locales.ts'
+import { locationGerman } from './messages-de.ts'
+import { locationEnglish } from './messages-en.ts'
+import { locationFrench } from './messages-fr.ts'
 
 /** Public paths of the location consultation. */
 export const locationPaths: Record<Locale, string> = {
@@ -10,11 +13,11 @@ export const locationPaths: Record<Locale, string> = {
 }
 
 /**
- * Canonical Galician and semantically equivalent Spanish strings of the
- * location entry, with the same keys and placeholders in both locales;
- * components must not define visitor-facing strings.
+ * Canonical Galician and semantically equivalent strings of the location
+ * entry in the other locales, with the same keys and placeholders in all of
+ * them; components must not define visitor-facing strings.
  */
-export const locationMessages = withGalicianFallback({
+export const locationMessages = {
   gl: {
     title: 'Localizacións',
     description: 'Valoración das condicións para o sendeirismo nun punto de Galicia, en xanelas de dúas, catro ou seis horas coa predición meteorolóxica.',
@@ -234,4 +237,7 @@ export const locationMessages = withGalicianFallback({
       },
     },
   },
-} as const satisfies Record<'gl' | 'es', unknown>)
+  en: locationEnglish,
+  fr: locationFrench,
+  de: locationGerman,
+} as const satisfies Record<Locale, unknown>

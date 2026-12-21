@@ -1,8 +1,8 @@
-import { withGalicianFallback } from '../i18n/locales.ts'
+import type { Locale } from '../i18n/locales.ts'
 
 /**
- * Canonical Galician and semantically equivalent Spanish strings of the
- * optional location map, with the same keys in both locales. The notice is
+ * Canonical Galician and semantically equivalent strings of the optional
+ * location map in every locale, with the same keys. The notice is
  * the external-connection disclosure shown before any cartographic request;
  * the marker text states what the mark does and does not mean on a map that
  * only shows the confirmed point. Where points are prepared on the map, the
@@ -10,7 +10,7 @@ import { withGalicianFallback } from '../i18n/locales.ts'
  * and `prepared` is the polite announcement of a prepared point. The IGN
  * credit keeps the licensor's formula verbatim.
  */
-export const mapMessages = withGalicianFallback({
+export const mapMessages = {
   gl: {
     title: 'Mapa do punto',
     hide: 'Ocultar o mapa',
@@ -75,7 +75,100 @@ export const mapMessages = withGalicianFallback({
       'CooperativeGesturesHandler.MobileHelpText': 'Usa dos dedos para mover el mapa',
     },
   },
-} as const satisfies Record<'gl' | 'es', unknown>)
+  en: {
+    title: 'Map of the point',
+    hide: 'Hide the map',
+    show: 'Show the map',
+    notice: 'The map downloads cartography from the Instituto Geográfico Nacional (IGN) directly from its servers. When you open this page, and every time you move or zoom the map, those servers receive your IP address and the area you are looking at. You can check the weather without using the map.',
+    marker: 'The marker shows the confirmed point of the check; it does not indicate that the point is inside Galicia, that a forecast is available or that it is a safe place or an access. Without a confirmed point, the map shows Galicia. To change the point, use the name search or the coordinates.',
+    preparation: 'Click or tap the map to prepare a point: its latitude and longitude go into the coordinate fields, where you can review or edit them. The check does not change until you confirm the point. You can also search by name or type the coordinates. The markers do not indicate that the point is inside Galicia, that a forecast is available or that it is a safe place or an access. Without a confirmed point, the map shows Galicia.',
+    legend: {
+      confirmed: 'Filled circle: confirmed point of the check.',
+      draft: 'Empty square with a dashed border: prepared point, not yet confirmed.',
+    },
+    prepared: 'Point prepared in the coordinate fields. Confirm it to check the weather.',
+    retry: 'Retry the map',
+    loading: 'Loading the map.',
+    ready: 'Map loaded.',
+    failed: 'The map could not be shown. You can still check the weather on this page.',
+    creditLabel: 'Cartography:',
+    credit: '© Instituto Geográfico Nacional',
+    licence: 'CC BY 4.0',
+    licensor: 'scne.es',
+    dataPolicy: 'IGN data policy',
+    controls: {
+      'Map.Title': 'Map of the confirmed point',
+      'NavigationControl.ZoomIn': 'Zoom in',
+      'NavigationControl.ZoomOut': 'Zoom out',
+      'AttributionControl.ToggleAttribution': 'Show or hide the attribution',
+      'CooperativeGesturesHandler.WindowsHelpText': 'Use the zoom buttons to change the map zoom',
+      'CooperativeGesturesHandler.MacHelpText': 'Use the zoom buttons to change the map zoom',
+      'CooperativeGesturesHandler.MobileHelpText': 'Use two fingers to move the map',
+    },
+  },
+  fr: {
+    title: 'Carte du point',
+    hide: 'Masquer la carte',
+    show: 'Afficher la carte',
+    notice: 'La carte télécharge la cartographie de l’Instituto Geográfico Nacional (IGN) directement depuis ses serveurs. À l’ouverture de cette page, et chaque fois que vous déplacez ou zoomez la carte, ces serveurs reçoivent votre adresse IP et la zone consultée. Vous pouvez consulter la météo sans utiliser la carte.',
+    marker: 'Le repère indique le point confirmé de la consultation ; il n’indique pas que ce point est en Galice, qu’une prévision est disponible ni qu’il s’agit d’un lieu sûr ou d’un accès. Sans point confirmé, la carte montre la Galice. Pour changer de point, utilisez la recherche par nom ou les coordonnées.',
+    preparation: 'Cliquez ou touchez la carte pour préparer un point : sa latitude et sa longitude sont reportées dans les champs de coordonnées, où vous pouvez les vérifier ou les modifier. La consultation ne change pas tant que vous n’avez pas confirmé le point. Vous pouvez aussi chercher par nom ou saisir les coordonnées. Les repères n’indiquent pas que le point est en Galice, qu’une prévision est disponible ni qu’il s’agit d’un lieu sûr ou d’un accès. Sans point confirmé, la carte montre la Galice.',
+    legend: {
+      confirmed: 'Cercle plein : point confirmé de la consultation.',
+      draft: 'Carré vide à bordure en tirets : point préparé, en attente de confirmation.',
+    },
+    prepared: 'Point préparé dans les champs de coordonnées. Confirmez-le pour consulter la météo.',
+    retry: 'Recharger la carte',
+    loading: 'Chargement de la carte.',
+    ready: 'Carte chargée.',
+    failed: 'Impossible d’afficher la carte. La consultation reste disponible sur cette page.',
+    creditLabel: 'Cartographie :',
+    credit: '© Instituto Geográfico Nacional',
+    licence: 'CC BY 4.0',
+    licensor: 'scne.es',
+    dataPolicy: 'Politique de données de l’IGN',
+    controls: {
+      'Map.Title': 'Carte du point confirmé',
+      'NavigationControl.ZoomIn': 'Zoom avant',
+      'NavigationControl.ZoomOut': 'Zoom arrière',
+      'AttributionControl.ToggleAttribution': 'Afficher ou masquer l’attribution',
+      'CooperativeGesturesHandler.WindowsHelpText': 'Utilisez les boutons de zoom pour changer l’échelle de la carte',
+      'CooperativeGesturesHandler.MacHelpText': 'Utilisez les boutons de zoom pour changer l’échelle de la carte',
+      'CooperativeGesturesHandler.MobileHelpText': 'Utilisez deux doigts pour déplacer la carte',
+    },
+  },
+  de: {
+    title: 'Karte des Punktes',
+    hide: 'Karte ausblenden',
+    show: 'Karte anzeigen',
+    notice: 'Die Karte lädt das Kartenmaterial des Instituto Geográfico Nacional (IGN) direkt von dessen Servern. Beim Öffnen dieser Seite und bei jedem Verschieben oder Zoomen erhalten diese Server deine IP-Adresse und den betrachteten Ausschnitt. Du kannst das Wetter auch ohne die Karte abfragen.',
+    marker: 'Die Markierung zeigt den bestätigten Punkt der Abfrage; sie besagt nicht, dass er in Galicien liegt, dass eine Vorhersage verfügbar ist oder dass es ein sicherer Ort oder ein Zugang ist. Ohne bestätigten Punkt zeigt die Karte Galicien. Um den Punkt zu ändern, nutze die Namenssuche oder die Koordinaten.',
+    preparation: 'Klicke oder tippe auf die Karte, um einen Punkt vorzubereiten: Breiten- und Längengrad werden in die Koordinatenfelder übernommen, wo du sie prüfen oder ändern kannst. Die Abfrage ändert sich erst, wenn du den Punkt bestätigst. Du kannst auch nach dem Namen suchen oder die Koordinaten eingeben. Die Markierungen besagen nicht, dass der Punkt in Galicien liegt, dass eine Vorhersage verfügbar ist oder dass es ein sicherer Ort oder ein Zugang ist. Ohne bestätigten Punkt zeigt die Karte Galicien.',
+    legend: {
+      confirmed: 'Gefüllter Kreis: bestätigter Punkt der Abfrage.',
+      draft: 'Leeres Quadrat mit gestricheltem Rand: vorbereiteter Punkt, noch nicht bestätigt.',
+    },
+    prepared: 'Punkt in den Koordinatenfeldern vorbereitet. Bestätige ihn, um das Wetter abzufragen.',
+    retry: 'Karte erneut laden',
+    loading: 'Karte wird geladen.',
+    ready: 'Karte geladen.',
+    failed: 'Die Karte konnte nicht angezeigt werden. Die Abfrage steht auf dieser Seite weiterhin zur Verfügung.',
+    creditLabel: 'Kartenmaterial:',
+    credit: '© Instituto Geográfico Nacional',
+    licence: 'CC BY 4.0',
+    licensor: 'scne.es',
+    dataPolicy: 'Datenrichtlinie des IGN',
+    controls: {
+      'Map.Title': 'Karte des bestätigten Punktes',
+      'NavigationControl.ZoomIn': 'Vergrößern',
+      'NavigationControl.ZoomOut': 'Verkleinern',
+      'AttributionControl.ToggleAttribution': 'Quellenangabe ein- oder ausblenden',
+      'CooperativeGesturesHandler.WindowsHelpText': 'Nutze die Zoom-Schaltflächen, um den Kartenmaßstab zu ändern',
+      'CooperativeGesturesHandler.MacHelpText': 'Nutze die Zoom-Schaltflächen, um den Kartenmaßstab zu ändern',
+      'CooperativeGesturesHandler.MobileHelpText': 'Verschiebe die Karte mit zwei Fingern',
+    },
+  },
+} as const satisfies Record<Locale, unknown>
 
 /** IGN licensor and data-policy pages linked from the HTML credit. */
 export const IGN_LINKS = {

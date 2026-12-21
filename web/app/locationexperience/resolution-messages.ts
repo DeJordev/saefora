@@ -1,13 +1,13 @@
-import { withGalicianFallback } from '../i18n/locales.ts'
+import type { Locale } from '../i18n/locales.ts'
 
 /**
- * Canonical Galician and semantically equivalent Spanish strings of the
- * review of a resolved geographic name, with the same keys in both locales.
+ * Canonical Galician and semantically equivalent strings of the review of a
+ * resolved geographic name in every locale, with the same keys.
  * Each outcome has its own announced status; only temporary failures
  * mention trying again, and every failure keeps coordinates as an
  * alternative.
  */
-export const resolutionMessages = withGalicianFallback({
+export const resolutionMessages = {
   gl: {
     name: 'Nome',
     municipality: 'Concello',
@@ -48,4 +48,64 @@ export const resolutionMessages = withGalicianFallback({
       timeout: 'El punto del lugar elegido ha tardado demasiado en llegar. Inténtalo de nuevo o escribe las coordenadas.',
     },
   },
-} as const satisfies Record<'gl' | 'es', unknown>)
+  en: {
+    name: 'Name',
+    municipality: 'Municipality',
+    latitude: 'Latitude',
+    longitude: 'Longitude',
+    representative: 'This is the point the source uses to represent the place. The weather will be calculated only for this point, not for the whole area the name may cover.',
+    confirmation: 'Review the coordinates. When they are right, press “Check this point” to see the weather.',
+    retry: 'Get the point again',
+    status: {
+      loading: 'Getting the point of the chosen place.',
+      resolved: 'The point of the chosen place is ready. The weather has not been checked yet.',
+      invalid_request: 'The chosen result could not be used. Choose another result or type the coordinates.',
+      result_unavailable: 'The chosen result is no longer available at the source. Choose another result or type the coordinates.',
+      busy: 'The name service is busy right now. Try again in a few seconds or type the coordinates.',
+      source_unavailable: 'The source of the chosen place could not be queried. Try again or type the coordinates.',
+      unexpected_response: 'The point of the chosen place could not be read. Try again or type the coordinates.',
+      network: 'Could not connect to the name service. Try again or type the coordinates.',
+      timeout: 'The point of the chosen place took too long to arrive. Try again or type the coordinates.',
+    },
+  },
+  fr: {
+    name: 'Nom',
+    municipality: 'Commune',
+    latitude: 'Latitude',
+    longitude: 'Longitude',
+    representative: 'Voici le point que la source utilise pour représenter le lieu. La météo sera calculée uniquement pour ce point, et non pour toute la zone que le nom peut couvrir.',
+    confirmation: 'Vérifiez les coordonnées. Lorsqu’elles sont correctes, appuyez sur « Consulter ce point » pour voir la météo.',
+    retry: 'Obtenir à nouveau le point',
+    status: {
+      loading: 'Obtention du point du lieu choisi.',
+      resolved: 'Le point du lieu choisi est prêt. La météo n’a pas encore été consultée.',
+      invalid_request: 'Impossible d’utiliser le résultat choisi. Choisissez un autre résultat ou saisissez les coordonnées.',
+      result_unavailable: 'Le résultat choisi n’est plus disponible à la source. Choisissez un autre résultat ou saisissez les coordonnées.',
+      busy: 'Le service de noms est occupé pour l’instant. Réessayez dans quelques secondes ou saisissez les coordonnées.',
+      source_unavailable: 'Impossible de consulter la source du lieu choisi. Réessayez ou saisissez les coordonnées.',
+      unexpected_response: 'Impossible d’interpréter le point du lieu choisi. Réessayez ou saisissez les coordonnées.',
+      network: 'Impossible de se connecter au service de noms. Réessayez ou saisissez les coordonnées.',
+      timeout: 'Le point du lieu choisi a mis trop de temps à arriver. Réessayez ou saisissez les coordonnées.',
+    },
+  },
+  de: {
+    name: 'Name',
+    municipality: 'Gemeinde',
+    latitude: 'Breitengrad',
+    longitude: 'Längengrad',
+    representative: 'Dies ist der Punkt, den die Quelle zur Darstellung des Ortes verwendet. Das Wetter wird nur für diesen Punkt berechnet, nicht für das ganze Gebiet, das der Name umfassen kann.',
+    confirmation: 'Prüfe die Koordinaten. Wenn sie stimmen, drücke „Diesen Punkt abfragen“, um das Wetter zu sehen.',
+    retry: 'Punkt erneut abrufen',
+    status: {
+      loading: 'Der Punkt des gewählten Ortes wird abgerufen.',
+      resolved: 'Der Punkt des gewählten Ortes ist vorbereitet. Das Wetter wurde noch nicht abgefragt.',
+      invalid_request: 'Das gewählte Ergebnis konnte nicht verwendet werden. Wähle ein anderes Ergebnis oder gib die Koordinaten ein.',
+      result_unavailable: 'Das gewählte Ergebnis ist bei der Quelle nicht mehr verfügbar. Wähle ein anderes Ergebnis oder gib die Koordinaten ein.',
+      busy: 'Der Namensdienst ist gerade ausgelastet. Versuche es in ein paar Sekunden erneut oder gib die Koordinaten ein.',
+      source_unavailable: 'Die Quelle des gewählten Ortes konnte nicht abgefragt werden. Versuche es erneut oder gib die Koordinaten ein.',
+      unexpected_response: 'Der Punkt des gewählten Ortes konnte nicht gelesen werden. Versuche es erneut oder gib die Koordinaten ein.',
+      network: 'Keine Verbindung zum Namensdienst möglich. Versuche es erneut oder gib die Koordinaten ein.',
+      timeout: 'Der Punkt des gewählten Ortes hat zu lange gebraucht. Versuche es erneut oder gib die Koordinaten ein.',
+    },
+  },
+} as const satisfies Record<Locale, unknown>

@@ -1,12 +1,12 @@
-import { withGalicianFallback } from '../i18n/locales.ts'
+import type { Locale } from '../i18n/locales.ts'
 
 /**
- * Canonical Galician and semantically equivalent Spanish strings of the
- * geographic-name search, with the same keys and placeholders in both
- * locales. Attribution texts are the licensors' required formulas and stay
+ * Canonical Galician and semantically equivalent strings of the
+ * geographic-name search in every locale, with the same keys and
+ * placeholders. Attribution texts are the licensors' required formulas and stay
  * verbatim in every locale.
  */
-export const searchMessages = withGalicianFallback({
+export const searchMessages = {
   gl: {
     heading: 'Buscar un lugar polo nome',
     disclosure: 'Ao premer «Buscar», o texto envíase a CartoCiudad a través do servidor de Sae Fora; ao Nomenclátor Xeográfico Básico de España (NGBE) só chegan os identificadores dos resultados. Ao escoller un resultado, envíanse só a súa fonte e o seu identificador, a través do mesmo servidor, a CartoCiudad ou ao NGBE para obter o punto que o representa. Mentres escribes non se envía nada. Non podemos garantir como conservan as fontes as peticións nin que estean dispoñibles.',
@@ -94,7 +94,130 @@ export const searchMessages = withGalicianFallback({
       timeout: 'La búsqueda ha tardado demasiado en responder. Inténtalo de nuevo o escribe las coordenadas.',
     },
   },
-} as const satisfies Record<'gl' | 'es', unknown>)
+  en: {
+    heading: 'Search for a place by name',
+    disclosure: 'When you press “Search”, the text is sent to CartoCiudad through the Sae Fora server; only the identifiers of the results reach the Basic Geographic Gazetteer of Spain (NGBE). When you choose a result, only its source and identifier are sent, through the same server, to CartoCiudad or the NGBE to get the point that represents it. Nothing is sent while you type. We cannot guarantee how the sources keep requests or that they are available.',
+    coordinateAlternative: 'If you already know the coordinates, type them below without searching for the name.',
+    label: 'Place name',
+    hint: 'Between 2 and 100 characters, for example Monte Pindo.',
+    submit: 'Search',
+    retry: 'Search again',
+    sources: 'Sources:',
+    results: 'Search results',
+    choiceNotice: 'Choosing a result does not check the weather yet.',
+    limited: 'The list shows at most 10 results, in the order the source delivers them.',
+    incomplete: 'The search may be incomplete: some places could be missing. Try a more specific name.',
+    kinds: {
+      population: 'Settlement (CartoCiudad)',
+      ngbe: {
+        '2.1': 'Settlement, NGBE {code}',
+        '4': 'Landform or geographic area, NGBE {code}',
+        '5': 'Inland water, NGBE {code}',
+        '6': 'Coastal relief or waters, NGBE {code}',
+        other: 'Geographic feature, NGBE {code}',
+      },
+    },
+    municipality: 'municipality of {name}',
+    province: 'province of {name}',
+    coordinate: 'latitude {latitude}, longitude {longitude}',
+    identity: '{source} identifier {id}',
+    sourceNames: { cartociudad_population: 'CartoCiudad', ngbe: 'NGBE' },
+    status: {
+      loading: 'Searching for places.',
+      found: '{count} places found.',
+      foundOne: '1 place found.',
+      empty: 'No place was found with that name. Try another name or type the coordinates.',
+      invalid_request: 'Enter a name of 2 to 100 characters, without control characters.',
+      busy: 'The search service is busy right now. Try again in a few seconds or type the coordinates.',
+      source_unavailable: 'The name sources could not be queried. Try again or type the coordinates.',
+      unexpected_response: 'The search response could not be read. Try again or type the coordinates.',
+      network: 'Could not connect to the search service. Try again or type the coordinates.',
+      timeout: 'The search took too long to respond. Try again or type the coordinates.',
+    },
+  },
+  fr: {
+    heading: 'Chercher un lieu par son nom',
+    disclosure: 'Lorsque vous appuyez sur « Chercher », le texte est envoyé à CartoCiudad par l’intermédiaire du serveur de Sae Fora ; seuls les identifiants des résultats parviennent au Nomenclateur géographique de base d’Espagne (NGBE). Lorsque vous choisissez un résultat, seuls sa source et son identifiant sont envoyés, par le même serveur, à CartoCiudad ou au NGBE pour obtenir le point qui le représente. Rien n’est envoyé pendant la saisie. Nous ne pouvons garantir ni la manière dont les sources conservent les requêtes ni leur disponibilité.',
+    coordinateAlternative: 'Si vous connaissez déjà les coordonnées, saisissez-les ci-dessous sans chercher le nom.',
+    label: 'Nom du lieu',
+    hint: 'Entre 2 et 100 caractères, par exemple Monte Pindo.',
+    submit: 'Chercher',
+    retry: 'Relancer la recherche',
+    sources: 'Sources :',
+    results: 'Résultats de la recherche',
+    choiceNotice: 'Choisir un résultat ne consulte pas encore la météo.',
+    limited: 'La liste affiche au maximum 10 résultats, dans l’ordre fourni par la source.',
+    incomplete: 'La recherche peut être incomplète : des lieux peuvent manquer. Essayez un nom plus précis.',
+    kinds: {
+      population: 'Localité (CartoCiudad)',
+      ngbe: {
+        '2.1': 'Localité, NGBE {code}',
+        '4': 'Relief ou zone géographique, NGBE {code}',
+        '5': 'Hydrographie continentale, NGBE {code}',
+        '6': 'Relief ou hydrographie côtière, NGBE {code}',
+        other: 'Entité géographique, NGBE {code}',
+      },
+    },
+    municipality: 'commune de {name}',
+    province: 'province de {name}',
+    coordinate: 'latitude {latitude}, longitude {longitude}',
+    identity: 'identifiant {source} {id}',
+    sourceNames: { cartociudad_population: 'CartoCiudad', ngbe: 'NGBE' },
+    status: {
+      loading: 'Recherche de lieux.',
+      found: '{count} lieux trouvés.',
+      foundOne: '1 lieu trouvé.',
+      empty: 'Aucun lieu trouvé sous ce nom. Essayez un autre nom ou saisissez les coordonnées.',
+      invalid_request: 'Saisissez un nom de 2 à 100 caractères, sans caractères de contrôle.',
+      busy: 'Le service de recherche est occupé pour l’instant. Réessayez dans quelques secondes ou saisissez les coordonnées.',
+      source_unavailable: 'Impossible de consulter les sources de noms. Réessayez ou saisissez les coordonnées.',
+      unexpected_response: 'Impossible d’interpréter la réponse de la recherche. Réessayez ou saisissez les coordonnées.',
+      network: 'Impossible de se connecter au service de recherche. Réessayez ou saisissez les coordonnées.',
+      timeout: 'La recherche a mis trop de temps à répondre. Réessayez ou saisissez les coordonnées.',
+    },
+  },
+  de: {
+    heading: 'Einen Ort nach Namen suchen',
+    disclosure: 'Wenn du auf „Suchen“ drückst, wird der Text über den Server von Sae Fora an CartoCiudad gesendet; an das Geografische Basisnamenverzeichnis Spaniens (NGBE) gehen nur die Kennungen der Ergebnisse. Wenn du ein Ergebnis wählst, werden nur seine Quelle und seine Kennung über denselben Server an CartoCiudad oder das NGBE gesendet, um den Punkt zu erhalten, der es darstellt. Während du tippst, wird nichts gesendet. Wir können weder garantieren, wie die Quellen die Anfragen aufbewahren, noch dass sie verfügbar sind.',
+    coordinateAlternative: 'Wenn du die Koordinaten schon kennst, gib sie unten ein, ohne nach dem Namen zu suchen.',
+    label: 'Ortsname',
+    hint: 'Zwischen 2 und 100 Zeichen, zum Beispiel Monte Pindo.',
+    submit: 'Suchen',
+    retry: 'Erneut suchen',
+    sources: 'Quellen:',
+    results: 'Suchergebnisse',
+    choiceNotice: 'Die Wahl eines Ergebnisses fragt das Wetter noch nicht ab.',
+    limited: 'Die Liste zeigt höchstens 10 Ergebnisse in der Reihenfolge, in der die Quelle sie liefert.',
+    incomplete: 'Die Suche kann unvollständig sein: Möglicherweise fehlen Orte. Versuche es mit einem genaueren Namen.',
+    kinds: {
+      population: 'Ortschaft (CartoCiudad)',
+      ngbe: {
+        '2.1': 'Ortschaft, NGBE {code}',
+        '4': 'Geländeform oder geografisches Gebiet, NGBE {code}',
+        '5': 'Binnengewässer, NGBE {code}',
+        '6': 'Küstenrelief oder Küstengewässer, NGBE {code}',
+        other: 'Geografisches Objekt, NGBE {code}',
+      },
+    },
+    municipality: 'Gemeinde {name}',
+    province: 'Provinz {name}',
+    coordinate: 'Breitengrad {latitude}, Längengrad {longitude}',
+    identity: '{source}-Kennung {id}',
+    sourceNames: { cartociudad_population: 'CartoCiudad', ngbe: 'NGBE' },
+    status: {
+      loading: 'Orte werden gesucht.',
+      found: '{count} Orte gefunden.',
+      foundOne: '1 Ort gefunden.',
+      empty: 'Kein Ort mit diesem Namen gefunden. Versuche einen anderen Namen oder gib die Koordinaten ein.',
+      invalid_request: 'Gib einen Namen mit 2 bis 100 Zeichen ohne Steuerzeichen ein.',
+      busy: 'Der Suchdienst ist gerade ausgelastet. Versuche es in ein paar Sekunden erneut oder gib die Koordinaten ein.',
+      source_unavailable: 'Die Namensquellen konnten nicht abgefragt werden. Versuche es erneut oder gib die Koordinaten ein.',
+      unexpected_response: 'Die Antwort der Suche konnte nicht gelesen werden. Versuche es erneut oder gib die Koordinaten ein.',
+      network: 'Keine Verbindung zum Suchdienst möglich. Versuche es erneut oder gib die Koordinaten ein.',
+      timeout: 'Die Suche hat zu lange nicht geantwortet. Versuche es erneut oder gib die Koordinaten ein.',
+    },
+  },
+} as const satisfies Record<Locale, unknown>
 
 /** Licensor attribution formulas, identical in every locale, each linked to its source. */
 export const searchAttributions = [

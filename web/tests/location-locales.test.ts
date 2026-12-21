@@ -100,6 +100,18 @@ describe('location resources', () => {
 
 describe('LocationConsultation locale', () => {
   it.each([
+    ['en' as const, 'Check a point', 'Latitude', 'Check this point'],
+    ['fr' as const, 'Consulter un point', 'Latitude', 'Consulter ce point'],
+    ['de' as const, 'Einen Punkt abfragen', 'Breitengrad', 'Diesen Punkt abfragen'],
+  ])('presents its own copy when the locale is %s', (locale, heading, latitude, confirm) => {
+    const text = mountConsultation(locale).text()
+
+    expect(text).toContain(heading)
+    expect(text).toContain(latitude)
+    expect(text).toContain(confirm)
+  })
+
+  it.each([
     ['omitted', undefined],
     ['Galician', 'gl' as const],
   ])('presents Galician when the locale is %s', (_, locale) => {

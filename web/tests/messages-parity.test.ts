@@ -3,6 +3,11 @@ import { describe, expect, it } from 'vitest'
 import { homeMessages } from '../app/home/messages'
 import { locales } from '../app/i18n/locales'
 import { messages } from '../app/i18n/messages'
+import { mapMessages } from '../app/locationexperience/map-messages'
+import { locationMessages } from '../app/locationexperience/messages'
+import { resolutionMessages } from '../app/locationexperience/resolution-messages'
+import { searchMessages } from '../app/locationexperience/search-messages'
+import { observationMessages } from '../app/observationhistory/messages'
 import { siteChromeMessages } from '../app/sitechrome/messages'
 import { methodologyMessages } from '../app/trustandmethodology/messages'
 import { privacyMessages } from '../app/trustandmethodology/privacy-messages'
@@ -19,6 +24,11 @@ const tables = {
   privacy: privacyMessages,
   sources: sourceMessages,
   status: serviceStatusMessages,
+  location: locationMessages,
+  map: mapMessages,
+  search: searchMessages,
+  resolution: resolutionMessages,
+  observations: observationMessages,
 }
 
 /** Credits that are proper names and stay the same in every language. */
@@ -33,7 +43,7 @@ function leaves(value: unknown, path = ''): Leaf[] {
 
 /** The key path and the parts of a value that a translation must not change. */
 function contract({ path, value }: Leaf): string {
-  const fixed = path.endsWith('/reference') ? String(value) : String(value).match(/\{\w+\}/g)?.sort().join('') ?? ''
+  const fixed = /\/links\/\d+\/reference$/.test(path) ? String(value) : String(value).match(/\{\w+\}/g)?.sort().join('') ?? ''
   return `${path} ${typeof value} ${fixed}`
 }
 
