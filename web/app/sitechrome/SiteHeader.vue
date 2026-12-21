@@ -205,6 +205,8 @@ onMounted(() => {
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-s);
+    /* Stays at the inline end when it wraps, so the language menu opens inside the viewport. */
+    margin-inline-start: auto;
   }
 
   .site-header-interactive {

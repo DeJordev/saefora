@@ -189,7 +189,7 @@ describe('Galician location entry composed by the app', () => {
     visit(path)
     const wrapper = mountComposed()
 
-    expect(wrapper.find('[aria-current]').exists()).toBe(false)
+    expect(wrapper.find('nav [aria-current]').exists()).toBe(false)
   })
 
   it('links to experience entries without copying query, hash or coordinates', () => {
@@ -236,7 +236,10 @@ describe('Galician location entry composed by the app', () => {
       + '<li><a href="/rutas/">Rutas</a></li>'
       + '<li><a href="/localizacions/" aria-current="page">Localizacións</a></li>'
       + '<li><a href="/observacions/">Observacións</a></li></ul></nav>'
-      + '<div class="site-header-controls"><p class="language-switch"><strong lang="gl">Galego</strong><span aria-hidden="true"> · </span>'
-      + '<a href="/es/localizaciones/" hreflang="es" lang="es">Español</a></p><span class="site-header-theme-placeholder" aria-hidden="true"></span></div></header><!--[--><main id="main-content">')
+      + '<div class="site-header-controls"><details class="language-switch"><summary>'
+      + '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"></path></svg>'
+      + '<span class="visually-hidden">Idioma: </span><span>GL</span>'
+      + '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="language-switch-chevron"><path d="m6 9 6 6 6-6"></path></svg>'
+      + '</summary><ul><!--[--><li><strong lang="gl" aria-current="true">Galego</strong></li><li><a href="/es/localizaciones/" hreflang="es" lang="es">Español</a></li><!--]--></ul></details><span class="site-header-theme-placeholder" aria-hidden="true"></span></div></header><!--[--><main id="main-content">')
   })
 })

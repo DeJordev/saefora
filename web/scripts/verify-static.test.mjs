@@ -35,11 +35,15 @@ const current = (section, link) => (section === link ? ' aria-current="page"' : 
 
 const brandMark = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="site-brand-mark"><path d="m3 18 5.5-9.5L13 15l3.5-5L21 18H3Z"></path></svg>'
 
+const globe = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"></path></svg>'
+const chevron = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="language-switch-chevron"><path d="m6 9 6 6 6-6"></path></svg>'
+
 function header(locale, section) {
-  const switcher = locale === 'gl'
-    ? `<strong lang="gl">Galego</strong><span aria-hidden="true"> · </span><a href="${sections[section].es}" hreflang="es" lang="es">Español</a>`
-    : `<a href="${sections[section].gl}" hreflang="gl" lang="gl">Galego</a><span aria-hidden="true"> · </span><strong lang="es">Español</strong>`
-  const controls = `<div class="site-header-controls"><p class="language-switch">${switcher}</p><span class="site-header-theme-placeholder" aria-hidden="true"></span></div>`
+  const entries = locale === 'gl'
+    ? `<li><strong lang="gl" aria-current="true">Galego</strong></li><li><a href="${sections[section].es}" hreflang="es" lang="es">Español</a></li>`
+    : `<li><a href="${sections[section].gl}" hreflang="gl" lang="gl">Galego</a></li><li><strong lang="es" aria-current="true">Español</strong></li>`
+  const summary = `<summary>${globe}<span class="visually-hidden">Idioma: </span><span>${locale.toUpperCase()}</span>${chevron}</summary>`
+  const controls = `<div class="site-header-controls"><details class="language-switch">${summary}<ul><!--[-->${entries}<!--]--></ul></details><span class="site-header-theme-placeholder" aria-hidden="true"></span></div>`
   return locale === 'gl'
     ? `<header class="site-header"><a class="site-brand" href="/">${brandMark}<span>Sae Fora</span></a><nav aria-label="Seccións"><ul>`
       + `<li><a href="/rutas/"${current(section, 'routes')}>Rutas</a></li>`

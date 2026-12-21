@@ -97,7 +97,9 @@ describe.each([
 
     expect(html).not.toContain(appliedClaim)
     expect(html).not.toContain('data-methodology')
-    expect(html).not.toMatch(/<(form|input|select|textarea|button|details|table)\b/)
+    // The header's language menu is the one disclosure the page carries.
+    const consultation = html.replace(/<details class="language-switch">.*?<\/details>/, '')
+    expect(consultation).not.toMatch(/<(form|input|select|textarea|button|details|table)\b/)
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 

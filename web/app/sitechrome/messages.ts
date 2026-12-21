@@ -4,6 +4,7 @@ import type { Locale } from '../i18n/messages'
 export const siteChromeMessages = {
   gl: {
     skipToContent: 'Saltar ao contido',
+    language: 'Idioma',
     sections: {
       label: 'Seccións',
       routes: 'Rutas',
@@ -25,6 +26,7 @@ export const siteChromeMessages = {
   },
   es: {
     skipToContent: 'Saltar al contenido',
+    language: 'Idioma',
     sections: {
       label: 'Secciones',
       routes: 'Rutas',

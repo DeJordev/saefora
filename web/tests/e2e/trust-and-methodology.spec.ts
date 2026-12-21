@@ -78,6 +78,7 @@ test.describe('at 320 px without JavaScript', () => {
             await followByKeyboard(page, link)
             await expectEditorialPage(page, section, locale)
           }
+          await followByKeyboard(page, page.getByRole('banner').locator('.language-switch > summary'))
           const toggle = page.getByRole('banner').getByRole('link', { name: locales[alternate].language, exact: true })
           await expect(toggle).toHaveAttribute('lang', alternate)
           await expect(toggle).toHaveAttribute('hreflang', alternate)

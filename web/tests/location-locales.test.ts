@@ -424,7 +424,7 @@ describe('Spanish location entry', () => {
     ])('marks no section as current on the lookalike %s', (path) => {
       visit(path)
 
-      expect(mountComposed().find('[aria-current]').exists()).toBe(false)
+      expect(mountComposed().find('nav [aria-current]').exists()).toBe(false)
     })
 
     it('follows navigation to the Spanish routes and back without remounting the consultation', async () => {
@@ -455,8 +455,11 @@ describe('Spanish location entry', () => {
         + '<li><a href="/es/rutas/">Rutas</a></li>'
         + '<li><a href="/es/localizaciones/" aria-current="page">Localizaciones</a></li>'
         + '<li><a href="/es/observaciones/">Observaciones</a></li></ul></nav>'
-        + '<div class="site-header-controls"><p class="language-switch"><a href="/localizacions/" hreflang="gl" lang="gl">Galego</a>'
-        + '<span aria-hidden="true"> · </span><strong lang="es">Español</strong></p><span class="site-header-theme-placeholder" aria-hidden="true"></span></div></header><!--[--><main id="main-content">')
+        + '<div class="site-header-controls"><details class="language-switch"><summary>'
+        + '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"></path></svg>'
+        + '<span class="visually-hidden">Idioma: </span><span>ES</span>'
+        + '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="language-switch-chevron"><path d="m6 9 6 6 6-6"></path></svg>'
+        + '</summary><ul><!--[--><li><a href="/localizacions/" hreflang="gl" lang="gl">Galego</a></li><li><strong lang="es" aria-current="true">Español</strong></li><!--]--></ul></details><span class="site-header-theme-placeholder" aria-hidden="true"></span></div></header><!--[--><main id="main-content">')
     })
   })
 })

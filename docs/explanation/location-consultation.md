@@ -566,8 +566,8 @@ navegacións abren a entrada da outra sección sen copiar coordenadas, duración
 consulta nin fragmento, nin pedir predicións; ningunha experiencia lle pasa
 estado á outra.
 
-O selector de idioma da cabeceira, «Galego · Español», enlaza coa entrada
-equivalente do outro idioma. Sen JavaScript leva á entrada sen consulta. Despois
+O menú de idioma da cabeceira mostra o código activo e, ao abrilo, enlaza coa
+entrada equivalente do outro idioma. Sen JavaScript leva á entrada sen consulta. Despois
 da hidratación, ao enfocar, sinalar ou activar a ligazón, le o enderezo actual
 e engade a súa consulta e o seu fragmento, así que o punto, a duración e o día
 enlazados abren a mesma consulta no outro idioma.

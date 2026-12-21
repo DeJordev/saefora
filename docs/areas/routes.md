@@ -106,7 +106,8 @@ non é a páxina do catálogo. As ligazóns das navegacións abren a entrada de 
 sección sen copiar consulta, fragmento nin ruta, funcionan sen JavaScript e non
 substitúen a ligazón de volta ao catálogo do detalle. O selector de idioma do
 detalle leva á mesma ruta no outro idioma; no catálogo, despois da hidratación,
-conserva tamén a consulta e o fragmento do enderezo actual.
+conserva tamén a consulta e o fragmento do enderezo actual. O menú ábrese sen
+JavaScript; despois da hidratación péchase tamén con `Escape` ou ao premer fóra.
 
 Os filtros aplicados compártense na URL do catálogo con `bbox` e
 `maxDurationMinutes` ([parámetros](../explanation/route-navigation.md)). Despois

@@ -24,13 +24,56 @@ function mountAt(path: string, address = path): VueWrapper {
 const switcher = (wrapper: VueWrapper) => wrapper.get('header .language-switch')
 
 describe('language switch', () => {
-  it('shows «Galego · Español» outside the section navigation, marking the active language', () => {
+  it('offers a closed native disclosure outside the section navigation, showing the active code', () => {
     const wrapper = mountAt('/metodoloxia/')
+    const details = switcher(wrapper)
 
-    expect(switcher(wrapper).text()).toBe('Galego · Español')
-    expect(switcher(wrapper).get('strong').text()).toBe('Galego')
-    expect(switcher(wrapper).get('strong').attributes('lang')).toBe('gl')
+    expect(details.element.tagName).toBe('DETAILS')
+    expect(details.attributes('open')).toBeUndefined()
+    expect(details.get('summary').text().replace(/\s+/g, ' ')).toBe('Idioma: GL')
+    expect(details.findAll('li').map(item => item.text())).toEqual(['Galego', 'Español'])
+    expect(details.get('[aria-current="true"]').text()).toBe('Galego')
+    expect(details.get('[aria-current="true"]').attributes('lang')).toBe('gl')
     expect(wrapper.find('nav .language-switch').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  const opened = () => {
+    const wrapper = mountAt('/es/metodologia/')
+    const details = switcher(wrapper).element as HTMLDetailsElement
+    details.open = true
+    return { wrapper, details }
+  }
+
+  it('closes on Escape and returns focus to its summary', () => {
+    const { wrapper, details } = opened()
+    switcher(wrapper).get('a').element.focus()
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+
+    expect(details.open).toBe(false)
+    expect(document.activeElement).toBe(details.querySelector('summary'))
+    wrapper.unmount()
+  })
+
+  it('closes on a click outside, not on a click inside', () => {
+    const { wrapper, details } = opened()
+
+    details.querySelector('ul')?.click()
+    expect(details.open).toBe(true)
+    wrapper.get('main').element.click()
+
+    expect(details.open).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('leaves focus alone on Escape while closed', () => {
+    const wrapper = mountAt('/')
+    const before = document.activeElement
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+
+    expect(document.activeElement).toBe(before)
     wrapper.unmount()
   })
 
