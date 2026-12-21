@@ -20,6 +20,9 @@ import { coordinateAnswer, coordinateRequest, essentialEvaluation, pointA, point
 import { evaluationPath, test } from '../support/location-fixtures'
 import { centreOn, degreesPerPixel, pointAt, screenOf, stableBox, withinPixels, type Box, type MapView, type ScreenPoint } from '../support/location-map-input'
 
+/** The header's presentation of a prepared field: four decimals with a decimal comma. */
+const headerAxis = (value: string) => Number(value).toFixed(4).replace('.', ',')
+
 // The reviewed views: Galicia without a confirmed point, and the zoom over one.
 const galicia: MapView = { center: { latitude: 42.8, longitude: -8.0 }, zoom: 6.5 }
 const over = (center: Coordinate): MapView => ({ center, zoom: 12 })
@@ -136,7 +139,7 @@ test.describe('desktop', () => {
     location.answerEvaluation(inside, evaluationAnswer(inside))
     await confirmButton(page, gl).click()
     await expect(status(page)).toHaveText('O punto está fóra de Galicia. Sae Fora só valora puntos situados en Galicia.')
-    await expect(page.locator('[data-confirmed-point]')).toHaveText(`Punto consultado: latitude ${exterior.latitude}, lonxitude ${exterior.longitude}`)
+    await expect(page.locator('[data-confirmed-point]')).toHaveText(`Punto consultado: latitude ${headerAxis(exterior.latitude)}, lonxitude ${headerAxis(exterior.longitude)}`)
     await expect(page).toHaveURL(new RegExp(`/localizacions/#lat=${exterior.latitude}&lon=${exterior.longitude}&durationHours=2$`))
     await expect(field(page, gl.latitude)).toHaveValue(exterior.latitude)
     await expect(field(page, gl.longitude)).toHaveValue(exterior.longitude)
@@ -153,7 +156,7 @@ test.describe('desktop', () => {
 
     await confirmButton(page, gl).click()
     await expect(status(page)).toHaveText('Valoración cargada: 5 xanelas candidatas en total.')
-    await expect(page.locator('[data-confirmed-point]')).toHaveText('Punto consultado: latitude 42.0475, lonxitude -8.6439')
+    await expect(page.locator('[data-confirmed-point]')).toHaveText('Punto consultado: latitude 42,0475, lonxitude -8,6439')
     await expect(rows(page)).toHaveCount(4)
     await expectMarker(page, 'confirmed', centreOf(box))
     expect(payloads(requests)).toEqual([inside, outside, inside])
@@ -180,7 +183,7 @@ test.describe('desktop', () => {
       await expect(mapControl(page)).not.toHaveAttribute('aria-disabled')
       await expect(field(page, es.latitude)).toHaveValue('42.8906')
       await expect(field(page, es.longitude)).toHaveValue('-8.5457')
-      await expect(page.locator('[data-confirmed-point]')).toHaveText('Punto consultado: latitud 42.8806, longitud -8.5457')
+      await expect(page.locator('[data-confirmed-point]')).toHaveText('Punto consultado: latitud 42,8806, longitud -8,5457')
       await expect(status(page)).toHaveText('Valoración cargada: 5 ventanas candidatas en total.')
       await expect(rows(page)).toHaveCount(4)
     }
@@ -205,7 +208,7 @@ test.describe('desktop', () => {
 
     await confirmButton(page, es).click()
     await expect(status(page)).toHaveText('Valoración cargada: 2 ventanas candidatas en total.')
-    await expect(page.locator('[data-confirmed-point]')).toHaveText('Punto consultado: latitud 42.8906, longitud -8.5457')
+    await expect(page.locator('[data-confirmed-point]')).toHaveText('Punto consultado: latitud 42,8906, longitud -8,5457')
     expect(payloads(requests)).toEqual([confirmA, edited])
     expect(location.cartography.styleRequests).toEqual([location.cartography.styleURL, location.cartography.styleURL])
     location.expectClean()
@@ -229,7 +232,7 @@ test.describe('375 px', () => {
     await confirmButton(page, es).click()
     await expect(status(page)).toHaveText('No ha sido posible comprobar si el punto está en Galicia. Inténtalo de nuevo.')
     const retained = async () => {
-      await expect(page.locator('[data-confirmed-point]')).toHaveText(`Punto consultado: latitud ${point.latitude}, longitud ${point.longitude}`)
+      await expect(page.locator('[data-confirmed-point]')).toHaveText(`Punto consultado: latitud ${headerAxis(point.latitude)}, longitud ${headerAxis(point.longitude)}`)
       await expect(page.getByLabel('Duración de las ventanas', { exact: true })).toHaveValue('4')
       await expect(page).toHaveURL(new RegExp(`/es/localizaciones/#lat=${point.latitude}&lon=${point.longitude}&durationHours=4$`))
       await expectMarker(page, 'confirmed', centreOf(box))

@@ -23,7 +23,7 @@ const locales = [
     latitude: 'Latitude',
     longitude: 'Lonxitude',
     confirm: 'Consultar o punto',
-    confirmed: 'Punto consultado: latitude 42.8806, lonxitude -8.5457',
+    confirmed: 'Punto consultado: latitude 42,8806, lonxitude -8,5457',
     mapReady: 'Mapa cargado.',
   },
   {
@@ -32,7 +32,7 @@ const locales = [
     latitude: 'Latitud',
     longitude: 'Longitud',
     confirm: 'Consultar el punto',
-    confirmed: 'Punto consultado: latitud 42.8806, longitud -8.5457',
+    confirmed: 'Punto consultado: latitud 42,8806, longitud -8,5457',
     mapReady: 'Mapa cargado.',
   },
 ] as const

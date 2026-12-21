@@ -93,7 +93,7 @@ describe('opening a location link', () => {
     expect(field(view, '#location-latitude')).toBe('42.8806')
     expect(field(view, '#location-longitude')).toBe('-8.5457')
     expect(field(view, '#location-duration')).toBe('4')
-    expect(view.get('[data-confirmed-point]').text()).toBe('Punto consultado: latitude 42.8806, lonxitude -8.5457')
+    expect(view.get('[data-confirmed-point]').text()).toBe('Punto consultado: latitude 42,8806, lonxitude -8,5457')
     expect(consultationStatus(view)).toBe('Consultando a valoración meteorolóxica do punto.')
 
     pending[0]!.settle(evaluated(ready(4, '2026-10-21T10:00:00Z', '2026-10-22T10:00:00Z'), SELECTED, 4))
@@ -144,7 +144,7 @@ describe('opening a location link', () => {
 
     expect(fetchSpy).toHaveBeenCalledTimes(2)
     expect(await requestBody(1)).toEqual({ latitude: 43.3623, longitude: -8.4115, durationHours: 2 })
-    expect(view.get('[data-confirmed-point]').text()).toBe('Punto consultado: latitude 43.3623, lonxitude -8.4115')
+    expect(view.get('[data-confirmed-point]').text()).toBe('Punto consultado: latitude 43,3623, lonxitude -8,4115')
   })
 
   it('fills small fractional coordinates without exponent notation so form confirmation still works', async () => {
@@ -154,7 +154,7 @@ describe('opening a location link', () => {
     const view = await open('/localizacions/#lat=42.8806&lon=-0.0000001')
 
     expect(field(view, '#location-longitude')).toBe('-0.0000001')
-    expect(view.get('[data-confirmed-point]').text()).toBe('Punto consultado: latitude 42.8806, lonxitude -0.0000001')
+    expect(view.get('[data-confirmed-point]').text()).toBe('Punto consultado: latitude 42,8806, lonxitude 0,0000')
 
     await view.get('[data-coordinate-form]').trigger('submit')
     await flushPromises()

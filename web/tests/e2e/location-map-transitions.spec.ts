@@ -201,7 +201,7 @@ test.describe('desktop', () => {
     /** Nothing was prepared, confirmed or consulted. */
     const expectOnlyTheViewChanged = async () => {
       await expectNothingPrepared(page, es, '42.8906', '-8.5257')
-      await expect(page.locator('[data-confirmed-point]')).toHaveText('Punto consultado: latitud 42.8806, longitud -8.5457')
+      await expect(page.locator('[data-confirmed-point]')).toHaveText('Punto consultado: latitud 42,8806, longitud -8,5457')
       await expect(page).toHaveURL(/\/es\/localizaciones\/#lat=42\.8806&lon=-8\.5457&durationHours=2$/)
       expect(payloadsTo(requests, evaluationPath)).toEqual([confirmA])
     }
@@ -342,7 +342,7 @@ test.describe('375 px', () => {
     await expect(page.locator('[data-resolution-review]')).toHaveCount(0)
     await expect(field(page, es.latitude)).toHaveValue(prepared.latitude)
     await expect(field(page, es.longitude)).toHaveValue(prepared.longitude)
-    await expect(page.locator('[data-confirmed-point]')).toHaveText('Punto consultado: latitud 42.8806, longitud -8.5457')
+    await expect(page.locator('[data-confirmed-point]')).toHaveText('Punto consultado: latitud 42,8806, longitud -8,5457')
     expect(payloadsTo(requests, resolutionPath)).toEqual([chosenPopulation])
     expect(payloadsTo(requests, evaluationPath)).toEqual([confirmA])
     location.expectClean()

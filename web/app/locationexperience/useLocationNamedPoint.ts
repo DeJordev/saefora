@@ -43,6 +43,12 @@ export function useLocationNamedPoint(entry: CoordinateEntry, locale: () => Loca
     return coordinate
   }
 
+  /** The name whose resolved point the drafts still hold, or none once withdrawn. */
+  function preparedName(): string | undefined {
+    const current = view.value
+    return current.kind === 'settled' && current.outcome.kind === 'resolved' ? current.outcome.name.name : undefined
+  }
+
   /** Opens an entry's coordinate, or none, after withdrawing any named association. */
   function restore(coordinate: Coordinate | undefined): void {
     reset()
@@ -57,6 +63,7 @@ export function useLocationNamedPoint(entry: CoordinateEntry, locale: () => Loca
     /** Withdraws the named association after a manual coordinate input event, keeping the drafts. */
     withdraw: reset,
     submit,
+    preparedName,
     restore,
   }
 }

@@ -22,17 +22,18 @@ import type { LocationDurationHours } from '../../generated/types.gen'
 import type { Locale } from '../i18n/messages'
 import ObservationContext from '../observationhistory/ObservationContext.vue'
 import type { DayReport } from './LocationCandidateDays.vue'
+import LocationConfirmedPoint from './LocationConfirmedPoint.vue'
 import LocationConsultationResult from './LocationConsultationResult.vue'
 import LocationCoordinateForm from './LocationCoordinateForm.vue'
 import LocationMap from './LocationMap.vue'
 import LocationNameSelection from './LocationNameSelection.vue'
 import LocationSearch from './LocationSearch.vue'
 import LocationShare from './LocationShare.vue'
-import { consultationStatus, fill } from './consultation-status'
+import { consultationStatus } from './consultation-status'
 import type { CoordinateAxis } from './coordinate-input'
 import { mapMessages } from './map-messages'
 import { locationMessages } from './messages'
-import { plainDecimal, type LocationLinkRecognition } from './navigation-query'
+import type { LocationLinkRecognition } from './navigation-query'
 import { useLocationCoordinateEntry } from './useLocationCoordinateEntry'
 import { useLocationConsultation } from './useLocationConsultation'
 import { useLocationLink } from './useLocationLink'
@@ -49,6 +50,8 @@ const entry = useLocationCoordinateEntry()
 const { drafts, fieldErrors, invalidSubmit, bindInput, describedBy, dismissInvalidSubmit } = entry
 const named = useLocationNamedPoint(entry, () => props.locale)
 const displayedDate = ref<string>()
+// Snapshotted at confirmation: later edits withdraw the review, not what was consulted.
+const confirmedName = ref<string>()
 // Each opened entry gets fresh day presentation, so no remembered day or open disclosure survives it.
 const openedEntry = ref(0)
 // An activated retry or update stays mounted through settlement to preserve keyboard focus.
@@ -73,6 +76,7 @@ const linkMessage = computed(() => notices.value.map((notice) => text.value.link
 function openLink({ coordinate, durationHours: linkedHours }: LocationLinkRecognition) {
   durationHours.value = linkedHours
   displayedDate.value = undefined
+  confirmedName.value = undefined
   forgetActivations()
   openedEntry.value += 1
   named.restore(coordinate)
@@ -95,15 +99,12 @@ const passiveStatus = computed(() => {
   return !invalidSubmit.value && evaluation?.status === 'ready' && evaluation.candidates.some((window) => window.category === 'favorable')
 })
 
-const confirmedText = computed(() => (confirmed.value === undefined
-  ? ''
-  : fill(text.value.confirmedPoint, { latitude: plainDecimal(confirmed.value.latitude), longitude: plainDecimal(confirmed.value.longitude) })))
-
 function submit() {
   const coordinate = named.submit()
   if (coordinate === undefined) {
     return
   }
+  confirmedName.value = named.preparedName()
   forgetActivations()
   pushConfirmation({ coordinate, durationHours: durationHours.value })
   consult({ coordinate, durationHours: durationHours.value })
@@ -220,13 +221,12 @@ function updateDraft(axis: CoordinateAxis, value: string): void {
         />
       </div>
     </div>
-    <p
+    <LocationConfirmedPoint
       v-if="confirmed !== undefined"
-      data-confirmed-point
-      class="m-0 font-heading text-xl font-bold text-ink tabular-nums"
-    >
-      {{ confirmedText }}
-    </p>
+      :locale="locale"
+      :coordinate="confirmed"
+      :name="confirmedName"
+    />
     <p
       role="status"
       data-consultation-status

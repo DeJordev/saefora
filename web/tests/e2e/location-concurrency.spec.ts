@@ -19,14 +19,14 @@ import { evaluationPath, test, type Hold, type LocationFixture } from '../suppor
 const gl = {
   path: '/localizacions/', latitude: 'Latitude', longitude: 'Lonxitude', confirm: 'Consultar o punto', duration: 'Duración das xanelas',
   loading: 'Consultando a valoración meteorolóxica do punto.',
-  pointA: 'Punto consultado: latitude 42.8806, lonxitude -8.5457',
-  pointB: 'Punto consultado: latitude 43.0121, lonxitude -7.5558',
+  pointA: 'Punto consultado: latitude 42,8806, lonxitude -8,5457',
+  pointB: 'Punto consultado: latitude 43,0121, lonxitude -7,5558',
 }
 const es = {
   path: '/es/localizaciones/', latitude: 'Latitud', longitude: 'Longitud', confirm: 'Consultar el punto', duration: 'Duración de las ventanas',
   loading: 'Consultando la valoración meteorológica del punto.',
-  pointA: 'Punto consultado: latitud 42.8806, longitud -8.5457',
-  pointB: 'Punto consultado: latitud 43.0121, longitud -7.5558',
+  pointA: 'Punto consultado: latitud 42,8806, longitud -8,5457',
+  pointB: 'Punto consultado: latitud 43,0121, longitud -7,5558',
 }
 type Copy = typeof gl
 

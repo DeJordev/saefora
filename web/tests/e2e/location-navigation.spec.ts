@@ -252,7 +252,7 @@ test.describe('375 px', () => {
     await expect(page).toHaveURL(/#lat=42.8806&lon=-8.5457&durationHours=4&date=2026-10-22$/)
     expect(await historyLength(page)).toBe(entries + 1)
     await confirmSpanish(page, '43,0121', '-7.5558')
-    await expect(page.locator('[data-confirmed-point]')).toHaveText('Punto consultado: latitud 43.0121, longitud -7.5558')
+    await expect(page.locator('[data-confirmed-point]')).toHaveText('Punto consultado: latitud 43,0121, longitud -7,5558')
     await expect(page).toHaveURL(/#lat=43.0121&lon=-7.5558&durationHours=4$/)
     expect(await historyLength(page)).toBe(entries + 2)
 

@@ -110,7 +110,7 @@ test.describe('desktop', () => {
       url: page.url(),
     })
     const weatherA = await confirmedWeather()
-    expect(weatherA.point).toBe('Punto consultado: latitud 42.8806, longitud -8.5457')
+    expect(weatherA.point).toBe('Punto consultado: latitud 42,8806, longitud -8,5457')
 
     const name = field(page, 'Nombre del lugar')
     await name.fill('Pindo')
@@ -237,7 +237,7 @@ test.describe('375 px', () => {
 
     await page.getByRole('button', { name: 'Consultar o punto', exact: true }).click()
     await expect(page.locator('[data-consultation-status]')).toHaveText('Valoración cargada: 2 xanelas candidatas en total.')
-    await expect(page.locator('[data-confirmed-point]')).toHaveText('Punto consultado: latitude 43.0121, lonxitude -7.5558')
+    await expect(page.locator('[data-confirmed-point]')).toHaveText('Punto consultado: latitude 43,0121, lonxitude -7,5558')
     await expect(review(page)).toHaveCount(0)
     await expect(page).toHaveURL(/\/localizacions\/#lat=43\.0121&lon=-7\.5558&durationHours=2$/)
 

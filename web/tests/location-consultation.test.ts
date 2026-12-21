@@ -163,8 +163,24 @@ describe('LocationConsultation form', () => {
 
     await view.get('#location-latitude').setValue('43,1')
 
-    expect(view.get('[data-confirmed-point]').text()).toBe('Punto consultado: latitude 42.8806, lonxitude -8.5457')
+    expect(view.get('[data-confirmed-point]').text()).toBe('Punto consultado: latitude 42,8806, lonxitude -8,5457')
     expect(fetchSpy).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('LocationConsultation confirmed point header', () => {
+  it('rounds only the header to four localized decimals', async () => {
+    const precise = { latitude: 42.84273512360639, longitude: -8.506247397722689 }
+    fetchSpy.mockResolvedValue(evaluated(MIXED_DAY, precise))
+    const view = mountConsultation()
+
+    await confirm(view, '42,84273512360639', '-8,506247397722689')
+
+    expect(view.get('[data-confirmed-point]').text()).toBe('Punto consultado: latitude 42,8427, lonxitude -8,5062')
+    expect(view.find('[data-confirmed-name]').exists()).toBe(false)
+    expect(view.get('[data-provenance-selected] dd').text()).toBe('latitude 42.84273512360639, lonxitude -8.506247397722689')
+    expect(await fetchSpy.mock.calls[0]![0].json()).toMatchObject(precise)
+    expect(location.hash).toContain('lat=42.84273512360639&lon=-8.506247397722689')
   })
 })
 
@@ -364,7 +380,7 @@ describe('LocationConsultation request ownership', () => {
     expect(pending).toHaveLength(1)
     expect(view.find('ol').exists()).toBe(false)
     expect(view.find('[data-consultation-context]').exists()).toBe(false)
-    expect(view.get('[data-confirmed-point]').text()).toBe('Punto consultado: latitude 43.3623, lonxitude -8.4115')
+    expect(view.get('[data-confirmed-point]').text()).toBe('Punto consultado: latitude 43,3623, lonxitude -8,4115')
   })
 
   it('keeps focus where it is when a consultation settles', async () => {
@@ -397,8 +413,8 @@ describe('LocationConsultation request ownership', () => {
 
 describe('LocationConsultation point replacement', () => {
   const OTHER_DAY = ready([window('2026-10-21T10:00:00Z', 'favorable')])
-  const otherPoint = 'Punto consultado: latitude 43.3623, lonxitude -8.4115'
-  const selectedPoint = 'Punto consultado: latitude 42.8806, lonxitude -8.5457'
+  const otherPoint = 'Punto consultado: latitude 43,3623, lonxitude -8,4115'
+  const selectedPoint = 'Punto consultado: latitude 42,8806, lonxitude -8,5457'
   const temporaryFailure = 'Non foi posible valorar a predición neste momento. Téntao de novo.'
   const lateOutcomes: Array<[string, () => Response]> = [
     ['success', () => evaluated(MIXED_DAY)],
@@ -567,8 +583,8 @@ describe('LocationConsultation point replacement', () => {
 
 describe('LocationConsultation duration', () => {
   const loading = 'Consultando a valoración meteorolóxica do punto.'
-  const selectedPoint = 'Punto consultado: latitude 42.8806, lonxitude -8.5457'
-  const otherPoint = 'Punto consultado: latitude 43.3623, lonxitude -8.4115'
+  const selectedPoint = 'Punto consultado: latitude 42,8806, lonxitude -8,5457'
+  const otherPoint = 'Punto consultado: latitude 43,3623, lonxitude -8,4115'
 
   function day(hours: number): Fields {
     return ready([

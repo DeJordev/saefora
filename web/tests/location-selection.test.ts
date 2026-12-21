@@ -282,6 +282,37 @@ describe('drafts around a pending or failed resolution', () => {
   })
 })
 
+describe('the confirmed point header name', () => {
+  it('shows the name only for a confirmed name search, keeping it through later edits', async () => {
+    const view = await open()
+    await choose(view, [PINDO], 0)
+    await settleResolution(0, resolved(PINDO, PINDO_POINT))
+    expect(view.find('[data-confirmed-name]').exists()).toBe(false)
+
+    await confirm(view)
+    expect(view.get('[data-confirmed-name]').text()).toBe('Monte Pindo')
+
+    await view.get('#location-latitude').setValue('43,1')
+    expect(view.get('[data-confirmed-name]').text()).toBe('Monte Pindo')
+
+    await confirm(view)
+    expect(view.find('[data-confirmed-name]').exists()).toBe(false)
+  })
+
+  it('drops the name when an opened link replaces the consultation', async () => {
+    const view = await open()
+    await choose(view, [PINDO], 0)
+    await settleResolution(0, resolved(PINDO, PINDO_POINT))
+    await confirm(view)
+
+    history.pushState(null, '', `/localizacions/${A_LINK}`)
+    dispatchEvent(new PopStateEvent('popstate'))
+    await flushPromises()
+
+    expect(view.find('[data-confirmed-name]').exists()).toBe(false)
+  })
+})
+
 describe('existing weather beside name work', () => {
   it('stays untouched until the prepared point is confirmed', async () => {
     const view = await open(A_LINK)

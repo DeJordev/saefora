@@ -262,7 +262,7 @@ describe('LocationConsultation accepted refresh', () => {
     expect(context(view).exists()).toBe(false)
     expect(view.find('#location-day').exists()).toBe(false)
     expect(view.find('[data-retry]').exists()).toBe(false)
-    expect(view.get('[data-confirmed-point]').text()).toContain('42.8806')
+    expect(view.get('[data-confirmed-point]').text()).toContain('42,8806')
   })
 })
 

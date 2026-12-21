@@ -22,6 +22,9 @@ import { evaluationAnswer } from '../support/location-answers'
 import { evaluationPath, test, type LocationFixture } from '../support/location-fixtures'
 import { centreOn, degreesPerPixel, pointAt, screenOf, stableBox, withinPixels, type ScreenPoint } from '../support/location-map-input'
 
+/** The header's presentation of a prepared field: four decimals with a decimal comma. */
+const headerAxis = (value: string) => Number(value).toFixed(4).replace('.', ',')
+
 const viewports = [
   { name: 'desktop', size: { width: 1280, height: 800 }, hasTouch: false },
   { name: '375 px', size: { width: 375, height: 812 }, hasTouch: true },
@@ -51,7 +54,7 @@ const locales = [
     confirm: 'Consultar o punto',
     loading: 'Consultando a valoración meteorolóxica do punto.',
     loaded: 'Valoración cargada: 5 xanelas candidatas en total.',
-    confirmed: (latitude: string, longitude: string) => `Punto consultado: latitude ${latitude}, lonxitude ${longitude}`,
+    confirmed: (latitude: string, longitude: string) => `Punto consultado: latitude ${headerAxis(latitude)}, lonxitude ${headerAxis(longitude)}`,
     candidates: 'Tramos do día 2 h',
   },
   {
@@ -69,7 +72,7 @@ const locales = [
     confirm: 'Consultar el punto',
     loading: 'Consultando la valoración meteorológica del punto.',
     loaded: 'Valoración cargada: 5 ventanas candidatas en total.',
-    confirmed: (latitude: string, longitude: string) => `Punto consultado: latitud ${latitude}, longitud ${longitude}`,
+    confirmed: (latitude: string, longitude: string) => `Punto consultado: latitud ${headerAxis(latitude)}, longitud ${headerAxis(longitude)}`,
     candidates: 'Tramos del día 2 h',
   },
 ] as const

@@ -167,7 +167,7 @@ describe('LocationConsultation locale', () => {
     await confirm(view)
 
     expect(status(view)).toBe('Consultando la valoración meteorológica del punto.')
-    expect(view.get('[data-confirmed-point]').text()).toBe('Punto consultado: latitud 42.8806, longitud -8.5457')
+    expect(view.get('[data-confirmed-point]').text()).toBe('Punto consultado: latitud 42,8806, longitud -8,5457')
     expect(document.activeElement).toBe(submit)
   })
 

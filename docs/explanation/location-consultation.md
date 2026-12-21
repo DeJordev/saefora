@@ -37,6 +37,10 @@ Só se conservan os datos técnicos da [caché puntual](point-cache-and-privacy.
   que se mostra tal como a dá a fonte
   ([procedencia xeográfica](#procedencia-xeográfica)).
 
+A cabeceira do punto confirmado amosa as coordenadas con catro decimais e,
+só se se confirmou desde unha busca por nome, ese nome. O redondeo é só
+visual: a procedencia, a ligazón e as peticións conservan o valor completo.
+
 ## Busca por nome
 
 `LocationSearch.vue` móntase dentro da consulta, antes do formulario de

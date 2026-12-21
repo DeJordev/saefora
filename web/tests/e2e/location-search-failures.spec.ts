@@ -29,7 +29,7 @@ const gl = {
   incomplete: 'A busca pode estar incompleta: é posible que falten lugares. Proba cun nome máis concreto.',
   limited: 'A lista mostra como moito 10 resultados, na orde en que os entrega a fonte. Escoller un resultado aínda non consulta o tempo.',
   loaded: 'Valoración cargada: 5 xanelas candidatas en total.',
-  confirmed: 'Punto consultado: latitude 42.8806, lonxitude -8.5457',
+  confirmed: 'Punto consultado: latitude 42,8806, lonxitude -8,5457',
 }
 const es = {
   path: '/es/localizaciones/',
@@ -44,7 +44,7 @@ const es = {
   incomplete: 'La búsqueda puede estar incompleta: es posible que falten lugares. Prueba con un nombre más concreto.',
   empty: 'No se ha encontrado ningún lugar con ese nombre. Prueba con otro nombre o escribe las coordenadas.',
   loaded: 'Valoración cargada: 5 ventanas candidatas en total.',
-  confirmed: 'Punto consultado: latitud 42.8806, longitud -8.5457',
+  confirmed: 'Punto consultado: latitud 42,8806, longitud -8,5457',
 }
 // The essential search's population and feature, as the scenario data defines them.
 const chosenPopulation = { source: 'cartociudad_population', id: '15019000401' } as const

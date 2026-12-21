@@ -31,8 +31,8 @@ async function confirm(page: Page, copy: typeof gl): Promise<void> {
 async function expectEmpty(page: Page, copy: typeof gl, hours: string, message: string): Promise<void> {
   await expect(status(page)).toHaveText(message)
   await expect(page.locator('[data-confirmed-point]')).toHaveText(copy === gl
-    ? 'Punto consultado: latitude 42.8806, lonxitude -8.5457'
-    : 'Punto consultado: latitud 42.8806, longitud -8.5457')
+    ? 'Punto consultado: latitude 42,8806, lonxitude -8,5457'
+    : 'Punto consultado: latitud 42,8806, longitud -8,5457')
   await expect(page.getByLabel(copy.duration, { exact: true })).toHaveValue(hours)
   await expect(rows(page)).toHaveCount(0)
   await expect(page.getByRole('group', { name: copy.day, exact: true })).toHaveCount(0)
