@@ -1,6 +1,6 @@
-import { withGalicianFallback } from '../i18n/locales.ts'
+import type { Locale } from '../i18n/locales.ts'
 
-/** Editorial paths and equivalent Galician and Spanish methodology copy. */
+/** Editorial paths and equivalent methodology copy across all supported locales. */
 export const methodologyPaths = {
   gl: '/metodoloxia/',
   es: '/es/metodologia/',
@@ -9,7 +9,7 @@ export const methodologyPaths = {
   de: '/de/methodik/',
 } as const
 
-export const methodologyMessages = withGalicianFallback({
+export const methodologyMessages = {
   gl: {
     title: 'Metodoloxía',
     description: 'Como valora Sae Fora as condicións para o sendeirismo: indicadores, que empeora un tramo, valoración incompleta e alcance do histórico.',
@@ -44,4 +44,55 @@ export const methodologyMessages = withGalicianFallback({
     coverage: 'La distancia y la diferencia de altitud marcan hasta qué punto una estación representa otro sitio. Además, la calidad y la cobertura real de cada variable deciden cuántos días y años entran en la comparación. El histórico describe solo lo que pasó en la estación.',
     archive: 'Consultar observaciones históricas',
   },
-})
+  en: {
+    title: 'Methodology',
+    description: 'How Sae Fora assesses hiking conditions: indicators, what makes a time slot worse, incomplete assessments and the scope of the historical record.',
+    introduction: 'Sae Fora translates MeteoGalicia’s forecast (MeteoSIX) to help you decide when to go out. A favourable assessment does not guarantee the weather you will get or that your outing will be safe.',
+    evaluation: 'How we assess each time slot',
+    policy: 'Criteria applied:',
+    indicators: 'We look at four things in each slot: precipitation, mean wind, air temperature and daylight. On a route we check every hour at several points along the track; for a location, at the point you chose.',
+    limitingHeading: 'The worst value decides the result',
+    limitingExample: 'If 3 mm of rain fall in a single hour at any point of the route, precipitation comes out unfavourable and the whole slot is unfavourable, even if the weather is fine for the rest of the hours.',
+    missingHeading: 'If some data is missing',
+    missingExample: 'If temperature is missing but everything else is favourable, the assessment is incomplete because that value could change the result. If there are already 3 mm of rain in one hour, the slot is unfavourable and we still tell you that temperature is missing.',
+    notices: 'Notices about a nearby snow level or a forecast that has not been updated are for information only and do not change the category.',
+    observations: 'What a station’s history shows',
+    source: 'The forecast estimates what may happen. Observations record what MeteoGalicia measured at that place. If a value appears as interpolated, it is the source’s estimate to fill a gap: statistics only count valid original measurements of that same station and variable.',
+    coverage: 'Distance and difference in altitude set how far a station can stand for another place. The quality and actual coverage of each variable also decide how many days and years enter the comparison. The history describes only what happened at the station.',
+    archive: 'Browse past observations',
+  },
+  fr: {
+    title: 'Méthodologie',
+    description: 'Comment Sae Fora évalue les conditions de randonnée : indicateurs, ce qui dégrade un créneau, évaluation incomplète et portée de l’historique.',
+    introduction: 'Sae Fora traduit la prévision de MeteoGalicia (MeteoSIX) pour vous aider à décider quand sortir. Une évaluation favorable ne garantit ni le temps qu’il fera ni la sécurité de votre sortie.',
+    evaluation: 'Comment nous évaluons chaque créneau',
+    policy: 'Critères appliqués :',
+    indicators: 'Nous regardons quatre choses sur chaque créneau : précipitations, vent moyen, température de l’air et lumière du jour. Sur un itinéraire, nous vérifions toutes les heures en plusieurs points du tracé ; pour un lieu, au point que vous avez choisi.',
+    limitingHeading: 'La plus mauvaise donnée décide du résultat',
+    limitingExample: 'S’il tombe 3 mm en une seule heure en un point quelconque de l’itinéraire, les précipitations sont jugées défavorables et tout le créneau devient défavorable, même s’il fait beau le reste du temps.',
+    missingHeading: 'S’il manque une donnée',
+    missingExample: 'S’il manque la température alors que le reste est favorable, l’évaluation reste incomplète, car cette donnée pourrait changer le résultat. S’il y a déjà 3 mm de pluie en une heure, le créneau est défavorable et nous signalons tout de même que la température manque.',
+    notices: 'Les avis de limite pluie-neige proche ou de prévision non actualisée sont purement informatifs et ne changent pas la catégorie.',
+    observations: 'Ce que montre l’historique d’une station',
+    source: 'La prévision estime ce qui peut se produire. Les observations rapportent ce que MeteoGalicia a mesuré à cet endroit. Si une valeur apparaît comme interpolée, c’est une estimation de la source pour combler un trou : les statistiques ne comptent que les mesures originales valides de la même station et de la même variable.',
+    coverage: 'La distance et la différence d’altitude déterminent dans quelle mesure une station représente un autre endroit. La qualité et la couverture réelle de chaque variable décident aussi du nombre de jours et d’années pris dans la comparaison. L’historique décrit seulement ce qui s’est passé à la station.',
+    archive: 'Consulter les observations passées',
+  },
+  de: {
+    title: 'Methodik',
+    description: 'Wie Sae Fora die Bedingungen zum Wandern bewertet: Indikatoren, was ein Zeitfenster verschlechtert, unvollständige Bewertungen und Reichweite der Messhistorie.',
+    introduction: 'Sae Fora übersetzt die Vorhersage von MeteoGalicia (MeteoSIX), damit du leichter entscheiden kannst, wann du losgehst. Eine günstige Bewertung garantiert weder das Wetter noch eine sichere Tour.',
+    evaluation: 'So bewerten wir jedes Zeitfenster',
+    policy: 'Angewendete Kriterien:',
+    indicators: 'In jedem Zeitfenster betrachten wir vier Dinge: Niederschlag, mittleren Wind, Lufttemperatur und Tageslicht. Bei einer Route prüfen wir alle Stunden an mehreren Punkten des Verlaufs, bei einem Ort an dem von dir gewählten Punkt.',
+    limitingHeading: 'Der schlechteste Wert entscheidet',
+    limitingExample: 'Fallen an irgendeinem Punkt der Route 3 mm in einer einzigen Stunde, ist der Niederschlag ungünstig und damit das ganze Zeitfenster, auch wenn in den übrigen Stunden gutes Wetter herrscht.',
+    missingHeading: 'Wenn Daten fehlen',
+    missingExample: 'Fehlt die Temperatur, während alles andere günstig ist, bleibt die Bewertung unvollständig, weil dieser Wert das Ergebnis ändern könnte. Gibt es bereits 3 mm Regen in einer Stunde, ist das Zeitfenster ungünstig, und wir weisen trotzdem darauf hin, dass die Temperatur fehlt.',
+    notices: 'Hinweise auf eine nahe Schneefallgrenze oder eine nicht aktualisierte Vorhersage dienen nur der Information und ändern die Kategorie nicht.',
+    observations: 'Was die Messhistorie einer Station zeigt',
+    source: 'Die Vorhersage schätzt, was passieren kann. Die Beobachtungen halten fest, was MeteoGalicia an diesem Ort gemessen hat. Erscheint ein Wert als interpoliert, ist er eine Schätzung der Quelle, um eine Lücke zu füllen: In die Statistik gehen nur gültige Originalmessungen derselben Station und Messgröße ein.',
+    coverage: 'Entfernung und Höhenunterschied bestimmen, wie weit eine Station für einen anderen Ort stehen kann. Außerdem entscheiden Qualität und tatsächliche Abdeckung jeder Messgröße, wie viele Tage und Jahre in den Vergleich eingehen. Die Historie beschreibt nur, was an der Station geschah.',
+    archive: 'Frühere Beobachtungen ansehen',
+  },
+} satisfies Record<Locale, unknown>

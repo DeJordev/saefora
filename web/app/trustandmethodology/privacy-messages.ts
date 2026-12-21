@@ -1,5 +1,3 @@
-import { withGalicianFallback } from '../i18n/locales.ts'
-
 /** Static privacy and terms entries, by language. */
 export const privacyPaths = {
   gl: '/privacidade-e-condicions/',
@@ -10,7 +8,7 @@ export const privacyPaths = {
 } as const
 
 /** Editorial account of the consultation data flows and service limits. */
-export const privacyMessages = withGalicianFallback({
+export const privacyMessages = {
   gl: {
     title: 'Privacidade e condicións',
     description: 'Como trata Sae Fora os datos das túas consultas e en que condicións se ofrece o servizo.',
@@ -111,4 +109,154 @@ export const privacyMessages = withGalicianFallback({
       },
     ],
   },
-} as const)
+  en: {
+    title: 'Privacy and terms',
+    description: 'How Sae Fora handles the data in your queries and the terms under which the service is offered.',
+    sections: [
+      {
+        heading: 'Searching for a location',
+        paragraphs: [
+          'The Sae Fora API receives the search text and sends it to CartoCiudad. When a candidate from the Spanish Basic Geographic Gazetteer (NGBE) needs checking, the IGN’s NGBE receives that candidate’s identifier. When you choose a result, the API queries CartoCiudad or the NGBE with that identifier to obtain the coordinate. Sae Fora does not store the search text or the identifiers.',
+        ],
+      },
+      {
+        heading: 'Confirming a coordinate',
+        paragraphs: [
+          'When you confirm the point, the API receives the exact coordinate and the duration you chose. If it needs to request the forecast from MeteoSIX, it uses the centre of the 500 m cell the point falls in. We do not forward your request headers to the providers.',
+          'Sae Fora’s cache may store the cell, its centre, the source’s effective points and the MeteoSIX response associated with that model forecast, so the data can be reused if someone else queries the same cell. The exact coordinate may appear in the API response, which is served without HTTP caching. Sae Fora does not store that coordinate in the database or add the one-off query to the archive.',
+        ],
+      },
+      {
+        heading: 'Viewing the map',
+        paragraphs: [
+          'When you open a page with a map, and every time you move or zoom it, the browser requests resources and tiles for the visible area from the IGN. Those requests go directly to the IGN which, like any web server, receives your network address and the technical details of the request, but they do not send the referring page or Sae Fora cookies. Sae Fora does not store which area you look at.',
+        ],
+      },
+      {
+        heading: 'Finding the nearest station',
+        paragraphs: [
+          'In past observations, “Nearest station” asks for your position only when you press it, and the browser may ask for your permission. The position is used only in the browser to choose the nearest station with archived data; Sae Fora does not store it or send it to any server. Afterwards, as with any history query, the API receives the station identifier and the date.',
+        ],
+      },
+      {
+        heading: 'Sharing a link',
+        paragraphs: [
+          'When you copy the link, you share the confirmed coordinate, the duration and, if a day is open, its date. They travel in the fragment (the text after the # sign). Copying the link does not send that data to Sae Fora, and the browser does not send it when requesting the page or in the referrer header. Note that whoever receives the link can read the fragment. When it is opened with JavaScript, the page reads the fragment and queries the API with the coordinate and the duration.',
+        ],
+      },
+      {
+        heading: 'Logs and providers',
+        paragraphs: [
+          'Application logs do not include the search text, the exact coordinate or personal data. Local storage only keeps the visual theme preference (light or dark) if you change it; no query, coordinate or search is stored in the browser, and no telemetry is sent. We checked this in local tests; deployment logs and configuration are outside that check. Each provider receives only the data listed above, and Sae Fora has not checked how long they keep it.',
+        ],
+      },
+      {
+        heading: 'Terms of service',
+        paragraphs: [
+          'Sae Fora is offered as available, with no guarantee of availability. The assessments interpret the forecast for hiking: a favourable window does not guarantee the weather, that your outing will be safe or that access is open.',
+          'Each route page states where the route comes from. A synced route comes from an external source and is published after the catalogue’s validations, without individual review; a manual route does go through editorial review. See the route page for the credits and limits of each track.',
+        ],
+      },
+    ],
+  },
+  fr: {
+    title: 'Confidentialité et conditions',
+    description: 'Comment Sae Fora traite les données de vos consultations et à quelles conditions le service est proposé.',
+    sections: [
+      {
+        heading: 'Rechercher un lieu',
+        paragraphs: [
+          'L’API de Sae Fora reçoit le texte de la recherche et le transmet à CartoCiudad. Lorsqu’il faut vérifier un candidat du Nomenclátor Geográfico Básico de España (NGBE), le NGBE de l’IGN reçoit l’identifiant de ce candidat. Quand vous choisissez un résultat, l’API consulte CartoCiudad ou le NGBE avec cet identifiant pour obtenir la coordonnée. Sae Fora ne conserve ni le texte recherché ni les identifiants.',
+        ],
+      },
+      {
+        heading: 'Confirmer une coordonnée',
+        paragraphs: [
+          'Quand vous confirmez le point, l’API reçoit la coordonnée exacte et la durée choisie. Si elle doit demander la prévision à MeteoSIX, elle utilise le centre de la cellule de 500 m dans laquelle tombe ce point. Nous ne transmettons pas les en-têtes de votre requête aux fournisseurs.',
+          'Le cache de Sae Fora peut conserver la cellule, son centre, les points effectifs de la source et la réponse de MeteoSIX associés à la prévision de ce modèle, afin de réutiliser les données si une autre personne consulte la même cellule. La coordonnée exacte peut figurer dans la réponse de l’API, servie sans cache HTTP. Sae Fora n’enregistre pas cette coordonnée dans la base de données et n’ajoute pas la consultation ponctuelle à l’archive.',
+        ],
+      },
+      {
+        heading: 'Voir la carte',
+        paragraphs: [
+          'Quand vous ouvrez une page avec une carte, et chaque fois que vous la déplacez ou zoomez, le navigateur demande à l’IGN les ressources et les tuiles de la zone visible. Ces requêtes vont directement à l’IGN, qui reçoit, comme tout serveur web, votre adresse réseau et les données techniques de la requête, mais elles n’envoient ni la page de provenance ni les cookies de Sae Fora. Sae Fora ne conserve pas la zone que vous regardez.',
+        ],
+      },
+      {
+        heading: 'Trouver la station la plus proche',
+        paragraphs: [
+          'Dans les observations passées, « Station la plus proche » ne demande votre position que lorsque vous appuyez dessus, et le navigateur peut vous demander l’autorisation. La position sert uniquement dans le navigateur à choisir la station la plus proche disposant de données archivées ; Sae Fora ne la conserve pas et ne l’envoie à aucun serveur. Ensuite, comme pour toute consultation de l’historique, l’API reçoit l’identifiant de la station et la date.',
+        ],
+      },
+      {
+        heading: 'Partager un lien',
+        paragraphs: [
+          'En copiant le lien, vous partagez la coordonnée confirmée, la durée et, si un jour est ouvert, sa date. Elles se trouvent dans le fragment (le texte qui suit le signe #). Copier le lien n’envoie pas ces données à Sae Fora, et le navigateur ne les envoie ni en demandant la page ni dans l’en-tête de provenance. Attention : la personne qui reçoit le lien peut lire le fragment. À son ouverture avec JavaScript, la page lit le fragment et interroge l’API avec la coordonnée et la durée.',
+        ],
+      },
+      {
+        heading: 'Journaux et fournisseurs',
+        paragraphs: [
+          'Les journaux de l’application ne contiennent ni le texte recherché, ni la coordonnée exacte, ni de données personnelles. Le stockage local ne garde que la préférence de thème (clair ou sombre) si vous la modifiez ; aucune consultation, coordonnée ou recherche n’est conservée dans le navigateur et aucune télémétrie n’est envoyée. Nous l’avons vérifié lors d’essais locaux ; les journaux et la configuration du déploiement restent hors de cette vérification. Chaque fournisseur ne reçoit que les données indiquées ci-dessus, et Sae Fora n’a pas vérifié combien de temps il les conserve.',
+        ],
+      },
+      {
+        heading: 'Conditions du service',
+        paragraphs: [
+          'Sae Fora est proposé selon les moyens disponibles, sans garantie de disponibilité. Les évaluations interprètent la prévision pour la randonnée : une fenêtre favorable ne garantit ni le temps, ni la sécurité de la sortie, ni qu’un accès soit ouvert.',
+          'Chaque fiche indique d’où vient l’itinéraire. Un itinéraire synchronisé provient d’une source externe et est publié après les validations du catalogue, sans relecture individuelle ; un itinéraire manuel passe, lui, par une relecture éditoriale. Consultez sur la fiche les crédits et les limites de chaque tracé.',
+        ],
+      },
+    ],
+  },
+  de: {
+    title: 'Datenschutz und Bedingungen',
+    description: 'Wie Sae Fora die Daten deiner Abfragen verarbeitet und zu welchen Bedingungen der Dienst angeboten wird.',
+    sections: [
+      {
+        heading: 'Einen Ort suchen',
+        paragraphs: [
+          'Die API von Sae Fora erhält den Suchtext und sendet ihn an CartoCiudad. Muss ein Treffer aus dem Nomenclátor Geográfico Básico de España (NGBE) geprüft werden, erhält das NGBE des IGN die Kennung dieses Treffers. Wählst du ein Ergebnis, fragt die API CartoCiudad oder das NGBE mit dieser Kennung ab, um die Koordinate zu erhalten. Sae Fora speichert weder den Suchtext noch die Kennungen.',
+        ],
+      },
+      {
+        heading: 'Eine Koordinate bestätigen',
+        paragraphs: [
+          'Wenn du den Punkt bestätigst, erhält die API die genaue Koordinate und die gewählte Dauer. Muss sie die Vorhersage bei MeteoSIX anfordern, verwendet sie die Mitte der 500-m-Zelle, in der der Punkt liegt. Die Kopfzeilen deiner Anfrage leiten wir nicht an die Anbieter weiter.',
+          'Der Cache von Sae Fora kann die Zelle, ihre Mitte, die tatsächlich verwendeten Punkte der Quelle und die zu dieser Modellvorhersage gehörende Antwort von MeteoSIX speichern, um die Daten wiederzuverwenden, wenn jemand anderes dieselbe Zelle abfragt. Die genaue Koordinate kann in der Antwort der API stehen, die ohne HTTP-Cache ausgeliefert wird. Sae Fora speichert diese Koordinate nicht in der Datenbank und nimmt die einmalige Abfrage nicht ins Archiv auf.',
+        ],
+      },
+      {
+        heading: 'Die Karte ansehen',
+        paragraphs: [
+          'Wenn du eine Seite mit Karte öffnest und jedes Mal, wenn du sie verschiebst oder zoomst, fordert der Browser beim IGN die Ressourcen und Kacheln des sichtbaren Ausschnitts an. Diese Anfragen gehen direkt an das IGN, das wie jeder Webserver deine Netzwerkadresse und die technischen Daten der Anfrage erhält; die verweisende Seite und Cookies von Sae Fora werden dabei nicht gesendet. Sae Fora speichert nicht, welchen Ausschnitt du betrachtest.',
+        ],
+      },
+      {
+        heading: 'Die nächstgelegene Station suchen',
+        paragraphs: [
+          'Bei den früheren Beobachtungen fragt „Nächstgelegene Station“ deine Position erst beim Drücken ab, und der Browser kann dich um Erlaubnis bitten. Die Position wird nur im Browser verwendet, um die nächstgelegene Station mit archivierten Daten zu wählen; Sae Fora speichert sie nicht und sendet sie an keinen Server. Danach erhält die API, wie bei jeder Abfrage der Historie, die Kennung der Station und das Datum.',
+        ],
+      },
+      {
+        heading: 'Einen Link teilen',
+        paragraphs: [
+          'Wenn du den Link kopierst, teilst du die bestätigte Koordinate, die Dauer und, falls ein Tag geöffnet ist, sein Datum. Sie stehen im Fragment (dem Text nach dem Zeichen #). Das Kopieren des Links sendet diese Daten nicht an Sae Fora, und der Browser sendet sie weder beim Abruf der Seite noch in der Referrer-Kopfzeile. Beachte: Wer den Link erhält, kann das Fragment lesen. Wird er mit JavaScript geöffnet, liest die Seite das Fragment und fragt die API mit Koordinate und Dauer ab.',
+        ],
+      },
+      {
+        heading: 'Protokolle und Anbieter',
+        paragraphs: [
+          'Die Anwendungsprotokolle enthalten weder den Suchtext noch die genaue Koordinate noch personenbezogene Daten. Der lokale Speicher behält nur die Design-Einstellung (hell oder dunkel), wenn du sie änderst; keine Abfrage, Koordinate oder Suche wird im Browser gespeichert, und es wird keine Telemetrie gesendet. Geprüft haben wir das in lokalen Tests; Protokolle und Konfiguration der Bereitstellung fallen nicht unter diese Prüfung. Jeder Anbieter erhält nur die oben genannten Daten, und Sae Fora hat nicht geprüft, wie lange er sie aufbewahrt.',
+        ],
+      },
+      {
+        heading: 'Nutzungsbedingungen',
+        paragraphs: [
+          'Sae Fora wird im Rahmen der verfügbaren Mittel angeboten, ohne Verfügbarkeitsgarantie. Die Bewertungen deuten die Vorhersage für das Wandern: Ein günstiges Zeitfenster garantiert weder das Wetter noch eine sichere Tour noch, dass ein Zugang offen ist.',
+          'Jede Routenseite nennt die Herkunft der Route. Eine synchronisierte Route stammt aus einer externen Quelle und wird nach den Prüfungen des Katalogs ohne Einzelprüfung veröffentlicht; eine manuelle Route durchläuft dagegen eine redaktionelle Prüfung. Quellenangaben und Grenzen jedes Verlaufs stehen auf der Routenseite.',
+        ],
+      },
+    ],
+  },
+} as const

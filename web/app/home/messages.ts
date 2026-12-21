@@ -1,7 +1,7 @@
-import { withGalicianFallback } from '../i18n/locales.ts'
+import type { Locale } from '../i18n/locales.ts'
 
 /** Home page texts, with Galician as the canonical source. */
-export const homeMessages = withGalicianFallback({
+export const homeMessages = {
   gl: {
     title: 'Tempo para o sendeirismo en Galicia',
     description: 'Predición de MeteoGalicia interpretada para o sendeirismo: escolle unha ruta ou consulta calquera punto de Galicia para ver as condicións previstas.',
@@ -30,4 +30,46 @@ export const homeMessages = withGalicianFallback({
     note: 'Las valoraciones te ayudan a leer la predicción, pero no garantizan el tiempo ni que la salida sea segura.',
     methodology: 'Cómo valoramos las condiciones',
   },
-} satisfies Record<'gl' | 'es', unknown>)
+  en: {
+    title: 'Weather for hiking in Galicia',
+    description: 'MeteoGalicia’s forecast interpreted for hiking: choose a route or check any point in Galicia to see the expected conditions.',
+    presentation: 'Check the forecast before you go walking in Galicia and see what conditions to expect in each time slot.',
+    entries: 'Where to start',
+    routes: 'Choose a route',
+    routesDescription: 'Explore hiking routes in Galicia with distance, ascent and an hour-by-hour assessment of the weather.',
+    locations: 'Check a point',
+    locationsDescription: 'Search for a town or a summit, or mark a point on the map of Galicia, to review 2 h, 4 h or 6 h slots.',
+    observations: 'See past observations',
+    observationsDescription: 'See what MeteoGalicia’s stations measured and compare it with the same time of year in other years.',
+    note: 'The assessments help you read the forecast, but they do not guarantee the weather or that your outing will be safe.',
+    methodology: 'How we assess conditions',
+  },
+  fr: {
+    title: 'La météo pour randonner en Galice',
+    description: 'La prévision de MeteoGalicia interprétée pour la randonnée : choisissez un itinéraire ou consultez n’importe quel point de Galice pour voir les conditions prévues.',
+    presentation: 'Consultez la prévision avant d’aller marcher en Galice et voyez quelles conditions vous attendent sur chaque créneau.',
+    entries: 'Par où commencer',
+    routes: 'Choisir un itinéraire',
+    routesDescription: 'Parcourez les itinéraires de randonnée en Galice avec distance, dénivelé et évaluation de la météo heure par heure.',
+    locations: 'Consulter un point',
+    locationsDescription: 'Cherchez un village ou un sommet, ou placez un point sur la carte de Galice, pour examiner des créneaux de 2 h, 4 h ou 6 h.',
+    observations: 'Voir les observations passées',
+    observationsDescription: 'Consultez ce que les stations de MeteoGalicia ont mesuré et comparez-le avec la même période d’autres années.',
+    note: 'Les évaluations vous aident à lire la prévision, mais ne garantissent ni le temps ni la sécurité de votre sortie.',
+    methodology: 'Comment nous évaluons les conditions',
+  },
+  de: {
+    title: 'Wetter zum Wandern in Galicien',
+    description: 'Die Vorhersage von MeteoGalicia, für das Wandern ausgewertet: Wähle eine Route oder frage einen beliebigen Punkt in Galicien ab, um die erwarteten Bedingungen zu sehen.',
+    presentation: 'Sieh dir vor deiner Wanderung in Galicien die Vorhersage an und erfahre, welche Bedingungen dich in jedem Zeitfenster erwarten.',
+    entries: 'Womit anfangen',
+    routes: 'Eine Route wählen',
+    routesDescription: 'Entdecke Wanderrouten in Galicien mit Strecke, Höhenmetern und einer Wetterbewertung Stunde für Stunde.',
+    locations: 'Einen Punkt abfragen',
+    locationsDescription: 'Suche einen Ort oder Gipfel oder setze einen Punkt auf der Karte Galiciens, um Zeitfenster von 2 h, 4 h oder 6 h zu prüfen.',
+    observations: 'Frühere Beobachtungen ansehen',
+    observationsDescription: 'Sieh nach, was die Stationen von MeteoGalicia gemessen haben, und vergleiche es mit derselben Zeit in anderen Jahren.',
+    note: 'Die Bewertungen helfen dir, die Vorhersage zu lesen, garantieren aber weder das Wetter noch eine sichere Tour.',
+    methodology: 'So bewerten wir die Bedingungen',
+  },
+} satisfies Record<Locale, unknown>

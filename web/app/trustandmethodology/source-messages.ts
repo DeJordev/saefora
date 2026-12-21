@@ -1,6 +1,6 @@
-import { withGalicianFallback } from '../i18n/locales.ts'
+import type { Locale } from '../i18n/locales.ts'
 
-/** Public entries for the bilingual source and licence inventory. */
+/** Public entries for the multilingual source and licence inventory. */
 export const sourcePaths = {
   gl: '/fontes-e-licenzas/',
   es: '/es/fuentes-y-licencias/',
@@ -9,7 +9,7 @@ export const sourcePaths = {
   de: '/de/quellen-und-lizenzen/',
 } as const
 
-/** Publisher references shared by both translations. */
+/** Publisher references shared across all locales. */
 export const sourceReferences = {
   meteosix: 'https://abertos.xunta.gal/catalogo/medio-abiente/-/dataset/0274/',
   dailyStations: 'https://abertos.xunta.gal/catalogo/medio-abiente/-/dataset/0114/estaciones-meteorologicas',
@@ -45,7 +45,7 @@ type SourceCopy = {
 }
 
 /** Source, use and attribution wording for each editorial page. */
-export const sourceMessages = withGalicianFallback<Record<'gl' | 'es', SourceCopy>>({
+export const sourceMessages: Record<Locale, SourceCopy> = {
   gl: {
     title: 'Fontes e licenzas',
     description: 'Fontes de datos, licenzas e atribucións de Sae Fora: MeteoGalicia, IGN, CartoCiudad, OpenStreetMap e datos abertos da Xunta de Galicia.',
@@ -196,4 +196,253 @@ export const sourceMessages = withGalicianFallback<Record<'gl' | 'es', SourceCop
       },
     ],
   },
-})
+  en: {
+    title: 'Sources and licences',
+    description: 'Sae Fora’s data sources, licences and attributions: MeteoGalicia, IGN, CartoCiudad, OpenStreetMap and open data from the Xunta de Galicia.',
+    sections: [
+      {
+        heading: 'Forecast and observations',
+        entries: [
+          {
+            description: 'MeteoGalicia (Xunta de Galicia) publishes the forecast of its 1 km WRF model through MeteoSIX. Sae Fora uses it to assess hiking time slots. The Abert@s record states a CC BY-SA 4.0 licence.',
+            links: [
+              { reference: 'meteosix', label: 'MeteoSIX record on Abert@s' },
+            ],
+          },
+          {
+            description: 'The data in the historical archive comes from MeteoGalicia’s station network, with the CC BY-SA 4.0 licence that Abert@s states for the daily and hourly datasets. We show the source next to each measurement.',
+            links: [
+              { reference: 'dailyStations', label: 'Daily station data record' },
+              { reference: 'hourlyStations', label: 'Hourly station history record' },
+            ],
+          },
+        ],
+      },
+      {
+        heading: 'Routes',
+        entries: [
+          {
+            description: 'The catalogue includes community tracks from OpenStreetMap under ODbL 1.0 (© OpenStreetMap contributors) and the unofficial tourist tracks of the Camino de Santiago stages published by Turismo de Galicia in nine Abert@s datasets under CC BY-SA 4.0. The credit is “Fonte dos datos: Xunta de Galicia”, and the route page shows the update date when the source provides it.',
+            links: [
+              { reference: 'openStreetMap', label: 'OpenStreetMap attribution and licence' },
+              { reference: 'caminoFrances', label: 'Camiño Francés record on Abert@s' },
+              { reference: 'caminoIngles', label: 'Camiño Inglés record on Abert@s' },
+              { reference: 'caminoPrimitivo', label: 'Camiño Primitivo record on Abert@s' },
+              { reference: 'caminoFisterraMuxia', label: 'Camiño Fisterra–Muxía record on Abert@s' },
+              { reference: 'caminoPortugues', label: 'Camiño Portugués record on Abert@s' },
+              { reference: 'caminoSuesteViaPrata', label: 'Camiño Sueste–Vía da Prata record on Abert@s' },
+              { reference: 'caminoNorte', label: 'Camiño do Norte record on Abert@s' },
+              { reference: 'caminoInverno', label: 'Camiño de Inverno record on Abert@s' },
+              { reference: 'caminoPortuguesCosta', label: 'Camiño Portugués da Costa record on Abert@s' },
+              { reference: 'xunta', label: 'Abert@s reuse terms' },
+            ],
+          },
+          {
+            description: 'Each synced route states on its page the record, credit and licence of origin, with no individual manual review of its condition or access. A manually reviewed route records the last access review and the applicable attribution. If the source does not specify reuse terms, they remain undocumented.',
+          },
+        ],
+      },
+      {
+        heading: 'Names, maps and boundaries',
+        entries: [
+          {
+            description: 'Name search uses CartoCiudad for population centres and the IGN’s Spanish Basic Geographic Gazetteer (NGBE Continua) for place names. The search shows the credits of CartoCiudad and NGBE Continua (CC BY 4.0).',
+            links: [
+              { reference: 'cartoCiudad', label: 'CartoCiudad service licence' },
+              { reference: 'ngbe', label: 'NGBE Continua service' },
+            ],
+          },
+          {
+            description: 'The maps use cartography from the Instituto Geográfico Nacional (IGN), with the visible credit CC BY 4.0 scne.es. Synced routes that use MDT25 to calculate elevations and ascent state on their page the attribution of the IGN elevation model, CC BY 4.0.',
+            links: [
+              { reference: 'ign', label: 'IGN data policy' },
+            ],
+          },
+          {
+            description: 'Sae Fora uses an extract of the official CNIG/IGN boundary of the autonomous community to check whether a point is in Galicia. The attribution is “Obra derivada de BDLJE CC-BY 4.0 ign.es”.',
+            links: [
+              { reference: 'galiciaBoundary', label: 'BDLJE in the National Cartographic System catalogue' },
+            ],
+          },
+        ],
+      },
+      {
+        heading: 'Sae Fora’s code',
+        entries: [
+          {
+            description: 'The code is published under AGPL-3.0. Each dataset keeps the terms of its source.',
+            links: [
+              { reference: 'code', label: 'Text of the AGPL-3.0 licence' },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  fr: {
+    title: 'Sources et licences',
+    description: 'Sources de données, licences et attributions de Sae Fora : MeteoGalicia, IGN, CartoCiudad, OpenStreetMap et données ouvertes de la Xunta de Galicia.',
+    sections: [
+      {
+        heading: 'Prévision et observations',
+        entries: [
+          {
+            description: 'MeteoGalicia (Xunta de Galicia) publie la prévision de son modèle WRF à 1 km au moyen de MeteoSIX. Sae Fora l’utilise pour évaluer les créneaux de randonnée. La fiche sur Abert@s indique la licence CC BY-SA 4.0.',
+            links: [
+              { reference: 'meteosix', label: 'Fiche MeteoSIX sur Abert@s' },
+            ],
+          },
+          {
+            description: 'Les données de l’archive historique proviennent du réseau de stations de MeteoGalicia, sous la licence CC BY-SA 4.0 indiquée par Abert@s pour les jeux de données quotidiens et horaires. La source figure à côté de chaque mesure.',
+            links: [
+              { reference: 'dailyStations', label: 'Fiche des données quotidiennes des stations' },
+              { reference: 'hourlyStations', label: 'Fiche de l’historique horaire des stations' },
+            ],
+          },
+        ],
+      },
+      {
+        heading: 'Itinéraires',
+        entries: [
+          {
+            description: 'Le catalogue intègre des tracés communautaires d’OpenStreetMap sous ODbL 1.0 (© OpenStreetMap contributors) et les tracés touristiques non officiels des étapes des chemins de Saint-Jacques publiés par Turismo de Galicia dans neuf jeux de données d’Abert@s sous CC BY-SA 4.0. Le crédit est « Fonte dos datos: Xunta de Galicia » et la fiche indique la date de mise à jour quand la source la fournit.',
+            links: [
+              { reference: 'openStreetMap', label: 'Attribution et licence d’OpenStreetMap' },
+              { reference: 'caminoFrances', label: 'Fiche du Camiño Francés sur Abert@s' },
+              { reference: 'caminoIngles', label: 'Fiche du Camiño Inglés sur Abert@s' },
+              { reference: 'caminoPrimitivo', label: 'Fiche du Camiño Primitivo sur Abert@s' },
+              { reference: 'caminoFisterraMuxia', label: 'Fiche du Camiño Fisterra–Muxía sur Abert@s' },
+              { reference: 'caminoPortugues', label: 'Fiche du Camiño Portugués sur Abert@s' },
+              { reference: 'caminoSuesteViaPrata', label: 'Fiche du Camiño Sueste–Vía da Prata sur Abert@s' },
+              { reference: 'caminoNorte', label: 'Fiche du Camiño do Norte sur Abert@s' },
+              { reference: 'caminoInverno', label: 'Fiche du Camiño de Inverno sur Abert@s' },
+              { reference: 'caminoPortuguesCosta', label: 'Fiche du Camiño Portugués da Costa sur Abert@s' },
+              { reference: 'xunta', label: 'Conditions de réutilisation d’Abert@s' },
+            ],
+          },
+          {
+            description: 'Chaque itinéraire synchronisé indique sur sa fiche l’enregistrement, le crédit et la licence d’origine, sans vérification manuelle individuelle de son état ni de son accès. Pour un itinéraire vérifié manuellement figurent la dernière vérification de l’accès et l’attribution applicable. Si la source ne précise pas de conditions de réutilisation, elles restent non documentées.',
+          },
+        ],
+      },
+      {
+        heading: 'Noms, cartes et limites',
+        entries: [
+          {
+            description: 'La recherche par nom utilise CartoCiudad pour les localités et le Nomenclátor Geográfico Básico de España (NGBE Continua) de l’IGN pour les toponymes. La recherche affiche les crédits de CartoCiudad et du NGBE Continua (CC BY 4.0).',
+            links: [
+              { reference: 'cartoCiudad', label: 'Licence du service CartoCiudad' },
+              { reference: 'ngbe', label: 'Service NGBE Continua' },
+            ],
+          },
+          {
+            description: 'Les cartes utilisent la cartographie de l’Instituto Geográfico Nacional (IGN), avec le crédit visible CC BY 4.0 scne.es. Les itinéraires synchronisés qui utilisent le MDT25 pour calculer les altitudes et le dénivelé indiquent sur la fiche l’attribution du modèle d’élévation de l’IGN, CC BY 4.0.',
+            links: [
+              { reference: 'ign', label: 'Politique de données de l’IGN' },
+            ],
+          },
+          {
+            description: 'Sae Fora utilise un extrait de la limite officielle de la communauté autonome établie par le CNIG/IGN pour vérifier qu’un point se trouve en Galice. L’attribution est « Obra derivada de BDLJE CC-BY 4.0 ign.es ».',
+            links: [
+              { reference: 'galiciaBoundary', label: 'BDLJE dans le catalogue du Système cartographique national' },
+            ],
+          },
+        ],
+      },
+      {
+        heading: 'Code de Sae Fora',
+        entries: [
+          {
+            description: 'Le code est publié sous AGPL-3.0. Chaque jeu de données conserve les conditions de sa source.',
+            links: [
+              { reference: 'code', label: 'Texte de la licence AGPL-3.0' },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  de: {
+    title: 'Quellen und Lizenzen',
+    description: 'Datenquellen, Lizenzen und Namensnennungen von Sae Fora: MeteoGalicia, IGN, CartoCiudad, OpenStreetMap und offene Daten der Xunta de Galicia.',
+    sections: [
+      {
+        heading: 'Vorhersage und Beobachtungen',
+        entries: [
+          {
+            description: 'MeteoGalicia (Xunta de Galicia) veröffentlicht die Vorhersage ihres WRF-Modells mit 1 km Auflösung über MeteoSIX. Sae Fora bewertet damit die Zeitfenster zum Wandern. Der Eintrag bei Abert@s nennt die Lizenz CC BY-SA 4.0.',
+            links: [
+              { reference: 'meteosix', label: 'MeteoSIX-Eintrag bei Abert@s' },
+            ],
+          },
+          {
+            description: 'Die Daten des historischen Archivs stammen aus dem Stationsnetz von MeteoGalicia, unter der Lizenz CC BY-SA 4.0, die Abert@s für die Tages- und Stundendatensätze angibt. Neben jeder Messung zeigen wir ihre Quelle.',
+            links: [
+              { reference: 'dailyStations', label: 'Eintrag zu den Tagesdaten der Stationen' },
+              { reference: 'hourlyStations', label: 'Eintrag zur Stundenhistorie der Stationen' },
+            ],
+          },
+        ],
+      },
+      {
+        heading: 'Routen',
+        entries: [
+          {
+            description: 'Der Katalog enthält Verläufe aus der OpenStreetMap-Community unter ODbL 1.0 (© OpenStreetMap contributors) und die inoffiziellen touristischen Verläufe der Etappen der Jakobswege, die Turismo de Galicia in neun Datensätzen bei Abert@s unter CC BY-SA 4.0 veröffentlicht. Die Quellenangabe lautet „Fonte dos datos: Xunta de Galicia“, und die Routenseite zeigt das Aktualisierungsdatum, wenn die Quelle es liefert.',
+            links: [
+              { reference: 'openStreetMap', label: 'Namensnennung und Lizenz von OpenStreetMap' },
+              { reference: 'caminoFrances', label: 'Eintrag zum Camiño Francés bei Abert@s' },
+              { reference: 'caminoIngles', label: 'Eintrag zum Camiño Inglés bei Abert@s' },
+              { reference: 'caminoPrimitivo', label: 'Eintrag zum Camiño Primitivo bei Abert@s' },
+              { reference: 'caminoFisterraMuxia', label: 'Eintrag zum Camiño Fisterra–Muxía bei Abert@s' },
+              { reference: 'caminoPortugues', label: 'Eintrag zum Camiño Portugués bei Abert@s' },
+              { reference: 'caminoSuesteViaPrata', label: 'Eintrag zum Camiño Sueste–Vía da Prata bei Abert@s' },
+              { reference: 'caminoNorte', label: 'Eintrag zum Camiño do Norte bei Abert@s' },
+              { reference: 'caminoInverno', label: 'Eintrag zum Camiño de Inverno bei Abert@s' },
+              { reference: 'caminoPortuguesCosta', label: 'Eintrag zum Camiño Portugués da Costa bei Abert@s' },
+              { reference: 'xunta', label: 'Nutzungsbedingungen von Abert@s' },
+            ],
+          },
+          {
+            description: 'Jede synchronisierte Route nennt auf ihrer Seite den Datensatz, die Quellenangabe und die Ursprungslizenz; Zustand und Zugang werden nicht einzeln manuell geprüft. Bei einer manuell geprüften Route sind die letzte Zugangsprüfung und die geltende Namensnennung vermerkt. Nennt die Quelle keine Nutzungsbedingungen, bleiben diese undokumentiert.',
+          },
+        ],
+      },
+      {
+        heading: 'Namen, Karten und Grenzen',
+        entries: [
+          {
+            description: 'Die Namenssuche nutzt CartoCiudad für Siedlungen und den Nomenclátor Geográfico Básico de España (NGBE Continua) des IGN für geografische Namen. Die Suche zeigt die Quellenangaben von CartoCiudad und NGBE Continua (CC BY 4.0).',
+            links: [
+              { reference: 'cartoCiudad', label: 'Lizenz des Dienstes CartoCiudad' },
+              { reference: 'ngbe', label: 'Dienst NGBE Continua' },
+            ],
+          },
+          {
+            description: 'Die Karten verwenden Kartenmaterial des Instituto Geográfico Nacional (IGN) mit der sichtbaren Quellenangabe CC BY 4.0 scne.es. Synchronisierte Routen, die Höhen und Höhenmeter mit dem MDT25 berechnen, nennen auf ihrer Seite das Höhenmodell des IGN, CC BY 4.0.',
+            links: [
+              { reference: 'ign', label: 'Datenrichtlinie des IGN' },
+            ],
+          },
+          {
+            description: 'Sae Fora nutzt einen Auszug der amtlichen Grenze der autonomen Gemeinschaft von CNIG/IGN, um zu prüfen, ob ein Punkt in Galicien liegt. Die Namensnennung lautet „Obra derivada de BDLJE CC-BY 4.0 ign.es“.',
+            links: [
+              { reference: 'galiciaBoundary', label: 'BDLJE im Katalog des Nationalen Kartografiesystems' },
+            ],
+          },
+        ],
+      },
+      {
+        heading: 'Der Code von Sae Fora',
+        entries: [
+          {
+            description: 'Der Code wird unter AGPL-3.0 veröffentlicht. Jeder Datensatz behält die Bedingungen seiner Quelle.',
+            links: [
+              { reference: 'code', label: 'Text der Lizenz AGPL-3.0' },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+}

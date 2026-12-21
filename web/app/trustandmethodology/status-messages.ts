@@ -1,4 +1,4 @@
-import { withGalicianFallback } from '../i18n/locales.ts'
+import type { Locale } from '../i18n/locales.ts'
 
 /** Language-equivalent static entries for the service status. */
 export const serviceStatusPaths = {
@@ -10,7 +10,7 @@ export const serviceStatusPaths = {
 }
 
 /** Service status labels and independent outcomes for each public reading. */
-export const serviceStatusMessages = withGalicianFallback({
+export const serviceStatusMessages = {
   gl: {
     title: 'Estado do servizo',
     description: 'Dispoñibilidade da API de Sae Fora e antigüidade da última predición de MeteoGalicia (WRF 1 km) en uso.',
@@ -61,4 +61,79 @@ export const serviceStatusMessages = withGalicianFallback({
       noRun: 'Sin predicción',
     },
   },
-})
+  en: {
+    title: 'Service status',
+    description: 'Availability of the Sae Fora API and age of the latest MeteoGalicia forecast (WRF 1 km) in use.',
+    intro: 'Check whether the API is responding and how old the weather forecast Sae Fora is using right now is.',
+    apiHeading: 'API availability',
+    forecastHeading: 'Latest MeteoGalicia forecast (WRF 1 km)',
+    forecastExplanation: 'The date and time show when the model calculated this forecast. A responding service and a recent forecast do not guarantee that no individual value is missing.',
+    awaiting: 'Waiting to be checked.',
+    ready: 'The API is available.',
+    notReady: 'The API is not available right now.',
+    readinessUnknown: 'We could not check whether the API is available.',
+    referenceTime: 'Model calculation date',
+    stale: 'It has not been updated for more than 36 hours.',
+    noRun: 'No forecast has been loaded yet.',
+    forecastUnknown: 'We could not check the latest available forecast.',
+    badges: {
+      awaiting: 'Pending',
+      ready: 'Available',
+      notReady: 'Unavailable',
+      unknown: 'Unconfirmed',
+      current: 'Up to date',
+      stale: 'Not updated',
+      noRun: 'No forecast',
+    },
+  },
+  fr: {
+    title: 'État du service',
+    description: 'Disponibilité de l’API de Sae Fora et ancienneté de la dernière prévision de MeteoGalicia (WRF 1 km) utilisée.',
+    intro: 'Vérifiez si l’API répond et de quand date la prévision météo que Sae Fora utilise en ce moment.',
+    apiHeading: 'Disponibilité de l’API',
+    forecastHeading: 'Dernière prévision de MeteoGalicia (WRF 1 km)',
+    forecastExplanation: 'La date et l’heure indiquent quand le modèle a calculé cette prévision. Un service qui répond et une prévision récente ne garantissent pas qu’aucune donnée ponctuelle ne manque.',
+    awaiting: 'Vérification en attente.',
+    ready: 'L’API est disponible.',
+    notReady: 'L’API n’est pas disponible pour le moment.',
+    readinessUnknown: 'Impossible de vérifier si l’API est disponible.',
+    referenceTime: 'Date de calcul du modèle',
+    stale: 'Aucune mise à jour depuis plus de 36 heures.',
+    noRun: 'Aucune prévision n’est encore chargée.',
+    forecastUnknown: 'Impossible de vérifier la dernière prévision disponible.',
+    badges: {
+      awaiting: 'En attente',
+      ready: 'Disponible',
+      notReady: 'Indisponible',
+      unknown: 'Non confirmé',
+      current: 'À jour',
+      stale: 'Non actualisée',
+      noRun: 'Sans prévision',
+    },
+  },
+  de: {
+    title: 'Dienststatus',
+    description: 'Verfügbarkeit der API von Sae Fora und Alter der zuletzt verwendeten Vorhersage von MeteoGalicia (WRF 1 km).',
+    intro: 'Prüfe, ob die API antwortet und von wann die Wettervorhersage ist, die Sae Fora gerade verwendet.',
+    apiHeading: 'Verfügbarkeit der API',
+    forecastHeading: 'Letzte Vorhersage von MeteoGalicia (WRF 1 km)',
+    forecastExplanation: 'Datum und Uhrzeit geben an, wann das Modell diese Vorhersage berechnet hat. Dass der Dienst antwortet und die Vorhersage aktuell ist, garantiert nicht, dass kein einzelner Wert fehlt.',
+    awaiting: 'Prüfung steht aus.',
+    ready: 'Die API ist verfügbar.',
+    notReady: 'Die API ist gerade nicht verfügbar.',
+    readinessUnknown: 'Es ließ sich nicht prüfen, ob die API verfügbar ist.',
+    referenceTime: 'Berechnungszeitpunkt des Modells',
+    stale: 'Seit mehr als 36 Stunden nicht aktualisiert.',
+    noRun: 'Noch ist keine Vorhersage geladen.',
+    forecastUnknown: 'Die letzte verfügbare Vorhersage ließ sich nicht prüfen.',
+    badges: {
+      awaiting: 'Ausstehend',
+      ready: 'Verfügbar',
+      notReady: 'Nicht verfügbar',
+      unknown: 'Unbestätigt',
+      current: 'Aktuell',
+      stale: 'Nicht aktualisiert',
+      noRun: 'Keine Vorhersage',
+    },
+  },
+} satisfies Record<Locale, unknown>
