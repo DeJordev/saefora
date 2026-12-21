@@ -1,7 +1,8 @@
 # Consultar observacións históricas
 
 Os enderezos son relativos ao sitio que esteas a usar. Abre `/observacions/`
-en galego ou `/es/observaciones/` en castelán. Sen estación nin data no
+(`gl`), `/es/observaciones/` (`es`), `/en/observations/` (`en`),
+`/fr/observations/` (`fr`) ou `/de/beobachtungen/` (`de`). Sen estación nin data no
 enderezo, a páxina abre Santiago-EOAS, ou a primeira estación con arquivo se
 falta, no seu último día arquivado, sen cambiar o enderezo. Para consultar
 outro rexistro, escribe no campo da estación para filtrala, escolle a data do

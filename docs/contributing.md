@@ -42,7 +42,7 @@ GitHub Actions executa o gate público en cada *pull request* e en cada *push* a
 ### Antes de propoñer un cambio
 
 1. Comproba que non inclúe credenciais, respostas privadas de provedores nin datos persoais.
-2. Mantén o galego e o castelán semanticamente aliñados cando cambie texto visible.
+2. Cando cambie texto visible, mantén os cinco idiomas publicados (`gl`, `es`, `en`, `fr` e `de`) semanticamente aliñados, co galego como fonte.
 3. Non engadas dependencias, servizos externos ou cambios de licenza sen unha decisión explícita.
 4. Non copies a este repositorio documentos internos de produto ou planificación, incluídos contratos, tarefas, skills ou prompts.
 

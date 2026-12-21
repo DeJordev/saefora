@@ -3,7 +3,7 @@
 Esta guía consulta as xanelas candidatas de sendeirismo dun punto de Galicia,
 escrito como coordenadas, obtido dun nome ou preparado nun mapa, durante
 xanelas de dúas, catro ou seis horas.
-Non precisa conta. A entrada existe en galego e en castelán. Podes buscar un
+Non precisa conta. A entrada existe nos cinco idiomas publicados (galego, castelán, inglés, francés e alemán). Podes buscar un
 lugar polo nome e escoller un resultado para preparar o seu punto, pero o tempo
 só se consulta cando confirmas as coordenadas. Un mapa opcional mostra o punto
 confirmado e permite preparar outro tocándoo, sempre pendente de confirmar.
@@ -15,7 +15,7 @@ actividade sexan seguros. As regras da consulta están en
 
 ## 1. Abrir a entrada
 
-Abre `/localizacions/`, ou `/es/localizaciones/` para usala en castelán. A
+Abre `/localizacions/` (`gl`), `/es/localizaciones/` (`es`), `/en/locations/` (`en`), `/fr/lieux/` (`fr`) ou `/de/orte/` (`de`). A
 páxina explica a valoración e a metodoloxía. O formulario só aparece con
 JavaScript; sen el, un aviso indica que a consulta o necesita.
 
@@ -31,8 +31,8 @@ dispoñibilidade da API e a data de referencia da execución promovida de WRF
 1 km no arquivo monitorizado. O aviso de antigüidade aparece cando a
 referencia do modelo supera as 36 horas.
 
-As catro páxinas pódense ler sen JavaScript. Usa «Español» ou «Galego»
-dentro de cada páxina para abrir a mesma explicación no outro idioma.
+As catro páxinas pódense ler sen JavaScript. Usa o selector de idioma da
+cabeceira para abrir a mesma explicación en galego, castelán, inglés, francés ou alemán.
 En «Estado do servizo», as dúas lecturas quedan pendentes ata que a web
 poida consultalas con JavaScript.
 

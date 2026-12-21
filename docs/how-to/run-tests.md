@@ -307,7 +307,8 @@ node --test web/scripts/verify-static.test.mjs web/scripts/seo-rules.test.mjs
 
 `npm --prefix web run audit:lighthouse` audita coa saída de `npm --prefix web
 run build` a portada, as entradas de Rutas, Localizacións e Observacións e as
-catro páxinas de confianza en galego e castelán, en móbil e escritorio. Imprime
+catro páxinas de confianza nos cinco idiomas publicados (`gl`, `es`, `en`,
+`fr` e `de`), en móbil e escritorio. Imprime
 as puntuacións de rendemento, accesibilidade, boas prácticas e SEO e, debaixo,
 as auditorías con peso que deixaron unha categoría por baixo de 100. Serve
 `web/.output/public` en loopback e usa o Chromium de Playwright. Reenvía `/api/`
@@ -1162,8 +1163,8 @@ SIGKILL sen repetir SIGTERM durante a limpeza cooperativa. Un
 fallo de limpeza tamén fai fallar a execución. `npm --prefix web test`
 comproba ese ciclo de vida con procesos simulados. Antes dos escenarios, a
 proba aplica as regras de `web/scripts/seo-rules.mjs` ás fichas xeradas en
-galego e castelán: idioma, título e descrición únicos, canónica, alternativas
-`gl`, `es` e `x-default`, Open Graph e un único `h1`.
+cada idioma publicado: idioma, título e descrición únicos, canónica,
+alternativas dos cinco idiomas e `x-default`, Open Graph e un único `h1`.
 
 `SAEFORA_MAP_OFFICIAL_SMOKE=1` engade un escenario sen interceptar contra a
 cartografía oficial do IGN: estilo, teselas, iconas, tipos de letra e

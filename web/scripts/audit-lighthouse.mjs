@@ -17,6 +17,7 @@ import { chromium } from '@playwright/test'
 import lighthouse from 'lighthouse'
 import desktopConfig from 'lighthouse/core/config/desktop-config.js'
 
+import { publishedLocales } from '../app/i18n/locales.ts'
 import { methodologyPaths } from '../app/trustandmethodology/messages.ts'
 import { privacyPaths } from '../app/trustandmethodology/privacy-messages.ts'
 import { sourcePaths } from '../app/trustandmethodology/source-messages.ts'
@@ -28,12 +29,12 @@ import { sectionPath } from './static-chrome.mjs'
 export const categories = ['performance', 'accessibility', 'best-practices', 'seo']
 export const formFactors = ['mobile', 'desktop']
 
-/** Home, section entry and trust pages of the generic artifact, gl before es. */
+/** Home, section entry and trust pages of the generic artifact, page by page in publication order. */
 export function auditPaths() {
   return [
-    '/', '/es/',
-    ...['routes', 'locations', 'observations'].flatMap((section) => [sectionPath(section, 'gl'), sectionPath(section, 'es')]),
-    ...[methodologyPaths, sourcePaths, privacyPaths, serviceStatusPaths].flatMap((paths) => [paths.gl, paths.es]),
+    ...publishedLocales.map((locale) => (locale === 'gl' ? '/' : `/${locale}/`)),
+    ...['routes', 'locations', 'observations'].flatMap((section) => publishedLocales.map((locale) => sectionPath(section, locale))),
+    ...[methodologyPaths, sourcePaths, privacyPaths, serviceStatusPaths].flatMap((paths) => publishedLocales.map((locale) => paths[locale])),
   ]
 }
 

@@ -75,7 +75,7 @@ cancela a carga pendente e volve empezar; unha resposta obsoleta non engade
 rutas nin move o foco. Cada carga relé a elixibilidade, polo que o catálogo
 non é unha instantánea inmutable.
 
-As páxinas `/rutas/` (galego, canónica) e `/es/rutas/` montan o compoñente.
+As páxinas `/rutas/` (galego, canónica), `/es/rutas/`, `/en/routes/`, `/fr/itineraires/` e `/de/routen/` montan o compoñente.
 A xeración estática produce para elas só unha carcasa de carga xenérica, co
 selector na opción predeterminada e sen datos de rutas nin peticións á API; as rutas chegan no navegador, polo que a
 táboa require JavaScript. Pasan ao catálogo o estilo de cartografía
@@ -84,11 +84,11 @@ configurado, así que antes da táboa aparece o mapa opcional e pregable
 cargadas e a busca explícita por zona
 ([cartografía](../explanation/route-cartography.md)). Premer un marcador
 leva a táboa á páxina desa ruta, borra a busca se a ocultaba, destaca a fila
-e desprázaa á vista (`block: 'nearest'`). As dúas páxinas declaran
+e desprázaa á vista (`block: 'nearest'`). As cinco páxinas declaran
 a cabeceira HTML común de `sitechrome/site-head.ts` coa súa descrición.
 
 O detalle dunha ruta publicada declara a mesma cabeceira común: título co
-nome amosado, descrición traducida co nome, canónica, alternativas `gl`, `es`
+nome amosado, descrición traducida co nome, canónica, alternativas `gl`, `es`, `en`, `fr`, `de`
 e `x-default` e Open Graph sen imaxe. A carcasa xenérica segue sen canónica
 nin alternativas. Ao imprimir, `styles/print.css` retira o armazón
 interactivo, os botóns, os mapas e a ligazón de volta ao catálogo, e conserva
@@ -128,7 +128,7 @@ continuación pendente e a posición sen pedir nada
 `npm --prefix web run verify-static` comproba os metadatos de idioma e que a
 carcasa non contén feitos nin ligazóns de rutas. A única excepción admitida é
 o armazón exacto do sitio no idioma do catálogo: a cabeceira, con Rutas
-marcada como páxina actual e o selector cara ao catálogo do outro idioma, e o
+marcada como páxina actual e o selector cara ao catálogo dos demais idiomas publicados, e o
 pé. As súas dúas navegacións son as únicas permitidas: calquera outra, outra
 lingua ou unha ligazón engadida fai fallar a comprobación, e o resto do
 documento segue sen poder levar listas, feitos nin ligazóns de detalle.
@@ -264,7 +264,7 @@ que a 320 px conserva todas as celas sen desprazar a páxina en horizontal.
 xerada: o resumo chega despois da hidratación tanto nas páxinas estáticas
 coma nas carcasas, e a saída xerada nunca contén datos da predición.
 
-As ligazóns de detalle apuntan a `/rutas/{id}/` e `/es/rutas/{id}/`, cuxas
+As ligazóns de detalle apuntan a `/rutas/{id}/`, `/es/rutas/{id}/`, `/en/routes/{id}/`, `/fr/itineraires/{id}/` e `/de/routen/{id}/`, cuxas
 páxinas montan `RouteDetailPage.vue`, que toma o identificador da URL e presenta `RouteDetail.vue`; véxase
 [detalle dunha ruta](../explanation/route-detail.md). A construción xeral do
 sitio non as xera; `npm --prefix web run build:routes` produce as páxinas de

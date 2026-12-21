@@ -1,7 +1,8 @@
 # Xerar as páxinas estáticas das rutas
 
 A xeración de rutas produce, nun directorio local, o HTML e a carga útil de
-cada ruta publicada en galego e castelán. É independente da construción xeral
+cada ruta publicada nos cinco idiomas (`gl`, `es`, `en`, `fr` e `de`). En `en`,
+`fr` e `de`, o nome e a descrición da ruta móstranse en galego. É independente da construción xeral
 do sitio, que non contén datos de rutas. Non recibe a clave de sinatura nin
 desprega nada: a programación, o cambio da raíz web e o despregamento quedan
 fóra desta guía.

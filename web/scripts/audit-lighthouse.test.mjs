@@ -3,16 +3,16 @@ import test from 'node:test'
 
 import { auditPaths, failedAuditsOf, formatReport, scoresOf } from './audit-lighthouse.mjs'
 
-test('audits the home, section entry and trust pages in both locales', () => {
+test('audits the home, section entry and trust pages in every published locale', () => {
   assert.deepEqual(auditPaths(), [
-    '/', '/es/',
-    '/rutas/', '/es/rutas/',
-    '/localizacions/', '/es/localizaciones/',
-    '/observacions/', '/es/observaciones/',
-    '/metodoloxia/', '/es/metodologia/',
-    '/fontes-e-licenzas/', '/es/fuentes-y-licencias/',
-    '/privacidade-e-condicions/', '/es/privacidad-y-condiciones/',
-    '/estado-do-servizo/', '/es/estado-del-servicio/',
+    '/', '/es/', '/en/', '/fr/', '/de/',
+    '/rutas/', '/es/rutas/', '/en/routes/', '/fr/itineraires/', '/de/routen/',
+    '/localizacions/', '/es/localizaciones/', '/en/locations/', '/fr/lieux/', '/de/orte/',
+    '/observacions/', '/es/observaciones/', '/en/observations/', '/fr/observations/', '/de/beobachtungen/',
+    '/metodoloxia/', '/es/metodologia/', '/en/methodology/', '/fr/methodologie/', '/de/methodik/',
+    '/fontes-e-licenzas/', '/es/fuentes-y-licencias/', '/en/sources-and-licenses/', '/fr/sources-et-licences/', '/de/quellen-und-lizenzen/',
+    '/privacidade-e-condicions/', '/es/privacidad-y-condiciones/', '/en/privacy-and-terms/', '/fr/confidentialite-et-conditions/', '/de/datenschutz-und-bedingungen/',
+    '/estado-do-servizo/', '/es/estado-del-servicio/', '/en/service-status/', '/fr/etat-du-service/', '/de/dienststatus/',
   ])
 })
 

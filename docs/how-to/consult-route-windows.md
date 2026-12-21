@@ -12,10 +12,12 @@ actividade sexan seguros.
 
 ## 1. Abrir o catálogo
 
-Abre `/rutas/` para a interface en galego ou `/es/rutas/` para a castelá; `/` e
-`/es/` levan a eles. Na interface castelá, cada ruta mostra o seu nome e a súa
+Abre `/rutas/` (`gl`), `/es/rutas/` (`es`), `/en/routes/` (`en`),
+`/fr/itineraires/` (`fr`) ou `/de/routen/` (`de`); `/`, `/es/`, `/en/`, `/fr/`
+e `/de/` levan a eles. Na interface castelá, cada ruta mostra o seu nome e a súa
 descrición revisados en castelán cando existen e, se non, os galegos marcados
-como tales. Non hai tradución automática. Unha ruta importada dunha fonte aberta
+como tales. En `en`, `fr` e `de`, cada ruta mostra o seu nome e a súa
+descrición en galego marcados con `lang="gl"`. Non hai tradución automática. Unha ruta importada dunha fonte aberta
 leva ese rótulo e conserva o nome que lle dá a fonte.
 
 O catálogo carga todas as rutas que cumpren os filtros e móstraas nunha
@@ -53,7 +55,8 @@ Galicia» retira a zona. As regras completas están en
 
 ## 3. Abrir unha ruta
 
-Segue o nome dunha ruta para abrir `/rutas/{id}/` (ou `/es/rutas/{id}/`). O
+Segue o nome dunha ruta para abrir `/rutas/{id}/`, `/es/rutas/{id}/`,
+`/en/routes/{id}/`, `/fr/itineraires/{id}/` ou `/de/routen/{id}/`. O
 detalle comproba en directo que a ruta segue publicada; se non o está, mostra
 «Esta ruta non está dispoñible» («Esta ruta no está disponible») sen
 explicar o motivo.
@@ -131,7 +134,7 @@ versión da política aplicada, os seus límites e a fonte, MeteoGalicia
 
 Na navegación do catálogo e da ficha, «Metodoloxía» («Metodología») abre exemplos da
 valoración dunha xanela e explica que se pode comparar no histórico dunha
-estación. A explicación xeral permite cambiar entre galego e castelán.
+estación. A explicación xeral permite cambiar entre galego, castelán, inglés, francés e alemán.
 Na mesma navegación, «Fontes e licenzas» («Fuentes y licencias») reúne a
 procedencia, os usos e as condicións publicadas para cada conxunto de datos.
 «Privacidade e condicións» («Privacidad y condiciones») explica os datos
@@ -141,8 +144,8 @@ dispoñibilidade da API e a data de referencia da execución promovida de WRF
 1 km no arquivo monitorizado. O aviso de antigüidade aparece cando a
 referencia do modelo supera as 36 horas.
 
-As catro páxinas pódense ler sen JavaScript. Usa «Español» ou «Galego»
-dentro de cada páxina para abrir a mesma explicación no outro idioma.
+As catro páxinas pódense ler sen JavaScript. Usa o selector de idioma da
+cabeceira para abrir a mesma explicación en galego, castelán, inglés, francés ou alemán.
 En «Estado do servizo», as dúas lecturas quedan pendentes ata que a web
 poida consultalas con JavaScript.
 

@@ -1,8 +1,9 @@
 # Consulta dunha localización
 
 A consulta dunha localización valora as condicións para o sendeirismo nun
-único punto de Galicia, sen asocialo a unha ruta. Publícase en galego,
-`/localizacions/`, e en castelán, `/es/localizaciones/`: cada entrada explica
+único punto de Galicia, sen asocialo a unha ruta. Publícase nos cinco idiomas
+publicados (`/localizacions/`, `/es/localizaciones/`, `/en/locations/`,
+`/fr/lieux/` e `/de/orte/`): cada entrada explica
 o servizo e a metodoloxía e, con JavaScript, consulta as xanelas de dúas, catro ou seis horas dun punto a
 partir das súas coordenadas. Tamén busca lugares polo nome e prepara o punto
 do resultado escollido para confirmalo, e ofrece un mapa opcional que marca o
@@ -550,14 +551,16 @@ hidratación das dúas entradas conservan a consulta e o fragmento iniciais
 para que esa apertura funcione tamén sobre o resultado estático xerado.
 
 Cada entrada declara a cabeceira HTML común de `sitechrome/site-head.ts`: título,
-descrición traducida, canónica, alternativas `gl`, `es` e `x-default` e Open
+descrición traducida, canónica, alternativas nos cinco idiomas publicados
+(`gl`, `es`, `en`, `fr`, `de`) e `x-default` e Open
 Graph sen imaxe, máis a política de referente `same-origin`. Ao imprimir,
 `styles/print.css` retira a busca de lugares, os campos, os botóns, o bloque
 de compartir e o mapa, e conserva o punto confirmado, o contexto da consulta,
 o día amosado, as xanelas e a súa valoración.
 
-`app/sitechrome/site-pages.ts` recoñece as dúas entradas, `/localizacions/` e
-`/es/localizaciones/`, con ou sen barra final e só como segmentos completos, e
+`app/sitechrome/site-pages.ts` recoñece as cinco entradas (`/localizacions/`,
+`/es/localizaciones/`, `/en/locations/`, `/fr/lieux/` e `/de/orte/`), con ou
+sen barra final e só como segmentos completos, e
 `layouts/default.vue` compón arredor da páxina o mesmo armazón do sitio que nas
 rutas. Cada entrada enlaza no seu propio idioma: «Seccións», con Rutas cara a
 `/rutas/`, ou «Secciones», con Rutas cara a `/es/rutas/`; Localizacións ou
@@ -567,26 +570,29 @@ consulta nin fragmento, nin pedir predicións; ningunha experiencia lle pasa
 estado á outra.
 
 O menú de idioma da cabeceira mostra o código activo e, ao abrilo, enlaza coa
-entrada equivalente do outro idioma. Sen JavaScript leva á entrada sen consulta. Despois
+entrada equivalente dos demais idiomas. Sen JavaScript leva á entrada sen consulta. Despois
 da hidratación, ao enfocar, sinalar ou activar a ligazón, le o enderezo actual
 e engade a súa consulta e o seu fragmento, así que o punto, a duración e o día
-enlazados abren a mesma consulta no outro idioma.
+enlazados abren a mesma consulta no idioma elixido.
 
-O formulario de consulta ten os seus textos en galego e en castelán, coas
-mesmas claves e marcadores nos dous idiomas: etiquetas, erros dos campos,
+O formulario de consulta ten os seus textos nos cinco idiomas publicados, coas
+mesmas claves e marcadores en todos: etiquetas, erros dos campos,
 duracións, estados, rexeitamentos, fallos, categorías, condicións limitantes,
 horas, aviso de execución antiga e procedencia xeográfica. O idioma só cambia o texto; a petición, as
 horas de Europe/Madrid coa súa diferenza respecto a UTC, as coordenadas e os
 identificadores de modelo e malla son os mesmos, e os nomes das fontes non se
 traducen.
 
-| Entrada | `lang` | Canónica | Alternativa |
+| Entrada | `lang` | Canónica | Alternativas (`hreflang`) |
 |---|---|---|---|
-| `/localizacions/` | `gl` | `https://saefora.com/localizacions/` | `es`: `https://saefora.com/es/localizaciones/` |
-| `/es/localizaciones/` | `es` | `https://saefora.com/es/localizaciones/` | `gl`: `https://saefora.com/localizacions/` |
+| `/localizacions/` | `gl` | `https://saefora.com/localizacions/` | `gl`, `es`, `en`, `fr`, `de` e `x-default` (`gl`) |
+| `/es/localizaciones/` | `es` | `https://saefora.com/es/localizaciones/` | `gl`, `es`, `en`, `fr`, `de` e `x-default` (`gl`) |
+| `/en/locations/` | `en` | `https://saefora.com/en/locations/` | `gl`, `es`, `en`, `fr`, `de` e `x-default` (`gl`) |
+| `/fr/lieux/` | `fr` | `https://saefora.com/fr/lieux/` | `gl`, `es`, `en`, `fr`, `de` e `x-default` (`gl`) |
+| `/de/orte/` | `de` | `https://saefora.com/de/orte/` | `gl`, `es`, `en`, `fr`, `de` e `x-default` (`gl`) |
 
-As dúas emiten `<meta name="referrer" content="same-origin">`, para que as
+Todas emiten `<meta name="referrer" content="same-origin">`, para que as
 consultas, que levan coordenadas, non envíen o seu camiño a outros orixes.
 `npm --prefix web run verify-static` comproba no resultado xerado e por HTTP
 directo os metadatos, os textos explicativos, o armazón exacto do sitio e a
-ausencia de controis antes da hidratación nas dúas entradas.
+ausencia de controis antes da hidratación nas cinco entradas.
