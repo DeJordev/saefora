@@ -12,7 +12,7 @@ export type Locale = typeof locales[number]
  * Locales with pages. Only these are offered to visitors and search engines,
  * through the language switch and the head alternates.
  */
-export const publishedLocales: readonly Locale[] = ['gl', 'es']
+export const publishedLocales: readonly Locale[] = locales
 
 /** Builds one value for every supported locale. */
 export function byLocale<T>(value: (locale: Locale) => T): Record<Locale, T> {

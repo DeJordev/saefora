@@ -3,10 +3,8 @@ import { readdirSync } from 'node:fs'
 import tailwindcss from '@tailwindcss/vite'
 
 import { publishedLocales, type Locale } from './app/i18n/locales'
-import { methodologyPaths } from './app/trustandmethodology/messages'
-import { privacyPaths } from './app/trustandmethodology/privacy-messages'
-import { sourcePaths } from './app/trustandmethodology/source-messages'
-import { serviceStatusPaths } from './app/trustandmethodology/status-messages'
+import { detailPath } from './app/routeexperience/navigation-query'
+import { sectionPaths } from './app/sitechrome/site-pages'
 import { themeInitScript } from './app/ui/theme'
 import { SHELL_ROUTE_ID } from './scripts/route-detail-output.mjs'
 
@@ -22,7 +20,7 @@ function routeDetailPaths(directory: string): string[] {
     .filter((file) => file.endsWith('.json'))
     .map((file) => file.slice(0, -'.json'.length))
     .sort()
-  return [SHELL_ROUTE_ID, ...ids].flatMap((id) => [`/rutas/${id}/`, `/es/rutas/${id}/`])
+  return [SHELL_ROUTE_ID, ...ids].flatMap((id) => publishedLocales.map((locale) => detailPath(locale, id)))
 }
 
 // Path tables name every locale; only the published ones have pages.
@@ -76,11 +74,7 @@ export default defineNuxtConfig({
       // rather than discovered through crawled entry links; they carry no
       // route facts or coordinates.
       routes: [
-        '/rutas/', '/es/rutas/', '/localizacions/', '/es/localizaciones/', '/observacions/', '/es/observaciones/',
-        ...publishedPaths(methodologyPaths),
-        ...publishedPaths(sourcePaths),
-        ...publishedPaths(privacyPaths),
-        ...publishedPaths(serviceStatusPaths),
+        ...Object.values(sectionPaths).flatMap(publishedPaths),
         ...(routeDetailInput ? routeDetailPaths(routeDetailInput) : []),
       ],
     },

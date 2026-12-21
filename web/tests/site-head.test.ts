@@ -2,10 +2,16 @@ import { describe, expect, it } from 'vitest'
 
 import { siteHead } from '../app/sitechrome/site-head'
 
-const paths = { gl: '/fontes-e-licenzas/', es: '/es/fuentes-y-licencias/' }
+const paths = {
+  gl: '/fontes-e-licenzas/',
+  es: '/es/fuentes-y-licencias/',
+  en: '/en/sources-and-licenses/',
+  fr: '/fr/sources-et-licences/',
+  de: '/de/quellen-und-lizenzen/',
+}
 
 describe('site head conventions', () => {
-  it('declares language, branded title, canonical and the gl, es and x-default alternates', () => {
+  it('declares language, branded title, canonical and the per-locale and x-default alternates', () => {
     const head = siteHead({ locale: 'es', title: 'Fuentes y licencias', description: 'Fuentes de datos.', paths })
 
     expect(head.title).toBe('Fuentes y licencias · Sae Fora')
@@ -14,6 +20,9 @@ describe('site head conventions', () => {
       { rel: 'canonical', href: 'https://saefora.com/es/fuentes-y-licencias/' },
       { rel: 'alternate', hreflang: 'gl', href: 'https://saefora.com/fontes-e-licenzas/' },
       { rel: 'alternate', hreflang: 'es', href: 'https://saefora.com/es/fuentes-y-licencias/' },
+      { rel: 'alternate', hreflang: 'en', href: 'https://saefora.com/en/sources-and-licenses/' },
+      { rel: 'alternate', hreflang: 'fr', href: 'https://saefora.com/fr/sources-et-licences/' },
+      { rel: 'alternate', hreflang: 'de', href: 'https://saefora.com/de/quellen-und-lizenzen/' },
       { rel: 'alternate', hreflang: 'x-default', href: 'https://saefora.com/fontes-e-licenzas/' },
     ])
   })
@@ -30,12 +39,15 @@ describe('site head conventions', () => {
       { property: 'og:url', content: 'https://saefora.com/fontes-e-licenzas/' },
       { property: 'og:locale', content: 'gl_ES' },
       { property: 'og:locale:alternate', content: 'es_ES' },
+      { property: 'og:locale:alternate', content: 'en_GB' },
+      { property: 'og:locale:alternate', content: 'fr_FR' },
+      { property: 'og:locale:alternate', content: 'de_DE' },
     ])
   })
 
   it('adds WebSite structured data only when asked for by the home page', () => {
     const page = siteHead({ locale: 'gl', title: 'Fontes e licenzas', description: 'Fontes de datos.', paths })
-    const home = siteHead({ locale: 'gl', title: 'Inicio', description: 'Portada.', paths: { gl: '/', es: '/es/' }, website: true })
+    const home = siteHead({ locale: 'gl', title: 'Inicio', description: 'Portada.', paths: { gl: '/', es: '/es/', en: '/en/', fr: '/fr/', de: '/de/' }, website: true })
 
     expect(page.script).toEqual([])
     expect(home.script).toHaveLength(1)

@@ -41,25 +41,22 @@ test('the committed base robots.txt and sitemap.xml are the default generated on
   assert.equal(await publicFile('sitemap.xml'), sitemapXml(DEFAULT_SITE_ORIGIN))
 })
 
-test('lists the sixteen section pages under the configured origin', () => {
+test('lists the forty section pages under the configured origin', () => {
   const listed = locs(sitemapXml('https://staging.example.org'))
-  assert.equal(listed.length, 16)
-  assert.deepEqual(listed, Object.values(SECTION_PATHS).flatMap(({ gl, es }) => [gl, es]).map((path) => `https://staging.example.org${path}`))
+  assert.equal(listed.length, 40)
+  assert.deepEqual(listed, Object.values(SECTION_PATHS).flatMap(({ gl, es, en, fr, de }) => [gl, es, en, fr, de]).map((path) => `https://staging.example.org${path}`))
   assert.match(robotsTxt('https://staging.example.org'), /^Sitemap: https:\/\/staging\.example\.org\/sitemap\.xml$/m)
 })
 
-test('adds each route in both locales with gl, es and x-default alternates, ordered by id', () => {
+test('adds each route in every locale with all alternates and x-default, ordered by id', () => {
   const xml = sitemapXml(DEFAULT_SITE_ORIGIN, [OTHER, ID])
-  assert.deepEqual(locs(xml).slice(16), [
-    `https://saefora.com/rutas/${ID}/`,
-    `https://saefora.com/es/rutas/${ID}/`,
-    `https://saefora.com/rutas/${OTHER}/`,
-    `https://saefora.com/es/rutas/${OTHER}/`,
-  ])
-  const entry = xml.slice(xml.indexOf(`<loc>https://saefora.com/es/rutas/${ID}/</loc>`)).split('</url>')[0]
-  assert.match(entry, new RegExp(`hreflang="gl" href="https://saefora.com/rutas/${ID}/"`))
-  assert.match(entry, new RegExp(`hreflang="es" href="https://saefora.com/es/rutas/${ID}/"`))
-  assert.match(entry, new RegExp(`hreflang="x-default" href="https://saefora.com/rutas/${ID}/"`))
+  const prefixes = { gl: 'rutas', es: 'es/rutas', en: 'en/routes', fr: 'fr/itineraires', de: 'de/routen' }
+  assert.deepEqual(locs(xml).slice(40), [ID, OTHER].flatMap((id) => (
+    Object.values(prefixes).map((prefix) => `https://saefora.com/${prefix}/${id}/`))))
+  const entry = xml.slice(xml.indexOf(`<loc>https://saefora.com/de/routen/${ID}/</loc>`)).split('</url>')[0]
+  for (const [language, prefix] of [...Object.entries(prefixes), ['x-default', 'rutas']]) {
+    assert.match(entry, new RegExp(`hreflang="${language}" href="https://saefora.com/${prefix}/${ID}/"`))
+  }
   assert.equal(sitemapXml(DEFAULT_SITE_ORIGIN, [ID, OTHER]), xml)
 })
 

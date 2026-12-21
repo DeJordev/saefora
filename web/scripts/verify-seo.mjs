@@ -1,4 +1,4 @@
-// Checks the bilingual SEO conventions of the generic static artifact: head
+// Checks the multilingual SEO conventions of the generic static artifact: head
 // metadata and headings of every section page, that no other HTML page escapes
 // that check, robots.txt, the section sitemap and the absence of the build
 // manifest that would list every prerendered path. Run after `npm run build`.
@@ -55,14 +55,14 @@ async function htmlFiles() {
 async function verifySeo() {
   const reports = []
   for (const section of checkedSections) {
-    for (const locale of ['gl', 'es']) {
-      const paths = sections[section]
+    const paths = sections[section]
+    for (const locale of Object.keys(paths)) {
       const document = await readOutput(`${paths[locale]}index.html`)
       reports.push(pageReport(document, { locale, paths, website: section === 'home' }))
     }
   }
 
-  const sitemapPaths = Object.values(sections).flatMap((paths) => [paths.gl, paths.es])
+  const sitemapPaths = Object.values(sections).flatMap((paths) => Object.values(paths))
   return [
     ...reports.flatMap(({ page, problems }) => problems.map((problem) => `${page} ${problem}`)),
     ...duplicateProblems(reports),

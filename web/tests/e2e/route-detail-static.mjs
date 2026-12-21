@@ -8,6 +8,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { chromium } from '@playwright/test'
 
 import { duplicateProblems, pageReport } from '../../scripts/seo-rules.mjs'
+import { SECTION_PATHS } from '../../scripts/sitemap.mjs'
 import { runCleanups, startDetailHarness } from '../support/detail-harness.mjs'
 import {
   allRoutes, evaluationAnswer, FORECAST_SENTINELS, fixtureStates, noHorizonRoute, noRunRoute, recovering, refreshRoutes,
@@ -343,13 +344,14 @@ function scenarios(base) {
 }
 
 // Generated route pages follow the site head conventions: language, title,
-// description, canonical, gl/es/x-default alternates, Open Graph and one h1,
+// description, canonical, per-locale and x-default alternates, Open Graph and one h1,
 // with no title or description shared between them.
 async function generatedSeoProblems(base) {
   const reports = []
   for (const item of [staticRoute, replacedRoute, retryRoute, noRunRoute]) {
-    const paths = { gl: `/rutas/${item.id}/`, es: `/es/rutas/${item.id}/` }
-    for (const locale of ['gl', 'es']) {
+    const paths = Object.fromEntries(Object.entries(SECTION_PATHS.routes)
+      .map(([locale, catalogue]) => [locale, `${catalogue}${item.id}/`]))
+    for (const locale of Object.keys(paths)) {
       const answer = await fetch(`${base}${paths[locale]}`)
       reports.push(pageReport(await answer.text(), { locale, paths }))
     }

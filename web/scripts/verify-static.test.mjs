@@ -10,25 +10,39 @@ import { promisify } from 'node:util'
 const verifierPath = fileURLToPath(new URL('./verify-static.mjs', import.meta.url))
 const runFile = promisify(execFile)
 
-function staticDocument({ lang, canonical, alternateLanguage, alternate, head = '', body }) {
+function staticDocument({ lang, canonical, alternates, head = '', body }) {
   return `<!DOCTYPE html><html  lang="${lang}"><head><title>Sae Fora</title>`
     + '<style>@layer reset, theme, tokens, base, layout, components, utilities;</style><style>@layer components{.site-brand{color:inherit}}</style>'
     + '<script type="module" src="/_nuxt/entry.js" crossorigin></script>'
     + `<link rel="canonical" href="${canonical}">`
-    + `<link rel="alternate" hreflang="${alternateLanguage}" href="${alternate}">`
+    + alternates.map(([language, href]) => `<link rel="alternate" hreflang="${language}" href="${href}">`).join('')
     + `${head}</head><body><div id="__nuxt">${body}</div></body></html>`
 }
 
 // The fixtures spell the chrome out literally, independently of the
 // verifier's own expectation builder.
 const sections = {
-  home: { gl: '/', es: '/es/' },
-  routes: { gl: '/rutas/', es: '/es/rutas/' },
-  locations: { gl: '/localizacions/', es: '/es/localizaciones/' },
-  methodology: { gl: '/metodoloxia/', es: '/es/metodologia/' },
-  sources: { gl: '/fontes-e-licenzas/', es: '/es/fuentes-y-licencias/' },
-  privacy: { gl: '/privacidade-e-condicions/', es: '/es/privacidad-y-condiciones/' },
-  status: { gl: '/estado-do-servizo/', es: '/es/estado-del-servicio/' },
+  home: { gl: '/', es: '/es/', en: '/en/', fr: '/fr/', de: '/de/' },
+  routes: { gl: '/rutas/', es: '/es/rutas/', en: '/en/routes/', fr: '/fr/itineraires/', de: '/de/routen/' },
+  locations: { gl: '/localizacions/', es: '/es/localizaciones/', en: '/en/locations/', fr: '/fr/lieux/', de: '/de/orte/' },
+  observations: { gl: '/observacions/', es: '/es/observaciones/', en: '/en/observations/', fr: '/fr/observations/', de: '/de/beobachtungen/' },
+  methodology: { gl: '/metodoloxia/', es: '/es/metodologia/', en: '/en/methodology/', fr: '/fr/methodologie/', de: '/de/methodik/' },
+  sources: { gl: '/fontes-e-licenzas/', es: '/es/fuentes-y-licencias/', en: '/en/sources-and-licenses/', fr: '/fr/sources-et-licences/', de: '/de/quellen-und-lizenzen/' },
+  privacy: { gl: '/privacidade-e-condicions/', es: '/es/privacidad-y-condiciones/', en: '/en/privacy-and-terms/', fr: '/fr/confidentialite-et-conditions/', de: '/de/datenschutz-und-bedingungen/' },
+  status: { gl: '/estado-do-servizo/', es: '/es/estado-del-servicio/', en: '/en/service-status/', fr: '/fr/etat-du-service/', de: '/de/dienststatus/' },
+}
+
+const locales = ['gl', 'es', 'en', 'fr', 'de']
+const names = { gl: 'Galego', es: 'Español', en: 'English', fr: 'Français', de: 'Deutsch' }
+// Observations pages are not in the verifier's inventory.
+const checkedSections = Object.keys(sections).filter((section) => section !== 'observations')
+
+const chromeText = {
+  gl: ['Idioma', 'Seccións', 'Rutas', 'Localizacións', 'Observacións', 'Sobre o servizo', 'Metodoloxía', 'Fontes e licenzas', 'Privacidade e condicións', 'Estado do servizo', 'Predición: MeteoSIX (MeteoGalicia) · Observacións: MeteoGalicia · Cartografía: IGN'],
+  es: ['Idioma', 'Secciones', 'Rutas', 'Localizaciones', 'Observaciones', 'Sobre el servicio', 'Metodología', 'Fuentes y licencias', 'Privacidad y condiciones', 'Estado del servicio', 'Predicción: MeteoSIX (MeteoGalicia) · Observaciones: MeteoGalicia · Cartografía: IGN'],
+  en: ['Language', 'Sections', 'Routes', 'Locations', 'Observations', 'About the service', 'Methodology', 'Sources and licences', 'Privacy and terms', 'Service status', 'Forecast: MeteoSIX (MeteoGalicia) · Observations: MeteoGalicia · Cartography: IGN'],
+  fr: ['Langue', 'Rubriques', 'Itinéraires', 'Lieux', 'Observations', 'À propos du service', 'Méthodologie', 'Sources et licences', 'Confidentialité et conditions', 'État du service', 'Prévision : MeteoSIX (MeteoGalicia) · Observations : MeteoGalicia · Cartographie : IGN'],
+  de: ['Sprache', 'Bereiche', 'Routen', 'Orte', 'Beobachtungen', 'Über den Dienst', 'Methodik', 'Quellen und Lizenzen', 'Datenschutz und Bedingungen', 'Dienststatus', 'Vorhersage: MeteoSIX (MeteoGalicia) · Beobachtungen: MeteoGalicia · Kartenmaterial: IGN'],
 }
 
 const current = (section, link) => (section === link ? ' aria-current="page"' : '')
@@ -39,42 +53,27 @@ const globe = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" strok
 const chevron = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="language-switch-chevron"><path d="m6 9 6 6 6-6"></path></svg>'
 
 function header(locale, section) {
-  const entries = locale === 'gl'
-    ? `<li><strong lang="gl" aria-current="true">Galego</strong></li><li><a href="${sections[section].es}" hreflang="es" lang="es">Español</a></li>`
-    : `<li><a href="${sections[section].gl}" hreflang="gl" lang="gl">Galego</a></li><li><strong lang="es" aria-current="true">Español</strong></li>`
-  const summary = `<summary>${globe}<span class="visually-hidden">Idioma: </span><span>${locale.toUpperCase()}</span>${chevron}</summary>`
+  const [language, label, routes, locations, observations] = chromeText[locale]
+  const entries = locales.map((other) => (other === locale
+    ? `<li><strong lang="${other}" aria-current="true">${names[other]}</strong></li>`
+    : `<li><a href="${sections[section][other]}" hreflang="${other}" lang="${other}">${names[other]}</a></li>`)).join('')
+  const summary = `<summary>${globe}<span class="visually-hidden">${language}: </span><span>${locale.toUpperCase()}</span>${chevron}</summary>`
   const controls = `<div class="site-header-controls"><details class="language-switch">${summary}<ul><!--[-->${entries}<!--]--></ul></details><span class="site-header-theme-placeholder" aria-hidden="true"></span></div>`
-  return locale === 'gl'
-    ? `<header class="site-header"><a class="site-brand" href="/">${brandMark}<span>Sae Fora</span></a><nav aria-label="Seccións"><ul>`
-      + `<li><a href="/rutas/"${current(section, 'routes')}>Rutas</a></li>`
-      + `<li><a href="/localizacions/"${current(section, 'locations')}>Localizacións</a></li>`
-      + '<li><a href="/observacions/">Observacións</a></li></ul></nav>'
-      + `${controls}</header>`
-    : `<header class="site-header"><a class="site-brand" href="/es/">${brandMark}<span>Sae Fora</span></a><nav aria-label="Secciones"><ul>`
-      + `<li><a href="/es/rutas/"${current(section, 'routes')}>Rutas</a></li>`
-      + `<li><a href="/es/localizaciones/"${current(section, 'locations')}>Localizaciones</a></li>`
-      + '<li><a href="/es/observaciones/">Observaciones</a></li></ul></nav>'
-      + `${controls}</header>`
+  return `<header class="site-header"><a class="site-brand" href="${sections.home[locale]}">${brandMark}<span>Sae Fora</span></a><nav aria-label="${label}"><ul>`
+    + `<li><a href="${sections.routes[locale]}"${current(section, 'routes')}>${routes}</a></li>`
+    + `<li><a href="${sections.locations[locale]}"${current(section, 'locations')}>${locations}</a></li>`
+    + `<li><a href="${sections.observations[locale]}">${observations}</a></li></ul></nav>`
+    + `${controls}</header>`
 }
 
 function footer(locale, section) {
-  return locale === 'gl'
-    ? '<footer class="site-footer"><nav aria-label="Sobre o servizo"><ul>'
-      + `<li><a href="/metodoloxia/"${current(section, 'methodology')}>Metodoloxía</a></li>`
-      + `<li><a href="/fontes-e-licenzas/"${current(section, 'sources')}>Fontes e licenzas</a></li>`
-      + `<li><a href="/privacidade-e-condicions/"${current(section, 'privacy')}>Privacidade e condicións</a></li>`
-      + `<li><a href="/estado-do-servizo/"${current(section, 'status')}>Estado do servizo</a></li></ul></nav>`
-      + '<div class="site-footer-meta">'
-      + '<p class="site-attribution"><a href="/fontes-e-licenzas/">Predición: MeteoSIX (MeteoGalicia) · Observacións: MeteoGalicia · Cartografía: IGN</a></p>'
-      + '<p class="site-footer-brand">Sae Fora</p></div></footer>'
-    : '<footer class="site-footer"><nav aria-label="Sobre el servicio"><ul>'
-      + `<li><a href="/es/metodologia/"${current(section, 'methodology')}>Metodología</a></li>`
-      + `<li><a href="/es/fuentes-y-licencias/"${current(section, 'sources')}>Fuentes y licencias</a></li>`
-      + `<li><a href="/es/privacidad-y-condiciones/"${current(section, 'privacy')}>Privacidad y condiciones</a></li>`
-      + `<li><a href="/es/estado-del-servicio/"${current(section, 'status')}>Estado del servicio</a></li></ul></nav>`
-      + '<div class="site-footer-meta">'
-      + '<p class="site-attribution"><a href="/es/fuentes-y-licencias/">Predicción: MeteoSIX (MeteoGalicia) · Observaciones: MeteoGalicia · Cartografía: IGN</a></p>'
-      + '<p class="site-footer-brand">Sae Fora</p></div></footer>'
+  const [label, methodology, sources, privacy, status, attribution] = chromeText[locale].slice(5)
+  const link = (name, text) => `<li><a href="${sections[name][locale]}"${current(section, name)}>${text}</a></li>`
+  return `<footer class="site-footer"><nav aria-label="${label}"><ul>`
+    + link('methodology', methodology) + link('sources', sources) + link('privacy', privacy) + link('status', status)
+    + '</ul></nav><div class="site-footer-meta">'
+    + `<p class="site-attribution"><a href="${sections.sources[locale]}">${attribution}</a></p>`
+    + '<p class="site-footer-brand">Sae Fora</p></div></footer>'
 }
 
 const mainContent = {
@@ -114,18 +113,55 @@ const mainContent = {
   status: { gl: '<h1>Estado do servizo</h1>', es: '<h1>Estado del servicio</h1>' },
 }
 
+// Home and location sentences of the locales added after gl and es.
+const translated = {
+  en: {
+    home: ['Check the forecast before you go walking in Galicia and see what conditions to expect in each time slot.', 'Choose a route', 'Check a point', 'See past observations', 'The assessments help you read the forecast, but they do not guarantee the weather or that your outing will be safe.', 'How we assess conditions'],
+    routes: ['Hiking routes', 'Loading routes.'],
+    locations: ['Check the weather at a location', 'Choose a point in Galicia to check the conditions for hiking', 'A favourable category does not guarantee the weather to come', 'The absence of a snow notice does not mean there is no snow.', 'How we assess conditions', 'Checking a location requires JavaScript.'],
+    editorial: ['Methodology', 'Sources and licences', 'Privacy and terms', 'Service status'],
+  },
+  fr: {
+    home: ['Consultez la prévision avant d’aller marcher en Galice et voyez quelles conditions vous attendent sur chaque créneau.', 'Choisir un itinéraire', 'Consulter un point', 'Voir les observations passées', 'Les évaluations vous aident à lire la prévision, mais ne garantissent ni le temps ni la sécurité de votre sortie.', 'Comment nous évaluons les conditions'],
+    routes: ['Itinéraires de randonnée', 'Chargement des itinéraires.'],
+    locations: ['Consulter la météo d’un lieu', 'Choisissez un point de Galice pour consulter les conditions de randonnée', 'Une catégorie favorable ne garantit pas le temps à venir', 'L’absence d’avis de neige ne signifie pas qu’il n’y a pas de neige.', 'Comment nous évaluons les conditions', 'La consultation d’un lieu nécessite JavaScript.'],
+    editorial: ['Méthodologie', 'Sources et licences', 'Confidentialité et conditions', 'État du service'],
+  },
+  de: {
+    home: ['Sieh dir vor deiner Wanderung in Galicien die Vorhersage an und erfahre, welche Bedingungen dich in jedem Zeitfenster erwarten.', 'Eine Route wählen', 'Einen Punkt abfragen', 'Frühere Beobachtungen ansehen', 'Die Bewertungen helfen dir, die Vorhersage zu lesen, garantieren aber weder das Wetter noch eine sichere Tour.', 'So bewerten wir die Bedingungen'],
+    routes: ['Wanderrouten', 'Routen werden geladen.'],
+    locations: ['Das Wetter an einem Ort abfragen', 'Wähle einen Punkt in Galicien, um die Bedingungen zum Wandern abzufragen', 'Eine günstige Kategorie garantiert nicht das künftige Wetter', 'Fehlt ein Schneehinweis, heißt das nicht, dass kein Schnee liegt.', 'So bewerten wir die Bedingungen', 'Die Abfrage eines Ortes benötigt JavaScript.'],
+    editorial: ['Methodik', 'Quellen und Lizenzen', 'Datenschutz und Bedingungen', 'Dienststatus'],
+  },
+}
+
+for (const [locale, text] of Object.entries(translated)) {
+  const [presentation, route, point, past, note, method] = text.home
+  mainContent.home[locale] = `<h1>Sae Fora</h1><p>${presentation}</p>`
+    + `<ul><li><a href="${sections.routes[locale]}">${route}</a></li><li><a href="${sections.locations[locale]}">${point}</a></li></ul>`
+    + `<p><a href="${sections.observations[locale]}">${past}</a></p>`
+    + `<p>${note} <a href="${sections.methodology[locale]}">${method}</a></p>`
+  mainContent.routes[locale] = `<h1>${text.routes[0]}</h1><p>${text.routes[1]}</p>`
+  const [heading, explanation, uncertainty, snow, methodHeading, noScript] = text.locations
+  mainContent.locations[locale] = `<h1>${heading}</h1><p>${explanation}.</p><p>${uncertainty}.</p><p>${snow}</p>`
+    + `<noscript>${noScript}</noscript>`
+    + `<section aria-labelledby="methodology-heading"><h2 id="methodology-heading">${methodHeading}</h2><p>MeteoGalicia (MeteoSIX)</p></section>`
+  for (const [index, section] of ['methodology', 'sources', 'privacy', 'status'].entries()) {
+    mainContent[section][locale] = `<h1>${text.editorial[index]}</h1>`
+  }
+}
+
 // A complete artifact that satisfies every page the verifier requires.
 function validArtifact() {
   const files = { '_nuxt/entry.js': 'export {}' }
-  for (const [section, paths] of Object.entries(sections)) {
-    for (const locale of ['gl', 'es']) {
-      const other = locale === 'gl' ? 'es' : 'gl'
+  for (const section of checkedSections) {
+    const paths = sections[section]
+    for (const locale of locales) {
       const directory = paths[locale].slice(1)
       files[`${directory}index.html`] = staticDocument({
         lang: locale,
         canonical: `https://saefora.com${paths[locale]}`,
-        alternateLanguage: other,
-        alternate: `https://saefora.com${paths[other]}`,
+        alternates: [...locales, 'x-default'].map((language) => [language, `https://saefora.com${paths[language] ?? paths.gl}`]),
         head: section === 'locations' ? '<meta name="referrer" content="same-origin">' : '',
         body: `<div class="site">${header(locale, section)}<main id="main-content">${mainContent[section][locale]}</main>${footer(locale, section)}</div>`,
       })
@@ -215,6 +251,21 @@ const chromeMismatch = (path) => new RegExp(`${path.replaceAll('/', '\\/').repla
 const otherNavigation = (path) => new RegExp(`${path.replaceAll('/', '\\/').replaceAll('.', '\\.')} contains navigation other than its exact site navigation`)
 
 const rejectedArtifacts = [
+  {
+    name: 'missing German route catalogue',
+    mutate: (files) => { delete files['de/routen/index.html'] },
+    message: /Static output is missing: .*de\/routen\/index\.html/,
+  },
+  {
+    name: 'missing French alternate on the Galician location entry',
+    mutate: replaceInLocation('hreflang="fr"', 'hreflang="it"'),
+    message: /does not contain "rel=\\"alternate\\" hreflang=\\"fr\\"/,
+  },
+  {
+    name: 'a German detail link in the English catalogue shell',
+    mutate: replaceIn('en/routes/index.html', 'Loading routes.', 'Loading routes.<a href="/de/routen/x/">x</a>'),
+    message: /\/en\/routes\/index\.html must not contain/,
+  },
   {
     name: 'missing location document',
     mutate: (files) => { delete files['localizacions/index.html'] },

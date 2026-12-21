@@ -95,7 +95,7 @@ function requireMetadata(document, page) {
 
   requireDocumentContent(document, [
     `rel="canonical" href="${page.canonical}"`,
-    `rel="alternate" hreflang="${page.alternateLanguage}" href="${page.alternate}"`,
+    ...page.alternates.map(({ language, url }) => `rel="alternate" hreflang="${language}" href="${url}"`),
   ], page.path)
 
   if ((document.match(/rel="canonical"/g) ?? []).length !== 1) {

@@ -86,8 +86,8 @@ anteriores consérvanse; borralas é unha decisión de operación.
 ```text
 public/                                  sitio xeral, sen datos de rutas
                                          agás os URL de sitemap.xml
-artifacts/routes/[es/]<id>/<token>/      index.html e _payload.json da ruta
-artifacts/shell/[es/]index.html          carcasa de carga de cada idioma
+artifacts/routes/[<lingua>/]<id>/<token>/  index.html e _payload.json da ruta
+artifacts/shell/[<lingua>/]index.html      carcasa de carga de cada idioma
 ```
 
 Nuxt escribe as páxinas de ruta dentro do sitio público; a xeración móveas a
@@ -105,16 +105,19 @@ de ningunha ruta.
 
 Só despois desa comprobación escríbense `public/robots.txt` e
 `public/sitemap.xml` para a orixe configurada, substituíndo os xenéricos de
-`web/public/`. O mapa lista as dezaseis páxinas de sección e, ordenadas por
-identificador, `/rutas/<id>/` e `/es/rutas/<id>/` de cada ruta da entrada, con
-alternativas `gl`, `es` e `x-default`; nunca leva tokens nin consultas. É o
+`web/public/`. O mapa lista as corenta páxinas de sección e, ordenadas por
+identificador, o detalle de cada ruta da entrada nos cinco idiomas
+(`/rutas/<id>/`, `/es/rutas/<id>/`, `/en/routes/<id>/`,
+`/fr/itineraires/<id>/` e `/de/routen/<id>/`), con alternativas `gl`, `es`,
+`en`, `fr`, `de` e `x-default`; nunca leva tokens nin consultas. É o
 único ficheiro público que pode nomear unha ruta. Os ficheiros xenéricos de
 `web/public/` coinciden byte a byte co que xera
 [`web/scripts/sitemap.mjs`](../../web/scripts/sitemap.mjs) para a orixe por
 defecto e sen rutas, e unha proba fállao se diverxen.
 
 Cada versión leva tamén `errors/404.html`, `errors/error.html` e as súas
-versións en `errors/es/`, xerados desde os textos da interface: unha páxina
+versións en `errors/es/`, `errors/en/`, `errors/fr/` e `errors/de/` (`<lingua>`
+é `es`, `en`, `fr` ou `de`; o galego non leva prefixo), xerados desde os textos da interface: unha páxina
 xenérica de ruta non dispoñible e outra de erro temporal, cunha ligazón ao
 catálogo do idioma e, no erro temporal, «Reintentar», que recarga a mesma URL.
 Non levan JavaScript nin datos de rutas.
@@ -123,8 +126,8 @@ Para servir a versión activa coa [garda de rutas](../areas/routes.md#garda-de-d
 a raíz do sitio é `current/public` e a raíz de artefactos é
 `current/artifacts`. Despois da garda, o sitio importa
 [`deploy/caddy/route-errors.caddy`](../../deploy/caddy/route-errors.caddy) con
-`current/errors` e `current/public`: os erros do espazo `/rutas/` e
-`/es/rutas/` responden co documento do seu idioma (404 ou erro temporal) e
+`current/errors` e `current/public`: os erros do espazo de rutas
+de cada idioma responden co documento do seu idioma (404 ou erro temporal) e
 todos os erros levan `Cache-Control: no-store`; os demais 404 usan o
 `404.html` do sitio. Un erro antes de entregar o HTML non se pode reparar
 desde a páxina, por iso o reintento é unha ligazón que volve pedila. Coa mesma entrada, dúas xeracións producen os mesmos

@@ -3,7 +3,7 @@
 // run reports every page that drifted.
 
 const origin = 'https://saefora.com'
-const openGraphLocales = { gl: 'gl_ES', es: 'es_ES' }
+const openGraphLocales = { gl: 'gl_ES', es: 'es_ES', en: 'en_GB', fr: 'fr_FR', de: 'de_DE' }
 
 function decode(value) {
   return value
@@ -41,6 +41,15 @@ function expectValue(actual, expected, label, problems) {
   if (actual !== undefined && actual !== expected) {
     problems.push(`${label}: expected ${JSON.stringify(expected)}, found ${JSON.stringify(actual)}`)
   }
+}
+
+// Every other locale is declared once, in the locales' own order.
+function alternateLocaleProblems(head, locale) {
+  const expected = Object.entries(openGraphLocales).filter(([language]) => language !== locale).map(([, value]) => value)
+  const found = metaContents(head, 'property', 'og:locale:alternate')
+  return found.join() === expected.join()
+    ? []
+    : [`og:locale:alternate: expected ${JSON.stringify(expected.join())}, found ${JSON.stringify(found.join())}`]
 }
 
 // Heading levels must start at a single h1 and never skip a level downwards.
@@ -90,7 +99,6 @@ function structuredDataProblems(head, page) {
 export function pageReport(document, page) {
   const problems = []
   const head = headOf(document)
-  const other = page.locale === 'gl' ? 'es' : 'gl'
   const url = `${origin}${page.paths[page.locale]}`
 
   if (!new RegExp(`<html\\b[^>]*\\blang="${page.locale}"`).test(document)) {
@@ -99,7 +107,8 @@ export function pageReport(document, page) {
   const title = exactlyOne(attributeValues(head, /<title>([^<]*)<\/title>/g), 'title', problems)
   const description = exactlyOne(metaContents(head, 'name', 'description'), 'description', problems)
   expectValue(exactlyOne(attributeValues(head, /<link rel="canonical" href="([^"]*)"/g), 'canonical', problems), url, 'canonical', problems)
-  for (const [language, path] of [['gl', page.paths.gl], ['es', page.paths.es], ['x-default', page.paths.gl]]) {
+  const alternates = Object.keys(openGraphLocales).map((language) => [language, page.paths[language]])
+  for (const [language, path] of [...alternates, ['x-default', page.paths.gl]]) {
     const values = attributeValues(head, new RegExp(`<link rel="alternate" hreflang="${language}" href="([^"]*)"`, 'g'))
     expectValue(exactlyOne(values, `alternate ${language}`, problems), `${origin}${path}`, `alternate ${language}`, problems)
   }
@@ -111,11 +120,11 @@ export function pageReport(document, page) {
     'og:description': description,
     'og:url': url,
     'og:locale': openGraphLocales[page.locale],
-    'og:locale:alternate': openGraphLocales[other],
   }
   for (const [property, expected] of Object.entries(openGraph)) {
     expectValue(exactlyOne(metaContents(head, 'property', property), property, problems), expected, property, problems)
   }
+  problems.push(...alternateLocaleProblems(head, page.locale))
   if (/<meta property="og:image/.test(head)) {
     problems.push('og:image: pages declare no Open Graph image')
   }

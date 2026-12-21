@@ -3,9 +3,11 @@
 //
 //   public/                                  generic site, no route data
 //                                            except sitemap.xml route URLs
-//   artifacts/routes/[es/]<id>/<token>/      index.html and _payload.json
-//   artifacts/shell/[es/]index.html          generic locale loading shells
-//   errors/[es/]{404,error}.html             route error documents
+//   artifacts/routes/[<lang>/]<id>/<token>/  index.html and _payload.json
+//   artifacts/shell/[<lang>/]index.html      generic locale loading shells
+//   errors/[<lang>/]{404,error}.html         route error documents
+//
+// Galician has no <lang> prefix.
 //
 // Nuxt writes each route page under the public site, so the pages are moved
 // out and the whole public site and both shells are then scanned for every
@@ -20,12 +22,18 @@ import { messages } from '../app/i18n/messages.ts'
 import { isRouteId } from '../app/routeexperience/route-publication.ts'
 import { sourceMessages, sourceReferences } from '../app/trustandmethodology/source-messages.ts'
 
-import { DEFAULT_SITE_ORIGIN, robotsTxt, siteOrigin, sitemapXml } from './sitemap.mjs'
+import { DEFAULT_SITE_ORIGIN, robotsTxt, SECTION_PATHS, siteOrigin, sitemapXml } from './sitemap.mjs'
 
 /** Route id prerendered without input to produce the generic loading shell. */
 export const SHELL_ROUTE_ID = '00000000-0000-0000-0000-000000000000'
 
-const localePrefixes = ['', 'es/']
+// Each locale's public catalogue directory, and the directory its artifacts
+// and error documents live under in the release.
+const localeSpaces = Object.entries(SECTION_PATHS.routes).map(([locale, catalogue]) => ({
+  locale,
+  catalogue,
+  prefix: locale === 'gl' ? '' : `${locale}/`,
+}))
 const pageFiles = ['_payload.json', 'index.html']
 // Shorter texts could match ordinary interface words; ids and tokens are
 // always distinctive.
@@ -82,8 +90,8 @@ async function moveShell(source, target) {
 }
 
 async function assertNoRouteDirectories(publicDirectory) {
-  for (const prefix of localePrefixes) {
-    const remaining = (await filesIn(join(publicDirectory, `${prefix}rutas`))).filter(isRouteId)
+  for (const { catalogue } of localeSpaces) {
+    const remaining = (await filesIn(join(publicDirectory, catalogue))).filter(isRouteId)
     if (remaining.length > 0) {
       throw outputError(`unlisted route pages ${remaining.join(', ')}`)
     }
@@ -144,9 +152,8 @@ function escapeHTML(text) {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 }
 
-function errorDocument(locale, heading, { offersRetry }) {
+function errorDocument(locale, catalogue, heading, { offersRetry }) {
   const text = messages[locale].detail
-  const catalogue = locale === 'gl' ? '/rutas/' : '/es/rutas/'
   // An empty href reloads the same URL: an HTTP failure before the page
   // loaded cannot be repaired by the page's own retry.
   const retryLink = offersRetry ? `<p><a href="">${escapeHTML(text.retry)}</a></p>` : ''
@@ -170,11 +177,11 @@ ${retryLink}<p><a href="${catalogue}">${escapeHTML(text.catalogueLink)}</a></p>
 // Static documents the importing site serves for route-space errors before
 // any page loads: generic, localized, and free of route data.
 async function writeErrorDocuments(directory) {
-  for (const [locale, prefix] of [['gl', ''], ['es', 'es/']]) {
+  for (const { locale, catalogue, prefix } of localeSpaces) {
     const text = messages[locale].detail
     await mkdir(join(directory, prefix), { recursive: true })
-    await writeFile(join(directory, prefix, '404.html'), errorDocument(locale, text.unavailable, { offersRetry: false }))
-    await writeFile(join(directory, prefix, 'error.html'), errorDocument(locale, text.error, { offersRetry: true }))
+    await writeFile(join(directory, prefix, '404.html'), errorDocument(locale, catalogue, text.unavailable, { offersRetry: false }))
+    await writeFile(join(directory, prefix, 'error.html'), errorDocument(locale, catalogue, text.error, { offersRetry: true }))
   }
 }
 
@@ -194,15 +201,15 @@ export async function arrangeRouteRelease({ nuxtOutput, releaseDirectory, public
   const publicDirectory = join(nuxtOutput, 'public')
   const artifacts = join(releaseDirectory, 'artifacts')
   const ordered = [...publications].sort((a, b) => a.route.id.localeCompare(b.route.id))
-  for (const prefix of localePrefixes) {
+  for (const { catalogue, prefix } of localeSpaces) {
     for (const { route, publicationToken } of ordered) {
       await moveRoutePage(
-        join(publicDirectory, `${prefix}rutas`, route.id),
+        join(publicDirectory, catalogue, route.id),
         join(artifacts, 'routes', `${prefix}${route.id}`, publicationToken),
         [route.id, publicationToken],
       )
     }
-    await moveShell(join(publicDirectory, `${prefix}rutas`, SHELL_ROUTE_ID), join(artifacts, 'shell', prefix, 'index.html'))
+    await moveShell(join(publicDirectory, catalogue, SHELL_ROUTE_ID), join(artifacts, 'shell', prefix, 'index.html'))
   }
   await assertNoRouteDirectories(publicDirectory)
   await assertNoRouteData([publicDirectory, join(artifacts, 'shell')], ordered)

@@ -3,15 +3,19 @@ import test from 'node:test'
 
 import { duplicateProblems, pageReport, robotsProblems, sitemapProblems, uncheckedPageProblems } from './seo-rules.mjs'
 
-const paths = { gl: '/metodoloxia/', es: '/es/metodologia/' }
-const homePaths = { gl: '/', es: '/es/' }
+const paths = { gl: '/metodoloxia/', es: '/es/metodologia/', en: '/en/methodology/', fr: '/fr/methodologie/', de: '/de/methodik/' }
+const homePaths = { gl: '/', es: '/es/', en: '/en/', fr: '/fr/', de: '/de/' }
+const alternatesOf = (byLocale) => Object.fromEntries([...Object.entries(byLocale), ['x-default', byLocale.gl]]
+  .map(([language, path]) => [language, `https://saefora.com${path}`]))
+const otherLocales = ['es_ES', 'en_GB', 'fr_FR', 'de_DE']
+  .map((locale) => `<meta property="og:locale:alternate" content="${locale}">`).join('')
 
 function document({
   lang = 'gl',
   title = 'Metodoloxía · Sae Fora',
   description = 'Como valora Sae Fora as condicións.',
   url = 'https://saefora.com/metodoloxia/',
-  alternates = { gl: 'https://saefora.com/metodoloxia/', es: 'https://saefora.com/es/metodologia/', 'x-default': 'https://saefora.com/metodoloxia/' },
+  alternates = alternatesOf(paths),
   extraHead = '',
   body = '<h1>Metodoloxía</h1><h2>Indicadores</h2><h3>Precipitación</h3><h2>Observacións</h2>',
 } = {}) {
@@ -23,14 +27,14 @@ function document({
     + '<meta property="og:type" content="website"><meta property="og:site_name" content="Sae Fora">'
     + `<meta property="og:title" content="${title}"><meta property="og:description" content="${description}">`
     + `<meta property="og:url" content="${url}"><meta property="og:locale" content="gl_ES">`
-    + `<meta property="og:locale:alternate" content="es_ES">${extraHead}</head><body>${body}</body></html>`
+    + `${otherLocales}${extraHead}</head><body>${body}</body></html>`
 }
 
 const website = '<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Sae Fora","url":"https://saefora.com/","inLanguage":"gl"}</script>'
 const home = (overrides = {}) => document({
   title: 'Tempo para o sendeirismo en Galicia · Sae Fora',
   url: 'https://saefora.com/',
-  alternates: { gl: 'https://saefora.com/', es: 'https://saefora.com/es/', 'x-default': 'https://saefora.com/' },
+  alternates: alternatesOf(homePaths),
   extraHead: website,
   body: '<h1>Sae Fora</h1><h2>Por onde comezar</h2>',
   ...overrides,
@@ -63,6 +67,8 @@ const defects = [
   ['no self-referencing alternate', document({ alternates: { es: 'https://saefora.com/es/metodologia/', 'x-default': 'https://saefora.com/metodoloxia/' } }), /alternate gl: expected exactly one, found 0/],
   ['an Open Graph title that differs from the title', document().replace('<meta property="og:title" content="Metodoloxía · Sae Fora">', '<meta property="og:title" content="Outro">'), /og:title: expected "Metodoloxía · Sae Fora"/],
   ['a missing Open Graph locale', document().replace('<meta property="og:locale" content="gl_ES">', ''), /og:locale: expected exactly one, found 0/],
+  ['no German alternate', document({ alternates: { ...alternatesOf(paths), de: undefined } }).replace('<link rel="alternate" hreflang="de" href="undefined">', ''), /alternate de: expected exactly one, found 0/],
+  ['a missing Open Graph locale alternate', document().replace('<meta property="og:locale:alternate" content="fr_FR">', ''), /og:locale:alternate: expected "es_ES,en_GB,fr_FR,de_DE"/],
   ['an Open Graph image', document({ extraHead: '<meta property="og:image" content="https://saefora.com/x.png">' }), /og:image/],
   ['two h1 headings', document({ body: '<h1>Metodoloxía</h1><h1>Outra</h1>' }), /h1: expected exactly one, found 2/],
   ['no h1 heading', document({ body: '<h2>Indicadores</h2>' }), /h1: expected exactly one, found 0/],

@@ -28,6 +28,9 @@ afterEach(() => vi.unstubAllGlobals())
 const alternates = [
   { rel: 'alternate', hreflang: 'gl', href: 'https://saefora.com/observacions/' },
   { rel: 'alternate', hreflang: 'es', href: 'https://saefora.com/es/observaciones/' },
+  { rel: 'alternate', hreflang: 'en', href: 'https://saefora.com/en/observations/' },
+  { rel: 'alternate', hreflang: 'fr', href: 'https://saefora.com/fr/observations/' },
+  { rel: 'alternate', hreflang: 'de', href: 'https://saefora.com/de/beobachtungen/' },
   { rel: 'alternate', hreflang: 'x-default', href: 'https://saefora.com/observacions/' },
 ]
 
@@ -40,7 +43,7 @@ it.each([
     'es', SpanishObservationArchivePage, 'Observaciones históricas · Sae Fora', 'https://saefora.com/es/observaciones/',
     'Archivo de observaciones de las estaciones de MeteoGalicia: resumen diario, detalle horario y comparación con la misma fecha de otros años.',
   ],
-] as const)('declares the %s archive head: title, canonical, gl/es/x-default alternates, description and Open Graph', (locale, page, title, url, description) => {
+] as const)('declares the %s archive head: title, canonical, per-locale and x-default alternates, description and Open Graph', (locale, page, title, url, description) => {
   const wrapper = mount(page)
 
   expect(heads).toHaveLength(1)

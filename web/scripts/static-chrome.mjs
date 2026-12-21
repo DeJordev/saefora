@@ -4,16 +4,10 @@
 // verifier strips exactly this markup before its leak checks, so these two
 // navigations are the only ones a generic page may contain.
 
-const paths = {
-  home: { gl: '/', es: '/es/' },
-  routes: { gl: '/rutas/', es: '/es/rutas/' },
-  locations: { gl: '/localizacions/', es: '/es/localizaciones/' },
-  observations: { gl: '/observacions/', es: '/es/observaciones/' },
-  methodology: { gl: '/metodoloxia/', es: '/es/metodologia/' },
-  sources: { gl: '/fontes-e-licenzas/', es: '/es/fuentes-y-licencias/' },
-  privacy: { gl: '/privacidade-e-condicions/', es: '/es/privacidad-y-condiciones/' },
-  status: { gl: '/estado-do-servizo/', es: '/es/estado-del-servicio/' },
-}
+import { SECTION_PATHS as paths } from './sitemap.mjs'
+
+/** Every locale with static pages, in the order the language switch lists them. */
+export const LOCALES = Object.keys(paths.home)
 
 const text = {
   gl: {
@@ -42,9 +36,48 @@ const text = {
     status: 'Estado del servicio',
     attribution: 'Predicción: MeteoSIX (MeteoGalicia) · Observaciones: MeteoGalicia · Cartografía: IGN',
   },
+  en: {
+    language: 'Language',
+    sections: 'Sections',
+    routes: 'Routes',
+    locations: 'Locations',
+    observations: 'Observations',
+    service: 'About the service',
+    methodology: 'Methodology',
+    sources: 'Sources and licences',
+    privacy: 'Privacy and terms',
+    status: 'Service status',
+    attribution: 'Forecast: MeteoSIX (MeteoGalicia) · Observations: MeteoGalicia · Cartography: IGN',
+  },
+  fr: {
+    language: 'Langue',
+    sections: 'Rubriques',
+    routes: 'Itinéraires',
+    locations: 'Lieux',
+    observations: 'Observations',
+    service: 'À propos du service',
+    methodology: 'Méthodologie',
+    sources: 'Sources et licences',
+    privacy: 'Confidentialité et conditions',
+    status: 'État du service',
+    attribution: 'Prévision : MeteoSIX (MeteoGalicia) · Observations : MeteoGalicia · Cartographie : IGN',
+  },
+  de: {
+    language: 'Sprache',
+    sections: 'Bereiche',
+    routes: 'Routen',
+    locations: 'Orte',
+    observations: 'Beobachtungen',
+    service: 'Über den Dienst',
+    methodology: 'Methodik',
+    sources: 'Quellen und Lizenzen',
+    privacy: 'Datenschutz und Bedingungen',
+    status: 'Dienststatus',
+    attribution: 'Vorhersage: MeteoSIX (MeteoGalicia) · Beobachtungen: MeteoGalicia · Kartenmaterial: IGN',
+  },
 }
 
-const languageNames = { gl: 'Galego', es: 'Español' }
+const languageNames = { gl: 'Galego', es: 'Español', en: 'English', fr: 'Français', de: 'Deutsch' }
 
 /** Section entry path of one locale. */
 export function sectionPath(section, locale) {
@@ -64,23 +97,23 @@ const languageIcon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none
 
 const chevron = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="language-switch-chevron"><path d="m6 9 6 6 6-6"></path></svg>'
 
-function languageSwitch(locale, alternatePath) {
+function languageSwitch(locale, alternatePaths) {
   const entry = (language) => (language === locale
     ? `<li><strong lang="${language}" aria-current="true">${languageNames[language]}</strong></li>`
-    : `<li><a href="${alternatePath}" hreflang="${language}" lang="${language}">${languageNames[language]}</a></li>`)
+    : `<li><a href="${alternatePaths[language]}" hreflang="${language}" lang="${language}">${languageNames[language]}</a></li>`)
   const summary = `<summary>${languageIcon}<span class="visually-hidden">${text[locale].language}: </span><span>${locale.toUpperCase()}</span>${chevron}</summary>`
   // The comments are Vue's server-rendering markers around the listed languages.
-  return `<details class="language-switch">${summary}<ul><!--[-->${entry('gl')}${entry('es')}<!--]--></ul></details>`
+  return `<details class="language-switch">${summary}<ul><!--[-->${LOCALES.map(entry).join('')}<!--]--></ul></details>`
 }
 
 const brandMark = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="site-brand-mark"><path d="m3 18 5.5-9.5L13 15l3.5-5L21 18H3Z"></path></svg>'
 
 /**
  * Returns the exact header and footer of a generic page. `current` names the
- * section marked as the current page, if any; `alternatePath` is the
- * equivalent page in the other locale.
+ * section marked as the current page, if any; `alternatePaths` holds the
+ * equivalent page in each locale.
  */
-export function siteChrome({ locale, current, alternatePath }) {
+export function siteChrome({ locale, current, alternatePaths }) {
   const t = text[locale]
   const header = '<header class="site-header">'
     + `<a class="site-brand" href="${paths.home[locale]}">${escape(brandMark)}<span>Sae Fora</span></a>`
@@ -88,7 +121,7 @@ export function siteChrome({ locale, current, alternatePath }) {
     + ['routes', 'locations', 'observations'].map((section) => navigationLink(section, locale, current)).join('')
     + '</ul></nav>'
     + '<div class="site-header-controls">'
-    + escape(languageSwitch(locale, alternatePath))
+    + escape(languageSwitch(locale, alternatePaths))
     + '<span class="site-header-theme-placeholder" aria-hidden="true"></span>'
     + '</div>'
     + '</header>'
@@ -104,8 +137,7 @@ export function siteChrome({ locale, current, alternatePath }) {
   return [new RegExp(header), new RegExp(footer)]
 }
 
-/** Exact chrome of a section entry, whose equivalent page is the same section in the other locale. */
+/** Exact chrome of a section entry, whose equivalents are the same section in each locale. */
 export function sectionChrome(section, locale, { current = section } = {}) {
-  const other = locale === 'gl' ? 'es' : 'gl'
-  return siteChrome({ locale, current, alternatePath: paths[section][other] })
+  return siteChrome({ locale, current, alternatePaths: paths[section] })
 }

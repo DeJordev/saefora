@@ -66,6 +66,9 @@ func siteFiles() map[string]string {
 		"404.html":                                   "GENERIC-NOT-FOUND",
 		"rutas/index.html":                           "CATALOGUE-GL",
 		"es/rutas/index.html":                        "CATALOGUE-ES",
+		"en/routes/index.html":                       "CATALOGUE-EN",
+		"fr/itineraires/index.html":                  "CATALOGUE-FR",
+		"de/routen/index.html":                       "CATALOGUE-DE",
 		"rutas/" + routeCurrent + "/index.html":      "LEAKED-SITE-ROOT current",
 		"rutas/" + routeWithdrawn + "/index.html":    "LEAKED-SITE-ROOT withdrawn",
 		"es/rutas/" + routeWithdrawn + "/index.html": "LEAKED-SITE-ROOT withdrawn es",
@@ -82,6 +85,11 @@ func artifactFiles() map[string]string {
 		files["routes/"+id+"/"+token+"/_payload.json"] = sentinel + " payload gl"
 		files["routes/es/"+id+"/"+token+"/index.html"] = sentinel + " document es"
 		files["routes/es/"+id+"/"+token+"/_payload.json"] = sentinel + " payload es"
+	}
+	for _, locale := range []string{"en", "fr", "de"} {
+		files["shell/"+locale+"/index.html"] = "LOADING-" + strings.ToUpper(locale)
+		files["routes/"+locale+"/"+routeCurrent+"/"+tokenCurrent+"/index.html"] = "CURRENT document " + locale
+		files["routes/"+locale+"/"+routeCurrent+"/"+tokenCurrent+"/_payload.json"] = "CURRENT payload " + locale
 	}
 	add(routeCurrent, tokenCurrent, "CURRENT")
 	add(routeCurrent, tokenCurrentOld, "OLD-CURRENT")
@@ -111,7 +119,7 @@ func guardCases() map[string]guardCase {
 	currentES := "/es/rutas/" + routeCurrent
 	withdrawn := "/rutas/" + routeWithdrawn
 
-	return map[string]guardCase{
+	cases := map[string]guardCase{
 		"current document":           {path: current + "/", wantStatus: 200, wantBody: "CURRENT document gl", checkedRoute: routeCurrent},
 		"current index alias":        {path: current + "/index.html", wantStatus: 200, wantBody: "CURRENT document gl", checkedRoute: routeCurrent},
 		"current document es":        {path: currentES + "/", wantStatus: 200, wantBody: "CURRENT document es", checkedRoute: routeCurrent},
@@ -147,6 +155,25 @@ func guardCases() map[string]guardCase {
 		"internal root is private":   {path: "/internal", wantStatus: 404, wantBody: "GENERIC-NOT-FOUND"},
 		"catalogue is unguarded":     {path: "/rutas/", wantStatus: 200, wantBody: "CATALOGUE-GL"},
 		"catalogue es is unguarded":  {path: "/es/rutas/", wantStatus: 200, wantBody: "CATALOGUE-ES"},
+	}
+	addLocaleGuardCases(cases)
+
+	return cases
+}
+
+// addLocaleGuardCases repeats the guard's guarantees under each localized
+// route space, whose slugs differ from the Galician one.
+func addLocaleGuardCases(cases map[string]guardCase) {
+	for locale, catalogue := range map[string]string{"en": "/en/routes/", "fr": "/fr/itineraires/", "de": "/de/routen/"} {
+		upper := strings.ToUpper(locale)
+		current, withdrawn := catalogue+routeCurrent, catalogue+routeWithdrawn
+		cases[locale+" current document"] = guardCase{path: current + "/", wantStatus: 200, wantBody: "CURRENT document " + locale, checkedRoute: routeCurrent}
+		cases[locale+" current payload"] = guardCase{path: current + "/_payload.json", wantStatus: 200, wantBody: "CURRENT payload " + locale, checkedRoute: routeCurrent}
+		cases[locale+" bare path redirects"] = guardCase{path: current, wantStatus: 308, wantLocation: current + "/"}
+		cases[locale+" replaced shows shell"] = guardCase{path: catalogue + routeReplaced + "/", wantStatus: 200, wantBody: "LOADING-" + upper, checkedRoute: routeReplaced}
+		cases[locale+" withdrawn document"] = guardCase{path: withdrawn + "/", wantStatus: 404, wantBody: "GENERIC-NOT-FOUND", checkedRoute: routeWithdrawn}
+		cases[locale+" nested path fails closed"] = guardCase{path: withdrawn + "/extra/", wantStatus: 404, wantBody: "GENERIC-NOT-FOUND"}
+		cases[locale+" catalogue is unguarded"] = guardCase{path: catalogue, wantStatus: 200, wantBody: "CATALOGUE-" + upper}
 	}
 }
 
@@ -276,5 +303,30 @@ func TestRouteGuardBlocksWithoutAnswer(t *testing.T) {
 				t.Errorf("blocked after %s, want within the 5s check bound", elapsed)
 			}
 		})
+	}
+}
+
+// Every locale's route space answers its errors with that locale's documents.
+func TestRouteErrorsAreLocalized(t *testing.T) {
+	_, checkAddr := startStub(t, checkRoutes())
+	release := t.TempDir()
+	caddytest.WriteTree(t, release, map[string]string{
+		"public/404.html":    "SITE-NOT-FOUND",
+		"errors/404.html":    "NOT-FOUND-GL",
+		"errors/es/404.html": "NOT-FOUND-ES",
+		"errors/en/404.html": "NOT-FOUND-EN",
+		"errors/fr/404.html": "NOT-FOUND-FR",
+		"errors/de/404.html": "NOT-FOUND-DE",
+	})
+	baseURL := caddytest.StartRelease(t, checkAddr, release)
+
+	for catalogue, want := range map[string]string{
+		"/rutas/": "NOT-FOUND-GL", "/es/rutas/": "NOT-FOUND-ES", "/en/routes/": "NOT-FOUND-EN",
+		"/fr/itineraires/": "NOT-FOUND-FR", "/de/routen/": "NOT-FOUND-DE",
+	} {
+		got := caddytest.Send(t, baseURL, http.MethodGet, catalogue+routeWithdrawn+"/", nil)
+		if got.Status != http.StatusNotFound || got.Body != want {
+			t.Errorf("%s: status %d body %q, want 404 %q", catalogue, got.Status, got.Body, want)
+		}
 	}
 }

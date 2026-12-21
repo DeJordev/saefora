@@ -10,14 +10,62 @@ export const DEFAULT_SITE_ORIGIN = 'https://saefora.com'
 
 /** The public section pages, in sitemap order, with their path in each locale. */
 export const SECTION_PATHS = {
-  home: { gl: '/', es: '/es/' },
-  routes: { gl: '/rutas/', es: '/es/rutas/' },
-  locations: { gl: '/localizacions/', es: '/es/localizaciones/' },
-  observations: { gl: '/observacions/', es: '/es/observaciones/' },
-  methodology: { gl: '/metodoloxia/', es: '/es/metodologia/' },
-  sources: { gl: '/fontes-e-licenzas/', es: '/es/fuentes-y-licencias/' },
-  privacy: { gl: '/privacidade-e-condicions/', es: '/es/privacidad-y-condiciones/' },
-  status: { gl: '/estado-do-servizo/', es: '/es/estado-del-servicio/' },
+  home: {
+    gl: '/',
+    es: '/es/',
+    en: '/en/',
+    fr: '/fr/',
+    de: '/de/',
+  },
+  routes: {
+    gl: '/rutas/',
+    es: '/es/rutas/',
+    en: '/en/routes/',
+    fr: '/fr/itineraires/',
+    de: '/de/routen/',
+  },
+  locations: {
+    gl: '/localizacions/',
+    es: '/es/localizaciones/',
+    en: '/en/locations/',
+    fr: '/fr/lieux/',
+    de: '/de/orte/',
+  },
+  observations: {
+    gl: '/observacions/',
+    es: '/es/observaciones/',
+    en: '/en/observations/',
+    fr: '/fr/observations/',
+    de: '/de/beobachtungen/',
+  },
+  methodology: {
+    gl: '/metodoloxia/',
+    es: '/es/metodologia/',
+    en: '/en/methodology/',
+    fr: '/fr/methodologie/',
+    de: '/de/methodik/',
+  },
+  sources: {
+    gl: '/fontes-e-licenzas/',
+    es: '/es/fuentes-y-licencias/',
+    en: '/en/sources-and-licenses/',
+    fr: '/fr/sources-et-licences/',
+    de: '/de/quellen-und-lizenzen/',
+  },
+  privacy: {
+    gl: '/privacidade-e-condicions/',
+    es: '/es/privacidad-y-condiciones/',
+    en: '/en/privacy-and-terms/',
+    fr: '/fr/confidentialite-et-conditions/',
+    de: '/de/datenschutz-und-bedingungen/',
+  },
+  status: {
+    gl: '/estado-do-servizo/',
+    es: '/es/estado-del-servicio/',
+    en: '/en/service-status/',
+    fr: '/fr/etat-du-service/',
+    de: '/de/dienststatus/',
+  },
 }
 
 /**
@@ -47,23 +95,24 @@ export function robotsTxt(origin) {
 }
 
 function urlEntries(origin, paths) {
-  const alternates = [['gl', paths.gl], ['es', paths.es], ['x-default', paths.gl]]
+  const alternates = [...Object.entries(paths), ['x-default', paths.gl]]
     .map(([language, path]) => `    <xhtml:link rel="alternate" hreflang="${language}" href="${origin}${path}"/>\n`)
     .join('')
-  return [paths.gl, paths.es].map((path) => `  <url>\n    <loc>${origin}${path}</loc>\n${alternates}  </url>\n`).join('')
+  return Object.values(paths).map((path) => `  <url>\n    <loc>${origin}${path}</loc>\n${alternates}  </url>\n`).join('')
 }
 
 /**
  * Returns the sitemap of every section page and, ordered by id, every route
- * in `routeIds`, each in Galician and Spanish with gl, es and x-default
- * alternates. The output depends only on its arguments.
+ * in `routeIds`, each in every locale with one alternate per locale and
+ * x-default. The output depends only on its arguments.
  */
 export function sitemapXml(origin, routeIds = []) {
   const invalid = routeIds.find((id) => !isRouteId(id))
   if (invalid !== undefined) {
     throw new Error(`sitemap entry is not a route id: ${invalid}`)
   }
-  const routes = [...routeIds].sort().map((id) => ({ gl: `/rutas/${id}/`, es: `/es/rutas/${id}/` }))
+  const routes = [...routeIds].sort().map((id) => Object.fromEntries(
+    Object.entries(SECTION_PATHS.routes).map(([locale, catalogue]) => [locale, `${catalogue}${id}/`])))
   const entries = [...Object.values(SECTION_PATHS), ...routes].map((paths) => urlEntries(origin, paths)).join('')
   return '<?xml version="1.0" encoding="UTF-8"?>\n'
     + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n'

@@ -105,7 +105,8 @@ completos, o catálogo e o detalle de cada idioma; Rutas leva
 non é a páxina do catálogo. As ligazóns das navegacións abren a entrada de cada
 sección sen copiar consulta, fragmento nin ruta, funcionan sen JavaScript e non
 substitúen a ligazón de volta ao catálogo do detalle. O selector de idioma do
-detalle leva á mesma ruta no outro idioma; no catálogo, despois da hidratación,
+detalle leva á mesma ruta no idioma elixido (`/rutas/`, `/es/rutas/`,
+`/en/routes/`, `/fr/itineraires/` ou `/de/routen/`); no catálogo, despois da hidratación,
 conserva tamén a consulta e o fragmento do enderezo actual. O menú ábrese sen
 JavaScript; despois da hidratación péchase tamén con `Escape` ou ao premer fóra.
 
@@ -132,7 +133,7 @@ pé. As súas dúas navegacións son as únicas permitidas: calquera outra, outr
 lingua ou unha ligazón engadida fai fallar a comprobación, e o resto do
 documento segue sen poder levar listas, feitos nin ligazóns de detalle.
 
-As portadas `/` e `/es/` son páxinas propias con canónica propia: presentan o
+As portadas `/`, `/es/`, `/en/`, `/fr/` e `/de/` son páxinas propias con canónica propia: presentan o
 servizo, ofrecen «Escoller unha ruta» e «Consultar un punto», un acceso
 secundario a Observacións e unha nota enlazada á metodoloxía. Non redirixen nin
 consultan a API.

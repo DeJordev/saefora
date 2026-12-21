@@ -11,9 +11,10 @@
 #     import saefora_route_errors <errors-root> <site-root>
 #
 # <errors-root>  The release's errors directory:
-#                  404.html, error.html, es/404.html, es/error.html
-#                  and optional site/404.html, site/es/404.html for localized
-#                  non-route 404 documents.
+#                  404.html, error.html, <lang>/404.html, <lang>/error.html
+#                  and optional site/404.html, site/<lang>/404.html for
+#                  localized non-route 404 documents, <lang> being es, en, fr
+#                  or de.
 # <site-root>    The public site root, holding fallback 404.html.
 (saefora_route_errors) {
 	handle_errors {
@@ -25,13 +26,13 @@
 			Permissions-Policy "geolocation=(), camera=(), microphone=(), payment=(), usb=()"
 		}
 
-		@saeforaRouteError path /rutas/* /es/rutas/*
+		@saeforaRouteError path /rutas/* /es/rutas/* /en/routes/* /fr/itineraires/* /de/routen/*
 		handle @saeforaRouteError {
 			root * {args[0]}
 			vars saeforaErrorLocale ""
 			vars saeforaErrorPage error
-			@saeforaSpanishError path /es/*
-			vars @saeforaSpanishError saeforaErrorLocale es/
+			@saeforaLocalizedError path_regexp saeforaError ^/(es|en|fr|de)/
+			vars @saeforaLocalizedError saeforaErrorLocale {re.saeforaError.1}/
 			@saeforaRouteNotFound expression {err.status_code} == 404
 			vars @saeforaRouteNotFound saeforaErrorPage 404
 			rewrite * /{vars.saeforaErrorLocale}{vars.saeforaErrorPage}.html
@@ -42,8 +43,8 @@
 			@saeforaSiteNotFound expression {err.status_code} == 404
 			handle @saeforaSiteNotFound {
 				vars saeforaSiteLocale ""
-				@saeforaSpanishSiteError path /es /es/*
-				vars @saeforaSpanishSiteError saeforaSiteLocale es/
+				@saeforaLocalizedSiteError path_regexp saeforaSite ^/(es|en|fr|de)(?:/|$)
+				vars @saeforaLocalizedSiteError saeforaSiteLocale {re.saeforaSite.1}/
 
 				root * {args[0]}/site
 				@saeforaLocalizedSite404 file /{vars.saeforaSiteLocale}404.html

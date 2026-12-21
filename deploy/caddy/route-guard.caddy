@@ -18,8 +18,11 @@
 # <artifact-root>   Directory of token-addressed artifacts, outside the public
 #                   site root so that no public path reaches them unguarded:
 #                     routes/<id>/<token>/{index.html,_payload.json}
-#                     routes/es/<id>/<token>/{index.html,_payload.json}
-#                     shell/index.html, shell/es/index.html
+#                     routes/<lang>/<id>/<token>/{index.html,_payload.json}
+#                     shell/index.html, shell/<lang>/index.html
+#                   where <lang> is es, en, fr or de. Galician has no prefix.
+#                   Each locale has its own public route space: /rutas/,
+#                   /es/rutas/, /en/routes/, /fr/itineraires/, /de/routen/.
 #
 # The check answers 204 with X-Saefora-Publication-Token for an available
 # route, 404 for any unavailable route and 503 when it cannot verify. Errors
@@ -32,17 +35,17 @@
 		error 404
 	}
 
-	@saeforaRouteBare path_regexp ^/(es/)?rutas/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+	@saeforaRouteBare path_regexp ^/(?:rutas|es/rutas|en/routes|fr/itineraires|de/routen)/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
 	handle @saeforaRouteBare {
 		redir {path}/{?query} 308
 	}
 
-	@saeforaRoute path_regexp saeforaRoute ^/(es/)?rutas/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/(index\.html|_payload\.json)?$
+	@saeforaRoute path_regexp saeforaRoute ^/(?:rutas|(es/)rutas|(en/)routes|(fr/)itineraires|(de/)routen)/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/(index\.html|_payload\.json)?$
 	handle @saeforaRoute {
 		header Cache-Control no-store
 		route {
 			forward_auth {args[0]} {
-				uri /internal/route-availability?route={re.saeforaRoute.2}
+				uri /internal/route-availability?route={re.saeforaRoute.5}
 				copy_headers X-Saefora-Publication-Token
 				transport http {
 					response_header_timeout 5s
@@ -65,11 +68,11 @@
 			root * {args[1]}
 			@saeforaPayload path */_payload.json
 			handle @saeforaPayload {
-				rewrite * /routes/{re.saeforaRoute.1}{re.saeforaRoute.2}/{header.X-Saefora-Publication-Token}/_payload.json
+				rewrite * /routes/{re.saeforaRoute.1}{re.saeforaRoute.2}{re.saeforaRoute.3}{re.saeforaRoute.4}{re.saeforaRoute.5}/{header.X-Saefora-Publication-Token}/_payload.json
 				file_server
 			}
 			handle {
-				try_files /routes/{re.saeforaRoute.1}{re.saeforaRoute.2}/{header.X-Saefora-Publication-Token}/index.html /shell/{re.saeforaRoute.1}index.html
+				try_files /routes/{re.saeforaRoute.1}{re.saeforaRoute.2}{re.saeforaRoute.3}{re.saeforaRoute.4}{re.saeforaRoute.5}/{header.X-Saefora-Publication-Token}/index.html /shell/{re.saeforaRoute.1}{re.saeforaRoute.2}{re.saeforaRoute.3}{re.saeforaRoute.4}index.html
 				file_server
 			}
 		}
@@ -78,8 +81,10 @@
 	# Any other path in the route space is malformed or ambiguous. It fails
 	# closed rather than reaching files the site root might hold.
 	@saeforaRouteSpace {
-		path /rutas/* /es/rutas/*
+		path /rutas/* /es/rutas/* /en/routes/* /fr/itineraires/* /de/routen/*
 		not path /rutas/ /rutas/index.html /rutas/_payload.json /es/rutas/ /es/rutas/index.html /es/rutas/_payload.json
+		not path /en/routes/ /en/routes/index.html /en/routes/_payload.json /fr/itineraires/ /fr/itineraires/index.html /fr/itineraires/_payload.json
+		not path /de/routen/ /de/routen/index.html /de/routen/_payload.json
 	}
 	handle @saeforaRouteSpace {
 		error 404

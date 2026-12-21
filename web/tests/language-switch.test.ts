@@ -31,7 +31,7 @@ describe('language switch', () => {
     expect(details.element.tagName).toBe('DETAILS')
     expect(details.attributes('open')).toBeUndefined()
     expect(details.get('summary').text().replace(/\s+/g, ' ')).toBe('Idioma: GL')
-    expect(details.findAll('li').map(item => item.text())).toEqual(['Galego', 'Español'])
+    expect(details.findAll('li').map(item => item.text())).toEqual(['Galego', 'Español', 'English', 'Français', 'Deutsch'])
     expect(details.get('[aria-current="true"]').text()).toBe('Galego')
     expect(details.get('[aria-current="true"]').attributes('lang')).toBe('gl')
     expect(wrapper.find('nav .language-switch').exists()).toBe(false)
@@ -92,10 +92,20 @@ describe('language switch', () => {
     ['/pagina-inexistente/', '/es/', 'es'],
   ])('links %s to its equivalent page %s', (path, alternate, language) => {
     const wrapper = mountAt(path)
-    const link = switcher(wrapper).get('a')
+    const link = switcher(wrapper).get(`a[hreflang="${language}"]`)
 
     expect(link.attributes()).toMatchObject({ href: alternate, hreflang: language, lang: language })
-    expect(switcher(wrapper).findAll('a')).toHaveLength(1)
+    expect(switcher(wrapper).findAll('a')).toHaveLength(4)
+    wrapper.unmount()
+  })
+
+  it.each([
+    ['/metodoloxia/', ['/es/metodologia/', '/en/methodology/', '/fr/methodologie/', '/de/methodik/']],
+    [`/de/routen/${ROUTE_ID}/`, [`/rutas/${ROUTE_ID}/`, `/es/rutas/${ROUTE_ID}/`, `/en/routes/${ROUTE_ID}/`, `/fr/itineraires/${ROUTE_ID}/`]],
+  ])('links %s to every other language', (path, alternates) => {
+    const wrapper = mountAt(path)
+
+    expect(switcher(wrapper).findAll('a').map((link) => link.attributes('href'))).toEqual(alternates)
     wrapper.unmount()
   })
 

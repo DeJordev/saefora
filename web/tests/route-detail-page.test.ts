@@ -40,7 +40,7 @@ describe('detailHead', () => {
     expect(detailHead(locale, undefined)).toEqual({ title, htmlAttrs: { lang: locale }, link: [], meta: [], script: [] })
   })
 
-  it('names the Galician route with its canonical path, both alternates and x-default', () => {
+  it('names the Galician route with its canonical path, every alternate and x-default', () => {
     const head = detailHead('gl', { route: route(), publicationToken: TOKEN })
 
     expect(head.title).toBe('Fervenza do Toxa · Ruta de sendeirismo · Sae Fora')
@@ -49,6 +49,9 @@ describe('detailHead', () => {
       { rel: 'canonical', href: `https://saefora.com/rutas/${ROUTE_ID}/` },
       { rel: 'alternate', hreflang: 'gl', href: `https://saefora.com/rutas/${ROUTE_ID}/` },
       { rel: 'alternate', hreflang: 'es', href: `https://saefora.com/es/rutas/${ROUTE_ID}/` },
+      { rel: 'alternate', hreflang: 'en', href: `https://saefora.com/en/routes/${ROUTE_ID}/` },
+      { rel: 'alternate', hreflang: 'fr', href: `https://saefora.com/fr/itineraires/${ROUTE_ID}/` },
+      { rel: 'alternate', hreflang: 'de', href: `https://saefora.com/de/routen/${ROUTE_ID}/` },
       { rel: 'alternate', hreflang: 'x-default', href: `https://saefora.com/rutas/${ROUTE_ID}/` },
     ])
     expect(head.script).toEqual([])

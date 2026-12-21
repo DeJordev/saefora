@@ -59,7 +59,7 @@ import ./route-errors.caddy
 		error 404
 	}
 
-	@saeforaSectionBare path /es /rutas /localizacions /observacions /metodoloxia /fontes-e-licenzas /privacidade-e-condicions /estado-do-servizo /es/rutas /es/localizaciones /es/observaciones /es/metodologia /es/fuentes-y-licencias /es/privacidad-y-condiciones /es/estado-del-servicio
+	@saeforaSectionBare path /es /rutas /localizacions /observacions /metodoloxia /fontes-e-licenzas /privacidade-e-condicions /estado-do-servizo /es/rutas /es/localizaciones /es/observaciones /es/metodologia /es/fuentes-y-licencias /es/privacidad-y-condiciones /es/estado-del-servicio /en /en/routes /en/locations /en/observations /en/methodology /en/sources-and-licenses /en/privacy-and-terms /en/service-status /fr /fr/itineraires /fr/lieux /fr/observations /fr/methodologie /fr/sources-et-licences /fr/confidentialite-et-conditions /fr/etat-du-service /de /de/routen /de/orte /de/beobachtungen /de/methodik /de/quellen-und-lizenzen /de/datenschutz-und-bedingungen /de/dienststatus
 	handle @saeforaSectionBare {
 		redir {path}/{?query} 308
 	}

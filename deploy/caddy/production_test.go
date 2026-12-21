@@ -65,6 +65,9 @@ func productionReleaseFiles(includeSiteErrors bool) map[string]string {
 	if includeSiteErrors {
 		files["errors/site/404.html"] = "SITE-404-GL"
 		files["errors/site/es/404.html"] = "SITE-404-ES"
+		files["errors/site/en/404.html"] = "SITE-404-EN"
+		files["errors/site/fr/404.html"] = "SITE-404-FR"
+		files["errors/site/de/404.html"] = "SITE-404-DE"
 	}
 	return files
 }
@@ -137,6 +140,9 @@ func assertEdgeResponses(t *testing.T, baseURL string) {
 		{"blocks internal check", "/internal/route-availability?route=" + routeCurrent, 404, "SITE-404-GL", "", "no-store"},
 		{"gl unknown page", "/no-existe", 404, "SITE-404-GL", "", "no-store"},
 		{"es unknown page", "/es/no-existe", 404, "SITE-404-ES", "", "no-store"},
+		{"en unknown page", "/en/does-not-exist", 404, "SITE-404-EN", "", "no-store"},
+		{"fr unknown page", "/fr/inexistant", 404, "SITE-404-FR", "", "no-store"},
+		{"de unknown page", "/de/nicht-vorhanden", 404, "SITE-404-DE", "", "no-store"},
 		{"gl withdrawn route", "/rutas/" + routeWithdrawn + "/", 404, "ROUTE-404-GL", "", "no-store"},
 		{"es withdrawn route", "/es/rutas/" + routeWithdrawn + "/", 404, "ROUTE-404-ES", "", "no-store"},
 		{"failing route check", "/rutas/" + routeFailing + "/", 503, "ROUTE-ERR-GL", "", "no-store"},
@@ -179,6 +185,12 @@ func assertSectionRedirects(t *testing.T, baseURL string) {
 		"/fontes-e-licenzas", "/privacidade-e-condicions", "/estado-do-servizo",
 		"/es/rutas", "/es/localizaciones", "/es/observaciones", "/es/metodologia",
 		"/es/fuentes-y-licencias", "/es/privacidad-y-condiciones", "/es/estado-del-servicio",
+		"/en", "/en/routes", "/en/locations", "/en/observations", "/en/methodology",
+		"/en/sources-and-licenses", "/en/privacy-and-terms", "/en/service-status",
+		"/fr", "/fr/itineraires", "/fr/lieux", "/fr/observations", "/fr/methodologie",
+		"/fr/sources-et-licences", "/fr/confidentialite-et-conditions", "/fr/etat-du-service",
+		"/de", "/de/routen", "/de/orte", "/de/beobachtungen", "/de/methodik",
+		"/de/quellen-und-lizenzen", "/de/datenschutz-und-bedingungen", "/de/dienststatus",
 	}
 	for _, p := range paths {
 		got := caddytest.Send(t, baseURL, http.MethodGet, p, nil)

@@ -14,6 +14,10 @@ const OTHER = '7e9d1c3b-5a2f-4e6d-8c0b-1a3f5e7d9b22'
 const TOKEN = `${'A'.repeat(42)}_`
 const OTHER_TOKEN = `${'B'.repeat(42)}-`
 
+// Public catalogue directory and artifact prefix of each locale.
+const CATALOGUES = ['rutas', 'es/rutas', 'en/routes', 'fr/itineraires', 'de/routen']
+const PREFIXES = ['', 'es/', 'en/', 'fr/', 'de/']
+
 function publication(id, token, name) {
   return {
     route: {
@@ -50,14 +54,15 @@ async function nuxtOutput(t, extra = {}) {
     'nuxt/public/es/rutas/index.html': 'catálogo',
     'nuxt/public/es/rutas/_payload.json': '[{}]',
   }
-  for (const prefix of ['', 'es/']) {
-    files[`nuxt/public/${prefix}rutas/${SHELL_ROUTE_ID}/index.html`] = `shell ${prefix}`
-    files[`nuxt/public/${prefix}rutas/${SHELL_ROUTE_ID}/_payload.json`] = '[null]'
+  for (const [index, catalogue] of CATALOGUES.entries()) {
+    const prefix = PREFIXES[index]
+    files[`nuxt/public/${catalogue}/${SHELL_ROUTE_ID}/index.html`] = `shell ${prefix}`
+    files[`nuxt/public/${catalogue}/${SHELL_ROUTE_ID}/_payload.json`] = '[null]'
     for (const { route, publicationToken } of publications) {
       // Nuxt's payload escapes "<" and "/" as < and /.
       const name = JSON.stringify(route.name.gl).replaceAll('<', '\\u003C')
-      files[`nuxt/public/${prefix}rutas/${route.id}/index.html`] = `<h1>${route.name.gl.replace('<', '&lt;').replace('>', '&gt;')}</h1>`
-      files[`nuxt/public/${prefix}rutas/${route.id}/_payload.json`] = `["${route.id}",${name},"${publicationToken}"]`
+      files[`nuxt/public/${catalogue}/${route.id}/index.html`] = `<h1>${route.name.gl.replace('<', '&lt;').replace('>', '&gt;')}</h1>`
+      files[`nuxt/public/${catalogue}/${route.id}/_payload.json`] = `["${route.id}",${name},"${publicationToken}"]`
     }
   }
   Object.assign(files, extra)
@@ -83,18 +88,13 @@ test('confines every route page to token-addressed artifacts and shells outside 
 
   await arrange(paths)
 
-  assert.deepEqual(await tree(join(paths.release, 'artifacts')), [
-    `routes/${ID}/${TOKEN}/_payload.json`,
-    `routes/${ID}/${TOKEN}/index.html`,
-    `routes/${OTHER}/${OTHER_TOKEN}/_payload.json`,
-    `routes/${OTHER}/${OTHER_TOKEN}/index.html`,
-    `routes/es/${ID}/${TOKEN}/_payload.json`,
-    `routes/es/${ID}/${TOKEN}/index.html`,
-    `routes/es/${OTHER}/${OTHER_TOKEN}/_payload.json`,
-    `routes/es/${OTHER}/${OTHER_TOKEN}/index.html`,
-    'shell/es/index.html',
-    'shell/index.html',
-  ])
+  assert.deepEqual(await tree(join(paths.release, 'artifacts')), PREFIXES.flatMap((prefix) => [
+    ...[[ID, TOKEN], [OTHER, OTHER_TOKEN]].flatMap(([id, token]) => [
+      `routes/${prefix}${id}/${token}/_payload.json`,
+      `routes/${prefix}${id}/${token}/index.html`,
+    ]),
+    `shell/${prefix}index.html`,
+  ]).sort())
   assert.equal(await readFile(join(paths.release, 'artifacts/shell/es/index.html'), 'utf8'), 'shell es/')
   assert.deepEqual(await tree(join(paths.release, 'public')), [
     '200.html', '404.html', '_nuxt/entry.js', '_payload.json', 'es/index.html',
@@ -115,6 +115,9 @@ test('writes crawl files that list exactly the published routes under the releas
     `https://staging.example.org/rutas/${id}/`,
     `https://staging.example.org/es/rutas/${id}/`,
   ]))
+  for (const catalogue of CATALOGUES) {
+    assert.ok(sitemap.includes(`<loc>https://staging.example.org/${catalogue}/${ID}/</loc>`))
+  }
   assert.doesNotMatch(sitemap, new RegExp(`${TOKEN}|${OTHER_TOKEN}|Toxa|Outra|saefora\\.com`))
   assert.equal(await readFile(join(paths.release, 'public/robots.txt'), 'utf8'),
     'User-agent: *\nAllow: /\n\nSitemap: https://staging.example.org/sitemap.xml\n')
@@ -148,7 +151,12 @@ test('adds localized route error documents with catalogue and retry links', asyn
 
   await arrange(paths)
 
-  assert.deepEqual(await tree(join(paths.release, 'errors')), ['404.html', 'error.html', 'es/404.html', 'es/error.html'])
+  assert.deepEqual(await tree(join(paths.release, 'errors')),
+    PREFIXES.flatMap((prefix) => [`${prefix}404.html`, `${prefix}error.html`]).sort())
+  for (const [index, prefix] of PREFIXES.entries()) {
+    const document = await readFile(join(paths.release, `errors/${prefix}404.html`), 'utf8')
+    assert.ok(document.includes(`<a href="/${CATALOGUES[index]}/">`))
+  }
   const notFound = await readFile(join(paths.release, 'errors/404.html'), 'utf8')
   assert.match(notFound, /<html lang="gl">/)
   assert.match(notFound, /<h1>Esta ruta non está dispoñible\.<\/h1>/)
@@ -165,13 +173,14 @@ test('adds localized route error documents with catalogue and retry links', asyn
 test('arranges an empty catalogue with only the shells', async (t) => {
   const paths = await nuxtOutput(t)
   for (const { route } of publications) {
-    await rm(join(paths.nuxt, 'public/rutas', route.id), { recursive: true })
-    await rm(join(paths.nuxt, 'public/es/rutas', route.id), { recursive: true })
+    for (const catalogue of CATALOGUES) {
+      await rm(join(paths.nuxt, 'public', catalogue, route.id), { recursive: true })
+    }
   }
 
   await arrange(paths, { publications: [] })
 
-  assert.deepEqual(await tree(join(paths.release, 'artifacts')), ['shell/es/index.html', 'shell/index.html'])
+  assert.deepEqual(await tree(join(paths.release, 'artifacts')), PREFIXES.map((prefix) => `shell/${prefix}index.html`).sort())
 })
 
 test('produces the same release from the same output', async (t) => {
@@ -206,6 +215,8 @@ for (const [name, extra] of leaks) {
 }
 
 const incomplete = [
+  ['a missing German route page', { [`nuxt/public/de/routen/${OTHER}/index.html`]: undefined }],
+  ['a page for an unlisted French route', { 'nuxt/public/fr/itineraires/11111111-1111-4111-8111-111111111111/index.html': 'x' }],
   ['a missing route page', { [`nuxt/public/es/rutas/${OTHER}/index.html`]: undefined }],
   ['a missing payload', { [`nuxt/public/rutas/${ID}/_payload.json`]: undefined }],
   ['an extra file in a route page', { [`nuxt/public/rutas/${ID}/extra.js`]: 'x' }],
@@ -229,7 +240,7 @@ for (const [name, change] of incomplete) {
   })
 }
 
-for (const locale of ['gl', 'es']) {
+for (const [locale, catalogue] of [['gl', 'rutas'], ['de', 'de/routen']]) {
   test(`accepts ${locale} editorial text also present in the generic interface`, async (t) => {
     const generic = messages[locale]
     const colliding = publication(ID, TOKEN, generic.detail.title)
@@ -237,7 +248,7 @@ for (const locale of ['gl', 'es']) {
     colliding.route.rights.publicAttribution = generic.brand
     const extra = {
       'nuxt/public/_nuxt/entry.js': JSON.stringify(generic),
-      [`nuxt/public/${locale === 'es' ? 'es/' : ''}rutas/${SHELL_ROUTE_ID}/index.html`]: `<h1>${generic.detail.title}</h1>`,
+      [`nuxt/public/${catalogue}/${SHELL_ROUTE_ID}/index.html`]: `<h1>${generic.detail.title}</h1>`,
     }
     const paths = await nuxtOutput(t, extra)
     await arrange(paths, { publications: [colliding, publications[1]] })
