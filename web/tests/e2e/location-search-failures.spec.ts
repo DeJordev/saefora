@@ -99,7 +99,7 @@ async function weather(page: Page, copy: typeof gl | typeof es) {
     point: await page.locator('[data-confirmed-point]').textContent(),
     context: await page.locator('[data-consultation-context]').textContent(),
     duration: await field(page, copy.duration).inputValue(),
-    day: await field(page, 'Día').inputValue(),
+    day: await page.getByRole('group', { name: 'Día' }).getByRole('button', { pressed: true }).getAttribute('data-day-date'),
     dayStatus: await page.locator('[data-day-status]').textContent(),
     rows: await rows(page).allTextContents(),
     url: page.url(),
@@ -274,9 +274,9 @@ test.describe('375 px', () => {
     const longer = coordinateRequest(pointA, 4)
     location.answerEvaluation(longer, coordinateAnswer(longer, essentialEvaluation(4)))
     await page.getByLabel(gl.duration, { exact: true }).selectOption('4')
-    await expect(page.getByRole('heading', { name: 'Xanelas candidatas de 4 horas', exact: true })).toBeVisible()
-    await page.getByLabel('Día', { exact: true }).selectOption('2026-10-22')
-    await expect(page.locator('[data-day-status]')).toHaveText('xoves, 22/10/2026: 1 xanela candidata.')
+    await expect(page.getByRole('heading', { name: 'Tramos do día 4 h', exact: true })).toBeVisible()
+    await page.getByRole('group', { name: 'Día', exact: true }).locator('[data-day-date="2026-10-22"]').press('Enter')
+    await expect(page.locator('[data-day-status]')).toHaveText('xoves, 22/10/2026: 1 tramo.')
     await expect(page).toHaveURL(new RegExp(`${gl.path}#lat=42.8806&lon=-8.5457&durationHours=4&date=2026-10-22$`))
     const confirmedWeather = await weather(page, gl)
     expect(confirmedWeather.context).toContain('Consulta feita o mércores, 21/10/2026, 09:00 (UTC+02:00).')

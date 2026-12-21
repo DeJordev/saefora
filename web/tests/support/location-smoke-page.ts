@@ -57,7 +57,7 @@ export const smokeLocales = {
     temporaryFailure: 'Non foi posible valorar a predición neste momento. Téntao de novo.',
     previousResult: 'Este é o resultado da consulta anterior, conservado durante a actualización ou tras un fallo temporal.',
     consulted: 'Consulta feita o ',
-    candidates: (hours: number) => `Xanelas candidatas de ${hours} horas`,
+    candidates: (hours: number) => `Tramos do día ${hours} h`,
     run: 'Predición WRF 1km da execución do ',
     selected: 'Punto escollido',
     queried: 'Punto consultado na predición',
@@ -88,7 +88,7 @@ export const smokeLocales = {
     temporaryFailure: 'No ha sido posible valorar la predicción en este momento. Inténtalo de nuevo.',
     previousResult: 'Este es el resultado de la consulta anterior, conservado durante la actualización o tras un fallo temporal.',
     consulted: 'Consulta realizada el ',
-    candidates: (hours: number) => `Ventanas candidatas de ${hours} horas`,
+    candidates: (hours: number) => `Tramos del día ${hours} h`,
     run: 'Predicción WRF 1km de la ejecución del ',
     selected: 'Punto elegido',
     queried: 'Punto consultado en la predicción',
@@ -207,7 +207,7 @@ export async function observeSmokePage(page: Page, origin: string): Promise<Smok
 }
 
 const status = (page: Page) => page.locator('[data-consultation-status]')
-const rows = (page: Page) => page.locator('section[aria-labelledby="candidates-heading"] [data-candidate-master-detail] ol > li > button')
+const rows = (page: Page) => page.locator('section[aria-labelledby="candidates-heading"] [data-candidate-master-detail] [data-candidate-row]')
 const field = (page: Page, label: string) => page.getByLabel(label, { exact: true })
 const TAB_CYCLE_LIMIT = 80
 
@@ -308,25 +308,14 @@ export async function confirmPrepared(page: Page, copy: SmokeCopy): Promise<void
   await settles(page, copy, 2, () => page.keyboard.press('Enter'))
 }
 
-/**
- * Chooses `day` in the focused day list by pressing its weekday's initial, at
- * most once per option: repeating one character cycles through the options it
- * starts. Typing the whole weekday is not used because a non-ASCII letter
- * (the "é" of "mércores") is inserted as text, not a key, and would stop on
- * "martes". The weekday comes from the platform's calendar data, not from the
- * application.
- */
+/** Selects the dated button by keyboard and verifies its localized weekday. */
 export async function chooseDay(page: Page, copy: SmokeCopy, locale: 'gl' | 'es', day: string): Promise<void> {
-  const select = field(page, copy.day)
-  await focusByKeyboard(page, select)
+  const button = page.getByRole('group', { name: copy.day }).locator(`[data-day-date="${day}"]`)
   const weekday = new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`))
-  const initial = weekday.charAt(0)
-  expect(initial, `the ${locale} weekday ${weekday} starts with a key`).toMatch(/^[a-z]$/)
-  const options = await select.locator('option').count()
-  for (let pressed = 0; pressed < options && (await select.inputValue()) !== day; pressed++) {
-    await page.keyboard.press(initial)
-  }
-  await expect(select).toHaveValue(day)
+  await expect(button).toContainText(weekday)
+  await focusByKeyboard(page, button)
+  await page.keyboard.press('Enter')
+  await expect(button).toHaveAttribute('aria-pressed', 'true')
 }
 
 /**
@@ -338,7 +327,7 @@ export async function chooseDuration(page: Page, copy: SmokeCopy, hours: 4 | 6, 
   await page.waitForTimeout(TYPE_AHEAD_LAPSE_MS)
   await focusByKeyboard(page, field(page, copy.duration))
   await settles(page, copy, hours, () => page.keyboard.type(String(hours)))
-  await expect(field(page, copy.day)).toHaveValue(day)
+  await expect(page.getByRole('group', { name: copy.day }).getByRole('button', { pressed: true })).toHaveAttribute('data-day-date', day)
 }
 
 /** Activates Update with the keyboard and waits for the refreshed result. */
@@ -367,7 +356,7 @@ export async function refreshFails(page: Page, copy: SmokeCopy, hours: number, d
   await expect(previousResult(page)).toHaveText(copy.previousResult)
   await expect(consulted).toHaveText(consultedBefore)
   await expect(field(page, copy.duration)).toHaveValue(String(hours))
-  await expect(field(page, copy.day)).toHaveValue(day)
+  await expect(page.getByRole('group', { name: copy.day }).getByRole('button', { pressed: true })).toHaveAttribute('data-day-date', day)
   await expect(update).toBeFocused()
   await expect(page.getByRole('button', { name: copy.retry, exact: true })).toBeVisible()
 }
@@ -383,12 +372,21 @@ export async function retryRefill(page: Page, copy: SmokeCopy, hours: number, da
   await expect(retry).toBeFocused()
   await settles(page, copy, hours, () => page.keyboard.press('Enter'))
   await expect(previousResult(page)).toHaveCount(0)
-  await expect(field(page, copy.day)).toHaveValue(day)
+  await expect(page.getByRole('group', { name: copy.day }).getByRole('button', { pressed: true })).toHaveAttribute('data-day-date', day)
   await expect(retry).toBeFocused()
 }
 
 /** The selected day's rows equal the manifest's windows: instants, order and category. */
 export async function expectWindows(page: Page, copy: SmokeCopy, expected: { start: string, end: string, category: SmokeCategory }[]): Promise<void> {
+  const update = page.getByRole('button', { name: copy.refresh, exact: true })
+  const fromUpdate = await update.evaluate(element => element === document.activeElement)
+  const groups = page.locator('[data-candidate-master-detail] ol [data-night-group-toggle]')
+  for (const toggle of await groups.all()) {
+    if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.press('Enter')
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  }
+  // Expanding a night moves focus to its toggle. Return by keyboard for the next update.
+  if (fromUpdate) await focusByKeyboard(page, update)
   const shown = await rows(page).evaluateAll((items) => items.map((item) => {
     const [start, end] = [...item.querySelectorAll('time')]
     return { start: start?.getAttribute('datetime'), end: end?.getAttribute('datetime'), summary: item.querySelector('.category-mark')?.textContent?.trim() ?? '' }
@@ -416,6 +414,8 @@ function expectNear(actual: SmokeCoordinate, expected: SmokeCoordinate, what: st
  */
 export async function expectProvenance(page: Page, copy: SmokeCopy, manifest: LocationSmokeManifest, journey: SmokeJourney): Promise<void> {
   const context = page.locator('[data-consultation-context]')
+  const disclosure = context.locator('details').filter({ has: page.locator('[data-provenance]') })
+  if (await disclosure.getAttribute('open') === null) await disclosure.locator(':scope > summary').press('Enter')
   const run = context.getByText(copy.run, { exact: false })
   await expect(run).toBeVisible()
   const instant = new Date(manifest.provenance.modelRun)

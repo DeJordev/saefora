@@ -144,7 +144,7 @@ test.describe('desktop', () => {
 
     // Tui's weather is gone, nothing is offered to retry and the map marks the refused point, not a nearby admitted one.
     await expect(rows(page)).toHaveCount(0)
-    await expect(page.getByRole('heading', { name: 'Xanelas candidatas de 2 horas', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: 'Tramos do día 2 h', exact: true })).toHaveCount(0)
     await expect(page.locator('[data-retry], [data-refresh]')).toHaveCount(0)
     await expectMarker(page, 'confirmed', centreOf(box))
     await expect(marker(page, 'draft')).toHaveCount(0)
@@ -240,7 +240,7 @@ test.describe('375 px', () => {
     const retry = page.getByRole('button', { name: 'Reintentar', exact: true })
     await retry.click()
     await expect(status(page)).toHaveText('Valoración cargada: 5 ventanas candidatas en total.')
-    await expect(page.getByRole('heading', { name: 'Ventanas candidatas de 4 horas', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Tramos del día 4 h', exact: true })).toBeVisible()
     await expect(retry).toBeFocused()
     await retained()
     expect(payloads(requests)).toEqual([request, request])
@@ -270,7 +270,7 @@ test.describe('375 px', () => {
     // The whole consultation works without the map, which is never retried on its own.
     await confirmButton(page, gl).click()
     await expect(status(page)).toHaveText('Valoración cargada: 5 xanelas candidatas en total.')
-    await page.getByLabel('Día', { exact: true }).selectOption('2026-10-22')
+    await page.getByRole('group', { name: 'Día', exact: true }).locator('[data-day-date="2026-10-22"]').press('Enter')
     await expect(rows(page)).toHaveCount(1)
     await expect(page).toHaveURL(/\/localizacions\/#lat=42\.8806&lon=-8\.5457&durationHours=2&date=2026-10-22$/)
     await expectFailedOnce()

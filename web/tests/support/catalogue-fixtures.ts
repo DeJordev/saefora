@@ -35,16 +35,15 @@ export const catalogueLocales = [
     // every desktop platform, unlike arrow keys.
     durationKey: 'a',
     loading: 'Cargando as rutas.',
-    empty: 'Aínda non hai rutas dispoñibles no catálogo.',
-    error: 'Non foi posible cargar as rutas. Téntao de novo.',
+    empty: 'Aínda non hai rutas publicadas.',
+    error: 'Non puidemos cargar as rutas. Téntao de novo.',
     loaded: 'Rutas cargadas.',
-    more: 'Hai máis rutas no catálogo que non se amosan aquí.',
-    filteredEmpty: 'Non hai rutas que se axusten á duración máxima escollida.',
-    loadMore: 'Cargar máis',
+    filteredEmpty: 'Ningunha ruta entra na duración máxima escollida.',
+    loadMore: 'Cargar o resto',
     retry: 'Reintentar',
-    loadingMore: 'Cargando máis rutas.',
-    moreError: 'Non foi posible cargar máis rutas. Téntao de novo.',
-    noMore: 'Non hai máis rutas.',
+    loadingMore: 'Cargando o resto das rutas.',
+    moreError: 'Non puidemos cargar todas as rutas. Amósanse as recibidas.',
+    noMore: 'Xa están todas as rutas.',
     searchArea: 'Buscar nesta zona',
     resetArea: 'Ver toda Galicia',
     mapLinks: ['scne.es', 'Política de datos do IGN'],
@@ -62,16 +61,15 @@ export const catalogueLocales = [
     durationOptions: ['Cualquier duración', 'Hasta 2 h', 'Hasta 4 h', 'Hasta 6 h', 'Hasta 8 h'],
     durationKey: 'h',
     loading: 'Cargando las rutas.',
-    empty: 'Todavía no hay rutas disponibles en el catálogo.',
-    error: 'No ha sido posible cargar las rutas. Inténtalo de nuevo.',
+    empty: 'Todavía no hay rutas publicadas.',
+    error: 'No pudimos cargar las rutas. Inténtalo de nuevo.',
     loaded: 'Rutas cargadas.',
-    more: 'Hay más rutas en el catálogo que no se muestran aquí.',
-    filteredEmpty: 'No hay rutas que se ajusten a la duración máxima elegida.',
-    loadMore: 'Cargar más',
+    filteredEmpty: 'Ninguna ruta entra en la duración máxima elegida.',
+    loadMore: 'Cargar el resto',
     retry: 'Reintentar',
-    loadingMore: 'Cargando más rutas.',
-    moreError: 'No ha sido posible cargar más rutas. Inténtalo de nuevo.',
-    noMore: 'No hay más rutas.',
+    loadingMore: 'Cargando el resto de las rutas.',
+    moreError: 'No pudimos cargar todas las rutas. Se muestran las recibidas.',
+    noMore: 'Ya están todas las rutas.',
     searchArea: 'Buscar en esta zona',
     resetArea: 'Ver toda Galicia',
     mapLinks: ['scne.es', 'Política de datos del IGN'],
@@ -129,9 +127,9 @@ export const serverError = { status: 'error' }
 /** Query of one list request, as decoded search parameters. */
 export type ListQuery = Record<string, string>
 
-/** Builds the query the catalogue must send; the page size is always 20. */
+/** Builds the query the catalogue must send; the page size is always 100. */
 export function listQuery(filters: { maxDurationMinutes?: number; cursor?: string } = {}): ListQuery {
-  const query: ListQuery = { limit: '20' }
+  const query: ListQuery = { limit: '100' }
   if (filters.maxDurationMinutes !== undefined) {
     query.maxDurationMinutes = String(filters.maxDurationMinutes)
   }
@@ -336,9 +334,9 @@ export const test = base.extend<{ catalogue: CatalogueFixture }>({
 
 export { expect }
 
-/** Links of the loaded route cards, in response order. */
+/** Links of the visible route rows, in response order. */
 export function cardLinks(page: Page): Locator {
-  return page.getByRole('main').getByRole('listitem').getByRole('link')
+  return page.getByRole('main').locator('tbody tr').getByRole('link')
 }
 
 // The list status precedes the link notices and the map's own status, which

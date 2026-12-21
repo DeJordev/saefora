@@ -167,7 +167,7 @@ test.describe('desktop', () => {
     await refreshFailsThenRetries(page, failing)
 
     await update.click()
-    await expect(status(page)).toHaveText('La predicción disponible ya no cubre ninguna hora futura, por lo que no se ofrecen ventanas candidatas.')
+    await expect(status(page)).toHaveText('La predicción solo cubre horas que ya han pasado. No quedan tramos por valorar.')
     await expect(rows(page)).toHaveCount(0)
     await expect(previous(page)).toHaveCount(0)
     await expect(context(page)).toContainText(refreshedConsultation)
@@ -258,7 +258,7 @@ test.describe('375 px', () => {
     six.release()
     await six.settled
 
-    await expect(page.getByRole('heading', { name: 'Xanelas candidatas de 6 horas', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Tramos do día 6 h', exact: true })).toBeVisible()
     await expect(status(page)).toHaveText('Valoración cargada: 4 xanelas candidatas en total.')
     await expect(rows(page)).toHaveText([
       /^10:00–16:00 Favorable/,

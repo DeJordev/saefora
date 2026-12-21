@@ -26,10 +26,10 @@ const locales = [
     catalogue: '/rutas/',
     name: 'Ruta orixinal',
     loaded: 'Ruta cargada.',
-    replaced: 'Ruta cargada coa publicación vixente, que pode non coincidir coa amosada antes.',
+    replaced: 'Amósase a versión actual da ruta, que pode diferir da que estaba en pantalla.',
     retry: 'Reintentar mapa',
-    mapReady: 'Mapa cargado co trazado completo da ruta.',
-    mapFailed: 'Non foi posible mostrar o mapa. A información da ruta segue dispoñible nesta páxina.',
+    mapReady: 'Mapa listo co trazado completo da ruta.',
+    mapFailed: 'Non puidemos mostrar o mapa. A información da ruta segue dispoñible nesta páxina.',
     zoomIn: 'Achegar',
     credit: '© Instituto Geográfico Nacional',
     day: 'Día',
@@ -40,10 +40,10 @@ const locales = [
     catalogue: '/es/rutas/',
     name: 'Ruta original',
     loaded: 'Ruta cargada.',
-    replaced: 'Ruta cargada con la publicación vigente, que puede no coincidir con la mostrada antes.',
+    replaced: 'Se muestra la versión actual de la ruta, que puede diferir de la que estaba en pantalla.',
     retry: 'Reintentar mapa',
-    mapReady: 'Mapa cargado con el trazado completo de la ruta.',
-    mapFailed: 'No ha sido posible mostrar el mapa. La información de la ruta sigue disponible en esta página.',
+    mapReady: 'Mapa listo con el trazado completo de la ruta.',
+    mapFailed: 'No pudimos mostrar el mapa. La información de la ruta sigue disponible en esta página.',
     zoomIn: 'Acercar',
     credit: '© Instituto Geográfico Nacional',
     day: 'Día',
@@ -109,7 +109,7 @@ for (const viewport of viewports) {
           return Math.hypot(afterZoom.maxX - afterZoom.minX, afterZoom.maxY - afterZoom.minY)
         }, { message: 'keyboard zoom expands the rendered route' }).toBeGreaterThan(initialExtent + 8)
         // The keyboard leaves the map for the route controls after it.
-        await tabTo(page, summary(page).getByLabel(locale.day))
+        await tabTo(page, summary(page).getByRole('group', { name: locale.day }).getByRole('button').first())
 
         // Hovering scrolls the canvas into view, so the wheel is measured from there.
         await block.locator('canvas').hover()
@@ -138,9 +138,9 @@ for (const viewport of viewports) {
         await expect(page.locator('[data-route-facts] > dl')).toBeVisible()
         expect(await detail.blockingAxeViolations(testInfo)).toEqual([])
 
-        const day = summary(page).getByLabel(locale.day)
-        await tabTo(page, day)
-        await day.selectOption('2026-10-06')
+        const day = summary(page).getByRole('group', { name: locale.day })
+        await tabTo(page, day.getByRole('button').nth(1))
+        await page.keyboard.press('Enter')
         await tabTo(page, candidateButtons(page).first())
         await page.keyboard.press('Enter')
         await expect(candidateButtons(page).first()).toHaveAttribute('aria-pressed', 'true')
@@ -150,7 +150,7 @@ for (const viewport of viewports) {
         await tabTo(page, refreshControl(page))
         await page.keyboard.press('Enter')
         await expect(context(page).getByRole('status')).toHaveText(locale.updated)
-        await expect(day).toHaveValue('2026-10-06')
+        await expect(day.getByRole('button', { pressed: true })).toHaveAttribute('data-day-date', '2026-10-06')
         await expect(candidates(page)).toHaveCount(1)
 
         cartography.failStyle = false
@@ -167,7 +167,7 @@ for (const viewport of viewports) {
 
       test(`detail-ready: ${locale.catalogue} removes the map and its cartography work when leaving for the catalogue`, ready, async ({ page, detail }, testInfo) => {
         detail.answerEvaluation(reviewedRoute.id, readyAnswer(reviewedRoute))
-        detail.answerList({ limit: '20' }, { items: [catalogueSummary(reviewedRoute)] })
+        detail.answerList({ limit: '100' }, { items: [catalogueSummary(reviewedRoute)] })
         const cartography = await serveDetailCartography(page, siteHost(testInfo))
         await openLoaded(page)
         await mapReady(page)

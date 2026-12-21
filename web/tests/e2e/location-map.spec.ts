@@ -39,7 +39,7 @@ const locales = [
   {
     code: 'gl',
     path: '/localizacions/',
-    notice: 'O mapa descarga a cartografía do Instituto Geográfico Nacional (IGN) directamente desde os seus servidores. Ao abrir esta páxina, e cada vez que o moves ou achegas, eses servidores reciben o teu enderezo IP e a zona que miras. Toda a consulta funciona nesta páxina tamén sen o mapa.',
+    notice: 'O mapa descarga a cartografía do Instituto Geográfico Nacional (IGN) directamente desde os seus servidores. Ao abrir esta páxina, e cada vez que o moves ou achegas, eses servidores reciben o teu enderezo IP e a zona que miras. Podes consultar o tempo sen usar o mapa.',
     preparation: 'Preme ou toca o mapa para preparar un punto: a súa latitude e lonxitude pasan aos campos de coordenadas, onde podes revisalas ou editalas. A consulta non cambia ata que confirmes o punto. Tamén podes buscar polo nome ou escribir as coordenadas. As marcas non indican que o punto estea dentro de Galicia, que haxa predición dispoñible nin que sexa un lugar seguro ou un acceso. Sen punto confirmado, o mapa mostra Galicia.',
     legend: ['Círculo cheo: punto confirmado da consulta.', 'Cadrado baleiro con bordo descontinuo: punto preparado, pendente de confirmar.'],
     credit: 'Cartografía: © Instituto Geográfico Nacional, CC BY 4.0 scne.es. Política de datos do IGN',
@@ -52,12 +52,12 @@ const locales = [
     loading: 'Consultando a valoración meteorolóxica do punto.',
     loaded: 'Valoración cargada: 5 xanelas candidatas en total.',
     confirmed: (latitude: string, longitude: string) => `Punto consultado: latitude ${latitude}, lonxitude ${longitude}`,
-    candidates: 'Xanelas candidatas de 2 horas',
+    candidates: 'Tramos do día 2 h',
   },
   {
     code: 'es',
     path: '/es/localizaciones/',
-    notice: 'El mapa descarga la cartografía del Instituto Geográfico Nacional (IGN) directamente desde sus servidores. Al abrir esta página, y cada vez que lo mueves o acercas, esos servidores reciben tu dirección IP y la zona que miras. Toda la consulta funciona en esta página también sin el mapa.',
+    notice: 'El mapa descarga la cartografía del Instituto Geográfico Nacional (IGN) directamente desde sus servidores. Al abrir esta página, y cada vez que lo mueves o acercas, esos servidores reciben tu dirección IP y la zona que miras. Puedes consultar el tiempo sin usar el mapa.',
     preparation: 'Pulsa o toca el mapa para preparar un punto: su latitud y longitud pasan a los campos de coordenadas, donde puedes revisarlas o editarlas. La consulta no cambia hasta que confirmes el punto. También puedes buscar por el nombre o escribir las coordenadas. Las marcas no indican que el punto esté dentro de Galicia, que haya predicción disponible ni que sea un lugar seguro o un acceso. Sin punto confirmado, el mapa muestra Galicia.',
     legend: ['Círculo relleno: punto confirmado de la consulta.', 'Cuadrado vacío con borde discontinuo: punto preparado, pendiente de confirmar.'],
     credit: 'Cartografía: © Instituto Geográfico Nacional, CC BY 4.0 scne.es. Política de datos del IGN',
@@ -70,7 +70,7 @@ const locales = [
     loading: 'Consultando la valoración meteorológica del punto.',
     loaded: 'Valoración cargada: 5 ventanas candidatas en total.',
     confirmed: (latitude: string, longitude: string) => `Punto consultado: latitud ${latitude}, longitud ${longitude}`,
-    candidates: 'Ventanas candidatas de 2 horas',
+    candidates: 'Tramos del día 2 h',
   },
 ] as const
 

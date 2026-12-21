@@ -23,56 +23,56 @@ const locales = [
     title: 'Ruta de sendeirismo',
     reviewedName: 'Ruta orixinal',
     overLimitName: 'Travesía longa',
-    unsupportedDuration: 'A valoración só cobre rutas de ata 12 h redondeadas; esta ruta non se valora nin se substitúe por unha xanela máis curta.',
+    unsupportedDuration: 'Só se valoran rutas de ata 12 h redondeadas; esta ruta non se valora nin se acurta.',
     overLimitFacts: ['Duración prevista', '12 h 40 min', 'Distancia', '8,4 km', 'Desnivel positivo', '312 m', 'Última revisión do acceso', '5/9/2026', 'Autoría e fonte', 'Trazado de proba, CC BY 4.0'],
-    overLimitDurations: ['Duración prevista', '12 h 40 min', 'Duración valorada (redondeada á hora superior)', '13 h'],
-    loading: 'Consultando a valoración meteorolóxica.',
-    loaded: 'Valoración meteorolóxica cargada.',
-    noPromotedRun: 'Non hai ningunha execución da predición dispoñible, polo que non se ofrecen xanelas candidatas.',
-    noHorizon: 'A predición dispoñible xa non cobre ningunha hora futura, polo que non se ofrecen xanelas candidatas.',
-    insufficientHorizon: 'O horizonte da predición dispoñible non cobre a duración completa da ruta, polo que non se ofrecen xanelas candidatas.',
-    temporaryFailure: 'Non foi posible valorar a predición neste momento. Téntao de novo.',
-    noFavourable: 'Ningunha xanela candidata ten unha valoración favorable; amósanse todas coa súa categoría.',
-    routeError: 'Non foi posible cargar a ruta. Téntao de novo.',
+    overLimitDuration: 'Tramos de 13 h (ruta de 12 h 40 min)',
+    loading: 'Consultando a predición.',
+    loaded: 'Valoración lista.',
+    noPromotedRun: 'Non hai ningunha predición dispoñible neste momento.',
+    noHorizon: 'A predición dispoñible xa non cobre horas futuras.',
+    insufficientHorizon: 'A predición non cobre aínda a duración completa da ruta.',
+    temporaryFailure: 'Non puidemos valorar a predición agora. Téntao de novo.',
+    noFavourable: 'Ningún tramo sae favorable; amósanse todos coa súa categoría.',
+    routeError: 'Non puidemos cargar a ruta. Téntao de novo.',
     unavailable: 'Esta ruta non está dispoñible.',
     retry: 'Reintentar',
     refresh: 'Actualizar predición',
     catalogueLink: 'Volver ao catálogo de rutas',
-    contextNoRun: 'Este resultado non usou ningunha execución da predición.',
-    consultedLabel: 'Consulta da predición',
+    contextNoRun: 'Esta consulta non usou ningunha predición do modelo.',
+    consultedLabel: 'Consultada',
     consulted: 'luns, 5/10/2026, 09:12 (UTC+02:00)',
-    runAgeLabel: 'Antigüidade da execución no momento da consulta',
+    runAgeLabel: 'Antigüidade na consulta',
     staleAge: '25 h 0 min 0 s',
-    staleWarning: 'Execución antiga: segue usándose aínda que xa debería haber unha máis recente. Antigüidade indicada no aviso: 24 h 0 min 0 s.',
-    absence: 'Punto 2, luns, 5/10/2026, 14:00 (UTC+02:00): a fonte non ofreceu o dato',
+    staleWarning: 'Predición antiga: leva 24 h 0 min 0 s sen actualizarse e xa debería haber unha máis recente.',
+    absence: 'Punto 2, 14:00: a fonte non enviou este dato',
   },
   {
     catalogue: '/es/rutas/',
     title: 'Ruta de senderismo',
     reviewedName: 'Ruta original',
     overLimitName: 'Travesía larga',
-    unsupportedDuration: 'La valoración solo cubre rutas de hasta 12 h redondeadas; esta ruta no se valora ni se sustituye por una ventana más corta.',
+    unsupportedDuration: 'Solo se valoran rutas de hasta 12 h redondeadas; esta ruta no se valora ni se acorta.',
     overLimitFacts: ['Duración prevista', '12 h 40 min', 'Distancia', '8,4 km', 'Desnivel positivo', '312 m', 'Última revisión del acceso', '5/9/2026', 'Autoría y fuente', 'Trazado de proba, CC BY 4.0'],
-    overLimitDurations: ['Duración prevista', '12 h 40 min', 'Duración valorada (redondeada a la hora superior)', '13 h'],
-    loading: 'Consultando la valoración meteorológica.',
-    loaded: 'Valoración meteorológica cargada.',
-    noPromotedRun: 'No hay ninguna ejecución de la predicción disponible, por lo que no se ofrecen ventanas candidatas.',
-    noHorizon: 'La predicción disponible ya no cubre ninguna hora futura, por lo que no se ofrecen ventanas candidatas.',
-    insufficientHorizon: 'El horizonte de la predicción disponible no cubre la duración completa de la ruta, por lo que no se ofrecen ventanas candidatas.',
-    temporaryFailure: 'No ha sido posible valorar la predicción en este momento. Inténtalo de nuevo.',
-    noFavourable: 'Ninguna ventana candidata tiene una valoración favorable; se muestran todas con su categoría.',
-    routeError: 'No ha sido posible cargar la ruta. Inténtalo de nuevo.',
+    overLimitDuration: 'Tramos de 13 h (ruta de 12 h 40 min)',
+    loading: 'Consultando la predicción.',
+    loaded: 'Valoración lista.',
+    noPromotedRun: 'No hay ninguna predicción disponible en este momento.',
+    noHorizon: 'La predicción disponible ya no cubre horas futuras.',
+    insufficientHorizon: 'La predicción no cubre aún la duración completa de la ruta.',
+    temporaryFailure: 'No pudimos valorar la predicción ahora. Inténtalo de nuevo.',
+    noFavourable: 'Ningún tramo sale favorable; se muestran todos con su categoría.',
+    routeError: 'No pudimos cargar la ruta. Inténtalo de nuevo.',
     unavailable: 'Esta ruta no está disponible.',
     retry: 'Reintentar',
     refresh: 'Actualizar predicción',
     catalogueLink: 'Volver al catálogo de rutas',
-    contextNoRun: 'Este resultado no usó ninguna ejecución de la predicción.',
-    consultedLabel: 'Consulta de la predicción',
+    contextNoRun: 'Esta consulta no usó ninguna predicción del modelo.',
+    consultedLabel: 'Consultada',
     consulted: 'lunes, 5/10/2026, 09:12 (UTC+02:00)',
-    runAgeLabel: 'Antigüedad de la ejecución en el momento de la consulta',
+    runAgeLabel: 'Antigüedad en la consulta',
     staleAge: '25 h 0 min 0 s',
-    staleWarning: 'Ejecución antigua: se sigue utilizando aunque ya debería existir una más reciente. Antigüedad indicada en el aviso: 24 h 0 min 0 s.',
-    absence: 'Punto 2, lunes, 5/10/2026, 14:00 (UTC+02:00): la fuente no ofreció el dato',
+    staleWarning: 'Predicción antigua: lleva 24 h 0 min 0 s sin actualizarse y ya debería haber una más reciente.',
+    absence: 'Punto 2, 14:00: la fuente no envió este dato',
   },
 ] as const
 
@@ -97,7 +97,7 @@ for (const viewport of viewports) {
       // candidate, day or retry, while facts and a manual refresh remain.
       async function expectNoWindows(page: Page, message: string) {
         await expect(summaryStatus(page)).toHaveText(message)
-        await expect(summary(page).locator('ol, select, button')).toHaveCount(0)
+        await expect(summary(page).locator('ol, [data-day-pill], button')).toHaveCount(0)
         await expect(routeFacts(page)).toBeVisible()
         await expect(context(page).getByRole('button', { name: locale.refresh })).toBeVisible()
       }
@@ -128,9 +128,9 @@ for (const viewport of viewports) {
         await page.goto(detailPath(locale.catalogue, overLimitRoute.id))
         await expect(summaryStatus(page)).toHaveText(locale.unsupportedDuration)
         await expect(page.locator('h1')).toHaveText(locale.overLimitName)
-        await expect(page.locator('[data-route-facts] > dl > :is(dt, dd)')).toHaveText([...locale.overLimitFacts])
-        await expect(summary(page).locator('dl > :is(dt, dd)')).toHaveText([...locale.overLimitDurations])
-        await expect(summary(page).locator('ol, select, button')).toHaveCount(0)
+        await expect(page.locator('[data-route-facts] dl :is(dt, dd)')).toHaveText([...locale.overLimitFacts])
+        await expect(summary(page).locator('[data-duration-chip]')).toHaveText(locale.overLimitDuration)
+        await expect(summary(page).locator('ol, [data-day-pill], button')).toHaveCount(0)
         expect(detail.evaluationRequests).toBe(1)
         expect(await detail.blockingAxeViolations(testInfo)).toEqual([])
       })
@@ -226,7 +226,7 @@ for (const viewport of viewports) {
       test(`detail-ready: ${locale.catalogue} abandons a held consultation when leaving for the catalogue`, ready, async ({ page, detail }) => {
         const hold = detail.hold()
         detail.answerEvaluation(reviewedRoute.id, readyAnswer(reviewedRoute), hold)
-        detail.answerList({ limit: '20' }, { items: [catalogueSummary(reviewedRoute)] })
+        detail.answerList({ limit: '100' }, { items: [catalogueSummary(reviewedRoute)] })
 
         await open(page)
         await expect(summaryStatus(page)).toHaveText(locale.loading)

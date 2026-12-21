@@ -25,30 +25,30 @@ const locales = [
     revisedName: 'Ruta revisada',
     revisedDescription: 'Segunda revisión.',
     loaded: 'Ruta cargada.',
-    replaced: 'Ruta cargada coa publicación vixente, que pode non coincidir coa amosada antes.',
+    replaced: 'Amósase a versión actual da ruta, que pode diferir da que estaba en pantalla.',
     unavailable: 'Esta ruta non está dispoñible.',
     catalogueLink: 'Volver ao catálogo de rutas',
     day: 'Día',
     refresh: 'Actualizar predición',
     retry: 'Reintentar',
-    updating: 'Actualizando a predición. Mentres tanto amósase a consulta anterior.',
+    updating: 'Actualizando a predición. Mentres tanto amósase a anterior.',
     updated: 'Predición actualizada.',
-    failed: 'Non foi posible actualizar a predición. Amósase a consulta anterior, coas súas datas. Téntao de novo.',
-    consultedLabel: 'Consulta da predición',
+    failed: 'Non puidemos actualizar a predición. Mantense a anterior coas súas datas. Téntao de novo.',
+    consultedLabel: 'Consultada',
     opening: 'luns, 5/10/2026, 09:12 (UTC+02:00)',
     refreshed: 'luns, 5/10/2026, 10:30 (UTC+02:00)',
-    runAgeLabel: 'Antigüidade da execución no momento da consulta',
+    runAgeLabel: 'Antigüidade na consulta',
     refreshedAge: '2 h 30 min 0 s',
-    applied: 'Esta valoración aplicou a política hiking-v1.',
+    applied: 'Criterios aplicados: hiking-v1.',
     limits: [
       'Precipitación da hora anterior < 0,2 mm ≥ 0,2 e < 2 mm ≥ 2 mm',
       'Vento medio < 20 km/h ≥ 20 e < 35 km/h ≥ 35 km/h',
       'Temperatura do aire ≥ 5 e < 25 °C ≥ 0 e < 5 °C, ou ≥ 25 e < 30 °C < 0 ou ≥ 30 °C',
-      'Luz diúrna Toda a xanela entre a saída e a posta do sol, extremos incluídos Noutro caso, dentro dos 30 minutos anteriores á saída ou posteriores á posta do sol Fóra desas marxes, ou se a xanela alcanza a seguinte data UTC',
+      'Luz diúrna Todo o tramo entre a saída e a posta do sol Dentro dos 30 minutos antes da saída ou despois da posta do sol Fóra desas marxes, ou se o tramo pasa ao día seguinte en horario UTC',
     ],
-    allPoints: 'Valórase a xanela completa en todos os puntos de avaliación, sen simular o avance pola ruta.',
-    uncertainty: 'Unha categoría favorable non garante o tempo futuro nin certifica que a ruta ou a actividade sexan seguras.',
-    access: 'A data de revisión do acceso non garante que hoxe se poida acceder á ruta.',
+    allPoints: 'Valoramos todo o tramo en cada punto da ruta, sen simular o avance. Temperatura, vento e cota de neve revísanse de principio a fin; a precipitación cobre a hora anterior, así que se revisa desde unha hora despois do inicio ata o final.',
+    uncertainty: 'A predición é unha estimación, non unha certeza. Unha categoría favorable non garante o tempo nin que a ruta ou a actividade sexan seguras.',
+    access: 'A data de revisión do acceso non garante que hoxe se poida pasar.',
   },
   {
     catalogue: '/es/rutas/',
@@ -56,30 +56,30 @@ const locales = [
     revisedName: 'Ruta revisada',
     revisedDescription: 'Segunda revisión.',
     loaded: 'Ruta cargada.',
-    replaced: 'Ruta cargada con la publicación vigente, que puede no coincidir con la mostrada antes.',
+    replaced: 'Se muestra la versión actual de la ruta, que puede diferir de la que estaba en pantalla.',
     unavailable: 'Esta ruta no está disponible.',
     catalogueLink: 'Volver al catálogo de rutas',
     day: 'Día',
     refresh: 'Actualizar predicción',
     retry: 'Reintentar',
-    updating: 'Actualizando la predicción. Mientras tanto se muestra la consulta anterior.',
+    updating: 'Actualizando la predicción. Mientras tanto se muestra la anterior.',
     updated: 'Predicción actualizada.',
-    failed: 'No ha sido posible actualizar la predicción. Se muestra la consulta anterior, con sus fechas. Inténtalo de nuevo.',
-    consultedLabel: 'Consulta de la predicción',
+    failed: 'No pudimos actualizar la predicción. Se mantiene la anterior con sus fechas. Inténtalo de nuevo.',
+    consultedLabel: 'Consultada',
     opening: 'lunes, 5/10/2026, 09:12 (UTC+02:00)',
     refreshed: 'lunes, 5/10/2026, 10:30 (UTC+02:00)',
-    runAgeLabel: 'Antigüedad de la ejecución en el momento de la consulta',
+    runAgeLabel: 'Antigüedad en la consulta',
     refreshedAge: '2 h 30 min 0 s',
-    applied: 'Esta valoración aplicó la política hiking-v1.',
+    applied: 'Criterios aplicados: hiking-v1.',
     limits: [
       'Precipitación de la hora anterior < 0,2 mm ≥ 0,2 y < 2 mm ≥ 2 mm',
       'Viento medio < 20 km/h ≥ 20 y < 35 km/h ≥ 35 km/h',
       'Temperatura del aire ≥ 5 y < 25 °C ≥ 0 y < 5 °C, o ≥ 25 y < 30 °C < 0 o ≥ 30 °C',
-      'Luz diurna Toda la ventana entre la salida y la puesta del sol, extremos incluidos En otro caso, dentro de los 30 minutos anteriores a la salida o posteriores a la puesta del sol Fuera de esos márgenes, o si la ventana alcanza la siguiente fecha UTC',
+      'Luz diurna Todo el tramo entre la salida y la puesta del sol Dentro de los 30 minutos antes de la salida o después de la puesta del sol Fuera de esos márgenes, o si el tramo pasa al día siguiente en horario UTC',
     ],
-    allPoints: 'Se valora la ventana completa en todos los puntos de evaluación, sin simular el avance por la ruta.',
-    uncertainty: 'Una categoría favorable no garantiza el tiempo futuro ni certifica que la ruta o la actividad sean seguras.',
-    access: 'La fecha de revisión del acceso no garantiza que hoy se pueda acceder a la ruta.',
+    allPoints: 'Valoramos todo el tramo en cada punto de la ruta, sin simular el avance. Temperatura, viento y cota de nieve se revisan de principio a fin; la precipitación cubre la hora anterior, así que se revisa desde una hora después del inicio hasta el final.',
+    uncertainty: 'La predicción es una estimación, no una certeza. Una categoría favorable no garantiza el tiempo ni que la ruta o la actividad sean seguras.',
+    access: 'La fecha de revisión del acceso no garantiza que hoy se pueda pasar.',
   },
 ] as const
 
@@ -152,10 +152,10 @@ for (const viewport of viewports) {
         detail.answerEvaluation(reviewedRoute.id, errorAnswer(reviewedRoute, 503))
         detail.answerEvaluation(reviewedRoute.id, readyAnswer(reviewedRoute, refreshedEvaluation, { consultedAt: refreshConsultedAt }))
         await openLoaded(page)
-        const day = summary(page).getByLabel(locale.day)
-        await tabTo(page, day)
-        await day.selectOption('2026-10-06')
-        await expect(day).toBeFocused()
+        const day = summary(page).getByRole('group', { name: locale.day })
+        await tabTo(page, day.getByRole('button').nth(1))
+        await page.keyboard.press('Enter')
+        await expect(day.getByRole('button', { pressed: true })).toBeFocused()
         // The chosen day holds one window, selected on arrival.
         await expect(candidateButtons(page)).toHaveCount(1)
         await tabTo(page, methodology(page).locator(':scope > summary'))
@@ -166,7 +166,7 @@ for (const viewport of viewports) {
         await expect(control(page)).toHaveText(locale.retry)
         await expect(control(page)).toBeFocused()
         await expect(contextValue(page, locale.consultedLabel)).toHaveText(locale.opening)
-        await expect(day).toHaveValue('2026-10-06')
+        await expect(day.getByRole('button', { pressed: true })).toHaveAttribute('data-day-date', '2026-10-06')
         await expect(candidateButtons(page).first()).toHaveAttribute('aria-pressed', 'true')
         await expect(methodology(page)).toHaveJSProperty('open', true)
         await expect(explainedRun(page)).toHaveAttribute('datetime', OPENING_RUN)
@@ -177,7 +177,7 @@ for (const viewport of viewports) {
         await expect(control(page)).toHaveText(locale.refresh)
         await expect(control(page)).toBeFocused()
         await expect(contextValue(page, locale.consultedLabel)).toHaveText(locale.refreshed)
-        await expect(day).toHaveValue('2026-10-06')
+        await expect(day.getByRole('button', { pressed: true })).toHaveAttribute('data-day-date', '2026-10-06')
         await expect(candidateButtons(page).first()).toHaveAttribute('aria-pressed', 'true')
         await expect(methodology(page)).toHaveJSProperty('open', false)
         await expect(explainedRun(page)).toHaveAttribute('datetime', REFRESHED_RUN)
@@ -284,7 +284,7 @@ for (const viewport of viewports) {
         detail.answerEvaluation(reviewedRoute.id, readyAnswer(reviewedRoute, refreshedEvaluation, {
           consultedAt: refreshConsultedAt, ...revisedPublication,
         }), hold)
-        detail.answerList({ limit: '20' }, { items: [catalogueSummary(reviewedRoute)] })
+        detail.answerList({ limit: '100' }, { items: [catalogueSummary(reviewedRoute)] })
         await openLoaded(page)
 
         await refreshByKeyboard(page)

@@ -37,20 +37,20 @@ const locales = [
     loading: 'Consultando a valoración meteorolóxica do punto.',
     loaded: (count: number) => `Valoración cargada: ${count} xanelas candidatas en total.`,
     confirmed: 'Punto consultado: latitude 42.8806, lonxitude -8.5457',
-    candidates: (hours: number) => `Xanelas candidatas de ${hours} horas`,
+    candidates: (hours: number) => `Tramos do día ${hours} h`,
     firstDay: 'mércores, 21/10/2026',
     secondDay: 'xoves, 22/10/2026',
-    secondDayShown: 'xoves, 22/10/2026: 1 xanela candidata.',
-    fallback: 'O día seleccionado antes xa non ten xanelas candidatas. mércores, 21/10/2026: 4 xanelas candidatas.',
+    secondDayShown: 'xoves, 22/10/2026: 1 tramo.',
+    fallback: 'O día seleccionado antes xa non ten tramos dispoñibles. mércores, 21/10/2026: 4 tramos.',
     sixHourRows: [
       '10:00–16:00 Favorable',
-      '11:00–17:00 Mixta Condición limitante principal: vento',
-      '12:00–18:00 Desfavorable Condición limitante principal: precipitación',
+      '11:00–17:00 Mixta Factor limitante: vento',
+      '12:00–18:00 Desfavorable Factor limitante: precipitación',
       '13:00–19:00 Valoración incompleta',
     ],
     fourHourSecondDayRow: '10:00–14:00 Favorable',
-    windConditions: 'Condicións da xanela mércores, 21/10/2026, 11:00 (UTC+02:00) – 17:00 (UTC+02:00)',
-    windPrincipal: 'Condición limitante principal: vento',
+    windConditions: 'Condicións do tramo mércores, 21/10/2026, 11:00 (UTC+02:00) – 17:00 (UTC+02:00)',
+    windPrincipal: 'Vento de 38 km/h, dirección 270°',
     methodology: 'Como valoramos as condicións',
     methodologyWindow: 'Valórase un único punto durante toda a xanela, sen supoñer cando se chega a el nin percorrer ningunha ruta.',
     grid: 'Para consultar a predición, o punto escollido lévase ao centro da súa cela de 500 m, que pode estar a uns 354 m del como moito.',
@@ -66,20 +66,20 @@ const locales = [
     loading: 'Consultando la valoración meteorológica del punto.',
     loaded: (count: number) => `Valoración cargada: ${count} ventanas candidatas en total.`,
     confirmed: 'Punto consultado: latitud 42.8806, longitud -8.5457',
-    candidates: (hours: number) => `Ventanas candidatas de ${hours} horas`,
+    candidates: (hours: number) => `Tramos del día ${hours} h`,
     firstDay: 'miércoles, 21/10/2026',
     secondDay: 'jueves, 22/10/2026',
-    secondDayShown: 'jueves, 22/10/2026: 1 ventana candidata.',
-    fallback: 'El día seleccionado antes ya no tiene ventanas candidatas. miércoles, 21/10/2026: 4 ventanas candidatas.',
+    secondDayShown: 'jueves, 22/10/2026: 1 tramo.',
+    fallback: 'El día seleccionado antes ya no tiene tramos disponibles. miércoles, 21/10/2026: 4 tramos.',
     sixHourRows: [
       '10:00–16:00 Favorable',
-      '11:00–17:00 Mixta Condición limitante principal: viento',
-      '12:00–18:00 Desfavorable Condición limitante principal: precipitación',
+      '11:00–17:00 Mixta Factor limitante: viento',
+      '12:00–18:00 Desfavorable Factor limitante: precipitación',
       '13:00–19:00 Valoración incompleta',
     ],
     fourHourSecondDayRow: '10:00–14:00 Favorable',
-    windConditions: 'Condiciones de la ventana miércoles, 21/10/2026, 11:00 (UTC+02:00) – 17:00 (UTC+02:00)',
-    windPrincipal: 'Condición limitante principal: viento',
+    windConditions: 'Condiciones del tramo miércoles, 21/10/2026, 11:00 (UTC+02:00) – 17:00 (UTC+02:00)',
+    windPrincipal: 'Viento de 38 km/h, dirección 270°',
     methodology: 'Cómo valoramos las condiciones',
     methodologyWindow: 'Se valora un único punto durante toda la ventana, sin suponer cuándo se llega a él ni recorrer ninguna ruta.',
     grid: 'Para consultar la predicción, el punto elegido se lleva al centro de su celda de 500 m, que puede estar como mucho a unos 354 m de él.',
@@ -121,7 +121,7 @@ async function confirmPoint(page: Page, location: LocationFixture, copy: Copy, p
 
   await expect(status(page)).toHaveText(copy.loaded(5))
   await expect(page.getByRole('heading', { name: copy.candidates(2), exact: true })).toBeVisible()
-  await expect(page.getByLabel(copy.day, { exact: true }).locator('option')).toHaveText([copy.firstDay, copy.secondDay])
+  await expect(page.getByRole('group', { name: copy.day, exact: true }).getByRole('button')).toHaveText([copy.firstDay, copy.secondDay])
   await expect(rows(page)).toHaveCount(4)
   await expect(page).toHaveURL(new RegExp(`${copy.path}${fragment.two}$`))
   expect(await historyLength(page)).toBe(entries + 1)
@@ -130,7 +130,7 @@ async function confirmPoint(page: Page, location: LocationFixture, copy: Copy, p
 /** Shows the second day, which a longer duration keeps while it has candidates and six hours lose. */
 async function changeDaysAndDurations(page: Page, location: LocationFixture, copy: Copy): Promise<void> {
   const entries = await historyLength(page)
-  await page.getByLabel(copy.day, { exact: true }).selectOption('2026-10-22')
+  await page.getByRole('group', { name: copy.day, exact: true }).locator('[data-day-date="2026-10-22"]').press('Enter')
   await expect(dayStatus(page)).toHaveText(copy.secondDayShown)
   await expect(rows(page)).toHaveCount(1)
   await expect(page).toHaveURL(new RegExp(`${fragment.twoSecondDay}$`))
@@ -142,7 +142,7 @@ async function changeDaysAndDurations(page: Page, location: LocationFixture, cop
   await page.getByLabel(copy.duration, { exact: true }).selectOption('4')
   await expect(page.getByRole('heading', { name: copy.candidates(4), exact: true })).toBeVisible()
   await expect(status(page)).toHaveText(copy.loaded(5))
-  await expect(page.getByLabel(copy.day, { exact: true })).toHaveValue('2026-10-22')
+  await expect(page.getByRole('group', { name: copy.day, exact: true }).getByRole('button', { pressed: true })).toHaveAttribute('data-day-date', '2026-10-22')
   await expect(rows(page)).toHaveText([copy.fourHourSecondDayRow].map(rowStart))
   await expect(page).toHaveURL(new RegExp(`${fragment.fourSecondDay}$`))
 
@@ -150,7 +150,7 @@ async function changeDaysAndDurations(page: Page, location: LocationFixture, cop
   await expect(page.getByRole('heading', { name: copy.candidates(6), exact: true })).toBeVisible()
   await expect(status(page)).toHaveText(copy.loaded(4))
   await expect(dayStatus(page)).toHaveText(copy.fallback)
-  await expect(page.getByLabel(copy.day, { exact: true }).locator('option')).toHaveText([copy.firstDay])
+  await expect(page.getByRole('group', { name: copy.day, exact: true }).getByRole('button')).toHaveText([copy.firstDay])
   await expect(rows(page)).toHaveText(copy.sixHourRows.map(rowStart))
   await expect(page).toHaveURL(new RegExp(`${fragment.six}$`))
   expect(await historyLength(page)).toBe(entries)
@@ -167,11 +167,11 @@ async function openDetails(page: Page, copy: Copy): Promise<void> {
   await expect(rows(page).nth(1)).toHaveAttribute('aria-pressed', 'true')
   const conditions = page.getByRole('region', { name: copy.windConditions, exact: true })
   await expect(conditions.locator('[data-principal]')).toContainText(copy.windPrincipal)
-  await expect(conditions.locator('[data-principal]')).toContainText('38 km/h')
 
   const methodology = page.locator('[data-methodology]')
   await methodology.getByText(copy.methodology, { exact: true }).click()
   await expect(methodology.getByText(copy.methodologyWindow)).toBeVisible()
+  await page.locator('[data-consultation-context] summary').filter({ hasText: copy.code === 'gl' ? 'Predición e coordenadas do modelo' : 'Predicción y coordenadas del modelo' }).click()
   await page.locator('[data-provenance] summary').click()
   await expect(page.getByText(copy.grid, { exact: true })).toBeVisible()
 }

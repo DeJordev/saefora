@@ -14,7 +14,7 @@ const entries = [
     presentation: 'Consulta o tempo previsto para saír camiñar por Galicia e mira que condicións atoparás en cada tramo.',
     link: 'Escoller unha ruta',
     loading: 'Cargando as rutas.',
-    error: 'Non foi posible cargar as rutas. Téntao de novo.',
+    error: 'Non puidemos cargar as rutas. Téntao de novo.',
     retry: 'Reintentar',
   },
   {
@@ -24,7 +24,7 @@ const entries = [
     presentation: 'Consulta el tiempo previsto para salir a caminar por Galicia y mira qué condiciones encontrarás en cada tramo.',
     link: 'Elegir una ruta',
     loading: 'Cargando las rutas.',
-    error: 'No ha sido posible cargar las rutas. Inténtalo de nuevo.',
+    error: 'No pudimos cargar las rutas. Inténtalo de nuevo.',
     retry: 'Reintentar',
   },
 ]
@@ -66,7 +66,7 @@ async function blockingAxeViolations(page: Page, testInfo: TestInfo) {
 }
 
 function firstPageURL(page: Page): string {
-  return new URL(`${listPath}?limit=20`, page.url()).toString()
+  return new URL(`${listPath}?limit=100`, page.url()).toString()
 }
 
 // The list status precedes the link notices and the map's own status, which
@@ -116,7 +116,7 @@ for (const entry of entries) {
     await expect(page.locator('html')).toHaveAttribute('lang', entry.language)
     await expect(listStatus(page)).toHaveText(entry.error)
     await expect(page.getByRole('button', { name: entry.retry, exact: true })).toBeVisible()
-    await expect(page.getByRole('main').getByRole('list')).toHaveCount(0)
+    await expect(page.getByRole('main').getByRole('table')).toHaveCount(0)
     expect(await blockingAxeViolations(page, testInfo)).toEqual([])
     // The managed API's generic list 500 is contractual in this scenario.
     const contractualListResponse = { status: 500, url: firstPageURL(page) }

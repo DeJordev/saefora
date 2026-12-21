@@ -7,7 +7,7 @@ import { evaluateAxeViolations } from '../support/accessibility'
 import { tabTo } from '../support/catalogue-map-fixtures'
 import { type BrowserConsoleError } from '../support/console'
 import { serveBlankCartography } from '../support/detail-map-fixtures'
-import { candidateButtons, candidates, conditionsPanel, summary } from '../support/detail-fixtures'
+import { candidates, conditionsPanel, summary } from '../support/detail-fixtures'
 import { type BrowserHTTPResponse } from '../support/network'
 import { type DetailSmokeCandidate, type DetailSmokeManifest, parseDetailSmokeManifest, scenarioTag } from '../support/scenario'
 
@@ -25,23 +25,23 @@ const locales = [
   {
     catalogue: '/rutas/',
     language: 'gl' as const,
-    loaded: 'Valoración meteorolóxica cargada.',
+    loaded: 'Valoración lista.',
     // The owner's 220-minute route, evaluated over four hours.
-    durations: ['Duración prevista', '3 h 40 min', 'Duración valorada (redondeada á hora superior)', '4 h'],
-    synced: 'Ruta importada dunha fonte aberta',
+    duration: 'Tramos de 4 h (ruta de 3 h 40 min)',
+    synced: 'Fonte aberta',
     refresh: 'Actualizar predición',
     updated: 'Predición actualizada.',
-    applied: (policy: string) => `Esta valoración aplicou a política ${policy}.`,
+    applied: (policy: string) => `Criterios aplicados: ${policy}.`,
   },
   {
     catalogue: '/es/rutas/',
     language: 'es' as const,
-    loaded: 'Valoración meteorológica cargada.',
-    durations: ['Duración prevista', '3 h 40 min', 'Duración valorada (redondeada a la hora superior)', '4 h'],
-    synced: 'Ruta importada de una fuente abierta',
+    loaded: 'Valoración lista.',
+    duration: 'Tramos de 4 h (ruta de 3 h 40 min)',
+    synced: 'Fuente abierta',
     refresh: 'Actualizar predicción',
     updated: 'Predicción actualizada.',
-    applied: (policy: string) => `Esta valoración aplicó la política ${policy}.`,
+    applied: (policy: string) => `Criterios aplicados: ${policy}.`,
   },
 ]
 
@@ -77,13 +77,13 @@ const syncedStage: SyncedRoute = {
   },
   source: {
     gl: ['Fonte', 'Xunta de Galicia (Abert@s)', 'Autoría', 'Turismo de Galicia', 'Atribución', 'Fonte dos datos: Xunta de Galicia', 'Licenza', 'CC BY-SA 4.0',
-      'Última actualización do ficheiro', '2/5/2025', 'Data de extracción', '1/7/2026', 'Modelo de elevacións', elevation],
+      'Actualización do ficheiro', '2/5/2025', 'Data de extracción', '1/7/2026', 'Modelo de elevacións', elevation],
     es: ['Fuente', 'Xunta de Galicia (Abert@s)', 'Autoría', 'Turismo de Galicia', 'Atribución', 'Fonte dos datos: Xunta de Galicia', 'Licencia', 'CC BY-SA 4.0',
-      'Última actualización del fichero', '2/5/2025', 'Fecha de extracción', '1/7/2026', 'Modelo de elevaciones', elevation],
+      'Actualización del fichero', '2/5/2025', 'Fecha de extracción', '1/7/2026', 'Modelo de elevaciones', elevation],
   },
   notices: {
-    gl: ['A fonte describe este trazado como turístico, non como oficial.', 'Sae Fora non comprobou o estado da ruta nin o seu acceso.'],
-    es: ['La fuente describe este trazado como turístico, no como oficial.', 'Sae Fora no ha comprobado el estado de la ruta ni su acceso.'],
+    gl: ['A fonte marca este trazado como turístico, non como oficial.', 'Sae Fora non comprobou o estado da ruta nin o seu acceso.'],
+    es: ['La fuente marca este trazado como turístico, no como oficial.', 'Sae Fora no ha comprobado el estado de la ruta ni su acceso.'],
   },
 }
 const syncedRelation: SyncedRoute = {
@@ -107,9 +107,9 @@ const syncedRelation: SyncedRoute = {
       'Fecha de extracción', '1/7/2026', 'Modelo de elevaciones', elevation],
   },
   notices: {
-    gl: ['Os datos desta ruta proceden da comunidade de OpenStreetMap, incluída a súa referencia como ruta homologada.',
+    gl: ['Datos achegados pola comunidade de OpenStreetMap, incluída a referencia como ruta homologada.',
       'Sae Fora non comprobou o estado da ruta nin o seu acceso.'],
-    es: ['Los datos de esta ruta proceden de la comunidad de OpenStreetMap, incluida su referencia como ruta homologada.',
+    es: ['Datos aportados por la comunidad de OpenStreetMap, incluida la referencia como ruta homologada.',
       'Sae Fora no ha comprobado el estado de la ruta ni su acceso.'],
   },
 }
@@ -170,7 +170,12 @@ function expectedDays(expected: DetailSmokeCandidate[]): ExpectedDay[] {
 
 // The shown candidates as instants and categories.
 async function shownCandidates(page: Page): Promise<ShownCandidate[]> {
-  return candidates(page).evaluateAll((rows) => rows.map((row) => {
+  const groups = candidates(page).locator('[data-night-group-toggle]')
+  for (const toggle of (await groups.all()).reverse()) {
+    if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.press('Enter')
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  }
+  return candidates(page).filter({ has: page.locator('[data-candidate-row]') }).evaluateAll((rows) => rows.map((row) => {
     const [start, end] = [...row.querySelectorAll(':scope > button time')].map((time) => Date.parse(time.getAttribute('datetime') ?? ''))
     return { start, end, category: row.getAttribute('data-category') }
   }))
@@ -193,7 +198,7 @@ async function expectSyncedFacts(page: Page, language: 'gl' | 'es', route: Synce
   expect(await langs(heading)).toEqual([route.lang[language]])
   await expect(description).toHaveText(route.description)
   expect(await langs(description)).toEqual(route.description.map(() => route.lang[language]))
-  await expect(routeFacts(page).locator(':scope > :is(dt, dd)')).toHaveText(route.facts[language])
+  await expect(routeFacts(page).locator(':is(dt, dd)')).toHaveText(route.facts[language])
   await expect(provenance(page).locator('dl > :is(dt, dd)')).toHaveText(route.source[language])
   await expect(provenance(page).locator(':scope > p')).toHaveText(route.notices[language])
   expect(await provenance(page).getByRole('link').evaluateAll((links) => (
@@ -225,22 +230,22 @@ test.describe('desktop', () => {
       await expect(summary(page).getByRole('status').first()).toHaveText(locale.loaded)
       await expect(page.locator('h1')).toHaveText(shownName)
       await expect(routeFacts(page)).toContainText(`${route.ascentMeters} m`)
-      await expect(summary(page).locator('dl > :is(dt, dd)')).toHaveText(locale.durations)
+      await expect(summary(page).locator('[data-duration-chip]')).toHaveText(locale.duration)
       expect(await instants(context(page))).toEqual([consulted, run])
-      const day = summary(page).getByLabel('Día')
-      await expect(day).toHaveValue(first.day)
+      const day = summary(page).getByRole('group', { name: 'Día' })
+      await expect(day.getByRole('button', { pressed: true })).toHaveAttribute('data-day-date', first.day)
       expect(await shownCandidates(page)).toEqual(first.candidates)
       const facts = await routeFacts(page).innerText()
 
-      await tabTo(page, day)
-      await day.selectOption(second.day)
-      await expect(day).toBeFocused()
+      await tabTo(page, day.getByRole('button').nth(1))
+      await page.keyboard.press('Enter')
+      await expect(day.getByRole('button', { pressed: true })).toBeFocused()
       await expect.poll(() => shownCandidates(page)).toEqual(second.candidates)
 
-      const toggle = candidateButtons(page).first()
+      const toggle = summary(page).locator('[data-candidate-row]').first()
       await tabTo(page, toggle)
       await page.keyboard.press('Enter')
-      await expect(candidateButtons(page).first()).toHaveAttribute('aria-pressed', 'true')
+      await expect(toggle).toHaveAttribute('aria-pressed', 'true')
       await expect(conditionsPanel(page).locator('[data-indicator]')).toHaveCount(4)
       await tabTo(page, methodology(page).locator(':scope > summary'))
       await page.keyboard.press('Enter')
@@ -258,11 +263,11 @@ test.describe('desktop', () => {
       expect(observation.evaluationResponses).toEqual([200, 200])
       // The fixed clock and the unchanged promoted run answer the same consultation.
       expect(await instants(context(page))).toEqual([consulted, run])
-      await expect(day).toHaveValue(second.day)
+      await expect(day.getByRole('button', { pressed: true })).toHaveAttribute('data-day-date', second.day)
       expect(await shownCandidates(page)).toEqual(second.candidates)
       expect(await routeFacts(page).innerText()).toBe(facts)
 
-      expect(observation.listResponses).toEqual([{ search: `?limit=20&bbox=${manifest.area}`, status: 200 }])
+      expect(observation.listResponses).toEqual([{ search: `?limit=100&bbox=${manifest.area}`, status: 200 }])
       expect(observation.pageErrors).toEqual([])
       expect(observation.consoleErrors).toEqual([])
       expect(observation.failedRequests).toEqual([])
@@ -275,11 +280,11 @@ test.describe('desktop', () => {
 
       for (const route of syncedRoutes) {
         await page.goto(`${locale.catalogue}?bbox=${manifest.area}`)
-        // The manual card carries no label of its origin.
-        const cards = page.getByRole('main').locator('li').filter({ hasText: locale.synced })
-        await expect(cards).toHaveCount(syncedRoutes.length)
-        await expect(page.getByRole('main').locator('li')).toHaveCount(syncedRoutes.length + 1)
-        const link = cards.getByRole('link', { name: route.name })
+        await expect(page.getByRole('cell', { name: 'Manual', exact: true })).toHaveCount(1)
+        const rows = page.getByRole('main').locator('tbody tr').filter({ hasText: locale.synced })
+        await expect(rows).toHaveCount(syncedRoutes.length)
+        await expect(page.getByRole('main').locator('tbody tr')).toHaveCount(syncedRoutes.length + 1)
+        const link = rows.getByRole('link', { name: route.name })
         await tabTo(page, link)
         await page.keyboard.press('Enter')
 

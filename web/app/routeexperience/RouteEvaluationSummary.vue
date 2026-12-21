@@ -250,7 +250,7 @@ defineExpose({
           data-day-pill
           :data-day-date="day.date"
           :aria-pressed="day.date === selectedDate ? 'true' : 'false'"
-          class="inline-flex min-h-11 cursor-pointer items-center rounded-full border px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          class="inline-flex min-h-11 cursor-pointer items-center rounded-full border px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           :class="day.date === selectedDate
             ? 'border-primary bg-primary text-on-primary shadow-[var(--shadow-card)]'
             : 'border-border-strong bg-surface text-ink hover:bg-surface-subtle'"

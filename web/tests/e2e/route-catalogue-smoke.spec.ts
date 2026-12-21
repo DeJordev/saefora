@@ -21,7 +21,7 @@ const locales = [
     durationLabel: 'Duración máxima',
     durationKey: 'a',
     loaded: 'Rutas cargadas.',
-    areaDurationEmpty: 'Non hai rutas na zona indicada que se axusten á duración máxima escollida.',
+    areaDurationEmpty: 'Non hai rutas nesa zona coa duración máxima escollida.',
   },
   {
     catalogue: '/es/rutas/',
@@ -29,7 +29,7 @@ const locales = [
     durationLabel: 'Duración máxima',
     durationKey: 'h',
     loaded: 'Rutas cargadas.',
-    areaDurationEmpty: 'No hay rutas en la zona indicada que se ajusten a la duración máxima elegida.',
+    areaDurationEmpty: 'No hay rutas en esa zona con la duración máxima elegida.',
   },
 ]
 
@@ -84,12 +84,12 @@ for (const locale of locales) {
 
     await page.goto(`${locale.catalogue}?bbox=${manifest.area}`)
 
-    const items = page.getByRole('main').getByRole('listitem')
+    const items = page.getByRole('main').locator('tbody tr')
     const links = items.getByRole('link')
     await expect(links).toHaveText(manifest.routes.map(shownName))
     for (const [index, route] of manifest.routes.entries()) {
       await expect(links.nth(index)).toHaveAttribute('href', `${locale.catalogue}${route.id}/`)
-      await expect(items.nth(index).locator('dd').first()).toHaveText(durationFacts[route.intendedDurationMinutes as 220 | 250])
+      await expect(items.nth(index).getByRole('cell').first()).toHaveText(durationFacts[route.intendedDurationMinutes as 220 | 250])
       // A name without a reviewed translation keeps its Galician language.
       if (route.name[locale.language] === undefined) {
         await expect(links.nth(index)).toHaveAttribute('lang', 'gl')
@@ -114,10 +114,10 @@ for (const locale of locales) {
     await expect(links).toHaveText(manifest.routes.map(shownName))
 
     expect(observation.listResponses).toEqual([
-      { search: `?limit=20&${area}`, status: 200 },
-      { search: `?limit=20&${area}&maxDurationMinutes=120`, status: 200 },
-      { search: `?limit=20&${area}&maxDurationMinutes=240`, status: 200 },
-      { search: `?limit=20&${area}`, status: 200 },
+      { search: `?limit=100&${area}`, status: 200 },
+      { search: `?limit=100&${area}&maxDurationMinutes=120`, status: 200 },
+      { search: `?limit=100&${area}&maxDurationMinutes=240`, status: 200 },
+      { search: `?limit=100&${area}`, status: 200 },
     ])
     expect(observation.pageErrors).toEqual([])
     expect(observation.consoleErrors).toEqual([])

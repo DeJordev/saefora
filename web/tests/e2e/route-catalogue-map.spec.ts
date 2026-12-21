@@ -40,7 +40,7 @@ async function expectNoHorizontalOverflow(page: Page) {
 }
 
 function card(page: Page, index: number) {
-  return page.getByRole('main').getByRole('listitem').nth(index)
+  return page.getByRole('main').locator('tbody tr').nth(index)
 }
 
 for (const viewport of viewports) {
@@ -51,7 +51,7 @@ for (const viewport of viewports) {
       const text = mapTextFor(entry)
 
       test(`ready: ${entry.catalogue} loads the map on opening and selects a marker by keyboard without leaving the list`, ready, async ({ page, catalogue, catalogueMap }, testInfo) => {
-        catalogue.answerList({ query: listQuery(), body: firstPage })
+        catalogue.answerList({ query: listQuery(), body: { items: firstPage.items } })
 
         await page.goto(entry.catalogue)
         await expect(cardLinks(page)).toHaveText(entry.names)
@@ -62,7 +62,7 @@ for (const viewport of viewports) {
         await expect(mapBlock(page, text).getByText(text.allRoutes)).toBeVisible()
         await expect(markers(page, text)).toHaveCount(entry.names.length)
         await expect(mapBlock(page, text).getByText(text.approximate)).toBeVisible()
-        await expect(mapBlock(page, text).getByText(text.moreRemaining)).toBeVisible()
+        await expect(mapBlock(page, text).getByText(text.moreRemaining)).toHaveCount(0)
         await expect(mapBlock(page, text)).toContainText(text.credit)
         const catalogueURL = page.url()
 
@@ -91,26 +91,27 @@ for (const viewport of viewports) {
         await catalogueMap.expectPrivateAndAnswered()
       })
 
-      test(`ready: ${entry.catalogue} adds markers for appended pages and keeps further pages explicit`, ready, async ({ page, catalogue, catalogueMap }) => {
+      test(`ready: ${entry.catalogue} adds markers and announces pending pages during automatic loading`, ready, async ({ page, catalogue, catalogueMap }) => {
+        const second = catalogue.hold()
+        const last = catalogue.hold()
         catalogue.answerList(
           { query: listQuery(), body: firstPage },
-          { query: listQuery({ cursor: firstPage.nextCursor }), body: secondPage },
-          { query: listQuery({ cursor: secondPage.nextCursor }), body: emptyPage },
+          { query: listQuery({ cursor: firstPage.nextCursor }), body: secondPage, hold: second },
+          { query: listQuery({ cursor: secondPage.nextCursor }), body: emptyPage, hold: last },
         )
 
         await page.goto(entry.catalogue)
         await expect(mapStatus(page, text)).toHaveText(text.ready)
         await expect(markers(page, text)).toHaveCount(2)
 
-        await continuation(page, entry).focus()
-        await page.keyboard.press('Enter')
+        second.release()
         await expect(cardLinks(page)).toHaveText([...entry.names, 'Ruta Terceira'])
         await expect(markers(page, text)).toHaveCount(3)
         await expect(mapBlock(page, text).getByText(text.moreRemaining)).toBeVisible()
 
-        await continuation(page, entry).focus()
-        await page.keyboard.press('Enter')
-        await expect(listStatus(page)).toHaveText(entry.noMore)
+        last.release()
+        await expect(listStatus(page)).toHaveText(entry.loaded)
+        await expect(continuation(page, entry)).toHaveCount(0)
         await expect(markers(page, text)).toHaveCount(3)
         await expect(mapBlock(page, text).getByText(text.moreRemaining)).toHaveCount(0)
         await expectNoHorizontalOverflow(page)
@@ -120,7 +121,7 @@ for (const viewport of viewports) {
 
       test(`ready: ${entry.catalogue} searches the visible area only on request, keeps it for duration and resets it`, ready, async ({ page, catalogue, catalogueMap }) => {
         catalogue.answerList(
-          { query: listQuery(), body: firstPage },
+          { query: listQuery(), body: { items: firstPage.items } },
           { query: listQuery({ maxDurationMinutes: 120 }), body: shortOnlyPage },
         )
         catalogueMap.answerArea(
@@ -171,7 +172,7 @@ for (const viewport of viewports) {
       })
 
       test(`ready: ${entry.catalogue} retries a failed area search with the applied filters`, ready, async ({ page, catalogue, catalogueMap }) => {
-        catalogue.answerList({ query: listQuery(), body: firstPage })
+        catalogue.answerList({ query: listQuery(), body: { items: firstPage.items } })
         catalogueMap.answerArea(
           { query: listQuery(), area: 'new', status: 500, body: serverError },
           { query: listQuery(), area: 'applied', body: toxaOnlyPage },
@@ -197,7 +198,7 @@ for (const viewport of viewports) {
 
       test(`ready: ${entry.catalogue} removes a linked area from the area controls`, ready, async ({ page, catalogue, catalogueMap }) => {
         catalogueMap.answerArea({ query: listQuery(), area: linkedArea, body: toxaOnlyPage })
-        catalogue.answerList({ query: listQuery(), body: firstPage })
+        catalogue.answerList({ query: listQuery(), body: { items: firstPage.items } })
 
         await page.goto(`${entry.catalogue}?bbox=${linkedArea}`)
         await expect(cardLinks(page)).toHaveText([entry.names[0]])
@@ -246,9 +247,8 @@ for (const viewport of viewports) {
         await expect(cardLinks(page)).toHaveText(['Ruta Terceira'])
         await expect(reset).toBeFocused()
         await expect(cardLinks(page).first()).toHaveAttribute('href', `${entry.catalogue}ruta-terceira/`)
-        await continuation(page, entry).focus()
-        await page.keyboard.press('Enter')
-        await expect(listStatus(page)).toHaveText(entry.noMore)
+        await expect(listStatus(page)).toHaveText(entry.loaded)
+        await expect(continuation(page, entry)).toHaveCount(0)
 
         catalogueMap.failStyle(false)
         await mapControl(page, text).focus()

@@ -168,7 +168,7 @@ function assertPrivateRequests(cartography) {
 }
 
 async function waitForSummary(page, text) {
-  await summary(page).getByLabel(text.day).waitFor({ timeout: WAIT_MS })
+  await summary(page).getByRole('group', { name: text.day }).getByRole('button').first().waitFor({ timeout: WAIT_MS })
 }
 
 // The generated page discloses the map and loads nothing; once hydrated, the
@@ -197,7 +197,7 @@ const mapLoading = (base, path, prefix, text, width) => async (page) => {
   await focusByTab(page, zoomIn)
   await page.keyboard.press('Enter')
   await expectText(mapStatus(page), text.ready)
-  await focusByTab(page, summary(page).getByLabel(text.day))
+  await focusByTab(page, summary(page).getByRole('group', { name: text.day }).getByRole('button').first())
   // Hovering scrolls the canvas into view, so the wheel is measured from there.
   await mapBlock(page).locator('canvas').hover()
   const before = await page.evaluate(() => window.scrollY)
@@ -224,9 +224,7 @@ const mapFailure = (base, path, prefix, text) => async (page) => {
   if (await mapControl(page).evaluate((control) => control === document.activeElement)) throw new Error('failure took focus')
   if ((await mapControl(page).innerText()).trim() !== text.retry) throw new Error('failed map offers no retry')
   if (await page.locator('.maplibregl-map').count() !== 0) throw new Error('failed map stays mounted')
-  const select = summary(page).getByLabel(text.day)
-  await select.focus()
-  await select.selectOption('2026-10-06')
+  await summary(page).getByRole('group', { name: text.day }).locator('[data-day-date="2026-10-06"]').press('Enter')
   await expectText(summary(page).locator('[data-day-status]'), text.dayStatus)
   cartography.failStyle = false
   await mapControl(page).focus()
@@ -280,16 +278,16 @@ const mapCleanup = (base, path, prefix, text) => async (page) => {
 
 const text = {
   gl: {
-    day: 'Día', notice: 'O mapa descarga a cartografía do Instituto Geográfico Nacional',
-    retry: 'Reintentar mapa', ready: 'Mapa cargado co trazado completo da ruta.', failed: 'Non foi posible mostrar o mapa.',
+    day: 'Día', notice: 'O mapa carga a cartografía do Instituto Geográfico Nacional',
+    retry: 'Reintentar mapa', ready: 'Mapa listo co trazado completo da ruta.', failed: 'Non puidemos mostrar o mapa.',
     zoomIn: 'Achegar', dayStatus: 'martes, 6/10/2026', catalogueLink: 'Volver ao catálogo de rutas',
-    catalogueTitle: 'Rutas de sendeirismo', catalogueReady: 'Mapa cargado coas rutas da lista.',
+    catalogueTitle: 'Rutas de sendeirismo', catalogueReady: 'Mapa listo coas rutas da táboa.',
   },
   es: {
-    day: 'Día', notice: 'El mapa descarga la cartografía del Instituto Geográfico Nacional',
-    retry: 'Reintentar mapa', ready: 'Mapa cargado con el trazado completo de la ruta.', failed: 'No ha sido posible mostrar el mapa.',
+    day: 'Día', notice: 'El mapa carga la cartografía del Instituto Geográfico Nacional',
+    retry: 'Reintentar mapa', ready: 'Mapa listo con el trazado completo de la ruta.', failed: 'No pudimos mostrar el mapa.',
     zoomIn: 'Acercar', dayStatus: 'martes, 6/10/2026', catalogueLink: 'Volver al catálogo de rutas',
-    catalogueTitle: 'Rutas de senderismo', catalogueReady: 'Mapa cargado con las rutas de la lista.',
+    catalogueTitle: 'Rutas de senderismo', catalogueReady: 'Mapa listo con las rutas de la tabla.',
   },
 }
 
@@ -324,7 +322,7 @@ const officialSmoke = (base, path) => async (page) => {
   })
   await page.goto(`${base}${path('', staticRoute)}`)
   await waitForSummary(page, text.gl)
-  await mapStatus(page).filter({ hasText: /Mapa cargado|Non foi posible/ }).waitFor({ timeout: 20_000 })
+  await mapStatus(page).filter({ hasText: /Mapa listo|Non puidemos/ }).waitFor({ timeout: 20_000 })
   const outcome = (await mapStatus(page).innerText()).trim()
   if (outcome !== text.gl.ready) throw new Error(`official cartography: ${outcome}; failures ${failures.join(', ') || 'none'}`)
   await assertWholeTrack(page)

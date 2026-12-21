@@ -1,6 +1,6 @@
 // Generated catalogue and route detail scenarios for shareable navigation,
 // run by the static proof's lifecycle (route-detail-static.mjs): filters and
-// days in URLs, replace-only history, same-tab return with cards, scroll and
+// days in URLs, replace-only history, same-tab return with rows, scroll and
 // focus, and request counts. The filtered catalogue is served by
 // navigationListing; the unfiltered one stays the runner's single page.
 import { noHorizonRoute, staticRoute } from './route-detail-evaluation-fixtures.mjs'
@@ -11,7 +11,7 @@ const EMPTY_AREA = '0,0,1,1'
 const DURATION = '240'
 const PAGE_SIZE = 20
 
-// 45 summaries in three pages; the static route is the sixth card of page two.
+// 45 summaries in three pages; the static route is the sixth row of table page three.
 const filler = (index) => ({
   id: `10000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
   name: { gl: `Ruta de exploración ${index}`, es: `Ruta de exploración ${index}` },
@@ -34,6 +34,10 @@ export function navigationListing(url) {
   const cursor = url.searchParams.get('cursor')
   if (bbox === null && cursor === null && !url.searchParams.has('maxDurationMinutes')) return undefined
   if (bbox === EMPTY_AREA) return { status: 200, body: { items: [] } }
+  // A repaired link retains duration alone, with no area-bound cursor.
+  if (bbox === null && cursor === null && url.searchParams.get('maxDurationMinutes') === DURATION) {
+    return { status: 200, body: { items: listing } }
+  }
   const pageIndex = cursor === null ? 0 : cursors[cursor]
   const repeated = cursor === null || (bbox === AREA && url.searchParams.get('maxDurationMinutes') === DURATION)
   if (pageIndex === undefined || !repeated) {
@@ -46,8 +50,8 @@ export function navigationListing(url) {
 
 const filtered = (prefix) => `${prefix}/rutas/?bbox=${AREA}&maxDurationMinutes=${DURATION}`
 const detail = (prefix, item) => `${prefix}/rutas/${item.id}/`
-const cards = (page) => page.locator('main ul > li a')
-const continuation = (page) => page.locator('ul ~ button')
+const rows = (page) => page.locator('main tbody [data-route-link]')
+const nextPage = (page, prefix) => page.getByRole('button', { name: prefix ? 'Página siguiente' : 'Páxina seguinte' })
 const historyLength = (page) => page.evaluate(() => history.length)
 const scrollY = (page) => page.evaluate(() => window.scrollY)
 
@@ -84,20 +88,31 @@ function expectEqual(actual, expected, what) {
   }
 }
 
-// Opens the filtered catalogue, appends its second page by keyboard and
-// follows the static route by keyboard, returning the scroll offset left.
+// The API drains three pages independently of local table pagination.
+function expectDrain(seen) {
+  expectEqual(seen.list.map(({ searchParams: params }) =>
+    ['limit', 'bbox', 'maxDurationMinutes', 'cursor'].map(key => params.get(key))),
+  [null, 'nav-2', 'nav-3'].map(cursor => ['100', AREA, DURATION, cursor]), 'filtered requests')
+}
+
 async function exploreAndOpen(page, base, prefix) {
+  const seen = requests(page)
   await page.goto(`${base}${filtered(prefix)}`)
-  await expectCount(cards(page), 20)
-  await continuation(page).focus()
-  await page.keyboard.press('Enter')
-  await expectCount(cards(page), 40)
+  await expectText(page.locator('main'), '1–10 de 45')
+  expectDrain(seen)
+  for (const range of ['11–20', '21–30']) {
+    await nextPage(page, prefix).press('Enter')
+    await expectText(page.locator('main'), range + ' de 45')
+  }
+  await expectCount(rows(page), 10)
+  expectDrain(seen)
   const link = page.getByRole('link', { name: staticRoute.name.gl })
   await link.focus()
   const left = await scrollY(page)
   if (left < 100) throw new Error(`catalogue scrolled only ${left} px before leaving`)
   await Promise.all([page.waitForURL(`${base}${detail(prefix, staticRoute)}**`), page.keyboard.press('Enter')])
   await expectText(page.locator('h1'), staticRoute.name.gl)
+  await page.locator('[data-route-map] canvas').waitFor({ timeout: WAIT_MS })
   return { left, link }
 }
 
@@ -105,17 +120,16 @@ async function exploreAndOpen(page, base, prefix) {
 // cursor, the saved scroll offset and focus back on the followed link.
 async function expectRestored(page, base, prefix, seen, left) {
   await page.waitForURL(`${base}${filtered(prefix)}`)
-  await expectCount(cards(page), 40)
+  await expectCount(rows(page), 10)
   await expectScroll(page, left)
   await assertFocused(page.getByRole('link', { name: staticRoute.name.gl }))
-  if ((await page.locator('select').inputValue()) !== DURATION) throw new Error('duration filter not restored')
+  if ((await page.getByLabel('Duración máxima').inputValue()) !== DURATION) throw new Error('duration filter not restored')
   expectEqual(seen.list.length, 0, 'list requests on return')
-  await continuation(page).focus()
-  await page.keyboard.press('Enter')
-  await expectCount(cards(page), 45)
-  const [continued] = seen.list
-  expectEqual([continued.searchParams.get('bbox'), continued.searchParams.get('maxDurationMinutes'), continued.searchParams.get('cursor')],
-    [AREA, DURATION, 'nav-3'], 'restored continuation')
+  await nextPage(page, prefix).press('Enter')
+  await expectText(page.locator('main'), '31–40 de 45')
+  await nextPage(page, prefix).press('Enter')
+  await expectCount(rows(page), 5)
+  expectEqual(seen.list.length, 0, 'local pagination requests')
 }
 
 const backRestores = (base, prefix) => async (page) => {
@@ -140,30 +154,31 @@ const linkRestores = (base, prefix, linkName) => async (page) => {
 /** The navigation scenarios, as [name, expected problems, body] entries. */
 export function navigationScenarios(base, shellPayload) {
   return [
-    ['gl Back restores a filtered two-page catalogue with scroll and focus', [], backRestores(base, '')],
-    ['es catalogue link restores a filtered two-page catalogue', [], linkRestores(base, '/es', 'Volver al catálogo de rutas')],
-    ['gl shared filtered link and reload request only the first page', [], async (page) => {
+    ['gl Back restores a filtered catalogue on page three with scroll and focus', [], backRestores(base, '')],
+    ['es catalogue link restores a filtered catalogue on page three', [], linkRestores(base, '/es', 'Volver al catálogo de rutas')],
+    ['gl shared filtered link and reload drain all pages once each', [], async (page) => {
       const seen = requests(page)
       await page.goto(`${base}${filtered('')}`)
-      await expectCount(cards(page), 20)
+      await expectText(page.locator('main'), '1–10 de 45')
+      expectDrain(seen)
+      seen.list.length = 0
       await page.reload()
-      await expectCount(cards(page), 20)
-      expectEqual(seen.list.map((url) => [url.searchParams.get('bbox'), url.searchParams.get('maxDurationMinutes'), url.searchParams.get('cursor')]),
-        [[AREA, DURATION, null], [AREA, DURATION, null]], 'first-page requests')
+      await expectText(page.locator('main'), '1–10 de 45')
+      expectDrain(seen)
       expectEqual(await page.locator('link[rel="canonical"]').getAttribute('href'), 'https://saefora.com/rutas/', 'canonical')
       expectEqual(await page.locator('link[rel="alternate"][hreflang="es"]').getAttribute('href'), 'https://saefora.com/es/rutas/', 'alternate')
     }],
     ['es malformed link filters are announced and repaired', [], async (page) => {
       const entries = await historyLength(page)
       await page.goto(`${base}/es/rutas/?bbox=1,2,3&maxDurationMinutes=${DURATION}&ref=correo`)
-      await expectText(page.locator('[data-link-notices] p'), 'La zona indicada en el enlace no es válida y no se ha aplicado.')
+      await expectText(page.locator('[data-link-notices] p'), 'La zona del enlace no es válida y no se ha aplicado.')
       await page.waitForURL(`${base}/es/rutas/?ref=correo&maxDurationMinutes=${DURATION}`)
       expectEqual(await historyLength(page), entries + 1, 'history entries after repair')
       await assertFocused(page.locator('body'))
     }],
     ['gl empty linked area is explained', [], async (page) => {
       await page.goto(`${base}/rutas/?bbox=${EMPTY_AREA}`)
-      await expectText(page.locator('section > [role="status"]').first(), 'Non hai rutas na zona indicada.')
+      await expectText(page.locator('section > [role="status"]').first(), 'Non hai rutas na zona visible do mapa.')
     }],
     ['gl day changes replace history and Back returns to the catalogue', [], async (page) => {
       await page.goto(`${base}/rutas/`)
@@ -172,9 +187,7 @@ export function navigationScenarios(base, shellPayload) {
       const seen = requests(page)
       await Promise.all([page.waitForURL(`${base}${detail('', staticRoute)}?date=2026-10-05`), page.keyboard.press('Enter')])
       const entries = await historyLength(page)
-      const select = summary(page).getByLabel('Día')
-      await select.focus()
-      await select.selectOption('2026-10-06')
+      await summary(page).locator('[data-day-date="2026-10-06"]').press('Enter')
       await page.waitForURL(`${base}${detail('', staticRoute)}?date=2026-10-06`)
       expectEqual(await historyLength(page), entries, 'history entries after a day change')
       expectEqual(seen.evaluation.length, 1, 'evaluation consultations')
@@ -186,40 +199,42 @@ export function navigationScenarios(base, shellPayload) {
     ['es expired linked day falls back with an explanation', [], async (page) => {
       await page.goto(`${base}${detail('/es', staticRoute)}?date=2026-10-01`)
       await expectText(summary(page).locator('[data-day-status]'),
-        'El día indicado en el enlace no tiene ventanas candidatas; se muestra el primer día disponible.')
+        'El día del enlace no tiene tramos; se muestra el primero disponible.')
       await page.waitForURL(`${base}${detail('/es', staticRoute)}?date=2026-10-05`)
-      expectEqual(await summary(page).getByLabel('Día').inputValue(), '2026-10-05', 'selected day')
+      expectEqual(await summary(page).locator('[data-day-date][aria-pressed="true"]').getAttribute('data-day-date'), '2026-10-05', 'selected day')
       expectEqual(await page.locator('link[rel="canonical"]').getAttribute('href'),
         `https://saefora.com${detail('/es', staticRoute)}`, 'canonical')
     }],
     ['gl linked day without candidates is kept or dropped', [shellPayload('')], async (page) => {
       await page.goto(`${base}${detail('', noHorizonRoute)}?date=2026-10-07`)
       await expectText(summary(page).locator('[data-day-status]'),
-        'Non se pode amosar o día indicado na ligazón porque non hai xanelas candidatas.')
+        'O día da ligazón non ten tramos dispoñibles.')
       expectEqual(new URL(page.url()).searchParams.get('date'), '2026-10-07', 'kept valid day')
       await page.goto(`${base}${detail('', noHorizonRoute)}?date=2026-02-30`)
-      await expectText(summary(page).locator('[data-day-status]'), 'O día indicado na ligazón non é válido.')
+      await expectText(summary(page).locator('[data-day-status]'), 'O día da ligazón non é válido.')
       await page.waitForURL(`${base}${detail('', noHorizonRoute)}`)
     }],
     ['gl new tab and direct entry do not inherit the catalogue origin', [], async (page) => {
       await exploreAndOpen(page, base, '')
       await page.goBack()
-      await expectCount(cards(page), 40)
+      await expectCount(rows(page), 10)
       const link = page.getByRole('link', { name: staticRoute.name.gl })
       const [opened] = await Promise.all([page.context().waitForEvent('page'), link.click({ modifiers: ['ControlOrMeta'] })])
       await expectText(opened.locator('h1'), staticRoute.name.gl)
       const back = opened.getByRole('link', { name: 'Volver ao catálogo de rutas' })
       expectEqual(await back.getAttribute('href'), '/rutas/', 'new tab catalogue link')
       expectEqual(page.url(), `${base}${filtered('')}`, 'origin tab URL')
+      await opened.locator('[data-route-map] canvas').waitFor({ timeout: WAIT_MS })
       await opened.close()
       await page.goto(`${base}${detail('', staticRoute)}`)
+      await page.locator('[data-route-map] canvas').waitFor({ timeout: WAIT_MS })
       const direct = page.getByRole('link', { name: 'Volver ao catálogo de rutas' })
       expectEqual(await direct.getAttribute('href'), '/rutas/', 'direct catalogue link')
       const seen = requests(page)
       await direct.focus()
       await Promise.all([page.waitForURL(`${base}/rutas/`), page.keyboard.press('Enter')])
       await page.getByRole('link', { name: staticRoute.name.gl }).waitFor({ timeout: WAIT_MS })
-      expectEqual(seen.list.map((url) => url.search), ['?limit=20'], 'initial catalogue request')
+      expectEqual(seen.list.map((url) => url.search), ['?limit=100'], 'initial catalogue request')
     }],
   ]
 }

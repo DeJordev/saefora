@@ -55,7 +55,7 @@ const locales = [
     loading: 'Consultando a valoración meteorolóxica do punto.',
     loaded: 'Valoración cargada: 5 xanelas candidatas en total.',
     confirmed: 'Punto consultado: latitude 42.8891, lonxitude -9.1244',
-    candidates: 'Xanelas candidatas de 2 horas',
+    candidates: 'Tramos do día 2 h',
   },
   {
     code: 'es',
@@ -81,7 +81,7 @@ const locales = [
     loading: 'Consultando la valoración meteorológica del punto.',
     loaded: 'Valoración cargada: 5 ventanas candidatas en total.',
     confirmed: 'Punto consultado: latitud 42.8891, longitud -9.1244',
-    candidates: 'Ventanas candidatas de 2 horas',
+    candidates: 'Tramos del día 2 h',
   },
 ] as const
 

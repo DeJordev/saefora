@@ -23,29 +23,29 @@ const locales = [
     reviewedDescription: 'Primeira revisión.',
     facts: ['Duración prevista', '3 h 40 min', 'Distancia', '8,4 km', 'Desnivel positivo', '312 m',
       'Última revisión do acceso', '5/9/2026', 'Autoría e fonte', 'Trazado de proba, CC BY 4.0'],
-    accessNote: 'É a data da última revisión rexistrada do acceso; non garante que hoxe se poida acceder nin que a ruta sexa segura.',
+    accessNote: 'Última revisión rexistrada do acceso; non garante que hoxe se poida pasar nin que a ruta sexa segura.',
     methodology: 'Como valoramos as condicións',
-    loading: 'Consultando a valoración meteorolóxica.',
-    loaded: 'Valoración meteorolóxica cargada.',
-    durations: ['Duración prevista', '3 h 40 min', 'Duración valorada (redondeada á hora superior)', '4 h'],
+    loading: 'Consultando a predición.',
+    loaded: 'Valoración lista.',
+    duration: 'Tramos de 4 h (ruta de 3 h 40 min)',
     days: ['luns, 5/10/2026', 'martes, 6/10/2026'],
-    secondDay: 'martes, 6/10/2026: 1 xanela candidata.',
+    secondDay: 'martes, 6/10/2026: 1 tramo.',
     rows: [
       '10:00–14:00 Favorable',
-      '11:00–15:00 Mixta Condición limitante principal: vento',
-      '12:00–16:00 Desfavorable Condición limitante principal: precipitación',
+      '11:00–15:00 Mixta Factor limitante: vento',
+      '12:00–16:00 Desfavorable Factor limitante: precipitación',
       '13:00–17:00 Valoración incompleta',
     ],
-    panelFor: 'Condicións da xanela luns, 5/10/2026, 10:00 (UTC+02:00) – 14:00 (UTC+02:00)',
+    panelFor: 'Condicións do tramo luns, 5/10/2026, 10:00 (UTC+02:00) – 14:00 (UTC+02:00)',
     indicatorList: 'Indicadores de condición',
-    windWorst: 'Peor observación: 12 km/h, dirección 225°, Punto 2, luns, 5/10/2026, 13:00 (UTC+02:00)',
-    snowReading: 'Punto 2, luns, 5/10/2026, 12:00 (UTC+02:00): cota de neve de 900 m',
-    snowWarning: 'Punto 2, luns, 5/10/2026, 12:00 (UTC+02:00): cota de neve próxima ao punto, mínima de 900 m',
-    windLimit: 'Condición limitante principal: vento, 38 km/h, Punto 1, luns, 5/10/2026, 14:00 (UTC+02:00)',
-    rainLimit: 'Condición limitante principal: precipitación, 6,2 mm de precipitación horaria, Punto 3, luns, 5/10/2026, 15:00 (UTC+02:00)',
-    incompletePrecipitation: 'Precipitación: Valoración incompleta: faltan datos necesarios e non se asigna categoría',
-    absence: 'Punto 2, luns, 5/10/2026, 14:00 (UTC+02:00): a fonte non ofreceu o dato',
-    snowAbsence: 'Punto 1, luns, 5/10/2026, 15:00 (UTC+02:00): falta o dato',
+    windWorst: 'ás 13:00 · punto 2',
+    snowReading: 'Punto 2, 12:00: cota de neve de 900 m',
+    snowWarning: 'Punto 2, 12:00: cota de neve preto do punto, mínima de 900 m',
+    windLimit: 'Vento de 38 km/h ás 14:00 (punto 1)',
+    rainLimit: 'Chuvia prevista de 6,2 mm/h ás 15:00 (punto 3)',
+    incompletePrecipitation: 'Valoración incompleta: faltan datos para asignar categoría',
+    absence: 'Punto 2, 14:00: a fonte non enviou este dato',
+    snowAbsence: 'Punto 1, 15:00: falta o dato',
   },
   {
     language: 'es',
@@ -56,29 +56,29 @@ const locales = [
     reviewedDescription: 'Primera revisión.',
     facts: ['Duración prevista', '3 h 40 min', 'Distancia', '8,4 km', 'Desnivel positivo', '312 m',
       'Última revisión del acceso', '5/9/2026', 'Autoría y fuente', 'Trazado de proba, CC BY 4.0'],
-    accessNote: 'Es la fecha de la última revisión registrada del acceso; no garantiza que hoy se pueda acceder ni que la ruta sea segura.',
+    accessNote: 'Última revisión registrada del acceso; no garantiza que hoy se pueda pasar ni que la ruta sea segura.',
     methodology: 'Cómo valoramos las condiciones',
-    loading: 'Consultando la valoración meteorológica.',
-    loaded: 'Valoración meteorológica cargada.',
-    durations: ['Duración prevista', '3 h 40 min', 'Duración valorada (redondeada a la hora superior)', '4 h'],
+    loading: 'Consultando la predicción.',
+    loaded: 'Valoración lista.',
+    duration: 'Tramos de 4 h (ruta de 3 h 40 min)',
     days: ['lunes, 5/10/2026', 'martes, 6/10/2026'],
-    secondDay: 'martes, 6/10/2026: 1 ventana candidata.',
+    secondDay: 'martes, 6/10/2026: 1 tramo.',
     rows: [
       '10:00–14:00 Favorable',
-      '11:00–15:00 Mixta Condición limitante principal: viento',
-      '12:00–16:00 Desfavorable Condición limitante principal: precipitación',
+      '11:00–15:00 Mixta Factor limitante: viento',
+      '12:00–16:00 Desfavorable Factor limitante: precipitación',
       '13:00–17:00 Valoración incompleta',
     ],
-    panelFor: 'Condiciones de la ventana lunes, 5/10/2026, 10:00 (UTC+02:00) – 14:00 (UTC+02:00)',
+    panelFor: 'Condiciones del tramo lunes, 5/10/2026, 10:00 (UTC+02:00) – 14:00 (UTC+02:00)',
     indicatorList: 'Indicadores de condición',
-    windWorst: 'Peor observación: 12 km/h, dirección 225°, Punto 2, lunes, 5/10/2026, 13:00 (UTC+02:00)',
-    snowReading: 'Punto 2, lunes, 5/10/2026, 12:00 (UTC+02:00): cota de nieve de 900 m',
-    snowWarning: 'Punto 2, lunes, 5/10/2026, 12:00 (UTC+02:00): cota de nieve próxima al punto, mínima de 900 m',
-    windLimit: 'Condición limitante principal: viento, 38 km/h, Punto 1, lunes, 5/10/2026, 14:00 (UTC+02:00)',
-    rainLimit: 'Condición limitante principal: precipitación, 6,2 mm de precipitación horaria, Punto 3, lunes, 5/10/2026, 15:00 (UTC+02:00)',
-    incompletePrecipitation: 'Precipitación: Valoración incompleta: faltan datos necesarios y no se asigna categoría',
-    absence: 'Punto 2, lunes, 5/10/2026, 14:00 (UTC+02:00): la fuente no ofreció el dato',
-    snowAbsence: 'Punto 1, lunes, 5/10/2026, 15:00 (UTC+02:00): falta el dato',
+    windWorst: 'a las 13:00 · punto 2',
+    snowReading: 'Punto 2, 12:00: cota de nieve de 900 m',
+    snowWarning: 'Punto 2, 12:00: cota de nieve cerca del punto, mínima de 900 m',
+    windLimit: 'Viento de 38 km/h a las 14:00 (punto 1)',
+    rainLimit: 'Lluvia prevista de 6,2 mm/h a las 15:00 (punto 3)',
+    incompletePrecipitation: 'Valoración incompleta: faltan datos para asignar categoría',
+    absence: 'Punto 2, 14:00: la fuente no envió este dato',
+    snowAbsence: 'Punto 1, 15:00: falta el dato',
   },
 ] as const
 
@@ -87,8 +87,8 @@ const indicatorOrder = ['precipitation', 'wind', 'temperature', 'daylight']
 const firstDayStarts = ['2026-10-05T08:00:00Z', '2026-10-05T09:00:00Z', '2026-10-05T10:00:00Z', '2026-10-05T11:00:00Z']
 
 const detailPath = (catalogue: string, route: { id: string }) => `${catalogue}${route.id}/`
-const routeFacts = (page: Page) => page.locator('[data-route-facts] > dl > :is(dt, dd)')
-const durationFacts = (page: Page) => summary(page).locator('dl > :is(dt, dd)')
+const routeFacts = (page: Page) => page.locator('[data-route-facts] dl :is(dt, dd)')
+const durationFacts = (page: Page) => summary(page).locator('[data-duration-chip]')
 const summaryStatus = (page: Page) => summary(page).getByRole('status').first()
 
 async function expectNoHorizontalOverflow(page: Page) {
@@ -112,7 +112,7 @@ for (const viewport of viewports) {
 
     for (const locale of locales) {
       test(`detail-ready: ${locale.catalogue} opens one route from its catalogue link and its direct URL`, ready, async ({ page, detail }, testInfo) => {
-        detail.answerList({ limit: '20' }, { items: [catalogueSummary(reviewedRoute)] })
+        detail.answerList({ limit: '100' }, { items: [catalogueSummary(reviewedRoute)] })
         detail.answerEvaluation(reviewedRoute.id, readyAnswer(reviewedRoute))
         detail.answerEvaluation(reviewedRoute.id, readyAnswer(reviewedRoute))
         detail.answerEvaluation(galicianOnlyRoute.id, readyAnswer(galicianOnlyRoute))
@@ -158,7 +158,7 @@ for (const viewport of viewports) {
           await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', `https://saefora.com${detailPath(locale.catalogue, reviewedRoute)}`)
           const alternate = page.locator(`link[rel="alternate"][hreflang="${locale.other}"]`)
           await expect(alternate).toHaveAttribute('href', `https://saefora.com${detailPath(locale.otherCatalogue, reviewedRoute)}`)
-          await expect(summary(page).locator('ol, select, dl')).toHaveCount(0)
+          await expect(summary(page).locator('ol, [data-day-pill], [data-duration-chip], dl')).toHaveCount(0)
           const html = await page.content()
           expect(FORECAST_SENTINELS.filter((sentinel) => html.includes(sentinel)), 'forecast data in static HTML').toEqual([])
 
@@ -178,11 +178,11 @@ for (const viewport of viewports) {
         await expect(summaryStatus(page)).toHaveText(locale.loading)
         await expect(routeFacts(page)).toHaveText([...locale.facts])
         await expect(page.getByText(locale.accessNote)).toBeVisible()
-        await expect(summary(page).locator('ol, select, dl')).toHaveCount(0)
+        await expect(summary(page).locator('ol, [data-day-pill], [data-duration-chip], dl')).toHaveCount(0)
 
         hold.release()
         await expect(summaryStatus(page)).toHaveText(locale.loaded)
-        await expect(durationFacts(page)).toHaveText([...locale.durations])
+        await expect(durationFacts(page)).toHaveText(locale.duration)
         await expect(routeFacts(page)).toHaveText([...locale.facts])
         await expectNoHorizontalOverflow(page)
         expect(await detail.blockingAxeViolations(testInfo)).toEqual([])
@@ -193,7 +193,7 @@ for (const viewport of viewports) {
 
         await page.goto(detailPath(locale.catalogue, reviewedRoute))
         await expect(summaryStatus(page)).toHaveText(locale.loaded)
-        await expect(summary(page).getByLabel('Día').locator('option')).toHaveText([...locale.days])
+        await expect(summary(page).getByRole('group', { name: 'Día' }).getByRole('button')).toHaveText([...locale.days])
         await expect(candidateButtons(page)).toHaveText([...locale.rows])
         expect(await candidates(page).evaluateAll((rows) => rows.map((row) => row.getAttribute('data-category')))).toEqual(categoryOrder)
         expect(await candidateButtons(page).locator('time:first-child').evaluateAll((times) => times.map((time) => time.getAttribute('datetime'))))
@@ -217,7 +217,10 @@ for (const viewport of viewports) {
         const rows = candidateButtons(page)
 
         const favourable = conditionsPanel(page)
-        await expect(favourable.locator('[data-indicator="wind"]')).toContainText(locale.windWorst)
+        const wind = favourable.locator('[data-indicator="wind"]')
+        await expect(wind).toContainText('12 km/h')
+        await expect(wind).toContainText('dirección 225°')
+        await expect(wind).toContainText(locale.windWorst)
         await expect(favourable.locator('[data-snow]')).toContainText(locale.snowReading)
         await expect(favourable.locator('[data-snow]')).toContainText(locale.snowWarning)
         await expect(favourable.getByRole('list', { name: locale.indicatorList })).not.toContainText(locale.snowWarning)
@@ -230,7 +233,10 @@ for (const viewport of viewports) {
         await page.keyboard.press('Space')
         await expect.poll(() => selection(page)).toEqual([false, false, false, true])
         const incomplete = conditionsPanel(page)
-        await expect(incomplete.locator('[data-indicator="precipitation"]')).toContainText(locale.incompletePrecipitation)
+        await expect(incomplete.locator('[data-panel-summary]')).toContainText(locale.incompletePrecipitation)
+        const precipitation = incomplete.locator('[data-indicator="precipitation"]')
+        await expect(precipitation).toContainText('Precipitación')
+        await expect(precipitation).toContainText('Valoración incompleta')
         await expect(incomplete.locator('[data-indicator="precipitation"]')).toContainText(locale.absence)
         await expect(incomplete.locator('[data-snow]')).toContainText(locale.snowAbsence)
         expect(await detail.blockingAxeViolations(testInfo)).toEqual([])
@@ -248,13 +254,13 @@ for (const viewport of viewports) {
         await expect(conditionsPanel(page).locator('[data-principal]')).toHaveText(locale.windLimit)
         await expect.poll(() => selection(page)).toEqual([false, true, false, false])
 
-        const day = summary(page).getByLabel('Día')
-        await tabTo(page, day)
-        await day.selectOption({ index: 1 })
-        await expect(day).toBeFocused()
+        const day = summary(page).getByRole('group', { name: 'Día' })
+        await tabTo(page, day.getByRole('button').nth(1))
+        await page.keyboard.press('Enter')
+        await expect(day.getByRole('button', { pressed: true })).toBeFocused()
         await expect(summary(page).locator('[data-day-status]')).toHaveText(locale.secondDay)
         await expect.poll(() => selection(page)).toEqual([true])
-        await day.selectOption({ index: 0 })
+        await day.getByRole('button').first().press('Enter')
         await expect(candidates(page)).toHaveCount(4)
         await expect.poll(() => selection(page)).toEqual([true, false, false, false])
         expect(detail.evaluationRequests).toBe(1)

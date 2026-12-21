@@ -49,8 +49,7 @@ const locales = [
     previous: 'Este é o resultado da consulta anterior, conservado durante a actualización ou tras un fallo temporal.',
     loaded: (count: number) => `Valoración cargada: ${count} xanelas candidatas en total.`,
     // Type-ahead of the second day's option, "xoves".
-    secondDayKey: 'x',
-    secondDayShown: 'xoves, 22/10/2026: 1 xanela candidata.',
+    secondDayShown: 'xoves, 22/10/2026: 1 tramo.',
     secondDayRow: '10:00–12:00 Favorable',
   },
   {
@@ -77,8 +76,7 @@ const locales = [
     previous: 'Este es el resultado de la consulta anterior, conservado durante la actualización o tras un fallo temporal.',
     loaded: (count: number) => `Valoración cargada: ${count} ventanas candidatas en total.`,
     // Type-ahead of the second day's option, "jueves".
-    secondDayKey: 'j',
-    secondDayShown: 'jueves, 22/10/2026: 1 ventana candidata.',
+    secondDayShown: 'jueves, 22/10/2026: 1 tramo.',
     secondDayRow: '10:00–12:00 Favorable',
   },
 ] as const
@@ -143,12 +141,12 @@ async function confirmByKeyboard(page: Page, location: LocationFixture, copy: Co
   await expect(page).toHaveURL(new RegExp(`${copy.path}#lat=42.8806&lon=-8.5457&durationHours=2$`))
 }
 
-/** Chooses the second day by type-ahead, selects its window's conditions and opens the applied methodology. */
+/** Chooses the second day by keyboard, selects its window's conditions and opens the applied methodology. */
 async function chooseDayAndOpenDetails(page: Page, copy: Copy): Promise<void> {
-  const day = field(page, copy.day)
+  const day = page.getByRole('group', { name: copy.day }).locator('[data-day-date="2026-10-22"]')
   await moveFocusTo(page, day)
-  await page.keyboard.type(copy.secondDayKey)
-  await expect(day).toHaveValue('2026-10-22')
+  await page.keyboard.press('Enter')
+  await expect(day).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('[data-day-status]')).toHaveText(copy.secondDayShown)
   await expect(rows(page)).toHaveText([copy.secondDayRow])
   await expect(day).toBeFocused()

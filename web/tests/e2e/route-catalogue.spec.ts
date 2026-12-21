@@ -26,7 +26,7 @@ for (const entry of catalogueLocales) {
   const other = catalogueLocales.find((candidate) => candidate !== entry)!
 
   test(`ready: ${entry.path} opens its accessible localized catalogue`, ready, async ({ page, catalogue }, testInfo) => {
-    catalogue.answerList({ query: listQuery(), body: firstPage })
+    catalogue.answerList({ query: listQuery(), body: { items: firstPage.items } })
 
     await page.goto(entry.path)
     await page.getByRole('main').getByRole('link', { name: entry.homeLink }).click()
@@ -45,9 +45,9 @@ for (const entry of catalogueLocales) {
     } else {
       await expect(links.nth(1)).toHaveAttribute('lang', entry.fallbackNameLanguage)
     }
-    await expect(page.getByRole('main').getByRole('listitem').first().locator('dd')).toHaveText(entry.facts)
-    await expect(listStatus(page)).toHaveText(`${entry.loaded} ${entry.more}`)
-    await expect(continuation(page, entry)).toHaveText(entry.loadMore)
+    await expect(page.locator('main tbody tr').first().locator('td:nth-child(n+2):nth-child(-n+4)')).toHaveText(entry.facts)
+    await expect(listStatus(page)).toHaveText(entry.loaded)
+    await expect(continuation(page, entry)).toHaveCount(0)
     await expect(firstPageRetry(page, entry)).toHaveCount(0)
     // Duration is the only filter control: no difficulty or weather ranking.
     await expect(page.getByRole('combobox')).toHaveCount(1)
@@ -84,6 +84,8 @@ for (const entry of catalogueLocales) {
     await page.keyboard.press('Tab')
     await expect(page.getByLabel(entry.durationLabel)).toBeFocused()
     await page.keyboard.press('Tab')
+    await expect(page.getByRole('button', { name: 'Ocultar mapa' })).toBeFocused()
+    await page.keyboard.press('Tab')
     await expect(page.getByRole('button', { name: entry.searchArea })).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(page.getByRole('button', { name: entry.resetArea })).toBeFocused()
@@ -92,6 +94,7 @@ for (const entry of catalogueLocales) {
     await page.keyboard.press('Tab')
     await expect(page.getByRole('link', { name: entry.mapLinks[1] })).toBeFocused()
     await page.keyboard.press('Tab')
+    await tabTo(page, links.first())
     await expect(links.first()).toBeFocused()
 
     expect(await catalogue.blockingAxeViolations(testInfo)).toEqual([])
@@ -105,11 +108,11 @@ for (const entry of catalogueLocales) {
     await page.goto(entry.catalogue)
 
     await expect(listStatus(page)).toHaveText(entry.loading)
-    await expect(page.getByRole('main').getByRole('list')).toHaveCount(0)
+    await expect(page.getByRole('main').getByRole('table')).toHaveCount(0)
     hold.release()
 
     await expect(listStatus(page)).toHaveText(entry.empty)
-    await expect(page.getByRole('main').getByRole('list')).toHaveCount(0)
+    await expect(page.getByRole('main').getByRole('table')).toHaveCount(0)
     await expect(continuation(page, entry)).toHaveCount(0)
     await expect(firstPageRetry(page, entry)).toHaveCount(0)
     expect(await catalogue.blockingAxeViolations(testInfo)).toEqual([])
@@ -119,14 +122,14 @@ for (const entry of catalogueLocales) {
   test(`ready: ${entry.catalogue} recovers from a failed first page by keyboard retry`, ready, async ({ page, catalogue }, testInfo) => {
     catalogue.answerList(
       { query: listQuery(), status: 500, body: serverError },
-      { query: listQuery(), body: firstPage },
+      { query: listQuery(), body: { items: firstPage.items } },
     )
 
     await page.goto(entry.catalogue)
 
     await expect(listStatus(page)).toHaveText(entry.error)
     await expect(page.getByRole('main')).not.toContainText('error')
-    await expect(page.getByRole('main').getByRole('list')).toHaveCount(0)
+    await expect(page.getByRole('main').getByRole('table')).toHaveCount(0)
     expect(await catalogue.blockingAxeViolations(testInfo)).toEqual([])
 
     await firstPageRetry(page, entry).focus()
@@ -139,10 +142,10 @@ for (const entry of catalogueLocales) {
 
   test(`ready: ${entry.catalogue} applies keyboard duration choices on the server`, ready, async ({ page, catalogue }, testInfo) => {
     catalogue.answerList(
-      { query: listQuery(), body: firstPage },
+      { query: listQuery(), body: { items: firstPage.items } },
       { query: listQuery({ maxDurationMinutes: 120 }), body: emptyPage },
       { query: listQuery({ maxDurationMinutes: 240 }), body: toxaOnlyPage },
-      { query: listQuery(), body: firstPage },
+      { query: listQuery(), body: { items: firstPage.items } },
     )
 
     await page.goto(entry.catalogue)
@@ -154,7 +157,7 @@ for (const entry of catalogueLocales) {
     await page.keyboard.press(entry.durationKey)
 
     await expect(listStatus(page)).toHaveText(entry.filteredEmpty)
-    await expect(page.getByRole('main').getByRole('list')).toHaveCount(0)
+    await expect(page.getByRole('main').getByRole('table')).toHaveCount(0)
     await expect(continuation(page, entry)).toHaveCount(0)
     await expect(select).toBeFocused()
     expect(await catalogue.blockingAxeViolations(testInfo)).toEqual([])
@@ -179,7 +182,7 @@ for (const entry of catalogueLocales) {
   test(`ready: ${entry.catalogue} keeps the applied duration when retrying a failed first page`, ready, async ({ page, catalogue }) => {
     const filtered = listQuery({ maxDurationMinutes: 120 })
     catalogue.answerList(
-      { query: listQuery(), body: firstPage },
+      { query: listQuery(), body: { items: firstPage.items } },
       { query: filtered, status: 500, body: serverError },
       { query: filtered, body: shortOnlyPage },
     )
@@ -206,6 +209,7 @@ for (const entry of catalogueLocales) {
       { query: listQuery(), body: firstPage },
       { query: continued, status: 500, body: serverError, hold: failureHold },
       { query: continued, body: secondPage },
+      { query: listQuery({ cursor: secondPage.nextCursor }), status: 500, body: serverError },
       { query: listQuery({ cursor: secondPage.nextCursor }), body: emptyPage },
     )
 
@@ -233,7 +237,7 @@ for (const entry of catalogueLocales) {
 
     await expect(links).toHaveText([...entry.names, 'Ruta Terceira'])
     await expect(links.nth(2)).toBeFocused()
-    await expect(button).toHaveText(entry.loadMore)
+    await expect(button).toHaveText(entry.retry)
 
     await button.focus()
     await page.keyboard.press('Enter')
@@ -243,20 +247,19 @@ for (const entry of catalogueLocales) {
     await expect(button).toHaveCount(0)
     await expect(links).toHaveCount(3)
     expect(await catalogue.blockingAxeViolations(testInfo)).toEqual([])
-    catalogue.expectClean({ responses: [{ status: 500, url: listURL(page, continued) }] })
+    catalogue.expectClean({ responses: [{ status: 500, url: listURL(page, continued) },
+      { status: 500, url: listURL(page, listQuery({ cursor: secondPage.nextCursor })) }] })
   })
 
   test(`ready: ${entry.catalogue} restarts from the first page when duration changes after appending`, ready, async ({ page, catalogue }) => {
     catalogue.answerList(
       { query: listQuery(), body: firstPage },
-      { query: continued, body: secondPage },
+      { query: continued, body: { items: secondPage.items } },
       { query: listQuery({ maxDurationMinutes: 120 }), body: secondPage },
       { query: listQuery({ maxDurationMinutes: 120, cursor: secondPage.nextCursor }), body: emptyPage },
     )
 
     await page.goto(entry.catalogue)
-    await continuation(page, entry).focus()
-    await page.keyboard.press('Enter')
     await expect(cardLinks(page)).toHaveText([...entry.names, 'Ruta Terceira'])
 
     const select = page.getByLabel(entry.durationLabel)
@@ -264,13 +267,11 @@ for (const entry of catalogueLocales) {
     await page.keyboard.press(entry.durationKey)
 
     await expect(cardLinks(page)).toHaveText(['Ruta Terceira'])
-    await expect(listStatus(page)).toHaveText(`${entry.loaded} ${entry.more}`)
+    await expect(listStatus(page)).toHaveText(entry.loaded)
     await expect(select).toBeFocused()
 
-    await continuation(page, entry).focus()
-    await page.keyboard.press('Enter')
 
-    await expect(listStatus(page)).toHaveText(entry.noMore)
+    await expect(continuation(page, entry)).toHaveCount(0)
     await expect(cardLinks(page)).toHaveText(['Ruta Terceira'])
     catalogue.expectClean()
   })
@@ -279,7 +280,7 @@ for (const entry of catalogueLocales) {
     const hold = catalogue.hold()
     catalogue.answerList(
       { query: listQuery(), body: firstPage },
-      { query: continued, body: secondPage, hold },
+      { query: continued, body: { items: secondPage.items }, hold },
     )
 
     await page.goto(entry.catalogue)
@@ -304,11 +305,16 @@ for (const entry of catalogueLocales) {
       { query: listQuery({ maxDurationMinutes: 120 }), body: shortOnlyPage },
     )
 
-    await page.goto(entry.catalogue)
+    // The static loading message precedes hydration. Cancel a real in-flight request.
+    await Promise.all([
+      page.waitForRequest(request => new URL(request.url()).pathname === listPath),
+      page.goto(entry.catalogue),
+    ])
     await expect(listStatus(page)).toHaveText(entry.loading)
     const select = page.getByLabel(entry.durationLabel)
     await select.focus()
     await page.keyboard.press(entry.durationKey)
+    await expect(select).toHaveValue('120')
     await expect(cardLinks(page)).toHaveText(['Ruta Terceira'])
 
     obsolete.release()
@@ -352,7 +358,7 @@ for (const entry of catalogueLocales) {
     const abandoned = catalogue.hold()
     catalogue.answerList(
       { query: listQuery(), body: firstPage, hold: abandoned },
-      { query: listQuery(), body: firstPage },
+      { query: listQuery(), body: { items: firstPage.items } },
     )
 
     // Answers are consumed in request order, so the abandoned request must
@@ -370,7 +376,7 @@ for (const entry of catalogueLocales) {
 
     await expect(page.locator('html')).toHaveAttribute('lang', other.language)
     await expect(cardLinks(page)).toHaveText(other.names)
-    await expect(listStatus(page)).toHaveText(`${other.loaded} ${other.more}`)
+    await expect(listStatus(page)).toHaveText(other.loaded)
     // The abandoned request belonged to the unloaded document, so it reaches
     // neither page nor the failed-request log.
     catalogue.expectClean()

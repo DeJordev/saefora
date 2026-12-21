@@ -55,9 +55,8 @@ const methodologyLifecycle = (base, path, prefix, text) => async (page) => {
   await page.keyboard.press('Space')
   await expectOpen(page, true)
 
-  const select = summary(page).getByLabel(text.day)
-  await select.focus()
-  await select.selectOption('2026-10-06')
+  const nextDay = summary(page).getByRole('group', { name: text.day }).locator('[data-day-date="2026-10-06"]')
+  await nextDay.press('Enter')
   await expectOpen(page, true)
 
   await control.focus()
@@ -89,29 +88,29 @@ export function methodologyScenarios(base, path) {
   return [
     ['gl methodology explains hiking-v1 by keyboard across day and refresh', refreshFailure('gl'), methodologyLifecycle(base, path, '', {
       locale: 'gl', day: 'Día', summary: 'Como valoramos as condicións',
-      documented: 'Descríbese a política documentada hiking-v1',
-      applied: 'Esta valoración aplicou a política hiking-v1.',
+      documented: 'Non figura a versión usada nesta consulta. Amosamos os criterios documentados (hiking-v1), sen confirmar que se aplicasen aquí.',
+      applied: 'Criterios aplicados: hiking-v1.',
       rows: [
         'Precipitación da hora anterior < 0,2 mm ≥ 0,2 e < 2 mm ≥ 2 mm',
         'Vento medio < 20 km/h ≥ 20 e < 35 km/h ≥ 35 km/h',
         'Temperatura do aire ≥ 5 e < 25 °C ≥ 0 e < 5 °C, ou ≥ 25 e < 30 °C < 0 ou ≥ 30 °C',
-        'Luz diúrna Toda a xanela entre a saída e a posta do sol, extremos incluídos Noutro caso, dentro dos 30 minutos anteriores á saída ou posteriores á posta do sol Fóra desas marxes, ou se a xanela alcanza a seguinte data UTC',
+        'Luz diúrna Todo o tramo entre a saída e a posta do sol Dentro dos 30 minutos antes da saída ou despois da posta do sol Fóra desas marxes, ou se o tramo pasa ao día seguinte en horario UTC',
       ],
-      uncertainty: 'Unha categoría favorable non garante o tempo futuro nin certifica que a ruta ou a actividade sexan seguras.',
-      failed: 'Non foi posible actualizar a predición.', updated: 'Predición actualizada.',
+      uncertainty: 'A predición é unha estimación, non unha certeza. Unha categoría favorable non garante o tempo nin que a ruta ou a actividade sexan seguras.',
+      failed: 'Non puidemos actualizar a predición.', updated: 'Predición actualizada.',
     })],
     ['es methodology explains hiking-v1 by keyboard across day and refresh', refreshFailure('es'), methodologyLifecycle(base, path, '/es', {
       locale: 'es', day: 'Día', summary: 'Cómo valoramos las condiciones',
-      documented: 'Se describe la política documentada hiking-v1',
-      applied: 'Esta valoración aplicó la política hiking-v1.',
+      documented: 'No figura la versión usada en esta consulta. Mostramos los criterios documentados (hiking-v1), sin confirmar que se aplicasen aquí.',
+      applied: 'Criterios aplicados: hiking-v1.',
       rows: [
         'Precipitación de la hora anterior < 0,2 mm ≥ 0,2 y < 2 mm ≥ 2 mm',
         'Viento medio < 20 km/h ≥ 20 y < 35 km/h ≥ 35 km/h',
         'Temperatura del aire ≥ 5 y < 25 °C ≥ 0 y < 5 °C, o ≥ 25 y < 30 °C < 0 o ≥ 30 °C',
-        'Luz diurna Toda la ventana entre la salida y la puesta del sol, extremos incluidos En otro caso, dentro de los 30 minutos anteriores a la salida o posteriores a la puesta del sol Fuera de esos márgenes, o si la ventana alcanza la siguiente fecha UTC',
+        'Luz diurna Todo el tramo entre la salida y la puesta del sol Dentro de los 30 minutos antes de la salida o después de la puesta del sol Fuera de esos márgenes, o si el tramo pasa al día siguiente en horario UTC',
       ],
-      uncertainty: 'Una categoría favorable no garantiza el tiempo futuro ni certifica que la ruta o la actividad sean seguras.',
-      failed: 'No ha sido posible actualizar la predicción.', updated: 'Predicción actualizada.',
+      uncertainty: 'La predicción es una estimación, no una certeza. Una categoría favorable no garantiza el tiempo ni que la ruta o la actividad sean seguras.',
+      failed: 'No pudimos actualizar la predicción.', updated: 'Predicción actualizada.',
     })],
   ]
 }

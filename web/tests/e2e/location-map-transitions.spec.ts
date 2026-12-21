@@ -157,8 +157,8 @@ test.describe('desktop', () => {
     const panned = await markerAt(page, 'confirmed')
     expect(panned.x - centre.x).toBeGreaterThan(100)
     await page.getByLabel('Duración das xanelas', { exact: true }).selectOption('4')
-    await expect(page.getByRole('heading', { name: 'Xanelas candidatas de 4 horas', exact: true })).toBeVisible()
-    await page.getByLabel('Día', { exact: true }).selectOption('2026-10-22')
+    await expect(page.getByRole('heading', { name: 'Tramos do día 4 h', exact: true })).toBeVisible()
+    await page.getByRole('group', { name: 'Día', exact: true }).locator('[data-day-date="2026-10-22"]').press('Enter')
     await expect(page).toHaveURL(/#lat=42.8806&lon=-8.5457&durationHours=4&date=2026-10-22$/)
     expect(await markerAt(page, 'confirmed')).toEqual(panned)
 

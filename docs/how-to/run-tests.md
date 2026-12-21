@@ -273,7 +273,7 @@ cobre co cliente xerado simulado os estados de carga, baleiro, éxito e erro,
 o reintento, a cancelación ao desmontar, o formato dos feitos, o idioma dos
 nomes e o selector de duración máxima, incluídas as respostas obsoletas que
 chegan fóra de orde. `web/tests/route-catalogue-pagination.test.ts` cobre
-«Cargar máis»: cursores, fin, páxina baleira, erro e reintento, activacións
+a carga automática, os cursores, a última páxina baleira, o reintento, as activacións
 repetidas, foco e respostas obsoletas tras cambiar a duración. Ambas entran en
 `npm --prefix web test`. Despois de `make check`, que xera a
 web, `npm --prefix web run verify-static` comproba que as portadas, os
@@ -772,9 +772,9 @@ desprazamento UTC e que o cambio de día por teclado mantén o foco, substitúe
 a entrada do historial e non consulta de novo; o día válido dunha ligazón, o
 día caducado ou mal formado substituído polo primeiro día cunha explicación,
 e o día dunha ligazón sen xanelas; que Atrás e a ligazón visible restauran o
-catálogo filtrado coas súas dúas páxinas, o desprazamento, o foco e a
-continuación sen pedir a lista de novo; que unha ligazón compartida e unha
-recarga só cargan a primeira páxina; e que unha ficha aberta directamente
+catálogo filtrado na terceira páxina da táboa, co desprazamento e o foco na
+ruta aberta. A paxinación local non volve pedir a lista. Unha ligazón
+compartida e unha recarga descargan todas as páxinas da API. Unha ficha aberta directamente
 volve ao catálogo inicial do seu idioma. `route-detail-refresh.spec.ts`
 comproba que, mentres unha actualización por teclado está retida, segue
 amosándose a consulta anterior, o control queda desactivado sen crear outra
@@ -826,20 +826,20 @@ No escenario dispoñible, `route-catalogue.spec.ts` responde as páxinas da
 lista desde `web/tests/support/catalogue-fixtures.ts`, polo que non precisa
 rutas sementadas. Cada proba recibe o seu propio fixture, instalado antes de
 navegar: cada petición da lista debe coincidir exactamente coa seguinte
-consulta prevista (filtros, tamaño de páxina 20 e cursor) e calquera outra se
+consulta prevista (filtros, límite de 100 rutas e cursor) e calquera outra se
 aborta e fai fallar a proba. As respostas retidas só se liberan
 explicitamente, sen esperas temporizadas, e o fixture libéraas e retira as
 súas rutas ao rematar cada proba. Nos dous idiomas comproba a carga e o
-catálogo baleiro; as tarxetas, os metadatos de idioma, a consulta inicial de
-toda Galicia e que a duración é o único filtro, coas opcións calquera, 2, 4, 6
+catálogo baleiro; as filas da táboa, os metadatos de idioma, a consulta inicial de
+toda Galicia e que a duración é o único filtro de tempo, coas opcións calquera, 2, 4, 6
 e 8 horas; a orde do teclado a través do mapa; o reintento dunha
 primeira páxina fallida, tamén cunha duración aplicada que se conserva; o
 cambio de duración co teclado, que conserva o foco e volve á primeira páxina
-sen cursor tamén despois de engadir páxinas; «Cargar máis» co teclado, unha
+sen cursor tamén despois de engadir páxinas; a carga automática cunha
 soa petición por páxina, o reintento do mesmo cursor, o foco na primeira ruta
 nova só se o control aínda o tiña e na mensaxe final; que unha primeira
 páxina ou unha continuación obsoleta, abortada ao cambiar a duración, non
-cambia tarxetas, estado nin foco; e que abandonar a páxina cara ao outro
+cambia filas, estado nin foco; e que abandonar a páxina cara ao outro
 idioma cunha petición pendente non afecta á nova. Axe analiza os estados de
 éxito, baleiro e erro. No escenario sen base de datos comproba o erro xenérico
 da lista. Calquera erro de páxina, de consola, petición fallida ou resposta
@@ -858,9 +858,9 @@ servidores do IGN, sen rede, e `web/tests/support/catalogue-map-fixtures.ts`
 responde as peticións da lista cunha zona, cuxa caixa depende da vista e se
 valida (válida e nova nunha busca, idéntica á aplicada despois). Nos dous
 idiomas, en escritorio e a 320 px sen desbordamento horizontal, comproba que
-o mapa carga ao abrir sen pedir xeolocalización, coa atribución visible, un marcador por tarxeta cargada
+o mapa carga ao abrir sen pedir xeolocalización, coa atribución visible, un marcador por ruta cargada
 que se engade ao cargar máis e o aviso das páxinas restantes, a selección dun
-marcador co teclado, que destaca a súa tarxeta sen abrir o detalle nin mover o
+marcador co teclado, que destaca a súa fila sen abrir o detalle nin mover o
 foco, que achegar o mapa só deixa a vista pendente, «Buscar nesta zona» coa
 caixa visible e sen cursor, a duración sobre a zona aplicada e non sobre a
 pendente, «Ver toda Galicia» conservando a duración, o reintento dunha busca
@@ -896,8 +896,9 @@ resposta 200, a mesma consulta e execución baixo o reloxo fixo, o día e as
 xanelas escollidos e os mesmos feitos da ruta. A única petición á listaxe é
 a do catálogo e non pode haber erros de páxina, consola ou rede. Outra proba
 por idioma abre co teclado, desde o mesmo catálogo, as dúas rutas sincronizadas
-que publicou o propietario: comproba que só as súas tarxetas levan o rótulo da
-orixe e, en cada ficha, o idioma do nome, a descrición ou a súa ausencia, os
+que publicou o propietario. Comproba que as dúas filas indican a orixe
+aberta e a outra indica a orixe manual. En cada ficha verifica o idioma
+do nome, a descrición ou a súa ausencia, os
 feitos, a procedencia con cada enlace, os avisos, a valoración real e Axe. Eses
 feitos están escritos a man na proba, porque o manifesto só leva a ruta manual.
 As carreiras entre revisións e o mapa quedan nas probas deterministas da ficha.
@@ -1047,13 +1048,12 @@ navegación, en `route-navigation-scenarios.mjs`, que executa o mesmo ciclo de
 vida. Para as peticións da lista con `bbox`, `maxDurationMinutes` ou `cursor`
 a API de proba serve un catálogo filtrado de 45 rutas en tres páxinas, coa
 ruta estática na segunda, e rexeita unha continuación que non repita a zona e
-a duración. En Chromium percorre trinta escenarios: na navegación, en galego
-Atrás e en castelán a ligazón visible do detalle restauran un catálogo
-filtrado de dúas páxinas aberto por teclado, sen ningunha petición, coa
-posición do desprazamento, o foco na ligazón seguida, a duración no selector e
-unha continuación co mesmo cursor e filtros, e a ligazón visible non engade
-entradas ao historial; unha ligazón filtrada compartida e a súa recarga piden
-só a primeira páxina cos filtros, con canónica e alternativa sen consulta;
+a duración. A proba percorre 38 escenarios en Chromium. Ao volver coa opción
+Atrás en galego ou coa ligazón da ficha en castelán, a táboa recupera a
+terceira páxina, o desprazamento, o foco na ruta e a duración escollida.
+Pasar ás dúas páxinas seguintes non xera peticións. A ligazón da ficha non
+engade entradas ao historial. A ligazón filtrada compartida e a súa recarga
+piden as tres páxinas cos mesmos filtros, con canónica e alternativa sen consulta;
 unha zona mal formada anúnciase en castelán e retírase da URL conservando a
 duración e as claves alleas, sen mover o foco nin engadir entradas; unha zona
 sen rutas explícase; cambiar o día do detalle substitúe a URL sen engadir
@@ -1125,9 +1125,9 @@ Outros catro escenarios, en `route-catalogue-map-scenarios.mjs`, usan a mesma
 cartografía interceptada no mapa do catálogo e responden eles mesmos as
 peticións da lista con `bbox` coa primeira ruta do catálogo, para que calquera
 zona visible sexa determinista. En galego a 1280 px e en castelán a 320 px,
-sen desbordamento horizontal, o mapa carga ao abrir, hai un marcador por tarxeta
+sen desbordamento horizontal, o mapa carga ao abrir, hai un marcador por ruta
 cargada, a roda despraza a páxina, un marcador activado por teclado resalta a
-súa tarxeta e lévaa á vista sen quitarlle o foco, e achegar só marca a zona
+súa fila e lévaa á vista sen quitarlle o foco, e achegar só marca a zona
 como pendente, sen pedir rutas. «Buscar nesta zona» pide unha soa primeira
 páxina cunha área válida, escríbea na URL e conserva o foco; «Ver toda
 Galicia» retira a área e tamén o conserva. Non se pide xeolocalización e o

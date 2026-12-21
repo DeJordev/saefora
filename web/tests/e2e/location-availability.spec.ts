@@ -35,7 +35,7 @@ async function expectEmpty(page: Page, copy: typeof gl, hours: string, message: 
     : 'Punto consultado: latitud 42.8806, longitud -8.5457')
   await expect(page.getByLabel(copy.duration, { exact: true })).toHaveValue(hours)
   await expect(rows(page)).toHaveCount(0)
-  await expect(page.getByLabel(copy.day, { exact: true })).toHaveCount(0)
+  await expect(page.getByRole('group', { name: copy.day, exact: true })).toHaveCount(0)
   await expect(page.locator('[data-day-status]')).toBeEmpty()
   await expect(page).toHaveURL(new RegExp(`#lat=42.8806&lon=-8.5457&durationHours=${hours}$`))
 }
@@ -51,6 +51,7 @@ async function expectClean(page: Page, location: LocationFixture): Promise<void>
 async function expectOldProvenance(page: Page): Promise<void> {
   const context = page.locator('[data-consultation-context]')
   await expect(context.getByText('Consulta feita o mércores, 21/10/2026, 09:00 (UTC+02:00).', { exact: true })).toBeVisible()
+  await context.locator('summary').filter({ hasText: 'Predición e coordenadas do modelo' }).press('Enter')
   await expect(context.getByText('Predición WRF 1km da execución do luns, 19/10/2026, 14:00 (UTC+02:00), con 43 h de antigüidade.', { exact: true })).toBeVisible()
   await expect(context.getByText('Esta execución é antiga: debería existir unha máis recente.', { exact: true })).toBeVisible()
   await expect(page.locator('[data-provenance-selected] > :is(dt, dd)')).toHaveText(['Punto escollido', 'latitude 42.8806, lonxitude -8.5457'])
@@ -76,28 +77,28 @@ async function expectConditions(page: Page): Promise<void> {
   await expect(candidates.locator('time:first-child')).toHaveText(['10:00', '11:00', '12:00', '13:00'])
   await expect(page.locator('h4.candidate-day-heading')).toHaveText('mércores, 21/10/2026 (UTC+02:00)')
   await expect(candidates).toHaveText([
-    /^10:00–\d\d:00 Favorable$/, /^11:00–\d\d:00 Mixta Condición limitante principal: vento$/,
-    /^12:00–\d\d:00 Desfavorable Condición limitante principal: precipitación$/,
+    /^10:00–\d\d:00 Favorable$/, /^11:00–\d\d:00 Mixta Factor limitante: vento$/,
+    /^12:00–\d\d:00 Desfavorable Factor limitante: precipitación$/,
     /^13:00–\d\d:00 Valoración incompleta$/,
   ])
   await expect(candidates.nth(0)).toHaveAttribute('aria-pressed', 'true')
   await expect(panel).toHaveCount(1)
   await expect(panel.locator('[data-principal]')).toHaveCount(0)
-  await expect(panel.locator('[data-indicator] > p:first-child')).toHaveText([
-    'Precipitación: Favorable', 'Vento: Favorable', 'Temperatura: Favorable', 'Luz diúrna: Favorable',
-  ])
+  const labels = panel.locator('[data-indicator] > p:first-child')
+  await expect(labels.locator(':scope > span:first-child')).toHaveText(['Precipitación', 'Vento', 'Temperatura', 'Luz diúrna'])
+  await expect(labels.locator('.category-mark')).toHaveText(Array(4).fill('Favorable'))
   await expect(panel.locator('[data-indicator="temperature"]')).toContainText('14,5 °C')
-  await expect(panel.locator('[data-snow]')).toContainText('Non se subministrou información de cota de neve para esta xanela.')
+  await expect(panel.locator('[data-snow]')).toContainText('Sen datos nin avisos de cota de neve para este tramo.')
   await candidates.nth(1).click()
   await expect(candidates.nth(0)).toHaveAttribute('aria-pressed', 'false')
-  await expect(panel.locator('[data-principal]')).toContainText('vento, 38 km/h, dirección 270°')
+  await expect(panel.locator('[data-principal]')).toContainText('Vento de 38 km/h, dirección 270°')
   await candidates.nth(2).click()
-  await expect(panel.locator('[data-principal]')).toContainText('precipitación, 6,2 mm de precipitación horaria')
+  await expect(panel.locator('[data-principal]')).toContainText('Chuvia prevista de 6,2 mm/h')
   await candidates.nth(3).click()
   await expect(panel.locator('[data-principal]')).toHaveCount(0)
-  await expect(panel.locator('[data-indicator="precipitation"]')).toContainText('a fonte non ofreceu o dato')
+  await expect(panel.locator('[data-indicator="precipitation"]')).toContainText('a fonte non enviou este dato')
   await expect(panel.locator('[data-indicator="precipitation"] time')).toHaveAttribute('datetime', '2026-10-21T11:00:00Z')
-  await expect(panel.locator('[data-indicator="precipitation"]')).toContainText('Non hai ningunha peor observación dispoñible.')
+  await expect(panel.locator('[data-indicator="precipitation"]')).toContainText('Sen datos dispoñibles.')
 }
 
 test.describe('desktop', () => {
@@ -111,15 +112,15 @@ test.describe('desktop', () => {
     await expect(status(page)).toHaveText('Valoración cargada: 5 xanelas candidatas en total.')
     await expectOldProvenance(page)
     await expectConditions(page)
-    await page.getByLabel(gl.day, { exact: true }).selectOption('2026-10-22')
+    await page.getByRole('group', { name: gl.day, exact: true }).locator('[data-day-date="2026-10-22"]').press('Enter')
     await expect(rows(page)).toHaveCount(1)
     await expect(rows(page).nth(0)).toHaveAttribute('aria-pressed', 'true')
-    await page.getByLabel(gl.day, { exact: true }).selectOption('2026-10-21')
+    await page.getByRole('group', { name: gl.day, exact: true }).locator('[data-day-date="2026-10-21"]').press('Enter')
     await expect(rows(page)).toHaveCount(4)
     await expect(rows(page).nth(0)).toHaveAttribute('aria-pressed', 'true')
     await rows(page).nth(1).click()
     await page.getByLabel(gl.duration, { exact: true }).selectOption('4')
-    await expect(page.getByRole('heading', { name: 'Xanelas candidatas de 4 horas', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Tramos do día 4 h', exact: true })).toBeVisible()
     await expect(page.locator('[data-candidate-panel]')).toHaveCount(1)
     await expect(rows(page).nth(1)).not.toHaveAttribute('aria-pressed', 'true')
     await expectClean(page, location)
@@ -130,7 +131,7 @@ test.describe('desktop', () => {
     location.answerEvaluation(request, coordinateAnswer(request, noHorizonEvaluation()))
     location.answerEvaluation(request, coordinateAnswer(request, essentialEvaluation(2)))
     await confirm(page, es)
-    await expectEmpty(page, es, '2', 'La predicción disponible ya no cubre ninguna hora futura, por lo que no se ofrecen ventanas candidatas.')
+    await expectEmpty(page, es, '2', 'La predicción solo cubre horas que ya han pasado. No quedan tramos por valorar.')
     await expect(page.locator('[data-consultation-context]')).toContainText('Predicción WRF 1km de la ejecución del miércoles, 21/10/2026, 02:00 (UTC+02:00), con 7 h de antigüedad.')
     await page.getByRole('button', { name: 'Actualizar', exact: true }).click()
     await expect(status(page)).toHaveText('Valoración cargada: 5 ventanas candidatas en total.')
@@ -146,12 +147,12 @@ test.describe('desktop', () => {
     await page.getByLabel(gl.latitude, { exact: true }).fill('42,8806')
     await page.getByLabel(gl.longitude, { exact: true }).fill('-8.5457')
     await page.getByRole('button', { name: gl.confirm, exact: true }).click()
-    await expectEmpty(page, gl, '6', 'O horizonte da predición dispoñible non cobre unha xanela completa de 6 horas, polo que non se ofrecen xanelas candidatas.')
+    await expectEmpty(page, gl, '6', 'A predición non chega para valorar un tramo completo de 6 horas.')
     await expect(page.getByRole('button', { name: 'Actualizar', exact: true })).toBeEnabled()
     await page.getByLabel(gl.duration, { exact: true }).selectOption('2')
     await expect(status(page)).toHaveText('Valoración cargada: 5 xanelas candidatas en total.')
     await expect(rows(page)).toHaveCount(4)
-    await expect(page.getByLabel(gl.day, { exact: true })).toHaveValue('2026-10-21')
+    await expect(page.getByRole('group', { name: gl.day, exact: true }).getByRole('button', { pressed: true })).toHaveAttribute('data-day-date', '2026-10-21')
     await expectClean(page, location)
   })
 })
@@ -163,14 +164,14 @@ test.describe('375 px', () => {
     const request = coordinateRequest(pointA)
     location.answerEvaluation(request, coordinateAnswer(request, noFavourableEvaluation()))
     await confirm(page, es)
-    await expect(status(page)).toHaveText('Ninguna ventana candidata de ningún día tiene una valoración favorable; cada día muestra sus ventanas con su categoría.')
+    await expect(status(page)).toHaveText('No hay tramos favorables. Elige un día para ver la valoración de cada tramo.')
     await expect(rows(page)).toHaveCount(3)
     await expect(rows(page)).toHaveText([
-      '11:00–13:00 Mixta Condición limitante principal: viento',
-      '12:00–14:00 Desfavorable Condición limitante principal: precipitación',
+      '11:00–13:00 Mixta Factor limitante: viento',
+      '12:00–14:00 Desfavorable Factor limitante: precipitación',
       '13:00–15:00 Valoración incompleta',
     ])
-    await expect(page.getByLabel(es.day, { exact: true }).locator('option')).toHaveText(['miércoles, 21/10/2026'])
+    await expect(page.getByRole('group', { name: es.day, exact: true }).getByRole('button')).toHaveText(['miércoles, 21/10/2026'])
     await expect(page.getByRole('button', { name: 'Actualizar', exact: true })).toBeEnabled()
     await expectClean(page, location)
   })
@@ -180,7 +181,7 @@ test.describe('375 px', () => {
     location.answerEvaluation(request, coordinateAnswer(request, noUsableRunEvaluation()))
     location.answerEvaluation(request, coordinateAnswer(request, essentialEvaluation(2)))
     await confirm(page, gl)
-    await expectEmpty(page, gl, '2', 'Non hai ningunha execución da predición dispoñible para este punto, polo que non se ofrecen xanelas candidatas.')
+    await expectEmpty(page, gl, '2', 'Aínda non hai predición para este punto. Non podemos valorar os tramos.')
     await expect(page.locator('[data-consultation-context]')).toContainText('Consulta feita o mércores, 21/10/2026, 09:00 (UTC+02:00).')
     await expect(page.locator('[data-provenance], [data-methodology]')).toHaveCount(0)
     await page.getByRole('button', { name: 'Actualizar', exact: true }).click()

@@ -210,7 +210,7 @@ export function summary(page: Page): Locator {
 
 /** The candidate rows of the selected day, in presented order. */
 export function candidates(page: Page): Locator {
-  return summary(page).getByRole('list', { name: /^(Xanelas|Ventanas) candidatas$/ }).locator(':scope > li')
+  return summary(page).getByRole('list', { name: 'Tramos horarios' }).locator(':scope > li')
 }
 
 /** The compact selector rows of the shown candidates, in presented order. */

@@ -88,7 +88,7 @@ async function scenario(browser, base, name, expected, body, executed) {
       : problem === allowed || problem === `console ${allowed.split(' ')[1]}`)
     const unexpected = problems.filter((problem) => !expected.some((allowed) => allows(allowed, problem)))
     if (axe.violations.length > 0 || unexpected.length > 0) {
-      throw new Error(`${name}: axe ${axe.violations.map((violation) => violation.id).join(', ') || 'clean'}; unexpected ${unexpected.join(', ') || 'none'}`)
+      throw new Error(`${name}: axe ${axe.violations.map(({ id, nodes }) => JSON.stringify({ id, nodes: nodes.map(({ target, failureSummary }) => ({ target, failureSummary })) })).join(', ') || 'clean'}; unexpected ${unexpected.join(', ') || 'none'}`)
     }
     executed.push(name)
   } finally {
@@ -105,21 +105,22 @@ function scenarios(base) {
     const consultations = []
     page.on('request', (request) => request.url().endsWith('/evaluation') && consultations.push(request.url()))
     await page.goto(`${base}${path(prefix, staticRoute)}`)
-    const select = summary(page).getByLabel('Día')
-    await select.waitFor({ timeout: WAIT_MS })
-    const options = await select.locator('option').allInnerTexts()
+    const daysGroup = summary(page).getByRole('group', { name: 'Día' })
+    await daysGroup.waitFor({ timeout: WAIT_MS })
+    const options = await daysGroup.getByRole('button').allInnerTexts()
     if (options.join('|') !== days.join('|')) throw new Error(`day options ${options}`)
     await assertFocused(page.locator('body'))
-    if (await summary(page).locator('ol > li').count() !== 2) throw new Error('first day does not show its two candidates')
-    await focusByTab(page, select)
-    await select.selectOption('2026-10-06')
-    await assertFocused(select)
+    if (await summary(page).locator('[data-candidate-row]').count() !== 2) throw new Error('first day does not show its two candidates')
+    const secondDay = daysGroup.locator('[data-day-date="2026-10-06"]')
+    await focusByTab(page, secondDay)
+    await page.keyboard.press('Enter')
+    await assertFocused(secondDay)
     await expectText(summary(page).locator('[data-day-status]'), announcement)
-    const starts = await summary(page).locator('ol > li > button time:first-child').evaluateAll((times) => times.map((time) => time.getAttribute('datetime')))
+    const starts = await summary(page).locator('[data-candidate-row] time:first-child').evaluateAll((times) => times.map((time) => time.getAttribute('datetime')))
     if (starts.join() !== '2026-10-06T08:00:00Z') throw new Error(`selected day starts ${starts}`)
     if (consultations.length !== 1) throw new Error(`${consultations.length} evaluation consultations`)
   }
-  const rows = (page) => summary(page).locator('ol > li > button')
+  const rows = (page) => summary(page).locator('[data-candidate-row]')
   const panel = (page) => summary(page).locator('[data-candidate-panel]')
   async function expectSelected(page, expected) {
     const states = await rows(page).evaluateAll((items) => items.map((row) => row.getAttribute('aria-pressed') === 'true'))
@@ -131,11 +132,14 @@ function scenarios(base) {
     const consultations = []
     page.on('request', (request) => request.url().endsWith('/evaluation') && consultations.push(request.url()))
     await page.goto(`${base}${path(prefix, staticRoute)}`)
-    const select = summary(page).getByLabel('Día')
-    await select.waitFor({ timeout: WAIT_MS })
+    const daysGroup = summary(page).getByRole('group', { name: 'Día' })
+    await daysGroup.waitFor({ timeout: WAIT_MS })
     await expectSelected(page, [true, false])
     if (await panel(page).getAttribute('aria-label') !== `${text.panelFor} ${text.firstWindow}`) throw new Error('panel is not named after the selected window')
-    await expectText(panel(page), text.wind)
+    const wind = panel(page).locator('[data-indicator="wind"]')
+    await expectText(wind, '12 km/h')
+    await expectText(wind, 'dirección 225°')
+    await expectText(wind, text.wind)
     await expectText(panel(page), text.snow)
     const [first, second] = [0, 1].map((index) => rows(page).nth(index))
     await focusByTab(page, second)
@@ -143,11 +147,10 @@ function scenarios(base) {
     await expectSelected(page, [false, true])
     await assertFocused(second)
     await expectText(panel(page).locator('[data-principal]'), text.principal)
-    await select.focus()
-    await select.selectOption('2026-10-06')
+    await daysGroup.locator('[data-day-date="2026-10-06"]').press('Enter')
     await expectSelected(page, [true])
     await expectText(panel(page), text.absence)
-    await select.selectOption('2026-10-05')
+    await daysGroup.locator('[data-day-date="2026-10-05"]').press('Enter')
     await expectSelected(page, [true, false])
     await focusByTab(page, second)
     await page.keyboard.press('Enter')
@@ -170,9 +173,8 @@ function scenarios(base) {
     await expectExact(contextTerm(page, text.consultedAt), text.opening)
     await expectExact(contextTerm(page, text.runAge), '25 h 0 min 0 s')
     await expectText(forecastContext(page).locator('[data-run-warning]'), text.stale)
-    const select = summary(page).getByLabel(text.day)
-    await select.focus()
-    await select.selectOption('2026-10-06')
+    const daysGroup = summary(page).getByRole('group', { name: text.day })
+    await daysGroup.locator('[data-day-date="2026-10-06"]').press('Enter')
     await focusByTab(page, rows(page).nth(0))
     await page.keyboard.press('Enter')
     await focusByTab(page, control)
@@ -183,7 +185,7 @@ function scenarios(base) {
     await expectExact(control, text.retry)
     await expectExact(contextTerm(page, text.consultedAt), text.opening)
     await expectText(forecastContext(page).locator('[data-run-warning]'), text.stale)
-    if (await select.inputValue() !== '2026-10-06') throw new Error('failed update lost the selected day')
+    if (await daysGroup.getByRole('button', { pressed: true }).getAttribute('data-day-date') !== '2026-10-06') throw new Error('failed update lost the selected day')
     await expectSelected(page, [true])
     await page.keyboard.press('Enter')
     await expectText(forecastContext(page).getByRole('status'), text.updated)
@@ -192,7 +194,7 @@ function scenarios(base) {
     await expectExact(contextTerm(page, text.runAge), '2 h 30 min 0 s')
     if (await forecastContext(page).locator('[data-run-warning]').count() !== 0) throw new Error('stale warning outlived its run')
     await expectText(page.locator('article > [role="status"]'), text.replaced)
-    if (await select.inputValue() !== '2026-10-06') throw new Error('update lost the selected day')
+    if (await daysGroup.getByRole('button', { pressed: true }).getAttribute('data-day-date') !== '2026-10-06') throw new Error('update lost the selected day')
     await expectSelected(page, [true])
     if (consultations.length !== 3) throw new Error(`${consultations.length} evaluation consultations`)
   }
@@ -217,18 +219,18 @@ function scenarios(base) {
     ...(officialSmoke ? officialMapSmoke(base, path) : []),
     ...navigationScenarios(base, shellPayload),
     ['gl refresh keeps the earlier result and recovers by keyboard', refreshFailure('gl'), forecastRefresh('', {
-      locale: 'gl', day: 'Día', consultedAt: 'Consulta da predición', runAge: 'Antigüidade da execución',
+      locale: 'gl', day: 'Día', consultedAt: 'Consultada', runAge: 'Antigüidade na consulta',
       opening: 'luns, 5/10/2026, 09:12 (UTC+02:00)', refreshed: 'luns, 5/10/2026, 10:30 (UTC+02:00)',
-      stale: 'Antigüidade indicada no aviso: 24 h 0 min 0 s.', refresh: 'Actualizar predición', retry: 'Reintentar',
-      failed: 'Non foi posible actualizar a predición.', updated: 'Predición actualizada.',
-      replaced: 'Ruta cargada coa publicación vixente',
+      stale: 'Predición antiga: leva 24 h 0 min 0 s sen actualizarse e xa debería haber unha máis recente.', refresh: 'Actualizar predición', retry: 'Reintentar',
+      failed: 'Non puidemos actualizar a predición.', updated: 'Predición actualizada.',
+      replaced: 'Amósase a versión actual da ruta, que pode diferir da que estaba en pantalla.',
     })],
     ['es refresh keeps the earlier result and recovers by keyboard', refreshFailure('es'), forecastRefresh('/es', {
-      locale: 'es', day: 'Día', consultedAt: 'Consulta de la predicción', runAge: 'Antigüedad de la ejecución',
+      locale: 'es', day: 'Día', consultedAt: 'Consultada', runAge: 'Antigüedad en la consulta',
       opening: 'lunes, 5/10/2026, 09:12 (UTC+02:00)', refreshed: 'lunes, 5/10/2026, 10:30 (UTC+02:00)',
-      stale: 'Antigüedad indicada en el aviso: 24 h 0 min 0 s.', refresh: 'Actualizar predicción', retry: 'Reintentar',
-      failed: 'No ha sido posible actualizar la predicción.', updated: 'Predicción actualizada.',
-      replaced: 'Ruta cargada con la publicación vigente',
+      stale: 'Predicción antigua: lleva 24 h 0 min 0 s sin actualizarse y ya debería haber una más reciente.', refresh: 'Actualizar predicción', retry: 'Reintentar',
+      failed: 'No pudimos actualizar la predicción.', updated: 'Predicción actualizada.',
+      replaced: 'Se muestra la versión actual de la ruta, que puede diferir de la que estaba en pantalla.',
     })],
     ['gl refresh of a withdrawn route focuses the unavailable message', withdrawalAnswer('gl'),
       refreshWithdrawal('', 'gl', 'Esta ruta non está dispoñible.')],
@@ -237,60 +239,60 @@ function scenarios(base) {
     ['static gl HTML precedes the live summary', [], async (page) => {
       const html = await (await fetch(`${base}${path('', staticRoute)}`)).text()
       // Facts and the documented methodology are static; no evaluated window is.
-      if (!html.includes(staticRoute.name.gl) || html.includes('Condición limitante principal') || html.includes('<ol')) {
+      if (!html.includes(staticRoute.name.gl) || html.includes('Factor limitante') || html.includes('<ol')) {
         throw new Error('static HTML is not facts-only')
       }
       await page.goto(`${base}${path('', staticRoute)}`)
-      await expectText(summaryStatus(page), 'Valoración meteorolóxica cargada.')
-      await expectText(rows(page).nth(1), 'Mixta Condición limitante principal: vento')
-      const starts = await summary(page).locator('ol > li > button time:first-child').evaluateAll((times) => times.map((time) => time.getAttribute('datetime')))
+      await expectText(summaryStatus(page), 'Valoración lista.')
+      await expectText(rows(page).nth(1), 'Mixta Factor limitante: vento')
+      const starts = await summary(page).locator('[data-candidate-row] time:first-child').evaluateAll((times) => times.map((time) => time.getAttribute('datetime')))
       if (starts.join() !== '2026-10-05T08:00:00Z,2026-10-05T09:00:00Z') throw new Error(`candidate starts ${starts}`)
-      await expectText(panel(page).locator('[data-panel-summary]'), 'luns, 5/10/2026, 10:00 (UTC+02:00)')
+      await expectText(panel(page).locator('[data-panel-summary]'), '10:00–14:00 Favorable')
     }],
-    ['gl day selector filters candidates by keyboard', [], daySelection('', ['luns, 5/10/2026', 'martes, 6/10/2026'], 'martes, 6/10/2026: 1 xanela candidata.')],
-    ['es day selector filters candidates by keyboard', [], daySelection('/es', ['lunes, 5/10/2026', 'martes, 6/10/2026'], 'martes, 6/10/2026: 1 ventana candidata.')],
+    ['gl day selector filters candidates by keyboard', [], daySelection('', ['luns, 5/10/2026', 'martes, 6/10/2026'], 'martes, 6/10/2026: 1 tramo.')],
+    ['es day selector filters candidates by keyboard', [], daySelection('/es', ['lunes, 5/10/2026', 'martes, 6/10/2026'], 'martes, 6/10/2026: 1 tramo.')],
     ['gl candidate conditions are selected by keyboard', [], candidateConditions('', {
-      panelFor: 'Condicións da xanela',
+      panelFor: 'Condicións do tramo',
       firstWindow: 'luns, 5/10/2026, 10:00 (UTC+02:00) – 14:00 (UTC+02:00)',
-      wind: 'Peor observación: 12 km/h, dirección 225°, Punto 2, luns, 5/10/2026, 13:00 (UTC+02:00)',
-      snow: 'Punto 2, luns, 5/10/2026, 12:00 (UTC+02:00): cota de neve próxima ao punto, mínima de 900 m',
-      principal: 'Condición limitante principal: vento, 38 km/h, Punto 1, luns, 5/10/2026, 14:00 (UTC+02:00)',
-      absence: 'Punto 2, martes, 6/10/2026, 12:00 (UTC+02:00): a fonte non ofreceu o dato',
+      wind: 'ás 13:00 · punto 2',
+      snow: 'Punto 2, 12:00: cota de neve preto do punto, mínima de 900 m',
+      principal: 'Vento de 38 km/h ás 14:00 (punto 1)',
+      absence: 'Punto 2, 12:00: a fonte non enviou este dato',
     })],
     ['es candidate conditions are selected by keyboard', [], candidateConditions('/es', {
-      panelFor: 'Condiciones de la ventana',
+      panelFor: 'Condiciones del tramo',
       firstWindow: 'lunes, 5/10/2026, 10:00 (UTC+02:00) – 14:00 (UTC+02:00)',
-      wind: 'Peor observación: 12 km/h, dirección 225°, Punto 2, lunes, 5/10/2026, 13:00 (UTC+02:00)',
-      snow: 'Punto 2, lunes, 5/10/2026, 12:00 (UTC+02:00): cota de nieve próxima al punto, mínima de 900 m',
-      principal: 'Condición limitante principal: viento, 38 km/h, Punto 1, lunes, 5/10/2026, 14:00 (UTC+02:00)',
-      absence: 'Punto 2, martes, 6/10/2026, 12:00 (UTC+02:00): la fuente no ofreció el dato',
+      wind: 'a las 13:00 · punto 2',
+      snow: 'Punto 2, 12:00: cota de nieve cerca del punto, mínima de 900 m',
+      principal: 'Viento de 38 km/h a las 14:00 (punto 1)',
+      absence: 'Punto 2, 12:00: la fuente no envió este dato',
     })],
     ['static es page announces the replaced publication', [], async (page) => {
       await page.goto(`${base}${path('/es', replacedRoute)}`)
       await expectText(page.locator('h1'), replacement.name.es)
-      await expectText(page.locator('article > [role="status"]'), 'Ruta cargada con la publicación vigente')
-      await expectText(summaryStatus(page), 'Valoración meteorológica cargada.')
+      await expectText(page.locator('article > [role="status"]'), 'Se muestra la versión actual de la ruta, que puede diferir de la que estaba en pantalla.')
+      await expectText(summaryStatus(page), 'Valoración lista.')
       await page.waitForFunction((name) => document.title.includes(name), replacement.name.es, { timeout: WAIT_MS })
     }],
     ['evaluation retry recovers on the static gl page', [], async (page) => {
       await page.goto(`${base}${path('', retryRoute)}`)
-      await expectText(summaryStatus(page), 'Non foi posible valorar a predición neste momento.')
+      await expectText(summaryStatus(page), 'Non puidemos valorar a predición agora. Téntao de novo.')
       const retry = summary(page).getByRole('button', { name: 'Reintentar' })
       await focusByTab(page, retry)
       await page.keyboard.press('Enter')
-      await expectText(summaryStatus(page), 'Valoración meteorolóxica cargada.')
+      await expectText(summaryStatus(page), 'Valoración lista.')
       await assertFocused(summary(page).locator('h2'))
       await expectText(page.locator('h1'), retryRoute.name.gl)
     }],
     ['static gl page explains a missing promoted run', [], async (page) => {
       await page.goto(`${base}${path('', noRunRoute)}`)
-      await expectText(summaryStatus(page), 'Non hai ningunha execución da predición dispoñible')
+      await expectText(summaryStatus(page), 'Non hai ningunha predición dispoñible neste momento.')
       if (await summary(page).locator('li, button').count() !== 0) throw new Error('no-run summary offers candidates or retry')
     }],
     ['shell es page explains an exhausted horizon', [shellPayload('/es')], async (page) => {
       await page.goto(`${base}${path('/es', noHorizonRoute)}`)
       await expectText(page.locator('h1'), noHorizonRoute.name.es)
-      await expectText(summaryStatus(page), 'La predicción disponible ya no cubre ninguna hora futura')
+      await expectText(summaryStatus(page), 'La predicción disponible ya no cubre horas futuras.')
       if (await summary(page).locator('li, button').count() !== 0) throw new Error('no-horizon summary offers candidates or retry')
     }],
     ['catalogue link opens the static gl page', [], async (page) => {
