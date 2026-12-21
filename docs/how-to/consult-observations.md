@@ -36,14 +36,17 @@ A ligazón do histórico leva o identificador da estación e a data.
 O resumo presenta a temperatura mínima e máxima, a precipitación acumulada
 e a racha máxima cando hai medidas dispoñibles. Un cero é unha medida e
 «Sen medida» sinala un oco. A calidade indica se o valor é orixinal válido ou
-interpolado. En «Cobertura do arquivo» unha táboa mostra, por magnitude, o
-período entre o primeiro e o último día con valor e cantos días teñen medida,
-con posibles ocos entre esas datas. O resumo identifica a fonte MeteoGalicia e liga a súa licenza.
+interpolado. En «Cobertura do arquivo» unha táboa mostra, por magnitude, a
+data do primeiro e do último día con valor e cantos días teñen medida, con
+posibles ocos entre esas datas, e permite ordenar por calquera columna. O resumo
+identifica a fonte MeteoGalicia e liga a súa licenza.
 
 O detalle horario cárgase ao abrir un día arquivado, amosa primeiro unha
 gráfica por magnitude (diferenciando medidas orixinais válidas e valores
 interpolados, sen unir os ocos sen medida) e presenta na táboa os instantes
-na hora de Galicia co seu desfase UTC. O día do arquivo abrangue as lecturas
+na hora de Galicia co seu desfase UTC. Na táboa, unha soa nota indica que os
+datos son orixinais válidos salvo indicación, e cada lectura con outra
+calidade leva a súa etiqueta. O día do arquivo abrangue as lecturas
 etiquetadas de 01:00 UTC a 00:00 UTC do día seguinte, ambas incluídas.
 Se faltan as medidas diarias, o arquivo só amosa as horas que xa gardara.
 As comparacións poden estar dispoñibles aínda que o día consultado estea
@@ -51,7 +54,7 @@ baleiro. Se falla a carga das horas, podes reintentar mantendo o resumo.
 Nunha pantalla ancha, o formulario e o resumo ocupan unha columna e o
 detalle horario e as comparacións comparten a outra en dúas pestanas. Nunha pantalla estreita, todo
 queda nunha columna, cada táboa desprázase dentro do seu propio recadro e
-a calidade de cada lectura aparece baixo o seu valor.
+a calidade indicada aparece baixo o seu valor.
 Un día arquivado sen rexistros, unha estación ou data inválida e un fallo
 do arquivo teñen avisos distintos.
 

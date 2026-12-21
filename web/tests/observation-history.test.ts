@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
 
+import { numberLocales } from '../app/i18n/numeric-format'
 import ObservationExplorer from '../app/observationhistory/ObservationExplorer.vue'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -27,7 +28,7 @@ it('opens a shared station date and distinguishes measured zero, interpolated da
   expect(view.text()).toContain('Sen medida')
   const coverage = view.get('details tbody tr')
   expect(coverage.get('th[scope="row"]').text()).toBe('Precipitación acumulada')
-  expect(coverage.findAll('td').map(cell => cell.text())).toEqual(['2024-02-29 – 2024-02-29', '1'])
+  expect(coverage.findAll('td').map(cell => cell.text())).toEqual(['29/2/2024', '29/2/2024', '1'])
   view.unmount()
 })
 
@@ -246,6 +247,68 @@ it('loads both views in parallel and shares the selected variable while explorin
     await tab('Detalle horario').trigger('mousedown', { button: 0 })
     expect(tab('Temperatura mínima').attributes('aria-selected')).toBe('true')
     expect(fetch).toHaveBeenCalledTimes(4)
+  } finally {
+    view.unmount()
+  }
+})
+
+it.each([
+  ['gl', '/observacions/', 'Datos orixinais válidos salvo indicación.', 'Orixinal válida', 'Sen medida', 'Data de inicio', 'Data de fin'],
+  ['es', '/es/observaciones/', 'Datos originales válidos salvo indicación.', 'Original válida', 'Sin medida', 'Fecha de inicio', 'Fecha de fin'],
+] as const)('states valid originals once per hourly table and sorts coverage in %s', async (locale, path, legend, original, missing, start, end) => {
+  history.replaceState({}, '', `${path}?station=10124&date=2024-02-29`)
+  const station = { id: 10124, name: 'Santiago-EOAS', firstDate: '2008-01-01', lastDate: '2026-12-08' }
+  const links = { sourceUrl: 'https://abertos.xunta.gal/', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/' }
+  const hour = { instant: '2024-02-29T01:00:00Z', unit: 'ºC' }
+  vi.stubGlobal('fetch', vi.fn(async (request: Request) => {
+    const requested = new URL(request.url).pathname
+    if (requested.endsWith('/hours')) {
+      return Response.json({ ...links, measurements: [
+        { ...hour, parameter: 'TA_MIN_1.5m', value: 9.47, quality: 1 },
+        { ...hour, parameter: 'TA_MAX_1.5m', quality: 1 },
+        { ...hour, parameter: 'PP_SUM_1.5m', value: 2, quality: 3 },
+      ] })
+    }
+    if (requested.endsWith('/comparisons')) return Response.json({ series: [] })
+    if (requested.endsWith('/2024-02-29')) {
+      return Response.json({
+        ...links, station, date: '2024-02-29',
+        coverage: [
+          { parameter: 'TA_MIN_1.5m', firstDate: '2016-01-01', lastDate: '2026-12-20', days: 4007 },
+          { parameter: 'PP_SUM_1.5m', firstDate: '2009-03-05', lastDate: '2026-01-02', days: 512 },
+        ],
+        measurements: [{ parameter: 'TA_MIN_1.5m', value: 7, unit: 'ºC', quality: 1 }],
+      })
+    }
+    return Response.json([station])
+  }))
+  const view = mount(ObservationExplorer, { props: { locale, path } })
+  try {
+    await flushPromises()
+    // Daily cards keep their own quality badge.
+    expect(view.get('dl').text()).toContain(original)
+    const hourly = view.get('[role="tabpanel"][data-state="active"]')
+    const table = hourly.get('table')
+    expect(hourly.text().split(legend)).toHaveLength(2)
+    expect(table.text()).not.toContain(original)
+    const cells = table.get('tbody tr').findAll('td').map(cell => cell.text())
+    expect(cells.slice(0, 2)).toEqual(['9,47 ºC', missing])
+    expect(cells[2]).toMatch(/^2 ºC · /)
+
+    const coverage = view.get('details table')
+    const headers = coverage.findAll('th[scope="col"]')
+    expect(headers.map(cell => cell.text()).slice(1, 3)).toEqual([start, end])
+    const firstRow = () => coverage.get('tbody tr').findAll('td').map(cell => cell.text())
+    const grouped = new Intl.NumberFormat(numberLocales[locale], { useGrouping: 'always' }).format(4007)
+    expect(grouped).not.toBe('4007')
+    if (locale === 'es') expect(grouped).toBe('4.007')
+    expect(firstRow()).toEqual(['1/1/2016', '20/12/2026', grouped])
+    // Dates and day counts sort by value, not by their localized text.
+    await headers[1]!.get('button').trigger('click')
+    expect(headers[1]!.attributes('aria-sort')).toBe('ascending')
+    expect(firstRow()[0]).toBe('5/3/2009')
+    await headers[3]!.get('button').trigger('click')
+    expect(firstRow()[2]).toBe('512')
   } finally {
     view.unmount()
   }

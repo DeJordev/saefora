@@ -117,11 +117,12 @@ function formatMeasure(measure?: ObservationHourlyMeasurement) {
   if (!measure) return { value: text.value.missing, quality: undefined, numericValue: undefined }
   const quality = measure.quality
   const qualityLabels: Partial<Record<number, string>> = text.value.hours.quality
-  const label = quality === 1 ? text.value.original : quality === 5 ? text.value.interpolated : qualityLabels[quality]
+  const label = quality === 5 ? text.value.interpolated : qualityLabels[quality]
   return {
     value: measure.value === undefined ? text.value.missing : `${formatValue.value.format(measure.value)} ${measure.unit}`,
     numericValue: measure.value,
-    quality: label ?? `${text.value.hours.qualityCode} ${quality}`,
+    // Valid originals (quality 1) are stated once above the table, not in every cell.
+    quality: quality === 1 ? undefined : label ?? `${text.value.hours.qualityCode} ${quality}`,
   }
 }
 
@@ -221,6 +222,12 @@ onBeforeUnmount(() => controller.abort())
       />
     </div>
 
+    <p
+      v-if="rows.length"
+      class="m-0 max-w-none text-sm text-ink-muted"
+    >
+      {{ text.hours.originalUnlessStated }}
+    </p>
     <UiDataTable
       v-if="rows.length"
       :caption="text.hours.interval"

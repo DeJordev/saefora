@@ -149,10 +149,11 @@ it('shows the archive coverage as a table with the range and the day count', asy
   const view = await open('es')
 
   const table = view.get('details table')
-  expect(table.findAll('th[scope="col"]').map(cell => cell.text())).toEqual(['Variable', 'Periodo archivado', 'Días con medida'])
+  expect(table.findAll('th[scope="col"]').map(cell => cell.text())).toEqual(['Variable', 'Fecha de inicio', 'Fecha de fin', 'Días con medida'])
   expect(table.get('tbody tr').text()).toContain('Temperatura mínima')
-  expect(table.get('tbody tr').text()).toContain('2008-01-01 – 2026-12-08')
-  expect(table.get('tbody tr').text()).toContain('6500')
+  expect(table.get('tbody tr').text()).toContain('1/1/2008')
+  expect(table.get('tbody tr').text()).toContain('8/12/2026')
+  expect(table.get('tbody tr').text()).toContain('6.500')
 })
 
 it('shows the nearest station even when the preloaded day answers later', async () => {

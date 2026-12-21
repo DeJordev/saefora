@@ -4,7 +4,8 @@ import { computed } from 'vue'
 
 import type { ObservationDay } from '../../generated'
 import type { Locale } from '../i18n/messages'
-import UiDataTable from '../ui/UiDataTable.vue'
+import { formatCalendarDay, numberLocales } from '../i18n/numeric-format'
+import UiDataTable, { type UiDataTableColumn } from '../ui/UiDataTable.vue'
 import UiDisclosure from '../ui/UiDisclosure.vue'
 import UiStatusBadge, { type BadgeTone } from '../ui/UiStatusBadge.vue'
 import { observationMessages } from './messages'
@@ -38,17 +39,27 @@ const rows = computed(() => Object.entries(text.value.fields).map(([parameter, l
   }
 }))
 
-const coverageColumns = computed(() => [
-  { key: 'label', label: text.value.variable, rowHeader: true },
-  { key: 'period', label: text.value.archivedPeriod, numeric: true },
-  { key: 'days', label: text.value.days, numeric: true },
+type CoverageRange = ObservationDay['coverage'][number]
+const coverageRows = computed(() => {
+  // Galician and Spanish only group from five digits unless told otherwise.
+  const formatDays = new Intl.NumberFormat(numberLocales[props.locale], { useGrouping: 'always' })
+  return props.day.coverage.map((range: CoverageRange) => ({
+    range,
+    parameter: range.parameter,
+    label: labels.value[range.parameter] ?? range.parameter,
+    firstDate: formatCalendarDay(range.firstDate, props.locale),
+    lastDate: formatCalendarDay(range.lastDate, props.locale),
+    days: formatDays.format(range.days),
+  }))
+})
+
+type CoverageColumn = UiDataTableColumn<(typeof coverageRows.value)[number]>
+const coverageColumns = computed<CoverageColumn[]>(() => [
+  { key: 'label', label: text.value.variable, rowHeader: true, sortable: true },
+  { key: 'firstDate', label: text.value.firstDate, numeric: true, sortable: true, sortValue: row => row.range.firstDate },
+  { key: 'lastDate', label: text.value.lastDate, numeric: true, sortable: true, sortValue: row => row.range.lastDate },
+  { key: 'days', label: text.value.days, numeric: true, sortable: true, sortValue: row => row.range.days },
 ])
-const coverageRows = computed(() => props.day.coverage.map(range => ({
-  parameter: range.parameter,
-  label: labels.value[range.parameter] ?? range.parameter,
-  period: `${range.firstDate} – ${range.lastDate}`,
-  days: range.days,
-})))
 </script>
 
 <template>
@@ -115,6 +126,7 @@ const coverageRows = computed(() => props.day.coverage.map(range => ({
         :columns="coverageColumns"
         :rows="coverageRows"
         row-key="parameter"
+        :locale="locale"
       />
     </UiDisclosure>
 
