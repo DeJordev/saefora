@@ -49,13 +49,21 @@ Se faltan as medidas diarias, o arquivo só amosa as horas que xa gardara.
 As comparacións poden estar dispoñibles aínda que o día consultado estea
 baleiro. Se falla a carga das horas, podes reintentar mantendo o resumo.
 Nunha pantalla ancha, o formulario e o resumo ocupan unha columna e o
-detalle horario e as comparacións outra. Nunha pantalla estreita, todo
+detalle horario e as comparacións comparten a outra en dúas pestanas. Nunha pantalla estreita, todo
 queda nunha columna, cada táboa desprázase dentro do seu propio recadro e
 a calidade de cada lectura aparece baixo o seu valor.
 Un día arquivado sen rexistros, unha estación ou data inválida e un fallo
 do arquivo teñen avisos distintos.
 
+Na táboa horaria podes buscar por hora ou medida, ordenar polas cabeceiras
+e avanzar por páxinas.
+
 ## Comparar outros anos
+
+Abre «Comparación interanual e contexto estacional» e escolle a variable.
+Se tamén hai datos desa variable no detalle horario, alí queda seleccionada.
+As dúas vistas cargan ao abrir o día. Na táboa anual podes buscar por ano,
+ordenar polas cabeceiras e avanzar por páxinas.
 
 A comparación mostra a mesma data de calendario cando existe e unha xanela
 estacional de 15 días antes e despois. O 29 de febreiro só ten equivalente
@@ -67,7 +75,7 @@ Cada magnitude conta os seus días con medidas orixinais válidas e calcula
 unha mediana por xanela anual. Cando hai datos numéricos, unha gráfica acompaña
 a táboa coa serie anual, a banda de contexto estacional de ±15 días e a mediana
 de referencia. Se contribúen polo menos tres anos, móstrase a
-mediana desas medianas. Con menos anos quedan visibles as filas individuais.
+mediana de referencia, calculada a partir das medianas anuais. Con menos anos quedan visibles as filas individuais.
 As comparativas describen os datos da estación consultada.
 
 Consulta a [referencia da API de observacións](../reference/http-api.md#observacións-históricas)

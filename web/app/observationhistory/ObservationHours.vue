@@ -25,15 +25,10 @@ const controller = new AbortController()
 const status = ref<'loading' | 'unavailable' | 'empty' | 'ready'>()
 const retrying = ref(false)
 const detail = ref<ObservationHours>()
-const selectedParameter = ref('')
+const selectedParameter = defineModel<string>('parameter', { default: '' })
 
 const text = computed(() => observationMessages[props.locale])
-const columns = computed(() => ({
-  'TA_MIN_1.5m': text.value.fields['TA_MIN_1.5m'],
-  'TA_MAX_1.5m': text.value.fields['TA_MAX_1.5m'],
-  'PP_SUM_1.5m': text.value.fields['PP_SUM_1.5m'],
-  'VV_RACHA_10m': text.value.fields['VV_MAX_10m'],
-}))
+const columns = computed(() => text.value.fields)
 const formatTime = computed(() => new Intl.DateTimeFormat(props.locale, {
   timeZone: 'Europe/Madrid',
   day: 'numeric',
@@ -52,7 +47,11 @@ const formatShortTime = computed(() => new Intl.DateTimeFormat(props.locale, {
 const formatValue = computed(() => new Intl.NumberFormat(props.locale))
 
 const measurementsBySlot = computed(() => new Map(
-  (detail.value?.measurements ?? []).map(item => [`${Date.parse(item.instant)}:${item.parameter}`, item]),
+  (detail.value?.measurements ?? []).map((item) => {
+    // The hourly gust uses a distinct archive code from the daily maximum gust.
+    const parameter = item.parameter === 'VV_RACHA_10m' ? 'VV_MAX_10m' : item.parameter
+    return [`${Date.parse(item.instant)}:${parameter}`, item]
+  }),
 ))
 
 const rows = computed(() => {
@@ -70,9 +69,14 @@ const rows = computed(() => {
   })
 })
 
-const tableColumns = computed<UiDataTableColumn[]>(() => [
-  { key: 'label', label: text.value.hours.localTime, rowHeader: true },
-  ...Object.entries(columns.value).map(([key, label]) => ({ key, label, numeric: true })),
+type HourlyColumn = UiDataTableColumn<(typeof rows.value)[number]>
+const tableColumns = computed<HourlyColumn[]>(() => [
+  { key: 'label', label: text.value.hours.localTime, rowHeader: true, sortable: true, sortValue: row => row.instantMs },
+  ...Object.entries(columns.value).map<HourlyColumn>(([key, label], index) => ({
+    key, label, numeric: true, sortable: true,
+    sortValue: row => row.cells[index]?.numericValue,
+    searchValue: row => row.cells[index]?.value ?? '',
+  })),
 ])
 
 const chartParameters = computed(() => {
@@ -110,12 +114,13 @@ const chartTabs = computed(() => chartParameters.value.map(entry => ({
 })))
 
 function formatMeasure(measure?: ObservationHourlyMeasurement) {
-  if (!measure) return { value: text.value.missing, quality: undefined }
+  if (!measure) return { value: text.value.missing, quality: undefined, numericValue: undefined }
   const quality = measure.quality
   const qualityLabels: Partial<Record<number, string>> = text.value.hours.quality
   const label = quality === 1 ? text.value.original : quality === 5 ? text.value.interpolated : qualityLabels[quality]
   return {
     value: measure.value === undefined ? text.value.missing : `${formatValue.value.format(measure.value)} ${measure.unit}`,
+    numericValue: measure.value,
     quality: label ?? `${text.value.hours.qualityCode} ${quality}`,
   }
 }
@@ -153,7 +158,7 @@ onBeforeUnmount(() => controller.abort())
 <template>
   <section
     :aria-labelledby="titleId"
-    class="space-y-4 rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6"
+    class="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6"
   >
     <h3
       :id="titleId"
@@ -182,7 +187,7 @@ onBeforeUnmount(() => controller.abort())
 
     <div
       v-if="activeChart"
-      class="space-y-3"
+      class="min-w-0"
     >
       <UiTabs
         v-if="chartTabs.length >= 2"
@@ -222,6 +227,9 @@ onBeforeUnmount(() => controller.abort())
       :columns="tableColumns"
       :rows="rows"
       row-key="instant"
+      :locale="locale"
+      searchable
+      paginated
       sticky-header
     >
       <template #cell-label="{ row }">

@@ -270,7 +270,7 @@ describe('ObservationHours and ObservationComparisons chart integration', () => 
     }
   })
 
-  it('mounts ObservationChart per comparison series without introducing buttons inside the section', async () => {
+  it('shows the comparison chart and an interactive table after a successful load', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({
       series: [{
         parameter: 'TA_MAX_1.5m',
@@ -295,7 +295,8 @@ describe('ObservationHours and ObservationComparisons chart integration', () => 
     await flushPromises()
 
     expect(wrapper.emitted('loaded')).toHaveLength(1)
-    expect(wrapper.find('button').exists()).toBe(false)
+    expect(wrapper.findAll('button').some(button => button.text() === 'Reintentar las comparaciones')).toBe(false)
+    expect(wrapper.find('input[type="search"]').exists()).toBe(true)
     const chart = wrapper.get('[data-observation-chart]')
     expect(chart.get('figcaption').text()).toContain('Temperatura máxima')
     expect(chart.find('[data-seasonal-band]').exists()).toBe(true)

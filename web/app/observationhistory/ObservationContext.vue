@@ -82,7 +82,7 @@ async function loadInventory(): Promise<void> {
   <section
     ref="section"
     :aria-labelledby="id + '-title'"
-    class="space-y-4 rounded-2xl border border-border bg-surface-subtle p-5 sm:p-6"
+    class="flex flex-col gap-4 rounded-2xl border border-border bg-surface-subtle p-5 sm:p-6"
   >
     <h2
       :id="id + '-title'"
@@ -92,7 +92,7 @@ async function loadInventory(): Promise<void> {
     </h2>
     <div
       v-if="points?.length"
-      class="field m-0 max-w-sm"
+      class="field m-0"
     >
       <label
         :for="id + '-point'"

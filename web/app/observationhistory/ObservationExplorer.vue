@@ -9,6 +9,7 @@ import {
   type ObservationStationInventoryItem,
 } from '../../generated'
 import type { Locale } from '../i18n/messages'
+import UiTabs from '../ui/UiTabs.vue'
 import { seasonalBandFromMedians, type ObservationSeasonalBand } from '../ui/observation-chart'
 import { observationMessages } from './messages'
 import ObservationComparisons from './ObservationComparisons.vue'
@@ -28,6 +29,11 @@ const stations = ref<ObservationStationInventoryItem[]>([])
 const station = ref('')
 const date = ref('')
 const day = ref<ObservationDay>()
+const selectedParameter = ref('TA_MIN_1.5m')
+const detailViews = computed(() => [
+  { value: 'hours', label: text.value.hours.title },
+  { value: 'comparisons', label: text.value.comparisons.title },
+])
 const seasonalByParameter = ref<Partial<Record<string, ObservationSeasonalBand>>>({})
 type Status = 'loading' | 'unavailable' | 'noStations' | 'invalid' | 'empty' | 'positionUnavailable'
 const status = ref<Status | undefined>('loading')
@@ -91,6 +97,7 @@ async function loadDay() {
       return
     }
     if (day.value?.station.id !== result.data.station.id || day.value?.date !== result.data.date) {
+      selectedParameter.value = 'TA_MIN_1.5m'
       seasonalByParameter.value = {}
     }
     day.value = result.data
@@ -124,7 +131,7 @@ function onComparisonsLoaded(series: ObservationComparisonSeries[]) {
       day ? 'lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]' : '',
     ]"
   >
-    <div class="min-w-0 space-y-6">
+    <div class="flex min-w-0 flex-col gap-6">
       <ObservationStationForm
         v-if="stations.length"
         v-model:station="station"
@@ -150,24 +157,32 @@ function onComparisonsLoaded(series: ObservationComparisonSeries[]) {
       />
     </div>
 
-    <div
+    <UiTabs
       v-if="day"
-      class="min-w-0 space-y-6"
+      :key="day.station.id + ':' + day.date"
+      class="min-w-0"
+      :items="detailViews"
+      :aria-label="text.detailViews"
+      keep-panels-mounted
     >
-      <ObservationHours
-        :key="day.station.id + ':' + day.date"
-        :station-id="day.station.id"
-        :date="day.date"
-        :locale="locale"
-        :seasonal-by-parameter="seasonalByParameter"
-      />
-      <ObservationComparisons
-        :key="'comparisons:' + day.station.id + ':' + day.date"
-        :station-id="day.station.id"
-        :date="day.date"
-        :locale="locale"
-        @loaded="onComparisonsLoaded"
-      />
-    </div>
+      <template #hours>
+        <ObservationHours
+          v-model:parameter="selectedParameter"
+          :station-id="day.station.id"
+          :date="day.date"
+          :locale="locale"
+          :seasonal-by-parameter="seasonalByParameter"
+        />
+      </template>
+      <template #comparisons>
+        <ObservationComparisons
+          v-model:parameter="selectedParameter"
+          :station-id="day.station.id"
+          :date="day.date"
+          :locale="locale"
+          @loaded="onComparisonsLoaded"
+        />
+      </template>
+    </UiTabs>
   </div>
 </template>

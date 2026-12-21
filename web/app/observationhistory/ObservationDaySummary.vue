@@ -54,7 +54,7 @@ const coverageRows = computed(() => props.day.coverage.map(range => ({
 <template>
   <section
     aria-labelledby="observation-result"
-    class="space-y-6"
+    class="flex flex-col gap-6"
   >
     <div class="flex flex-wrap items-center justify-between gap-3">
       <h2
@@ -91,7 +91,7 @@ const coverageRows = computed(() => props.day.coverage.map(range => ({
             aria-hidden="true"
           />
         </dt>
-        <dd class="m-0 max-w-none space-y-2.5">
+        <dd class="m-0 max-w-none flex flex-col gap-2.5">
           <div class="text-2xl font-bold tracking-tight tabular-nums text-ink">
             {{ row.value }}
           </div>

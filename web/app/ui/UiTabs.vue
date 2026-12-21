@@ -2,6 +2,7 @@
 /**
  * Accessible horizontal tab list built on Reka UI (`TabsRoot`), supporting
  * arrow-key navigation, controlled `v-model` and optional named panel slots.
+ * Keep panels mounted when their contents must load or retain state while hidden.
  */
 import { computed, useSlots } from 'vue'
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui'
@@ -18,6 +19,7 @@ const props = withDefaults(defineProps<{
   modelValue?: string
   defaultValue?: string
   ariaLabel?: string
+  keepPanelsMounted?: boolean
 }>(), {
   modelValue: undefined,
   defaultValue: undefined,
@@ -40,6 +42,7 @@ function onValueChange(value: string | number): void {
 <template>
   <TabsRoot
     :model-value="modelValue"
+    :unmount-on-hide="!keepPanelsMounted"
     :default-value="modelValue === undefined ? resolvedDefault : undefined"
     class="w-full"
     @update:model-value="onValueChange"

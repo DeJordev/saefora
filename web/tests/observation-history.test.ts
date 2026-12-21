@@ -120,6 +120,9 @@ it.each([
   try {
     await flushPromises()
     expect(fetch.mock.calls[3]?.[0].url).toContain('/days/2024-02-29/comparisons')
+    const comparisonTab = view.findAll('[role="tab"]').find(item => item.text() === title)
+    expect(comparisonTab).toBeDefined()
+    await comparisonTab!.trigger('mousedown', { button: 0 })
     const heading = view.findAll('h3').find(item => item.text() === title)
     expect(heading).toBeDefined()
     const section = view.get(`section[aria-labelledby="${heading?.attributes('id')}"]`)
@@ -128,13 +131,15 @@ it.each([
     await flushPromises()
     expect(section.get('[role="status"]').text()).toBe(failure)
     expect(view.text()).toContain('7 L/m2')
-    await section.get('button').trigger('click')
+    const retry = section.get('button')
+    const retryLabel = retry.text()
+    await retry.trigger('click')
     await flushPromises()
     expect(section.get('[role="status"]').text()).toBe(ready)
     expect(section.get('table').text()).toContain('0 L/m2')
     expect(section.get('table').text()).toContain(noEquivalent)
     expect(section.get('table').text()).toContain('8 L/m2')
-    expect(section.find('button').exists()).toBe(false)
+    expect(section.findAll('button').some(item => item.text() === retryLabel)).toBe(false)
     expect(fetch).toHaveBeenCalledTimes(5)
   } finally {
     view.unmount()
@@ -162,8 +167,85 @@ it('shows no hourly readings for a valid archived day without daily measurements
     await flushPromises()
     expect(view.text()).toContain('Non hai rexistros para esta estación e data.')
     expect(view.text()).toContain('Non hai lecturas horarias para esta estación e data.')
-    expect(view.text()).toContain('Non hai medidas orixinais válidas para a comparación.')
-    expect(view.find('section button').exists()).toBe(false)
+    const comparisonTab = view.findAll('[role="tab"]').find(item => item.text() === 'Comparación interanual e contexto estacional')
+    expect(comparisonTab).toBeDefined()
+    await comparisonTab!.trigger('mousedown', { button: 0 })
+    const panel = view.get('[role="tabpanel"][data-state="active"]')
+    expect(panel.text()).toContain('Non hai medidas orixinais válidas para a comparación.')
+    expect(panel.find('button').exists()).toBe(false)
+  } finally {
+    view.unmount()
+  }
+})
+
+it('loads both views in parallel and shares the selected variable while exploring annual rows', async () => {
+  history.replaceState({}, '', '/observacions/?station=10124&date=2024-02-29')
+  const station = { id: 10124, name: 'Santiago-EOAS', firstDate: '2008-01-01', lastDate: '2026-12-08' }
+  const links = { sourceUrl: 'https://abertos.xunta.gal/', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/' }
+  const hourly = Promise.withResolvers<Response>()
+  const comparisons = Promise.withResolvers<Response>()
+  const fetch = vi.fn(async (request: Request) => {
+    const path = new URL(request.url).pathname
+    if (path.endsWith('/hours')) return hourly.promise
+    if (path.endsWith('/comparisons')) return comparisons.promise
+    if (path.endsWith('/2024-02-29')) {
+      return Response.json({ ...links, station, date: '2024-02-29', coverage: [], measurements: [] })
+    }
+    return Response.json([station])
+  })
+  vi.stubGlobal('fetch', fetch)
+  const view = mount(ObservationExplorer, { props: { locale: 'gl', path: '/observacions/' } })
+  const tab = (label: string) => {
+    const result = view.findAll('[role="tab"]').find(item => item.isVisible() && item.text() === label)
+    expect(result, label).toBeDefined()
+    return result!
+  }
+  const annualTitle = 'Comparación interanual e contexto estacional'
+  const years = Array.from({ length: 12 }, (_, index) => ({
+    year: 2008 + index, validDays: index + 1, seasonalMedian: 12 - index,
+  }))
+
+  try {
+    await flushPromises()
+    expect(fetch.mock.calls.slice(2).map(([request]) => new URL(request.url).pathname.split('/').at(-1)).sort())
+      .toEqual(['comparisons', 'hours'])
+    expect(tab('Detalle horario').attributes('aria-selected')).toBe('true')
+    comparisons.resolve(Response.json({
+      series: [
+        { parameter: 'TA_MIN_1.5m', unit: 'ºC', contributingYears: 12, seasonalMedian: 6.5, years },
+        { parameter: 'VV_MAX_10m', unit: 'm/s', contributingYears: 12, seasonalMedian: 6.5, years },
+        { parameter: 'VV_MAX_10m', unit: 'km/h', contributingYears: 12, seasonalMedian: 6.5, years },
+      ],
+    }))
+    hourly.resolve(Response.json({
+      ...links,
+      measurements: [
+        { instant: '2024-02-29T01:00:00Z', parameter: 'TA_MIN_1.5m', value: 7, unit: 'ºC', quality: 1 },
+        { instant: '2024-02-29T01:00:00Z', parameter: 'VV_RACHA_10m', value: 4, unit: 'm/s', quality: 1 },
+      ],
+    }))
+    await flushPromises()
+    const hourlyPanel = view.get('[role="tabpanel"][data-state="active"]')
+    expect(hourlyPanel.findAll('tbody tr')).toHaveLength(10)
+    await hourlyPanel.get('input').setValue('4 m/s')
+    expect(hourlyPanel.findAll('tbody tr')).toHaveLength(1)
+    expect(hourlyPanel.get('tbody tr').text()).toContain('4 m/s')
+    await tab('Racha máxima').trigger('mousedown', { button: 0 })
+    await tab(annualTitle).trigger('mousedown', { button: 0 })
+    expect(tab('Racha máxima (m/s)').attributes('aria-selected')).toBe('true')
+    await tab('Racha máxima (km/h)').trigger('mousedown', { button: 0 })
+    expect(tab('Racha máxima (km/h)').attributes('aria-selected')).toBe('true')
+    const panel = view.get('[role="tabpanel"][data-state="active"] [role="tabpanel"][data-state="active"]')
+    expect(panel.findAll('tbody tr')).toHaveLength(10)
+    await panel.get('th:last-child button').trigger('click')
+    expect(panel.get('tbody tr th').text()).toBe('2019')
+    await panel.get('input').setValue('2008')
+    expect(panel.findAll('tbody tr')).toHaveLength(1)
+    expect(panel.get('tbody tr th').text()).toBe('2008')
+    await tab('Temperatura mínima').trigger('mousedown', { button: 0 })
+    await tab('Detalle horario').trigger('mousedown', { button: 0 })
+    expect(tab('Temperatura mínima').attributes('aria-selected')).toBe('true')
+    expect(fetch).toHaveBeenCalledTimes(4)
   } finally {
     view.unmount()
   }

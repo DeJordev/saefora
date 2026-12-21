@@ -14,13 +14,13 @@ useHead(siteHead({ locale: 'es', title: text.title, description: text.descriptio
 <template>
   <main
     id="main-content"
-    class="space-y-6"
+    class="flex flex-col gap-6"
   >
-    <div class="space-y-2">
+    <div class="flex flex-col gap-2">
       <h1 class="m-0 font-heading text-3xl font-bold tracking-tight text-ink sm:text-4xl">
         {{ text.title }}
       </h1>
-      <p class="m-0 max-w-3xl text-base leading-relaxed text-ink-muted">
+      <p class="m-0 text-base leading-relaxed text-ink-muted">
         {{ text.description }}
       </p>
     </div>
