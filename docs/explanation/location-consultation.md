@@ -332,7 +332,7 @@ de pantalla.
 ## Días candidatos
 
 `LocationCandidateDays.vue` amosa as xanelas da valoración aceptada día a día.
-Un selector nativo co rótulo «Día» lista só as datas de inicio en
+Os botóns de día (`aria-pressed`) listan só as datas de inicio en
 Europe/Madrid que teñen xanelas, en orde, e parte da primeira. Agrúpanse
 coas funcións compartidas de `hikingevaluation/`: unha xanela que cruza a
 medianoite pertence ao día no que empeza e nomea a data de fin, e as dúas
@@ -341,8 +341,8 @@ día elixido amosa todas as súas xanelas por separado e en orde cronolóxica,
 con todas as categorías; non se filtra por categoría, non se ordena por
 valoración nin se fusionan xanelas.
 
-Un encabezado nomea o día amosado, de xeito que unha páxina impresa sen o
-selector segue dicindo a que día pertencen as xanelas. Cada fila empeza polas
+Un encabezado nomea o día amosado, de xeito que unha páxina impresa sen os
+botóns de día segue dicindo a que día pertencen as xanelas. Cada fila empeza polas
 súas horas, a marca de categoría de `hikingevaluation/CategoryMark.vue`
 (icona, texto e forma, como nas rutas) e a condición limitante principal; os
 estilos das filas son os compartidos con rutas en `styles/components.css`.

@@ -10,7 +10,7 @@ test('answers every request the audited pages make while loading', async (t) => 
   const answers = await Promise.all([
     '/api/v1/health/ready',
     '/api/v1/forecast-status',
-    '/api/v1/routes?limit=20',
+    '/api/v1/routes?limit=100',
     '/api/v1/observation-stations',
   ].map(async (path) => {
     const response = await fetch(`${api.origin}${path}`)
@@ -20,7 +20,7 @@ test('answers every request the audited pages make while loading', async (t) => 
   assert.deepEqual(answers.map(([path, status, type]) => [path, status, type]), [
     ['/api/v1/health/ready', 200, 'application/json; charset=utf-8'],
     ['/api/v1/forecast-status', 200, 'application/json; charset=utf-8'],
-    ['/api/v1/routes?limit=20', 200, 'application/json; charset=utf-8'],
+    ['/api/v1/routes?limit=100', 200, 'application/json; charset=utf-8'],
     ['/api/v1/observation-stations', 200, 'application/json; charset=utf-8'],
   ])
   const [ready, forecast, routes, stations] = answers.map(([, , , body]) => body)
@@ -62,7 +62,7 @@ test('rejects any request the fixtures do not describe', async (t) => {
   t.after(() => api.close())
 
   const answers = await Promise.all([
-    fetch(`${api.origin}/api/v1/routes?limit=20&cursor=next`),
+    fetch(`${api.origin}/api/v1/routes?limit=100&cursor=next`),
     fetch(`${api.origin}/api/v1/routes/ruta-toxa/evaluation`),
     fetch(`${api.origin}/api/v1/forecast-status`, { method: 'POST' }),
   ])

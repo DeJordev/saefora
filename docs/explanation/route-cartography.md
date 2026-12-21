@@ -121,14 +121,15 @@ caixa do seu trazado completo, `[(oeste + leste) / 2, (sur + norte) / 2]`
 segundo `catalogue-map-geometry.ts`. Ese punto pode non estar sobre a ruta nin
 dentro da zona buscada, aínda que o trazado a cruce. Unha caixa degradada nun
 eixe ou nos dous segue tendo marcador; unha caixa non finita, fóra de rango ou
-invertida non o ten, e a súa tarxeta HTML consérvase. Non se piden detalles nin
+invertida non o ten, e a súa fila da táboa consérvase. Non se piden detalles nin
 trazados das rutas.
 
 Os marcadores son botóns HTML co nome da ruta como texto no seu idioma e unha
 nota de posición aproximada; nunca se insire o nome como marcado. Os marcadores
 coincidentes seguen sendo botóns separados na orde das rutas. Activar un só
-avisa ao catálogo; a selección amósase con `aria-pressed`, e nin seleccionar
-nin cargar máis páxinas move o mapa.
+avisa ao catálogo, que leva a táboa á páxina desa ruta e destaca a súa fila;
+a selección amósase con `aria-pressed`, e nin seleccionar nin cargar máis
+bloques move o mapa.
 
 A sesión só comunica os movementos que fai a persoa, non os propios. A zona
 visible convértese nunha área de petición oeste, sur, leste e norte sen

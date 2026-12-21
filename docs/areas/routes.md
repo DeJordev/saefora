@@ -37,54 +37,54 @@ A experiencia web e a valoración meteorolóxica non forman parte destas lectura
 ## Experiencia web
 
 [`web/app/routeexperience`](../../web/app/routeexperience) consome a API
-pública desde o navegador. `RouteCatalogue.vue` pide a primeira páxina de
-20 rutas, coa zona e a duración aplicadas se as hai, a través de `useRouteCataloguePages.ts`, dono das páxinas
-cargadas e da única petición en curso, e amosa na orde recibida o nome, a
-duración editorial exacta (220 minutos son 3 h 40 min), a distancia e o desnivel. Na interface en
+pública desde o navegador. `RouteCatalogue.vue` carga o catálogo completo
+coa zona e a duración aplicadas se as hai a través de
+`useRouteCataloguePages.ts`, dono das rutas cargadas e da única cadea de
+peticións en curso. Pide bloques de `limit=100` e encadea `nextCursor`
+automaticamente baixo o mesmo `AbortController`, sen repetir cursores e cunha
+cota defensiva de 20 bloques. As rutas amósanse nunha `UiDataTable` a ancho
+completo (`catalogue-table.ts`) co nome, a duración editorial exacta (220
+minutos son 3 h 40 min), a distancia, o desnivel e a orixe. Na interface en
 castelán usa o nome revisado en castelán ou, se non existe, o galego marcado
-con `lang="gl"`. Anuncia a carga, o catálogo baleiro, o aviso de máis
-resultados e un erro xenérico con reintento; ao desmontarse cancela a petición
-en curso.
+con `lang="gl"`. A táboa busca polo nome, o código e a orixe, ordena as cinco
+columnas (`aria-sort` nas cabeceiras) e pagina de 10 en 10, ampliable a 25 ou
+50, todo no navegador e sen novas peticións. Anuncia a carga, o catálogo
+baleiro e un erro xenérico con reintento; a confirmación de carga correcta só
+chega aos lectores de pantalla. Ao desmontarse cancela a petición en curso.
 
 Un selector nativo etiquetado «Duración máxima» ofrece calquera duración
 (predeterminada, sen `maxDurationMinutes`) ou ata 2, 4, 6 ou 8 horas (120, 240,
-360 ou 480 minutos). O cambio aplícase de inmediato: cancela a petición
-anterior, retira as tarxetas e o aviso de máis resultados, anuncia a carga e
-pide unha primeira páxina nova sen cursor, mantendo o foco no selector. O
-servidor filtra a duración editorial sen redondear, polo que ata 4 h inclúe
-3 h 40 min e exclúe 4 h 10 min; o compoñente non filtra nin ordena as
-tarxetas. Cun límite activo, un resultado baleiro indica que ningunha ruta se
-axusta á duración escollida. Un erro conserva o límite e o reintento pídeo de
-novo; unha resposta ou reintento obsoletos non cambian o resultado, o estado
-nin o foco.
+360 ou 480 minutos). O cambio aplícase de inmediato: cancela a cadea
+anterior, retira a táboa, anuncia a carga e volve cargar o catálogo desde a
+primeira petición sen cursor, mantendo o foco no selector. O servidor filtra a
+duración editorial sen redondear, polo que ata 4 h inclúe 3 h 40 min e exclúe
+4 h 10 min. Cun límite activo, un resultado baleiro indica que ningunha ruta
+se axusta á duración escollida. Un erro conserva o límite e o reintento pídeo
+de novo; unha resposta ou reintento obsoletos non cambian o resultado, o
+estado nin o foco.
 
-Se a resposta trae `nextCursor`, despois das tarxetas aparece o botón nativo
-«Cargar máis» («Cargar más»). Cada activación pide unha soa páxina de 20 co
-mesmo límite de duración e o cursor opaco exacto da última páxina correcta;
-non hai desprazamento infinito, precarga nin reintento automático, e o
-catálogo non indica totais. Mentres carga, as tarxetas e o selector seguen
-dispoñibles, o estado anuncia a carga e o botón segue enfocado sen pedir dúas
-veces a mesma páxina. As rutas novas engádense na orde recibida e o foco pasa
-á ligazón da primeira delas. Sen novo cursor, o botón desaparece e anúnciase
-«Non hai máis rutas»; unha páxina adicional baleira tamén remata o catálogo,
-aínda que traia cursor, e se o foco estaba no botón pasa a esa mensaxe. Se a
-páxina falla, as tarxetas consérvanse, anúnciase un erro xenérico e o mesmo
-botón, agora «Reintentar», pide de novo esa páxina co mesmo cursor. O foco só
-se move se o visitante segue no botón. Cambiar a duración cancela a carga
-pendente, descarta as páxinas engadidas e volve á primeira páxina; unha
-resposta obsoleta non engade rutas nin move o foco. Cada páxina relé a
-elixibilidade, polo que o catálogo non é unha instantánea inmutable.
+Se falla un bloque posterior ao primeiro, as rutas xa recibidas quedan na
+táboa, anúnciase que non chegaron todas e debaixo aparece «Reintentar», que
+retoma a cadea co cursor opaco exacto do bloque fallido; se se alcanza a
+cota de bloques, o mesmo botón chámase «Cargar o resto». Se o foco estaba no
+botón cando chega o seguinte bloque, a táboa vai á páxina da primeira ruta
+nova e o foco pasa á súa ligazón ou, se non hai rutas novas, á liña de
+estado, que anuncia «Xa están todas as rutas». Un bloque
+adicional baleiro remata o catálogo aínda que traia cursor. Cambiar a duración
+cancela a carga pendente e volve empezar; unha resposta obsoleta non engade
+rutas nin move o foco. Cada carga relé a elixibilidade, polo que o catálogo
+non é unha instantánea inmutable.
 
 As páxinas `/rutas/` (galego, canónica) e `/es/rutas/` montan o compoñente.
 A xeración estática produce para elas só unha carcasa de carga xenérica, co
-selector na opción predeterminada e sen datos de rutas nin peticións á API; as rutas chegan no navegador, polo que as
-tarxetas requiren JavaScript. Pasan ao catálogo o estilo de cartografía
-configurado, así que antes da lista aparece o mapa opcional
-`RouteCatalogueMap.vue`, cos marcadores aproximados das rutas cargadas e a
-busca explícita por zona ([cartografía](../explanation/route-cartography.md)).
-Cada tarxeta é `RouteCatalogueCard.vue`. A lista non usa `content-visibility`,
-porque a altura estimada das tarxetas sen pintar desprazaría a posición que
-restaura a volta desde o detalle. As dúas páxinas declaran
+selector na opción predeterminada e sen datos de rutas nin peticións á API; as rutas chegan no navegador, polo que a
+táboa require JavaScript. Pasan ao catálogo o estilo de cartografía
+configurado, así que antes da táboa aparece o mapa opcional e pregable
+`RouteCatalogueMap.vue`, cos marcadores aproximados de todas as rutas
+cargadas e a busca explícita por zona
+([cartografía](../explanation/route-cartography.md)). Premer un marcador
+leva a táboa á páxina desa ruta, borra a busca se a ocultaba, destaca a fila
+e desprázaa á vista (`block: 'nearest'`). As dúas páxinas declaran
 a cabeceira HTML común de `sitechrome/site-head.ts` coa súa descrición.
 
 O detalle dunha ruta publicada declara a mesma cabeceira común: título co
@@ -118,10 +118,10 @@ actual do historial, sen perder o outro filtro nin as claves alleas e sen
 mover o foco. Cada cambio de duración tamén substitúe a entrada actual, polo
 que Atrás non percorre as escollas. Cunha zona aplicada, un resultado baleiro
 indica que non hai rutas nesa zona, coa duración escollida se a hai. A
-recarga ou unha ligazón compartida piden só a primeira páxina. Ao volver
+recarga ou unha ligazón compartida volven cargar o catálogo completo. Ao volver
 dunha ruta aberta desde o catálogo na mesma lapela, tanto co botón Atrás
-como coa ligazón visible do detalle, reaparecen as tarxetas cargadas, a
-continuación e a posición sen pedir nada
+como coa ligazón visible do detalle, reaparecen as rutas cargadas, a
+continuación pendente e a posición sen pedir nada
 ([volver ao catálogo](../explanation/route-navigation.md#volver-ao-catálogo)).
 `npm --prefix web run verify-static` comproba os metadatos de idioma e que a
 carcasa non contén feitos nin ligazóns de rutas. A única excepción admitida é
@@ -204,14 +204,17 @@ volve á escolla inicial. Escoller non fai ningunha consulta nin move o foco, e
 sen JavaScript o HTML conserva a lista e o detalle da xanela inicial.
 `CandidateConditions.vue` é ese panel, nomeado polas horas da xanela, e amosa
 nunha grella de dúas por dúas os catro indicadores de condición sempre na orde
-precipitación, vento, temperatura e luz diurna, coa súa categoría en texto, a peor categoría cos datos coñecidos e
-a peor observación se a resposta as trae; se non hai peor observación, dio,
+precipitación, vento, temperatura e luz diurna, coa súa categoría en texto e
+o valor principal da peor observación destacado se a resposta a trae; a
+categoría cos datos dispoñibles só aparece cando falta algún dato nese
+indicador ou a súa categoría é incompleta. Se non hai peor observación, dio,
 sen inventar valor, punto nin instante. Os valores van en mm de precipitación
 horaria, km/h coa dirección en graos se existe, e °C, co formato numérico do
 idioma e ata 17 cifras significativas para conservar os valores de dobre precisión,
 sen redondeo nin conversión adicionais; cero e temperaturas negativas
-son valores reais. Cada punto nómease pola súa orde editorial («Punto 1») e
-cada instante en Europe/Madrid coa súa data e diferenza con UTC; na luz diurna
+son valores reais. Cada punto nómease pola súa orde editorial («punto 1») e
+cada instante en forma breve na hora de Europe/Madrid (`ás 13:00 · punto 2`),
+sen repetir a data nin a diferenza con UTC do día; na luz diurna
 amósanse o instante valorado, a saída e a posta do sol, ou, se a xanela
 remata na data UTC seguinte sen información solar do día de inicio, ese
 motivo en lugar das horas do sol. Cada ausencia aparece
@@ -222,7 +225,8 @@ só aparece, coa súa evidencia, se a resposta a trae; os indicadores empatados
 seguen visibles coa súa categoría. Un bloque separado de neve amosa as cotas,
 as cotas non dispoñibles e os avisos informativos de cota próxima ao punto,
 explica que non cambian a categoría e que a falta de avisos non quere dicir
-que non haxa neve; se non hai datos de neve, dio sen inventar ningún achado.
+que non haxa neve; se non hai lecturas, cotas non dispoñibles nin avisos, ocupa
+unha soa liña discreta sen inventar ningún achado.
 
 `RouteForecastContext.vue` indica que consulta e que execución produciron a
 valoración amosada. Sempre amosa o instante da consulta e, só cando o

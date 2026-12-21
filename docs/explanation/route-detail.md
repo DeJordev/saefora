@@ -160,16 +160,18 @@ fai ningunha consulta nin cambia a publicación: o día aceptado escríbese en
 [navegación compartible](route-navigation.md#día-do-detalle), e non se garda
 no navegador.
 
-Cada xanela da lista leva fóra do despregable as horas, a categoría e a
-condición limitante principal subministrada, e dentro a súa evidencia de
-condicións (`CandidateConditions.vue`). Os despregables ábrense de forma
-independente, polo que poden quedar varios abertos á vez, e o seu estado
-aberto é só presentación. Todos volven pecharse ao cambiar de día, tamén ao
-volver a un día anterior, e con cada nova valoración, aínda que traia os mesmos
-inicios e o mesmo día; volver debuxar a mesma valoración non os pecha. Unha
-ruta nova ou unha nova montaxe empeza con todos pechados, e mentres carga ou
-falla a valoración non queda evidencia anterior visible. Pechalos é volver
-montalos: non se move o foco nin se compite co foco do reintento.
+O día escóllese con botóns (`aria-pressed`) e a diferenza con UTC aparece
+unha soa vez xunto a eles. As xanelas do día preséntanse como Master-Detail
+(`CandidateMasterDetail.vue`): a liña temporal e a lista compacta escollen a
+xanela que detalla un único panel de condicións (`CandidateConditions.vue`).
+`night-groups.ts` agrupa dúas ou máis xanelas contiguas con luz diurna
+desfavorable nun bloque pregado na lista e na liña temporal, sen ocultar,
+filtrar nin volver valorar ningunha: o bloque desprégase e prégase con
+`aria-expanded`. Ao recibir un día ábrese o grupo que contén a xanela
+escollida ou, se todo o día carece de luz, o único grupo; escoller unha xanela
+dun grupo pregado ábreo. O estado aberto é só presentación: cambiar de día ou
+recibir unha nova valoración volve calculalo. Mentres carga ou falla a
+valoración non queda evidencia anterior visible.
 
 Cada apertura válida, tamén a dunha publicación estática, fai unha soa
 consulta en directo despois de montar a páxina. Mentres tanto os feitos
@@ -195,19 +197,19 @@ garda o par publicación-valoración amosado; `RouteDetail.vue` só decide o foc
 Despois do resumo, `RouteForecastContext.vue` amosa a consulta e a execución
 de calquera valoración recoñecida. Só se consulta ao abrir, ao reintentar e
 ao premer «Actualizar predición»: non hai consultas periódicas nin
-reintentos automáticos, e cambiar de día ou abrir condicións non consulta. O
-botón só se ofrece cando hai un par recoñecido que non é un fallo temporal;
+reintentos automáticos, e cambiar de día, escoller xanela ou abrir un grupo
+nocturno non consulta. O botón só se ofrece cando hai un par recoñecido que non é un fallo temporal;
 nese caso o reintento do resumo segue sendo o único control.
 
 Mentres se actualiza, o par anterior segue enteiro: feitos, token,
-valoración, instante de consulta, execución, día escollido e despregables
-abertos, que seguen funcionando. O botón segue no seu sitio con
+valoración, instante de consulta, execución, día, xanela escollida e grupos
+nocturnos abertos, que seguen funcionando. O botón segue no seu sitio con
 `aria-disabled`, unha segunda activación non fai nada e anúnciase que se
 amosa a consulta anterior. Unha resposta recoñecida que non sexa un fallo
 temporal substitúe todo o par á vez, tamén cando trae menos xanelas, ningunha
 ou unha duración non admitida; conserva o día se aínda ten xanelas ou volve
-ao primeiro cun aviso, pecha os despregables e anuncia a publicación vixente
-se cambiou o token. Calquera outra resposta (transporte, HTTP, publicación ou
+ao primeiro cun aviso, recalcula os grupos abertos e anuncia a publicación
+vixente se cambiou o token. Calquera outra resposta (transporte, HTTP, publicación ou
 valoración inválidas, ou `temporary_failure` aínda que traia outro token)
 conserva o par anterior coas súas datas, anuncia que non se puido actualizar
 e o mesmo botón pasa a «Reintentar». Un 400 ou 404 retira o par e amosa a

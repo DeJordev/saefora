@@ -313,7 +313,7 @@ as auditorías con peso que deixaron unha categoría por baixo de 100. Serve
 `web/.output/public` en loopback e usa o Chromium de Playwright. Reenvía `/api/`
 a unha API de fixtures en loopback (`web/scripts/audit-fixture-api.mjs`) que
 responde só ás peticións que esas páxinas fan ao cargar: dispoñibilidade, estado
-da predición, a primeira páxina do catálogo, o inventario de estacións e o día
+da predición, o primeiro bloque de 100 rutas do catálogo, o inventario de estacións e o día
 arquivado que Observacións precarga, coas súas horas e comparacións. Así o
 catálogo, Observacións e o estado do servizo audítanse xa cargados, sen base de
 datos nin provedor. Os mapas do catálogo e de Localizacións cargan ao hidratar
@@ -1084,10 +1084,10 @@ consultas en total; en galego e en castelán, a actualización dunha ruta
 retirada despois de abrila, que retira feitos e valoración e move o foco á
 mensaxe de ruta non dispoñible; o HTML estático galego con feitos e a metodoloxía documentada, sen xanelas,
 antes de JavaScript e despois
-o resumo en directo coas xanelas do primeiro día; en galego e en castelán, o
-selector «Día» alcanzado por teclado, que ofrece só os dous días con xanelas,
-filtra ao momento as do día escollido sen outra consulta, mantén o foco e
-anuncia o día e o número de xanelas; en galego e en castelán, as
+o resumo en directo coas xanelas do primeiro día; en galego e en castelán, os
+botóns de día alcanzados por teclado, que ofrecen só os dous días con xanelas,
+filtran ao momento as do día escollido sen outra consulta, manteñen o foco e
+anuncian o día e o número de xanelas; en galego e en castelán, as
 liñas das xanelas no Master-Detail, que se escollen por teclado con Intro e
 Espazo mantendo o foco, e a liña temporal, cunha soa parada de tabulación na
 barra escollida e frechas que moven a escolla; o panel único amosa a peor

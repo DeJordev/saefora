@@ -43,13 +43,13 @@ obxectivos de pronóstico nin un destino de retorno arbitrario.
 Co mapa do catálogo activo, mover ou achegar o mapa non escribe a URL nin pide
 rutas. «Buscar nesta zona» aplica a zona visible como `bbox` coa duración
 escollida, substitúe a entrada actual do historial conservando as claves
-alleas, esquece a orixe de retorno e pide unha primeira páxina nova sen
-cursor. «Ver toda Galicia» só retira `bbox`, conserva a duración e tamén
+alleas, esquece a orixe de retorno e volve cargar o catálogo desde a primeira
+petición sen cursor. «Ver toda Galicia» só retira `bbox`, conserva a duración e tamén
 volve empezar. Cambiar a duración usa a zona aplicada, nunca unha vista do
 mapa aínda sen buscar. A vista pendente e a ruta seleccionada no mapa non
-entran na URL. Mentres a nova páxina carga desaparecen as tarxetas, os
+entran na URL. Mentres a nova carga está en curso desaparecen a táboa, os
 marcadores e a selección anteriores, e unha resposta obsoleta non cambia nada;
-as páxinas seguintes engaden tarxetas e marcadores sen mover o mapa.
+os bloques seguintes engaden filas e marcadores sen mover o mapa.
 
 ## Día do detalle
 
@@ -75,7 +75,7 @@ pode recuperalo. Os cambios da consulta tampouco volven valorar a ruta.
 
 Un clic ordinario nunha ruta do catálogo abre o detalle na mesma lapela sen
 recargar a páxina e lembra esa exploración: os filtros aplicados, todas as
-tarxetas cargadas, o cursor opaco seguinte e o estado da continuación. Se ao
+rutas cargadas, o cursor opaco seguinte e o estado da continuación. Se ao
 saír había unha páxina pendente, a petición cancélase e a continuación queda
 dispoñible para pedila de novo co mesmo cursor. Ao volver a esa mesma entrada
 do historial, o catálogo móstrase de inmediato sen pedir nada, o enrutador

@@ -1,7 +1,7 @@
 /**
  * Loopback fixture API for the Lighthouse audit. It answers exactly the GET
  * requests the audited pages make while loading (readiness, forecast status,
- * the first catalogue page, the station inventory and the archived day the
+ * the catalogue's first batch of 100, the station inventory and the archived day the
  * observations page preloads, with its hours and comparisons) with fixed payloads
  * shaped like the e2e fixtures, so data pages are audited in their loaded
  * state without a database or provider. Any other request answers 404, which
@@ -51,7 +51,7 @@ const hourlyTemperatures = [7.1, 6.8, 6.5, 6.2, 6, 5.9, 5.8, 6.1, 6.9, 8.2, 9.6,
 const answers = new Map([
   ['/api/v1/health/ready', { status: 'ready' }],
   ['/api/v1/forecast-status', { promotedRun: { referenceTime: '2026-12-01T00:00:00Z', stale: false } }],
-  ['/api/v1/routes?limit=20', { items: routes }],
+  ['/api/v1/routes?limit=100', { items: routes }],
   ['/api/v1/observation-stations', stations],
   [preloadedDay, {
     ...links,

@@ -108,9 +108,11 @@ describe('UiDataTable', () => {
     const firstRow = table.findAll('tbody tr')[0]!
     expect(firstRow.get('th').attributes('scope')).toBe('row')
     expect(firstRow.get('th').text()).toBe('01:00')
+    expect(firstRow.get('th').classes()).toContain('align-middle')
     const cells = firstRow.findAll('td')
     expect(cells.map(cell => cell.text())).toEqual(['12,5 °C', 'Orixinal'])
-    expect(cells[0]!.classes()).toEqual(expect.arrayContaining(['tabular-nums', 'text-end']))
+    expect(cells[0]!.classes()).toEqual(expect.arrayContaining(['align-middle', 'tabular-nums', 'text-end']))
+    expect(cells[1]!.classes()).toContain('align-middle')
     expect(cells[1]!.classes()).not.toContain('tabular-nums')
   })
 

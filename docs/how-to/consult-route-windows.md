@@ -18,16 +18,20 @@ descrición revisados en castelán cando existen e, se non, os galegos marcados
 como tales. Non hai tradución automática. Unha ruta importada dunha fonte aberta
 leva ese rótulo e conserva o nome que lle dá a fonte.
 
-O catálogo mostra as 20 primeiras rutas nunha orde estable, co nome, a
-duración prevista, a distancia e o desnivel. Para limitar a duración, escolle
+O catálogo carga todas as rutas que cumpren os filtros e móstraas nunha
+táboa co nome, a duración prevista, a distancia, o desnivel e a orixe (manual
+ou importada). Escribe no buscador «Buscar rutas» para filtrar polo nome ou o
+código sen pedir nada ao servidor; preme a cabeceira dunha columna para
+ordenar por ela e volve premela para inverter a orde. A táboa amosa 10 rutas
+por páxina, ampliables a 25 ou 50, cos botóns de páxina anterior e seguinte e
+o texto «Mostrando X–Y de Z». Para limitar a duración, escolle
 unha opción en «Duración máxima»: «Calquera duración» («Cualquier duración»)
 ou de «Ata 2 h» a «Ata 8 h» («Hasta 2 h» a «Hasta 8 h»). O filtro compara a duración prevista exacta, sen redondear: «Ata
 4 h» inclúe unha ruta de 3 h 40 min e exclúe unha de 4 h 10 min.
 
-Se hai máis rutas, «Cargar máis» («Cargar más») engade a seguinte páxina de 20
-debaixo das xa cargadas. Cando non quedan, anúnciase «Non hai máis rutas» («No hay más rutas»). Se
-unha páxina falla, as rutas xa cargadas quedan e o mesmo botón pasa a
-«Reintentar». O catálogo non mostra totais nin carga páxinas soas.
+A páxina pide as rutas en bloques de 100 e encadea os seguintes ata
+recibilas todas. Se un bloque posterior falla, as rutas xa recibidas quedan na
+táboa, un aviso indícao e «Reintentar» pide de novo o bloque que faltaba.
 
 ## 2. Buscar nunha zona co mapa
 
@@ -35,13 +39,15 @@ O mapa carga só ao abrir a páxina e a lista funciona sen el. A páxina avisa d
 que a cartografía chega dos servidores do Instituto Geográfico Nacional (IGN),
 que reciben o teu enderezo IP e a zona que miras.
 
-Cada ruta cargada na lista ten un marcador aproximado, situado no centro da
-caixa do seu trazado; pode non estar sobre a ruta. O mapa só mostra as rutas
-cargadas: se quedan páxinas, dío.
+Cada ruta cargada na táboa ten un marcador aproximado, situado no centro da
+caixa do seu trazado; pode non estar sobre a ruta. Ao premer un marcador, a
+táboa salta á páxina desa ruta, destaca a súa fila e desprázase ata ela; se a
+busca a ocultaba, a busca bórrase. «Ocultar mapa» («Ocultar mapa») prega o
+mapa e a táboa segue igual.
 
 Mover ou achegar o mapa non cambia os resultados. Para filtrar pola zona
 visible, preme «Buscar nesta zona» («Buscar en esta zona»): o catálogo volve
-empezar desde a primeira páxina con esa zona e a duración escollida. «Ver toda
+cargar as rutas con esa zona e a duración escollida. «Ver toda
 Galicia» retira a zona. As regras completas están en
 [cartografía das rutas](../explanation/route-cartography.md#bloque-do-mapa-do-catálogo).
 
@@ -63,7 +69,7 @@ fonte, a autoría, a atribución, a licenza e as datas, e a duración di se é a
 indicada pola fonte ou unha estimación. Sae Fora non comprobou o estado nin o
 acceso destas rutas: consúltaos na fonte e no lugar.
 
-A «Duración valorada» é a prevista redondeada á hora superior: 3 h 40 min
+A valoración usa a duración prevista redondeada á hora superior: 3 h 40 min
 valóranse como 4 h. A valoración só cobre rutas de ata 12 h redondeadas. Unha
 ruta máis longa segue no catálogo coa súa duración real, pero non recibe
 xanelas nin se substitúe por unha máis curta.
@@ -74,11 +80,17 @@ Unha xanela candidata é un posible inicio da ruta na hora indicada, con toda
 a duración valorada. As xanelas comezan en horas en punto desde a consulta e
 chegan ata onde alcanza a predición dispoñible, non a un número fixo de días.
 
-O selector «Día» ofrece só os días con xanelas, segundo a data local de inicio
-en Europe/Madrid, e comeza no primeiro. O encabezado do día indica unha soa vez
-a data e a diferenza con UTC (por exemplo, `mércores, 21/10/2026 (UTC+02:00)`).
-Debaixo, unha liña temporal resume as horas, as formas e as categorías das
-xanelas dese día, e unha lista compacta dedica unha liña a cada xanela: horas
+Os botóns de día ofrecen só os días con xanelas, segundo a data local de
+inicio en Europe/Madrid, e comeza no primeiro; o botón escollido marca
+`aria-pressed`. Xunto a eles aparece unha soa vez a diferenza con UTC (por
+exemplo, `UTC+02:00`). Unha etiqueta no título indica a duración valorada,
+por exemplo «Tramos de 4 h (ruta de 3 h 40 min)», e só nomea a duración da
+ruta cando o redondeo a cambia. Debaixo, unha liña temporal resume as horas,
+as formas e as categorías das xanelas dese día, e unha lista compacta dedica
+unha liña a cada xanela. Dous ou máis tramos seguidos sen luz diurna
+agrúpanse pregados nunha liña, por exemplo «8 tramos sen luz», tanto na lista
+como na liña temporal; «Mostrar» desprégaos e «Ocultar» volve pregalos. Se a
+xanela escollida está nun grupo, o grupo aparece aberto. Cada liña indica as horas
 de inicio e fin (`10:00–15:00`), «(día seguinte)» se remata despois da
 medianoite, a categoría en texto e, se a resposta a trae, a condición limitante
 principal. Nun día con cambio de hora, as horas da lista conservan a súa
@@ -104,11 +116,13 @@ Espazo) ou a súa barra na liña temporal, onde as frechas, Inicio e Fin
 percorren as xanelas. Escoller non fai outra consulta. Sen JavaScript, a lista
 e as condicións da xanela inicial seguen lexibles. O panel mostra sempre catro
 indicadores nunha grella de dúas por dúas, na orde precipitación, vento,
-temperatura e luz diurna, coa súa categoría e o peor valor coñecido. Cando a
-resposta a trae, indica a condición limitante principal. Os datos ausentes
-aparecen co seu punto, o instante (na luz diurna, a data solar UTC) e a causa,
-como dato non dispoñible. As cotas de
-neve e os seus avisos van á parte e non cambian a categoría.
+temperatura e luz diurna, co valor principal destacado, a súa categoría e o
+instante e o punto relevantes en forma breve. Cando a xanela non é favorable,
+unha frase explica o motivo principal. A categoría cos datos dispoñibles e os
+datos non dispoñibles, co seu punto, instante e causa, aparecen só cando
+realmente falta algún dato nese indicador. As cotas de neve e os seus avisos
+van á parte e non cambian a categoría: sen lecturas, avisos nin ausencias de
+neve, ocupan unha soa liña.
 
 «Como valoramos as condicións» («Cómo valoramos las condiciones») indica a
 versión da política aplicada, os seus límites e a fonte, MeteoGalicia

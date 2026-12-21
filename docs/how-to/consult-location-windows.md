@@ -136,11 +136,11 @@ o aviso aínda que o panel estea pechado.
 
 ## 5. Elixir o día
 
-O selector «Día» lista só as datas, na hora de Galicia, nas que empeza algunha
+Os botóns de día listan só as datas, na hora de Galicia, nas que empeza algunha
 xanela, e parte da primeira. Unha xanela que remata despois da medianoite
 aparece no día no que empeza. Co tabulador chegas ao botón de cada data.
 Preme Intro ou a barra de espazo para escollela. O cambio só filtra o resultado
-xa recibido: non se fai outra consulta e o foco segue no selector. Unha liña
+xa recibido: non se fai outra consulta e o foco segue no botón. Unha liña
 de estado anuncia o día, o seu número de xanelas e, se é o caso, que ningunha
 dese día é favorable.
 
@@ -149,7 +149,7 @@ elixido mantense se o novo resultado ten xanelas nel. Se non as ten, amósase o
 primeiro día dispoñible e a liña de estado avisa de que o día anterior xa non
 ten xanelas. Mentres a consulta carga, ou se o resultado non ten xanelas, non
 se amosa ningún día; cando outra duración volve ter xanelas nese día,
-recupérase. Ao confirmar un punto distinto, o selector volve ao seu primeiro
+recupérase. Ao confirmar un punto distinto, volve escollerse o primeiro
 día. Elixir un día escribe a súa data na dirección substituíndo a entrada
 actual do historial, sen consultar de novo. O primeiro día amosado
 automaticamente non se escribe. «Copiar ligazón» inclúe o día que se está a

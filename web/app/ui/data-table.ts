@@ -188,7 +188,7 @@ export function findRowPage<Row extends Record<string, unknown>>(
 /** Returns CSS alignment and typography classes for a table body cell. */
 export function tableCellClass<Row extends Record<string, unknown>>(column: UiDataTableColumn<Row>): string[] {
   return [
-    'border-b border-border px-3 py-2.5 align-top',
+    'border-b border-border px-3 py-2.5 align-middle',
     column.numeric ? 'tabular-nums text-end' : 'text-start',
     column.rowHeader ? 'whitespace-nowrap font-semibold text-ink' : '',
   ]
