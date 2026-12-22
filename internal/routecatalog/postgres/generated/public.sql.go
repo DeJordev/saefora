@@ -30,6 +30,7 @@ SELECT
 	(r.access_reviewed_at AT TIME ZONE 'Europe/Madrid')::date AS access_reviewed_on,
 	r.intended_duration_minutes,
 	i.provider,
+	i.source_key,
 	s.name_text,
 	s.name_lang,
 	s.source_url,
@@ -79,6 +80,7 @@ type GetEligiblePublicRevisionRow struct {
 	AccessReviewedOn        pgtype.Date
 	IntendedDurationMinutes pgtype.Int4
 	Provider                pgtype.Text
+	SourceKey               pgtype.Text
 	NameText                pgtype.Text
 	NameLang                pgtype.Text
 	SourceUrl               pgtype.Text
@@ -122,6 +124,7 @@ func (q *Queries) GetEligiblePublicRevision(ctx context.Context, arg GetEligible
 		&i.AccessReviewedOn,
 		&i.IntendedDurationMinutes,
 		&i.Provider,
+		&i.SourceKey,
 		&i.NameText,
 		&i.NameLang,
 		&i.SourceUrl,
@@ -180,6 +183,8 @@ SELECT
 	r.intended_duration_minutes,
 	s.name_text,
 	s.name_lang,
+	i.provider,
+	i.source_key,
 	ST_XMin(r.track)::float8 AS extent_west,
 	ST_YMin(r.track)::float8 AS extent_south,
 	ST_XMax(r.track)::float8 AS extent_east,
@@ -187,6 +192,7 @@ SELECT
 FROM routes ro
 JOIN route_revisions r ON r.id = ro.current_public_revision_id
 LEFT JOIN route_revision_sources s ON s.route_revision_id = r.id
+LEFT JOIN route_source_identities i ON i.route_id = s.route_id
 WHERE ro.withdrawn_at IS NULL
   AND (r.permission_expires_at IS NULL OR r.permission_expires_at > $1::timestamptz)
   AND ($2::uuid IS NULL OR ro.id > $2::uuid)
@@ -229,6 +235,8 @@ type ListEligiblePublicSummariesRow struct {
 	IntendedDurationMinutes pgtype.Int4
 	NameText                pgtype.Text
 	NameLang                pgtype.Text
+	Provider                pgtype.Text
+	SourceKey               pgtype.Text
 	ExtentWest              float64
 	ExtentSouth             float64
 	ExtentEast              float64
@@ -241,7 +249,7 @@ type ListEligiblePublicSummariesRow struct {
 // included; ST_Intersects uses the track index only as a prefilter. A present
 // maximum keeps intended durations at or below it, unrounded. Every predicate
 // applies before LIMIT, so a filtered page never loses a match. The joined
-// source name is null for a manual revision.
+// source name and identity are null for a manual revision.
 func (q *Queries) ListEligiblePublicSummaries(ctx context.Context, arg ListEligiblePublicSummariesParams) ([]ListEligiblePublicSummariesRow, error) {
 	rows, err := q.db.Query(ctx, listEligiblePublicSummaries,
 		arg.At,
@@ -274,6 +282,8 @@ func (q *Queries) ListEligiblePublicSummaries(ctx context.Context, arg ListEligi
 			&i.IntendedDurationMinutes,
 			&i.NameText,
 			&i.NameLang,
+			&i.Provider,
+			&i.SourceKey,
 			&i.ExtentWest,
 			&i.ExtentSouth,
 			&i.ExtentEast,

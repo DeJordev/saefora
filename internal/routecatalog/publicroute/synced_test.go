@@ -14,7 +14,7 @@ import (
 // name language and no description.
 func syncedContent() publicroute.SyncedContent {
 	return publicroute.SyncedContent{
-		SyncedText: publicroute.SyncedText{Name: publicroute.SourceName{Text: "Sigüeiro-Santiago", Lang: "und"}},
+		SyncedText: publicroute.NewSyncedText(publicroute.SourceName{Text: "Sigüeiro-Santiago", Lang: "und"}, "xunta", "0049/e05", nil),
 		Source: publicroute.Source{
 			Provider: "xunta", URL: "https://abertos.xunta.gal/0049",
 			License: "CC BY-SA 4.0", LicenseURL: "https://creativecommons.org/licenses/by-sa/4.0/",
@@ -64,10 +64,9 @@ func TestGetPresentsASyncedRevisionWithItsProvenanceAndNoManualContent(t *testin
 }
 
 func TestListKeepsSyncedAndManualSummariesApart(t *testing.T) {
-	text := publicroute.SyncedText{
-		Name:          publicroute.SourceName{Text: "Ruta da Pedra e da Auga", Lang: "gl"},
-		DescriptionGL: ptr("Ruta por muíños."),
-	}
+	text := publicroute.NewSyncedText(
+		publicroute.SourceName{Text: "Ruta da Pedra e da Auga", Lang: "gl"}, "osm", "relation/1", ptr("Ruta por muíños."),
+	)
 	synced := summaryRecord(idNumber(1))
 	synced.NameGL, synced.ShortDescriptionGL, synced.Synced = "", "", &text
 

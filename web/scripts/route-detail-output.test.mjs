@@ -41,8 +41,8 @@ async function write(root, path, content) {
 function listingFiles(catalogue, listed) {
   return {
     [`nuxt/public/${catalogue}/index.html`]: listed
-      .map(({ route }) => `<a href="/${catalogue}/${route.id}/">${(route.name.text ?? route.name.gl).replace('<', '&lt;').replace('>', '&gt;')}</a>`).join(''),
-    [`nuxt/public/${catalogue}/_payload.json`]: JSON.stringify(listed.map(({ route }) => [route.id, route.name])).replaceAll('<', '\\u003C'),
+      .map(({ route }) => `<a href="/${catalogue}/${route.id}/">${(route.displayName ?? route.name.gl).replace('<', '&lt;').replace('>', '&gt;')}</a>`).join(''),
+    [`nuxt/public/${catalogue}/_payload.json`]: JSON.stringify(listed.map(({ route }) => [route.id, route.name, route.displayName])).replaceAll('<', '\\u003C'),
   }
 }
 
@@ -294,7 +294,8 @@ function syncedPublication(route = {}) {
     route: {
       origin: 'synced',
       id: ID,
-      name: { text: 'Ruta da Pedra', lang: 'gl' },
+      name: { text: 'RUTA_DA_PEDRA', lang: 'gl' },
+      displayName: 'Ruta da Pedra',
       rights: { publicAttribution: '© Contribuidores da fonte' },
       source: { url: 'https://source.example/relation/5434597' },
       ...route,
@@ -313,7 +314,8 @@ test('arranges a synced route without a description', async (t) => {
 })
 
 for (const [name, text] of [
-  ['name', 'Ruta da Pedra'],
+  ['source name', 'RUTA_DA_PEDRA'],
+  ['display name', 'Ruta da Pedra'],
   ['description', 'Descrición da fonte'],
   ['attribution', '© Contribuidores da fonte'],
   ['source address', 'https://source.example/relation/5434597'],

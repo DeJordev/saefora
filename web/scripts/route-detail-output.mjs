@@ -124,7 +124,7 @@ function needles(values) {
 // also covers the ids and names that only those listings may contain.
 function sentinels(publications) {
   // A synced route has a source name and address and may have no description.
-  const names = publications.flatMap(({ route }) => distinctiveTexts([route.name.gl, route.name.es, route.name.text]))
+  const names = publications.flatMap(({ route }) => distinctiveTexts([route.name.gl, route.name.es, route.name.text, route.displayName]))
   const guarded = publications.flatMap(({ route, publicationToken }) => [publicationToken, ...distinctiveTexts([
     route.shortDescription?.gl, route.shortDescription?.es, route.rights.publicAttribution, route.source?.url,
   ])])

@@ -8,9 +8,9 @@ Sae Fora valora unha predición (estimación con incerteza, non unha observació
 
 ## 1. Abrir o catálogo
 
-Abre `/rutas/` (`gl`), `/es/rutas/` (`es`), `/en/routes/` (`en`), `/fr/itineraires/` (`fr`) ou `/de/routen/` (`de`); `/`, `/es/`, `/en/`, `/fr/` e `/de/` levan alí. En castelán vense o nome e descrición revisados en castelán se existen (se non, os galegos marcados como tales). En `en`, `fr` e `de`, nome e descrición móstranse en galego (`lang="gl"`), sen tradución automática. As rutas importadas dunha fonte aberta levan ese rótulo e conservan o nome orixinal.
+Abre `/rutas/` (`gl`), `/es/rutas/` (`es`), `/en/routes/` (`en`), `/fr/itineraires/` (`fr`) ou `/de/routen/` (`de`); `/`, `/es/`, `/en/`, `/fr/` e `/de/` levan alí. En castelán vense o nome e descrición revisados en castelán se existen (se non, os galegos marcados como tales). En `en`, `fr` e `de`, nome e descrición móstranse en galego (`lang="gl"`), sen tradución automática. As rutas importadas dunha fonte aberta levan ese rótulo. As etapas dun Camiño móstranse cun nome lexible e indican a que Camiño pertencen; a ficha conserva o nome orixinal da fonte.
 
-O catálogo carga todas as rutas filtradas nunha táboa (nome, duración prevista, distancia, desnivel e orixe). Escribe en «Buscar rutas» para filtrar polo nome ou código sen pedir nada ao servidor; preme unha cabeceira para ordenar e volve premela para inverter. Amosa 10 filas por páxina (ampliable a 25 ou 50) e botóns de paxinación. En «Duración máxima» elixe «Calquera duración» ou de «Ata 2 h» a «Ata 8 h» (compárase a duración exacta sen redondear).
+O catálogo carga todas as rutas filtradas nunha táboa (nome, duración prevista, distancia, desnivel e orixe). Escribe en «Buscar rutas» para filtrar polo nome, Camiño ou código sen pedir nada ao servidor; preme unha cabeceira para ordenar e volve premela para inverter. Amosa 10 filas por páxina (ampliable a 25 ou 50) e botóns de paxinación. En «Duración máxima» elixe «Calquera duración» ou de «Ata 2 h» a «Ata 8 h» (compárase a duración exacta sen redondear).
 
 As rutas pídense en bloques de 100 ata traelas todas. Se falla un bloque posterior, as xa recibidas quedan visibles cun aviso e botón «Reintentar».
 

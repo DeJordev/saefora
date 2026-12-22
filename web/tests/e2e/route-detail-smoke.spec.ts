@@ -59,10 +59,11 @@ type SyncedRoute = {
   notices: Localized<string[]>
 }
 
-// A Xunta stage without description in an undetermined language, and a
+// A Xunta stage without description in an undetermined language, whose name is
+// shown with initial capitals, and a
 // Galician OSM route with its description, dated only by its extraction.
 const syncedStage: SyncedRoute = {
-  name: 'Etapa sintética',
+  name: 'Etapa Sintética',
   lang: { gl: '', es: '' },
   description: [],
   links: [
@@ -76,9 +77,9 @@ const syncedStage: SyncedRoute = {
     es: ['Duración prevista', '12 h (estimada por Sae Fora)', 'Distancia', '0,7 km', 'Desnivel positivo', '12 m'],
   },
   source: {
-    gl: ['Fonte', 'Xunta de Galicia (Abert@s)', 'Autoría', 'Turismo de Galicia', 'Atribución', 'Fonte dos datos: Xunta de Galicia', 'Licenza', 'CC BY-SA 4.0',
+    gl: ['Fonte', 'Xunta de Galicia (Abert@s)', 'Nome na fonte', 'Etapa sintética', 'Autoría', 'Turismo de Galicia', 'Atribución', 'Fonte dos datos: Xunta de Galicia', 'Licenza', 'CC BY-SA 4.0',
       'Actualización do ficheiro', '2/5/2025', 'Data de extracción', '1/7/2026', 'Modelo de elevacións', elevation],
-    es: ['Fuente', 'Xunta de Galicia (Abert@s)', 'Autoría', 'Turismo de Galicia', 'Atribución', 'Fonte dos datos: Xunta de Galicia', 'Licencia', 'CC BY-SA 4.0',
+    es: ['Fuente', 'Xunta de Galicia (Abert@s)', 'Nombre en la fuente', 'Etapa sintética', 'Autoría', 'Turismo de Galicia', 'Atribución', 'Fonte dos datos: Xunta de Galicia', 'Licencia', 'CC BY-SA 4.0',
       'Actualización del fichero', '2/5/2025', 'Fecha de extracción', '1/7/2026', 'Modelo de elevaciones', elevation],
   },
   notices: {

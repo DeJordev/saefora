@@ -34,7 +34,7 @@ import RouteMethodology from './RouteMethodology.vue'
 import { forecastContext } from './forecast-context'
 import { cataloguePath, type DateRecognition } from './navigation-query'
 import { appliedPolicyVersion } from './route-evaluation'
-import { displayText } from './route-facts'
+import { displayRouteName } from './route-facts'
 import type { RoutePublication } from './route-publication'
 import { followsInPlace, type CatalogueReturnNavigation } from './useCatalogueNavigation'
 import { useRouteDetailConsultation, type ConsultationOutcome } from './useRouteDetailConsultation'
@@ -73,7 +73,7 @@ const observationContext = ref<InstanceType<typeof ObservationContext>>()
 
 const text = computed(() => messages[props.locale].detail)
 const shownRoute = computed(() => shownPublication.value?.route)
-const name = computed(() => shownRoute.value && displayText(shownRoute.value.name, props.locale))
+const name = computed(() => shownRoute.value && displayRouteName(shownRoute.value, props.locale))
 const context = computed(() => shownEvaluation.value && forecastContext(shownEvaluation.value))
 const policy = computed(() => methodologyPolicy(shownEvaluation.value && appliedPolicyVersion(shownEvaluation.value)))
 const methodologyOpen = ref(false)

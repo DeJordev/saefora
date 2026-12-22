@@ -143,7 +143,9 @@ Unha ruta `synced` mantén `id`, `distanceMeters`, `evaluationPoints` e `track`,
 | Campo | Contido |
 |---|---|
 | `origin` | `synced`. |
-| `name` | `text` da fonte e `lang` (`gl`, `es` ou `und`). |
+| `name` | `text` da fonte, sen cambios, e `lang` (`gl`, `es` ou `und`). |
+| `displayName` | Nome lexible, no idioma de `name`. Nas etapas da Xunta só axusta maiúsculas, separadores e espazos (`A_RÚA-QUIROGA` pasa a `A Rúa – Quiroga`); no resto é igual a `name.text`. |
+| `camino` | Camiño de Santiago do conxunto de datos dunha etapa (`frances`, `ingles`, `primitivo`, `fisterra_muxia`, `portugues`, `sueste_via_da_prata`, `norte`, `inverno` ou `portugues_da_costa`); omitido noutro caso. |
 | `shortDescription` | Só se a fonte ofrece descrición galega. |
 | `accessReviewedOn` | Ausente: ninguén revisou o acceso. |
 | `ascentMeters` | Desnivel derivado do trazado e do modelo de elevación de `source` (tamén as altitudes dos puntos). |
@@ -198,7 +200,7 @@ Exemplo de `GET /api/v1/routes?limit=1`:
 |---|---|
 | `items` | Resumos da páxina (`[]` se está baleira). |
 | `nextCursor` | Presente se hai outra páxina; sen total, número de páxina nin cursor atrás. |
-| `origin`, `id`, `name`, `shortDescription`, `distanceMeters`, `ascentMeters`, `intendedDurationMinutes` | Igual ca no detalle. |
+| `origin`, `id`, `name`, `displayName`, `camino`, `shortDescription`, `distanceMeters`, `ascentMeters`, `intendedDurationMinutes` | Igual ca no detalle. |
 | `bbox` | Extensión `[oeste, sur, leste, norte]` da pista completa. |
 
 Para paxinar repite todos os filtros e engade `cursor=<nextCursor>`:

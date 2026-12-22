@@ -231,6 +231,10 @@ describe('RouteCatalogueMap markers', () => {
     const routes = [
       summary('a', { name: { gl: 'Fervenza', es: 'Cascada' }, bbox: [-9, 42, -8, 43] }),
       summary('b', { name: { gl: 'Souto' }, bbox: [-8, 42, -8, 42] }),
+      {
+        id: 'd', origin: 'synced', name: { text: 'A_RÚA-QUIROGA', lang: 'und' }, displayName: 'A Rúa – Quiroga', camino: 'inverno',
+        distanceMeters: 1000, ascentMeters: 100, intendedDurationMinutes: 120, bbox: [-8, 43, -8, 43],
+      } satisfies RouteSummary,
       summary('c', { bbox: [-8, 43, -9, 42] }),
     ]
     const map = mountMap({ locale: 'es', routes })
@@ -238,6 +242,7 @@ describe('RouteCatalogueMap markers', () => {
     expect(session.markers.at(-1)).toEqual([
       { id: 'a', position: [-8.5, 42.5], name: 'Cascada', lang: 'es', approximation: text.markerApproximation },
       { id: 'b', position: [-8, 42], name: 'Souto', lang: 'gl', approximation: text.markerApproximation },
+      { id: 'd', position: [-8, 43], name: 'A Rúa – Quiroga', lang: '', approximation: text.markerApproximation },
     ])
     expect(map.text()).toContain(text.approximate)
     expect(map.text()).toContain(text.unplaced)

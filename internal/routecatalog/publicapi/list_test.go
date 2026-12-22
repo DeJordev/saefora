@@ -101,10 +101,10 @@ func syncedSummaryRecord(id uuid.UUID, text publicroute.SyncedText) publicroute.
 
 func TestListRoutesMapsSyncedSummariesToTheContract(t *testing.T) {
 	lister := stubLister{records: []publicroute.SummaryRecord{
-		syncedSummaryRecord(routeID, publicroute.SyncedText{Name: publicroute.SourceName{Text: "Sigüeiro-Santiago", Lang: "und"}}),
-		syncedSummaryRecord(secondID, publicroute.SyncedText{
-			Name: publicroute.SourceName{Text: "Ruta da Pedra", Lang: "gl"}, DescriptionGL: ptr("Ruta por muíños."),
-		}),
+		syncedSummaryRecord(routeID, publicroute.NewSyncedText(publicroute.SourceName{Text: "Sigüeiro-Santiago", Lang: "und"}, "xunta", "0049/e05", nil)),
+		syncedSummaryRecord(secondID, publicroute.NewSyncedText(
+			publicroute.SourceName{Text: "Ruta da Pedra", Lang: "gl"}, "osm", "relation/1", ptr("Ruta por muíños."),
+		)),
 	}}
 
 	response, err := listHandlerFor(lister).ListRoutes(context.Background(), api.ListRoutesRequestObject{})
@@ -113,8 +113,8 @@ func TestListRoutesMapsSyncedSummariesToTheContract(t *testing.T) {
 		t.Fatalf("response = %+v, %v; want two items", response, err)
 	}
 	want := []api.SyncedRouteSummary{
-		{Id: routeID, Name: api.SourceName{Text: "Sigüeiro-Santiago", Lang: api.Und}},
-		{Id: secondID, Name: api.SourceName{Text: "Ruta da Pedra", Lang: api.Gl}, ShortDescription: &api.LocalizedText{Gl: "Ruta por muíños."}},
+		{Id: routeID, Name: api.SourceName{Text: "Sigüeiro-Santiago", Lang: api.Und}, DisplayName: "Sigüeiro – Santiago", Camino: ptr(api.Ingles)},
+		{Id: secondID, Name: api.SourceName{Text: "Ruta da Pedra", Lang: api.Gl}, DisplayName: "Ruta da Pedra", ShortDescription: &api.LocalizedText{Gl: "Ruta por muíños."}},
 	}
 	for i, item := range page.Body.Items {
 		want[i].Origin = api.SyncedRouteSummaryOriginSynced

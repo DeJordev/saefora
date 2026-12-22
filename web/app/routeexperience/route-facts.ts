@@ -3,7 +3,7 @@
  * and the route detail: exact editorial duration, distance, ascent and the
  * reviewed-Spanish-or-Galician choice of editorial text.
  */
-import type { LocalizedText, SourceName } from '../../generated/types.gen'
+import type { LocalizedText, RouteDetail, RouteSummary, SourceName } from '../../generated/types.gen'
 import { messages, type Locale } from '../i18n/messages'
 import { formatCalendarDay, numberLocales } from '../i18n/numeric-format'
 
@@ -38,6 +38,24 @@ export function displayText(text: LocalizedText | SourceName, locale: Locale): D
     return { text: text.es }
   }
   return locale === 'gl' ? { text: text.gl } : { text: text.gl, lang: 'gl' }
+}
+
+/** A route's name, with the readable form that only a synced route has. */
+export type NamedRoute = { name: LocalizedText | SourceName, displayName?: string }
+
+/** Names a route: the readable form of a source name, in that name's language, or its editorial text. */
+export function displayRouteName(route: NamedRoute, locale: Locale): DisplayText {
+  const name = displayText(route.name, locale)
+  return route.displayName === undefined ? name : { ...name, text: route.displayName }
+}
+
+/** Tells which Camiño a stage belongs to, or undefined when the route is not a stage. */
+export function stageText(route: RouteSummary | RouteDetail, locale: Locale): string | undefined {
+  if (route.origin !== 'synced' || route.camino === undefined) {
+    return undefined
+  }
+  const text = messages[locale].stage
+  return text.of.replace('{camino}', text.caminos[route.camino])
 }
 
 /** Builds the fact formatters for one interface locale. */

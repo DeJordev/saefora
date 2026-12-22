@@ -106,10 +106,10 @@ func syncedContent(row generated.GetEligiblePublicRevisionRow) *publicroute.Sync
 		updatedOn = row.ExtractedOn
 	}
 	return &publicroute.SyncedContent{
-		SyncedText: publicroute.SyncedText{
-			Name:          publicroute.SourceName{Text: row.NameText.String, Lang: row.NameLang.String},
-			DescriptionGL: pointerFromText(row.ShortDescriptionGl),
-		},
+		SyncedText: publicroute.NewSyncedText(
+			publicroute.SourceName{Text: row.NameText.String, Lang: row.NameLang.String},
+			row.Provider.String, row.SourceKey.String, pointerFromText(row.ShortDescriptionGl),
+		),
 		Source: publicroute.Source{
 			Provider:       row.Provider.String,
 			URL:            row.SourceUrl.String,

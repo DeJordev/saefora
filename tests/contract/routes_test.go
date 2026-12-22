@@ -73,9 +73,9 @@ func syncedRecord() publicroute.Record {
 		RouteID: syncedRouteID, DistanceMeters: manual.DistanceMeters, CalculatedAscentMeters: manual.CalculatedAscentMeters,
 		IntendedDurationMinutes: manual.IntendedDurationMinutes, Points: manual.Points, Track: manual.Track,
 		Synced: &publicroute.SyncedContent{
-			SyncedText: publicroute.SyncedText{
-				Name: publicroute.SourceName{Text: "Sigüeiro-Santiago", Lang: "und"}, DescriptionGL: &description,
-			},
+			SyncedText: publicroute.NewSyncedText(
+				publicroute.SourceName{Text: "Sigüeiro-Santiago", Lang: "und"}, "xunta", "0049/e05", &description,
+			),
 			Source: publicroute.Source{
 				Provider: "xunta", URL: "https://source.example/0049",
 				License: "CC BY-SA 4.0", LicenseURL: "https://license.example",
@@ -119,6 +119,8 @@ func TestRouteDetailOfOneOriginWithFieldsOfTheOtherFailsValidation(t *testing.T)
 		"synced with a private source key":    strings.Replace(served, `"provider"`, `"sourceKey":"0049/e05","provider"`, 1),
 		"synced with an unsafe source URL":    strings.Replace(served, `"url":"https:`, `"url":"javascript:`, 1),
 		"synced with another name language":   strings.Replace(served, `"lang":"und"`, `"lang":"pt"`, 1),
+		"synced without a display name":       strings.Replace(served, `"displayName":"Sigüeiro – Santiago",`, "", 1),
+		"synced on an unknown Camiño":         strings.Replace(served, `"camino":"ingles"`, `"camino":"0049"`, 1),
 		"synced with a multi-day duration":    strings.Replace(served, `"intendedDurationMinutes":185`, `"intendedDurationMinutes":721`, 1),
 		"synced without a source update kind": strings.Replace(served, `"updatedOnKind":"extraction",`, "", 1),
 	} {

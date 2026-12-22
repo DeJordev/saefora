@@ -127,7 +127,7 @@ func syncedRecord() publicroute.Record {
 		RouteID: routeID, DistanceMeters: manual.DistanceMeters, CalculatedAscentMeters: ptr(80.0),
 		IntendedDurationMinutes: manual.IntendedDurationMinutes, Points: manual.Points, Track: manual.Track,
 		Synced: &publicroute.SyncedContent{
-			SyncedText: publicroute.SyncedText{Name: publicroute.SourceName{Text: "Sigüeiro-Santiago", Lang: "und"}},
+			SyncedText: publicroute.NewSyncedText(publicroute.SourceName{Text: "Sigüeiro-Santiago", Lang: "und"}, "xunta", "0049/e05", nil),
 			Source: publicroute.Source{
 				Provider: "xunta", URL: "https://source.example/0049",
 				License: "CC BY-SA 4.0", LicenseURL: "https://license.example",
@@ -150,6 +150,8 @@ func TestGetRouteMapsASyncedDetailToTheContract(t *testing.T) {
 		Id:                      routeID,
 		Origin:                  api.SyncedRouteDetailOriginSynced,
 		Name:                    api.SourceName{Text: "Sigüeiro-Santiago", Lang: api.Und},
+		DisplayName:             "Sigüeiro – Santiago",
+		Camino:                  ptr(api.Ingles),
 		DistanceMeters:          1234.5,
 		AscentMeters:            80,
 		IntendedDurationMinutes: 185,

@@ -202,6 +202,8 @@ export type SyncedRouteDetail = {
     origin: 'synced';
     id: string;
     name: SourceName;
+    displayName: DisplayName;
+    camino?: Camino;
     shortDescription?: LocalizedText;
     distanceMeters: number;
     /**
@@ -270,6 +272,8 @@ export type SyncedRouteSummary = {
     origin: 'synced';
     id: string;
     name: SourceName;
+    displayName: DisplayName;
+    camino?: Camino;
     shortDescription?: LocalizedText;
     distanceMeters: number;
     /**
@@ -306,6 +310,16 @@ export type SourceName = {
     text: string;
     lang: 'gl' | 'es' | 'und';
 };
+
+/**
+ * Readable form of a synced route's name, in the language of that name. It equals name.text except on a stage of a Camiño, where only case, separators and spaces change.
+ */
+export type DisplayName = string;
+
+/**
+ * Camiño de Santiago whose source dataset publishes the stage. Absent on a route that is not a stage. A stage shared by several Camiños names only the one of its dataset.
+ */
+export type Camino = 'frances' | 'ingles' | 'primitivo' | 'fisterra_muxia' | 'portugues' | 'sueste_via_da_prata' | 'norte' | 'inverno' | 'portugues_da_costa';
 
 export type RouteRights = {
     author: string;

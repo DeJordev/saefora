@@ -7,9 +7,10 @@
  */
 import type { RouteSummary } from '../../generated/types.gen'
 import { parseGenerationInput } from './detail-page'
+import type { NamedRoute } from './route-facts'
 
 /** The facts of one route that a generated listing may disclose. */
-export type ListedRoute = Pick<RouteSummary, 'id' | 'name' | 'distanceMeters' | 'ascentMeters' | 'intendedDurationMinutes'>
+export type ListedRoute = NamedRoute & Pick<RouteSummary, 'id' | 'distanceMeters' | 'ascentMeters' | 'intendedDurationMinutes'>
 
 /** Reads every generation input by route id, or undefined when there is no input directory. */
 export type GenerationInputsReader = () => Promise<ReadonlyMap<string, string> | undefined>
@@ -43,7 +44,9 @@ export async function readStaticListing(read: GenerationInputsReader = readGener
     return null
   }
   return [...inputs].map(([routeId, content]) => {
-    const { id, name, distanceMeters, ascentMeters, intendedDurationMinutes } = parseGenerationInput(routeId, content).route
-    return { id, name, distanceMeters, ascentMeters, intendedDurationMinutes }
+    const { route } = parseGenerationInput(routeId, content)
+    const { id, name, distanceMeters, ascentMeters, intendedDurationMinutes } = route
+    const naming: NamedRoute = route.origin === 'synced' ? { name, displayName: route.displayName } : { name }
+    return { id, ...naming, distanceMeters, ascentMeters, intendedDurationMinutes }
   })
 }

@@ -68,10 +68,11 @@ func summaryRecord(row generated.ListEligiblePublicSummariesRow) (publicroute.Su
 		},
 	}
 	if synced {
-		record.Synced = &publicroute.SyncedText{
-			Name:          publicroute.SourceName{Text: row.NameText.String, Lang: row.NameLang.String},
-			DescriptionGL: pointerFromText(row.ShortDescriptionGl),
-		}
+		text := publicroute.NewSyncedText(
+			publicroute.SourceName{Text: row.NameText.String, Lang: row.NameLang.String},
+			row.Provider.String, row.SourceKey.String, pointerFromText(row.ShortDescriptionGl),
+		)
+		record.Synced = &text
 	}
 	return record, nil
 }

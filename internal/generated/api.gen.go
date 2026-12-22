@@ -69,6 +69,45 @@ func (e ApiErrorCode) Valid() bool {
 	}
 }
 
+// Defines values for Camino.
+const (
+	FisterraMuxia    Camino = "fisterra_muxia"
+	Frances          Camino = "frances"
+	Ingles           Camino = "ingles"
+	Inverno          Camino = "inverno"
+	Norte            Camino = "norte"
+	Portugues        Camino = "portugues"
+	PortuguesDaCosta Camino = "portugues_da_costa"
+	Primitivo        Camino = "primitivo"
+	SuesteViaDaPrata Camino = "sueste_via_da_prata"
+)
+
+// Valid indicates whether the value is a known member of the Camino enum.
+func (e Camino) Valid() bool {
+	switch e {
+	case FisterraMuxia:
+		return true
+	case Frances:
+		return true
+	case Ingles:
+		return true
+	case Inverno:
+		return true
+	case Norte:
+		return true
+	case Portugues:
+		return true
+	case PortuguesDaCosta:
+		return true
+	case Primitivo:
+		return true
+	case SuesteViaDaPrata:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ConditionIndicatorIndicator.
 const (
 	ConditionIndicatorIndicatorDaylight      ConditionIndicatorIndicator = "daylight"
@@ -1085,6 +1124,9 @@ type ApiError struct {
 // ApiErrorCode defines model for ApiError.Code.
 type ApiErrorCode string
 
+// Camino Camiño de Santiago whose source dataset publishes the stage. Absent on a route that is not a stage. A stage shared by several Camiños names only the one of its dataset.
+type Camino string
+
 // CandidateWindow One candidate window on whole UTC hours, evaluated at every evaluation point of the consulted route or location. limitingCondition is the principal limiting evidence, present exactly for mixed and unfavorable windows.
 type CandidateWindow struct {
 	Category WindowCategory `json:"category"`
@@ -1161,6 +1203,9 @@ type DaylightObservation struct {
 
 // DaylightObservationIndicator defines model for DaylightObservation.Indicator.
 type DaylightObservationIndicator string
+
+// DisplayName Readable form of a synced route's name, in the language of that name. It equals name.text except on a stage of a Camiño, where only case, separators and spaces change.
+type DisplayName = string
 
 // EffectiveForecastPoint defines model for EffectiveForecastPoint.
 type EffectiveForecastPoint struct {
@@ -2018,7 +2063,13 @@ type SourceNameLang string
 // SyncedRouteDetail A route imported from an open source. Nobody reviewed its access, so it has no access review day, and it has a description only when its source gives one in Galician.
 type SyncedRouteDetail struct {
 	// AscentMeters Ascent derived from the track and an identified elevation model.
-	AscentMeters     float64            `json:"ascentMeters"`
+	AscentMeters float64 `json:"ascentMeters"`
+
+	// Camino Camiño de Santiago whose source dataset publishes the stage. Absent on a route that is not a stage. A stage shared by several Camiños names only the one of its dataset.
+	Camino *Camino `json:"camino,omitempty"`
+
+	// DisplayName Readable form of a synced route's name, in the language of that name. It equals name.text except on a stage of a Camiño, where only case, separators and spaces change.
+	DisplayName      DisplayName        `json:"displayName"`
 	DistanceMeters   float64            `json:"distanceMeters"`
 	EvaluationPoints []EvaluationPoint  `json:"evaluationPoints"`
 	Id               openapi_types.UUID `json:"id"`
@@ -2063,7 +2114,13 @@ type SyncedRouteSummary struct {
 	AscentMeters float64 `json:"ascentMeters"`
 
 	// Bbox Extent of the whole track as [west, south, east, north] WGS 84 degrees. It may extend beyond the requested area and is degenerate on one axis for a straight track.
-	Bbox           []float64          `json:"bbox"`
+	Bbox []float64 `json:"bbox"`
+
+	// Camino Camiño de Santiago whose source dataset publishes the stage. Absent on a route that is not a stage. A stage shared by several Camiños names only the one of its dataset.
+	Camino *Camino `json:"camino,omitempty"`
+
+	// DisplayName Readable form of a synced route's name, in the language of that name. It equals name.text except on a stage of a Camiño, where only case, separators and spaces change.
+	DisplayName    DisplayName        `json:"displayName"`
 	DistanceMeters float64            `json:"distanceMeters"`
 	Id             openapi_types.UUID `json:"id"`
 

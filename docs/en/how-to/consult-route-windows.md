@@ -8,9 +8,9 @@ Evaluations interpret forecasts (estimates with uncertainty, never observations)
 
 ## 1. Open the catalog
 
-Visit `/en/routes/` (`en`), `/rutas/` (`gl`), `/es/rutas/` (`es`), `/fr/itineraires/` (`fr`), or `/de/routen/` (`de`). Each locale's home page links straight there. In English, French, and German, route names and descriptions appear in Galician (`lang="gl"`) without machine translation. Open-source routes are labeled as imported and keep their source name.
+Visit `/en/routes/` (`en`), `/rutas/` (`gl`), `/es/rutas/` (`es`), `/fr/itineraires/` (`fr`), or `/de/routen/` (`de`). Each locale's home page links straight there. In English, French, and German, route names and descriptions appear in Galician (`lang="gl"`) without machine translation. Open-source routes are labeled as imported. Camino stages show a readable name and the Camino they belong to; the detail page keeps the original source name.
 
-The catalog loads matching routes into a table (name, planned duration, distance, elevation gain, and origin). Type in "Search routes" to filter client-side by name or code; click a column header to sort and click again to reverse. It shows 10 rows per page (switchable to 25 or 50). "Max duration" filters against the exact unrounded planned duration (e.g., "Up to 4 h" keeps a 3 h 40 min route and excludes a 4 h 10 min one).
+The catalog loads matching routes into a table (name, planned duration, distance, elevation gain, and origin). Type in "Search routes" to filter client-side by name, Camino, or code; click a column header to sort and click again to reverse. It shows 10 rows per page (switchable to 25 or 50). "Max duration" filters against the exact unrounded planned duration (e.g., "Up to 4 h" keeps a 3 h 40 min route and excludes a 4 h 10 min one).
 
 Routes load in chunks of 100 until all matches arrive. If a later chunk fails, loaded rows stay visible with a "Retry" button.
 

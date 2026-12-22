@@ -50,10 +50,10 @@ func openStreetMapRecord(slot int) syncedroute.Record {
 func wantSyncedContent(record syncedroute.Record, extractedOn, updatedOn time.Time) publicroute.SyncedContent {
 	source, elevation := record.Source, record.Elevation
 	return publicroute.SyncedContent{
-		SyncedText: publicroute.SyncedText{
-			Name:          publicroute.SourceName{Text: record.Name.Text, Lang: record.Name.Language},
-			DescriptionGL: record.DescriptionGL,
-		},
+		SyncedText: publicroute.NewSyncedText(
+			publicroute.SourceName{Text: record.Name.Text, Lang: record.Name.Language},
+			string(record.Identity.Provider), record.Identity.Key, record.DescriptionGL,
+		),
 		Source: publicroute.Source{
 			Provider: string(record.Identity.Provider), URL: source.URL,
 			License: source.License, LicenseURL: source.LicenseURL,
@@ -129,6 +129,8 @@ func assertSyncedEvaluationInput(t *testing.T, f stagingFixture, route publicrou
 func TestRouteCatalogSyncedReading_ListKeepsOriginsApartAndFiltersByDuration(t *testing.T) {
 	f := newStagingFixture(t)
 	xunta, osm := syncedRecord(1), openStreetMapRecord(2)
+	// No real stage of the dataset has this code.
+	xunta.Identity.Key, xunta.Name.Text = "0390/e99", "ETAPA_SINTÉTICA-FIN"
 	xuntaID, osmID := f.publishSynced(t, xunta), f.publishSynced(t, osm)
 	manualID := f.importApprovedPublicDetailTrack(t, 1)
 	f.publishFirst(t, manualID)
@@ -136,8 +138,14 @@ func TestRouteCatalogSyncedReading_ListKeepsOriginsApartAndFiltersByDuration(t *
 	everywhere := publicroute.Area{West: -8.36, South: 42.61, East: -8.099, North: 42.79}
 	items := f.listSummaries(t, publicroute.ListRequest{Area: &everywhere})
 	want := map[uuid.UUID]*publicroute.SyncedText{
-		xuntaID:  {Name: publicroute.SourceName{Text: "Etapa sintética", Lang: "und"}},
-		osmID:    {Name: publicroute.SourceName{Text: "Ruta sintética", Lang: "gl"}, DescriptionGL: osm.DescriptionGL},
+		xuntaID: {
+			Name:        publicroute.SourceName{Text: "ETAPA_SINTÉTICA-FIN", Lang: "und"},
+			DisplayName: "Etapa Sintética – Fin", Camino: "inverno",
+		},
+		osmID: {
+			Name:        publicroute.SourceName{Text: "Ruta sintética", Lang: "gl"},
+			DisplayName: "Ruta sintética", DescriptionGL: osm.DescriptionGL,
+		},
 		manualID: nil,
 	}
 	if len(items) != len(want) {

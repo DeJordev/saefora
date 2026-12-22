@@ -10,7 +10,7 @@
 import type { Locale } from '../i18n/messages'
 import { messages } from '../i18n/messages'
 import { siteHead } from '../sitechrome/site-head'
-import { displayText } from './route-facts'
+import { displayRouteName } from './route-facts'
 import { isRouteId, routePublication, type RoutePublication } from './route-publication'
 import { byLocale } from '../i18n/locales'
 import { detailPath } from './navigation-query'
@@ -35,8 +35,8 @@ export function detailHead(locale: Locale, publication: RoutePublication | undef
   if (publication === undefined) {
     return { title: `${text.title} · ${messages[locale].brand}`, htmlAttrs: { lang: locale }, link: [], meta: [], script: [] }
   }
-  const { id, name } = publication.route
-  const shownName = displayText(name, locale).text
+  const { id } = publication.route
+  const shownName = displayRouteName(publication.route, locale).text
   // The page type keeps the locales' titles distinct when a route has
   // only a Galician name.
   return siteHead({

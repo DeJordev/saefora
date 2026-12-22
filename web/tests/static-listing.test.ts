@@ -33,6 +33,26 @@ describe('readStaticListing', () => {
     ])
   })
 
+  it('keeps the readable name of a stage beside the source name, without its Camiño', async () => {
+    const stage = JSON.parse(input(FIRST, { text: 'A_RÚA-QUIROGA', lang: 'und' }))
+    const licensed = { license: 'L', licenseUrl: 'https://license.example', attribution: 'A' }
+    Object.assign(stage.route, {
+      origin: 'synced',
+      displayName: 'A Rúa – Quiroga',
+      camino: 'inverno',
+      source: {
+        ...licensed, provider: 'xunta', url: 'https://source.example', attributionUrl: 'https://source.example',
+        extractedOn: '2026-11-20', updatedOn: '2026-11-20', updatedOnKind: 'extraction', durationKind: 'estimated',
+        elevationSource: { ...licensed, model: 'M' },
+      },
+    })
+
+    expect(await readStaticListing(async () => new Map([[FIRST, JSON.stringify(stage)]]))).toEqual([{
+      id: FIRST, name: { text: 'A_RÚA-QUIROGA', lang: 'und' }, displayName: 'A Rúa – Quiroga',
+      distanceMeters: 12345, ascentMeters: 846, intendedDurationMinutes: 220,
+    }])
+  })
+
   it('has no listing without generation input or routes', async () => {
     expect(await readStaticListing(async () => undefined)).toBeNull()
     expect(await readStaticListing(async () => new Map())).toBeNull()

@@ -51,7 +51,9 @@ function route(overrides: Partial<SyncedRouteDetail> = {}): SyncedRouteDetail {
   return {
     origin: 'synced',
     id: ROUTE_ID,
-    name: { text: 'Sigüeiro-Santiago', lang: 'und' },
+    name: { text: 'SIGÜEIRO-SANTIAGO', lang: 'und' },
+    displayName: 'Sigüeiro – Santiago',
+    camino: 'ingles',
     distanceMeters: 16139,
     ascentMeters: 266,
     intendedDurationMinutes: 283,
@@ -101,7 +103,8 @@ describe('RouteDetail of a synced route', () => {
   it('shows a Xunta tourist stage in Galician with its provenance and limits', () => {
     const detail = mountDetail('gl', route())
 
-    expect(detail.get('h1').text()).toBe('Sigüeiro-Santiago')
+    expect(detail.get('h1').text()).toBe('Sigüeiro – Santiago')
+    expect(detail.get('[data-camino]').text()).toBe('Etapa do Camiño Inglés')
     expect(detail.get('h1').attributes('lang')).toBe('')
     expect(rows(detail, '[data-route-metrics] div')).toEqual([
       ['Duración prevista', '4 h 43 min (estimada por Sae Fora)'],
@@ -111,6 +114,7 @@ describe('RouteDetail of a synced route', () => {
     expect(detail.get('[data-route-source] h2').text()).toBe('Orixe dos datos')
     expect(rows(detail, '[data-route-source] > dl')).toEqual([
       ['Fonte', 'Xunta de Galicia (Abert@s)'],
+      ['Nome na fonte', 'SIGÜEIRO-SANTIAGO'],
       ['Autoría', 'Turismo de Galicia'],
       ['Atribución', 'Fonte dos datos: Xunta de Galicia'],
       ['Licenza', 'CC BY-SA 4.0'],
@@ -132,9 +136,12 @@ describe('RouteDetail of a synced route', () => {
   })
 
   it('shows an OpenStreetMap route in Spanish as community data', () => {
-    const detail = mountDetail('es', route({ name: { text: 'Ruta da Pedra e da Auga', lang: 'gl' }, source: osmSource() }))
+    const detail = mountDetail('es', route({
+      name: { text: 'Ruta da Pedra e da Auga', lang: 'gl' }, displayName: 'Ruta da Pedra e da Auga', camino: undefined, source: osmSource(),
+    }))
 
     expect(detail.get('h1').attributes('lang')).toBe('gl')
+    expect(detail.find('[data-camino]').exists()).toBe(false)
     expect(rows(detail, '[data-route-metrics] div')[0]).toEqual(['Duración prevista', '4 h 43 min (indicada por la fuente)'])
     expect(rows(detail, '[data-route-source] > dl').map(([term]) => term)).toEqual([
       'Fuente', 'Autoría', 'Atribución', 'Licencia', 'Actualizada en la fuente',
@@ -187,7 +194,7 @@ describe('RouteDetail of a synced route', () => {
 
   it('keeps presenting the live publication that replaces the static one', async () => {
     vi.mocked(getRouteEvaluation).mockResolvedValue({
-      data: { route: route({ name: { text: 'Nome novo', lang: 'gl' } }), publicationToken: `${'B'.repeat(42)}-` },
+      data: { route: route({ name: { text: 'Nome novo', lang: 'gl' }, displayName: 'Nome novo' }), publicationToken: `${'B'.repeat(42)}-` },
       response: new Response(null, { status: 200 }),
     } as Awaited<ReturnType<typeof getRouteEvaluation>>)
     const detail = mountDetail('gl', route())
@@ -206,7 +213,7 @@ describe('synced route publication', () => {
     const read = async () => JSON.stringify(publication(route()))
 
     await expect(readStaticPublication(ROUTE_ID, read)).resolves.toEqual(publication(route()))
-    expect(detailHead('gl', publication(route())).title).toBe('Sigüeiro-Santiago · Ruta de sendeirismo · Sae Fora')
+    expect(detailHead('gl', publication(route())).title).toBe('Sigüeiro – Santiago · Ruta de sendeirismo · Sae Fora')
   })
 
   it.each([
@@ -216,6 +223,8 @@ describe('synced route publication', () => {
     }],
     ['an empty name', route({ name: { text: '', lang: 'und' } })],
     ['an unsupported name language', route({ name: { text: 'Nome', lang: 'pt' as never } })],
+    ['no display name', route({ displayName: undefined as never })],
+    ['an unknown Camiño', route({ camino: 'toString' as never })],
     ['a malformed description', route({ shortDescription: 'Descrición' as never })],
     ['a non-numeric distance', route({ distanceMeters: '12' as never })],
     ['no attribution', route({ rights: { ...route().rights, publicAttribution: undefined as never } })],

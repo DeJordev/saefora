@@ -52,7 +52,7 @@ func detailSmokeSyncedRoutes() []detailSmokeSyncedRoute {
 	hashes := []string{strings.Repeat("ab", 32), strings.Repeat("cd", 32)}
 	return []detailSmokeSyncedRoute{
 		{record: xunta, hours: 12, private: append(hashes, "9999/e01", "2024-03-04"), published: `{
-			"origin": "synced", "name": {"text": "Etapa sintética", "lang": "und"},
+			"origin": "synced", "name": {"text": "Etapa sintética", "lang": "und"}, "displayName": "Etapa Sintética",
 			"distanceMeters": 690, "ascentMeters": 12, "intendedDurationMinutes": 720,
 			"rights": {"author": "Turismo de Galicia", "source": "https://abertos.xunta.gal/sintetico",
 				"rightsBasis": "open_license", "publicAttribution": "Fonte dos datos: Xunta de Galicia"},
@@ -64,7 +64,7 @@ func detailSmokeSyncedRoutes() []detailSmokeSyncedRoute {
 				"elevationSource": {"model": "IGN MDT25", "license": "CC BY 4.0",
 					"licenseUrl": "https://creativecommons.org/licenses/by/4.0/", "attribution": "scne.es"}}}`},
 		{record: osm, hours: 2, private: hashes, published: `{
-			"origin": "synced", "name": {"text": "Ruta sintética", "lang": "gl"},
+			"origin": "synced", "name": {"text": "Ruta sintética", "lang": "gl"}, "displayName": "Ruta sintética",
 			"shortDescription": {"gl": "Descrición da fonte."},
 			"distanceMeters": 690, "ascentMeters": 12, "intendedDurationMinutes": 120,
 			"rights": {"author": "Contribuidores de OpenStreetMap", "source": "https://www.openstreetmap.org/relation/999999999001",

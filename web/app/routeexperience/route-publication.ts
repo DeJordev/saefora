@@ -5,7 +5,7 @@
  * unexpected body never renders partially.
  */
 import type {
-  ElevationSource, LocalizedText, ManualRouteDetail, RouteDetail, RouteSource, SourceName, SyncedRouteDetail,
+  Camino, ElevationSource, LocalizedText, ManualRouteDetail, RouteDetail, RouteSource, SourceName, SyncedRouteDetail,
 } from '../../generated/types.gen'
 
 /** A route detail and the token of the publication it belongs to, kept together. */
@@ -20,6 +20,10 @@ const PUBLICATION_TOKEN = /^[A-Za-z0-9_-]{43}$/
 const CALENDAR_DAY = /^\d{4}-\d{2}-\d{2}$/
 // The only addresses a source may link to; any other scheme is unsafe.
 const WEB_ADDRESS = /^https:\/\/\S+$/
+
+const CAMINOS: readonly Camino[] = [
+  'frances', 'ingles', 'primitivo', 'fisterra_muxia', 'portugues', 'sueste_via_da_prata', 'norte', 'inverno', 'portugues_da_costa',
+]
 
 /** Reports whether a value has the canonical public route identifier (lowercase UUID) shape. */
 export function isRouteId(value: string): boolean {
@@ -111,6 +115,8 @@ function isSyncedRoute(value: unknown): value is SyncedRouteDetail {
     && value.origin === 'synced'
     && hasRouteFacts(value)
     && isSourceName(value.name)
+    && isText(value.displayName)
+    && isOneOf(value.camino, [undefined, ...CAMINOS])
     && (value.shortDescription === undefined || isLocalizedText(value.shortDescription))
     && isText((value.rights as Record<string, unknown>).author)
     && isRouteSource(value.source)

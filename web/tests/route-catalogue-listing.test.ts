@@ -56,6 +56,14 @@ beforeEach(() => {
 })
 
 describe('RouteCatalogue static listing', () => {
+  it('links a stage by its readable name', async () => {
+    const stage = { ...listing[0]!, name: { text: 'A_RÚA-QUIROGA', lang: 'und' as const }, displayName: 'A Rúa – Quiroga' }
+    const html = await renderToString(createSSRApp(RouteCatalogue, { locale: 'gl', listing: [stage] }))
+
+    expect(html).toContain('>A Rúa – Quiroga</a>')
+    expect(html).not.toContain('A_RÚA-QUIROGA')
+  })
+
   it.each(publishedLocales)('links every %s route with its magnitudes in the initial HTML', async (locale) => {
     const html = await renderToString(createSSRApp(RouteCatalogue, { locale, listing }))
     const page = new DOMParser().parseFromString(html, 'text/html')

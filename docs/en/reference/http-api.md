@@ -141,7 +141,9 @@ A `synced` route keeps `id`, `distanceMeters`, `evaluationPoints`, and `track`, 
 | Field | Content |
 |---|---|
 | `origin` | `synced`. |
-| `name` | Source `text` and `lang` (`gl`, `es`, or `und`). |
+| `name` | Unchanged source `text` and `lang` (`gl`, `es`, or `und`). |
+| `displayName` | Readable name, in the language of `name`. On Xunta stages only case, separators, and spaces change (`A_RÚA-QUIROGA` becomes `A Rúa – Quiroga`); elsewhere it equals `name.text`. |
+| `camino` | Camino de Santiago of a stage's dataset (`frances`, `ingles`, `primitivo`, `fisterra_muxia`, `portugues`, `sueste_via_da_prata`, `norte`, `inverno`, or `portugues_da_costa`); omitted otherwise. |
 | `shortDescription` | Present only when the source provides a Galician description. |
 | `accessReviewedOn` | Omitted: access was not reviewed. |
 | `ascentMeters` | Ascent derived from the track and the elevation model in `source` (point altitudes come from it too). |
@@ -196,7 +198,7 @@ Example response to `GET /api/v1/routes?limit=1`:
 |---|---|
 | `items` | Page summaries (`[]` when empty). |
 | `nextCursor` | Present when more rows follow; no total count, page number, or backward cursor. |
-| `origin`, `id`, `name`, `shortDescription`, `distanceMeters`, `ascentMeters`, `intendedDurationMinutes` | Same as detail. |
+| `origin`, `id`, `name`, `displayName`, `camino`, `shortDescription`, `distanceMeters`, `ascentMeters`, `intendedDurationMinutes` | Same as detail. |
 | `bbox` | Full track bounding box `[west, south, east, north]`. |
 
 To paginate, repeat all filters and append `cursor=<nextCursor>`:

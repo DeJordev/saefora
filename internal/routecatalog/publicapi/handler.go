@@ -115,6 +115,8 @@ func syncedDetail(route publicroute.Route, synced publicroute.SyncedContent) api
 		Id:                      route.ID,
 		Origin:                  api.SyncedRouteDetailOriginSynced,
 		Name:                    sourceName(synced.Name),
+		DisplayName:             synced.DisplayName,
+		Camino:                  camino(synced.Camino),
 		ShortDescription:        sourceDescription(synced.DescriptionGL),
 		DistanceMeters:          route.DistanceMeters,
 		AscentMeters:            route.AscentMeters,
@@ -163,6 +165,15 @@ func localizedText(text publicroute.Text) api.LocalizedText {
 
 func sourceName(name publicroute.SourceName) api.SourceName {
 	return api.SourceName{Text: name.Text, Lang: api.SourceNameLang(name.Lang)}
+}
+
+// camino is nil for a route that is not a stage of a known Camiño.
+func camino(code string) *api.Camino {
+	if code == "" {
+		return nil
+	}
+	projected := api.Camino(code)
+	return &projected
 }
 
 // sourceDescription is nil when the source has no Galician description.

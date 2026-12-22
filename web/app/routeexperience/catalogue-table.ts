@@ -6,7 +6,7 @@ import type { RouteSummary } from '../../generated/types.gen'
 import { messages, type Locale } from '../i18n/messages'
 import type { UiDataTableColumn } from '../ui/UiDataTable.vue'
 import type { CatalogueFilters } from './navigation-query'
-import { displayText, routeFactFormat } from './route-facts'
+import { displayRouteName, routeFactFormat, stageText } from './route-facts'
 import type { ListedRoute } from './static-listing'
 import type { CatalogueAppendState, CataloguePageState } from './useRouteCataloguePages'
 
@@ -22,6 +22,8 @@ export type ListingRow = Record<string, unknown> & {
 
 export type CatalogueRow = ListingRow & {
   route: RouteSummary
+  /** The Camiño of a stage. */
+  stage?: string
   originLabel: string
 }
 
@@ -36,6 +38,11 @@ export function listingColumns(locale: Locale): UiDataTableColumn<ListingRow>[] 
   ]
 }
 
+// Visitors may search a stage by the name its source gives it.
+function sourceNameOf(route: RouteSummary): string {
+  return route.origin === 'synced' ? route.name.text : ''
+}
+
 /** Builds the five sortable catalogue table columns for one locale. */
 export function catalogueTableColumns(locale: Locale): UiDataTableColumn<CatalogueRow>[] {
   const columns = messages[locale].catalogue.columns
@@ -46,7 +53,7 @@ export function catalogueTableColumns(locale: Locale): UiDataTableColumn<Catalog
       rowHeader: true,
       sortable: true,
       sortValue: row => row.nameText,
-      searchValue: row => row.nameText,
+      searchValue: row => [row.nameText, sourceNameOf(row.route), row.stage].join(' '),
     },
     {
       key: 'duration',
@@ -86,7 +93,7 @@ export function catalogueTableColumns(locale: Locale): UiDataTableColumn<Catalog
 export function listingRows(routes: readonly ListedRoute[], locale: Locale): ListingRow[] {
   const facts = routeFactFormat(locale)
   return routes.map((route) => {
-    const name = displayText(route.name, locale)
+    const name = displayRouteName(route, locale)
     return {
       id: route.id,
       nameText: name.text,
@@ -103,7 +110,7 @@ export function catalogueTableRows(routes: readonly RouteSummary[], locale: Loca
   const origins = messages[locale].catalogue.origins
   return listingRows(routes, locale).map((row, index) => {
     const route = routes[index]!
-    return { ...row, route, originLabel: route.origin === 'synced' ? origins.synced : origins.manual }
+    return { ...row, route, stage: stageText(route, locale), originLabel: route.origin === 'synced' ? origins.synced : origins.manual }
   })
 }
 

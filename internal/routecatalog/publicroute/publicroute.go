@@ -107,10 +107,14 @@ type SyncedContent struct {
 	Source Source
 }
 
-// SyncedText is the source's own text of a synced route. DescriptionGL is nil
-// when the source has no Galician description.
+// SyncedText is the text of a synced route; NewSyncedText derives it. Name is
+// exactly the source's and DisplayName its readable form, in the same
+// language. Camino is the code of the Camiño a stage belongs to, otherwise
+// empty. DescriptionGL is nil when the source has no Galician description.
 type SyncedText struct {
 	Name          SourceName
+	DisplayName   string
+	Camino        string
 	DescriptionGL *string
 }
 

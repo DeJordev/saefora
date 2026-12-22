@@ -20,6 +20,7 @@ SELECT
 	(r.access_reviewed_at AT TIME ZONE 'Europe/Madrid')::date AS access_reviewed_on,
 	r.intended_duration_minutes,
 	i.provider,
+	i.source_key,
 	s.name_text,
 	s.name_lang,
 	s.source_url,
@@ -52,7 +53,7 @@ WHERE ro.id = sqlc.arg(route_id)
 -- included; ST_Intersects uses the track index only as a prefilter. A present
 -- maximum keeps intended durations at or below it, unrounded. Every predicate
 -- applies before LIMIT, so a filtered page never loses a match. The joined
--- source name is null for a manual revision.
+-- source name and identity are null for a manual revision.
 SELECT
 	ro.id AS route_id,
 	r.distance_m,
@@ -66,6 +67,8 @@ SELECT
 	r.intended_duration_minutes,
 	s.name_text,
 	s.name_lang,
+	i.provider,
+	i.source_key,
 	ST_XMin(r.track)::float8 AS extent_west,
 	ST_YMin(r.track)::float8 AS extent_south,
 	ST_XMax(r.track)::float8 AS extent_east,
@@ -73,6 +76,7 @@ SELECT
 FROM routes ro
 JOIN route_revisions r ON r.id = ro.current_public_revision_id
 LEFT JOIN route_revision_sources s ON s.route_revision_id = r.id
+LEFT JOIN route_source_identities i ON i.route_id = s.route_id
 WHERE ro.withdrawn_at IS NULL
   AND (r.permission_expires_at IS NULL OR r.permission_expires_at > sqlc.arg(at)::timestamptz)
   AND (sqlc.narg(after)::uuid IS NULL OR ro.id > sqlc.narg(after)::uuid)

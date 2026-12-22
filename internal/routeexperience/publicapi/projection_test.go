@@ -241,7 +241,7 @@ func TestResponseKeepsUnsupportedRouteMinutesAndHours(t *testing.T) {
 func TestResponseReusesProviderRouteDetail(t *testing.T) {
 	manual, synced := ready(5, favorableWindow(9)), ready(5, favorableWindow(9))
 	synced.Route.Synced = &publicroute.SyncedContent{
-		SyncedText: publicroute.SyncedText{Name: publicroute.SourceName{Text: "Sigüeiro-Santiago", Lang: "und"}},
+		SyncedText: publicroute.NewSyncedText(publicroute.SourceName{Text: "Sigüeiro-Santiago", Lang: "und"}, "xunta", "0049/e05", nil),
 	}
 	for origin, evaluation := range map[string]routeexperience.RouteEvaluation{"manual": manual, "synced": synced} {
 		t.Run(origin, func(t *testing.T) {

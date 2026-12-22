@@ -300,6 +300,11 @@ onMounted(() => {
               @click="openRoute($event, row.route)"
             >{{ row.nameText }}</a>
             <span
+              v-if="row.stage"
+              data-camino
+              class="text-xs text-ink-muted"
+            >{{ row.stage }}</span>
+            <span
               v-if="row.route.id === selectedRouteId"
               class="inline-flex items-center rounded-full border border-eval-favorable-border bg-eval-favorable-bg px-2.5 py-0.5 text-xs font-semibold text-eval-favorable-fg"
             >{{ mapText.selected }}</span>

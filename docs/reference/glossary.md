@@ -41,6 +41,8 @@ Estes termos diferencian o que se pide, o que devolve a fonte, o que se garda, c
 | Revisión de ruta | Versión editorial que garda contido e decisións sen substituír automaticamente a pública. | `route_revisions` |
 | Ruta en borrador | Revisión importada e privada que aínda precisa validación e revisión humana. | `route_revisions` |
 | Ruta publicada | Ruta cuxa revisión aprobada se publicou expresamente e segue sendo elixible. | `routes.current_public_revision_id` |
+| Etapa dun Camiño | Tramo dun Camiño de Santiago que a fonte publica como percorrido independente. | `publicroute.SyncedText.Camino` |
+| Nome de presentación | Forma lexible do nome da fonte; só axusta maiúsculas, separadores e espazos, e o orixinal consérvase. | `publicroute.SyncedText.DisplayName` |
 | Ruta retirada | Ruta que saíu do catálogo sen perder identidade nin historia. | `route_withdrawal_decisions` |
 | Duración prevista | Minutos editoriais positivos, sen límite de publicación por duración; a valoración chega ata 12 horas. | `route_revisions` |
 

@@ -46,9 +46,9 @@ function summary(overrides: Partial<ManualRouteSummary> = {}): ManualRouteSummar
   }
 }
 
-function syncedSummary(id: string, name: SourceName): SyncedRouteSummary {
+function syncedSummary(id: string, name: SourceName, stage: Partial<SyncedRouteSummary> = {}): SyncedRouteSummary {
   const { distanceMeters, ascentMeters, intendedDurationMinutes, bbox } = summary()
-  return { id, origin: 'synced', name, distanceMeters, ascentMeters, intendedDurationMinutes, bbox }
+  return { id, origin: 'synced', name, displayName: name.text, distanceMeters, ascentMeters, intendedDurationMinutes, bbox, ...stage }
 }
 
 const locales = ['gl', 'es'] as const
@@ -185,6 +185,31 @@ describe('RouteCatalogue', () => {
     await flushPromises()
 
     expect(tableRows(catalogue).map(row => row.findAll('td')[3]!.text().trim())).toEqual([manualLabel, syncedLabel])
+  })
+
+  it.each([
+    ['gl', 'Etapa do Camiño de Inverno'],
+    ['es', 'Etapa del Camino de Invierno'],
+  ] as const)('shows the readable name and Camiño of a stage in %s and finds it by either name', async (locale, stage) => {
+    const { settlements } = deferredRequests()
+    const catalogue = mountCatalogue(locale)
+    settlements[0]!(success({
+      items: [
+        syncedSummary('route-a', { text: 'MONFORTE_DE_LEMOS-CHANTADA', lang: 'und' }, { displayName: 'Monforte de Lemos – Chantada', camino: 'inverno' }),
+        syncedSummary('route-b', { text: 'Ruta do Río', lang: 'gl' }),
+      ],
+    }))
+    await flushPromises()
+
+    expect(routeLinks(catalogue).map(link => link.text())).toEqual(['Monforte de Lemos – Chantada', 'Ruta do Río'])
+    expect(tableRows(catalogue).map(row => row.find('[data-camino]').exists())).toEqual([true, false])
+    expect(tableRows(catalogue)[0]!.get('[data-camino]').text()).toBe(stage)
+
+    const search = catalogue.get('input[type="search"]')
+    for (const query of ['monforte de lemos – chantada', 'MONFORTE_DE_LEMOS-CHANTADA', 'monforte de lemos - chantada', stage]) {
+      await search.setValue(query)
+      expect(routeLinks(catalogue).map(link => link.text()), query).toEqual(['Monforte de Lemos – Chantada'])
+    }
   })
 
   it('supports searching, sorting by metrics/origin and paginating routes', async () => {

@@ -4,14 +4,15 @@
  * description, recorded access-review date and public attribution. A synced
  * route shows instead its source, licences, dates and whether its duration is
  * declared or estimated, and states that nobody reviewed its access; it has a
- * description only when its source gives one. Supplied strings are rendered
- * as text.
+ * description only when its source gives one. A stage names its Camiño, and
+ * the source section keeps the original name when the shown one differs.
+ * Supplied strings are rendered as text.
  */
 import { computed, ref, useId } from 'vue'
 
 import type { RouteDetail } from '../../generated/types.gen'
 import { messages, type Locale } from '../i18n/messages'
-import { displayText, routeFactFormat } from './route-facts'
+import { displayText, routeFactFormat, stageText } from './route-facts'
 
 const props = defineProps<{
   locale: Locale
@@ -30,6 +31,7 @@ const facts = computed(() => routeFactFormat(props.locale))
 const description = computed(() => (
   props.route.shortDescription && displayText(props.route.shortDescription, props.locale)
 ))
+const stage = computed(() => stageText(props.route, props.locale))
 const updatedLabel = computed(() => {
   if (props.route.origin !== 'synced' || props.route.source.updatedOnKind === 'extraction') {
     return undefined
@@ -39,6 +41,13 @@ const updatedLabel = computed(() => {
 </script>
 
 <template>
+  <p
+    v-if="stage"
+    data-camino
+    class="m-0 text-base font-semibold text-ink"
+  >
+    {{ stage }}
+  </p>
   <p
     v-if="description"
     data-description
@@ -116,6 +125,12 @@ const updatedLabel = computed(() => {
           class="text-secondary"
         >{{ sourceText.providers[route.source.provider] }}</a>
       </dd>
+      <template v-if="route.name.text !== route.displayName">
+        <dt>{{ sourceText.originalName }}</dt>
+        <dd :lang="displayText(route.name, locale).lang">
+          {{ route.name.text }}
+        </dd>
+      </template>
       <dt>{{ sourceText.author }}</dt>
       <dd>{{ route.rights.author }}</dd>
       <dt>{{ sourceText.attribution }}</dt>

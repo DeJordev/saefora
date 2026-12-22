@@ -83,6 +83,8 @@ func routeSummary(s publicroute.Summary) (api.RouteSummary, error) {
 			Id:                      s.ID,
 			Origin:                  api.SyncedRouteSummaryOriginSynced,
 			Name:                    sourceName(s.Synced.Name),
+			DisplayName:             s.Synced.DisplayName,
+			Camino:                  camino(s.Synced.Camino),
 			ShortDescription:        sourceDescription(s.Synced.DescriptionGL),
 			DistanceMeters:          s.DistanceMeters,
 			AscentMeters:            s.AscentMeters,

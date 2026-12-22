@@ -41,6 +41,8 @@ These terms keep what is requested, what the source returns, what is archived, h
 | Route revision | Editorial version holding content and decisions without automatically replacing the public one. | `route_revisions` |
 | Draft route | Private imported revision still waiting for validation and human review. | `route_revisions` |
 | Published route | Route whose approved revision was explicitly published and remains eligible. | `routes.current_public_revision_id` |
+| Camino stage | Section of a Camino de Santiago that its source publishes as a separate route. | `publicroute.SyncedText.Camino` |
+| Display name | Readable form of the source name; only case, separators, and spaces change, and the original is kept. | `publicroute.SyncedText.DisplayName` |
 | Withdrawn route | Route removed from the public catalog while keeping its identity and history. | `route_withdrawal_decisions` |
 | Planned duration | Positive editorial minutes; publication has no duration cap, while evaluation supports up to 12 hours. | `route_revisions` |
 

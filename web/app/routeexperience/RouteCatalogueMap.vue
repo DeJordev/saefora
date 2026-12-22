@@ -12,7 +12,7 @@ import { messages, type Locale } from '../i18n/messages'
 import { openCatalogueMap, type CatalogueMapSession, type CatalogueMarker, type MapView } from './catalogue-map'
 import { approximatePosition } from './catalogue-map-geometry'
 import type { Bbox } from './navigation-query'
-import { displayText } from './route-facts'
+import { displayRouteName } from './route-facts'
 import { useMapFocus } from '../cartography/useMapFocus'
 
 const IGN_LICENSOR_URL = 'https://www.scne.es/'
@@ -74,7 +74,7 @@ const mapFocus = useMapFocus(canvas, control)
 function routeMarker(route: RouteSummary): CatalogueMarker[] {
   const position = approximatePosition(route.bbox)
   if (position === undefined) return []
-  const name = displayText(route.name, props.locale)
+  const name = displayRouteName(route, props.locale)
   return [{ id: route.id, position, name: name.text, lang: name.lang ?? props.locale, approximation: text.value.markerApproximation }]
 }
 
