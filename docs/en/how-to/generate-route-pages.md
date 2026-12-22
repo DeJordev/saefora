@@ -42,12 +42,12 @@ Builds run in `staging-*`, move to `releases/`, and atomically swap `current`. F
 ## Release layout
 
 ```text
-public/                                   base site (no route data except sitemap.xml URLs)
+public/                                   base site (no route data except catalog listings and sitemap.xml)
 artifacts/routes/[<locale>/]<id>/<token>/ index.html and _payload.json per route
 artifacts/shell/[<locale>/]index.html     loading shell per language
 ```
 
-Generated route pages move into `artifacts`, and the build fails if any file is missing/unexpected or if route IDs, tokens, names, descriptions, or attributions leak into `public/` or shells (that is why `experimental.appManifest` is disabled). Only after that check does it write `public/robots.txt` and `public/sitemap.xml` (40 section pages + 5 URLs per route with `hreflang` and `x-default`, zero tokens; matches [`web/scripts/sitemap.mjs`](../../../web/scripts/sitemap.mjs) byte-for-byte).
+Generated route pages move into `artifacts`, and the build fails if any file is missing/unexpected or if route IDs, tokens, names, descriptions, or attributions leak into `public/` or shells (that is why `experimental.appManifest` is disabled). The only exception is `index.html` and `_payload.json` of the five catalogs, which carry each route's ID, name, duration, distance, and ascent: tokens, descriptions, attributions, and source addresses are still rejected there, and the build fails if a route's link is missing. A withdrawn route's name may stay listed until the next build; its detail page returns `404` immediately. Only after that check does it write `public/robots.txt` and `public/sitemap.xml` (40 section pages + 5 URLs per route with `hreflang` and `x-default`, zero tokens; matches [`web/scripts/sitemap.mjs`](../../../web/scripts/sitemap.mjs) byte-for-byte).
 
 Each release also includes `errors/404.html`, `errors/error.html`, and localized copies under `es/`, `en/`, `fr/`, and `de/` (no JS or route data). To serve with Caddy's [route guard](../areas/routes.md#availability-guard), point the site root to `current/public`, artifacts to `current/artifacts`, and import [`deploy/caddy/route-errors.caddy`](../../../deploy/caddy/route-errors.caddy) with `current/errors` and `current/public`.
 

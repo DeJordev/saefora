@@ -133,15 +133,18 @@ const explained = (evaluation) => ({ ...evaluation, policyVersion: 'hiking-v1' }
 
 const ok = (evaluation, overrides = {}) => ({ status: 200, evaluation, ...overrides })
 
+const refreshed = [...Object.values(refreshRoutes), ...Object.values(withdrawnOnRefresh), ...Object.values(methodologyRoutes)]
+
+/** The routes published when the release is generated. */
+export const generatedRoutes = [staticRoute, withdrawn, replacedRoute, retryRoute, noRunRoute, ...refreshed, longRoute]
+
 /** Evaluation answers while generating and while serving, by route id. */
 export function fixtureStates() {
-  const refreshed = [...Object.values(refreshRoutes), ...Object.values(withdrawnOnRefresh), ...Object.values(methodologyRoutes)]
-  const generated = [staticRoute, withdrawn, replacedRoute, retryRoute, noRunRoute, ...refreshed, longRoute]
   return {
     generation: {
-      listed: generated,
+      listed: generatedRoutes,
       answers: {
-        ...Object.fromEntries(generated.map((item) => [item.id, [ok(evaluations.ready)]])),
+        ...Object.fromEntries(generatedRoutes.map((item) => [item.id, [ok(evaluations.ready)]])),
         [longRoute.id]: [ok(evaluations.unsupported)],
       },
     },

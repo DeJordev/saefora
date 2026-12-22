@@ -82,7 +82,7 @@ Contra PostgreSQL real:
 ### Gardas de Caddy e xeración de páxinas de rutas
 
 - `make test-integration RUN=TestRouteExperienceAvailability` — usa PostgreSQL real e o Caddy fixado mediante [`deploy/caddy/caddytest`](../../deploy/caddy/caddytest) para validar a comprobación interna (ruta ausente, borrador aprobado, publicada, substituída, retirada, caducidade exacta, token compartido e `503` tras fallo ou espera real de 5 s) e o bloqueo de `/internal`, alias, camiños codificados e cabeceiras falsas con GET e HEAD nos dous idiomas. O prazo de Caddy non garante un tope extremo a extremo de cinco segundos.
-- `make test-integration RUN=TestRouteExperienceGeneratedDetail` — xera de verdade as páxinas dúas veces con `web/scripts/build-routes.mjs` (sen pasar a clave de sinatura), verifica que só difiren no identificador de construción e instante de prerenderizado e que non filtran IDs, tokens nin textos das rutas. Substitúe, retira e publica rutas, provoca un fallo sen cambiar `current` e proba co Caddy fixado feitos sen JS, `14 h 5 min`, carcasas, `404` localizado, `no-store` e erro temporal localizado. Require Node e as dependencias de `web`; non a executes xunto con `make build` porque comparten a caché de Nuxt.
+- `make test-integration RUN=TestRouteExperienceGeneratedDetail` — xera de verdade as páxinas dúas veces con `web/scripts/build-routes.mjs` (sen pasar a clave de sinatura), verifica que só difiren no identificador de construción e instante de prerenderizado, que os tokens non saen dos artefactos e que os IDs e nomes só aparecen ademais nos listados dos cinco catálogos, que ligan cada ruta. Substitúe, retira e publica rutas, provoca un fallo sen cambiar `current` e proba co Caddy fixado feitos sen JS, `14 h 5 min`, carcasas, `404` localizado, `no-store` e erro temporal localizado. Require Node e as dependencias de `web`; non a executes xunto con `make build` porque comparten a caché de Nuxt.
 
 ### Probas reais de navegador lanzadas desde Go
 
@@ -217,7 +217,7 @@ O inventario `web/tests/support/location-browser-inventory.mjs` rexistra 62 iden
 
 ### Proba estática da ficha (`test:detail-static`)
 
-Independente da base de datos: `web/tests/support/detail-harness.mjs` levanta API de proba, xeración `build:routes` e Caddy (límite 240 s, SIGKILL tras 5 s). Antes dos escenarios aplica `web/scripts/seo-rules.mjs` nos cinco idiomas publicados. Percorre 38 escenarios (`route-detail-evaluation-fixtures.mjs`, `route-detail-page.mjs`, `route-detail-methodology-scenarios.mjs`, `route-navigation-scenarios.mjs` e `route-catalogue-map-scenarios.mjs`), incluíndo 45 rutas en tres páxinas filtradas, metodoloxía, actualización, retiradas, catro escenarios de mapa da ruta e catro de mapa do catálogo:
+Independente da base de datos: `web/tests/support/detail-harness.mjs` levanta API de proba, xeración `build:routes` e Caddy (límite 240 s, SIGKILL tras 5 s). Antes dos escenarios aplica `web/scripts/seo-rules.mjs` nos cinco idiomas publicados. Percorre 40 escenarios (`route-detail-evaluation-fixtures.mjs`, `route-detail-page.mjs`, `route-detail-methodology-scenarios.mjs`, `route-navigation-scenarios.mjs`, `route-catalogue-map-scenarios.mjs` e `route-catalogue-listing-scenarios.mjs`), incluíndo 45 rutas en tres páxinas filtradas, metodoloxía, actualización, retiradas, catro escenarios de mapa da ruta, catro de mapa do catálogo e dous do listado xerado (sen JavaScript e coa API fallida):
 
 ```sh
 npm --prefix web run test:detail-static

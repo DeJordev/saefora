@@ -23,8 +23,8 @@ const (
 	loadingES     = "Cargando la ruta."
 	unavailableGL = "Esta ruta non está dispoñible."
 	unavailableES = "Esta ruta no está disponible."
-	failureGL     = "Non foi posible cargar a ruta."
-	failureES     = "No ha sido posible cargar la ruta."
+	failureGL     = "Non puidemos cargar a ruta. Téntao de novo."
+	failureES     = "No pudimos cargar la ruta. Inténtalo de nuevo."
 )
 
 // generatedRoutes are the published routes of the proof, generated before
@@ -120,9 +120,11 @@ func TestRouteExperienceGeneratedDetail_ServesGeneratedPagesThroughRealCaddy(t *
 				t.Fatalf("release lacks the %q artifact of %s", locale, id)
 			}
 		}
-		assertNoRouteData(t, files, id.String(), tokens[id])
+		assertNoRouteData(t, files, tokens[id])
+		assertNoRouteData(t, withoutPublicRoutes(files), id.String())
+		assertListed(t, files, id)
 	}
-	assertNoRouteData(t, files, currentGL, currentES, expiringGL)
+	assertNoRouteData(t, withoutPublicRoutes(files), currentGL, currentES, expiringGL)
 
 	// Publication changes after generation, then a failed local generation.
 	f.replaceWithPointCorrection(t, routes.replaced, nil)

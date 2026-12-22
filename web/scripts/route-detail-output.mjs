@@ -2,7 +2,8 @@
 // data is reachable only through the static route guard:
 //
 //   public/                                  generic site, no route data
-//                                            except sitemap.xml route URLs
+//                                            except catalogue listings and
+//                                            sitemap.xml route URLs
 //   artifacts/routes/[<lang>/]<id>/<token>/  index.html and _payload.json
 //   artifacts/shell/[<lang>/]index.html      generic locale loading shells
 //   errors/[<lang>/]{404,error}.html         route error documents
@@ -12,9 +13,10 @@
 // Nuxt writes each route page under the public site, so the pages are moved
 // out and the whole public site and both shells are then scanned for every
 // route's identity and text. Anything unexpected fails the release instead of
-// being copied or left reachable. Only after that scan are robots.txt and
-// sitemap.xml written for the release origin, so the sitemap's route URLs are
-// the single admitted exception.
+// being copied or left reachable. Two exceptions are admitted: the page and
+// payload of each catalogue list every route's id and name, never its token,
+// description, attribution or source; and robots.txt and sitemap.xml, with
+// the route URLs, are written for the release origin only after the scan.
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
 
@@ -109,41 +111,52 @@ function decoded(content) {
     .replace(/&(?:lt|gt|quot|#39|#x27|amp);/g, (entity) => entities[entity])
 }
 
-function sentinels(publications) {
-  const values = new Set()
-  for (const { route, publicationToken } of publications) {
-    values.add(route.id)
-    values.add(publicationToken)
-    // A synced route has a source name and address and may have no description.
-    const texts = [
-      route.name.gl, route.name.es, route.name.text,
-      route.shortDescription?.gl, route.shortDescription?.es,
-      route.rights.publicAttribution, route.source?.url,
-    ]
-    for (const text of texts) {
-      if (typeof text === 'string' && text.length >= MIN_TEXT_LENGTH
-        && !genericTexts.some((generic) => generic.includes(text))) {
-        values.add(text)
-      }
-    }
-  }
-  return [...values].flatMap((value) => [...new Set([value, JSON.stringify(value).slice(1, -1)])])
+function distinctiveTexts(texts) {
+  return texts.filter((text) => typeof text === 'string' && text.length >= MIN_TEXT_LENGTH
+    && !genericTexts.some((generic) => generic.includes(text)))
 }
 
-async function assertNoRouteData(directories, publications) {
-  const needles = sentinels(publications)
-  for (const directory of directories) {
-    for (const entry of await readdir(directory, { recursive: true, withFileTypes: true })) {
-      if (!entry.isFile()) {
-        continue
-      }
-      const path = join(entry.parentPath, entry.name)
-      const raw = await readFile(path, 'utf8')
-      const content = `${raw}\n${decoded(raw)}`
-      const leaked = needles.find((needle) => content.includes(needle))
-      if (leaked !== undefined) {
-        throw new Error(`route data outside its guarded artifact: ${relative(directory, path)}`)
-      }
+function needles(values) {
+  return [...new Set(values)].flatMap((value) => [...new Set([value, JSON.stringify(value).slice(1, -1)])])
+}
+
+// `listing` are the needles no catalogue listing may contain; `everywhere`
+// also covers the ids and names that only those listings may contain.
+function sentinels(publications) {
+  // A synced route has a source name and address and may have no description.
+  const names = publications.flatMap(({ route }) => distinctiveTexts([route.name.gl, route.name.es, route.name.text]))
+  const guarded = publications.flatMap(({ route, publicationToken }) => [publicationToken, ...distinctiveTexts([
+    route.shortDescription?.gl, route.shortDescription?.es, route.rights.publicAttribution, route.source?.url,
+  ])])
+  return {
+    everywhere: needles([...publications.map(({ route }) => route.id), ...names, ...guarded]),
+    // A text that is part of a listed name cannot identify anything else.
+    listing: needles(guarded.filter((text) => !names.some((name) => name.includes(text)))),
+  }
+}
+
+async function assertNoRouteData(directory, needlesFor) {
+  for (const entry of await readdir(directory, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) {
+      continue
+    }
+    const path = join(entry.parentPath, entry.name)
+    const raw = await readFile(path, 'utf8')
+    const content = `${raw}\n${decoded(raw)}`
+    if (needlesFor(path).some((needle) => content.includes(needle))) {
+      throw new Error(`route data outside its guarded artifact: ${relative(directory, path)}`)
+    }
+  }
+}
+
+// Every catalogue page must link every route it was generated with.
+async function assertListedRoutes(publicDirectory, publications) {
+  for (const { catalogue } of localeSpaces) {
+    const files = await filesIn(join(publicDirectory, catalogue))
+    const page = files.includes('index.html') ? await readFile(join(publicDirectory, catalogue, 'index.html'), 'utf8') : ''
+    const missing = publications.find(({ route }) => !page.includes(`href="${catalogue}${route.id}/"`))
+    if (missing !== undefined) {
+      throw outputError(`${catalogue} does not link route ${missing.route.id}`)
     }
   }
 }
@@ -193,7 +206,8 @@ async function writeCrawlFiles(publicDirectory, origin, publications) {
 /**
  * Moves a route page Nuxt output into `releaseDirectory` and validates that
  * no route identity or text from `publications` remains in the public site
- * or the loading shells, then writes robots.txt and a sitemap of
+ * or the loading shells, except the ids and names every catalogue page must
+ * list, then writes robots.txt and a sitemap of
  * `publications` for `siteOrigin`. The Nuxt output is consumed.
  */
 export async function arrangeRouteRelease({ nuxtOutput, releaseDirectory, publications, siteOrigin: configuredOrigin = DEFAULT_SITE_ORIGIN }) {
@@ -212,7 +226,11 @@ export async function arrangeRouteRelease({ nuxtOutput, releaseDirectory, public
     await moveShell(join(publicDirectory, catalogue, SHELL_ROUTE_ID), join(artifacts, 'shell', prefix, 'index.html'))
   }
   await assertNoRouteDirectories(publicDirectory)
-  await assertNoRouteData([publicDirectory, join(artifacts, 'shell')], ordered)
+  const { everywhere, listing } = sentinels(ordered)
+  const listingFiles = new Set(localeSpaces.flatMap(({ catalogue }) => pageFiles.map((file) => join(publicDirectory, catalogue, file))))
+  await assertNoRouteData(publicDirectory, (path) => (listingFiles.has(path) ? listing : everywhere))
+  await assertNoRouteData(join(artifacts, 'shell'), () => everywhere)
+  await assertListedRoutes(publicDirectory, ordered)
   await writeCrawlFiles(publicDirectory, origin, ordered)
   await rename(publicDirectory, join(releaseDirectory, 'public'))
   await writeErrorDocuments(join(releaseDirectory, 'errors'))

@@ -70,6 +70,21 @@ async function readGenerationInput(routeId: string): Promise<string | undefined>
   return undefined
 }
 
+/** Parses the generation input of one route; anything but its valid publication fails generation. */
+export function parseGenerationInput(routeId: string, content: string): RoutePublication {
+  let body: unknown
+  try {
+    body = JSON.parse(content)
+  } catch {
+    body = undefined
+  }
+  const publication = routePublication(body, routeId)
+  if (publication === undefined) {
+    throw new Error(`invalid route detail generation input for ${routeId}`)
+  }
+  return publication
+}
+
 /**
  * Returns the static publication of a route for generation, or null when the
  * page must be the generic loading shell. Input that exists but is not the
@@ -84,18 +99,5 @@ export async function readStaticPublication(
     return null
   }
   const content = await read(routeId)
-  if (content === undefined) {
-    return null
-  }
-  let body: unknown
-  try {
-    body = JSON.parse(content)
-  } catch {
-    body = undefined
-  }
-  const publication = routePublication(body, routeId)
-  if (publication === undefined) {
-    throw new Error(`invalid route detail generation input for ${routeId}`)
-  }
-  return publication
+  return content === undefined ? null : parseGenerationInput(routeId, content)
 }

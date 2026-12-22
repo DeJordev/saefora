@@ -182,7 +182,8 @@ export function navigationScenarios(base, shellPayload) {
     }],
     ['gl day changes replace history and Back returns to the catalogue', [], async (page) => {
       await page.goto(`${base}/rutas/`)
-      const link = page.getByRole('link', { name: staticRoute.name.gl })
+      // Only the live catalogue, not the generated listing, navigates in place.
+      const link = page.locator('[data-route-link]', { hasText: staticRoute.name.gl })
       await link.focus()
       const seen = requests(page)
       await Promise.all([page.waitForURL(`${base}${detail('', staticRoute)}?date=2026-10-05`), page.keyboard.press('Enter')])

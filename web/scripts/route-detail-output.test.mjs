@@ -37,8 +37,17 @@ async function write(root, path, content) {
   await writeFile(join(root, path), content)
 }
 
+// A catalogue page and payload listing every publication, as generated.
+function listingFiles(catalogue, listed) {
+  return {
+    [`nuxt/public/${catalogue}/index.html`]: listed
+      .map(({ route }) => `<a href="/${catalogue}/${route.id}/">${(route.name.text ?? route.name.gl).replace('<', '&lt;').replace('>', '&gt;')}</a>`).join(''),
+    [`nuxt/public/${catalogue}/_payload.json`]: JSON.stringify(listed.map(({ route }) => [route.id, route.name])).replaceAll('<', '\\u003C'),
+  }
+}
+
 // Mirrors the actual `nuxt generate` layout of a route page build.
-async function nuxtOutput(t, extra = {}) {
+async function nuxtOutput(t, extra = {}, listed = publications) {
   const root = await mkdtemp(join(tmpdir(), 'saefora-route-output-'))
   t.after(() => rm(root, { recursive: true, force: true }))
   const files = {
@@ -48,14 +57,11 @@ async function nuxtOutput(t, extra = {}) {
     'nuxt/public/200.html': 'fallback',
     'nuxt/public/404.html': 'not found',
     'nuxt/public/_nuxt/entry.js': 'console.log(1)',
-    'nuxt/public/rutas/index.html': 'catalogue',
-    'nuxt/public/rutas/_payload.json': '[{}]',
     'nuxt/public/es/index.html': 'inicio',
-    'nuxt/public/es/rutas/index.html': 'catálogo',
-    'nuxt/public/es/rutas/_payload.json': '[{}]',
   }
   for (const [index, catalogue] of CATALOGUES.entries()) {
     const prefix = PREFIXES[index]
+    Object.assign(files, listingFiles(catalogue, listed))
     files[`nuxt/public/${catalogue}/${SHELL_ROUTE_ID}/index.html`] = `shell ${prefix}`
     files[`nuxt/public/${catalogue}/${SHELL_ROUTE_ID}/_payload.json`] = '[null]'
     for (const { route, publicationToken } of publications) {
@@ -97,10 +103,9 @@ test('confines every route page to token-addressed artifacts and shells outside 
   ]).sort())
   assert.equal(await readFile(join(paths.release, 'artifacts/shell/es/index.html'), 'utf8'), 'shell es/')
   assert.deepEqual(await tree(join(paths.release, 'public')), [
-    '200.html', '404.html', '_nuxt/entry.js', '_payload.json', 'es/index.html',
-    'es/rutas/_payload.json', 'es/rutas/index.html', 'index.html', 'robots.txt', 'rutas/_payload.json', 'rutas/index.html',
-    'sitemap.xml',
-  ])
+    '200.html', '404.html', '_nuxt/entry.js', '_payload.json', 'es/index.html', 'index.html', 'robots.txt', 'sitemap.xml',
+    ...CATALOGUES.flatMap((catalogue) => [`${catalogue}/_payload.json`, `${catalogue}/index.html`]),
+  ].sort())
   assert.deepEqual((await readdir(paths.release)).sort(), ['artifacts', 'errors', 'public'])
 })
 
@@ -171,7 +176,7 @@ test('adds localized route error documents with catalogue and retry links', asyn
 })
 
 test('arranges an empty catalogue with only the shells', async (t) => {
-  const paths = await nuxtOutput(t)
+  const paths = await nuxtOutput(t, {}, [])
   for (const { route } of publications) {
     for (const catalogue of CATALOGUES) {
       await rm(join(paths.nuxt, 'public', catalogue, route.id), { recursive: true })
@@ -200,7 +205,12 @@ test('produces the same release from the same output', async (t) => {
 const leaks = [
   ['a shared asset holding a route name', { 'nuxt/public/_nuxt/entry.js': 'const n = "Fervenza <Toxa>"' }],
   ['a public manifest listing a route id', { 'nuxt/public/_nuxt/builds/meta/x.json': `{"prerendered":["/rutas/${ID}"]}` }],
-  ['the catalogue shell holding a token', { 'nuxt/public/rutas/index.html': `token ${OTHER_TOKEN}` }],
+  ['a catalogue page holding a token', { 'nuxt/public/rutas/index.html': `token ${OTHER_TOKEN}` }],
+  ['a catalogue payload holding a token', { 'nuxt/public/de/routen/_payload.json': `["${TOKEN}"]` }],
+  ['a catalogue page holding an attribution', { 'nuxt/public/en/routes/index.html': 'Atribución de Outra ruta' }],
+  ['a catalogue payload holding a description', { 'nuxt/public/es/rutas/_payload.json': '["Descrición de Outra ruta"]' }],
+  ['a file beside a catalogue page holding a route name', { 'nuxt/public/rutas/extra.json': '["Outra ruta"]' }],
+  ['a loading shell holding a route name', { [`nuxt/public/rutas/${SHELL_ROUTE_ID}/index.html`]: 'Outra ruta' }],
   ['an HTML-escaped description', { 'nuxt/public/404.html': 'Descrición de Outra ruta' }],
   ['a JSON-escaped name', { 'nuxt/public/_payload.json': '["Fervenza \\u003CToxa>"]' }],
   ['a loading shell holding an attribution', { [`nuxt/public/es/rutas/${SHELL_ROUTE_ID}/index.html`]: 'Atribución de Outra ruta' }],
@@ -214,7 +224,24 @@ for (const [name, extra] of leaks) {
   })
 }
 
+test('fails on a catalogue page holding the source address of a synced route', async (t) => {
+  const listed = [syncedPublication(), publications[1]]
+  const paths = await nuxtOutput(t, { 'nuxt/public/fr/itineraires/_payload.json': '["https://source.example/relation/5434597"]' }, listed)
+
+  await assert.rejects(arrange(paths, { publications: listed }), /route data outside its guarded artifact/)
+})
+
+test('accepts a listed name that contains its own description', async (t) => {
+  const named = publication(ID, TOKEN, 'Ruta da Pedra Alta')
+  named.route.shortDescription.gl = 'Pedra Alta'
+  const listed = [named, publications[1]]
+
+  await arrange(await nuxtOutput(t, {}, listed), { publications: listed })
+})
+
 const incomplete = [
+  ['a catalogue page without the link of a route', { 'nuxt/public/es/rutas/index.html': `<a href="/es/rutas/${ID}/">Fervenza</a>` }],
+  ['a missing catalogue page', { 'nuxt/public/fr/itineraires/index.html': undefined }],
   ['a missing German route page', { [`nuxt/public/de/routen/${OTHER}/index.html`]: undefined }],
   ['a page for an unlisted French route', { 'nuxt/public/fr/itineraires/11111111-1111-4111-8111-111111111111/index.html': 'x' }],
   ['a missing route page', { [`nuxt/public/es/rutas/${OTHER}/index.html`]: undefined }],
@@ -277,9 +304,10 @@ function syncedPublication(route = {}) {
 }
 
 test('arranges a synced route without a description', async (t) => {
-  const paths = await nuxtOutput(t)
+  const listed = [syncedPublication(), publications[1]]
+  const paths = await nuxtOutput(t, {}, listed)
 
-  await arrange(paths, { publications: [syncedPublication(), publications[1]] })
+  await arrange(paths, { publications: listed })
 
   assert.ok((await tree(join(paths.release, 'artifacts'))).includes(`routes/${ID}/${TOKEN}/index.html`))
 })

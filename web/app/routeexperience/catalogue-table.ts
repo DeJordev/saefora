@@ -7,17 +7,33 @@ import { messages, type Locale } from '../i18n/messages'
 import type { UiDataTableColumn } from '../ui/UiDataTable.vue'
 import type { CatalogueFilters } from './navigation-query'
 import { displayText, routeFactFormat } from './route-facts'
+import type { ListedRoute } from './static-listing'
 import type { CatalogueAppendState, CataloguePageState } from './useRouteCataloguePages'
 
-export type CatalogueRow = Record<string, unknown> & {
+/** Formatted facts of one route in a generated listing. */
+export type ListingRow = Record<string, unknown> & {
   id: string
-  route: RouteSummary
   nameText: string
   nameLang?: Locale | ''
   duration: string
   distance: string
   ascent: string
+}
+
+export type CatalogueRow = ListingRow & {
+  route: RouteSummary
   originLabel: string
+}
+
+/** Builds the columns of a generated listing, which works without scripts and so cannot sort. */
+export function listingColumns(locale: Locale): UiDataTableColumn<ListingRow>[] {
+  const columns = messages[locale].catalogue.columns
+  return [
+    { key: 'name', label: columns.name, rowHeader: true },
+    { key: 'duration', label: columns.duration, numeric: true },
+    { key: 'distance', label: columns.distance, numeric: true },
+    { key: 'ascent', label: columns.ascent, numeric: true },
+  ]
 }
 
 /** Builds the five sortable catalogue table columns for one locale. */
@@ -66,22 +82,28 @@ export function catalogueTableColumns(locale: Locale): UiDataTableColumn<Catalog
   ]
 }
 
-/** Projects returned route summaries into formatted table rows. */
-export function catalogueTableRows(routes: readonly RouteSummary[], locale: Locale): CatalogueRow[] {
+/** Projects route facts into formatted listing rows. */
+export function listingRows(routes: readonly ListedRoute[], locale: Locale): ListingRow[] {
   const facts = routeFactFormat(locale)
-  const origins = messages[locale].catalogue.origins
   return routes.map((route) => {
     const name = displayText(route.name, locale)
     return {
       id: route.id,
-      route,
       nameText: name.text,
       nameLang: name.lang,
       duration: facts.duration(route.intendedDurationMinutes),
       distance: facts.distance(route.distanceMeters),
       ascent: facts.ascent(route.ascentMeters),
-      originLabel: route.origin === 'synced' ? origins.synced : origins.manual,
     }
+  })
+}
+
+/** Projects returned route summaries into formatted table rows. */
+export function catalogueTableRows(routes: readonly RouteSummary[], locale: Locale): CatalogueRow[] {
+  const origins = messages[locale].catalogue.origins
+  return listingRows(routes, locale).map((row, index) => {
+    const route = routes[index]!
+    return { ...row, route, originLabel: route.origin === 'synced' ? origins.synced : origins.manual }
   })
 }
 

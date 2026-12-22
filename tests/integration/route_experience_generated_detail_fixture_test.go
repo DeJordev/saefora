@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"net/http"
 	"os"
 	"os/exec"
@@ -154,6 +155,32 @@ func assertSameRelease(t *testing.T, first, second map[string]string) {
 		}
 		if normalizedBuild(content, firstID) != normalizedBuild(other, secondID) {
 			t.Errorf("%s differs beyond the Nuxt build id and prerender instant", path)
+		}
+	}
+}
+
+// catalogueListings are the public directories whose page and payload list
+// every generated route by id and name.
+var catalogueListings = []string{"rutas/", "es/rutas/", "en/routes/", "fr/itineraires/", "de/routen/"}
+
+// withoutPublicRoutes returns files except those that disclose route ids by
+// design: the sitemap and the page and payload of each catalogue.
+func withoutPublicRoutes(files map[string]string) map[string]string {
+	rest := maps.Clone(files)
+	delete(rest, "public/sitemap.xml")
+	for _, catalogue := range catalogueListings {
+		delete(rest, "public/"+catalogue+"index.html")
+		delete(rest, "public/"+catalogue+"_payload.json")
+	}
+	return rest
+}
+
+// assertListed fails unless every catalogue page links the route.
+func assertListed(t *testing.T, files map[string]string, routeID uuid.UUID) {
+	t.Helper()
+	for _, catalogue := range catalogueListings {
+		if link := `href="/` + catalogue + routeID.String() + `/"`; !strings.Contains(files["public/"+catalogue+"index.html"], link) {
+			t.Errorf("%s lacks the link %s", catalogue, link)
 		}
 	}
 }

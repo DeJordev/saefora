@@ -8,8 +8,10 @@
  * every choice is shared in it. Same-tab returns restore the explored routes,
  * filters, map view and selection without refetching and return focus to the
  * followed route link even when it sits on a later table page.
+ * A generated listing fills the page until the first live answer or filter,
+ * which replaces it for good: it never stands in for a failed catalogue.
  */
-import { computed, nextTick, onMounted, ref, useId, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, shallowRef, useId, watch } from 'vue'
 
 import type { RouteSummary } from '../../generated/types.gen'
 import { messages, type Locale } from '../i18n/messages'
@@ -17,6 +19,8 @@ import UiDataTable from '../ui/UiDataTable.vue'
 import { catalogueStatusMessage, catalogueTableColumns, catalogueTableRows } from './catalogue-table'
 import { DURATION_LIMITS, detailPath, type Bbox, type CatalogueFilters } from './navigation-query'
 import RouteCatalogueMap from './RouteCatalogueMap.vue'
+import RouteStaticListing from './RouteStaticListing.vue'
+import type { ListedRoute } from './static-listing'
 import { useCatalogueNavigation, type CatalogueLocation } from './useCatalogueNavigation'
 import { useRouteCataloguePages } from './useRouteCataloguePages'
 
@@ -26,6 +30,8 @@ const props = defineProps<{
   location?: CatalogueLocation
   /** Deployment-configured cartographic style; without it there is no map. */
   styleUrl?: string
+  /** Routes known when the page was generated; without them it opens empty. */
+  listing?: readonly ListedRoute[]
 }>()
 
 const heading = ref<HTMLHeadingElement>()
@@ -41,16 +47,20 @@ const { filters, rejected, restore, apply, returned, follow } = useCatalogueNavi
 const snapshot = returned()
 const { state, appendState, routes, nextCursor, busy, load, loadMore: appendPage } = useRouteCataloguePages(filters, snapshot)
 const selectedRouteId = ref(snapshot?.selectedRouteId)
+const listing = shallowRef(snapshot === undefined ? props.listing : undefined)
+const mounted = ref(false)
 
 const text = computed(() => messages[props.locale].catalogue)
 const mapText = computed(() => messages[props.locale].catalogueMap)
 const columns = computed(() => catalogueTableColumns(props.locale))
 const rows = computed(() => catalogueTableRows(routes.value, props.locale))
-const statusIsPassive = computed(() => state.value === 'success' && appendState.value === 'idle')
+// Before any script runs nothing is loading: the generated listing is complete.
+const listingIsStatic = computed(() => listing.value !== undefined && !mounted.value)
+const statusIsPassive = computed(() => listingIsStatic.value || (state.value === 'success' && appendState.value === 'idle'))
 
-const statusMessage = computed(() =>
-  catalogueStatusMessage(props.locale, state.value, appendState.value, filters.value, nextCursor.value !== undefined),
-)
+const statusMessage = computed(() => listingIsStatic.value
+  ? ''
+  : catalogueStatusMessage(props.locale, state.value, appendState.value, filters.value, nextCursor.value !== undefined))
 
 function findRouteLink(routeId: string): HTMLAnchorElement | null {
   return [...(tableContainer.value?.querySelectorAll<HTMLAnchorElement>('a[data-route-link]') ?? [])]
@@ -89,6 +99,7 @@ async function retry(): Promise<void> {
 
 function replaceFilters(next: CatalogueFilters): void {
   apply(next)
+  listing.value = undefined
   void load()
 }
 
@@ -133,6 +144,19 @@ async function focusOrigin(routeId: string): Promise<void> {
   }
 }
 
+// Runs before the answer renders, while a listed link can still hold focus.
+watch(state, async (current) => {
+  if (current === 'loading' || listing.value === undefined) return
+  const focusedId = (document.activeElement as HTMLElement | null)?.dataset.listedRoute
+  listing.value = undefined
+  if (focusedId === undefined) return
+  await nextTick()
+  dataTable.value?.revealRow(focusedId)
+  await nextTick()
+  const target = findRouteLink(focusedId) ?? heading.value
+  target?.focus()
+})
+
 watch(routes, (current) => {
   if (selectedRouteId.value !== undefined && !current.some(route => route.id === selectedRouteId.value)) {
     selectedRouteId.value = undefined
@@ -142,12 +166,14 @@ watch(routes, (current) => {
 // Linked filters are read only in the browser, so the generated shell and
 // its hydration never depend on a query string.
 onMounted(() => {
+  mounted.value = true
   if (snapshot !== undefined) {
     if (selectedRouteId.value !== undefined) dataTable.value?.revealRow(selectedRouteId.value)
     void focusOrigin(snapshot.originRouteId)
     return
   }
   restore()
+  if (filters.value.bbox !== undefined || filters.value.maxDurationMinutes !== undefined) listing.value = undefined
   void load()
 })
 </script>
@@ -236,6 +262,11 @@ onMounted(() => {
       @apply="(area: Bbox) => replaceFilters({ ...filters, bbox: area })"
       @reset="() => replaceFilters({ ...filters, bbox: undefined })"
       @select="selectRoute"
+    />
+    <RouteStaticListing
+      v-if="listing"
+      :locale="locale"
+      :listing="listing"
     />
     <div
       v-if="state === 'success'"

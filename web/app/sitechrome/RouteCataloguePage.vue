@@ -7,6 +7,7 @@ import { messages } from '../i18n/messages'
 import type { Locale } from '../i18n/locales'
 import { observationMessages, observationPaths } from '../observationhistory/messages'
 import RouteCatalogue from '../routeexperience/RouteCatalogue.vue'
+import { readStaticListing } from '../routeexperience/static-listing'
 import { useRouterCatalogueLocation } from '../routeexperience/useCatalogueNavigation'
 import { siteHead } from './site-head'
 import { sectionPaths } from './site-pages'
@@ -22,6 +23,8 @@ useHead(siteHead({
 
 const location = useRouterCatalogueLocation()
 const mapStyleUrl = useRuntimeConfig().public.routeMapStyleUrl
+// Only route page generation supplies a listing; the generic build has none.
+const { data: listing } = await useAsyncData('route-listing', () => readStaticListing())
 </script>
 
 <template>
@@ -30,6 +33,7 @@ const mapStyleUrl = useRuntimeConfig().public.routeMapStyleUrl
       :locale="locale"
       :location="location"
       :style-url="mapStyleUrl"
+      :listing="listing ?? undefined"
     />
     <p>
       <a

@@ -82,7 +82,7 @@ Against real PostgreSQL:
 ### Caddy guard and route page generation
 
 - `make test-integration RUN=TestRouteExperienceAvailability` — uses real PostgreSQL and pinned Caddy via [`deploy/caddy/caddytest`](../../../deploy/caddy/caddytest) to verify the internal check (missing, approved draft, published, superseded, withdrawn, exact expiry, shared token, and `503` on failure or real 5 s timeout) and blocking of `/internal`, aliases, encoded paths, and forged headers on GET/HEAD in both languages. Caddy's timeout is not a strict end-to-end 5 s guarantee.
-- `make test-integration RUN=TestRouteExperienceGeneratedDetail` — runs `web/scripts/build-routes.mjs` twice (without passing the signing key), confirms outputs differ only by build ID and Nuxt prerender timestamp with no leaked route IDs, tokens, or text. Substitutes, withdraws, and publishes routes, triggers a failed build without swapping `current`, and serves via pinned Caddy to verify facts without JS, `14 h 5 min` rounding, shells, localized `404`, `no-store`, and localized temporary error. Needs Node and `web` dependencies; do not run alongside `make build` (shared Nuxt cache).
+- `make test-integration RUN=TestRouteExperienceGeneratedDetail` — runs `web/scripts/build-routes.mjs` twice (without passing the signing key), confirms outputs differ only by build ID and Nuxt prerender timestamp, tokens never leave the artifacts, and route IDs and names otherwise appear only in the five catalog listings, which link every route. Substitutes, withdraws, and publishes routes, triggers a failed build without swapping `current`, and serves via pinned Caddy to verify facts without JS, `14 h 5 min` rounding, shells, localized `404`, `no-store`, and localized temporary error. Needs Node and `web` dependencies; do not run alongside `make build` (shared Nuxt cache).
 
 ### Real-browser smoke tests launched from Go
 
@@ -217,7 +217,7 @@ Serves static output on loopback (5 000 ms ready/close), fixes the clock at `202
 
 ### Static detail proof (`test:detail-static`)
 
-Database-free: `web/tests/support/detail-harness.mjs` runs a test API, `build:routes`, and Caddy (240 s timeout, SIGKILL after 5 s). Before scenarios, it applies `web/scripts/seo-rules.mjs` across all five published languages. Covers 38 scenarios (`route-detail-evaluation-fixtures.mjs`, `route-detail-page.mjs`, `route-detail-methodology-scenarios.mjs`, `route-navigation-scenarios.mjs`, and `route-catalogue-map-scenarios.mjs`), including 45 routes across three filtered pages, methodology, refresh, withdrawals, four route-map scenarios, and four catalogue-map scenarios:
+Database-free: `web/tests/support/detail-harness.mjs` runs a test API, `build:routes`, and Caddy (240 s timeout, SIGKILL after 5 s). Before scenarios, it applies `web/scripts/seo-rules.mjs` across all five published languages. Covers 40 scenarios (`route-detail-evaluation-fixtures.mjs`, `route-detail-page.mjs`, `route-detail-methodology-scenarios.mjs`, `route-navigation-scenarios.mjs`, `route-catalogue-map-scenarios.mjs`, and `route-catalogue-listing-scenarios.mjs`), including 45 routes across three filtered pages, methodology, refresh, withdrawals, four route-map scenarios, four catalogue-map scenarios, and two generated-listing scenarios (without JavaScript and with a failed API):
 
 ```sh
 npm --prefix web run test:detail-static

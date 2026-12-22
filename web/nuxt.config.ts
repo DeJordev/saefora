@@ -77,6 +77,10 @@ export default defineNuxtConfig({
   nitro: {
     ...(routePagesOutput ? { output: { dir: routePagesOutput } } : {}),
     prerender: {
+      // Pages are reached both with and without a trailing slash and written
+      // to one file. One at a time, the same request always writes last;
+      // concurrent writes could mix both or differ between builds.
+      concurrency: 1,
       // Catalogue shells and the location entry are generated explicitly
       // rather than discovered through crawled entry links; they carry no
       // route facts or coordinates.

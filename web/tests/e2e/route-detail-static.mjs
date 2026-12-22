@@ -14,6 +14,7 @@ import {
   allRoutes, evaluationAnswer, FORECAST_SENTINELS, fixtureStates, noHorizonRoute, noRunRoute, recovering, refreshRoutes,
   replacedRoute, replacement, retryRoute, staticRoute, tokens, vanishing, withdrawn, withdrawnOnRefresh,
 } from './route-detail-evaluation-fixtures.mjs'
+import { catalogueListingScenarios } from './route-catalogue-listing-scenarios.mjs'
 import { catalogueMapScenarios } from './route-catalogue-map-scenarios.mjs'
 import { mapScenarios, officialMapSmoke, serveBlankCartography } from './route-detail-map-scenarios.mjs'
 import { methodologyScenarios } from './route-detail-methodology-scenarios.mjs'
@@ -29,7 +30,7 @@ const CLEANUP_GRACE_MS = 30_000
 const shellPayload = (prefix) => `404 ${prefix}/rutas/00000000-0000-0000-0000-000000000000/_payload.json`
 // SAEFORA_MAP_OFFICIAL_SMOKE=1 adds the live IGN cartography smoke.
 const officialSmoke = process.env.SAEFORA_MAP_OFFICIAL_SMOKE === '1'
-const EXPECTED_SCENARIOS = officialSmoke ? 39 : 38
+const EXPECTED_SCENARIOS = officialSmoke ? 41 : 40
 
 function respond(response, status, body, headers = {}) {
   response.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers })
@@ -217,6 +218,7 @@ function scenarios(base) {
     ...methodologyScenarios(base, path),
     ...mapScenarios(base, path),
     ...catalogueMapScenarios(base),
+    ...catalogueListingScenarios(base),
     ...(officialSmoke ? officialMapSmoke(base, path) : []),
     ...navigationScenarios(base, shellPayload),
     ['gl refresh keeps the earlier result and recovers by keyboard', refreshFailure('gl'), forecastRefresh('', {
@@ -298,7 +300,8 @@ function scenarios(base) {
     }],
     ['catalogue link opens the static gl page', [], async (page) => {
       await page.goto(`${base}/rutas/`)
-      const link = page.getByRole('link', { name: staticRoute.name.gl })
+      const link = page.locator('[data-route-link]', { hasText: staticRoute.name.gl })
+      await link.waitFor({ timeout: WAIT_MS })
       await focusByTab(page, link)
       await Promise.all([page.waitForURL(`${base}${path('', staticRoute)}`), page.keyboard.press('Enter')])
       await expectText(page.locator('h1'), staticRoute.name.gl)
