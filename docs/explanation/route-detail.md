@@ -22,6 +22,10 @@ Cando a fonte non indica duración, estímase coa regra **DIN 33466**: tempo hor
 
 Título, canónica e alternativas `hreflang` só se emiten cunha publicación validada (estática ou chegada da API). A carcasa compartida só leva título xenérico e idioma da interface. A canónica usa unicamente o UUID, sen query string.
 
+O título une nome, tipo e distancia; o tipo é a etapa do Camiño ou, se non a hai, «Ruta de sendeirismo». A descrición engade desnivel e duración prevista. Nunca inclúen a predición, que quedaría conxelada na páxina.
+
+As migas de pan (Rutas › ruta) están en todos os estados; o nome só aparece cando hai unha ruta en pantalla. `detail-page.ts` constrúeas unha soa vez para a páxina e para os datos `BreadcrumbList`, así que os dous coinciden.
+
 ## Valoración en directo
 
 A valoración nunca vai na publicación estática: só chega en directo desde `getRouteEvaluation`. `route-evaluation.ts` valida publicación e valoración por separado: se falla a publicación descártase todo; se só falla un campo da valoración, mantéñense os feitos cun erro reintentable (sen listas parciais nin categorías alteradas).

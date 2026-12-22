@@ -80,7 +80,8 @@ export const coreGerman = {
   },
   detail: {
     title: 'Wanderroute',
-    description: 'Wanderroute {name}: Dauer, Strecke, Höhenmeter und anhand der Wettervorhersage bewertete Zeitfenster.',
+    description: '{name}. {kind}. Strecke {distance}, Anstieg {ascent}, voraussichtliche Dauer {duration}. Zeitfenster anhand der Wettervorhersage bewertet.',
+    breadcrumbs: 'Brotkrumennavigation',
     loading: 'Route wird geladen.',
     loaded: 'Route geladen.',
     replaced: 'Angezeigt wird die aktuelle Fassung der Route, die von der bisher gezeigten abweichen kann.',

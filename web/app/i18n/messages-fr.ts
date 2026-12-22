@@ -80,7 +80,8 @@ export const coreFrench = {
   },
   detail: {
     title: 'Itinéraire de randonnée',
-    description: 'Itinéraire de randonnée {name} : durée, distance, dénivelé et créneaux horaires évalués avec la prévision météo.',
+    description: '{name}. {kind}. {distance} de distance, {ascent} de dénivelé positif et {duration} de durée prévue. Créneaux horaires évalués avec la prévision météo.',
+    breadcrumbs: 'Fil d’Ariane',
     loading: 'Chargement de l’itinéraire.',
     loaded: 'Itinéraire chargé.',
     replaced: 'La version actuelle de l’itinéraire est affichée ; elle peut différer de celle qui était à l’écran.',

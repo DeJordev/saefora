@@ -213,7 +213,23 @@ describe('synced route publication', () => {
     const read = async () => JSON.stringify(publication(route()))
 
     await expect(readStaticPublication(ROUTE_ID, read)).resolves.toEqual(publication(route()))
-    expect(detailHead('gl', publication(route())).title).toBe('Sigüeiro – Santiago · Ruta de sendeirismo · Sae Fora')
+  })
+
+  it.each([
+    ['gl', 'Etapa do Camiño Inglés', '16,1 km'],
+    ['es', 'Etapa del Camino Inglés', '16,1 km'],
+    ['en', 'Stage of the English Way', '16.1 km'],
+    ['fr', 'Étape du Chemin anglais', '16,1 km'],
+    ['de', 'Etappe: Englischer Weg', '16,1 km'],
+  ] as const)('names its Camiño and magnitudes in the %s document head', (locale, stage, distance) => {
+    const head = detailHead(locale, publication(route()))
+    const description = head.meta[0]!.content
+
+    expect(head.title).toBe(`Sigüeiro – Santiago · ${stage} · ${distance} · Sae Fora`)
+    for (const fact of [`Sigüeiro – Santiago. ${stage}. `, distance, '266 m', '4 h 43 min']) {
+      expect(description).toContain(fact)
+    }
+    expect(description).not.toMatch(/[{}]/)
   })
 
   it.each([

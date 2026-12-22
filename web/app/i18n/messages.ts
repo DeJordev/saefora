@@ -94,8 +94,10 @@ export const messages = {
     },
     detail: {
       title: 'Ruta de sendeirismo',
-      /** {name} is the shown route's name. */
-      description: 'Ruta de sendeirismo {name}: duración, distancia, desnivel e tramos horarios valorados coa predición meteorolóxica.',
+      /** {name} is the shown route's name and {kind} its stage of a Camiño or, without one, `title`. */
+      description: '{name}. {kind}. {distance} de distancia, {ascent} de desnivel positivo e {duration} de duración prevista. Tramos horarios valorados coa predición meteorolóxica.',
+      /** Accessible name of the breadcrumb navigation. */
+      breadcrumbs: 'Migas de pan',
       loading: 'Cargando a ruta.',
       loaded: 'Ruta cargada.',
       replaced: 'Amósase a versión actual da ruta, que pode diferir da que estaba en pantalla.',
@@ -454,7 +456,8 @@ export const messages = {
     },
     detail: {
       title: 'Ruta de senderismo',
-      description: 'Ruta de senderismo {name}: duración, distancia, desnivel y tramos horarios valorados con la predicción meteorológica.',
+      description: '{name}. {kind}. {distance} de distancia, {ascent} de desnivel positivo y {duration} de duración prevista. Tramos horarios valorados con la predicción meteorológica.',
+      breadcrumbs: 'Migas de pan',
       loading: 'Cargando la ruta.',
       loaded: 'Ruta cargada.',
       replaced: 'Se muestra la versión actual de la ruta, que puede diferir de la que estaba en pantalla.',

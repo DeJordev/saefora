@@ -128,6 +128,30 @@ test('writes crawl files that list exactly the published routes under the releas
     'User-agent: *\nAllow: /\n\nSitemap: https://staging.example.org/sitemap.xml\n')
 })
 
+test('dates a synced route in the sitemap with the day its source was extracted', async (t) => {
+  const listed = [syncedPublication({ source: { url: 'https://source.example/1', extractedOn: '2026-11-20' } }), publications[1]]
+  const paths = await nuxtOutput(t, {}, listed)
+
+  await arrange(paths, { publications: listed })
+
+  const sitemap = await readFile(join(paths.release, 'public/sitemap.xml'), 'utf8')
+  assert.match(sitemap, new RegExp(`<loc>https://saefora\\.com/rutas/${ID}/</loc>\n    <lastmod>2026-11-20</lastmod>`))
+  assert.match(sitemap, /<loc>https:\/\/saefora\.com\/rutas\/<\/loc>\n {4}<lastmod>2026-11-20<\/lastmod>/)
+  assert.doesNotMatch(sitemap, new RegExp(`rutas/${OTHER}/</loc>\n    <lastmod>`))
+})
+
+for (const [key, head] of [
+  ['title', (id) => `<title>Ruta do Río</title><meta name="description" content="${id}">`],
+  ['description', (id) => `<title>${id}</title><meta name="description" content="Ruta do Río">`],
+]) {
+  test(`fails when two route pages share their ${key}`, async (t) => {
+    const paths = await nuxtOutput(t, Object.fromEntries([ID, OTHER].map((id) => (
+      [`nuxt/public/es/rutas/${id}/index.html`, `<html><head>${head(id)}</head><body></body></html>`]))))
+
+    await assert.rejects(arrange(paths), new RegExp(`route page output: /es/rutas/${OTHER}/ ${key}: same as /es/rutas/${ID}/`))
+  })
+}
+
 test('defaults the crawl files to the production origin', async (t) => {
   const paths = await nuxtOutput(t)
 

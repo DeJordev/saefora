@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { detailHead, readStaticPublication, routeIdParam } from '../app/routeexperience/detail-page'
+import { locales } from '../app/i18n/locales'
 import type { RouteDetail as PublicRoute } from '../generated/types.gen'
 
 const ROUTE_ID = '0b5c3f2e-6a1d-4c8e-9f7a-2d4b6e8a0c11'
@@ -43,7 +44,7 @@ describe('detailHead', () => {
   it('names the Galician route with its canonical path, every alternate and x-default', () => {
     const head = detailHead('gl', { route: route(), publicationToken: TOKEN })
 
-    expect(head.title).toBe('Fervenza do Toxa · Ruta de sendeirismo · Sae Fora')
+    expect(head.title).toBe('Fervenza do Toxa · Ruta de sendeirismo · 12,3 km · Sae Fora')
     expect(head.htmlAttrs).toEqual({ lang: 'gl' })
     expect(head.link).toEqual([
       { rel: 'canonical', href: `https://saefora.com/rutas/${ROUTE_ID}/` },
@@ -54,7 +55,23 @@ describe('detailHead', () => {
       { rel: 'alternate', hreflang: 'de', href: `https://saefora.com/de/routen/${ROUTE_ID}/` },
       { rel: 'alternate', hreflang: 'x-default', href: `https://saefora.com/rutas/${ROUTE_ID}/` },
     ])
-    expect(head.script).toEqual([])
+    expect(head.script.map(({ innerHTML }) => JSON.parse(innerHTML).itemListElement)).toEqual([[
+      { '@type': 'ListItem', 'position': 1, 'name': 'Rutas', 'item': 'https://saefora.com/rutas/' },
+      { '@type': 'ListItem', 'position': 2, 'name': 'Fervenza do Toxa', 'item': `https://saefora.com/rutas/${ROUTE_ID}/` },
+    ]])
+  })
+
+  it('tells routes that share a name apart by their distance, and every locale apart', () => {
+    const titles = locales.flatMap((locale) => [12345, 8000].map((distanceMeters) => (
+      detailHead(locale, { route: route({ name: { gl: 'Ruta do Río' }, distanceMeters }), publicationToken: TOKEN }).title)))
+
+    expect(new Set(titles).size).toBe(titles.length)
+  })
+
+  it('writes a name that looks like a placeholder or replacement pattern as it is', () => {
+    const head = detailHead('gl', { route: route({ name: { gl: 'Ruta {distance} $&' } }), publicationToken: TOKEN })
+
+    expect(head.meta[0]!.content).toMatch(/^Ruta \{distance\} \$&\. Ruta de sendeirismo\. 12,3 km/)
   })
 
   it('describes the route by name in a translated description shared with Open Graph', () => {
@@ -62,8 +79,8 @@ describe('detailHead', () => {
     const meta = Object.fromEntries(head.meta.map((item) => ['name' in item ? item.name : item.property, item.content]))
 
     expect(meta).toMatchObject({
-      'description': 'Ruta de sendeirismo Fervenza do Toxa: duración, distancia, desnivel e tramos horarios valorados coa predición meteorolóxica.',
-      'og:title': 'Fervenza do Toxa · Ruta de sendeirismo · Sae Fora',
+      'description': 'Fervenza do Toxa. Ruta de sendeirismo. 12,3 km de distancia, 846 m de desnivel positivo e 3 h 40 min de duración prevista. Tramos horarios valorados coa predición meteorolóxica.',
+      'og:title': 'Fervenza do Toxa · Ruta de sendeirismo · 12,3 km · Sae Fora',
       'og:url': `https://saefora.com/rutas/${ROUTE_ID}/`,
       'og:locale': 'gl_ES',
     })
@@ -74,12 +91,12 @@ describe('detailHead', () => {
     const reviewed = detailHead('es', { route: route(), publicationToken: TOKEN })
     const fallback = detailHead('es', { route: route({ name: { gl: 'Fervenza do Toxa' } }), publicationToken: TOKEN })
 
-    expect(reviewed.title).toBe('Cascada del Toxa · Ruta de senderismo · Sae Fora')
-    expect(fallback.title).toBe('Fervenza do Toxa · Ruta de senderismo · Sae Fora')
+    expect(reviewed.title).toBe('Cascada del Toxa · Ruta de senderismo · 12,3 km · Sae Fora')
+    expect(fallback.title).toBe('Fervenza do Toxa · Ruta de senderismo · 12,3 km · Sae Fora')
     expect(reviewed.link[0]).toEqual({ rel: 'canonical', href: `https://saefora.com/es/rutas/${ROUTE_ID}/` })
     expect(reviewed.meta).toContainEqual({
       name: 'description',
-      content: 'Ruta de senderismo Cascada del Toxa: duración, distancia, desnivel y tramos horarios valorados con la predicción meteorológica.',
+      content: 'Cascada del Toxa. Ruta de senderismo. 12,3 km de distancia, 846 m de desnivel positivo y 3 h 40 min de duración prevista. Tramos horarios valorados con la predicción meteorológica.',
     })
   })
 })

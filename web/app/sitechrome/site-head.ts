@@ -12,6 +12,9 @@ const openGraphLocales: Record<Locale, string> = {
   de: 'de_DE',
 }
 
+/** One step of a page's breadcrumbs: the text shown for a page and its path. */
+export type Breadcrumb = { name: string, path: string }
+
 /** The translated head facts of one prerendered page. */
 export type SiteHeadInput = {
   locale: Locale
@@ -22,6 +25,16 @@ export type SiteHeadInput = {
   paths: Record<Locale, string>
   /** Adds the WebSite structured data, which only the home page declares. */
   website?: boolean
+  /** Adds BreadcrumbList structured data equal to the breadcrumbs the page shows, itself last. */
+  breadcrumbs?: readonly Breadcrumb[]
+}
+
+// Names may come from an open source, so none may close its script element.
+function structuredData(data: Record<string, unknown>) {
+  return {
+    type: 'application/ld+json' as const,
+    innerHTML: JSON.stringify({ '@context': 'https://schema.org', ...data }).replaceAll('<', '\\u003c'),
+  }
 }
 
 /**
@@ -29,7 +42,7 @@ export type SiteHeadInput = {
  * title, description, canonical, the alternates of the published locales plus
  * x-default, and basic Open Graph without an image.
  */
-export function siteHead({ locale, title, description, paths, website = false }: SiteHeadInput) {
+export function siteHead({ locale, title, description, paths, website = false, breadcrumbs }: SiteHeadInput) {
   const brand = messages[locale].brand
   const fullTitle = `${title} · ${brand}`
   const url = `${siteOrigin}${paths[locale]}`
@@ -53,17 +66,15 @@ export function siteHead({ locale, title, description, paths, website = false }:
       ...publishedLocales.filter((language) => language !== locale).map((language) => (
         { property: 'og:locale:alternate', content: openGraphLocales[language] })),
     ],
-    script: website
-      ? [{
-          type: 'application/ld+json' as const,
-          innerHTML: JSON.stringify({
-            '@context': 'https://schema.org',
-            '@type': 'WebSite',
-            'name': brand,
-            'url': url,
-            'inLanguage': locale,
-          }),
-        }]
-      : [],
+    script: [
+      ...(website ? [structuredData({ '@type': 'WebSite', 'name': brand, 'url': url, 'inLanguage': locale })] : []),
+      ...(breadcrumbs
+        ? [structuredData({
+            '@type': 'BreadcrumbList',
+            'itemListElement': breadcrumbs.map(({ name, path }, index) => (
+              { '@type': 'ListItem', 'position': index + 1, name, 'item': `${siteOrigin}${path}` })),
+          })]
+        : []),
+    ],
   }
 }

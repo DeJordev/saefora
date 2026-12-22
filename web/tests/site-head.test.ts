@@ -60,4 +60,22 @@ describe('site head conventions', () => {
       'inLanguage': 'gl',
     })
   })
+
+  it('describes the breadcrumbs of a page in order, without letting a name close the script', () => {
+    const head = siteHead({
+      locale: 'gl', title: 'Fontes', description: 'Fontes de datos.', paths,
+      breadcrumbs: [{ name: 'Rutas', path: '/rutas/' }, { name: '</script><b>Río', path: '/rutas/x/' }],
+    })
+
+    expect(head.script).toHaveLength(1)
+    expect(head.script[0]?.innerHTML).not.toContain('<')
+    expect(JSON.parse(head.script[0]?.innerHTML ?? '')).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      'itemListElement': [
+        { '@type': 'ListItem', 'position': 1, 'name': 'Rutas', 'item': 'https://saefora.com/rutas/' },
+        { '@type': 'ListItem', 'position': 2, 'name': '</script><b>Río', 'item': 'https://saefora.com/rutas/x/' },
+      ],
+    })
+  })
 })

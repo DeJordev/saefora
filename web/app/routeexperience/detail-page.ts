@@ -9,11 +9,12 @@
  */
 import type { Locale } from '../i18n/messages'
 import { messages } from '../i18n/messages'
-import { siteHead } from '../sitechrome/site-head'
-import { displayRouteName } from './route-facts'
+import { siteChromeMessages } from '../sitechrome/messages'
+import { siteHead, type Breadcrumb } from '../sitechrome/site-head'
+import { displayRouteName, routeFactFormat, stageText, type DisplayText } from './route-facts'
 import { isRouteId, routePublication, type RoutePublication } from './route-publication'
 import { byLocale } from '../i18n/locales'
-import { detailPath } from './navigation-query'
+import { cataloguePath, detailPath } from './navigation-query'
 
 /** Document head of a detail page, following the site head conventions. */
 export type DetailHead = ReturnType<typeof siteHead>
@@ -27,6 +28,19 @@ export function routeIdParam(param: unknown): string {
 }
 
 /**
+ * Breadcrumbs of a detail page: the catalogue and, once a publication is
+ * shown, its route. The page shows them and its structured data repeats them.
+ */
+export function detailBreadcrumbs(locale: Locale, publication: RoutePublication | undefined): (Breadcrumb & Pick<DisplayText, 'lang'>)[] {
+  const catalogue = { name: siteChromeMessages[locale].sections.routes, path: cataloguePath(locale) }
+  if (publication === undefined) {
+    return [catalogue]
+  }
+  const { text, lang } = displayRouteName(publication.route, locale)
+  return [catalogue, { name: text, lang, path: detailPath(locale, publication.route.id) }]
+}
+
+/**
  * Head for the shown publication, or for the generic shell when there is
  * none: the shell keeps only its language and generic title.
  */
@@ -35,15 +49,23 @@ export function detailHead(locale: Locale, publication: RoutePublication | undef
   if (publication === undefined) {
     return { title: `${text.title} · ${messages[locale].brand}`, htmlAttrs: { lang: locale }, link: [], meta: [], script: [] }
   }
-  const { id } = publication.route
-  const shownName = displayRouteName(publication.route, locale).text
-  // The page type keeps the locales' titles distinct when a route has
-  // only a Galician name.
+  const { route } = publication
+  const format = routeFactFormat(locale)
+  const facts: Record<string, string> = {
+    name: displayRouteName(route, locale).text,
+    kind: stageText(route, locale) ?? text.title,
+    distance: format.distance(route.distanceMeters),
+    ascent: format.ascent(route.ascentMeters),
+    duration: format.duration(route.intendedDurationMinutes),
+  }
+  // The kind keeps the locales' titles distinct when a route has only a
+  // Galician name, and the distance those of routes that share a name.
   return siteHead({
     locale,
-    title: `${shownName} · ${text.title}`,
-    description: text.description.replace('{name}', () => shownName),
-    paths: byLocale((target) => detailPath(target, id)),
+    title: `${facts.name} · ${facts.kind} · ${facts.distance}`,
+    description: text.description.replace(/\{(\w+)\}/g, (placeholder, fact) => facts[fact] ?? placeholder),
+    paths: byLocale((target) => detailPath(target, route.id)),
+    breadcrumbs: detailBreadcrumbs(locale, publication),
   })
 }
 

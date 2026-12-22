@@ -242,7 +242,7 @@ function scenarios(base) {
     ['static gl HTML precedes the live summary', [], async (page) => {
       const html = await (await fetch(`${base}${path('', staticRoute)}`)).text()
       // Facts and the documented methodology are static; no evaluated window is.
-      if (!html.includes(staticRoute.name.gl) || html.includes('Factor limitante') || html.includes('<ol')) {
+      if (!html.includes(staticRoute.name.gl) || html.includes('Factor limitante') || html.includes('data-candidate-row')) {
         throw new Error('static HTML is not facts-only')
       }
       await page.goto(`${base}${path('', staticRoute)}`)
@@ -347,8 +347,9 @@ function scenarios(base) {
 }
 
 // Generated route pages follow the site head conventions: language, title,
-// description, canonical, per-locale and x-default alternates, Open Graph and one h1,
-// with no title or description shared between them.
+// description, canonical, per-locale and x-default alternates, Open Graph, one h1
+// and breadcrumb data equal to the visible breadcrumbs, with no title or
+// description shared between them.
 async function generatedSeoProblems(base) {
   const reports = []
   for (const item of [staticRoute, replacedRoute, retryRoute, noRunRoute]) {
@@ -356,7 +357,7 @@ async function generatedSeoProblems(base) {
       .map(([locale, catalogue]) => [locale, `${catalogue}${item.id}/`]))
     for (const locale of Object.keys(paths)) {
       const answer = await fetch(`${base}${paths[locale]}`)
-      reports.push(pageReport(await answer.text(), { locale, paths }))
+      reports.push(pageReport(await answer.text(), { locale, paths, breadcrumbs: true }))
     }
   }
   return [...reports.flatMap(({ page, problems }) => problems.map((problem) => `${page} ${problem}`)), ...duplicateProblems(reports)]

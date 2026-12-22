@@ -26,6 +26,7 @@ import { ArrowLeft } from 'lucide-vue-next'
 import { methodologyPolicy } from '../hikingevaluation/methodology-policy'
 import { messages, type Locale } from '../i18n/messages'
 import ObservationContext from '../observationhistory/ObservationContext.vue'
+import RouteBreadcrumbs from './RouteBreadcrumbs.vue'
 import RouteEvaluationSummary from './RouteEvaluationSummary.vue'
 import RouteDetailMap from './RouteDetailMap.vue'
 import RouteFacts from './RouteFacts.vue'
@@ -187,6 +188,10 @@ watch([shownEvaluation, () => shownRoute.value?.id], ([evaluation, id], [, previ
 
 <template>
   <article class="route-detail flex flex-col gap-6">
+    <RouteBreadcrumbs
+      :locale="locale"
+      :publication="shownPublication"
+    />
     <h1
       ref="heading"
       tabindex="-1"

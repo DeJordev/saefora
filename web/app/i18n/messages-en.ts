@@ -80,7 +80,8 @@ export const coreEnglish = {
   },
   detail: {
     title: 'Hiking route',
-    description: 'Hiking route {name}: duration, distance, ascent and time slots assessed with the weather forecast.',
+    description: '{name}. {kind}. {distance} long, with {ascent} of ascent and an expected duration of {duration}. Time slots assessed with the weather forecast.',
+    breadcrumbs: 'Breadcrumbs',
     loading: 'Loading the route.',
     loaded: 'Route loaded.',
     replaced: 'Showing the current version of the route, which may differ from the one that was on screen.',

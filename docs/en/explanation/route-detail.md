@@ -22,6 +22,10 @@ When a source omits duration, Sae Fora estimates it with **DIN 33466**: horizont
 
 Title, canonical URL, and `hreflang` alternates render only once a validated publication exists (static or live). The shared shell carries only the generic title and UI language. Canonicals use the bare UUID with no query parameters.
 
+The title joins name, kind, and distance; the kind is the Camino stage or, without one, "Hiking route". The description adds ascent and expected duration. Neither ever includes the forecast, which would be frozen in the page.
+
+Breadcrumbs (Routes › route) are present in every state; the name appears only while a route is shown. `detail-page.ts` builds them once for both the page and its `BreadcrumbList` data, so the two always match.
+
 ## Live evaluation
 
 Weather evaluations never ship in static artifacts: they arrive live via `getRouteEvaluation`. `route-evaluation.ts` validates publication and evaluation separately: invalid publication drops everything; one bad evaluation field keeps route facts and shows a retryable error (never partial lists or altered categories).

@@ -24,6 +24,7 @@ import { messages } from '../app/i18n/messages.ts'
 import { isRouteId } from '../app/routeexperience/route-publication.ts'
 import { sourceMessages, sourceReferences } from '../app/trustandmethodology/source-messages.ts'
 
+import { duplicateProblems, pageReport } from './seo-rules.mjs'
 import { DEFAULT_SITE_ORIGIN, robotsTxt, SECTION_PATHS, siteOrigin, sitemapXml } from './sitemap.mjs'
 
 /** Route id prerendered without input to produce the generic loading shell. */
@@ -200,15 +201,33 @@ async function writeErrorDocuments(directory) {
 
 async function writeCrawlFiles(publicDirectory, origin, publications) {
   await writeFile(join(publicDirectory, 'robots.txt'), robotsTxt(origin))
-  await writeFile(join(publicDirectory, 'sitemap.xml'), sitemapXml(origin, publications.map(({ route }) => route.id)))
+  await writeFile(join(publicDirectory, 'sitemap.xml'), sitemapXml(origin, publications.map(({ route }) => (
+    { id: route.id, lastModified: route.source?.extractedOn }))))
+}
+
+// Search engines must be able to tell every route page apart.
+async function assertDistinctRoutePages(artifacts, publications) {
+  const reports = []
+  for (const { route, publicationToken } of publications) {
+    const paths = Object.fromEntries(localeSpaces.map(({ locale, catalogue }) => [locale, `${catalogue}${route.id}/`]))
+    for (const { locale, prefix } of localeSpaces) {
+      const page = join(artifacts, 'routes', `${prefix}${route.id}`, publicationToken, 'index.html')
+      reports.push(pageReport(await readFile(page, 'utf8'), { locale, paths, breadcrumbs: true }))
+    }
+  }
+  const problems = duplicateProblems(reports)
+  if (problems.length > 0) {
+    throw outputError(problems.join('; '))
+  }
 }
 
 /**
  * Moves a route page Nuxt output into `releaseDirectory` and validates that
  * no route identity or text from `publications` remains in the public site
  * or the loading shells, except the ids and names every catalogue page must
- * list, then writes robots.txt and a sitemap of
- * `publications` for `siteOrigin`. The Nuxt output is consumed.
+ * list, and that no two route pages share a title or description, then writes
+ * robots.txt and a sitemap of `publications` for `siteOrigin`. The Nuxt output
+ * is consumed.
  */
 export async function arrangeRouteRelease({ nuxtOutput, releaseDirectory, publications, siteOrigin: configuredOrigin = DEFAULT_SITE_ORIGIN }) {
   const origin = siteOrigin(configuredOrigin)
@@ -226,6 +245,7 @@ export async function arrangeRouteRelease({ nuxtOutput, releaseDirectory, public
     await moveShell(join(publicDirectory, catalogue, SHELL_ROUTE_ID), join(artifacts, 'shell', prefix, 'index.html'))
   }
   await assertNoRouteDirectories(publicDirectory)
+  await assertDistinctRoutePages(artifacts, ordered)
   const { everywhere, listing } = sentinels(ordered)
   const listingFiles = new Set(localeSpaces.flatMap(({ catalogue }) => pageFiles.map((file) => join(publicDirectory, catalogue, file))))
   await assertNoRouteData(publicDirectory, (path) => (listingFiles.has(path) ? listing : everywhere))

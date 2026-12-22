@@ -49,7 +49,7 @@ test('lists the forty section pages under the configured origin', () => {
 })
 
 test('adds each route in every locale with all alternates and x-default, ordered by id', () => {
-  const xml = sitemapXml(DEFAULT_SITE_ORIGIN, [OTHER, ID])
+  const xml = sitemapXml(DEFAULT_SITE_ORIGIN, [{ id: OTHER }, { id: ID }])
   const prefixes = { gl: 'rutas', es: 'es/rutas', en: 'en/routes', fr: 'fr/itineraires', de: 'de/routen' }
   assert.deepEqual(locs(xml).slice(40), [ID, OTHER].flatMap((id) => (
     Object.values(prefixes).map((prefix) => `https://saefora.com/${prefix}/${id}/`))))
@@ -57,9 +57,39 @@ test('adds each route in every locale with all alternates and x-default, ordered
   for (const [language, prefix] of [...Object.entries(prefixes), ['x-default', 'rutas']]) {
     assert.match(entry, new RegExp(`hreflang="${language}" href="https://saefora.com/${prefix}/${ID}/"`))
   }
-  assert.equal(sitemapXml(DEFAULT_SITE_ORIGIN, [ID, OTHER]), xml)
+  assert.equal(sitemapXml(DEFAULT_SITE_ORIGIN, [{ id: ID }, { id: OTHER }]), xml)
+})
+
+// The lastmod of each listed URL, or undefined where the sitemap declares none.
+const lastmods = (xml) => Object.fromEntries([...xml.matchAll(/<url>([\s\S]*?)<\/url>/g)]
+  .map(([, entry]) => [entry.match(/<loc>https:\/\/saefora\.com([^<]*)<\/loc>/)[1], entry.match(/<lastmod>([^<]*)<\/lastmod>/)?.[1]]))
+
+test('dates each route in every locale and each catalogue with its latest route', () => {
+  const dates = lastmods(sitemapXml(DEFAULT_SITE_ORIGIN, [
+    { id: OTHER, lastModified: '2026-12-01' },
+    { id: ID, lastModified: '2026-11-20' },
+  ]))
+  for (const catalogue of Object.values(SECTION_PATHS.routes)) {
+    assert.equal(dates[`${catalogue}${ID}/`], '2026-11-20')
+    assert.equal(dates[`${catalogue}${OTHER}/`], '2026-12-01')
+    assert.equal(dates[catalogue], '2026-12-01')
+  }
+  assert.equal(dates['/'], undefined)
+  assert.equal(dates['/metodoloxia/'], undefined)
+})
+
+test('omits the date of a route without one and of a catalogue without dated routes', () => {
+  const mixed = lastmods(sitemapXml(DEFAULT_SITE_ORIGIN, [{ id: ID }, { id: OTHER, lastModified: '2026-12-01' }]))
+  assert.equal(mixed[`/rutas/${ID}/`], undefined)
+  assert.equal(mixed['/rutas/'], '2026-12-01')
+  assert.doesNotMatch(sitemapXml(DEFAULT_SITE_ORIGIN, [{ id: ID }]), /lastmod/)
 })
 
 test('refuses a route entry that is not a route id', () => {
-  assert.throws(() => sitemapXml(DEFAULT_SITE_ORIGIN, [`${ID}?token=x`]), /route id/)
+  assert.throws(() => sitemapXml(DEFAULT_SITE_ORIGIN, [{ id: `${ID}?token=x` }]), /route id/)
+})
+
+test('refuses a route entry whose lastModified is not a calendar day', () => {
+  assert.throws(() => sitemapXml(DEFAULT_SITE_ORIGIN, [{ id: ID, lastModified: '20/11/2026' }]), /calendar day/)
+  assert.throws(() => sitemapXml(DEFAULT_SITE_ORIGIN, [{ id: ID, lastModified: '2026-11-20</lastmod>' }]), /calendar day/)
 })

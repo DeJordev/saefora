@@ -40,6 +40,23 @@ const home = (overrides = {}) => document({
   ...overrides,
 })
 
+const routePaths = { gl: '/rutas/x/', es: '/es/rutas/x/', en: '/en/routes/x/', fr: '/fr/itineraires/x/', de: '/de/routen/x/' }
+const breadcrumbData = (...crumbs) => `<script type="application/ld+json">${JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  'itemListElement': crumbs.map(([name, item], index) => ({ '@type': 'ListItem', 'position': index + 1, name, item })),
+})}</script>`
+const visibleCrumbs = '<nav><ol><li><a href="/rutas/" data-crumb>Rutas</a></li><li><span data-crumb aria-current="page">Muíños &amp; río</span></li></ol></nav>'
+const crumbs = [['Rutas', 'https://saefora.com/rutas/'], ['Muíños & río', 'https://saefora.com/rutas/x/']]
+const routePage = (overrides) => document({
+  url: 'https://saefora.com/rutas/x/',
+  alternates: alternatesOf(routePaths),
+  extraHead: breadcrumbData(...crumbs),
+  body: `${visibleCrumbs}<h1>Muíños</h1>`,
+  ...overrides,
+})
+const routeProblems = (html) => pageReport(html, { locale: 'gl', paths: routePaths, breadcrumbs: true }).problems
+
 const problemsOf = (html, page = { locale: 'gl', paths }) => pageReport(html, page).problems
 
 test('accepts an editorial page that follows every convention', () => {
@@ -74,7 +91,7 @@ const defects = [
   ['no h1 heading', document({ body: '<h2>Indicadores</h2>' }), /h1: expected exactly one, found 0/],
   ['a skipped heading level', document({ body: '<h1>Metodoloxía</h1><h3>Precipitación</h3>' }), /headings: h1 is followed by h3/],
   ['a heading before the h1', document({ body: '<h2>Antes</h2><h1>Metodoloxía</h1>' }), /the first heading is h2/],
-  ['WebSite data outside the home page', document({ extraHead: website }), /only the home page declares WebSite/],
+  ['WebSite data outside the home page', document({ extraHead: website }), /structured data: expected none, found 1/],
 ]
 
 for (const [name, html, message] of defects) {
@@ -93,6 +110,22 @@ test('reports WebSite data in another language', () => {
   const problems = problemsOf(home({ extraHead: website.replace('"inLanguage":"gl"', '"inLanguage":"es"') }), { locale: 'gl', paths: homePaths, website: true })
   assert.deepEqual(problems, ['structured data: inLanguage should be "gl"'])
 })
+
+test('accepts a route page whose BreadcrumbList repeats its visible breadcrumbs', () => {
+  assert.deepEqual(routeProblems(routePage()), [])
+})
+
+for (const [name, overrides, message] of [
+  ['without breadcrumb data', { extraHead: '' }, 'structured data: expected one BreadcrumbList block, found 0'],
+  ['with malformed breadcrumb data', { extraHead: '<script type="application/ld+json">{</script>' }, 'structured data: is not valid JSON'],
+  ['with breadcrumb data that differs from the visible names', { extraHead: breadcrumbData(crumbs[0], ['Outra', crumbs[1][1]]) }, 'structured data: BreadcrumbList names ["Rutas","Outra"] differ from the visible ["Rutas","Muíños & río"]'],
+  ['with breadcrumb data that ends on another page', { extraHead: breadcrumbData(crumbs[0], [crumbs[1][0], 'https://saefora.com/rutas/y/']) }, 'structured data: BreadcrumbList must end at https://saefora.com/rutas/x/'],
+  ['with a single breadcrumb', { extraHead: breadcrumbData(crumbs[1]), body: '<span data-crumb>Muíños &amp; río</span><h1>Muíños</h1>' }, 'structured data: BreadcrumbList needs at least two items'],
+]) {
+  test(`reports a route page ${name}`, () => {
+    assert.deepEqual(routeProblems(routePage(overrides)), [message])
+  })
+}
 
 test('reports titles and descriptions shared by two pages', () => {
   const problems = duplicateProblems([

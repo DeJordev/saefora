@@ -3,6 +3,7 @@
 // which some routes were withdrawn, published or replaced. Each evaluation
 // request consumes the route's next answer; the last answer repeats.
 
+// Every name is unique: generation refuses route pages that share a title.
 const route = (id, name, description) => ({
   id: `00000000-0000-4000-8000-00000000000${id}`, name, shortDescription: description,
   distanceMeters: 8400, ascentMeters: 312, intendedDurationMinutes: 220,
@@ -24,17 +25,17 @@ export const noHorizonRoute = route(8, { gl: 'Ruta sen horizonte', es: 'Ruta sin
 // Refreshed by hand: a failed update, then a recovery under a new token.
 export const refreshRoutes = {
   gl: route(9, { gl: 'Ruta actualizada' }, { gl: 'Consúltase de novo.' }),
-  es: route('a', { gl: 'Ruta actualizada', es: 'Ruta actualizada' }, { gl: 'Consúltase de novo.', es: 'Se consulta de nuevo.' }),
+  es: route('a', { gl: 'Ruta consultada de novo', es: 'Ruta consultada de nuevo' }, { gl: 'Consúltase de novo.', es: 'Se consulta de nuevo.' }),
 }
 // Withdrawn between opening and a manual refresh.
 export const withdrawnOnRefresh = {
   gl: route('b', { gl: 'Ruta retirada ao actualizar' }, { gl: 'Retírase despois de abrir.' }),
-  es: route('c', { gl: 'Ruta retirada ao actualizar', es: 'Ruta retirada al actualizar' }, { gl: 'Retírase despois de abrir.', es: 'Se retira después de abrir.' }),
+  es: route('c', { gl: 'Ruta retirada ao recargar', es: 'Ruta retirada al actualizar' }, { gl: 'Retírase despois de abrir.', es: 'Se retira después de abrir.' }),
 }
 // Explained under hiking-v1 while a refresh first fails and then succeeds.
 export const methodologyRoutes = {
   gl: route('d', { gl: 'Ruta explicada' }, { gl: 'Valórase con hiking-v1.' }),
-  es: route('e', { gl: 'Ruta explicada', es: 'Ruta explicada' }, { gl: 'Valórase con hiking-v1.', es: 'Se valora con hiking-v1.' }),
+  es: route('e', { gl: 'Ruta razoada', es: 'Ruta razonada' }, { gl: 'Valórase con hiking-v1.', es: 'Se valora con hiking-v1.' }),
 }
 
 // Its 760 minutes round above the 12-hour evaluation limit.

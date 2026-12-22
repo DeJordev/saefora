@@ -72,29 +72,57 @@ function headingProblems(document) {
   return problems
 }
 
-function structuredDataProblems(head, page) {
-  const blocks = [...head.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((match) => match[1])
-  if (!page.website) {
-    return blocks.length === 0 ? [] : ['structured data: only the home page declares WebSite']
+function websiteProblems(data, page) {
+  const expected = { '@type': 'WebSite', 'url': `${origin}${page.paths[page.locale]}`, 'inLanguage': page.locale }
+  return Object.entries(expected)
+    .filter(([key, value]) => data[key] !== value)
+    .map(([key, value]) => `structured data: ${key} should be ${JSON.stringify(value)}`)
+}
+
+// The list must repeat the breadcrumbs the page shows and end at the page.
+function breadcrumbProblems(data, page, document) {
+  const items = data['@type'] === 'BreadcrumbList' && Array.isArray(data.itemListElement) ? data.itemListElement : []
+  if (items.length < 2) {
+    return ['structured data: BreadcrumbList needs at least two items']
+  }
+  const problems = []
+  const names = JSON.stringify(items.map(({ name }) => name))
+  const visible = JSON.stringify([...document.matchAll(/<(?:a|span)\b[^>]*\bdata-crumb\b[^>]*>([^<]*)</g)].map((match) => decode(match[1])))
+  if (names !== visible) {
+    problems.push(`structured data: BreadcrumbList names ${names} differ from the visible ${visible}`)
+  }
+  if (items.some(({ position }, index) => position !== index + 1)) {
+    problems.push('structured data: BreadcrumbList positions are not consecutive')
+  }
+  const url = `${origin}${page.paths[page.locale]}`
+  if (items.at(-1).item !== url) {
+    problems.push(`structured data: BreadcrumbList must end at ${url}`)
+  }
+  return problems
+}
+
+function structuredDataProblems(document, page) {
+  const blocks = [...headOf(document).matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((match) => match[1])
+  if (!page.website && !page.breadcrumbs) {
+    return blocks.length === 0 ? [] : [`structured data: expected none, found ${blocks.length}`]
   }
   if (blocks.length !== 1) {
-    return [`structured data: expected one WebSite block, found ${blocks.length}`]
+    return [`structured data: expected one ${page.website ? 'WebSite' : 'BreadcrumbList'} block, found ${blocks.length}`]
   }
+  let data
   try {
-    const data = JSON.parse(blocks[0])
-    const expected = { '@type': 'WebSite', 'url': `${origin}${page.paths[page.locale]}`, 'inLanguage': page.locale }
-    return Object.entries(expected)
-      .filter(([key, value]) => data[key] !== value)
-      .map(([key, value]) => `structured data: ${key} should be ${JSON.stringify(value)}`)
+    data = JSON.parse(blocks[0])
   } catch {
     return ['structured data: is not valid JSON']
   }
+  return page.website ? websiteProblems(data, page) : breadcrumbProblems(data, page, document)
 }
 
 /**
  * Reports one page's title, description and convention problems. `page`
  * names its locale, its path in each locale and whether it is the home page
- * carrying WebSite data.
+ * carrying WebSite data (`website`) or a route page carrying breadcrumb data
+ * (`breadcrumbs`).
  */
 export function pageReport(document, page) {
   const problems = []
@@ -133,7 +161,7 @@ export function pageReport(document, page) {
     page: page.paths[page.locale],
     title,
     description,
-    problems: [...problems, ...headingProblems(document), ...structuredDataProblems(head, page)],
+    problems: [...problems, ...headingProblems(document), ...structuredDataProblems(document, page)],
   }
 }
 

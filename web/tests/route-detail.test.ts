@@ -117,7 +117,7 @@ function expectNoFacts(detail: VueWrapper) {
 }
 
 function expectCatalogueLink(detail: VueWrapper, locale: Locale) {
-  const link = detail.get(`a[href="${text[locale].catalogueHref}"]`)
+  const link = detail.get(`article > a[href="${text[locale].catalogueHref}"]`)
   expect(link.text()).toBe(text[locale].catalogue)
 }
 
@@ -228,7 +228,7 @@ describe('RouteDetail facts', () => {
 
     expect(detail.find('img').exists()).toBe(false)
     expect(detail.find('script').exists()).toBe(false)
-    expect(detail.findAll('a').map((link) => link.attributes('href'))).toEqual(['/observacions/', '/rutas/'])
+    expect(detail.findAll('a').map((link) => link.attributes('href'))).toEqual(['/rutas/', '/observacions/', '/rutas/'])
     expect(detail.get('h1').text()).toBe('<img src=x onerror="alert(1)">Ruta')
   })
 
@@ -404,6 +404,19 @@ describe('RouteDetail retry', () => {
 
     expect(detail.get('[role="status"]').text()).toBe(text.gl.error)
     expect(document.activeElement).toBe(detail.get('button').element)
+  })
+
+  it('leads back to the catalogue from every state and names the route once it is shown', async () => {
+    const { detail, button, settlements } = await failedDetail()
+    const crumbs = () => detail.findAll('nav[aria-label="Migas de pan"] [data-crumb]').map((crumb) => (
+      [crumb.text(), crumb.attributes('href'), crumb.attributes('aria-current')]))
+    expect(crumbs()).toEqual([['Rutas', '/rutas/', undefined]])
+
+    await button.trigger('click')
+    settlements[1]!(success(evaluationResponse()))
+    await flushPromises()
+
+    expect(crumbs()).toEqual([['Rutas', '/rutas/', undefined], ['Fervenza do Toxa', undefined, 'page']])
   })
 
   it('does not take focus back when the visitor moved away during the retry', async () => {

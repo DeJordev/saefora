@@ -28,7 +28,8 @@ const (
 )
 
 // generatedRoutes are the published routes of the proof, generated before
-// their publication changes.
+// their publication changes. Their names differ because generation refuses
+// route pages that share a title.
 type generatedRoutes struct {
 	current, replaced, withdrawn, expiring uuid.UUID
 	expires                                time.Time
@@ -39,12 +40,16 @@ func publishGeneratedRoutes(t *testing.T, f stagingFixture) generatedRoutes {
 	r := generatedRoutes{expires: time.Now().Add(time.Hour).UTC().Truncate(time.Microsecond)}
 	r.current, _ = f.publishEvaluationInputTrack(t, generatedDetailSlotCurrent, func(routeID uuid.UUID) {
 		// Beyond the evaluated twelve hours, the page still shows the route.
-		f.editDraft(t, routeID, 1, drafts.EditInput{IntendedDurationMinutes: drafts.Set(845)})
+		f.editDraft(t, routeID, 1, drafts.EditInput{NameGL: drafts.Set("Ruta vixente de proba"), IntendedDurationMinutes: drafts.Set(845)})
 	})
-	r.replaced, _ = f.publishEvaluationInputTrack(t, generatedDetailSlotReplaced, nil)
-	r.withdrawn, _ = f.publishEvaluationInputTrack(t, generatedDetailSlotWithdrawn, nil)
+	r.replaced, _ = f.publishEvaluationInputTrack(t, generatedDetailSlotReplaced, func(routeID uuid.UUID) {
+		f.editDraft(t, routeID, 1, drafts.EditInput{NameGL: drafts.Set("Ruta substituída de proba")})
+	})
+	r.withdrawn, _ = f.publishEvaluationInputTrack(t, generatedDetailSlotWithdrawn, func(routeID uuid.UUID) {
+		f.editDraft(t, routeID, 1, drafts.EditInput{NameGL: drafts.Set("Ruta retirada de proba")})
+	})
 	r.expiring, _ = f.publishEvaluationInputTrack(t, generatedDetailSlotExpiring, func(routeID uuid.UUID) {
-		f.editDraft(t, routeID, 1, drafts.EditInput{PermissionExpiresAt: drafts.Set(r.expires)})
+		f.editDraft(t, routeID, 1, drafts.EditInput{NameGL: drafts.Set("Ruta con permiso de proba"), PermissionExpiresAt: drafts.Set(r.expires)})
 	})
 	return r
 }

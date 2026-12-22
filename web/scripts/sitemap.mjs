@@ -8,6 +8,8 @@ import { isRouteId } from '../app/routeexperience/route-publication.ts'
 /** Public origin used when SAEFORA_SITE_ORIGIN is not set. */
 export const DEFAULT_SITE_ORIGIN = 'https://saefora.com'
 
+const CALENDAR_DAY = /^\d{4}-\d{2}-\d{2}$/
+
 /** The public section pages, in sitemap order, with their path in each locale. */
 export const SECTION_PATHS = {
   home: {
@@ -94,26 +96,39 @@ export function robotsTxt(origin) {
   return `User-agent: *\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`
 }
 
-function urlEntries(origin, paths) {
+function urlEntries(origin, paths, lastModified) {
+  const date = lastModified === undefined ? '' : `    <lastmod>${lastModified}</lastmod>\n`
   const alternates = [...Object.entries(paths), ['x-default', paths.gl]]
     .map(([language, path]) => `    <xhtml:link rel="alternate" hreflang="${language}" href="${origin}${path}"/>\n`)
     .join('')
-  return Object.values(paths).map((path) => `  <url>\n    <loc>${origin}${path}</loc>\n${alternates}  </url>\n`).join('')
+  return Object.values(paths).map((path) => `  <url>\n    <loc>${origin}${path}</loc>\n${date}${alternates}  </url>\n`).join('')
 }
 
 /**
  * Returns the sitemap of every section page and, ordered by id, every route
- * in `routeIds`, each in every locale with one alternate per locale and
- * x-default. The output depends only on its arguments.
+ * in `routes`, each in every locale with one alternate per locale and
+ * x-default. A route's optional `lastModified` calendar day dates its pages,
+ * and the latest one the catalogues; no other page has a reliable date. The
+ * output depends only on its arguments.
  */
-export function sitemapXml(origin, routeIds = []) {
-  const invalid = routeIds.find((id) => !isRouteId(id))
+export function sitemapXml(origin, routes = []) {
+  const invalid = routes.find(({ id }) => !isRouteId(id))
   if (invalid !== undefined) {
-    throw new Error(`sitemap entry is not a route id: ${invalid}`)
+    throw new Error(`sitemap entry is not a route id: ${invalid.id}`)
   }
-  const routes = [...routeIds].sort().map((id) => Object.fromEntries(
-    Object.entries(SECTION_PATHS.routes).map(([locale, catalogue]) => [locale, `${catalogue}${id}/`])))
-  const entries = [...Object.values(SECTION_PATHS), ...routes].map((paths) => urlEntries(origin, paths)).join('')
+  const invalidDate = routes.find(({ lastModified }) => lastModified !== undefined && !CALENDAR_DAY.test(lastModified))
+  if (invalidDate !== undefined) {
+    throw new Error(`sitemap entry lastModified is not a calendar day: ${invalidDate.lastModified}`)
+  }
+  const latest = routes.map(({ lastModified }) => lastModified).filter((day) => day !== undefined).sort().at(-1)
+  const sections = Object.values(SECTION_PATHS)
+    .map((paths) => urlEntries(origin, paths, paths === SECTION_PATHS.routes ? latest : undefined))
+  const details = [...routes].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).map(({ id, lastModified }) => urlEntries(
+    origin,
+    Object.fromEntries(Object.entries(SECTION_PATHS.routes).map(([locale, catalogue]) => [locale, `${catalogue}${id}/`])),
+    lastModified,
+  ))
+  const entries = [...sections, ...details].join('')
   return '<?xml version="1.0" encoding="UTF-8"?>\n'
     + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n'
     + `${entries}</urlset>\n`
