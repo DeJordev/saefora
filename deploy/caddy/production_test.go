@@ -331,8 +331,22 @@ func TestProductionSiteTLS13NegotiatesPostQuantumCurve(t *testing.T) {
 		})
 	}
 
-	client := &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: site.RootCAs, MinVersion: tls.VersionTLS13}}}
-	response, err := client.Get("https://" + site.Addr + "/")
+	client := &http.Client{
+		Transport:     &http.Transport{TLSClientConfig: &tls.Config{RootCAs: site.RootCAs, MinVersion: tls.VersionTLS13}},
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	t.Run("site sends HSTS over TLS", func(t *testing.T) {
+		assertHTTPSWithHSTS(t, client, site.Addr, http.StatusOK, "HOME-GL")
+	})
+	t.Run("www sends HSTS over TLS", func(t *testing.T) {
+		assertHTTPSWithHSTS(t, client, site.WWWAddr, http.StatusPermanentRedirect, "")
+	})
+}
+
+func assertHTTPSWithHSTS(t *testing.T, client *http.Client, addr string, wantStatus int, wantBody string) {
+	t.Helper()
+
+	response, err := client.Get("https://" + addr + "/")
 	if err != nil {
 		t.Fatalf("GET over hybrid TLS: %v", err)
 	}
@@ -341,8 +355,11 @@ func TestProductionSiteTLS13NegotiatesPostQuantumCurve(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read body: %v", err)
 	}
-	if response.StatusCode != http.StatusOK || string(body) != "HOME-GL" {
-		t.Errorf("GET / = %d %q, want 200 HOME-GL", response.StatusCode, body)
+	if response.StatusCode != wantStatus || (wantBody != "" && string(body) != wantBody) {
+		t.Errorf("GET / = %d %q, want %d %q", response.StatusCode, body, wantStatus, wantBody)
+	}
+	if got := response.Header.Get("Strict-Transport-Security"); got != "max-age=31536000" {
+		t.Errorf("Strict-Transport-Security = %q, want %q", got, "max-age=31536000")
 	}
 	assertSecurityHeaders(t, response.Header)
 }

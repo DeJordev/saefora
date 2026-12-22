@@ -2,13 +2,14 @@
 
 [Versión en gallego](README.md)
 
-Sae Fora está preparando una base técnica para elegir momentos adecuados para
-actividades al aire libre en Galicia mediante predicciones meteorológicas
-explicables y comparaciones con observaciones históricas.
+Sae Fora ayuda a elegir momentos adecuados para actividades al aire libre en
+Galicia mediante predicciones meteorológicas explicables y comparaciones con
+observaciones históricas.
 
 ## Estado
 
-Sae Fora funciona hoy en local, para desarrollo. Ya permite:
+Sae Fora está desplegado en [saefora.com](https://saefora.com) y también puede
+ejecutarse en local para desarrollo. Ya permite:
 
 - Descargar, normalizar y archivar la predicción WRF de 1 km de MeteoSIX
   desde la línea de comandos. Consulta las
@@ -25,7 +26,8 @@ Sae Fora funciona hoy en local, para desarrollo. Ya permite:
   y consultar, por estación y fecha, el resumen, las horas y la comparación con
   otros años.
 - Ofrecer estas consultas mediante la API REST pública y el cliente web
-  estático, disponible en gallego y en castellano.
+  estático, disponible en gallego, castellano, inglés, francés y alemán (`gl`,
+  `es`, `en`, `fr`, `de`).
 
 Las valoraciones son información para decidir, no una garantía del tiempo ni
 de la seguridad de una actividad. Para empezar, sigue las guías (en gallego)
@@ -33,10 +35,11 @@ para [consultar las ventanas de una ruta](docs/how-to/consult-route-windows.md),
 [de un punto](docs/how-to/consult-location-windows.md) o
 [las observaciones históricas](docs/how-to/consult-observations.md).
 
-Todavía no hay despliegue ni servicio abierto al público, ni programador que
-sincronice la predicción o las observaciones de forma periódica. Tampoco
-incluye cuentas, seguimiento, envío de contenido por parte de las personas
-usuarias ni escalada.
+La sincronización periódica de la predicción y las observaciones, la
+conciliación de rutas, las copias de seguridad y el despliegue endurecido en
+VPS están en `deploy/` y documentados en la guía (en gallego) para
+[operar los servidores](docs/how-to/operate-servers.md). No incluye cuentas,
+seguimiento, envío de contenido por parte de las personas usuarias ni escalada.
 
 ## Principios
 

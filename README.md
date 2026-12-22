@@ -2,13 +2,14 @@
 
 [Versión en castellano](README.es.md)
 
-Sae Fora está a preparar unha base técnica para escoller momentos axeitados
-para actividades ao aire libre en Galicia mediante predicións meteorolóxicas
-explicables e comparacións con observacións históricas.
+Sae Fora axuda a escoller momentos axeitados para actividades ao aire libre en
+Galicia mediante predicións meteorolóxicas explicables e comparacións con
+observacións históricas.
 
 ## Estado
 
-Sae Fora funciona hoxe en local, para desenvolvemento. Xa permite:
+Sae Fora está despregado en [saefora.com](https://saefora.com) e tamén se pode
+executar en local para desenvolvemento. Xa permite:
 
 - Descargar, normalizar e arquivar a predición WRF de 1 km de MeteoSIX desde
   a liña de comandos. Consulta as
@@ -25,7 +26,8 @@ Sae Fora funciona hoxe en local, para desenvolvemento. Xa permite:
   e consultar, por estación e data, o resumo, as horas e a comparación con
   outros anos.
 - Ofrecer estas consultas mediante a API REST pública e o cliente web
-  estático, dispoñible en galego e en castelán.
+  estático, dispoñible en galego, castelán, inglés, francés e alemán (`gl`,
+  `es`, `en`, `fr`, `de`).
 
 As valoracións son información para decidir, non unha garantía do tempo nin
 da seguridade dunha actividade. Para empezar, segue as guías para
@@ -33,10 +35,11 @@ da seguridade dunha actividade. Para empezar, segue as guías para
 [dun punto](docs/how-to/consult-location-windows.md) ou
 [as observacións históricas](docs/how-to/consult-observations.md).
 
-Aínda non hai despregamento nin servizo aberto ao público, nin programador
-que sincronice a predición ou as observacións de forma periódica. Tampouco
-inclúe contas, seguimento, envío de contido por parte das persoas usuarias
-nin escalada.
+A sincronización periódica da predición e das observacións, a conciliación de
+rutas, as copias de seguridade e o despregamento endurecido en VPS están
+recollidos en `deploy/` e documentados na guía para
+[operar os servidores](docs/how-to/operate-servers.md). Non inclúe contas,
+seguimento, envío de contido por parte das persoas usuarias nin escalada.
 
 ## Principios
 
