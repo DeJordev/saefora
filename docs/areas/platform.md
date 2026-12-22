@@ -1,9 +1,8 @@
 # Área: plataforma
 
-A plataforma é a base común sobre a que se constrúe cada capacidade: o
-repositorio, os comandos de Make, o proceso da API coas súas comprobacións de
-saúde, a base de datos PostgreSQL con PostGIS e as súas migracións, o cliente
-web Nuxt e os gates de calidade.
+[English](../en/areas/platform.md)
+
+A plataforma é a base común de todas as capacidades: repositorio, comandos de Make, proceso da API con comprobacións de saúde, PostgreSQL/PostGIS con migracións, cliente web Nuxt e gates de calidade.
 
 ## Documentos
 
@@ -21,10 +20,8 @@ web Nuxt e os gates de calidade.
 ## Código
 
 - [`cmd/api`](../../cmd/api): proceso da API.
-- [`internal/platform`](../../internal/platform): configuración, base de datos,
-  servidor HTTP e ciclo de vida do proceso.
-- [`internal/health`](../../internal/health): comprobacións de vida e
-  dispoñibilidade.
+- [`internal/platform`](../../internal/platform): configuración, base de datos, servidor HTTP e ciclo de vida do proceso.
+- [`internal/health`](../../internal/health): comprobacións de vida e dispoñibilidade.
 - [`db/migrations`](../../db/migrations): migracións SQL incrustadas no binario.
 - [`api`](../../api): contrato OpenAPI e a súa xeración.
 - [`web`](../../web): cliente web estático.

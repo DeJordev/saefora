@@ -1,15 +1,9 @@
 # Límite entre código público e planificación privada
 
-Este repositorio publica código, contratos executables e documentación do
-comportamento xa implementado. As razóns de deseño descríbense de novo aquí,
-sen trasladar identificadores nin ficheiros de planificación interna. Unha
-explicación pública debe poder verificarse no código actual.
+[English](../en/explanation/public-boundary.md)
 
-`make check-boundary` revisa nomes rastrexados e contido para detectar material
-privado ou credenciais. `make check-docs` comproba ligazóns locais e que as
-entidades dos diagramas ERD coincidan coas táboas das migracións. Os dous
-controis forman parte de `make check`; a revisión humana segue sendo necesaria
-para as afirmacións que os scripts non poden interpretar.
+Este repositorio publica código, contratos executables e documentación do comportamento xa implementado. As decisións de deseño explícanse aquí con prosa propia, sen copiar identificadores nin ficheiros da planificación privada: calquera afirmación pública debe poder comprobarse no código actual.
 
-O [mapa dos gates](../reference/make-and-quality.md) indica que comproba cada
-orde.
+`make check-boundary` busca nomes de ficheiro rastrexados e contidos que expoñan material privado ou credenciais. `make check-docs` valida ligazóns relativas e comproba que os diagramas ERD coinciden coas táboas das migracións. Ambos forman parte de `make check`, aínda que a revisión humana segue facendo falta para o que os scripts non entenden.
+
+O [mapa de Make e gates](../reference/make-and-quality.md) detalla que verifica cada target.

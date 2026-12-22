@@ -1,18 +1,10 @@
 # Un cambio de extremo a extremo que se pode desfacer
 
-Neste titorial engadirás, só nunha copia descartable, a orde
-`admin forecast target count`. Contará as referencias activas pasando por unha
-migración, unha consulta sqlc, un adaptador PostgreSQL, un caso de uso e a
-CLI. Unha proba de integración demostrará o resultado. Despois desfaráse todo.
-O índice da migración é deliberadamente provisional: serve para practicar o
-percorrido, non é unha proposta de optimización.
+[English](../en/tutorials/end-to-end-change.md)
 
-Traballa nun clon limpo cunha base propia e baleira. Non reutilices unha base
-que debas conservar: volverás a cero ao final. Segue o [contorno
-local](../how-to/local-environment.md) para `make bootstrap`, `make dev-db` e
-`make migrate`, e exporta `DATABASE_URL` ao shell. Antes de cambiar nada,
-comproba que `git status --short` está baleiro e que a base chegou á versión
-11:
+Neste titorial engadirás, só nunha copia descartable, a orde `admin forecast target count`. Conta as referencias activas pasando por unha migración, unha consulta sqlc, un adaptador PostgreSQL, un caso de uso, a CLI e unha proba de integración. Ao final desfás todo. O índice da migración é provisional: serve só para practicar o percorrido, non é unha optimización real.
+
+Traballa nun clon limpo cunha base propia e baleira (non reutilices unha base que debas conservar). Prepara o contorno seguindo a [guía local](../how-to/local-environment.md) (`make bootstrap`, `make dev-db`, `make migrate` e `DATABASE_URL` exportada). Antes de tocar nada, comproba que `git status --short` está baleiro e que a base está na versión `28`:
 
 ```sh
 go tool goose -dir db/migrations postgres "$DATABASE_URL" status
@@ -53,13 +45,11 @@ func TestTutorialTargetCount(t *testing.T) {
 }
 ```
 
-Executa `make test-integration RUN=TestTutorialTargetCount`. Debe **fallar**
-porque `count` aínda non existe. Este fallo é o punto vermello da proba; non
-cambies a expectativa para facela pasar.
+Executa `make test-integration RUN=TestTutorialTargetCount`. Debe **fallar** porque `count` aínda non existe (ese é o punto vermello da proba).
 
 ## 2. Engadir a migración e a consulta
 
-Crea `db/migrations/00012_tutorial_active_count.sql`:
+Crea `db/migrations/00029_tutorial_active_count.sql`:
 
 ```sql
 -- +goose Up
@@ -77,8 +67,7 @@ Crea `db/queries/forecast/tutorial_count.sql`:
 SELECT count(*) FROM forecast_target_references WHERE valid_until IS NULL;
 ```
 
-Engade ese ficheiro á lista `queries` de `sqlc.yaml`, aplica a migración na
-base descartable e xera os tipos:
+Engade ese ficheiro á lista `queries` de `sqlc.yaml`, aplica a migración na base descartable e rexenera:
 
 ```sh
 make migrate
@@ -86,17 +75,11 @@ make generate
 git diff -- db/migrations db/queries sqlc.yaml internal/forecast/postgres/generated
 ```
 
-Revisa que sqlc creou `CountTutorialActiveTargets`. Non edites os ficheiros
-xerados. O índice non crea unha táboa nova, así que os diagramas de
-[`schema.md`](../reference/schema.md) non precisan outra entidade.
-En `db/migrations/embed_test.go`, cambia a expectativa da última versión
-incrustada de `11` a `12`, incluída a mensaxe do fallo. Esa proba debe reflectir
-a migración que acaba de engadirse e volverá a `11` ao desfacer o exercicio.
+Comproba que sqlc xerou `CountTutorialActiveTargets` (non edites ficheiros xerados). Este índice non crea táboas novas, así que [`schema.md`](../reference/schema.md) non cambia. En `db/migrations/embed_test.go`, actualiza a versión esperada de `28` a `29` (e a mensaxe de erro); volverá a `28` ao desfacer.
 
 ## 3. Conectar adaptador e caso de uso
 
-Crea `internal/forecast/targetcount/count.go`. O caso de uso só decide como
-presentar un reconto obtido por un porto estreito; non coñece pgx nin sqlc:
+Crea `internal/forecast/targetcount/count.go`. O caso de uso recibe un porto estreito e non coñece `pgx` nin `sqlc`:
 
 ```go
 // Package targetcount reports whether any monitored references are active.
@@ -152,8 +135,7 @@ case "count":
     return runTargetCount(ctx, args[1:], stdout, stderr)
 ```
 
-En `internal/forecast/adminapp/target_count.go`, crea a función. Reutiliza o
-lector de configuración e o ciclo de vida do pool existentes:
+Crea `internal/forecast/adminapp/target_count.go`:
 
 ```go
 package adminapp
@@ -190,8 +172,7 @@ func runTargetCount(ctx context.Context, args []string, stdout, stderr io.Writer
 }
 ```
 
-En `internal/forecast/adminapp/help.go`, engade `count` aos listados de
-`printForecastHelp` e `printTargetHelp`, e crea:
+En `internal/forecast/adminapp/help.go`, engade `count` a `printForecastHelp` e `printTargetHelp`, e define:
 
 ```go
 func printTargetCountHelp(w io.Writer) {
@@ -199,37 +180,26 @@ func printTargetCountHelp(w io.Writer) {
 }
 ```
 
-Actualiza tamén a [referencia da CLI](../reference/cli.md) para a nova orde.
-Este titorial é descartable, así que esa edición tamén se desfará.
+Actualiza tamén a [referencia da CLI](../reference/cli.md) temporalmente (desfarase no paso seguinte).
 
-## 5. Pasar a verde e desfacelo
+## 5. Pasar a verde e desfacer todo
 
 ```sh
 gofmt -w internal/forecast/targetcount/count.go internal/forecast/postgres/tutorial_count.go internal/forecast/adminapp/run.go internal/forecast/adminapp/target_count.go internal/forecast/adminapp/help.go tests/integration/tutorial_target_count_test.go
 make test-integration RUN=TestTutorialTargetCount
 go run ./cmd/admin forecast target count
-git add sqlc.yaml db/migrations/00012_tutorial_active_count.sql db/migrations/embed_test.go db/queries/forecast/tutorial_count.sql internal/forecast/targetcount/count.go internal/forecast/postgres/tutorial_count.go internal/forecast/postgres/generated/tutorial_count.sql.go internal/forecast/adminapp/run.go internal/forecast/adminapp/target_count.go internal/forecast/adminapp/help.go tests/integration/tutorial_target_count_test.go docs/reference/cli.md
+git add sqlc.yaml db/migrations/00029_tutorial_active_count.sql db/migrations/embed_test.go db/queries/forecast/tutorial_count.sql internal/forecast/targetcount/count.go internal/forecast/postgres/tutorial_count.go internal/forecast/postgres/generated/tutorial_count.sql.go internal/forecast/adminapp/run.go internal/forecast/adminapp/target_count.go internal/forecast/adminapp/help.go tests/integration/tutorial_target_count_test.go docs/reference/cli.md
 make check
 ```
 
-A proba debe pasar, a orde debe mostrar `active targets: 1` na base da proba e
-`make check` debe quedar verde. Revisa o diff antes de desfacelo. A adición ao
-índice permite que o gate vexa o ficheiro xerado como parte do cambio; non
-fagas un commit. A migración xa aplicada non desaparece ao restaurar Git:
-executa primeiro `Down` na base
-descartable, comproba que volve á versión 11 e restaura os ficheiros do
-exercicio. Elimina a base descartable co seu propio procedemento de limpeza:
+A proba debe pasar, a orde debe mostrar `active targets: 1` e `make check` debe quedar en verde. Engadir ao índice fai que o gate vexa o código xerado (non fagas commit). Para volver atrás, baixa primeiro a migración na base descartable (ata a versión `28`) e logo restaura os ficheiros:
 
 ```sh
 go tool goose -dir db/migrations postgres "$DATABASE_URL" down
 go tool goose -dir db/migrations postgres "$DATABASE_URL" status
-git restore --staged -- sqlc.yaml db/migrations/00012_tutorial_active_count.sql db/migrations/embed_test.go db/queries/forecast/tutorial_count.sql internal/forecast/targetcount/count.go internal/forecast/postgres/tutorial_count.go internal/forecast/postgres/generated/tutorial_count.sql.go internal/forecast/adminapp/run.go internal/forecast/adminapp/target_count.go internal/forecast/adminapp/help.go tests/integration/tutorial_target_count_test.go docs/reference/cli.md
+git restore --staged -- sqlc.yaml db/migrations/00029_tutorial_active_count.sql db/migrations/embed_test.go db/queries/forecast/tutorial_count.sql internal/forecast/targetcount/count.go internal/forecast/postgres/tutorial_count.go internal/forecast/postgres/generated/tutorial_count.sql.go internal/forecast/adminapp/run.go internal/forecast/adminapp/target_count.go internal/forecast/adminapp/help.go tests/integration/tutorial_target_count_test.go docs/reference/cli.md
 git restore -- sqlc.yaml db/migrations/embed_test.go internal/forecast/adminapp/run.go internal/forecast/adminapp/help.go docs/reference/cli.md
-git clean -nd -- db/migrations/00012_tutorial_active_count.sql db/queries/forecast/tutorial_count.sql internal/forecast/targetcount/count.go internal/forecast/postgres/tutorial_count.go internal/forecast/postgres/generated/tutorial_count.sql.go internal/forecast/adminapp/target_count.go tests/integration/tutorial_target_count_test.go
+git clean -nd -- db/migrations/00029_tutorial_active_count.sql db/queries/forecast/tutorial_count.sql internal/forecast/targetcount/count.go internal/forecast/postgres/tutorial_count.go internal/forecast/postgres/generated/tutorial_count.sql.go internal/forecast/adminapp/target_count.go tests/integration/tutorial_target_count_test.go
 ```
 
-Se a previsualización enumera **só** os ficheiros creados neste exercicio,
-repítea con `git clean -fd` no canto de `-nd`. Executa `make generate` para
-confirmar a xeración desde as fontes restauradas, `make check` e
-`git status --short`. O último comando debe quedar baleiro. Nunca uses un
-`git clean` amplo nunha copia con traballo alleo.
+Se a vista previa lista **só** os ficheiros creados neste exercicio, repítea con `git clean -fd` en vez de `-nd`. Executa `make generate`, `make check` e `git status --short` (debe saír baleiro). Non uses un `git clean` amplo nunha copia con traballo alleo.

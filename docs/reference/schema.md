@@ -1,32 +1,21 @@
 # Esquema da base de datos
 
-Referencia das táboas que deixan as migracións de `db/migrations/`, agrupadas
-por área. As migracións son a fonte de verdade das columnas, os tipos e as
-restricións; estes diagramas mostran as claves, as columnas que relacionan
-táboas e as que axudan a identificar cada fila.
+[English](../en/reference/schema.md)
 
-`make check` comproba que os diagramas nomean exactamente as táboas que crean
-as migracións. Unha migración que engade, renomea ou elimina unha táboa debe
-actualizar este documento.
+Resumo das táboas creadas polas migracións de `db/migrations/`, agrupadas por área. As migracións son a fonte de verdade para columnas, tipos e restricións; estes diagramas destacan claves, relacións e columnas identificativas.
+
+`make check` comproba que os diagramas nomean exactamente as táboas que deixan as migracións (tanto en galego coma en inglés). Se unha migración engade, renomea ou borra unha táboa, actualiza ambos os documentos.
 
 ## Como ler os diagramas
 
-- `PK` é a clave primaria, `FK` unha clave allea e `UK` unha columna que forma
-  parte dunha restrición `UNIQUE`.
-- Unha liña continua é unha clave allea declarada. Unha liña descontinua é
-  unha relación lóxica sen clave allea: as filas comparten modelo, malla e
-  instante de referencia da execución (`model`, `grid`, `model_run`).
-- Todos os instantes son `TIMESTAMPTZ`. Os valores enumerados gárdanse como
-  `TEXT` limitado por restricións `CHECK`.
-- Unha mesma táboa pode aparecer en varios diagramas para mostrar a relación
-  entre áreas.
+- `PK` é a clave primaria, `FK` unha clave allea e `UK` unha columna dunha restrición `UNIQUE`.
+- Liña continua: clave allea declarada. Liña descontinua: relación lóxica sen clave allea (comparten `model`, `grid` e `model_run`).
+- Todos os instantes son `TIMESTAMPTZ`. Os enums gárdanse como `TEXT` con restricións `CHECK`.
+- Unha táboa pode repetirse en varios diagramas para mostrar como se conectan as áreas.
 
 ## Obxectivos de predición
 
-`forecast_target_revisions` garda cada coordenada solicitada unha única vez.
-`forecast_target_references` asocia unha referencia de orixe a unha revisión
-durante un período de vixencia; a referencia activa é a que ten
-`valid_until` baleiro, e só pode haber unha por referencia de orixe.
+`forecast_target_revisions` garda cada coordenada solicitada unha soa vez. `forecast_target_references` enlaza unha referencia de orixe cunha revisión durante a súa vixencia; a activa ten `valid_until` nulo (só pode haber unha por referencia).
 
 ```mermaid
 erDiagram
@@ -49,11 +38,7 @@ erDiagram
 
 ## Arquivo de predicións
 
-O arquivo é lonxitudinal: unha fila por revisión de obxectivo, execución,
-variable, punto efectivo e instante válido. As ausencias gárdanse como filas
-propias coa súa causa, nunca como valores baleiros. A información solar non
-pertence a ningunha execución e indéxase por data civil. As respostas orixinais
-monitorizadas consérvanse comprimidas e sepáranse do arquivo normalizado.
+O arquivo é lonxitudinal: unha fila por revisión de obxectivo, execución, variable, punto efectivo e instante válido. As ausencias gárdanse como filas propias coa súa causa, nunca como nulos. A información solar non pertence a ningunha execución e indéxase por data civil. As respostas orixinais monitorizadas gárdanse comprimidas á parte.
 
 ```mermaid
 erDiagram
@@ -131,13 +116,7 @@ erDiagram
 
 ## Execucións e operacións
 
-`forecast_runs` identifica cada execución do modelo unha soa vez.
-`forecast_observed_runs` e `forecast_promoted_runs` gardan, para cada modelo e
-malla, a execución observada e a promovida. Unha pasada de sincronización
-(`forecast_sync_passes`) rexistra que obxectivos activos se intentaron para
-unha execución. `forecast_sync_jobs` e `forecast_prune_jobs` son os resumos
-operativos de cada invocación de `sync` e `prune`, e `forecast_archive_gaps`
-rexistra os ocos entre dúas execucións arquivadas.
+`forecast_runs` identifica cada execución do modelo unha vez. `forecast_observed_runs` e `forecast_promoted_runs` gardan a observada e a promovida por modelo e malla. `forecast_sync_passes` rexistra que obxectivos activos se intentaron nunha execución; `forecast_sync_jobs` e `forecast_prune_jobs` resumen cada invocación de `sync` e `prune`, e `forecast_archive_gaps` rexistra os ocos entre execucións.
 
 ```mermaid
 erDiagram
@@ -212,15 +191,11 @@ erDiagram
     }
 ```
 
-`forecast_sync_jobs` garda ademais contadores de obxectivos correctos e
-fallidos, valores, ausencias, rexeitamentos, correccións e ocos.
+`forecast_sync_jobs` tamén conta obxectivos correctos/fallidos, valores, ausencias, rexeitamentos, correccións e ocos.
 
 ## Caché de consultas puntuais
 
-Unha xeración (`forecast_point_generations`) é o resultado dunha execución
-para unha cela da malla normalizada de 500 m, identificada polos seus índices.
-Non garda a coordenada consultada. Ao eliminar a execución ou a xeración,
-elimínanse en cascada todas as súas filas.
+Cada xeración (`forecast_point_generations`) garda o resultado dunha execución para unha cela da malla normalizada de 500 m (polos seus índices), sen gardar a coordenada consultada. Borrar a execución ou a xeración borra en cascada as súas filas.
 
 ```mermaid
 erDiagram
@@ -280,162 +255,17 @@ erDiagram
 
 ## Catálogo de rutas
 
-`routes` garda a identidade inmutable de cada ruta mediante un identificador
-UUID e mantén a referencia á revisión pública vixente
-(`current_public_revision_id`), que por defecto é nula tras a importación
-dun borrador privado. Unha ruta retirada (`withdrawn_at`) deixa de estar
-dispoñible publicamente, pero conserva o seu identificador, a súa última
-revisión pública no punteiro e o historial de decisións; só a publicación
-dunha revisión nova aprobada retira esa marca. `route_revisions` conserva as revisións editoriais
-sucesivas da ruta co seu GPX orixinal en formato binario privado, a descrición
-da fonte, o trazado derivado en WGS 84 (`LineString`), a distancia, o ascenso
-calculado, os campos editoriais e de dereitos e a duración prevista.
-`route_revision_points` conserva os puntos de avaliación elixidos da traza
-(de 0 a 5) en orde contigua xunto á súa altitude e procedencia. A elevación
-orixinal do GPX pode ser negativa; a substitución editorial esixe unha altitude
-non negativa e unha fonte documentada. Unha
-restrición de integridade asegura que calquera revisión pública referenciada
-pertenza á mesma ruta.
-
-`route_duplicate_resolutions` garda as decisións explícitas de resolución de
-trazas duplicadas tomadas por un editor sobre unha revisión privada. Rexistra o
-actor, o momento da decisión, os identificadores de candidatos e a rama
-elixida: ou ben unha nova revisión vinculada a unha ruta existente
-(`existing_route`), ou ben un motivo xustificado non baleiro para manter unha
-identidade independente (`distinct_identity`). En `route_revisions`,
-`resolved_into_revision_id` marca un borrador orixe como consumido e non
-elixible para aprobación independente, mentres `derived_from_revision_id` e
-`duplicate_resolution_id` proporcionan trazabilidade á nova revisión.
-
-`route_revisions.editorial_state` garda o estado editorial privado de cada
-revisión (`draft`, `validated`, `approved` ou `rejected`). A validación
-conxela o contido; a aprobación nunca cambia a revisión pública. Editar unha
-revisión validada ou aprobada, ou corrixir unha rexeitada, crea un novo
-borrador vinculado mediante `derived_from_revision_id`.
-`route_revision_decisions` conserva cada decisión editorial exitosa co actor,
-o momento, a transición, un resumo criptográfico do contido decidido e, na
-validación e na aprobación, o resultado xeográfico. Cada revisión admite unha
-decisión de cada tipo e, como máximo, unha aprobación ou un rexeitamento; o
-rexeitamento esixe motivos. `route_boundary_findings` garda a constatación
-manual afirmativa da banda fronteiriza aceptada por unha validación; é
-evidencia privada. Reverter esta migración elimina o estado e o historial de
-decisións.
-
-`route_target_stagings` garda a preparación privada dos obxectivos de
-predición dunha revisión manual aprobada ou sincronizada validada. A fila é a
-intención durable que se
-escribe antes da primeira chamada ao rexistro de `forecast-core`; pasa a
-`ready` só cando todas as súas referencias teñen un identificador de revisión
-de obxectivo confirmado. `ready` nunca significa pública: só
-`routes.current_public_revision_id` decide a publicación. A cancelación (co
-actor e o motivo) ou o vencemento do permiso pechan a revisión para publicación
-unha soa vez e deixan pendente a retirada das súas referencias, cos intentos e
-o último intento rexistrados. A cancelación é editorial ou, nunha revisión
-sincronizada aínda privada, a que rexistra a propia fonte (`sync:osm` ou
-`sync:xunta`). A fonte pecha a revisión pendente ao admitir a seguinte ou ao
-volver ao contido da revisión pública. Tamén a pecha ao descartar con proba
-unha revisión que nunca se publicou ou cando a retirada da revisión pública
-impide publicar a súa substituta pendente. Cando unha revisión
-publicada deixa de ser a pública, a súa preparación segue en `ready` cos
-obxectivos confirmados e pasa a ter a retirada das súas referencias
-pendente; unha preparación aberta nunca ten estado de retirada.
-`route_target_references` garda unha referencia por punto de avaliación: a
-clave inmutable rexistrada baixo `route-catalog`, que nunca se reutiliza para
-outra revisión ou punto, a coordenada conxelada do vértice da traza, o
-identificador confirmado e o resultado da súa retirada. Ese identificador non
-é unha clave foránea: `route-catalog` só chega ás táboas de `forecast-core` a
-través da interface do rexistro. Reverter esta migración elimina o estado de
-preparación e de retirada, pero non as referencias xa rexistradas en
-`forecast-core`.
-
-`route_publication_decisions` garda a publicación exitosa dunha revisión co
-actor e o momento da decisión. Escríbese na mesma transacción que cambia
-`routes.current_public_revision_id`, retira a marca de ruta retirada e deixa
-pendente a retirada das referencias da revisión substituída, polo que todo
-iso confírmase ou desfaise xunto. `replaced_revision_id` identifica a
-revisión publicada anteriormente que esta substitúe ou, nunha restauración, a
-última revisión pública da ruta retirada; é nula na primeira publicación. A
-revisión debe estar aprobada ou, se é sincronizada, validada; ter a preparación
-en `ready` e, se é manual, un permiso vixente no instante da decisión. O actor
-dunha publicación sincronizada é a propia fonte (`sync:osm` ou `sync:xunta`);
-os obxectivos publicados son as súas
-referencias confirmadas. Cada revisión admite como máximo unha decisión de
-publicación, que pertence á súa ruta e á súa preparación; os intentos
-fallidos, non elixibles ou en conflito non se rexistran. Reverter esta
-migración elimina o historial de publicación, pero non a revisión pública
-vixente de cada ruta. Reverter a migración de substitución elimina a marca de
-ruta retirada e a revisión substituída de cada decisión; as preparacións con
-retirada pendente conservan ese estado.
-
-`route_sync_blocks` garda o bloqueo de republicación asociado á retirada
-manual dunha ruta con identidade de orixe. A migración enche a táboa coas
-retiradas vixentes destas rutas. Cada ruta admite un único bloqueo activo.
-O levantamento rexistra data, actor, motivo privado e número máximo de revisión
-nunha soa operación. A migración só se pode desfacer coa táboa baleira.
-`admin route withdraw` escribe o bloqueo na transacción da retirada e a
-publicación compróbao. `admin route lift-sync-block` rexistra o levantamento.
-
-`route_withdrawal_decisions` garda a retirada manual ou de fonte dunha revisión
-publicada co actor, o motivo e o momento da decisión. Escríbese na mesma
-transacción que fixa `routes.withdrawn_at` e deixa pendente a retirada das
-referencias da revisión, polo que todo iso confírmase ou desfaise xunto. O
-motivo é un dato privado de auditoría que non se mostra en saídas ordinarias
-nin en erros. Cada revisión admite como máximo unha retirada, que pertence á
-súa ruta e á súa decisión de publicación; restaurar a ruta esixe unha
-revisión nova e deixa esta fila como historial. Reverter esta migración
-elimina ese historial de retiradas, pero non a marca de ruta retirada.
-
-Nunha retirada de fonte, o actor coincide coa identidade de orixe
-(`sync:osm` ou `sync:xunta`) e `source_withdrawn_through_revision` garda a
-última revisión admitida baixo o bloqueo da fila da ruta. O catálogo só
-restaura a ruta cunha revisión posterior, incluso cando a fonte volve
-publicar o mesmo contido. Unha retirada de fonte non crea un bloqueo do
-operador. `admin route withdraw` require unha revisión visible ou unha
-retirada manual xa rexistrada. Só se pode eliminar a columna se ningunha
-decisión garda un límite de retirada de fonte.
-
-`route_permission_expiries` garda o rexistro automático de que caducou o
-permiso dunha revisión publicada: `effective_at` é o instante de caducidade
-almacenado e `recorded_at` cando o achou unha reconciliación. A ruta deixa de
-ser elixible en `effective_at` con ou sen esta fila. Non ten actor, non fixa
-`routes.withdrawn_at` e non toca `route_withdrawal_decisions`, polo que unha
-retirada editorial anterior ou posterior conserva a súa decisión. Escríbese
-unha vez, na mesma transacción que deixa pendente a retirada das referencias
-da revisión, e pertence á súa ruta e á súa decisión de publicación. Reverter a
-migración elimina ese historial de caducidades, pero non deixa ningunha ruta
-retirada nin cambia as retiradas pendentes das referencias.
-
-`route_reconciliation_attempts` conserva o último intento de selección dunha
-revisión, antes dos seus efectos de caducidade ou retirada. `attempted_at` é o
-instante da pasada e `attempt_order` procede dunha secuencia crecente, polo que
-instantes iguais non alteran a orde de reintento. Todas as categorías usan esa
-orde: nunca intentadas primeiro, despois as menos recentemente intentadas.
-A escritura confírmase separadamente dos efectos de negocio; non é unha decisión
-editorial nin modifica permisos, auditoría ou referencias. A fila pertence á
-revisión e elimínase con ela. Reverter a migración elimina só estes metadatos e
-a súa secuencia: conserva caducidades e retiradas pendentes, pero perde a
-garantía de orde equitativa ata reaplicala.
-
-`route_revisions.origin` distingue a vía de cada revisión. Unha revisión
-`manual` segue o fluxo editorial con GPX. Unha revisión `synced` procede dunha
-fonte aberta admitida: non garda GPX nin os campos editoriais, de dereitos,
-permiso ou revisión de acceso da vía manual, admite só a descrición galega
-opcional da fonte e esixe unha duración de 1 a 720 minutos. O seu ascenso
-derivado vai en `calculated_ascent_m` e as altitudes dos puntos en
-`editorial_altitude_m`, co modelo de elevación como fonte; `gpx_index` indexa
-os vértices do trazado. `route_source_identities` vincula para sempre unha
-ruta á súa identidade de orixe (`osm` con `relation/{id}` ou `xunta` con
-`{conxunto}/{etapa}`), polo que unha retirada conserva o identificador público.
-`route_revision_sources` garda a procedencia inmutable de cada revisión
-sincronizada: nome da fonte co seu idioma, URL, licenza, atribución, autor,
-instante de extracción, data de actualización co seu tipo, data do portal da
-Xunta, versión e resumo do contido, carácter da ruta, tipo de duración e
-insumo de elevación identificado. O adaptador escribe a revisión e a súa
-procedencia na mesma transacción, xunto cunha decisión `validate` automática da
-fonte, e nunca a pasa a `approved`. Un trazado fóra de Galicia, incerto
-respecto ao límite ou xa presente noutra ruta non garda ningunha fila. Reverter
-a migración falla mentres exista
-algunha revisión sincronizada, porque `raw_gpx` volve ser obrigatorio.
+- **`routes`:** identidade UUID inmutable e punteiro `current_public_revision_id` (nulo tras importar un borrador). Unha ruta retirada (`withdrawn_at`) sae do catálogo pero conserva ID, última revisión pública e historial; só publicar unha revisión nova aprobada retira esa marca.
+- **`route_revisions` e `route_revision_points`:** revisións sucesivas co GPX privado, fonte, trazado WGS 84 (`LineString`), distancia, ascenso, campos editoriais/dereitos e duración prevista. Os puntos de avaliación (0–5) van en orde contigua; a elevación GPX pode ser negativa, mentres que a editorial esixe valor non negativo e fonte. Unha restrición garante que a revisión pública pertence á mesma ruta.
+- **`route_duplicate_resolutions`:** decisións explícitas sobre trazas duplicadas (`existing_route` ou `distinct_identity`). `resolved_into_revision_id` marca un borrador consumido; `derived_from_revision_id` e `duplicate_resolution_id` trazan a nova revisión.
+- **`route_revision_decisions` e `route_boundary_findings`:** `editorial_state` segue `draft`, `validated`, `approved` ou `rejected`. Validar conxela o contido; aprobar nunca publica. Cada revisión admite unha decisión por tipo (máximo unha aprobación ou rexeitamento con motivos). Os achados fronteirizos son evidencia privada.
+- **`route_target_stagings` e `route_target_references`:** intención durable da preparación dos obxectivos (pasa a `ready` cando todos teñen ID confirmado; `ready` non significa pública). A cancelación (editorial ou de fonte `sync:osm`/`sync:xunta`) ou caducidade pecha a preparación e deixa pendente a retirada das referencias. O ID de obxectivo non é FK: accédese pola interface do rexistro.
+- **`route_publication_decisions`:** transacción única que cambia `current_public_revision_id`, limpa `withdrawn_at` e marca as referencias da revisión substituída (`replaced_revision_id`) para retirada. Só se rexistran publicacións exitosas.
+- **`route_sync_blocks`:** bloqueo de republicación asociado á retirada manual dunha ruta con identidade de orixe (un activo por ruta). O levantamento garda data, actor, motivo privado e revisión máxima nunha operación.
+- **`route_withdrawal_decisions`:** retirada manual ou de fonte (`source_withdrawn_through_revision` impide restaurar cunha revisión anterior ou igual; non crea bloqueo do operador). O motivo é privado.
+- **`route_permission_expiries`:** rexistro automático de caducidade (`effective_at` fronte a `recorded_at`), sen actor e sen marcar `withdrawn_at`. A ruta deixa de ser elixible en `effective_at` aínda que esta fila non exista.
+- **`route_reconciliation_attempts`:** último intento por revisión (`attempted_at` e `attempt_order` monotónico) para manter unha cola xusta: primeiro as nunca intentadas, despois as máis antigas.
+- **`origin = synced` (`route_source_identities`, `route_revision_sources`):** as revisións sincronizadas non gardan GPX nin campos editoriais/permiso da vía manual, esixen 1–720 min e gardan a procedencia inmutable xunto coa decisión automática `validate` (nunca `approved`). Reverter esta migración falla se existe algunha revisión sincronizada.
 
 ```mermaid
 erDiagram
@@ -659,13 +489,7 @@ erDiagram
     }
 ```
 
-`route_osm_inventories` arquiva cada inventario completo de OpenStreetMap que
-le a sincronización: a marca temporal da base de Overpass, cantas relacións
-tiñan unha referencia admitida e cando se leu. Non se relaciona con ningunha
-ruta. A última fila limita a caída do inventario seguinte: se admite máis dun
-20 % menos de relacións, non serve para retirar ningunha ruta por ausencia.
-As filas só se engaden. Reverter a migración elimina o arquivo, e o seguinte
-inventario completo volve ser a primeira referencia.
+`route_osm_inventories` garda cada inventario completo de OpenStreetMap (data de Overpass, número de relacións admitidas e cando se leu). Se o seguinte inventario baixa máis dun 20 %, non se usa para retirar rutas por ausencia. É *append-only*.
 
 ```mermaid
 erDiagram
@@ -679,9 +503,7 @@ erDiagram
 
 ## Valores controlados
 
-As restricións `CHECK` das migracións admiten estes códigos. Unha fila de
-traballo aberta aínda non ten `outcome` nin `failure_category`; a categoría
-tamén queda baleira cando o resultado non é un fallo.
+Estes son os códigos admitidos polas restricións `CHECK`. Un traballo aberto aínda non ten `outcome` nin `failure_category`; a categoría tamén queda baleira cando non houbo fallo.
 
 | Columna | Valores admitidos |
 |---|---|
@@ -709,12 +531,7 @@ tamén queda baleira cando o resultado non é un fallo.
 | `route_revision_sources.route_character` | `tourist_route` |
 | `route_revision_sources.duration_kind` | `declared`, `estimated` |
 
-`failed` esixe categoría; `canceled` esixe `canceled`; `complete`, `partial`
-e `no_targets` non levan categoría. `no_targets` non leva execución nin
-contadores. En `prune`, só `complete` pode ter contadores de eliminación
-positivos. As migracións seguen sendo a fonte exacta destas regras.
-
-Volver á [referencia](README.md).
+`failed` esixe categoría; `canceled` esixe `canceled`; `complete`, `partial` e `no_targets` non levan categoría (`no_targets` tampouco leva execución nin contadores). En `prune`, só `complete` pode ter contadores de eliminación positivos.
 
 ## Arquivo de observacións
 
@@ -750,17 +567,8 @@ erDiagram
     }
 ```
 
-O identificador e os códigos de parámetro e calidade proceden de
-MeteoGalicia. Cada revisión substitúe a medida do mesmo día UTC, estación e
-parámetro. Un rexistro ausente da resposta non elimina medidas arquivadas.
+IDs, parámetros e códigos de calidade veñen de MeteoGalicia. Cada revisión substitúe a medida do mesmo día UTC, estación e parámetro (un rexistro ausente non borra o xa arquivado). Os JSON orixinais gárdanse comprimidos 90 días; as medidas normalizadas, indefinidamente.
 
-Os corpos JSON orixinais comprímense e gárdanse coa URL de consulta durante
-90 días. As medidas normalizadas consérvanse indefinidamente.
+As xanelas horarias (`observation_hourly_windows`) gárdanse por estación e data cos instantes UTC, parámetros, unidades e calidades (unha lista baleira indica que a recuperación completouse sen medidas). Grávanse só tras obter as dúas metades; se coinciden dúas primeiras consultas, ambas usan a primeira xanela gardada.
 
-A migración 27 engade unha xanela horaria normalizada por estación e data. A
-lista conserva os instantes UTC, parámetros, unidades e códigos de calidade.
-Unha lista baleira identifica unha recuperación completada sen medidas. As
-dúas metades deben recuperarse antes de gravar a xanela. Se coinciden dúas
-primeiras consultas, ambas usan a primeira xanela gravada. A reversión da
-migración elimina as xanelas horarias. O diario e os orixinais conservan as
-súas táboas.
+Volver á [referencia](README.md).

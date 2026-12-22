@@ -1,17 +1,9 @@
 # Normalización de MeteoSIX
 
-O adaptador acepta a serie WRF de malla `1km` e traduce os campos orixinais
-ás [variables canónicas](../reference/weather-variables.md). Por exemplo,
-o módulo do vento pasa de km/h a m/s. Cada valor conserva nome e versión do
-campo de orixe, modelo, malla e punto efectivo: este pode ser distinto do
-punto solicitado por como a fonte resolve a súa grella.
+[English](../en/explanation/meteosix-normalization.md)
 
-Un elemento mal formado crea, cando se pode identificar, unha ausencia con
-causa `normalization_rejected`; non invalida automaticamente os seus irmáns.
-Un erro localizado de coordenada ou a falta dun valor tamén se representa
-mediante unha ausencia. Unha resposta estruturalmente inutilizable fai fallar
-o lote; nunca se transforma un dato dubidoso nun cero meteorolóxico.
+O adaptador acepta a serie WRF `1km` e converte os campos orixinais ás [variables canónicas](../reference/weather-variables.md) (por exemplo, vento de km/h a m/s). Cada valor conserva o nome e versión do campo da fonte, o modelo, a malla e o punto efectivo, que pode diferir do solicitado segundo a grella da fonte.
 
-Os instantes solares de saída, mediodía e posta do sol, e a duración do día,
-teñen procedencia propia e data civil. Non se presentan como variables dunha
-execución WRF. O [esquema](../reference/schema.md) separa ambas as familias.
+Un dato mal formado que se pode identificar vira nunha ausencia `normalization_rejected` sen tombar os seus irmáns; a falta de dato ou o erro de coordenada tamén se gardan como ausencias. Só unha resposta estruturalmente inutilizable fai fallar o lote. Nunca convertemos un dato dubidoso en cero.
+
+A saída, mediodía, posta do sol e duración do día teñen procedencia propia e data civil; non son variables WRF. O [esquema](../reference/schema.md) mantenas separadas.

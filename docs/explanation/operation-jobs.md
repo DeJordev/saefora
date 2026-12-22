@@ -1,9 +1,8 @@
 # Estados dos traballos operativos
 
-Cada invocación de `sync` ou `prune` deixa un traballo con inicio e resultado
-terminal. Un traballo iniciado que aínda non ten `finished_at` nin `outcome`
-continúa aberto; `admin forecast status` pode mostrar un `sync` máis novo
-sen resultado rexistrado.
+[English](../en/explanation/operation-jobs.md)
+
+Cada chamada a `sync` ou `prune` abre unha fila de traballo cun inicio e un resultado terminal. Mentres non ten `finished_at` nin `outcome`, segue aberta (`admin forecast status` pode mostrar un `sync` recente aínda sen resultado).
 
 ```mermaid
 stateDiagram-v2
@@ -23,8 +22,4 @@ stateDiagram-v2
     PruneAberto --> Canceled: cancelación
 ```
 
-As categorías de fallo son códigos pechados, non mensaxes libres do provedor.
-Un `sync` parcial pode ter execución promovida; o resultado do traballo e o
-estado da execución responden preguntas distintas. A
-[referencia do esquema](../reference/schema.md#valores-controlados) lista os
-códigos admitidos.
+As categorías de fallo son códigos pechados, nunca mensaxes libres do provedor. Un `sync` parcial pode ter igualmente unha execución promovida: o resultado do traballo e o estado da execución son cousas distintas. Os códigos exactos están nos [valores controlados do esquema](../reference/schema.md#valores-controlados).

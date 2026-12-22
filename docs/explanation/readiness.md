@@ -1,19 +1,11 @@
 # Vida, dispoñibilidade e versión do esquema
 
-`/api/v1/health/live` indica que o proceso HTTP responde, mesmo cando a base
-de datos non está dispoñible. `/api/v1/health/ready` comproba PostgreSQL e que
-a última migración Goose aplicada coincida exactamente coa última migración
-incluída no binario. Un esquema atrasado ou adiantado dá `503`.
+[English](../en/explanation/readiness.md)
 
-A comprobación de dispoñibilidade ten un límite de dous segundos. Un fallo
-esperable dunha dependencia produce unha resposta xenérica; non publica URL,
-versións nin detalles internos. Ambos os extremos devolven
-`Cache-Control: no-store` para evitar estados operativos obsoletos.
+`/api/v1/health/live` confirma que o proceso HTTP responde, aínda que caia a base de datos. `/api/v1/health/ready` comproba PostgreSQL e que a última migración Goose aplicada coincida exactamente coa incrustada no binario: un esquema atrasado ou adiantado devolve `503`.
 
-O proceso valida as migracións incrustadas antes de iniciar e crea o pool sen
-probar a conexión. Así pode ofrecer a comprobación de vida cando PostgreSQL
-cae. A [referencia HTTP](../reference/http-api.md) enumera respostas e corpos.
+A comprobación ten un prazo de dous segundos. Ante calquera fallo esperable da dependencia devolve unha resposta xenérica, sen URLs, versións nin detalles internos. Ambos os endpoints envían `Cache-Control: no-store`.
 
-A páxina Estado do servizo consulta readiness e o [resumo da execución
-promovida](../reference/http-api.md#estado-do-arquivo-de-prognósticos) por
-separado. A antigüidade do modelo non forma parte de readiness.
+O proceso valida as migracións incrustadas antes de arrincar e crea o pool sen probalo: así `/live` pode responder mesmo se PostgreSQL está caído. A [referencia HTTP](../reference/http-api.md) lista as respostas exactas.
+
+A páxina Estado do servizo mostra `ready` e o [estado da execución promovida](../reference/http-api.md#estado-do-arquivo-de-prognósticos) por separado. A antigüidade da predición non fai fallar `ready`.

@@ -1,20 +1,14 @@
 # Primeiro arquivo de predicións
 
-Neste titorial prepararás unha copia limpa de Sae Fora, rexistrarás un
-obxectivo de predición e comprobarás o seu primeiro arquivo. A parte inicial
-funciona sen clave nin peticións externas. Para a sincronización e a consulta
-puntual precisas unha clave propia de MeteoSIX.
+[English](../en/tutorials/first-forecast-archive.md)
 
-Usa unha base local descartable: `docs-example` e `walkthrough` son procedencias
-de aprendizaxe, non referencias de catálogo. As ordes executaranse desde a
-raíz da copia. Se xa tes datos no servizo local do proxecto, usa outro contorno
-antes de empezar; este titorial non os elimina.
+Neste titorial prepararás unha copia limpa de Sae Fora, rexistrarás un obxectivo de predición e comprobarás o teu primeiro arquivo. Os primeiros pasos funcionan sen clave nin rede; para sincronizar e consultar un punto precisas a túa propia clave de MeteoSIX.
+
+Usa unha base local descartable (`docs-example` e `walkthrough` son etiquetas de aprendizaxe, non referencias reais). Executa todo desde a raíz da copia. Se xa tes datos locais que queiras conservar, usa outro contorno antes de comezar.
 
 ## 1. Preparar a copia e a base
 
-Instala as versións indicadas en `go.mod` e `.node-version`, npm, Make e Docker
-Compose. En macOS con Colima, inicia primeiro `colima start`. Clona o
-repositorio desde o seu URL e entra na copia:
+Instala as versións de Go e Node indicadas en `go.mod` e `.node-version`, npm, Make e Docker Compose. En macOS con Colima, arrinca antes `colima start`.
 
 ```sh
 git clone <URL_DO_REPOSITORIO> saefora-tutorial
@@ -26,11 +20,7 @@ export DATABASE_URL='postgres://saefora:development-only@127.0.0.1:55432/saefora
 go run ./cmd/admin forecast status
 ```
 
-`make migrate` debe aplicar as migracións; `status` debe mostrar
-`last_completed: none` se esta base aínda non tivo unha sincronización. O
-`DATABASE_URL` exportado é necesario para `go run`: o valor que usa Make non
-se exporta automaticamente ao shell. Consulta o [contorno
-local](../how-to/local-environment.md) se algún requisito falla.
+`make migrate` aplica as migracións e `status` debe amosar `last_completed: none` nunha base nova. Exporta `DATABASE_URL` no teu shell porque Make non llo pasa a `go run`. Se falla algún requisito, revisa o [contorno local](../how-to/local-environment.md).
 
 ## 2. Rexistrar un obxectivo sen clave
 
@@ -39,20 +29,11 @@ go run ./cmd/admin forecast target register --source-capability docs-example --s
 go run ./cmd/admin forecast target list
 ```
 
-A lista debe incluír a referencia `docs-example/walkthrough` activa e a
-coordenada solicitada. Xa tes unha referencia persistida, pero aínda non hai
-unha serie meteorolóxica: o rexistro non chama a MeteoSIX. Este é o **punto de
-parada sen conexión**. Podes volver aquí cando obteñas a clave.
+A lista debe mostrar `docs-example/walkthrough` activo coa coordenada indicada. Xa tes unha referencia gardada, pero sen datos meteorolóxicos (o rexistro non chama a MeteoSIX). Este é o **punto de parada sen conexión** ata que teñas a clave.
 
 ## 3. Obter a clave e sincronizar
 
-Solicita a túa clave seguindo a [páxina oficial de
-MeteoSIX](https://www.meteogalicia.gal/web/modelos-numericos/meteosix),
-enlazada tamén desde o [catálogo de datos da
-Xunta](https://abertos.xunta.gal/catalogo/medio-abiente/-/dataset/0274/predicion-meteoroloxica-oceanografica).
-É persoal: non a gardes no repositorio, nun ficheiro `.env` versionado nin na
-saída compartida dun comando. Expórtaa no shell como `METEOSIX_API_KEY` sen
-imprimir o seu valor e comproba só que está definida:
+Solicita a túa clave na [páxina oficial de MeteoSIX](https://www.meteogalicia.gal/web/modelos-numericos/meteosix), tamén enlazada desde o [catálogo de datos da Xunta](https://abertos.xunta.gal/catalogo/medio-abiente/-/dataset/0274/predicion-meteoroloxica-oceanografica). É persoal: non a gardes no repositorio, nun `.env` versionado nin en rexistros compartidos. Expórtaa como `METEOSIX_API_KEY` sen imprimila e comproba só que existe:
 
 ```sh
 test -n "$(printenv METEOSIX_API_KEY)"
@@ -60,31 +41,17 @@ go run ./cmd/worker forecast sync
 go run ./cmd/admin forecast status
 ```
 
-`sync` escribe en stderr un resumo JSON co resultado e os contadores. Busca
-`outcome`, `targets`, `succeeded`, `failed` e `promoted`. `status` debe mostrar
-o traballo en `last_completed` e, se se promoveu unha execución, o seu punteiro
-`promoted`. Un resultado `partial` conserva ausencias explícitas; non o
-interpretes como unha predición completa. Se aparece `failed`, segue a
-[guía de sincronización](../how-to/run-sync.md) antes de repetir a orde.
+`sync` imprime en `stderr` un resumo JSON con `outcome`, `targets`, `succeeded`, `failed` e `promoted`. `status` mostra o traballo en `last_completed` e, se houbo promoción, o punteiro `promoted`. Un `partial` mantén ausencias explícitas (non é unha predición completa). Se sae `failed`, consulta a [guía de sincronización](../how-to/run-sync.md) antes de repetir.
 
 ## 4. Consultar un punto
 
-Escolle unha coordenada WGS 84 para a que teñas permiso de consulta. Non a
-engadas á documentación nin a gardes no historial do repositorio. Define no
-shell `POINT_LATITUDE` e `POINT_LONGITUDE` e executa:
+Escolle unha coordenada WGS 84 que teñas permiso para consultar (non a engadas á documentación nin ao historial). Define `POINT_LATITUDE` e `POINT_LONGITUDE` e lanza:
 
 ```sh
 test -n "${POINT_LATITUDE:-}" && test -n "${POINT_LONGITUDE:-}"
 go run ./cmd/admin forecast point --latitude "$POINT_LATITUDE" --longitude "$POINT_LONGITUDE"
 ```
 
-En stdout verás `outcome`, modelo, malla, execución, horizonte e centro da
-cela; as liñas de valores, ausencias e información solar dependen dos datos
-dispoñibles. `cache_filled` garda unha xeración e `cache_hit` reutilízaa;
-`uncached_*` entrega datos sen unha xeración completa. A [guía da consulta
-puntual](../how-to/point-query-and-prune.md) explica os resultados.
+En `stdout` verás `outcome`, modelo, malla, execución, horizonte e centro da cela, ademais dos valores, ausencias e luz diúrna dispoñibles. `cache_filled` garda unha xeración nova, `cache_hit` reutilízaa e `uncached_*` responde sen gardar unha xeración completa. Consulta a [guía de consulta puntual](../how-to/point-query-and-prune.md) para interpretar cada resultado.
 
-Ao rematar, `git status --short` debe estar baleiro: os datos de exemplo
-quedan só na base local. Se queres retirala, consulta primeiro o [procedemento
-de reinicio](../how-to/local-environment.md#volver-a-un-volume-baleiro), que
-elimina todo o volume de desenvolvemento.
+Ao rematar, `git status --short` debe seguir baleiro: os datos quedan só na base local. Se queres borrala, usa o [reinicio do volume local](../how-to/local-environment.md#volver-a-un-volume-baleiro), que elimina todo o volume de desenvolvemento.

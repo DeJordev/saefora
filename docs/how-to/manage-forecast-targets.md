@@ -1,28 +1,24 @@
 # Xestionar obxectivos de predición
 
-Traballa cunha base de desenvolvemento migrada e exporta `DATABASE_URL` no
-ambiente, como na [guía local](local-environment.md). As ordes `go run` len o
-ambiente do proceso: non cargan `.env` automaticamente. Usa unha procedencia
-real fóra das probas; `docs-example` e `walkthrough` son só para unha base
-local descartable.
+[English](../en/how-to/manage-forecast-targets.md)
 
-Rexistra unha referencia cunha coordenada WGS 84 e comproba a asociación:
+Usa unha base migrada con `DATABASE_URL` exportada (como na [guía local](local-environment.md)); `go run` non carga `.env`. `docs-example` e `walkthrough` son só para probas locais descartables.
+
+Rexistra unha referencia WGS 84 e comproba que queda activa:
 
 ```sh
 go run ./cmd/admin forecast target register --source-capability docs-example --source-reference walkthrough --latitude 43 --longitude -8
 go run ./cmd/admin forecast target list
 ```
 
-Repetir `register` coa mesma coordenada é idempotente. Para movela, repite a
-orde coa mesma procedencia e outra coordenada; ábrese unha revisión e os datos
-anteriores seguen asociados á coordenada antiga:
+Repetir `register` coa mesma coordenada é idempotente. Se cambias a coordenada, ábrese unha revisión nova e os datos previos seguen ligados á antiga:
 
 ```sh
 go run ./cmd/admin forecast target register --source-capability docs-example --source-reference walkthrough --latitude 43.1 --longitude -8.1
 go run ./cmd/admin forecast target list --state all
 ```
 
-Para deixar de monitorizar temporalmente esa referencia e despois recuperala:
+Para pausar e reactivar a referencia:
 
 ```sh
 go run ./cmd/admin forecast target deactivate --source-capability docs-example --source-reference walkthrough
@@ -31,8 +27,4 @@ go run ./cmd/admin forecast target list --state all
 go run ./cmd/admin forecast target reactivate --source-capability docs-example --source-reference walkthrough
 ```
 
-`reactivate` usa a última coordenada rexistrada. Para cambiala de novo, usa
-`register`. `deactivate` e `reactivate` son idempotentes; non eliminan o
-arquivo. A [referencia da CLI](../reference/cli.md) detalla argumentos e
-saídas, e o [ciclo da referencia](../explanation/target-lifecycle.md) explica
-o historial.
+`reactivate` retoma a última coordenada rexistrada (usa `register` para cambiala). Ambos comandos son idempotentes e non borran o arquivo. Consulta a [CLI](../reference/cli.md) e o [ciclo da referencia](../explanation/target-lifecycle.md).

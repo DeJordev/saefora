@@ -1,10 +1,8 @@
 # Ciclo de vida dunha referencia de obxectivo
 
-`register` asocia unha procedencia a unha coordenada. Repetir a mesma
-procedencia e coordenada mantén a asociación actual; outra coordenada pecha a
-anterior e abre unha revisión. `deactivate` pecha a asociación sen borrar a
-súa historia; `reactivate` reabre na última coordenada rexistrada. Para
-reactivar noutra coordenada emprégase `register`.
+[English](../en/explanation/target-lifecycle.md)
+
+`register` asocia unha orixe a unha coordenada. Repetir a mesma parella deixa a asociación como está; cambiar a coordenada pecha a anterior e abre unha revisión nova. `deactivate` pecha a asociación sen borrar o historial, e `reactivate` reábrea na última coordenada rexistrada (para reactivar noutra coordenada usa `register`).
 
 ```mermaid
 stateDiagram-v2
@@ -17,7 +15,4 @@ stateDiagram-v2
     Inactiva --> Activa: register na revisión solicitada
 ```
 
-O estado pertence á **referencia de orixe**; unha revisión de coordenada pode
-seguir en uso por outra referencia. Os datos dunha revisión anterior non se
-reasignan á nova. Véxanse as [ordes CLI](../reference/cli.md) e o
-[esquema](../reference/schema.md).
+O estado pertence á **referencia de orixe**; outra referencia pode seguir usando a mesma revisión de coordenada. Os datos xa arquivados nunca se reasignan á revisión nova. Consulta as [ordes CLI](../reference/cli.md) e o [esquema](../reference/schema.md).

@@ -1,11 +1,8 @@
 # Pasada de sincronización e promoción
 
-`worker forecast sync` toma as referencias activas, deduplica as que apuntan
-á mesma revisión e intenta inxerir cada revisión. A primeira resposta que
-confirma modelo, malla e instante abre a pasada para todo ese conxunto; as
-tentativas previas quedan rexistradas nela. Un fallo localizado dun obxectivo
-non impide intentar os demais. Un fallo global ou cancelación interrompe a
-pasada sen promover unha execución incompleta.
+[English](../en/explanation/sync-and-promotion.md)
+
+`worker forecast sync` le as referencias activas, agrupa as que comparten revisión e intenta inxerir cada revisión distinta. A primeira resposta que confirma modelo, malla e instante abre a pasada para todo o lote (as tentativas previas tamén quedan rexistradas nela). Un fallo nun obxectivo non frea os demais; un fallo global ou unha cancelación para a pasada sen promover unha execución incompleta.
 
 ```mermaid
 sequenceDiagram
@@ -24,11 +21,7 @@ sequenceDiagram
     W->>D: Gardar resultado e contadores
 ```
 
-Observar unha execución e promovela son feitos distintos. A observación
-actualiza a referencia global á execución máis nova e pode rexistrar un oco
-de cadencia. A promoción só avanza cando todas as revisións da pasada teñen
-resultado terminal e a súa execución é máis recente ca a promovida. Unha
-repetición dunha execución antiga pode completar sen mover ese punteiro.
+Observar unha execución e promovela non son o mesmo. Observar actualiza o punteiro global á execución máis nova e pode rexistrar un oco de cadencia. Promover só avanza ese punteiro cando todas as revisións da pasada rematan e a execución é máis recente ca a promovida; repetir unha execución antiga non o move.
 
 ```mermaid
 stateDiagram-v2
@@ -39,7 +32,4 @@ stateDiagram-v2
     Promovida --> Promovida: nova consulta da mesma execución
 ```
 
-O resultado operativo `partial` significa que houbo algunha tentativa
-fallida ou ausencia, mesmo se a pasada se promoveu. `failed` indica un fallo
-global. A [referencia do esquema](../reference/schema.md) separa os
-rexistros de execucións, pasadas, tentativas e traballos.
+`partial` significa que houbo algunha tentativa fallida ou ausencia, aínda que a pasada se promovese; `failed` indica un fallo global. O [esquema](../reference/schema.md) separa execucións, pasadas, tentativas e traballos.

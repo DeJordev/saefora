@@ -1,10 +1,8 @@
 # Área: predición
 
-A área de predición descarga a predición WRF de 1 km de MeteoSIX para os
-obxectivos de predición activos, normalízaa en variables canónicas e
-consérvaa nun arquivo lonxitudinal. Tamén responde consultas puntuais efémeras
-para calquera coordenada, sen gardar a coordenada consultada. Hoxe só se opera
-desde a liña de comandos.
+[English](../en/areas/forecast.md)
+
+Esta área descarga a predición WRF de 1 km de MeteoSIX para os obxectivos activos, normalízaa en variables canónicas e gárdaa nun arquivo lonxitudinal. Tamén responde consultas puntuais efémeras para calquera coordenada de Galicia sen gardar a coordenada pedida. A xestión de obxectivos, sincronización e poda faise desde a liña de comandos; as valoracións públicas exponse pola API HTTP e na web.
 
 ## Documentos
 
@@ -24,20 +22,8 @@ desde a liña de comandos.
 
 ## Código
 
-- [`cmd/worker`](../../cmd/worker) e [`cmd/admin`](../../cmd/admin): comandos
-  de predición.
-- [`internal/forecast`](../../internal/forecast): tipos de dominio e portos
-  compartidos. Cada caso de uso é un subpaquete directo:
-  [`targets`](../../internal/forecast/targets),
-  [`ingestion`](../../internal/forecast/ingestion),
-  [`sync`](../../internal/forecast/sync),
-  [`reads`](../../internal/forecast/reads),
-  [`pointquery`](../../internal/forecast/pointquery),
-  [`operations`](../../internal/forecast/operations) e
-  [`prune`](../../internal/forecast/prune).
-- Adaptadores: [`meteosix`](../../internal/forecast/meteosix) e
-  [`postgres`](../../internal/forecast/postgres). Composición dos comandos:
-  [`adminapp`](../../internal/forecast/adminapp) e
-  [`workerapp`](../../internal/forecast/workerapp).
+- [`cmd/worker`](../../cmd/worker) e [`cmd/admin`](../../cmd/admin): comandos de predición.
+- [`internal/forecast`](../../internal/forecast): tipos de dominio e portos compartidos, con cada caso de uso nun subpaquete directo: [`targets`](../../internal/forecast/targets), [`ingestion`](../../internal/forecast/ingestion), [`sync`](../../internal/forecast/sync), [`reads`](../../internal/forecast/reads), [`pointquery`](../../internal/forecast/pointquery), [`operations`](../../internal/forecast/operations) e [`prune`](../../internal/forecast/prune).
+- Adaptadores: [`meteosix`](../../internal/forecast/meteosix) e [`postgres`](../../internal/forecast/postgres). Composición de comandos: [`adminapp`](../../internal/forecast/adminapp) e [`workerapp`](../../internal/forecast/workerapp).
 
 Volver á [documentación](../README.md).

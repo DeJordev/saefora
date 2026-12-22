@@ -1,9 +1,8 @@
 # Retención e limpeza
 
-`worker forecast prune` elimina respostas orixinais monitorizadas con máis
-de 90 días e xeracións puntuais que xa non corresponden á execución
-observada. Os valores normalizados, días solares, rexistros das execucións e
-resumos operativos permanecen. Non é unha limpeza do arquivo meteorolóxico.
+[English](../en/explanation/retention.md)
+
+`worker forecast prune` borra as respostas orixinais monitorizadas con máis de 90 días e as xeracións puntuais que xa non coinciden coa execución observada. Os valores normalizados, os días solares, o rexistro de execucións e os resumos operativos quedan intactos: `prune` non limpa o arquivo meteorolóxico.
 
 ```mermaid
 flowchart TD
@@ -15,8 +14,4 @@ flowchart TD
     done -->|Non| rollback[Rollback e resultado failed]
 ```
 
-Ambas as eliminacións comparten transacción: se unha falla, non se confirma
-ningunha. Cada invocación crea un resumo permanente con resultado e
-contadores; un fallo ou cancelación informa cero eliminacións. A referencia
-de [resultados permitidos](../reference/schema.md#valores-controlados) procede
-das restricións da base de datos.
+As dúas eliminacións van na mesma transacción: se falla unha, desfanse as dúas. Cada execución deixa un resumo permanente co resultado e os contadores (un fallo ou cancelación marca cero eliminacións). Os valores permitidos figuran nos [valores controlados do esquema](../reference/schema.md#valores-controlados).

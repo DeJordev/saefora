@@ -1,26 +1,11 @@
 # Modelo de datos da predición
 
-Un **obxectivo de predición** é unha coordenada solicitada que se consulta de
-forma continuada. `forecast_target_revisions` conserva a identidade dunha
-coordenada exacta; `forecast_target_references` indica que orixe a utiliza e
-durante que intervalo. Varias referencias poden compartir a mesma revisión.
-Un cambio de coordenada pecha a asociación anterior e abre outra: os datos
-arquivados seguen atribuídos ao punto que se pediu daquela.
+[English](../en/explanation/forecast-model.md)
 
-Cada valor numérico e cada estado do ceo conserva modelo, malla, instante da
-execución e instante válido, ademais do campo orixinal e do punto efectivo
-devolto pola fonte. Unha ausencia é unha fila con causa, non un valor cero nin
-unha condición desfavorable. A información solar gárdase por día civil e
-coordenada, fóra das execucións WRF.
+Un **obxectivo de predición** é unha coordenada que se consulta de forma continuada. `forecast_target_revisions` garda cada coordenada exacta unha vez; `forecast_target_references` rexistra que orixe a usa e durante que período. Varias referencias poden compartir a mesma revisión. Se cambia a coordenada, péchase a asociación anterior e ábrese outra: os datos xa arquivados seguen ligados ao punto que se pediu entón.
 
-`forecast_runs` identifica unha execución por modelo, malla e instante. A
-**execución observada** máis recente pode proceder dunha sincronización ou
-dunha consulta puntual; a **promovida** é a que a sincronización completou
-tras intentar todos os obxectivos activos ao comezo da pasada. O arquivo
-permite comparar execucións ao longo do tempo. `forecast_archive_gaps`
-identifica saltos na cadencia entre execucións observadas, sen inventar a súa
-causa. Unha execución parcial conserva os seus ocos; ningunha lectura debe
-completalos silenciosamente con outra execución ou malla.
+Cada valor numérico e cada estado do ceo gardan modelo, malla, instante da execución e instante válido, máis o campo orixinal e o punto efectivo devolto pola fonte. As ausencias son filas coa súa causa, nunca ceros nin mal tempo. A información solar vai por data civil e coordenada, fóra das execucións WRF.
 
-Os [ERD](../reference/schema.md) mostran as relacións físicas e as
-restricións SQL.
+`forecast_runs` identifica cada execución por modelo, malla e instante. A **observada** máis recente pode vir dunha sincronización ou dunha consulta puntual; a **promovida** avanza só cando a sincronización intenta todos os obxectivos activos ao comezo da pasada. `forecast_archive_gaps` anota os saltos entre execucións observadas sen supoñer a causa. Se unha execución é parcial, os seus ocos quedan visibles: ningunha lectura os enche con outra execución ou malla.
+
+Os [diagramas do esquema](../reference/schema.md) mostran as relacións e as restricións SQL.

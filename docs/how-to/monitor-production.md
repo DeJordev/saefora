@@ -1,24 +1,20 @@
 # Vixiar a produción
 
-Tres fontes avisan ao mesmo bot de Telegram, cada unha do que só ela pode
-ver:
+[English](../en/how-to/monitor-production.md)
 
-| Fonte | Onde corre | Avisa de |
+Tres fontes avisan ao mesmo bot de Telegram, cada unha sobre o que só ela pode ver:
+
+| Fonte | Onde corre | Que vixía |
 |---|---|---|
-| Uptime Kuma | Máquina de copias externa | Sitio ou API non dispoñibles e predición sen actualizar. |
+| Uptime Kuma | Máquina de copias externa | Caída do sitio ou da API e predición desactualizada. |
 | `OnFailure=` de `systemd` | Servidor de produción | Fallo da API, de Caddy ou dun traballo periódico. |
-| Copia Restic | Máquina de copias externa | Fallo da extracción, da instantánea, da retención ou da verificación. |
+| Copia Restic | Máquina de copias externa | Fallo da extracción SSH, da instantánea, da retención ou da verificación. |
 
-Un bot e un chat de Telegram para os avisos chegan para as tres; o token
-do bot só se garda nos servidores e en Uptime Kuma, nunca no repositorio.
+Un único bot e chat de Telegram cobren as tres fontes; o token só se garda nos servidores e en Uptime Kuma, nunca no repositorio.
 
 ## Uptime Kuma
 
-Uptime Kuma corre na máquina de copias externa como monitorización externa
-e consulta a orixe pública por HTTPS, así que proba tamén Caddy, o
-certificado e o cortalumes. Crea primeiro unha notificación de tipo
-**Telegram** co token do bot e o identificador do chat, e asígnaa aos dous
-monitores.
+Uptime Kuma corre na máquina de copias externa e consulta a orixe pública por HTTPS, así que tamén comproba Caddy, o certificado e o cortalumes. Crea primeiro unha notificación **Telegram** co token do bot e o identificador do chat e asígnaa aos dous monitores.
 
 ### Dispoñibilidade
 
@@ -34,10 +30,7 @@ monitores.
 | Valor esperado | `ready` |
 | Aviso de caducidade do certificado | Activado |
 
-A API responde `503` se a base non está lista ou ten un esquema distinto do
-que espera a versión; véxase [dispoñibilidade](../explanation/readiness.md).
-Os dous reintentos absorben o corte dun despregamento, que dura menos dun
-minuto.
+A API devolve `503` se a base non responde ou ten un esquema distinto do esperado; consulta [dispoñibilidade](../explanation/readiness.md). Os dous reintentos absorben o corte habitual dun despregamento (menos dun minuto).
 
 ### Frescura da predición
 
@@ -52,53 +45,39 @@ minuto.
 | Expresión JSON | `promotedRun.stale = false` |
 | Valor esperado | `true` |
 
-A expresión é JSONata. Dá `true` só cando hai unha execución promovida e a
-súa referencia non ten máis de 36 horas. Sen execución promovida
-(`{"promotedRun":null}`) ou cunha antiga dá `false`, e o monitor cae. O
-extremo só le o arquivo local, non contacta con MeteoSIX nin inicia traballos;
-o formato está na [API HTTP](../reference/http-api.md#estado-do-arquivo-de-prognósticos).
+A expresión é JSONata. Devolve `true` só cando existe unha execución promovida cunha referencia de 36 horas ou menos. Sen execución (`{"promotedRun":null}`) ou cunha antiga devolve `false` e o monitor avisa. O extremo só le o arquivo local, sen chamar a MeteoSIX nin lanzar traballos; o formato está en [API HTTP](../reference/http-api.md#estado-do-arquivo-de-prognósticos).
 
-Con outra orixe pública, cambia o host dos dous URL. As consultas cada minuto
-quedan moi lonxe do límite por cliente do cortalumes.
+Se usas outra orixe pública, cambia o host dos dous URL. Unha consulta por minuto queda moi por baixo do límite por cliente do cortalumes.
 
 ## Avisos de `systemd`
 
-Cada unidade do servidor ten
-`OnFailure=saefora-notify-failure@%n.service`. O aviso só leva o nome da
-unidade, a etiqueta do host (`SAEFORA_ALERT_HOST`) e o `Result`, o
-`ExecMainStatus` e o `ActiveState` da unidade; non le o diario nin outras
-variables. As credenciais están en `/etc/saefora/telegram.env`, separadas do
-ambiente da aplicación. Para probar o envío sen esperar un fallo:
+Cada unidade do servidor ten `OnFailure=saefora-notify-failure@%n.service`. A mensaxe inclúe só o nome da unidade, a etiqueta do host (`SAEFORA_ALERT_HOST`), `Result`, `ExecMainStatus` e `ActiveState`; non le o diario nin outras variables. As credenciais van en `/etc/saefora/telegram.env`, separadas do ambiente da aplicación. Para probar o aviso sen esperar un fallo:
 
 ```sh
 sudo systemctl start saefora-notify-failure@saefora-forecast-prune.service.service
 ```
 
-Chega un aviso co estado real da unidade nomeada. Ao recibir un aviso,
-revisa a unidade:
+Chegará unha mensaxe co estado real da unidade indicada. Cando recibas un aviso, revisa a unidade:
 
 ```sh
 systemctl status saefora-forecast-sync.service
 journalctl -u saefora-forecast-sync.service -n 100
 ```
 
-A API non reintenta un erro de configuración (estado `2`); os demais fallos
-reinténtanse ata cinco veces en dez minutos antes de avisar.
+A API non reintenta erros de configuración (estado `2`); os demais fallos reinténtanse ata cinco veces en dez minutos antes de avisar.
 
 ## Avisos das copias
 
-O script de copia da máquina de copias externa envía el mesmo o aviso coa etapa que
-falla, coas mesmas credenciais de Telegram en `/etc/saefora/telegram.env` e
-`SAEFORA_ALERT_HOST=backup-host`. Véxase [copiar e restaurar a base](backup-and-restore.md).
+O script de copia da máquina externa envía directamente o aviso coa etapa fallida, usando `/etc/saefora/telegram.env` e `SAEFORA_ALERT_HOST=backup-host`. Consulta [copiar e restaurar a base](backup-and-restore.md).
 
 ## Que significa cada aviso
 
 | Aviso | Primeira comprobación |
 |---|---|
-| Dispoñibilidade caída e ningún aviso de `systemd` | Rede, DNS, certificado ou cortalumes: proba o URL desde fóra e `systemctl status saefora-caddy.service`. |
-| Dispoñibilidade caída e aviso de `saefora-api.service` | `journalctl -u saefora-api.service`; un esquema incompatible tras un despregamento resólvese segundo [despregar e reverter](deploy-and-rollback.md). |
-| Frescura caída e aviso de `saefora-forecast-sync.service` | Fallo da sincronización: véxase [executar unha sincronización](run-sync.md). |
+| Dispoñibilidade caída sen aviso de `systemd` | Rede, DNS, certificado ou cortalumes: proba o URL desde fóra e `systemctl status saefora-caddy.service`. |
+| Dispoñibilidade caída con aviso de `saefora-api.service` | `journalctl -u saefora-api.service`; se hai un esquema incompatible tras un despregamento, mira [despregar e reverter](deploy-and-rollback.md). |
+| Frescura caída con aviso de `saefora-forecast-sync.service` | Fallo de sincronización: consulta [executar unha sincronización](run-sync.md). |
 | Frescura caída sen avisos | MeteoSIX non publica ou o temporizador non corre: `systemctl list-timers 'saefora-*'`. |
-| Aviso dunha copia | A etapa do aviso indica se fallou SSH, Restic ou a verificación. |
+| Aviso dunha copia | A etapa indicada sinala se fallou SSH, Restic ou a verificación. |
 
 Volver ás [guías](README.md).
