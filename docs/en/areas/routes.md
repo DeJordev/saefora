@@ -45,6 +45,10 @@ The forecast registry holds target coordinates and references; the catalog owns 
 - `layouts/default.vue` and `app/sitechrome/site-pages.ts` share the header, "Sections" nav, language switcher (works without JS; after hydration preserves query and fragment on the catalog and closes on `Escape` or outside click), and footer.
 - `styles/print.css` hides controls, maps, and navigation when printing while keeping facts, windows, and evaluations.
 
+### Territory pages
+
+A release with routes adds an index, one page per province with any route and one per municipality with 3 routes or more, under `/sendeirismo/`, `/es/senderismo/`, `/en/hiking/`, `/fr/randonnee/` and `/de/wandern/`, followed by `<province>/` and `<province>/<municipality>/`. Each shows its number of routes, distance and duration ranges and links (the index links provinces; a province links its municipalities and routes), and works without JavaScript. A municipality dropping below 3 routes loses its page at the next build. The generic build includes none. The code is in `territory.ts` and `RouteTerritoryPage.vue`.
+
 ### Route detail and evaluation
 
 - `RouteDetail.vue` displays name, description, exact duration (845 min = `14 h 5 min`, no publication cap), distance, ascent, access-review date (when present), and attribution. It calls `getRouteEvaluation` once on open, swapping facts and evaluation atomically if the token matches or announcing the current publication. `400`/`404`/non-UUID show the generic unavailable view; `500`/`503`/network failures offer "Retry".

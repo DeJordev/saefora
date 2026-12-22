@@ -7,11 +7,12 @@
 import AxeBuilder from '@axe-core/playwright'
 import { chromium } from '@playwright/test'
 
+import { territoryPages, territoryPath, territoryTree } from '../../app/routeexperience/territory.ts'
 import { duplicateProblems, pageReport } from '../../scripts/seo-rules.mjs'
 import { SECTION_PATHS } from '../../scripts/sitemap.mjs'
 import { runCleanups, startDetailHarness } from '../support/detail-harness.mjs'
 import {
-  allRoutes, evaluationAnswer, FORECAST_SENTINELS, fixtureStates, noHorizonRoute, noRunRoute, recovering, refreshRoutes,
+  allRoutes, evaluationAnswer, FORECAST_SENTINELS, fixtureStates, generatedRoutes, noHorizonRoute, noRunRoute, recovering, refreshRoutes,
   replacedRoute, replacement, retryRoute, staticRoute, tokens, vanishing, withdrawn, withdrawnOnRefresh,
 } from './route-detail-evaluation-fixtures.mjs'
 import { catalogueListingScenarios } from './route-catalogue-listing-scenarios.mjs'
@@ -19,6 +20,7 @@ import { catalogueMapScenarios } from './route-catalogue-map-scenarios.mjs'
 import { mapScenarios, officialMapSmoke, serveBlankCartography } from './route-detail-map-scenarios.mjs'
 import { methodologyScenarios } from './route-detail-methodology-scenarios.mjs'
 import { navigationListing, navigationScenarios } from './route-navigation-scenarios.mjs'
+import { territoryScenarios } from './route-territory-scenarios.mjs'
 import { assertFocused, expectExact, expectText, focusByTab, forecastContext, summary, WAIT_MS } from './route-detail-page.mjs'
 
 const RUN_TIMEOUT_MS = 240_000
@@ -30,7 +32,7 @@ const CLEANUP_GRACE_MS = 30_000
 const shellPayload = (prefix) => `404 ${prefix}/rutas/00000000-0000-0000-0000-000000000000/_payload.json`
 // SAEFORA_MAP_OFFICIAL_SMOKE=1 adds the live IGN cartography smoke.
 const officialSmoke = process.env.SAEFORA_MAP_OFFICIAL_SMOKE === '1'
-const EXPECTED_SCENARIOS = officialSmoke ? 41 : 40
+const EXPECTED_SCENARIOS = officialSmoke ? 42 : 41
 
 function respond(response, status, body, headers = {}) {
   response.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers })
@@ -219,6 +221,7 @@ function scenarios(base) {
     ...mapScenarios(base, path),
     ...catalogueMapScenarios(base),
     ...catalogueListingScenarios(base),
+    ...territoryScenarios(base),
     ...(officialSmoke ? officialMapSmoke(base, path) : []),
     ...navigationScenarios(base, shellPayload),
     ['gl refresh keeps the earlier result and recovers by keyboard', refreshFailure('gl'), forecastRefresh('', {
@@ -346,17 +349,26 @@ function scenarios(base) {
   ]
 }
 
-// Generated route pages follow the site head conventions: language, title,
-// description, canonical, per-locale and x-default alternates, Open Graph, one h1
-// and breadcrumb data equal to the visible breadcrumbs, with no title or
-// description shared between them.
+// Generated route and territory pages follow the site head conventions:
+// language, title, description, canonical, per-locale and x-default alternates,
+// Open Graph, one h1 and breadcrumb data equal to the visible breadcrumbs, with
+// no title or description shared between them.
 async function generatedSeoProblems(base) {
   const reports = []
-  for (const item of [staticRoute, replacedRoute, retryRoute, noRunRoute]) {
-    const paths = Object.fromEntries(Object.entries(SECTION_PATHS.routes)
-      .map(([locale, catalogue]) => [locale, `${catalogue}${item.id}/`]))
+  const pageSets = [
+    ...([staticRoute, replacedRoute, retryRoute, noRunRoute].map((item) => Object.fromEntries(
+      Object.entries(SECTION_PATHS.routes).map(([locale, catalogue]) => [locale, `${catalogue}${item.id}/`]),
+    ))),
+    ...(territoryPages(territoryTree(generatedRoutes)).map((segments) => Object.fromEntries(
+      Object.keys(SECTION_PATHS.routes).map((locale) => [locale, territoryPath(locale, segments)]),
+    ))),
+  ]
+  for (const paths of pageSets) {
     for (const locale of Object.keys(paths)) {
       const answer = await fetch(`${base}${paths[locale]}`)
+      if (!answer.ok) {
+        throw new Error(`${paths[locale]} answered ${answer.status}`)
+      }
       reports.push(pageReport(await answer.text(), { locale, paths, breadcrumbs: true }))
     }
   }

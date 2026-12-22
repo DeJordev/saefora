@@ -136,6 +136,12 @@ const ok = (evaluation, overrides = {}) => ({ status: 200, evaluation, ...overri
 
 const refreshed = [...Object.values(refreshRoutes), ...Object.values(withdrawnOnRefresh), ...Object.values(methodologyRoutes)]
 
+// Enough routes in one concello to give it a territory page.
+export const territoryRoutes = [staticRoute, retryRoute, noRunRoute]
+for (const item of territoryRoutes) {
+  item.municipalities = [{ code: '27016', name: 'Chantada', province: 'Lugo' }]
+}
+
 /** The routes published when the release is generated. */
 export const generatedRoutes = [staticRoute, withdrawn, replacedRoute, retryRoute, noRunRoute, ...refreshed, longRoute]
 

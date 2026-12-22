@@ -373,3 +373,49 @@ test('accepts synced route attributions matching the static sources page while r
     await assert.rejects(arrange(paths, { publications: [xunta, osm] }), /route data outside its guarded artifact/)
   }
 })
+
+const CHANTADA = { code: '27016', name: 'Chantada', province: 'Lugo' }
+const TERRITORIES = ['sendeirismo', 'es/senderismo', 'en/hiking', 'fr/randonnee', 'de/wandern']
+
+// Two routes in one province and too few for a concello page.
+const placed = publications.map(({ route, publicationToken }) => ({ route: { ...route, municipalities: [CHANTADA] }, publicationToken }))
+
+function territoryFiles(listed = placed) {
+  const links = TERRITORIES.map((territory, index) => listed
+    .map(({ route }) => `<a href="/${CATALOGUES[index]}/${route.id}/">${route.id}</a>`).join(''))
+  return Object.fromEntries(TERRITORIES.flatMap((territory, index) => [
+    [`nuxt/public/${territory}/index.html`, `<a href="/${territory}/lugo/">Lugo</a>`],
+    [`nuxt/public/${territory}/_payload.json`, '[{}]'],
+    [`nuxt/public/${territory}/lugo/index.html`, links[index]],
+    [`nuxt/public/${territory}/lugo/_payload.json`, JSON.stringify(listed.map(({ route }) => route.id))],
+  ]))
+}
+
+test('keeps the territory pages public and lists them in the sitemap', async (t) => {
+  const listed = [{ ...placed[0], route: { ...placed[0].route, source: { url: 'https://source.example/1', extractedOn: '2026-11-20' } } }, placed[1]]
+  const paths = await nuxtOutput(t, territoryFiles(listed), listed)
+
+  await arrange(paths, { publications: listed })
+
+  const files = await tree(join(paths.release, 'public'))
+  assert.ok(TERRITORIES.every((territory) => files.includes(`${territory}/lugo/index.html`)))
+  const sitemap = await readFile(join(paths.release, 'public/sitemap.xml'), 'utf8')
+  for (const territory of TERRITORIES) {
+    assert.ok(sitemap.includes(`<loc>https://saefora.com/${territory}/</loc>\n    <lastmod>2026-11-20</lastmod>`))
+    assert.ok(sitemap.includes(`<loc>https://saefora.com/${territory}/lugo/</loc>\n    <lastmod>2026-11-20</lastmod>`))
+    assert.ok(!sitemap.includes(`${territory}/lugo/chantada/`))
+  }
+})
+
+for (const [title, extra, failure] of [
+  ['a territory page does not link one of its routes', { 'nuxt/public/es/senderismo/lugo/index.html': 'nada' }, /es\/senderismo\/lugo\/ does not link route/],
+  ['a territory page is missing', { 'nuxt/public/en/hiking/lugo/index.html': undefined }, /en\/hiking\/lugo\//],
+  ['there is an unexpected territory page', { 'nuxt/public/de/wandern/lugo/chantada/index.html': 'x' }, /unexpected route page output: .*de\/wandern/],
+  ['a territory page carries a token', { 'nuxt/public/sendeirismo/lugo/_payload.json': TOKEN }, /route data outside its guarded artifact: sendeirismo\/lugo/],
+]) {
+  test(`fails when ${title}`, async (t) => {
+    const paths = await nuxtOutput(t, { ...territoryFiles(), ...extra }, placed)
+
+    await assert.rejects(arrange(paths, { publications: placed }), failure)
+  })
+}

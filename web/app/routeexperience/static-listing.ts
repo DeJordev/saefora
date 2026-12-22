@@ -5,12 +5,15 @@
  * It lets visitors without JavaScript and search engines reach each route.
  * It is as old as its generation, so the live catalogue always replaces it.
  */
-import type { RouteSummary } from '../../generated/types.gen'
+import type { RouteDetail, RouteSummary } from '../../generated/types.gen'
 import { parseGenerationInput } from './detail-page'
 import type { NamedRoute } from './route-facts'
 
 /** The facts of one route that a generated listing may disclose. */
 export type ListedRoute = NamedRoute & Pick<RouteSummary, 'id' | 'distanceMeters' | 'ascentMeters' | 'intendedDurationMinutes'>
+
+/** A listed route with the concellos that place it on the territory pages. */
+export type PlacedRoute = ListedRoute & Pick<RouteDetail, 'municipalities'>
 
 /** Reads every generation input by route id, or undefined when there is no input directory. */
 export type GenerationInputsReader = () => Promise<ReadonlyMap<string, string> | undefined>
@@ -34,19 +37,29 @@ async function readGenerationInputs(): Promise<ReadonlyMap<string, string> | und
 }
 
 /**
- * Returns the listing of a route page generation, or null when the page must
- * stay generic: outside such a generation or with an empty catalogue. An
- * invalid input fails generation instead of silently omitting its route.
+ * Returns the routes of a route page generation with their concellos, or null
+ * outside such a generation or with an empty catalogue. An invalid input fails
+ * generation instead of silently omitting its route.
  */
-export async function readStaticListing(read: GenerationInputsReader = readGenerationInputs): Promise<ListedRoute[] | null> {
+export async function readPlacedRoutes(read: GenerationInputsReader = readGenerationInputs): Promise<PlacedRoute[] | null> {
   const inputs = await read()
   if (inputs === undefined || inputs.size === 0) {
     return null
   }
   return [...inputs].map(([routeId, content]) => {
     const { route } = parseGenerationInput(routeId, content)
-    const { id, name, distanceMeters, ascentMeters, intendedDurationMinutes } = route
+    const { id, name, distanceMeters, ascentMeters, intendedDurationMinutes, municipalities } = route
     const naming: NamedRoute = route.origin === 'synced' ? { name, displayName: route.displayName } : { name }
-    return { id, ...naming, distanceMeters, ascentMeters, intendedDurationMinutes }
+    return { id, ...naming, distanceMeters, ascentMeters, intendedDurationMinutes, ...(municipalities && { municipalities }) }
+  })
+}
+
+/** The catalogue listing, which the pages of a route generation show; it carries no concellos. */
+export async function readStaticListing(read: GenerationInputsReader = readGenerationInputs): Promise<ListedRoute[] | null> {
+  const routes = await readPlacedRoutes(read)
+  return routes && routes.map((route) => {
+    const listed = { ...route }
+    delete listed.municipalities
+    return listed
   })
 }

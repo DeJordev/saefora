@@ -1,9 +1,11 @@
-import { readdirSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 import tailwindcss from '@tailwindcss/vite'
 
 import { publishedLocales, type Locale } from './app/i18n/locales'
 import { detailPath } from './app/routeexperience/navigation-query'
+import { territoryPages, territoryPath, territoryTree } from './app/routeexperience/territory'
 import { sectionPaths } from './app/sitechrome/site-pages'
 import { themeInitScript } from './app/ui/theme'
 import { SHELL_ROUTE_ID } from './scripts/route-detail-output.mjs'
@@ -21,6 +23,15 @@ function routeDetailPaths(directory: string): string[] {
     .map((file) => file.slice(0, -'.json'.length))
     .sort()
   return [SHELL_ROUTE_ID, ...ids].flatMap((id) => publishedLocales.map((locale) => detailPath(locale, id)))
+}
+
+// Territory pages exist only for the places the published routes cross.
+function routeTerritoryPaths(directory: string): string[] {
+  const routes = readdirSync(directory)
+    .filter((file) => file.endsWith('.json'))
+    .map((file) => JSON.parse(readFileSync(join(directory, file), 'utf8')).route)
+  return territoryPages(territoryTree(routes))
+    .flatMap((segments) => publishedLocales.map((locale) => territoryPath(locale, segments)))
 }
 
 // Path tables name every locale; only the published ones have pages.
@@ -86,7 +97,7 @@ export default defineNuxtConfig({
       // route facts or coordinates.
       routes: [
         ...Object.values(sectionPaths).flatMap(publishedPaths),
-        ...(routeDetailInput ? routeDetailPaths(routeDetailInput) : []),
+        ...(routeDetailInput ? [...routeDetailPaths(routeDetailInput), ...routeTerritoryPaths(routeDetailInput)] : []),
       ],
     },
   },

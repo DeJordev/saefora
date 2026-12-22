@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { homeMessages } from '../app/home/messages'
 import { locales } from '../app/i18n/locales'
+import { territoryMessages } from '../app/routeexperience/territory-messages'
 import { messages } from '../app/i18n/messages'
 import { mapMessages } from '../app/locationexperience/map-messages'
 import { locationMessages } from '../app/locationexperience/messages'
@@ -29,6 +30,7 @@ const tables = {
   search: searchMessages,
   resolution: resolutionMessages,
   observations: observationMessages,
+  territory: territoryMessages,
 }
 
 /** Credits that are proper names and stay the same in every language. */

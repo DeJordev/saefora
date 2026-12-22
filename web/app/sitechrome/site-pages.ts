@@ -2,6 +2,7 @@ import { byLocale, locales, type Locale } from '../i18n/locales'
 import { locationPaths } from '../locationexperience/messages'
 import { observationPaths } from '../observationhistory/messages'
 import { cataloguePath } from '../routeexperience/navigation-query'
+import { TERRITORY_PATHS } from '../routeexperience/territory'
 import { methodologyPaths } from '../trustandmethodology/messages'
 import { privacyPaths } from '../trustandmethodology/privacy-messages'
 import { sourcePaths } from '../trustandmethodology/source-messages'
@@ -49,7 +50,7 @@ const sectionEntries = new Map<string, { locale: Locale, section: Section }>(
 )
 
 /**
- * Recognizes section entries and route detail paths by whole segments, with
+ * Recognizes section entries, route detail and territory paths by whole segments, with
  * or without a trailing slash. Any other path keeps its locale, belongs to no
  * section and offers each locale's home as its equivalent.
  */
@@ -76,6 +77,18 @@ export function sitePageOf(path: string): SitePage {
       section: 'routes',
       position: 'location',
       alternatePaths: byLocale((target) => `${cataloguePath(target)}${routeId}/`),
+      carriesAddressState: false,
+    }
+  }
+
+  const territories = TERRITORY_PATHS[locale]
+  if (normalized.startsWith(territories)) {
+    const rest = normalized.slice(territories.length)
+    return {
+      locale,
+      section: 'routes',
+      position: 'location',
+      alternatePaths: byLocale((target) => `${TERRITORY_PATHS[target]}${rest}`),
       carriesAddressState: false,
     }
   }

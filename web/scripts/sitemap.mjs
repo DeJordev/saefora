@@ -4,6 +4,7 @@
 // published routes. Only route ids enter the sitemap, never tokens or
 // query strings.
 import { isRouteId } from '../app/routeexperience/route-publication.ts'
+import { territoryPages, territoryPath, territoryTree } from '../app/routeexperience/territory.ts'
 
 /** Public origin used when SAEFORA_SITE_ORIGIN is not set. */
 export const DEFAULT_SITE_ORIGIN = 'https://saefora.com'
@@ -96,6 +97,21 @@ export function robotsTxt(origin) {
   return `User-agent: *\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`
 }
 
+const latestDay = (routes) => routes.map(({ lastModified }) => lastModified).filter((day) => day !== undefined).sort().at(-1)
+
+// Each territory page is as recent as the latest of its routes.
+function territoryEntries(origin, routes) {
+  const tree = territoryTree(routes)
+  return territoryPages(tree).map((segments) => {
+    const [province, concello] = segments
+    const shown = tree.find(({ slug }) => slug === province)
+    const within = concello === undefined ? shown?.routes : shown.concellos.find(({ slug }) => slug === concello).routes
+    const paths = Object.fromEntries(Object.keys(SECTION_PATHS.routes)
+      .map((locale) => [locale, territoryPath(locale, segments)]))
+    return urlEntries(origin, paths, latestDay(within ?? tree.flatMap((place) => place.routes)))
+  })
+}
+
 function urlEntries(origin, paths, lastModified) {
   const date = lastModified === undefined ? '' : `    <lastmod>${lastModified}</lastmod>\n`
   const alternates = [...Object.entries(paths), ['x-default', paths.gl]]
@@ -105,8 +121,8 @@ function urlEntries(origin, paths, lastModified) {
 }
 
 /**
- * Returns the sitemap of every section page and, ordered by id, every route
- * in `routes`, each in every locale with one alternate per locale and
+ * Returns the sitemap of every section page, the territory pages of the routes'
+ * `municipalities` and, ordered by id, every route in `routes`, each in every locale with one alternate per locale and
  * x-default. A route's optional `lastModified` calendar day dates its pages,
  * and the latest one the catalogues; no other page has a reliable date. The
  * output depends only on its arguments.
@@ -120,15 +136,16 @@ export function sitemapXml(origin, routes = []) {
   if (invalidDate !== undefined) {
     throw new Error(`sitemap entry lastModified is not a calendar day: ${invalidDate.lastModified}`)
   }
-  const latest = routes.map(({ lastModified }) => lastModified).filter((day) => day !== undefined).sort().at(-1)
+  const latest = latestDay(routes)
   const sections = Object.values(SECTION_PATHS)
     .map((paths) => urlEntries(origin, paths, paths === SECTION_PATHS.routes ? latest : undefined))
-  const details = [...routes].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).map(({ id, lastModified }) => urlEntries(
+  const ordered = [...routes].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  const details = ordered.map(({ id, lastModified }) => urlEntries(
     origin,
     Object.fromEntries(Object.entries(SECTION_PATHS.routes).map(([locale, catalogue]) => [locale, `${catalogue}${id}/`])),
     lastModified,
   ))
-  const entries = [...sections, ...details].join('')
+  const entries = [...sections, ...territoryEntries(origin, ordered), ...details].join('')
   return '<?xml version="1.0" encoding="UTF-8"?>\n'
     + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n'
     + `${entries}</urlset>\n`

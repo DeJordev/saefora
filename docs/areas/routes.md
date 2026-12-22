@@ -45,6 +45,10 @@ O rexistro de predición garda as coordenadas e referencias dos obxectivos; o ca
 - `layouts/default.vue` e `app/sitechrome/site-pages.ts` comparten cabeceira, navegación «Seccións», selector de idioma (funciona sen JS; tras hidratar conserva consulta e fragmento no catálogo e péchase con `Escape` ou clic fóra) e pé.
 - `styles/print.css` oculta controis, mapas e navegación ao imprimir, conservando feitos, xanelas e valoración.
 
+### Páxinas territoriais
+
+A versión con rutas engade un índice, unha páxina por provincia con algunha ruta e outra por concello con 3 rutas ou máis, en `/sendeirismo/`, `/es/senderismo/`, `/en/hiking/`, `/fr/randonnee/` e `/de/wandern/`, seguidas de `<provincia>/` e `<provincia>/<concello>/`. Cada unha mostra o número de rutas, os rangos de distancia e duración e as ligazóns (o índice liga as provincias; a provincia, os seus concellos e rutas), e funciona sen JavaScript. Un concello que baixa de 3 rutas perde a páxina na seguinte xeración. A construción xeral non as inclúe. O código está en `territory.ts` e `RouteTerritoryPage.vue`.
+
 ### Ficha de ruta e valoración
 
 - `RouteDetail.vue` mostra nome, descrición, duración exacta (845 min = `14 h 5 min`, sen tope de publicación), distancia, desnivel, data de revisión de acceso (cando existe) e atribución. Pide unha vez `getRouteEvaluation` ao abrir e substitúe feitos e valoración xuntos se o token coincide ou anuncia a publicación vixente. `400`/`404`/non-UUID mostran a páxina xenérica de non dispoñible; `500`/`503`/rede ofrecen «Reintentar».
