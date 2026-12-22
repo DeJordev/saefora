@@ -33,17 +33,29 @@ onMounted(() => {
       :href="sectionPaths.home[page.locale]"
     ><svg
       viewBox="0 0 24 24"
-      width="20"
-      height="20"
+      width="24"
+      height="24"
       fill="none"
-      stroke="currentColor"
-      stroke-width="1.8"
-      stroke-linecap="round"
-      stroke-linejoin="round"
       aria-hidden="true"
       focusable="false"
       class="site-brand-mark"
-    ><path d="m3 18 5.5-9.5L13 15l3.5-5L21 18H3Z" /></svg><span>{{ messages[page.locale].brand }}</span></a>
+    ><circle
+      cx="17"
+      cy="6.8"
+      r="2.2"
+      class="site-brand-mark-sun"
+    /><path
+      d="M2.5 15.8 9.2 6.2 13.5 13 16.3 11.2 21.5 15.8Z"
+      fill="currentColor"
+    /><line
+      x1="2.5"
+      y1="19.2"
+      x2="21.5"
+      y2="19.2"
+      stroke-width="2.2"
+      stroke-linecap="round"
+      class="site-brand-mark-horizon"
+    /></svg><span>{{ messages[page.locale].brand }}</span></a>
     <nav :aria-label="siteChromeMessages[page.locale].sections.label">
       <ul>
         <li>
@@ -163,6 +175,14 @@ onMounted(() => {
   .site-brand-mark {
     color: var(--color-primary);
     flex-shrink: 0;
+  }
+
+  .site-brand-mark-sun {
+    fill: var(--color-secondary);
+  }
+
+  .site-brand-mark-horizon {
+    stroke: var(--color-secondary);
   }
 
   .site-header nav ul {

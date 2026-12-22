@@ -49,7 +49,14 @@ export default defineNuxtConfig({
       // Only the body font is preloaded: it paints most of every page, while
       // headings may swap in later without shifting layout.
       link: [
+        { rel: 'icon', href: '/favicon.ico', sizes: '32x32' },
+        { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
+        { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
         { rel: 'preload', href: '/fonts/inter-latin-wght-normal.woff2', as: 'font', type: 'font/woff2', crossorigin: '' },
+      ],
+      meta: [
+        { name: 'theme-color', content: '#F7F8F6', media: '(prefers-color-scheme: light)' },
+        { name: 'theme-color', content: '#0F171A', media: '(prefers-color-scheme: dark)' },
       ],
     },
   },

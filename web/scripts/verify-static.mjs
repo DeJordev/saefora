@@ -9,9 +9,18 @@ const verificationTimeoutMs = 5_000
 const contentTypes = {
   '.css': 'text/css; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
+  '.ico': 'image/x-icon',
   '.js': 'text/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml; charset=utf-8',
 }
+
+const brandIcons = [
+  { href: '/favicon.ico', link: 'rel="icon" href="/favicon.ico" sizes="32x32"', contentType: 'image/x-icon' },
+  { href: '/favicon.svg', link: 'rel="icon" href="/favicon.svg" type="image/svg+xml"', contentType: 'image/svg+xml; charset=utf-8' },
+  { href: '/apple-touch-icon.png', link: 'rel="apple-touch-icon" href="/apple-touch-icon.png"', contentType: 'image/png' },
+]
 
 async function listen(server) {
   await new Promise((resolveListen, rejectListen) => {
@@ -80,6 +89,16 @@ async function verifyReferencedAsset(baseURL, document) {
   await fetchSuccessful(`${baseURL}${assetPath}`, 'Static asset request failed with HTTP')
 }
 
+async function verifyBrandIcons(baseURL) {
+  for (const icon of brandIcons) {
+    const response = await fetchSuccessful(`${baseURL}${icon.href}`, `Static icon ${icon.href} request failed with HTTP`)
+    const contentType = response.headers.get('content-type')
+    if (contentType !== icon.contentType) {
+      throw new Error(`Static icon ${icon.href} returned content-type ${JSON.stringify(contentType)}, expected ${JSON.stringify(icon.contentType)}.`)
+    }
+  }
+}
+
 function requireDocumentContent(document, expected, documentPath) {
   for (const content of expected) {
     if (!document.includes(content)) {
@@ -94,6 +113,7 @@ function requireMetadata(document, page) {
   }
 
   requireDocumentContent(document, [
+    ...brandIcons.map(({ link }) => link),
     `rel="canonical" href="${page.canonical}"`,
     ...page.alternates.map(({ language, url }) => `rel="alternate" hreflang="${language}" href="${url}"`),
   ], page.path)
@@ -189,6 +209,7 @@ async function verifyStaticArtifact() {
 
       if (page.requestPath === '/') {
         await verifyReferencedAsset(baseURL, body)
+        await verifyBrandIcons(baseURL)
       }
     }
   } finally {

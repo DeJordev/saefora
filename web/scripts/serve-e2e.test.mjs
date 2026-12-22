@@ -105,7 +105,7 @@ test('reports a listener conflict with the requested loopback address', async (t
 
 test('rejects a static file whose type is not mapped instead of mislabelling it', async (t) => {
   const staticDirectory = await createStaticArtifact()
-  await writeFile(join(staticDirectory, 'logo.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>')
+  await writeFile(join(staticDirectory, 'asset.bin'), 'data')
   const api = await startAPI()
   const proxy = await startStaticProxyServer({ staticDirectory, apiOrigin: api.origin })
   t.after(async () => {
@@ -115,11 +115,11 @@ test('rejects a static file whose type is not mapped instead of mislabelling it'
   })
   const diagnostics = t.mock.method(console, 'error', () => {})
 
-  const response = await fetch(`${proxy.origin}/logo.svg`)
+  const response = await fetch(`${proxy.origin}/asset.bin`)
 
   assert.equal(response.status, 500)
   assert.equal(diagnostics.mock.callCount(), 1)
-  assert.match(diagnostics.mock.calls[0].arguments[0], /logo\.svg/)
+  assert.match(diagnostics.mock.calls[0].arguments[0], /asset\.bin/)
   assert.match(diagnostics.mock.calls[0].arguments[0], /serve-e2e\.mjs/)
 })
 
@@ -254,4 +254,29 @@ test('serves the crawler files with their text and XML types', async (t) => {
   assert.equal(sitemap.status, 200)
   assert.equal(sitemap.headers.get('content-type'), 'application/xml; charset=utf-8')
   assert.equal(await sitemap.text(), '<urlset/>')
+})
+
+test('serves the brand icon files with their image types', async (t) => {
+  const staticDirectory = await createStaticArtifact()
+  await writeFile(join(staticDirectory, 'favicon.ico'), 'ico')
+  await writeFile(join(staticDirectory, 'favicon.svg'), '<svg/>')
+  await writeFile(join(staticDirectory, 'apple-touch-icon.png'), 'png')
+  const api = await startAPI()
+  const proxy = await startStaticProxyServer({ staticDirectory, apiOrigin: api.origin })
+  t.after(async () => {
+    await proxy.close()
+    await api.close()
+    await rm(staticDirectory, { recursive: true, force: true })
+  })
+
+  for (const [path, expectedType, expectedBody] of [
+    ['/favicon.ico', 'image/x-icon', 'ico'],
+    ['/favicon.svg', 'image/svg+xml; charset=utf-8', '<svg/>'],
+    ['/apple-touch-icon.png', 'image/png', 'png'],
+  ]) {
+    const response = await fetch(`${proxy.origin}${path}`)
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('content-type'), expectedType)
+    assert.equal(await response.text(), expectedBody)
+  }
 })

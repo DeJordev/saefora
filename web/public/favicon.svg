@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" role="img" aria-label="Sae Fora">
+  <style>
+    .mount { fill: #0F5132; }
+    .sun { fill: #0E4D64; }
+    .horizon { stroke: #0E4D64; }
+    @media (prefers-color-scheme: dark) {
+      .mount { fill: #4ADE95; }
+      .sun { fill: #67C6E3; }
+      .horizon { stroke: #67C6E3; }
+    }
+  </style>
+  <circle class="sun" cx="17" cy="6.8" r="2.2"/>
+  <path class="mount" d="M2.5 15.8 9.2 6.2 13.5 13 16.3 11.2 21.5 15.8Z"/>
+  <line class="horizon" x1="2.5" y1="19.2" x2="21.5" y2="19.2" stroke-width="2.2" stroke-linecap="round"/>
+</svg>

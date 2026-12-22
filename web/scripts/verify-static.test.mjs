@@ -14,6 +14,9 @@ function staticDocument({ lang, canonical, alternates, head = '', body }) {
   return `<!DOCTYPE html><html  lang="${lang}"><head><title>Sae Fora</title>`
     + '<style>@layer reset, theme, tokens, base, layout, components, utilities;</style><style>@layer components{.site-brand{color:inherit}}</style>'
     + '<script type="module" src="/_nuxt/entry.js" crossorigin></script>'
+    + '<link rel="icon" href="/favicon.ico" sizes="32x32">'
+    + '<link rel="icon" href="/favicon.svg" type="image/svg+xml">'
+    + '<link rel="apple-touch-icon" href="/apple-touch-icon.png">'
     + `<link rel="canonical" href="${canonical}">`
     + alternates.map(([language, href]) => `<link rel="alternate" hreflang="${language}" href="${href}">`).join('')
     + `${head}</head><body><div id="__nuxt">${body}</div></body></html>`
@@ -47,7 +50,7 @@ const chromeText = {
 
 const current = (section, link) => (section === link ? ' aria-current="page"' : '')
 
-const brandMark = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="site-brand-mark"><path d="m3 18 5.5-9.5L13 15l3.5-5L21 18H3Z"></path></svg>'
+const brandMark = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" aria-hidden="true" focusable="false" class="site-brand-mark"><circle cx="17" cy="6.8" r="2.2" class="site-brand-mark-sun"></circle><path d="M2.5 15.8 9.2 6.2 13.5 13 16.3 11.2 21.5 15.8Z" fill="currentColor"></path><line x1="2.5" y1="19.2" x2="21.5" y2="19.2" stroke-width="2.2" stroke-linecap="round" class="site-brand-mark-horizon"></line></svg>'
 
 const globe = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"></path></svg>'
 const chevron = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="language-switch-chevron"><path d="m6 9 6 6 6-6"></path></svg>'
@@ -153,7 +156,12 @@ for (const [locale, text] of Object.entries(translated)) {
 
 // A complete artifact that satisfies every page the verifier requires.
 function validArtifact() {
-  const files = { '_nuxt/entry.js': 'export {}' }
+  const files = {
+    '_nuxt/entry.js': 'export {}',
+    'favicon.ico': 'ico',
+    'favicon.svg': '<svg></svg>',
+    'apple-touch-icon.png': 'png',
+  }
   for (const section of checkedSections) {
     const paths = sections[section]
     for (const locale of locales) {
@@ -492,6 +500,21 @@ const rejectedArtifacts = [
     name: 'the current editorial page unmarked in the footer',
     mutate: replaceIn('fontes-e-licenzas/index.html', '<a href="/fontes-e-licenzas/" aria-current="page">', '<a href="/fontes-e-licenzas/">'),
     message: chromeMismatch('/fontes-e-licenzas/index.html'),
+  },
+  {
+    name: 'a missing favicon.svg link on the home page',
+    mutate: replaceInHome('<link rel="icon" href="/favicon.svg" type="image/svg+xml">', ''),
+    message: /\/index\.html does not contain "rel=\\"icon\\" href=\\"\/favicon\.svg\\" type=\\"image\/svg\+xml\\""/,
+  },
+  {
+    name: 'a missing favicon.ico static file',
+    mutate: (files) => { delete files['favicon.ico'] },
+    message: /Static icon \/favicon\.ico request failed with HTTP 404/,
+  },
+  {
+    name: 'a missing apple-touch-icon.png static file',
+    mutate: (files) => { delete files['apple-touch-icon.png'] },
+    message: /Static icon \/apple-touch-icon\.png request failed with HTTP 404/,
   },
 ]
 
