@@ -20,7 +20,7 @@
 | [`internal/hiking/targeteval`](../../../internal/hiking/targeteval) | Evaluates forecast target revisions from one read of the promoted run. |
 | [`internal/hiking/pointeval`](../../../internal/hiking/pointeval) | Evaluates one coordinate using a single point query without storing input. |
 | [`internal/hiking/hikingapi`](../../../internal/hiking/hikingapi) | Maps candidate windows to the generated public contract without recomputing policy; identifies points by caller-supplied order. Inconsistent evidence fails instead of returning a partial list. Only package in `internal/hiking` importing generated types. |
-| [`internal/galiciaboundary`](../../../internal/galiciaboundary) | Pinned official Galicia boundary: verified WKB artifact, edition, and attribution, with no eligibility rules. |
+| [`internal/galiciaboundary`](../../../internal/galiciaboundary) | Pinned official boundaries of Galicia and its 313 concellos: verified artifacts, edition, and attribution, with no eligibility rules. |
 | [`internal/routecatalog`](../../../internal/routecatalog) | Shared route catalog and editorial state types. |
 | [`internal/routecatalog/gpx`](../../../internal/routecatalog/gpx), [`internal/routecatalog/geography`](../../../internal/routecatalog/geography) | Bounded single-track GPX parser and full-line eligibility against the pinned Galicia boundary. |
 | [`internal/routecatalog/drafts`](../../../internal/routecatalog/drafts) | Private draft import, reads, and editing with editorial metadata and ordered points. |
@@ -30,6 +30,7 @@
 | [`internal/routecatalog/syncedroute`](../../../internal/routecatalog/syncedroute) | Admission and publication of open-source revisions with stable identity and catalog validation. |
 | [`internal/routecatalog/publication`](../../../internal/routecatalog/publication) | Publishing, replacing, and restoring approved revisions; withdrawal and permission expiry. |
 | [`internal/routecatalog/reconcile`](../../../internal/routecatalog/reconcile) | Bounded pass recording expiries and retrying pending target retirements. |
+| [`internal/routecatalog/territory`](../../../internal/routecatalog/territory) | Concello assignment of public revisions. |
 | [`internal/routesourcing`](../../../internal/routesourcing) | Per-scope sync orchestration, withdrawal-evidence checks, and per-source reports. |
 | [`internal/routecatalog/publicroute`](../../../internal/routecatalog/publicroute), [`internal/routecatalog/publicapi`](../../../internal/routecatalog/publicapi) | Public detail and paginated list reads (optional unrounded `maxDurationMinutes` filter bound to the cursor), single-snapshot evaluation input, and fresh revision-status checks. |
 | [`internal/routeexperience`](../../../internal/routeexperience), [`internal/routeexperience/evaluate`](../../../internal/routeexperience/evaluate) | Published-route evaluation: types, ports, and use case that evaluates all points from one revision and re-checks it before returning. |

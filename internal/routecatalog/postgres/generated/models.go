@@ -124,6 +124,13 @@ type RouteRevisionDecision struct {
 	CreatedAt        pgtype.Timestamptz
 }
 
+type RouteRevisionMunicipality struct {
+	RouteRevisionID  int64
+	BoundaryEdition  string
+	MunicipalityCode string
+	LengthM          float64
+}
+
 type RouteRevisionPoint struct {
 	ID                      int64
 	RouteRevisionID         int64

@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/google/uuid"
 
 	"github.com/DeJordev/saefora/internal/routecatalog/reconcile"
+	"github.com/DeJordev/saefora/internal/routecatalog/territory"
 )
 
 type fakeReconciler struct {
@@ -25,12 +27,21 @@ func (f *fakeReconciler) Run(_ context.Context, limit int) (reconcile.Report, er
 	return f.report, f.err
 }
 
+type fakeTerritory struct {
+	report territory.Report
+	err    error
+}
+
+func (f fakeTerritory) Assign(context.Context, int) (territory.Report, error) {
+	return f.report, f.err
+}
+
 var reconcileSecret = "PRIVATE-EVIDENCE postgres://secret 42.880,-8.545"
 
 func reconcileRun(t *testing.T, r *fakeReconciler, args ...string) (int, string, string) {
 	t.Helper()
 	var out, errOut bytes.Buffer
-	status := run(context.Background(), append([]string{"reconcile"}, args...), &out, &errOut, connectWith(services{reconcile: r}))
+	status := run(context.Background(), append([]string{"reconcile"}, args...), &out, &errOut, connectWith(services{reconcile: r, territory: fakeTerritory{}}))
 	return status, out.String(), errOut.String()
 }
 
@@ -153,5 +164,29 @@ func TestReconcile_AcceptsTheBoundsOfTheRange(t *testing.T) {
 		if status, _, errOut := reconcileRun(t, r, "--limit", limit); status != 0 || errOut != "" || r.calls != 1 {
 			t.Fatalf("limit %s: status=%d stderr=%q calls=%d", limit, status, errOut, r.calls)
 		}
+	}
+}
+
+func TestReconcile_ReportsConcelloAssignmentAndItsFailureWithoutItsCause(t *testing.T) {
+	for name, test := range map[string]struct {
+		territory fakeTerritory
+		status    int
+		stderr    string
+	}{
+		"assigned": {fakeTerritory{report: territory.Report{Pending: 2, Assigned: 2}}, 0, ""},
+		"failed": {
+			fakeTerritory{report: territory.Report{Pending: 2}, err: errors.New(reconcileSecret)}, 1,
+			"error: concello assignment failed; repeat the command to retry\n",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var out, errOut bytes.Buffer
+			status := run(context.Background(), []string{"reconcile"}, &out, &errOut,
+				connectWith(services{reconcile: &fakeReconciler{}, territory: test.territory}))
+			want := fmt.Sprintf("territory_pending: 2\nterritory_assigned: %d\n", test.territory.report.Assigned)
+			if status != test.status || errOut.String() != test.stderr || !strings.HasSuffix(out.String(), want) {
+				t.Fatalf("status=%d stdout=%q stderr=%q", status, out.String(), errOut.String())
+			}
+		})
 	}
 }

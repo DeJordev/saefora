@@ -92,9 +92,11 @@ a cancellation, a withdrawal or a replacement. A route is already hidden at
 its expiry instant; this only records it and retires its references. The pass
 processes each revision at most once and stops at the limit, which does not
 mean nothing is left: run it again. It prints one line per processed revision
-and the counts, never permission evidence or coordinates. Exit status 1 means
-a revision failed or its retirement is still pending; repeat the command.
-Requires DATABASE_URL.
+and the counts, never permission evidence or coordinates. It then assigns
+missing concellos to public revisions under a separate --limit budget,
+reporting territory_pending and territory_assigned when any were pending. Exit
+status 1 means a revision failed, its retirement is still pending or concello
+assignment failed; repeat the command. Requires DATABASE_URL.
 
 Flags:
   --limit int   maximum revisions to process, from 1 to 100 (default 100)

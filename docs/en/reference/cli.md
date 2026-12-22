@@ -217,6 +217,8 @@ failed: 0
 
 `category` is `public_expiry`, `private_expiry`, `cancelled`, or `released` (withdrawn or replaced). `expiry_recorded` is true when this pass saved the expiry or closure. `target_retirement` is `retired` or `pending`; `problem` appears only for safe failures (`retirement_pending`, `storage_failure`, or `failure`). Totals can overlap.
 
+The same command then assigns the missing concellos of public revisions, with a separate budget of `--limit` revisions. A revision belongs to every concello holding at least 10 % of its length, or only to the longest one when none does. When revisions were pending it prints `territory_pending` and `territory_assigned`. A route without a concello stays published; a failure returns `1` and the next pass retries.
+
 Exit `0`: empty queue or all attempted work finished (`limit_reached: true` is not an error; run another pass). Exit `1`: any failure or pending retirement (stderr counts them), or database error/cancellation; completed work stays saved and reruns resume without duplicates. Never prints permission evidence, GPX, coordinates, reasons, or registry references.
 
 ### Route sync

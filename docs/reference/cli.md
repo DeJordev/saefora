@@ -217,6 +217,8 @@ failed: 0
 
 `category` é `public_expiry`, `private_expiry`, `cancelled` ou `released` (retirada ou substituída). `expiry_recorded` indica que esta pasada gardou a caducidade ou o peche. `target_retirement` é `retired` ou `pending`, e `problem` só sae en fallos seguros: `retirement_pending`, `storage_failure` ou `failure`. Os totais poden solaparse.
 
+Despois, a mesma orde asigna os concellos que falten ás revisións públicas, con outro orzamento de `--limit` revisións. Cada revisión pertence aos concellos que reúnen polo menos o 10 % da súa lonxitude, ou só ao de maior lonxitude se ningún chega. Se había revisións pendentes, imprime `territory_pending` e `territory_assigned`. Unha ruta sen concello segue publicada; un fallo devolve `1` e reinténtase na seguinte pasada.
+
 Código `0`: pasada baleira ou traballo resolto (`limit_reached: true` non é un erro: lanza outra pasada). Código `1`: algún fallo ou retirada pendente (stderr conta cantos), ou erro/cancelación da base de datos; o xa gardado consérvase e repetir retoma sen duplicar. Non mostra evidencias de permiso, GPX, coordenadas, motivos nin referencias do rexistro.
 
 ### Sincronización de rutas

@@ -20,7 +20,8 @@ Run from `saefora/`:
 ```sh
 python3 tools/galiciaboundary/extract_galicia_boundary.py \
   .cache/rc02/LINEAS_LIMITE.zip \
-  internal/galiciaboundary/data/galicia-2026-07-28.wkb
+  internal/galiciaboundary/data/galicia-2026-07-28.wkb \
+  internal/galiciaboundary/data/concellos-2026-07-28.json.gz
 ```
 
 The extractor verifies the pinned archive checksum, DBF/SHP record structure,
@@ -36,6 +37,17 @@ them to ETRS89 / UTM zone 29N (EPSG:25829) before applying metre distances.
 The polygon parts are dissolved for topology checks without changing their
 outer boundary; the preserved WKB remains the unmodified source-coordinate
 extract.
+
+## Concellos
+
+`concellos-2026-07-28.json.gz` comes from the same archive, layers
+`recintos_municipales_inspire_peninbal_etrs89` and, for province names,
+`recintos_provinciales_inspire_peninbal_etrs89`. It selects the 313 features
+whose `NATCODE` starts with `3412` and stores, ordered by the five-digit INE
+code, the official name, province and a little-endian 2D MultiPolygon WKB with
+every source coordinate (266,554 positions, no interior rings). The file is
+gzip-compressed JSON with SHA-256
+`67b2727d5c39775e88d2ee3fa69bd267001d47958aef7f5068044a4aba6458d1`.
 
 ## Attribution
 

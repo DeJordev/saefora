@@ -20,7 +20,7 @@
 | [`internal/hiking/targeteval`](../../internal/hiking/targeteval) | Valoración de revisións do obxectivo cunha soa lectura da execución promovida. |
 | [`internal/hiking/pointeval`](../../internal/hiking/pointeval) | Valoración dunha coordenada cunha soa consulta puntual, sen gardar a entrada. |
 | [`internal/hiking/hikingapi`](../../internal/hiking/hikingapi) | Proxección das xanelas candidatas ao contrato público xerado: copia indicadores, observacións, ausencias, neve e avisos sen recalcular a política e identifica cada punto pola orde do consumidor. A evidencia incoherente falla sen devolver lista parcial. É o único paquete de `internal/hiking` que importa tipos xerados. |
-| [`internal/galiciaboundary`](../../internal/galiciaboundary) | Límite oficial de Galicia fixado: artefacto WKB verificado, edición e atribución, sen regras de elixibilidade. |
+| [`internal/galiciaboundary`](../../internal/galiciaboundary) | Límites oficiais fixados de Galicia e dos seus 313 concellos: artefactos verificados, edición e atribución, sen regras de elixibilidade. |
 | [`internal/routecatalog`](../../internal/routecatalog) | Tipos compartidos do catálogo de rutas e do estado editorial. |
 | [`internal/routecatalog/gpx`](../../internal/routecatalog/gpx), [`internal/routecatalog/geography`](../../internal/routecatalog/geography) | Lectura acoutada dun único track GPX continuo e comprobación fronte ao límite oficial de Galicia. |
 | [`internal/routecatalog/drafts`](../../internal/routecatalog/drafts) | Importación, lectura e edición de borradores privados con datos editoriais e puntos ordenados. |
@@ -30,6 +30,7 @@
 | [`internal/routecatalog/syncedroute`](../../internal/routecatalog/syncedroute) | Admisión e publicación de revisións de fontes abertas con identidade estable e validación do catálogo. |
 | [`internal/routecatalog/publication`](../../internal/routecatalog/publication) | Publicación, substitución e restauración de revisións aprobadas; retirada e caducidade de permisos. |
 | [`internal/routecatalog/reconcile`](../../internal/routecatalog/reconcile) | Pasada acoutada de caducidades e retiradas de referencias pendentes. |
+| [`internal/routecatalog/territory`](../../internal/routecatalog/territory) | Asignación de concellos ás revisións públicas. |
 | [`internal/routesourcing`](../../internal/routesourcing) | Coordinación de capturas por ámbito, comprobación das probas de retirada e informe por fonte. |
 | [`internal/routecatalog/publicroute`](../../internal/routecatalog/publicroute), [`internal/routecatalog/publicapi`](../../internal/routecatalog/publicapi) | Lecturas públicas de detalle e listaxe paginada (con filtro opcional `maxDurationMinutes` sen redondear, aplicado xunto coa área antes da paxinación e ligado ao cursor), entrada de valoración nunha soa instantánea e comprobación fresca de se a revisión segue vixente, foi substituída ou non está dispoñible. |
 | [`internal/routeexperience`](../../internal/routeexperience), [`internal/routeexperience/evaluate`](../../internal/routeexperience/evaluate) | Valoración dunha ruta publicada: tipos, portos e caso de uso que valora todos os puntos da mesma revisión e a volve comprobar antes de responder. |

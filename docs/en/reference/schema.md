@@ -264,6 +264,7 @@ erDiagram
 - **`route_sync_blocks`:** republish block tied to manual withdrawal of a sourced route (one active block per route). Lifting it records timestamp, actor, private reason, and highest revision in one step.
 - **`route_withdrawal_decisions`:** manual or source withdrawal (`source_withdrawn_through_revision` blocks restoring earlier or equal revisions without creating an operator block). Reasons are private.
 - **`route_permission_expiries`:** automatic expiry log (`effective_at` vs. `recorded_at`), no actor, leaves `withdrawn_at` alone. Routes stop being eligible at `effective_at` even before this row is written.
+- **`route_revision_municipalities`:** concellos each public revision crosses (official code and projected length inside it) with the CNIG/IGN boundary edition used. Derived data: reconciliation completes it and it is deleted with its revision. Boundaries are not stored in any table.
 - **`route_reconciliation_attempts`:** latest selection attempt per revision (`attempted_at` and monotonic `attempt_order`) for a fair shared queue: never-attempted first, then oldest attempt.
 - **`origin = synced` (`route_source_identities`, `route_revision_sources`):** synced revisions hold no raw GPX or manual rights/permission fields, require 1–720 minutes, and store immutable provenance alongside an automatic `validate` decision (never `approved`). Rolling back this migration fails while any synced revision exists.
 
@@ -277,6 +278,7 @@ erDiagram
     route_revision_decisions ||--o| route_boundary_findings : "accepts"
     route_revisions ||--o| route_target_stagings : "stages"
     route_revisions ||--o| route_reconciliation_attempts : "attempts"
+    route_revisions ||--o{ route_revision_municipalities : "crosses"
     route_target_stagings ||--o{ route_target_references : "registers"
     route_revision_points ||--o| route_target_references : "identifies"
     route_target_stagings ||--o| route_publication_decisions : "publishes"

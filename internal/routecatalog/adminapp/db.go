@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	forecastpostgres "github.com/DeJordev/saefora/internal/forecast/postgres"
+	"github.com/DeJordev/saefora/internal/galiciaboundary"
 	"github.com/DeJordev/saefora/internal/routecatalog/drafts"
 	"github.com/DeJordev/saefora/internal/routecatalog/duplicates"
 	"github.com/DeJordev/saefora/internal/routecatalog/postgres"
@@ -20,6 +21,7 @@ import (
 	"github.com/DeJordev/saefora/internal/routecatalog/reconcile"
 	"github.com/DeJordev/saefora/internal/routecatalog/review"
 	"github.com/DeJordev/saefora/internal/routecatalog/staging"
+	"github.com/DeJordev/saefora/internal/routecatalog/territory"
 )
 
 func connectDatabase(ctx context.Context) (services, func(), error) {
@@ -55,8 +57,22 @@ func connectDatabase(ctx context.Context) (services, func(), error) {
 		staging:     targets,
 		publication: published,
 		reconcile:   reconcile.NewUseCase(store, published, targets, time.Now),
+		territory:   territory.NewUseCase(store, galiciaboundary.Edition, concellos),
 		now:         time.Now,
 	}, pool.Close, nil
+}
+
+// concellos adapts the pinned boundary artifact to the territory use case.
+func concellos() ([]territory.Municipality, error) {
+	pinned, err := galiciaboundary.Municipalities()
+	if err != nil {
+		return nil, err
+	}
+	municipalities := make([]territory.Municipality, len(pinned))
+	for i, m := range pinned {
+		municipalities[i] = territory.Municipality{Code: m.Code, WKB: m.WKB}
+	}
+	return municipalities, nil
 }
 
 var (

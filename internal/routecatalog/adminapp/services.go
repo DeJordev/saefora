@@ -14,6 +14,7 @@ import (
 	"github.com/DeJordev/saefora/internal/routecatalog/reconcile"
 	"github.com/DeJordev/saefora/internal/routecatalog/review"
 	"github.com/DeJordev/saefora/internal/routecatalog/staging"
+	"github.com/DeJordev/saefora/internal/routecatalog/territory"
 )
 
 // services is the set of route-catalog use cases one command may operate.
@@ -27,6 +28,7 @@ type services struct {
 	staging     stagingService
 	publication publicationService
 	reconcile   reconcileService
+	territory   territoryService
 	now         func() time.Time
 }
 
@@ -43,6 +45,10 @@ type publicationService interface {
 
 type reconcileService interface {
 	Run(ctx context.Context, limit int) (reconcile.Report, error)
+}
+
+type territoryService interface {
+	Assign(ctx context.Context, limit int) (territory.Report, error)
 }
 
 // connectFunc opens the command's database resource and returns the services

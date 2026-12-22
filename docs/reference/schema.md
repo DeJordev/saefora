@@ -264,6 +264,7 @@ erDiagram
 - **`route_sync_blocks`:** bloqueo de republicación asociado á retirada manual dunha ruta con identidade de orixe (un activo por ruta). O levantamento garda data, actor, motivo privado e revisión máxima nunha operación.
 - **`route_withdrawal_decisions`:** retirada manual ou de fonte (`source_withdrawn_through_revision` impide restaurar cunha revisión anterior ou igual; non crea bloqueo do operador). O motivo é privado.
 - **`route_permission_expiries`:** rexistro automático de caducidade (`effective_at` fronte a `recorded_at`), sen actor e sen marcar `withdrawn_at`. A ruta deixa de ser elixible en `effective_at` aínda que esta fila non exista.
+- **`route_revision_municipalities`:** concellos que percorre cada revisión pública (código oficial e lonxitude proxectada dentro del) coa edición do límite CNIG/IGN usada. Son datos derivados: a reconciliación complétaos e bórranse coa súa revisión. Os límites non se gardan en ningunha táboa.
 - **`route_reconciliation_attempts`:** último intento por revisión (`attempted_at` e `attempt_order` monotónico) para manter unha cola xusta: primeiro as nunca intentadas, despois as máis antigas.
 - **`origin = synced` (`route_source_identities`, `route_revision_sources`):** as revisións sincronizadas non gardan GPX nin campos editoriais/permiso da vía manual, esixen 1–720 min e gardan a procedencia inmutable xunto coa decisión automática `validate` (nunca `approved`). Reverter esta migración falla se existe algunha revisión sincronizada.
 
@@ -277,6 +278,7 @@ erDiagram
     route_revision_decisions ||--o| route_boundary_findings : "acepta"
     route_revisions ||--o| route_target_stagings : "prepara"
     route_revisions ||--o| route_reconciliation_attempts : "intenta"
+    route_revisions ||--o{ route_revision_municipalities : "percorre"
     route_target_stagings ||--o{ route_target_references : "rexistra"
     route_revision_points ||--o| route_target_references : "identifica"
     route_target_stagings ||--o| route_publication_decisions : "publica"
