@@ -9,6 +9,9 @@ const alternatesOf = (byLocale) => Object.fromEntries([...Object.entries(byLocal
   .map(([language, path]) => [language, `https://saefora.com${path}`]))
 const otherLocales = ['es_ES', 'en_GB', 'fr_FR', 'de_DE']
   .map((locale) => `<meta property="og:locale:alternate" content="${locale}">`).join('')
+const shareImage = '<meta property="og:image" content="https://saefora.com/share-image.png">'
+  + '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'
+  + '<meta property="og:image:alt" content="Isotipo de Sae Fora."><meta name="twitter:card" content="summary_large_image">'
 
 function document({
   lang = 'gl',
@@ -27,7 +30,7 @@ function document({
     + '<meta property="og:type" content="website"><meta property="og:site_name" content="Sae Fora">'
     + `<meta property="og:title" content="${title}"><meta property="og:description" content="${description}">`
     + `<meta property="og:url" content="${url}"><meta property="og:locale" content="gl_ES">`
-    + `${otherLocales}${extraHead}</head><body>${body}</body></html>`
+    + `${otherLocales}${shareImage}${extraHead}</head><body>${body}</body></html>`
 }
 
 const website = '<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Sae Fora","url":"https://saefora.com/","inLanguage":"gl"}</script>'
@@ -86,7 +89,13 @@ const defects = [
   ['a missing Open Graph locale', document().replace('<meta property="og:locale" content="gl_ES">', ''), /og:locale: expected exactly one, found 0/],
   ['no German alternate', document({ alternates: { ...alternatesOf(paths), de: undefined } }).replace('<link rel="alternate" hreflang="de" href="undefined">', ''), /alternate de: expected exactly one, found 0/],
   ['a missing Open Graph locale alternate', document().replace('<meta property="og:locale:alternate" content="fr_FR">', ''), /og:locale:alternate: expected "es_ES,en_GB,fr_FR,de_DE"/],
-  ['an Open Graph image', document({ extraHead: '<meta property="og:image" content="https://saefora.com/x.png">' }), /og:image/],
+  ['no share image', document().replace(shareImage, ''), /og:image: expected exactly one, found 0/],
+  ['a second share image', document({ extraHead: '<meta property="og:image" content="https://saefora.com/x.png">' }), /og:image: expected exactly one, found 2/],
+  ['a relative share image', document().replace('https://saefora.com/share-image.png', '/share-image.png'), /og:image: expected "https:\/\/saefora.com\/share-image.png"/],
+  ['another share image width', document().replace('content="1200"', 'content="600"'), /og:image:width: expected "1200"/],
+  ['another share image height', document().replace('content="630"', 'content="600"'), /og:image:height: expected "630"/],
+  ['a share image without alternative text', document().replace('Isotipo de Sae Fora.', ''), /og:image:alt: is empty/],
+  ['no large card', document().replace('summary_large_image', 'summary'), /twitter:card: expected "summary_large_image"/],
   ['two h1 headings', document({ body: '<h1>Metodoloxía</h1><h1>Outra</h1>' }), /h1: expected exactly one, found 2/],
   ['no h1 heading', document({ body: '<h2>Indicadores</h2>' }), /h1: expected exactly one, found 0/],
   ['a skipped heading level', document({ body: '<h1>Metodoloxía</h1><h3>Precipitación</h3>' }), /headings: h1 is followed by h3/],

@@ -27,7 +27,7 @@ describe('site head conventions', () => {
     ])
   })
 
-  it('describes the page and repeats it as basic Open Graph without an image', () => {
+  it('describes the page and repeats it as basic Open Graph with the share image', () => {
     const head = siteHead({ locale: 'gl', title: 'Fontes e licenzas', description: 'Fontes de datos.', paths })
 
     expect(head.meta).toEqual([
@@ -42,6 +42,11 @@ describe('site head conventions', () => {
       { property: 'og:locale:alternate', content: 'en_GB' },
       { property: 'og:locale:alternate', content: 'fr_FR' },
       { property: 'og:locale:alternate', content: 'de_DE' },
+      { property: 'og:image', content: 'https://saefora.com/share-image.png' },
+      { property: 'og:image:width', content: '1200' },
+      { property: 'og:image:height', content: '630' },
+      { property: 'og:image:alt', content: 'Isotipo de Sae Fora: un monte baixo o sol e a liña do horizonte.' },
+      { name: 'twitter:card', content: 'summary_large_image' },
     ])
   })
 

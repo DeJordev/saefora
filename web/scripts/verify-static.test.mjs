@@ -154,6 +154,14 @@ for (const [locale, text] of Object.entries(translated)) {
   }
 }
 
+// The signature and IHDR dimensions a PNG file starts with.
+function pngHeader(width, height) {
+  const header = Buffer.from('89504e470d0a1a0a0000000d494844520000000000000000', 'hex')
+  header.writeUInt32BE(width, 16)
+  header.writeUInt32BE(height, 20)
+  return header
+}
+
 // A complete artifact that satisfies every page the verifier requires.
 function validArtifact() {
   const files = {
@@ -161,6 +169,7 @@ function validArtifact() {
     'favicon.ico': 'ico',
     'favicon.svg': '<svg></svg>',
     'apple-touch-icon.png': 'png',
+    'share-image.png': pngHeader(1200, 630),
   }
   for (const section of checkedSections) {
     const paths = sections[section]
@@ -515,6 +524,21 @@ const rejectedArtifacts = [
     name: 'a missing apple-touch-icon.png static file',
     mutate: (files) => { delete files['apple-touch-icon.png'] },
     message: /Static icon \/apple-touch-icon\.png request failed with HTTP 404/,
+  },
+  {
+    name: 'a missing share image',
+    mutate: (files) => { delete files['share-image.png'] },
+    message: /Static share image request failed with HTTP 404/,
+  },
+  {
+    name: 'a share image of another size',
+    mutate: (files) => { files['share-image.png'] = pngHeader(1200, 600) },
+    message: /Static share image must be a 1200×630 PNG/,
+  },
+  {
+    name: 'a share image that is not a PNG',
+    mutate: (files) => { files['share-image.png'] = 'x'.repeat(24) },
+    message: /Static share image must be a 1200×630 PNG/,
   },
 ]
 

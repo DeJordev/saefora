@@ -4,6 +4,7 @@
 // focus, and request counts. The filtered catalogue is served by
 // navigationListing; the unfiltered one stays the runner's single page.
 import { noHorizonRoute, staticRoute } from './route-detail-evaluation-fixtures.mjs'
+import { cancelledCartography } from './route-detail-map-scenarios.mjs'
 import { assertFocused, expectText, summary, WAIT_MS } from './route-detail-page.mjs'
 
 const AREA = '-9.3,41.8,-6.7,43.8'
@@ -180,7 +181,8 @@ export function navigationScenarios(base, shellPayload) {
       await page.goto(`${base}/rutas/?bbox=${EMPTY_AREA}`)
       await expectText(page.locator('section > [role="status"]').first(), 'Non hai rutas na zona visible do mapa.')
     }],
-    ['gl day changes replace history and Back returns to the catalogue', [], async (page) => {
+    // Going back can leave before the route map has loaded its style.
+    ['gl day changes replace history and Back returns to the catalogue', [cancelledCartography], async (page) => {
       await page.goto(`${base}/rutas/`)
       // Only the live catalogue, not the generated listing, navigates in place.
       const link = page.locator('[data-route-link]', { hasText: staticRoute.name.gl })

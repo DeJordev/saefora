@@ -41,7 +41,7 @@ O rexistro de predición garda as coordenadas e referencias dos obxectivos; o ca
 
 - As cinco entradas do catálogo (`/rutas/`, `/es/rutas/`, `/en/routes/`, `/fr/itineraires/`, `/de/routen/`) xeran no build xeral unha carcasa sen datos nin ligazóns de rutas (`npm --prefix web run verify-static` compróbao). Na versión con rutas inclúen unha táboa que liga todas as rutas co nome, duración, distancia e desnivel, útil sen JavaScript. A primeira resposta da API ou o primeiro filtro substitúea; se a API falla, móstrase o erro e non a táboa xerada.
 - As portadas (`/`, `/es/`, `/en/`, `/fr/`, `/de/`) presentan o servizo con acceso a Rutas, Localizacións, Observacións e metodoloxía, sen redirixir nin consultar a API.
-- As fichas (`/rutas/{id}/`, `/es/rutas/{id}/`, `/en/routes/{id}/`, `/fr/itineraires/{id}/`, `/de/routen/{id}/`) declaran título, descrición, canónica, alternativas `gl`, `es`, `en`, `fr`, `de` e `x-default` e Open Graph sen imaxe.
+- As fichas (`/rutas/{id}/`, `/es/rutas/{id}/`, `/en/routes/{id}/`, `/fr/itineraires/{id}/`, `/de/routen/{id}/`) declaran título, descrición, canónica, alternativas `gl`, `es`, `en`, `fr`, `de` e `x-default` e Open Graph coa imaxe común do sitio.
 - `layouts/default.vue` e `app/sitechrome/site-pages.ts` comparten cabeceira, navegación «Seccións», selector de idioma (funciona sen JS; tras hidratar conserva consulta e fragmento no catálogo e péchase con `Escape` ou clic fóra) e pé.
 - `styles/print.css` oculta controis, mapas e navegación ao imprimir, conservando feitos, xanelas e valoración.
 

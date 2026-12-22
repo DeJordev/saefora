@@ -1,6 +1,7 @@
 /** French core interface strings, aligned with the Galician source in `messages.ts`. */
 export const coreFrench = {
   brand: 'Sae Fora',
+  shareImageAlt: 'Logo de Sae Fora : une montagne sous le soleil et la ligne d’horizon.',
   catalogue: {
     title: 'Itinéraires de randonnée',
     description: 'Parcourez les itinéraires de randonnée de Galice, comparez durée, distance et dénivelé, et ouvrez chaque fiche pour consulter la prévision.',

@@ -99,6 +99,17 @@ async function verifyBrandIcons(baseURL) {
   }
 }
 
+// Pages declare these dimensions, so the file must have them: a PNG starts
+// with its signature and an IHDR chunk holding the width and height.
+async function verifyShareImage(baseURL) {
+  const response = await fetchSuccessful(`${baseURL}/share-image.png`, 'Static share image request failed with HTTP')
+  const image = Buffer.from(await response.arrayBuffer())
+  const isPNG = image.length >= 24 && image.toString('latin1', 0, 8) === '\x89PNG\r\n\x1a\n'
+  if (response.headers.get('content-type') !== 'image/png' || !isPNG || image.readUInt32BE(16) !== 1200 || image.readUInt32BE(20) !== 630) {
+    throw new Error('Static share image must be a 1200×630 PNG.')
+  }
+}
+
 function requireDocumentContent(document, expected, documentPath) {
   for (const content of expected) {
     if (!document.includes(content)) {
@@ -210,6 +221,7 @@ async function verifyStaticArtifact() {
       if (page.requestPath === '/') {
         await verifyReferencedAsset(baseURL, body)
         await verifyBrandIcons(baseURL)
+        await verifyShareImage(baseURL)
       }
     }
   } finally {

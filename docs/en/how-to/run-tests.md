@@ -127,7 +127,7 @@ npm --prefix web run verify-static
 node web/scripts/verify-seo.mjs
 ```
 
-`verify-static` checks language metadata, site shell, home pages free of safety claims or route facts, catalogue shells free of route links, and `/localizacions/` with no query controls and `<noscript>` notice. `verify-seo.mjs` checks unique titles and descriptions, canonicals, alternates for all five published languages (`gl`, `es`, `en`, `fr`, `de`) plus `x-default`, basic Open Graph without image, a single `h1` without skipped levels, `WebSite` structured data on home pages only, `robots.txt`, that `sitemap.xml` lists exactly the 40 generated section pages, that no other HTML page escapes review (except `200.html` and `404.html`), and that `_nuxt/builds` is absent.
+`verify-static` checks language metadata, site shell, home pages free of safety claims or route facts, catalogue shells free of route links, and `/localizacions/` with no query controls and `<noscript>` notice, and that `share-image.png` is a 1200×630 PNG. `verify-seo.mjs` checks unique titles and descriptions, canonicals, alternates for all five published languages (`gl`, `es`, `en`, `fr`, `de`) plus `x-default`, basic Open Graph with the share image, its dimensions and alternative text, a single `h1` without skipped levels, `WebSite` structured data on home pages only, `robots.txt`, that `sitemap.xml` lists exactly the 40 generated section pages, that no other HTML page escapes review (except `200.html` and `404.html`), and that `_nuxt/builds` is absent.
 
 ### Lighthouse audit
 

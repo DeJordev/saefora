@@ -148,14 +148,16 @@ export function pageReport(document, page) {
     'og:description': description,
     'og:url': url,
     'og:locale': openGraphLocales[page.locale],
+    'og:image': `${origin}/share-image.png`,
+    'og:image:width': '1200',
+    'og:image:height': '630',
   }
   for (const [property, expected] of Object.entries(openGraph)) {
     expectValue(exactlyOne(metaContents(head, 'property', property), property, problems), expected, property, problems)
   }
   problems.push(...alternateLocaleProblems(head, page.locale))
-  if (/<meta property="og:image/.test(head)) {
-    problems.push('og:image: pages declare no Open Graph image')
-  }
+  exactlyOne(metaContents(head, 'property', 'og:image:alt'), 'og:image:alt', problems)
+  expectValue(exactlyOne(metaContents(head, 'name', 'twitter:card'), 'twitter:card', problems), 'summary_large_image', 'twitter:card', problems)
 
   return {
     page: page.paths[page.locale],

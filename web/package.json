@@ -9,6 +9,7 @@
     "audit:lighthouse": "node scripts/audit-lighthouse.mjs",
     "build": "nuxt generate",
     "build:routes": "node scripts/build-routes.mjs",
+    "generate:share-image": "node scripts/generate-share-image.mjs",
     "lint": "eslint .",
     "test": "vitest run && node --test scripts/*.test.mjs",
     "test:detail-static": "node tests/e2e/route-detail-static.mjs",

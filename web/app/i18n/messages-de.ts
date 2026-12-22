@@ -1,6 +1,7 @@
 /** German core interface strings, aligned with the Galician source in `messages.ts`. */
 export const coreGerman = {
   brand: 'Sae Fora',
+  shareImageAlt: 'Logo von Sae Fora: ein Berg unter der Sonne und die Linie des Horizonts.',
   catalogue: {
     title: 'Wanderrouten',
     description: 'Entdecke die Wanderrouten Galiciens, vergleiche Dauer, Strecke und Höhenmeter und öffne jede Routenseite, um die Vorhersage zu sehen.',

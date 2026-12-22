@@ -12,6 +12,9 @@ const openGraphLocales: Record<Locale, string> = {
   de: 'de_DE',
 }
 
+// The one image every page shares, drawn by scripts/generate-share-image.mjs.
+const shareImage = { path: '/share-image.png', width: '1200', height: '630' }
+
 /** One step of a page's breadcrumbs: the text shown for a page and its path. */
 export type Breadcrumb = { name: string, path: string }
 
@@ -40,7 +43,7 @@ function structuredData(data: Record<string, unknown>) {
 /**
  * Builds the head conventions shared by every prerendered page: language,
  * title, description, canonical, the alternates of the published locales plus
- * x-default, and basic Open Graph without an image.
+ * x-default, and basic Open Graph with the site's share image.
  */
 export function siteHead({ locale, title, description, paths, website = false, breadcrumbs }: SiteHeadInput) {
   const brand = messages[locale].brand
@@ -65,6 +68,11 @@ export function siteHead({ locale, title, description, paths, website = false, b
       { property: 'og:locale', content: openGraphLocales[locale] },
       ...publishedLocales.filter((language) => language !== locale).map((language) => (
         { property: 'og:locale:alternate', content: openGraphLocales[language] })),
+      { property: 'og:image', content: `${siteOrigin}${shareImage.path}` },
+      { property: 'og:image:width', content: shareImage.width },
+      { property: 'og:image:height', content: shareImage.height },
+      { property: 'og:image:alt', content: messages[locale].shareImageAlt },
+      { name: 'twitter:card', content: 'summary_large_image' },
     ],
     script: [
       ...(website ? [structuredData({ '@type': 'WebSite', 'name': brand, 'url': url, 'inLanguage': locale })] : []),

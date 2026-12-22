@@ -13,6 +13,7 @@ export type { Locale }
 export const messages = {
   gl: {
     brand: 'Sae Fora',
+    shareImageAlt: 'Isotipo de Sae Fora: un monte baixo o sol e a liña do horizonte.',
     catalogue: {
       title: 'Rutas de sendeirismo',
       description: 'Explora as rutas de sendeirismo de Galicia, compara duración, distancia e desnivel e abre cada ficha para consultar a predición.',
@@ -375,6 +376,7 @@ export const messages = {
   },
   es: {
     brand: 'Sae Fora',
+    shareImageAlt: 'Isotipo de Sae Fora: un monte bajo el sol y la línea del horizonte.',
     catalogue: {
       title: 'Rutas de senderismo',
       description: 'Explora las rutas de senderismo de Galicia, compara duración, distancia y desnivel y abre cada ficha para consultar la predicción.',

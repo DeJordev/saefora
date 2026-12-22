@@ -127,7 +127,7 @@ npm --prefix web run verify-static
 node web/scripts/verify-seo.mjs
 ```
 
-`verify-static` comproba idiomas, armazón, portadas sen promesas de seguridade nin feitos de rutas, carcasas sen ligazóns de rutas e `/localizacions/` sen controis de consulta e con `<noscript>`. `verify-seo.mjs` revisa título e descrición únicos, canónica, alternativas dos cinco idiomas publicados (`gl`, `es`, `en`, `fr`, `de`) e `x-default`, Open Graph básico sen imaxe, un único `h1` sen saltos, datos `WebSite` só na portada, `robots.txt`, que `sitemap.xml` liste exactamente as 40 páxinas de sección xeradas, que ningunha outra páxina HTML quede sen revisar (agás `200.html` e `404.html`) e que non exista `_nuxt/builds`.
+`verify-static` comproba idiomas, armazón, portadas sen promesas de seguridade nin feitos de rutas, carcasas sen ligazóns de rutas e `/localizacions/` sen controis de consulta e con `<noscript>`, e que `share-image.png` sexa un PNG de 1200×630. `verify-seo.mjs` revisa título e descrición únicos, canónica, alternativas dos cinco idiomas publicados (`gl`, `es`, `en`, `fr`, `de`) e `x-default`, Open Graph básico coa imaxe para compartir, as súas dimensións e texto alternativo, un único `h1` sen saltos, datos `WebSite` só na portada, `robots.txt`, que `sitemap.xml` liste exactamente as 40 páxinas de sección xeradas, que ningunha outra páxina HTML quede sen revisar (agás `200.html` e `404.html`) e que non exista `_nuxt/builds`.
 
 ### Auditoría Lighthouse
 

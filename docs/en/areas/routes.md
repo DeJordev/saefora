@@ -41,7 +41,7 @@ The forecast registry holds target coordinates and references; the catalog owns 
 
 - All five catalog entries (`/rutas/`, `/es/rutas/`, `/en/routes/`, `/fr/itineraires/`, `/de/routen/`) prerender a shell with no route data or links in the base build (verified by `npm --prefix web run verify-static`). In a release with routes they include a table linking every route with its name, duration, distance, and ascent, usable without JavaScript. The first API response or filter replaces it; if the API fails, the page shows the error, not the generated table.
 - Home pages (`/`, `/es/`, `/en/`, `/fr/`, `/de/`) introduce the service with links to Routes, Locations, Observations, and methodology, with no redirects or API calls.
-- Published route detail pages (`/rutas/{id}/`, `/es/rutas/{id}/`, `/en/routes/{id}/`, `/fr/itineraires/{id}/`, `/de/routen/{id}/`) emit title, description, canonical, alternates for `gl`, `es`, `en`, `fr`, `de` and `x-default`, and imageless Open Graph tags.
+- Published route detail pages (`/rutas/{id}/`, `/es/rutas/{id}/`, `/en/routes/{id}/`, `/fr/itineraires/{id}/`, `/de/routen/{id}/`) emit title, description, canonical, alternates for `gl`, `es`, `en`, `fr`, `de` and `x-default`, and Open Graph tags with the site-wide share image.
 - `layouts/default.vue` and `app/sitechrome/site-pages.ts` share the header, "Sections" nav, language switcher (works without JS; after hydration preserves query and fragment on the catalog and closes on `Escape` or outside click), and footer.
 - `styles/print.css` hides controls, maps, and navigation when printing while keeping facts, windows, and evaluations.
 

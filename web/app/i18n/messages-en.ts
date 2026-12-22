@@ -1,6 +1,7 @@
 /** English core interface strings, aligned with the Galician source in `messages.ts`. */
 export const coreEnglish = {
   brand: 'Sae Fora',
+  shareImageAlt: 'Sae Fora logo: a mountain beneath the sun and the line of the horizon.',
   catalogue: {
     title: 'Hiking routes',
     description: 'Explore hiking routes in Galicia, compare duration, distance and ascent, and open any route page to check the forecast.',
