@@ -105,6 +105,7 @@ func manualDetail(route publicroute.Route) api.ManualRouteDetail {
 			PublicAttribution: route.Rights.PublicAttribution,
 		},
 		AccessReviewedOn: openapi_types.Date{Time: route.AccessReviewedOn},
+		Municipalities:   municipalities(route.Municipalities),
 		EvaluationPoints: evaluationPoints(route.Points),
 		Track:            lineString(route.Track),
 	}
@@ -128,6 +129,7 @@ func syncedDetail(route publicroute.Route, synced publicroute.SyncedContent) api
 			PublicAttribution: route.Rights.PublicAttribution,
 		},
 		Source:           routeSource(synced.Source),
+		Municipalities:   municipalities(route.Municipalities),
 		EvaluationPoints: evaluationPoints(route.Points),
 		Track:            lineString(route.Track),
 	}
@@ -195,6 +197,18 @@ func evaluationPoints(points []publicroute.Point) []api.EvaluationPoint {
 		}
 	}
 	return projected
+}
+
+// municipalities is nil for an unassigned route, which omits its territory.
+func municipalities(crossed []publicroute.Municipality) *[]api.RouteMunicipality {
+	if len(crossed) == 0 {
+		return nil
+	}
+	projected := make([]api.RouteMunicipality, len(crossed))
+	for i, m := range crossed {
+		projected[i] = api.RouteMunicipality{Code: m.Code, Name: m.Name, Province: m.Province}
+	}
+	return &projected
 }
 
 // lineString positions are GeoJSON [longitude, latitude].

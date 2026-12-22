@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -237,5 +238,28 @@ func TestGetRouteReturnsOtherFailuresToTheTransport(t *testing.T) {
 				t.Fatalf("response %+v, err %v; want only an error", response, err)
 			}
 		})
+	}
+}
+
+func TestRouteDetailCarriesTheMunicipalitiesOfEitherOrigin(t *testing.T) {
+	want := `"municipalities":[{"code":"15078","name":"Santiago de Compostela","province":"A Coruña"}]`
+	municipalities := []publicroute.Municipality{{Code: "15078", Name: "Santiago de Compostela", Province: "A Coruña"}}
+	synced := publicroute.Route{Synced: syncedRecord().Synced, Municipalities: municipalities}
+	for name, route := range map[string]publicroute.Route{"manual": {Municipalities: municipalities}, "synced": synced} {
+		detail, err := publicapi.RouteDetail(route)
+		if err != nil {
+			t.Fatalf("%s: RouteDetail() error = %v", name, err)
+		}
+		body, err := detail.MarshalJSON()
+		if err != nil || !strings.Contains(string(body), want) {
+			t.Fatalf("%s: body = %s, error = %v", name, body, err)
+		}
+	}
+	detail, err := publicapi.RouteDetail(publicroute.Route{})
+	if err != nil {
+		t.Fatalf("RouteDetail() error = %v", err)
+	}
+	if body, err := detail.MarshalJSON(); err != nil || strings.Contains(string(body), "municipalities") {
+		t.Fatalf("unassigned body = %s, error = %v", body, err)
 	}
 }

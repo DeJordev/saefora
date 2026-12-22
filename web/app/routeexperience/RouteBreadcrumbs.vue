@@ -15,22 +15,34 @@ const props = defineProps<{
   publication?: RoutePublication
 }>()
 
-const ancestors = computed(() => detailBreadcrumbs(props.locale, undefined))
-const current = computed(() => detailBreadcrumbs(props.locale, props.publication)[ancestors.value.length])
+const crumbs = computed(() => detailBreadcrumbs(props.locale, props.publication))
+const ancestors = computed(() => (props.publication ? crumbs.value.slice(0, -1) : crumbs.value))
+const current = computed(() => (props.publication ? crumbs.value.at(-1) : undefined))
 </script>
 
 <template>
   <nav :aria-label="messages[locale].detail.breadcrumbs">
     <ol class="m-0 flex list-none flex-wrap items-center gap-x-2 p-0 text-sm text-ink-muted">
       <li
-        v-for="crumb in ancestors"
-        :key="crumb.path"
+        v-for="(crumb, index) in ancestors"
+        :key="crumb.name"
+        class="flex items-center gap-x-2"
       >
+        <span
+          v-if="index > 0"
+          aria-hidden="true"
+        >›</span>
         <a
+          v-if="crumb.path"
           data-crumb
           class="inline-flex min-h-11 items-center text-secondary"
           :href="crumb.path"
         >{{ crumb.name }}</a>
+        <span
+          v-else
+          data-crumb
+          :lang="crumb.lang"
+        >{{ crumb.name }}</span>
       </li>
       <li
         v-if="current"

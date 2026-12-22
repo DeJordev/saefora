@@ -116,3 +116,12 @@ JOIN route_revisions r ON r.id = ro.current_public_revision_id
 WHERE ro.id = sqlc.arg(route_id)
   AND ro.withdrawn_at IS NULL
   AND (r.permission_expires_at IS NULL OR r.permission_expires_at > sqlc.arg(at)::timestamptz);
+
+-- name: ListRevisionMunicipalityCodes :many
+-- The concellos of one revision under one boundary edition, the main one first.
+-- Callers read them in the snapshot that selected the revision.
+SELECT municipality_code
+FROM route_revision_municipalities
+WHERE route_revision_id = sqlc.arg(route_revision_id)
+  AND boundary_edition = sqlc.arg(boundary_edition)
+ORDER BY length_m DESC, municipality_code;

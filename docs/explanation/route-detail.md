@@ -18,13 +18,17 @@ Ao xerar as páxinas de ruta, `SAEFORA_ROUTE_DETAIL_INPUT` sinala un directorio 
 
 Cando a fonte non indica duración, estímase coa regra **DIN 33466**: tempo horizontal (distancia a 4 km/h) e vertical (ascenso a 300 m/h + descenso a 500 m/h), sumando o maior máis a metade do menor e redondeando ao minuto superior. Ascenso e descenso calcúlanse sobre o trazado con mostras IGN MDT25 (máx. 25 m, interpolación bilinear, acumulando cambios ≥ 5 m). Despois esa duración redondéase á hora superior para valorar o tempo.
 
+## Territorio
+
+Unha ruta asignada amosa os seus concellos, o principal primeiro, e as súas provincias cos topónimos oficiais, sen traducir. Sen asignación, a ficha omite o dato. A [reconciliación](../reference/cli.md) completa as asignacións que falten.
+
 ## Metadatos
 
 Título, canónica e alternativas `hreflang` só se emiten cunha publicación validada (estática ou chegada da API). A carcasa compartida só leva título xenérico e idioma da interface. A canónica usa unicamente o UUID, sen query string.
 
-O título une nome, tipo e distancia; o tipo é a etapa do Camiño ou, se non a hai, «Ruta de sendeirismo». A descrición engade desnivel e duración prevista. Nunca inclúen a predición, que quedaría conxelada na páxina.
+O título une nome, tipo, concello principal (se o hai) e distancia; o tipo é a etapa do Camiño ou, se non a hai, «Ruta de sendeirismo». A descrición engade desnivel, duración prevista e o concello principal coa súa provincia. Nunca inclúen a predición, que quedaría conxelada na páxina.
 
-As migas de pan (Rutas › ruta) están en todos os estados; o nome só aparece cando hai unha ruta en pantalla. `detail-page.ts` constrúeas unha soa vez para a páxina e para os datos `BreadcrumbList`, así que os dous coinciden.
+As migas de pan (Rutas › provincia › ruta) están en todos os estados; a provincia e o nome só aparecen cando hai unha ruta en pantalla. A provincia é a do concello principal e aínda non enlaza, porque non ten páxina propia; sen territorio asignado, omítese. `detail-page.ts` constrúeas unha soa vez para a páxina e para os datos `BreadcrumbList`, así que os dous coinciden.
 
 ## Valoración en directo
 

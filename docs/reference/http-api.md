@@ -138,6 +138,8 @@ O campo obrigatorio `origin` distingue `manual` e `synced`. Campos dunha ruta `m
 | `evaluationPoints` | 3–5 puntos en orde editorial (`order` desde 1), `latitude`, `longitude` e `altitudeMeters` opcional (editorial ou GPX). Cada punto é un vértice da pista. |
 | `track` | GeoJSON `LineString` con todos os vértices en WGS 84 (`[lonxitude, latitude]`), sen simplificar. |
 
+Cunha ou outra orixe, `municipalities` lista os concellos que percorre a ruta (`code` INE, `name` e `province` oficiais, sen traducir), o principal primeiro. Omítese mentres a ruta non está asignada.
+
 Unha ruta `synced` mantén `id`, `distanceMeters`, `evaluationPoints` e `track`, e cambia os demais:
 
 | Campo | Contido |

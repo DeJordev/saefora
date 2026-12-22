@@ -99,6 +99,7 @@ export const messages = {
       description: '{name}. {kind}. {distance} de distancia, {ascent} de desnivel positivo e {duration} de duración prevista. Tramos horarios valorados coa predición meteorolóxica.',
       /** Accessible name of the breadcrumb navigation. */
       breadcrumbs: 'Migas de pan',
+      mainMunicipality: 'Concello principal: {municipality} ({province}).',
       loading: 'Cargando a ruta.',
       loaded: 'Ruta cargada.',
       replaced: 'Amósase a versión actual da ruta, que pode diferir da que estaba en pantalla.',
@@ -364,6 +365,8 @@ export const messages = {
     },
     routeFacts: {
       duration: 'Duración prevista',
+      municipality: ['Concello', 'Concellos'],
+      province: ['Provincia', 'Provincias'],
       distance: 'Distancia',
       ascent: 'Desnivel positivo',
       units: {
@@ -460,6 +463,7 @@ export const messages = {
       title: 'Ruta de senderismo',
       description: '{name}. {kind}. {distance} de distancia, {ascent} de desnivel positivo y {duration} de duración prevista. Tramos horarios valorados con la predicción meteorológica.',
       breadcrumbs: 'Migas de pan',
+      mainMunicipality: 'Municipio principal: {municipality} ({province}).',
       loading: 'Cargando la ruta.',
       loaded: 'Ruta cargada.',
       replaced: 'Se muestra la versión actual de la ruta, que puede diferir de la que estaba en pantalla.',
@@ -698,6 +702,8 @@ export const messages = {
     },
     routeFacts: {
       duration: 'Duración prevista',
+      municipality: ['Municipio', 'Municipios'],
+      province: ['Provincia', 'Provincias'],
       distance: 'Distancia',
       ascent: 'Desnivel positivo',
       units: {

@@ -861,6 +861,8 @@ components:
           description: Europe/Madrid calendar day of the latest access review.
           type: string
           format: date
+        municipalities:
+          $ref: "#/components/schemas/RouteMunicipalities"
         evaluationPoints:
           type: array
           minItems: 3
@@ -921,6 +923,8 @@ components:
           $ref: "#/components/schemas/SyncedRouteRights"
         source:
           $ref: "#/components/schemas/RouteSource"
+        municipalities:
+          $ref: "#/components/schemas/RouteMunicipalities"
         evaluationPoints:
           type: array
           minItems: 3
@@ -929,6 +933,31 @@ components:
             $ref: "#/components/schemas/EvaluationPoint"
         track:
           $ref: "#/components/schemas/LineString"
+    RouteMunicipalities:
+      description: >-
+        Concellos holding at least a tenth of the route's length, the main one
+        (the longest) first; when none does, only the main one. Absent until
+        the route is assigned.
+      type: array
+      minItems: 1
+      items:
+        $ref: "#/components/schemas/RouteMunicipality"
+    RouteMunicipality:
+      description: A concello with its official toponyms, never translated.
+      type: object
+      additionalProperties: false
+      required: [code, name, province]
+      properties:
+        code:
+          description: Official five-digit INE code.
+          type: string
+          pattern: "^[0-9]{5}$"
+        name:
+          type: string
+          minLength: 1
+        province:
+          type: string
+          minLength: 1
     RouteList:
       type: object
       additionalProperties: false

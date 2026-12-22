@@ -39,10 +39,19 @@ func (s *Store) ReadPublicRoute(ctx context.Context, routeID uuid.UUID, at time.
 	if err != nil {
 		return publicroute.Record{}, fmt.Errorf("list public revision points: %w", err)
 	}
+	municipalities, err := readMunicipalities(ctx, qtx, row.ID)
+	if err != nil {
+		return publicroute.Record{}, err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return publicroute.Record{}, fmt.Errorf("end public route snapshot: %w", err)
 	}
-	return publicRecord(routeID, row, pointRows)
+	record, err := publicRecord(routeID, row, pointRows)
+	if err != nil {
+		return publicroute.Record{}, err
+	}
+	record.Municipalities = municipalities
+	return record, nil
 }
 
 func publicRecord(routeID uuid.UUID, row generated.GetEligiblePublicRevisionRow, pointRows []generated.RouteRevisionPoint) (publicroute.Record, error) {

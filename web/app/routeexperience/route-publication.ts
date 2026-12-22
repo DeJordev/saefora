@@ -58,6 +58,13 @@ function isOneOf<Value>(value: unknown, values: readonly Value[]): value is Valu
   return (values as readonly unknown[]).includes(value)
 }
 
+// Absent while the route is unassigned; never an empty list.
+function isTerritory(value: unknown): boolean {
+  return value === undefined || (Array.isArray(value) && value.length > 0 && value.every((municipality) => (
+    isObject(municipality) && isText(municipality.code) && isText(municipality.name) && isText(municipality.province)
+  )))
+}
+
 // The facts every route presents, whatever its origin.
 function hasRouteFacts(value: Record<string, unknown>): boolean {
   return typeof value.id === 'string'
@@ -67,6 +74,7 @@ function hasRouteFacts(value: Record<string, unknown>): boolean {
     && (value.intendedDurationMinutes as number) > 0
     && isObject(value.rights)
     && typeof value.rights.publicAttribution === 'string'
+    && isTerritory(value.municipalities)
 }
 
 // Only a manual route carries localized text and an access review.

@@ -18,13 +18,17 @@ During route-page generation, `SAEFORA_ROUTE_DETAIL_INPUT` points to a folder of
 
 When a source omits duration, Sae Fora estimates it with **DIN 33466**: horizontal time (distance at 4 km/h) and vertical time (ascent at 300 m/h plus descent at 500 m/h), adding the larger term plus half the smaller and rounding up to the next minute. Ascent and descent are sampled from IGN MDT25 (max 25 m spacing, bilinear interpolation, accumulating changes ≥ 5 m). That planned duration is then rounded up to the next full hour for weather evaluation.
 
+## Territory
+
+An assigned route lists its municipalities, the main one first, and their provinces, using the official toponyms untranslated. Without an assignment the page omits them. [Reconciliation](../reference/cli.md) fills in missing assignments.
+
 ## Metadata
 
 Title, canonical URL, and `hreflang` alternates render only once a validated publication exists (static or live). The shared shell carries only the generic title and UI language. Canonicals use the bare UUID with no query parameters.
 
-The title joins name, kind, and distance; the kind is the Camino stage or, without one, "Hiking route". The description adds ascent and expected duration. Neither ever includes the forecast, which would be frozen in the page.
+The title joins name, kind, main municipality (if any), and distance; the kind is the Camino stage or, without one, "Hiking route". The description adds ascent, expected duration, and the main municipality with its province. Neither ever includes the forecast, which would be frozen in the page.
 
-Breadcrumbs (Routes › route) are present in every state; the name appears only while a route is shown. `detail-page.ts` builds them once for both the page and its `BreadcrumbList` data, so the two always match.
+Breadcrumbs (Routes › province › route) are present in every state; the province and name appear only while a route is shown. The province is that of the main municipality and is not a link yet, as it has no page; without an assigned territory it is omitted. `detail-page.ts` builds them once for both the page and its `BreadcrumbList` data, so the two always match.
 
 ## Live evaluation
 

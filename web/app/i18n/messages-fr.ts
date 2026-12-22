@@ -83,6 +83,7 @@ export const coreFrench = {
     title: 'Itinéraire de randonnée',
     description: '{name}. {kind}. {distance} de distance, {ascent} de dénivelé positif et {duration} de durée prévue. Créneaux horaires évalués avec la prévision météo.',
     breadcrumbs: 'Fil d’Ariane',
+    mainMunicipality: 'Commune principale : {municipality} ({province}).',
     loading: 'Chargement de l’itinéraire.',
     loaded: 'Itinéraire chargé.',
     replaced: 'La version actuelle de l’itinéraire est affichée ; elle peut différer de celle qui était à l’écran.',
@@ -313,6 +314,8 @@ export const coreFrench = {
   },
   routeFacts: {
     duration: 'Durée prévue',
+    municipality: ['Commune', 'Communes'],
+    province: ['Province', 'Provinces'],
     distance: 'Distance',
     ascent: 'Dénivelé positif',
     units: {

@@ -105,7 +105,7 @@ export const sourceMessages: Record<Locale, SourceCopy> = {
             links: [{ reference: 'ign', label: 'Política de datos do IGN' }],
           },
           {
-            description: 'Sae Fora usa un extracto do límite autonómico oficial do CNIG/IGN para comprobar se un punto está en Galicia. A atribución é «Obra derivada de BDLJE CC-BY 4.0 ign.es».',
+            description: 'Sae Fora usa un extracto do límite autonómico oficial do CNIG/IGN para comprobar se un punto está en Galicia, e os límites municipais da mesma edición para indicar os concellos e a provincia de cada ruta. A atribución é «Obra derivada de BDLJE CC-BY 4.0 ign.es».',
             links: [{ reference: 'galiciaBoundary', label: 'BDLJE no catálogo do Sistema Cartográfico Nacional' }],
           },
         ],
@@ -180,7 +180,7 @@ export const sourceMessages: Record<Locale, SourceCopy> = {
             links: [{ reference: 'ign', label: 'Política de datos del IGN' }],
           },
           {
-            description: 'Sae Fora usa un extracto del límite autonómico oficial del CNIG/IGN para comprobar si un punto está en Galicia. La atribución es «Obra derivada de BDLJE CC-BY 4.0 ign.es».',
+            description: 'Sae Fora usa un extracto del límite autonómico oficial del CNIG/IGN para comprobar si un punto está en Galicia, y los límites municipales de la misma edición para indicar los municipios y la provincia de cada ruta. La atribución es «Obra derivada de BDLJE CC-BY 4.0 ign.es».',
             links: [{ reference: 'galiciaBoundary', label: 'BDLJE en el catálogo del Sistema Cartográfico Nacional' }],
           },
         ],
@@ -259,7 +259,7 @@ export const sourceMessages: Record<Locale, SourceCopy> = {
             ],
           },
           {
-            description: 'Sae Fora uses an extract of the official CNIG/IGN boundary of the autonomous community to check whether a point is in Galicia. The attribution is “Obra derivada de BDLJE CC-BY 4.0 ign.es”.',
+            description: 'Sae Fora uses an extract of the official CNIG/IGN boundary of the autonomous community to check whether a point is in Galicia, and the municipal boundaries of the same edition to name the municipalities and province of each route. The attribution is “Obra derivada de BDLJE CC-BY 4.0 ign.es”.',
             links: [
               { reference: 'galiciaBoundary', label: 'BDLJE in the National Cartographic System catalogue' },
             ],
@@ -342,7 +342,7 @@ export const sourceMessages: Record<Locale, SourceCopy> = {
             ],
           },
           {
-            description: 'Sae Fora utilise un extrait de la limite officielle de la communauté autonome établie par le CNIG/IGN pour vérifier qu’un point se trouve en Galice. L’attribution est « Obra derivada de BDLJE CC-BY 4.0 ign.es ».',
+            description: 'Sae Fora utilise un extrait de la limite officielle de la communauté autonome établie par le CNIG/IGN pour vérifier qu’un point se trouve en Galice, et les limites communales de la même édition pour indiquer les communes et la province de chaque itinéraire. L’attribution est « Obra derivada de BDLJE CC-BY 4.0 ign.es ».',
             links: [
               { reference: 'galiciaBoundary', label: 'BDLJE dans le catalogue du Système cartographique national' },
             ],
@@ -425,7 +425,7 @@ export const sourceMessages: Record<Locale, SourceCopy> = {
             ],
           },
           {
-            description: 'Sae Fora nutzt einen Auszug der amtlichen Grenze der autonomen Gemeinschaft von CNIG/IGN, um zu prüfen, ob ein Punkt in Galicien liegt. Die Namensnennung lautet „Obra derivada de BDLJE CC-BY 4.0 ign.es“.',
+            description: 'Sae Fora nutzt einen Auszug der amtlichen Grenze der autonomen Gemeinschaft von CNIG/IGN, um zu prüfen, ob ein Punkt in Galicien liegt, und die Gemeindegrenzen derselben Ausgabe, um Gemeinden und Provinz jeder Route anzugeben. Die Namensnennung lautet „Obra derivada de BDLJE CC-BY 4.0 ign.es“.',
             links: [
               { reference: 'galiciaBoundary', label: 'BDLJE im Katalog des Nationalen Kartografiesystems' },
             ],

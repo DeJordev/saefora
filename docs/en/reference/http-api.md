@@ -136,6 +136,8 @@ The required `origin` field distinguishes `manual` and `synced`. Fields for a `m
 | `evaluationPoints` | 3–5 points in editorial order (`order` from 1), `latitude`, `longitude`, and optional `altitudeMeters` (editorial or GPX). Each point is a track vertex. |
 | `track` | Unsimplified GeoJSON `LineString` with every vertex in WGS 84 `[longitude, latitude]` order. |
 
+For either origin, `municipalities` lists the municipalities the route crosses (INE `code`, official untranslated `name` and `province`), the main one first. It is omitted until the route is assigned.
+
 A `synced` route keeps `id`, `distanceMeters`, `evaluationPoints`, and `track`, and changes the rest:
 
 | Field | Content |

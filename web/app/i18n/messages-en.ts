@@ -83,6 +83,7 @@ export const coreEnglish = {
     title: 'Hiking route',
     description: '{name}. {kind}. {distance} long, with {ascent} of ascent and an expected duration of {duration}. Time slots assessed with the weather forecast.',
     breadcrumbs: 'Breadcrumbs',
+    mainMunicipality: 'Main municipality: {municipality} ({province}).',
     loading: 'Loading the route.',
     loaded: 'Route loaded.',
     replaced: 'Showing the current version of the route, which may differ from the one that was on screen.',
@@ -313,6 +314,8 @@ export const coreEnglish = {
   },
   routeFacts: {
     duration: 'Expected duration',
+    municipality: ['Municipality', 'Municipalities'],
+    province: ['Province', 'Provinces'],
     distance: 'Distance',
     ascent: 'Total ascent',
     units: {

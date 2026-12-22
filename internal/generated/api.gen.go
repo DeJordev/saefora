@@ -1500,6 +1500,9 @@ type ManualRouteDetail struct {
 	// IntendedDurationMinutes Unrounded intended duration; consumers take the ceiling in hours.
 	IntendedDurationMinutes int `json:"intendedDurationMinutes"`
 
+	// Municipalities Concellos holding at least a tenth of the route's length, the main one (the longest) first; when none does, only the main one. Absent until the route is assigned.
+	Municipalities *RouteMunicipalities `json:"municipalities,omitempty"`
+
 	// Name Galician text with an optional editorially reviewed Spanish version.
 	Name   LocalizedText           `json:"name"`
 	Origin ManualRouteDetailOrigin `json:"origin"`
@@ -1962,6 +1965,17 @@ type RouteList struct {
 	NextCursor *string `json:"nextCursor,omitempty"`
 }
 
+// RouteMunicipalities Concellos holding at least a tenth of the route's length, the main one (the longest) first; when none does, only the main one. Absent until the route is assigned.
+type RouteMunicipalities = []RouteMunicipality
+
+// RouteMunicipality A concello with its official toponyms, never translated.
+type RouteMunicipality struct {
+	// Code Official five-digit INE code.
+	Code     string `json:"code"`
+	Name     string `json:"name"`
+	Province string `json:"province"`
+}
+
 // RouteRights defines model for RouteRights.
 type RouteRights struct {
 	Author            string                 `json:"author"`
@@ -2076,6 +2090,9 @@ type SyncedRouteDetail struct {
 
 	// IntendedDurationMinutes Unrounded declared or estimated duration; consumers take the ceiling in hours.
 	IntendedDurationMinutes int `json:"intendedDurationMinutes"`
+
+	// Municipalities Concellos holding at least a tenth of the route's length, the main one (the longest) first; when none does, only the main one. Absent until the route is assigned.
+	Municipalities *RouteMunicipalities `json:"municipalities,omitempty"`
 
 	// Name A name as its source gives it. Its language is und when it could not be determined.
 	Name   SourceName              `json:"name"`

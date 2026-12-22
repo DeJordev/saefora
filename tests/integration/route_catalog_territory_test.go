@@ -7,9 +7,12 @@ import (
 	"encoding/hex"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/DeJordev/saefora/internal/galiciaboundary"
+	"github.com/DeJordev/saefora/internal/routecatalog/publicroute"
 	"github.com/DeJordev/saefora/internal/routecatalog/territory"
 )
 
@@ -59,6 +62,36 @@ func TestRouteCatalogTerritoryAssignment(t *testing.T) {
 				t.Fatalf("repeated municipalities = %v, want %v", again, first)
 			}
 		})
+	}
+}
+
+// TestRouteCatalogTerritoryIsPublished reads the concellos of the pinned
+// edition back through both public readers, the main one first.
+func TestRouteCatalogTerritoryIsPublished(t *testing.T) {
+	f := newStagingFixture(t)
+	routeID := f.publishSynced(t, syncedRecord(8))
+	_, err := f.pool.Exec(t.Context(), `
+		INSERT INTO route_revision_municipalities (route_revision_id, boundary_edition, municipality_code, length_m)
+		SELECT r.id, v.edition, v.code, v.length_m
+		FROM routes ro JOIN route_revisions r ON r.id = ro.current_public_revision_id,
+		(VALUES ($2, '27028', 10.0), ($2, '15078', 90.0), ('superseded', '36038', 500.0)) AS v(edition, code, length_m)
+		WHERE ro.id = $1`, routeID, galiciaboundary.Edition)
+	if err != nil {
+		t.Fatalf("assign municipalities: %v", err)
+	}
+
+	record, err := f.store.ReadPublicRoute(t.Context(), routeID, time.Now())
+	if err != nil {
+		t.Fatalf("ReadPublicRoute() error = %v", err)
+	}
+	evaluation, err := f.store.ReadEvaluationInput(t.Context(), routeID, time.Now())
+	if err != nil {
+		t.Fatalf("ReadEvaluationRecord() error = %v", err)
+	}
+	for _, got := range [][]publicroute.Municipality{record.Municipalities, evaluation.Municipalities} {
+		if len(got) != 2 || got[0].Code != "15078" || got[0].Province != "A Coruña" || got[1].Code != "27028" || got[1].Province != "Lugo" {
+			t.Fatalf("municipalities = %+v", got)
+		}
 	}
 }
 

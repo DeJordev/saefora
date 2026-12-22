@@ -15,8 +15,8 @@ const openGraphLocales: Record<Locale, string> = {
 // The one image every page shares, drawn by scripts/generate-share-image.mjs.
 const shareImage = { path: '/share-image.png', width: '1200', height: '630' }
 
-/** One step of a page's breadcrumbs: the text shown for a page and its path. */
-export type Breadcrumb = { name: string, path: string }
+/** One step of a page's breadcrumbs: the text shown and the path of its page, when it has one. */
+export type Breadcrumb = { name: string, path?: string }
 
 /** The translated head facts of one prerendered page. */
 export type SiteHeadInput = {
@@ -80,7 +80,7 @@ export function siteHead({ locale, title, description, paths, website = false, b
         ? [structuredData({
             '@type': 'BreadcrumbList',
             'itemListElement': breadcrumbs.map(({ name, path }, index) => (
-              { '@type': 'ListItem', 'position': index + 1, name, 'item': `${siteOrigin}${path}` })),
+              { '@type': 'ListItem', 'position': index + 1, name, ...(path && { item: `${siteOrigin}${path}` }) })),
           })]
         : []),
     ],

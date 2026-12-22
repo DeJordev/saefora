@@ -191,6 +191,7 @@ export type ManualRouteDetail = {
      * Europe/Madrid calendar day of the latest access review.
      */
     accessReviewedOn: string;
+    municipalities?: RouteMunicipalities;
     evaluationPoints: Array<EvaluationPoint>;
     track: LineString;
 };
@@ -216,8 +217,26 @@ export type SyncedRouteDetail = {
     intendedDurationMinutes: number;
     rights: SyncedRouteRights;
     source: RouteSource;
+    municipalities?: RouteMunicipalities;
     evaluationPoints: Array<EvaluationPoint>;
     track: LineString;
+};
+
+/**
+ * Concellos holding at least a tenth of the route's length, the main one (the longest) first; when none does, only the main one. Absent until the route is assigned.
+ */
+export type RouteMunicipalities = Array<RouteMunicipality>;
+
+/**
+ * A concello with its official toponyms, never translated.
+ */
+export type RouteMunicipality = {
+    /**
+     * Official five-digit INE code.
+     */
+    code: string;
+    name: string;
+    province: string;
 };
 
 export type RouteList = {

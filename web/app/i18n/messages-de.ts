@@ -83,6 +83,7 @@ export const coreGerman = {
     title: 'Wanderroute',
     description: '{name}. {kind}. Strecke {distance}, Anstieg {ascent}, voraussichtliche Dauer {duration}. Zeitfenster anhand der Wettervorhersage bewertet.',
     breadcrumbs: 'Brotkrumennavigation',
+    mainMunicipality: 'Hauptgemeinde: {municipality} ({province}).',
     loading: 'Route wird geladen.',
     loaded: 'Route geladen.',
     replaced: 'Angezeigt wird die aktuelle Fassung der Route, die von der bisher gezeigten abweichen kann.',
@@ -313,6 +314,8 @@ export const coreGerman = {
   },
   routeFacts: {
     duration: 'Voraussichtliche Dauer',
+    municipality: ['Gemeinde', 'Gemeinden'],
+    province: ['Provinz', 'Provinzen'],
     distance: 'Strecke',
     ascent: 'Höhenmeter im Anstieg',
     units: {

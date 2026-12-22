@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"encoding/json"
 	"io"
+	"sync"
 )
 
 const municipalitiesSHA256 = "67b2727d5c39775e88d2ee3fa69bd267001d47958aef7f5068044a4aba6458d1"
@@ -46,4 +47,28 @@ func Municipalities() ([]Municipality, error) {
 		return nil, ErrUnavailable
 	}
 	return municipalities, nil
+}
+
+var concellos = sync.OnceValues(func() (map[string]Municipality, error) {
+	municipalities, err := Municipalities()
+	if err != nil {
+		return nil, err
+	}
+	byCode := make(map[string]Municipality, len(municipalities))
+	for _, m := range municipalities {
+		m.WKB = nil
+		byCode[m.Code] = m
+	}
+	return byCode, nil
+})
+
+// Concello returns the code and toponyms of one concello, without its geometry,
+// and whether the pinned edition has it. The names are decoded once and kept.
+func Concello(code string) (Municipality, bool, error) {
+	byCode, err := concellos()
+	if err != nil {
+		return Municipality{}, false, err
+	}
+	municipality, found := byCode[code]
+	return municipality, found, nil
 }

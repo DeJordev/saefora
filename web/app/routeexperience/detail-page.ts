@@ -29,7 +29,9 @@ export function routeIdParam(param: unknown): string {
 
 /**
  * Breadcrumbs of a detail page: the catalogue and, once a publication is
- * shown, its route. The page shows them and its structured data repeats them.
+ * shown, the province of its main concello, if assigned, and the route. The
+ * page shows them and its structured data repeats them. The province has no
+ * page yet, so no path.
  */
 export function detailBreadcrumbs(locale: Locale, publication: RoutePublication | undefined): (Breadcrumb & Pick<DisplayText, 'lang'>)[] {
   const catalogue = { name: siteChromeMessages[locale].sections.routes, path: cataloguePath(locale) }
@@ -37,7 +39,12 @@ export function detailBreadcrumbs(locale: Locale, publication: RoutePublication 
     return [catalogue]
   }
   const { text, lang } = displayRouteName(publication.route, locale)
-  return [catalogue, { name: text, lang, path: detailPath(locale, publication.route.id) }]
+  const province = publication.route.municipalities?.[0]?.province
+  return [
+    catalogue,
+    ...(province ? [{ name: province, lang: 'gl' as const }] : []),
+    { name: text, lang, path: detailPath(locale, publication.route.id) },
+  ]
 }
 
 /**
@@ -58,12 +65,16 @@ export function detailHead(locale: Locale, publication: RoutePublication | undef
     ascent: format.ascent(route.ascentMeters),
     duration: format.duration(route.intendedDurationMinutes),
   }
+  const main = route.municipalities?.[0]
+  const description = text.description.replace(/\{(\w+)\}/g, (placeholder, fact) => facts[fact] ?? placeholder)
   // The kind keeps the locales' titles distinct when a route has only a
   // Galician name, and the distance those of routes that share a name.
   return siteHead({
     locale,
-    title: `${facts.name} · ${facts.kind} · ${facts.distance}`,
-    description: text.description.replace(/\{(\w+)\}/g, (placeholder, fact) => facts[fact] ?? placeholder),
+    title: [facts.name, facts.kind, main?.name, facts.distance].filter(Boolean).join(' · '),
+    description: main
+      ? `${description} ${text.mainMunicipality.replace(/\{(municipality|province)\}/g, (_, key) => (key === 'municipality' ? main.name : main.province))}`
+      : description,
     paths: byLocale((target) => detailPath(target, route.id)),
     breadcrumbs: detailBreadcrumbs(locale, publication),
   })

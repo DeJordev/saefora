@@ -42,9 +42,9 @@ func (s *Store) ReadEvaluationInput(ctx context.Context, routeID uuid.UUID, at t
 	if err != nil {
 		return publicroute.EvaluationRecord{}, fmt.Errorf("list public revision points: %w", err)
 	}
-	targetRows, err := qtx.ListEvaluationTargets(ctx, row.ID)
+	targets, municipalities, err := readEvaluationContext(ctx, qtx, row.ID)
 	if err != nil {
-		return publicroute.EvaluationRecord{}, fmt.Errorf("list public revision targets: %w", err)
+		return publicroute.EvaluationRecord{}, err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return publicroute.EvaluationRecord{}, fmt.Errorf("end evaluation input snapshot: %w", err)
@@ -53,11 +53,26 @@ func (s *Store) ReadEvaluationInput(ctx context.Context, routeID uuid.UUID, at t
 	if err != nil {
 		return publicroute.EvaluationRecord{}, err
 	}
+	record.Municipalities = municipalities
 	return publicroute.EvaluationRecord{
 		Record:     record,
 		RevisionID: publicroute.RevisionID(row.ID),
-		Targets:    evaluationTargets(targetRows),
+		Targets:    targets,
 	}, nil
+}
+
+// readEvaluationContext reads what an evaluation adds to a revision's points,
+// in the caller's snapshot: its staged targets and its concellos.
+func readEvaluationContext(ctx context.Context, q *generated.Queries, revisionID int64) ([]publicroute.RecordTarget, []publicroute.Municipality, error) {
+	targetRows, err := q.ListEvaluationTargets(ctx, revisionID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("list public revision targets: %w", err)
+	}
+	municipalities, err := readMunicipalities(ctx, q, revisionID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return evaluationTargets(targetRows), municipalities, nil
 }
 
 func evaluationTargets(rows []generated.ListEvaluationTargetsRow) []publicroute.RecordTarget {

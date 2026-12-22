@@ -347,3 +347,38 @@ func (q *Queries) ListEvaluationTargets(ctx context.Context, routeRevisionID int
 	}
 	return items, nil
 }
+
+const listRevisionMunicipalityCodes = `-- name: ListRevisionMunicipalityCodes :many
+SELECT municipality_code
+FROM route_revision_municipalities
+WHERE route_revision_id = $1
+  AND boundary_edition = $2
+ORDER BY length_m DESC, municipality_code
+`
+
+type ListRevisionMunicipalityCodesParams struct {
+	RouteRevisionID int64
+	BoundaryEdition string
+}
+
+// The concellos of one revision under one boundary edition, the main one first.
+// Callers read them in the snapshot that selected the revision.
+func (q *Queries) ListRevisionMunicipalityCodes(ctx context.Context, arg ListRevisionMunicipalityCodesParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, listRevisionMunicipalityCodes, arg.RouteRevisionID, arg.BoundaryEdition)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var municipality_code string
+		if err := rows.Scan(&municipality_code); err != nil {
+			return nil, err
+		}
+		items = append(items, municipality_code)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

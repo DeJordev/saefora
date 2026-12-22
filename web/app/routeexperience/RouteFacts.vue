@@ -32,6 +32,18 @@ const description = computed(() => (
   props.route.shortDescription && displayText(props.route.shortDescription, props.locale)
 ))
 const stage = computed(() => stageText(props.route, props.locale))
+// Official toponyms, the main concello first.
+const territory = computed(() => {
+  const crossed = props.route.municipalities
+  if (!crossed) {
+    return undefined
+  }
+  const provinces = [...new Set(crossed.map(({ province }) => province))]
+  return [
+    { label: labels.value.municipality[crossed.length > 1 ? 1 : 0], names: crossed.map(({ name }) => name) },
+    { label: labels.value.province[provinces.length > 1 ? 1 : 0], names: provinces },
+  ]
+})
 const updatedLabel = computed(() => {
   if (props.route.origin !== 'synced' || props.route.source.updatedOnKind === 'extraction') {
     return undefined
@@ -86,6 +98,21 @@ const updatedLabel = computed(() => {
         {{ facts.ascent(route.ascentMeters) }}
       </dd>
     </div>
+  </dl>
+  <dl
+    v-if="territory"
+    data-route-territory
+    class="fact-list m-0"
+  >
+    <template
+      v-for="fact in territory"
+      :key="fact.label"
+    >
+      <dt>{{ fact.label }}</dt>
+      <dd lang="gl">
+        {{ fact.names.join(', ') }}
+      </dd>
+    </template>
   </dl>
   <div
     v-if="route.origin !== 'synced'"

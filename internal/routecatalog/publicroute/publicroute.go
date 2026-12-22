@@ -66,6 +66,17 @@ type Record struct {
 	// Points are the evaluation points in editorial order.
 	Points []RecordPoint
 	Track  []routecatalog.Coordinate
+	// Municipalities are the crossed concellos, the main one first; empty
+	// while the revision is unassigned.
+	Municipalities []Municipality
+}
+
+// Municipality is a concello a route crosses, with its official code and
+// toponyms, which are never translated.
+type Municipality struct {
+	Code     string
+	Name     string
+	Province string
 }
 
 // RecordPoint is a stored evaluation point: a vertex of the revision's track.
@@ -93,6 +104,8 @@ type Route struct {
 	Synced *SyncedContent
 	Points []Point
 	Track  []routecatalog.Coordinate
+	// Municipalities are as in Record.
+	Municipalities []Municipality
 }
 
 // Text is editorial text in Galician with an optional reviewed Spanish version.
@@ -215,6 +228,7 @@ func present(r Record) (Route, error) {
 		IntendedDurationMinutes: r.IntendedDurationMinutes,
 		Points:                  points,
 		Track:                   r.Track,
+		Municipalities:          r.Municipalities,
 	}
 	if r.Synced != nil {
 		route.Synced = r.Synced

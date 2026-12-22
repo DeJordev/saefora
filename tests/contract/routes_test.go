@@ -36,7 +36,7 @@ func (routeTable) ReadPublicRoute(_ context.Context, id uuid.UUID, _ time.Time) 
 		return syncedRecord(), nil
 	case bareSyncedRouteID:
 		bare := syncedRecord()
-		bare.Synced.DescriptionGL, bare.Synced.Source.Character = nil, ""
+		bare.Synced.DescriptionGL, bare.Synced.Source.Character, bare.Municipalities = nil, "", nil
 		return bare, nil
 	case brokenRouteID:
 		return publicroute.Record{}, errors.New("private storage failure")
@@ -61,6 +61,10 @@ func publishedRecord() publicroute.Record {
 		Track: []routecatalog.Coordinate{
 			{Latitude: 42.60, Longitude: -8.20}, {Latitude: 42.61, Longitude: -8.21}, {Latitude: 42.62, Longitude: -8.22},
 		},
+		Municipalities: []publicroute.Municipality{
+			{Code: "15078", Name: "Santiago de Compostela", Province: "A Coruña"},
+			{Code: "36024", Name: "Lalín", Province: "Pontevedra"},
+		},
 	}
 }
 
@@ -72,6 +76,7 @@ func syncedRecord() publicroute.Record {
 	return publicroute.Record{
 		RouteID: syncedRouteID, DistanceMeters: manual.DistanceMeters, CalculatedAscentMeters: manual.CalculatedAscentMeters,
 		IntendedDurationMinutes: manual.IntendedDurationMinutes, Points: manual.Points, Track: manual.Track,
+		Municipalities: manual.Municipalities,
 		Synced: &publicroute.SyncedContent{
 			SyncedText: publicroute.NewSyncedText(
 				publicroute.SourceName{Text: "Sigüeiro-Santiago", Lang: "und"}, "xunta", "0049/e05", &description,
@@ -109,20 +114,22 @@ func TestRouteDetailOfOneOriginWithFieldsOfTheOtherFailsValidation(t *testing.T)
 	served := serve(t, readyChecker{}, httptest.NewRequest(http.MethodGet, "/api/v1/routes/"+bareSyncedRouteID.String(), nil)).Body.String()
 	manual := routeDetailWith("")
 	for name, body := range map[string]string{
-		"manual without origin":               strings.Replace(manual, `"origin":"manual",`, "", 1),
-		"manual without description":          strings.Replace(manual, `"shortDescription":{"gl":"Ruta pola beira do río."},`, "", 1),
-		"manual without access review":        strings.Replace(manual, `"accessReviewedOn":"2026-09-20",`, "", 1),
-		"manual with an open license basis":   strings.Replace(manual, `"rightsBasis":"license"`, `"rightsBasis":"open_license"`, 1),
-		"manual labelled synced":              strings.Replace(manual, `"origin":"manual"`, `"origin":"synced"`, 1),
-		"synced labelled manual":              strings.Replace(served, `"origin":"synced"`, `"origin":"manual"`, 1),
-		"synced with an access review":        strings.Replace(served, `"origin"`, `"accessReviewedOn":"2026-09-20","origin"`, 1),
-		"synced with a private source key":    strings.Replace(served, `"provider"`, `"sourceKey":"0049/e05","provider"`, 1),
-		"synced with an unsafe source URL":    strings.Replace(served, `"url":"https:`, `"url":"javascript:`, 1),
-		"synced with another name language":   strings.Replace(served, `"lang":"und"`, `"lang":"pt"`, 1),
-		"synced without a display name":       strings.Replace(served, `"displayName":"Sigüeiro – Santiago",`, "", 1),
-		"synced on an unknown Camiño":         strings.Replace(served, `"camino":"ingles"`, `"camino":"0049"`, 1),
-		"synced with a multi-day duration":    strings.Replace(served, `"intendedDurationMinutes":185`, `"intendedDurationMinutes":721`, 1),
-		"synced without a source update kind": strings.Replace(served, `"updatedOnKind":"extraction",`, "", 1),
+		"manual without origin":                 strings.Replace(manual, `"origin":"manual",`, "", 1),
+		"manual without description":            strings.Replace(manual, `"shortDescription":{"gl":"Ruta pola beira do río."},`, "", 1),
+		"manual without access review":          strings.Replace(manual, `"accessReviewedOn":"2026-09-20",`, "", 1),
+		"manual with an open license basis":     strings.Replace(manual, `"rightsBasis":"license"`, `"rightsBasis":"open_license"`, 1),
+		"manual labelled synced":                strings.Replace(manual, `"origin":"manual"`, `"origin":"synced"`, 1),
+		"synced labelled manual":                strings.Replace(served, `"origin":"synced"`, `"origin":"manual"`, 1),
+		"synced with an access review":          strings.Replace(served, `"origin"`, `"accessReviewedOn":"2026-09-20","origin"`, 1),
+		"synced with a private source key":      strings.Replace(served, `"provider"`, `"sourceKey":"0049/e05","provider"`, 1),
+		"synced with an unsafe source URL":      strings.Replace(served, `"url":"https:`, `"url":"javascript:`, 1),
+		"synced with another name language":     strings.Replace(served, `"lang":"und"`, `"lang":"pt"`, 1),
+		"synced without a display name":         strings.Replace(served, `"displayName":"Sigüeiro – Santiago",`, "", 1),
+		"synced on an unknown Camiño":           strings.Replace(served, `"camino":"ingles"`, `"camino":"0049"`, 1),
+		"synced with a multi-day duration":      strings.Replace(served, `"intendedDurationMinutes":185`, `"intendedDurationMinutes":721`, 1),
+		"synced without a source update kind":   strings.Replace(served, `"updatedOnKind":"extraction",`, "", 1),
+		"synced with empty municipalities":      strings.Replace(served, `"origin":"synced"`, `"municipalities":[],"origin":"synced"`, 1),
+		"synced with invalid municipality code": strings.Replace(served, `"origin":"synced"`, `"municipalities":[{"code":"1507","name":"Santiago de Compostela","province":"A Coruña"}],"origin":"synced"`, 1),
 	} {
 		t.Run(name, func(t *testing.T) {
 			if body == manual || body == served {
