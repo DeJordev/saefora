@@ -56,7 +56,8 @@ const columns = computed(() => catalogueTableColumns(props.locale))
 const rows = computed(() => catalogueTableRows(routes.value, props.locale))
 // Before any script runs nothing is loading: the generated listing is complete.
 const listingIsStatic = computed(() => listing.value !== undefined && !mounted.value)
-const statusIsPassive = computed(() => listingIsStatic.value || (state.value === 'success' && appendState.value === 'idle'))
+// While the listing fills the page, a visible load notice would only shift it.
+const statusIsPassive = computed(() => listing.value !== undefined || (state.value === 'success' && appendState.value === 'idle'))
 
 const statusMessage = computed(() => listingIsStatic.value
   ? ''

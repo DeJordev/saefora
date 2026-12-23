@@ -101,6 +101,30 @@ describe('RouteCatalogue static listing', () => {
     expect(catalogue.findAll('tbody a').map((link) => link.text())).toEqual(['Ruta viva'])
   })
 
+  // A visible notice above the listing would push the page down and back.
+  it('announces the load over the listing without moving it', async () => {
+    const requests = pendingRequests()
+    const catalogue = mountCatalogue()
+    await flushPromises()
+
+    expect(catalogue.get('[role="status"]').text()).toBe(messages.gl.catalogue.loading)
+    expect(catalogue.get('[role="status"]').classes()).toContain('visually-hidden')
+
+    requests.fail()
+    await flushPromises()
+
+    expect(catalogue.get('[role="status"]').classes()).not.toContain('visually-hidden')
+  })
+
+  it('shows the load notice once a filter has removed the listing', async () => {
+    pendingRequests()
+    const catalogue = mountCatalogue()
+
+    await catalogue.get('select').setValue('240')
+
+    expect(catalogue.get('[role="status"]').classes()).not.toContain('visually-hidden')
+  })
+
   it('never stands in for a failed catalogue, not even while retrying', async () => {
     const requests = pendingRequests()
     const catalogue = mountCatalogue()
