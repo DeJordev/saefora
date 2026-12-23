@@ -211,7 +211,7 @@ assemble() {
 	cp "$repo/deploy/systemd/notify-failure.sh" "$stage/deploy/systemd/"
 	cp "$repo/deploy/backup/vps-export-backup.sh" "$repo/deploy/backup/restore-backup.sh" "$stage/deploy/backup/"
 	cp "$script_dir/activate.sh" "$script_dir/rollback.sh" "$script_dir/host-release.sh" \
-		"$script_dir/regenerate.sh" "$stage/deploy/scripts/"
+		"$script_dir/regenerate.sh" "$script_dir/notify-indexnow.sh" "$stage/deploy/scripts/"
 	cp -R "$repo/db/migrations" "$stage/db/"
 	cp -R "$web/public" "$web/artifacts" "$web/errors" "$stage/web/"
 }

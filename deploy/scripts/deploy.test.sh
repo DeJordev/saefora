@@ -149,7 +149,7 @@ for file in deploy/caddy/Caddyfile deploy/caddy/route-guard.caddy deploy/caddy/r
 	db/migrations/00001_platform.sql web/public/index.html web/artifacts/shell/index.html web/errors/404.html; do
 	[ -f "$uploaded/$file" ] || fail "release lacks $file"
 done
-for file in deploy/scripts/activate.sh deploy/scripts/rollback.sh deploy/scripts/regenerate.sh \
+for file in deploy/scripts/activate.sh deploy/scripts/rollback.sh deploy/scripts/regenerate.sh deploy/scripts/notify-indexnow.sh \
 	deploy/systemd/notify-failure.sh deploy/backup/vps-export-backup.sh deploy/backup/restore-backup.sh; do
 	[ -x "$uploaded/$file" ] || fail "release lacks executable $file"
 done

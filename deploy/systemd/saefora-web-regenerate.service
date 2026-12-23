@@ -7,6 +7,7 @@ Description=Sae Fora nightly web regeneration
 Wants=network-online.target
 After=network-online.target saefora-api.service
 ConditionPathExists=/opt/saefora/current/deploy/scripts/regenerate.sh
+OnSuccess=saefora-indexnow.service
 OnFailure=saefora-notify-failure@%n.service
 
 [Service]

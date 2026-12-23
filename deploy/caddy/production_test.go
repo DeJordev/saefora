@@ -5,6 +5,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -93,6 +95,46 @@ func assertSecurityHeaders(t *testing.T, header http.Header) {
 func TestProductionCaddyfileValidates(t *testing.T) {
 	if err := caddytest.ValidateProduction(t); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestProductionIndexNowKeyFile(t *testing.T) {
+	const key = "a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6"
+	keyDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(keyDir, key+".txt"), []byte(key), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SAEFORA_INDEXNOW_DIR", keyDir)
+
+	apiAddr := startProductionUpstream(t)
+	releaseDir := t.TempDir()
+	caddytest.WriteTree(t, releaseDir, productionReleaseFiles(true))
+
+	site, err := caddytest.StartProduction(t, apiAddr, releaseDir, "saefora.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := caddytest.Send(t, site.BaseURL, http.MethodGet, "/"+key+".txt", nil)
+	if got.Status != http.StatusOK {
+		t.Fatalf("GET /<key>.txt status = %d, want 200; body %q", got.Status, got.Body)
+	}
+	if got.Body != key {
+		t.Errorf("GET /<key>.txt body = %q, want %q", got.Body, key)
+	}
+	if ct := got.Header.Get("Content-Type"); ct != "text/plain; charset=utf-8" {
+		t.Errorf("Content-Type = %q, want %q", ct, "text/plain; charset=utf-8")
+	}
+	assertSecurityHeaders(t, got.Header)
+
+	missing := caddytest.Send(t, site.BaseURL, http.MethodGet, "/unknownkey123456.txt", nil)
+	if missing.Status != http.StatusNotFound {
+		t.Errorf("GET /unknownkey123456.txt status = %d, want 404", missing.Status)
+	}
+
+	robots := caddytest.Send(t, site.BaseURL, http.MethodGet, "/robots.txt", nil)
+	if robots.Status != http.StatusOK || !strings.Contains(robots.Body, "User-agent: *") {
+		t.Errorf("GET /robots.txt = %d %q, want 200 with public robots.txt", robots.Status, robots.Body)
 	}
 }
 

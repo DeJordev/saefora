@@ -69,6 +69,7 @@ periodic forecast-prune 'worker forecast prune' '*-*-* 03:30:00 UTC' fixed
 regenerate="$units/saefora-web-regenerate.service"
 for line in 'Type=oneshot' 'User=saefora-web' 'ExecStart=/opt/saefora/current/deploy/scripts/regenerate.sh' \
 	'CacheDirectory=saefora-web' 'ReadWritePaths=/var/lib/saefora-web' 'IPAddressDeny=any' 'IPAddressAllow=localhost' \
+	'OnSuccess=saefora-indexnow.service' \
 	'MemoryMax=2G' 'MemorySwapMax=0' 'CPUQuota=100%' 'TimeoutStartSec=5min' 'UMask=0022'; do
 	has "$regenerate" "$line"
 done
@@ -77,6 +78,17 @@ lacks "$regenerate" '^MemoryDenyWriteExecute=yes\|^\[Install\]' 'it must run V8 
 for line in 'OnCalendar=*-*-* 03:00:00 UTC' 'Persistent=true' 'WantedBy=timers.target'; do
 	has "$units/saefora-web-regenerate.timer" "$line"
 done
+
+# The IndexNow notifier runs after regeneration with outbound network, its own
+# state directory and no application secrets.
+indexnow="$units/saefora-indexnow.service"
+for line in 'Type=oneshot' 'User=saefora-web' 'ExecStart=/opt/saefora/current/deploy/scripts/notify-indexnow.sh' \
+	'ConditionPathExists=/opt/saefora/current/deploy/scripts/notify-indexnow.sh' \
+	'StateDirectory=saefora-indexnow' 'MemoryMax=256M' 'MemorySwapMax=0' 'CPUQuota=50%' 'TimeoutStartSec=1min' 'UMask=0022'; do
+	has "$indexnow" "$line"
+done
+lacks "$indexnow" '^EnvironmentFile=\|saefora\.env\|telegram\.env' 'the IndexNow notifier must not load secrets'
+lacks "$indexnow" '^MemoryDenyWriteExecute=yes\|^\[Install\]\|^IPAddressDeny=any' 'it must run V8, reach IndexNow and start only from OnSuccess'
 
 has "$units/saefora-api.service" 'EnvironmentFile=/etc/saefora/saefora.env'
 has "$units/saefora-api.service" 'RestartPreventExitStatus=2'

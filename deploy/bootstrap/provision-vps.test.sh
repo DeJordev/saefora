@@ -269,11 +269,19 @@ ln -s releases/first "$prefix/opt/saefora/current"
 provision 0
 called 'host-config SAEFORA_HOST_VERIFY=1 UNITS=0' 'units are verified before a release ships regenerate.sh'
 
-# Once the live release ships an executable regenerate.sh, units are verified.
+# A live release with regenerate.sh but no notify-indexnow.sh, as when
+# upgrading from a release before IndexNow, keeps unit verification deferred.
 : >"$work/calls"
 mkdir -p "$prefix/opt/saefora/releases/first/deploy/scripts"
 : >"$prefix/opt/saefora/releases/first/deploy/scripts/regenerate.sh"
 chmod 0755 "$prefix/opt/saefora/releases/first/deploy/scripts/regenerate.sh"
+provision 0
+called 'host-config SAEFORA_HOST_VERIFY=1 UNITS=0' 'units are verified before a release ships notify-indexnow.sh'
+
+# Once the live release ships both executable unit commands, units are verified.
+: >"$work/calls"
+: >"$prefix/opt/saefora/releases/first/deploy/scripts/notify-indexnow.sh"
+chmod 0755 "$prefix/opt/saefora/releases/first/deploy/scripts/notify-indexnow.sh"
 provision 0
 called 'host-config SAEFORA_HOST_VERIFY=1 UNITS=1' 'the units are not verified with a complete live release'
 

@@ -250,7 +250,8 @@ install_host_commands
 install_firewall
 install_access
 units_ready=1
-if [ ! -x "$p/opt/saefora/current/deploy/scripts/regenerate.sh" ]; then
+if [ ! -x "$p/opt/saefora/current/deploy/scripts/regenerate.sh" ] || \
+	[ ! -x "$p/opt/saefora/current/deploy/scripts/notify-indexnow.sh" ]; then
 	units_ready=0
 	say 'live release lacks unit commands: run provision-vps.sh again after deploying to verify the units'
 fi

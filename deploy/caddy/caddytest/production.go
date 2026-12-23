@@ -79,6 +79,9 @@ func StartProduction(t *testing.T, apiAddr, releaseDir, canonicalHost string) (P
 		"SAEFORA_API_UPSTREAM="+apiAddr,
 		"SAEFORA_WEB_RELEASE_DIR="+releaseDir,
 	)
+	if dir := os.Getenv("SAEFORA_INDEXNOW_DIR"); dir != "" {
+		env = append(env, "SAEFORA_INDEXNOW_DIR="+dir)
+	}
 	site := ProductionSite{
 		Site:       Site{BaseURL: "http://" + siteAddr},
 		WWWBaseURL: "http://" + wwwAddr,
