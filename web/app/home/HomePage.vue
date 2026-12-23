@@ -6,6 +6,8 @@
 import { ChartLine, Compass, Footprints, Info } from 'lucide-vue-next'
 
 import { messages, type Locale } from '../i18n/messages'
+import { territoryPath } from '../routeexperience/territory'
+import { territoryMessages } from '../routeexperience/territory-messages'
 import { siteHead } from '../sitechrome/site-head'
 import { sectionPaths } from '../sitechrome/site-pages'
 import UiCard from '../ui/UiCard.vue'
@@ -14,6 +16,8 @@ import { homeMessages } from './messages'
 const { locale } = defineProps<{ locale: Locale }>()
 
 const text = homeMessages[locale]
+// Territory pages exist only in a route page generation with placed routes.
+const { hasTerritoryPages } = useRuntimeConfig().public
 
 useHead(siteHead({
   locale,
@@ -139,6 +143,15 @@ useHead(siteHead({
           <a :href="sectionPaths.observations[locale]">{{ text.observations }}</a>
         </p>
       </UiCard>
+      <p
+        v-if="hasTerritoryPages"
+        class="mb-0"
+      >
+        <a
+          class="standalone-link"
+          :href="territoryPath(locale, [])"
+        >{{ territoryMessages[locale].indexTitle }}</a>
+      </p>
     </section>
 
     <UiCard

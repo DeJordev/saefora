@@ -13,12 +13,15 @@ type HeadInput = {
 }
 
 let heads: HeadInput[]
+let publicConfig: { hasTerritoryPages?: boolean }
 let fetchSpy: ReturnType<typeof vi.fn>
 let navigateTo: ReturnType<typeof vi.fn>
 
 // Pages rely on Nuxt auto-imports, which plain Vitest does not inject.
 beforeEach(() => {
   heads = []
+  publicConfig = {}
+  vi.stubGlobal('useRuntimeConfig', () => ({ public: publicConfig }))
   fetchSpy = vi.fn()
   navigateTo = vi.fn()
   vi.stubGlobal('useHead', (input: HeadInput) => {
@@ -42,6 +45,7 @@ const locales = [
     presentation: 'Consulta o tempo previsto para saír camiñar por Galicia e mira que condicións atoparás en cada tramo.',
     entries: [['Escoller unha ruta', '/rutas/'], ['Consultar un punto', '/localizacions/']],
     observations: ['Ver as observacións históricas', '/observacions/'],
+    territory: ['Sendeirismo por provincias e concellos', '/sendeirismo/'],
     note: 'As valoracións axúdanche a ler a predición, pero non garanten o tempo nin que a saída sexa segura.',
     methodology: ['Como valoramos as condicións', '/metodoloxia/'],
   },
@@ -54,6 +58,7 @@ const locales = [
     presentation: 'Consulta el tiempo previsto para salir a caminar por Galicia y mira qué condiciones encontrarás en cada tramo.',
     entries: [['Elegir una ruta', '/es/rutas/'], ['Consultar un punto', '/es/localizaciones/']],
     observations: ['Ver las observaciones históricas', '/es/observaciones/'],
+    territory: ['Senderismo por provincias y municipios', '/es/senderismo/'],
     note: 'Las valoraciones te ayudan a leer la predicción, pero no garantizan el tiempo ni que la salida sea segura.',
     methodology: ['Cómo valoramos las condiciones', '/es/metodologia/'],
   },
@@ -84,6 +89,14 @@ describe.each(locales)('$name home page', (locale) => {
     expect(main.get('.home-note').text()).toContain(locale.note)
     expect(main.get('.home-note a').text()).toBe(locale.methodology[0])
     expect(main.get('.home-note a').attributes('href')).toBe(locale.methodology[1])
+  })
+
+  it('links the territory index only in a generation with territory pages', () => {
+    const territoryLink = () => mount(locale.page).find(`a[href="${locale.territory[1]}"]`)
+
+    expect(territoryLink().exists()).toBe(false)
+    publicConfig.hasTerritoryPages = true
+    expect(territoryLink().text()).toBe(locale.territory[0])
   })
 
   it('stays on the home page and never calls the API', async () => {

@@ -212,6 +212,12 @@ test('arranges an empty catalogue with only the shells', async (t) => {
   assert.deepEqual(await tree(join(paths.release, 'artifacts')), PREFIXES.map((prefix) => `shell/${prefix}index.html`).sort())
 })
 
+test('refuses a route artifact that holds another route’s token', async (t) => {
+  const paths = await nuxtOutput(t, { [`nuxt/public/rutas/${ID}/index.html`]: `<a data-token="${OTHER_TOKEN}">` })
+
+  await assert.rejects(arrange(paths), /holds another route’s token/)
+})
+
 test('produces the same release from the same output', async (t) => {
   const first = await nuxtOutput(t)
   const second = await nuxtOutput(t)

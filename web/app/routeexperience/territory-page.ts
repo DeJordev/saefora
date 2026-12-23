@@ -13,7 +13,7 @@ type Shown = Omit<TerritoryView<unknown>, 'routes' | 'places'>
 const fill = (template: string, values: Record<string, string>) =>
   template.replace(/\{(\w+)\}/g, (placeholder, key: string) => values[key] ?? placeholder)
 
-export function territoryTitle(locale: Locale, { province, concello }: Shown): string {
+export function territoryTitle(locale: Locale, { province, concello }: Pick<Shown, 'province' | 'concello'>): string {
   const text = territoryMessages[locale]
   if (concello !== undefined) {
     return fill(text.concelloTitle, { name: concello })

@@ -17,6 +17,8 @@ export const territoryMessages = {
     provinces: 'Provincias',
     concellos: 'Concellos',
     routes: 'Rutas',
+    around: 'Sendeirismo na zona',
+    nearby: 'Rutas próximas',
   },
   es: {
     index: 'Senderismo',
@@ -32,6 +34,8 @@ export const territoryMessages = {
     provinces: 'Provincias',
     concellos: 'Municipios',
     routes: 'Rutas',
+    around: 'Senderismo en la zona',
+    nearby: 'Rutas cercanas',
   },
   en: {
     index: 'Hiking',
@@ -47,6 +51,8 @@ export const territoryMessages = {
     provinces: 'Provinces',
     concellos: 'Municipalities',
     routes: 'Routes',
+    around: 'Hiking in the area',
+    nearby: 'Nearby routes',
   },
   fr: {
     index: 'Randonnée',
@@ -62,6 +68,8 @@ export const territoryMessages = {
     provinces: 'Provinces',
     concellos: 'Communes',
     routes: 'Itinéraires',
+    around: 'Randonner dans les environs',
+    nearby: 'Itinéraires à proximité',
   },
   de: {
     index: 'Wandern',
@@ -77,5 +85,7 @@ export const territoryMessages = {
     provinces: 'Provinzen',
     concellos: 'Gemeinden',
     routes: 'Routen',
+    around: 'Wandern in der Umgebung',
+    nearby: 'Routen in der Nähe',
   },
 }

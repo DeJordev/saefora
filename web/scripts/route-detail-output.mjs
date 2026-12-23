@@ -137,6 +137,22 @@ async function assertNoRouteData(directory, needlesFor) {
   }
 }
 
+// A route page may name its neighbours, but their tokens stay their own.
+async function assertOwnTokens(artifacts, publications) {
+  for (const { route, publicationToken } of publications) {
+    const others = publications.map((other) => other.publicationToken).filter((token) => token !== publicationToken)
+    for (const { prefix } of localeSpaces) {
+      const directory = join(artifacts, 'routes', `${prefix}${route.id}`, publicationToken)
+      for (const file of pageFiles) {
+        const content = await readFile(join(directory, file), 'utf8')
+        if (others.some((token) => content.includes(token))) {
+          throw outputError(`${prefix}${route.id}/${file} holds another route’s token`)
+        }
+      }
+    }
+  }
+}
+
 // Every catalogue page must link every route it was generated with.
 async function assertListedRoutes(publicDirectory, publications) {
   for (const { catalogue } of localeSpaces) {
@@ -245,6 +261,7 @@ export async function arrangeRouteRelease({ nuxtOutput, releaseDirectory, public
     await moveShell(join(publicDirectory, catalogue, SHELL_ROUTE_ID), join(artifacts, 'shell', prefix, 'index.html'))
   }
   await assertNoRouteDirectories(publicDirectory)
+  await assertOwnTokens(artifacts, ordered)
   const territories = territoryListings(ordered, localeSpaces)
   await assertTerritoryPages(publicDirectory, territories)
   await assertDistinctPages(publicDirectory, artifacts, ordered, territories)

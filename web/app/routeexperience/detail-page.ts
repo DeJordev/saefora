@@ -14,6 +14,8 @@ import { siteHead, type Breadcrumb } from '../sitechrome/site-head'
 import { displayRouteName, routeFactFormat, stageText, type DisplayText } from './route-facts'
 import { isRouteId, routePublication, type RoutePublication } from './route-publication'
 import { byLocale } from '../i18n/locales'
+import type { DetailTerritory } from './detail-territory'
+import { territoryPath } from './territory'
 import { cataloguePath, detailPath } from './navigation-query'
 
 /** Document head of a detail page, following the site head conventions. */
@@ -30,10 +32,14 @@ export function routeIdParam(param: unknown): string {
 /**
  * Breadcrumbs of a detail page: the catalogue and, once a publication is
  * shown, the province of its main concello, if assigned, and the route. The
- * page shows them and its structured data repeats them. The province has no
- * page yet, so no path.
+ * page shows them and its structured data repeats them. The province links
+ * its page only when the generation that placed the route made one.
  */
-export function detailBreadcrumbs(locale: Locale, publication: RoutePublication | undefined): (Breadcrumb & Pick<DisplayText, 'lang'>)[] {
+export function detailBreadcrumbs(
+  locale: Locale,
+  publication: RoutePublication | undefined,
+  territory?: DetailTerritory,
+): (Breadcrumb & Pick<DisplayText, 'lang'>)[] {
   const catalogue = { name: siteChromeMessages[locale].sections.routes, path: cataloguePath(locale) }
   if (publication === undefined) {
     return [catalogue]
@@ -42,7 +48,13 @@ export function detailBreadcrumbs(locale: Locale, publication: RoutePublication 
   const province = publication.route.municipalities?.[0]?.province
   return [
     catalogue,
-    ...(province ? [{ name: province, lang: 'gl' as const }] : []),
+    ...(province
+      ? [{
+          name: province,
+          lang: 'gl' as const,
+          ...(territory?.province.name === province && { path: territoryPath(locale, territory.province.segments) }),
+        }]
+      : []),
     { name: text, lang, path: detailPath(locale, publication.route.id) },
   ]
 }
@@ -51,7 +63,7 @@ export function detailBreadcrumbs(locale: Locale, publication: RoutePublication 
  * Head for the shown publication, or for the generic shell when there is
  * none: the shell keeps only its language and generic title.
  */
-export function detailHead(locale: Locale, publication: RoutePublication | undefined): DetailHead {
+export function detailHead(locale: Locale, publication: RoutePublication | undefined, territory?: DetailTerritory): DetailHead {
   const text = messages[locale].detail
   if (publication === undefined) {
     return { title: `${text.title} · ${messages[locale].brand}`, htmlAttrs: { lang: locale }, link: [], meta: [], script: [] }
@@ -76,7 +88,7 @@ export function detailHead(locale: Locale, publication: RoutePublication | undef
       ? `${description} ${text.mainMunicipality.replace(/\{(municipality|province)\}/g, (_, key) => (key === 'municipality' ? main.name : main.province))}`
       : description,
     paths: byLocale((target) => detailPath(target, route.id)),
-    breadcrumbs: detailBreadcrumbs(locale, publication),
+    breadcrumbs: detailBreadcrumbs(locale, publication, territory),
   })
 }
 

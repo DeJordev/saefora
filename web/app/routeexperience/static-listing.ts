@@ -7,6 +7,7 @@
  */
 import type { RouteDetail, RouteSummary } from '../../generated/types.gen'
 import { parseGenerationInput } from './detail-page'
+import type { RoutePublication } from './route-publication'
 import type { NamedRoute } from './route-facts'
 
 /** The facts of one route that a generated listing may disclose. */
@@ -37,17 +38,22 @@ async function readGenerationInputs(): Promise<ReadonlyMap<string, string> | und
 }
 
 /**
- * Returns the routes of a route page generation with their concellos, or null
- * outside such a generation or with an empty catalogue. An invalid input fails
- * generation instead of silently omitting its route.
+ * Returns the publications of a route page generation, or null outside such a
+ * generation or with an empty catalogue. An invalid input fails generation
+ * instead of silently omitting its route.
  */
-export async function readPlacedRoutes(read: GenerationInputsReader = readGenerationInputs): Promise<PlacedRoute[] | null> {
+export async function readPublications(read: GenerationInputsReader = readGenerationInputs): Promise<RoutePublication[] | null> {
   const inputs = await read()
   if (inputs === undefined || inputs.size === 0) {
     return null
   }
-  return [...inputs].map(([routeId, content]) => {
-    const { route } = parseGenerationInput(routeId, content)
+  return [...inputs].map(([routeId, content]) => parseGenerationInput(routeId, content))
+}
+
+/** The routes of a route page generation with their concellos, or null without them. */
+export async function readPlacedRoutes(read?: GenerationInputsReader): Promise<PlacedRoute[] | null> {
+  const publications = await readPublications(read)
+  return publications && publications.map(({ route }) => {
     const { id, name, distanceMeters, ascentMeters, intendedDurationMinutes, municipalities } = route
     const naming: NamedRoute = route.origin === 'synced' ? { name, displayName: route.displayName } : { name }
     return { id, ...naming, distanceMeters, ascentMeters, intendedDurationMinutes, ...(municipalities && { municipalities }) }

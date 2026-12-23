@@ -14,6 +14,23 @@ export function territoryScenarios(base) {
       const context = await page.context().browser().newContext({ javaScriptEnabled: false, viewport: { width: 320, height: 800 } })
       try {
         const plain = await context.newPage()
+        // Home and catalogue lead to the index; a route leads back into it.
+        const index = 'Sendeirismo por provincias e concellos'
+        await plain.goto(`${base}/`)
+        await plain.getByRole('link', { name: index, exact: true }).click()
+        await plain.waitForURL(`${base}/sendeirismo/`, { timeout: WAIT_MS })
+        await plain.goto(`${base}/rutas/`)
+        await plain.getByRole('link', { name: index, exact: true }).click()
+        await plain.waitForURL(`${base}/sendeirismo/`, { timeout: WAIT_MS })
+        const [first, ...others] = territoryRoutes
+        await plain.goto(`${base}/rutas/${first.id}/`)
+        await assertFits(plain)
+        for (const { id } of others) {
+          await plain.locator(`a[href="/rutas/${id}/"]`).waitFor({ timeout: WAIT_MS })
+        }
+        await plain.getByRole('link', { name: 'Sendeirismo en Chantada (concello)', exact: true }).waitFor({ timeout: WAIT_MS })
+        await plain.getByRole('navigation').getByRole('link', { name: 'Lugo', exact: true }).click()
+        await plain.waitForURL(`${base}/sendeirismo/lugo/`, { timeout: WAIT_MS })
         await plain.goto(`${base}/sendeirismo/`)
         await assertFits(plain)
         await plain.getByRole('link', { name: 'Lugo', exact: true }).click()

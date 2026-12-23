@@ -34,6 +34,8 @@ function routeTerritoryPaths(directory: string): string[] {
     .flatMap((segments) => publishedLocales.map((locale) => territoryPath(locale, segments)))
 }
 
+const territoryRoutePaths = routeDetailInput ? routeTerritoryPaths(routeDetailInput) : []
+
 // Path tables name every locale; only the published ones have pages.
 const publishedPaths = (paths: Record<Locale, string>) => publishedLocales.map((locale) => paths[locale])
 
@@ -77,6 +79,8 @@ export default defineNuxtConfig({
       // time, so NUXT_PUBLIC_ROUTE_MAP_STYLE_URL must be set when generating
       // them; changing it later requires a rebuild.
       routeMapStyleUrl: 'https://vt-mapabase.idee.es/files/styles/mapaBase_scn_color1_CNIG.json',
+      // Whether pages may link the territory index.
+      hasTerritoryPages: territoryRoutePaths.length > 0,
     },
   },
   experimental: {
@@ -97,7 +101,7 @@ export default defineNuxtConfig({
       // route facts or coordinates.
       routes: [
         ...Object.values(sectionPaths).flatMap(publishedPaths),
-        ...(routeDetailInput ? [...routeDetailPaths(routeDetailInput), ...routeTerritoryPaths(routeDetailInput)] : []),
+        ...(routeDetailInput ? [...routeDetailPaths(routeDetailInput), ...territoryRoutePaths] : []),
       ],
     },
   },

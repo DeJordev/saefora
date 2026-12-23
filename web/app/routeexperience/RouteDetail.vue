@@ -32,6 +32,8 @@ import RouteDetailMap from './RouteDetailMap.vue'
 import RouteFacts from './RouteFacts.vue'
 import RouteForecastContext, { type RefreshState } from './RouteForecastContext.vue'
 import RouteMethodology from './RouteMethodology.vue'
+import RouteTerritoryLinks from './RouteTerritoryLinks.vue'
+import type { DetailTerritory } from './detail-territory'
 import { forecastContext } from './forecast-context'
 import { cataloguePath, type DateRecognition } from './navigation-query'
 import { appliedPolicyVersion } from './route-evaluation'
@@ -45,6 +47,8 @@ const props = defineProps<{
   routeId: string
   /** Guarded static publication; used only when it belongs to routeId. */
   initial?: RoutePublication
+  /** Territory pages and neighbours of routeId, only in generated pages. */
+  territory?: DetailTerritory
   /** Day requested by a shared link of this route. */
   linkedDate?: DateRecognition
   /** Same-tab navigation back to the catalogue; without it the link is ordinary. */
@@ -191,6 +195,7 @@ watch([shownEvaluation, () => shownRoute.value?.id], ([evaluation, id], [, previ
     <RouteBreadcrumbs
       :locale="locale"
       :publication="shownPublication"
+      :territory="territory"
     />
     <h1
       ref="heading"
@@ -270,6 +275,11 @@ watch([shownEvaluation, () => shownRoute.value?.id], ([evaluation, id], [, previ
         ref="observationContext"
         :locale="locale"
         :points="shownRoute.evaluationPoints"
+      />
+      <RouteTerritoryLinks
+        v-if="territory"
+        :locale="locale"
+        :territory="territory"
       />
       <RouteMethodology
         :key="routeId"
