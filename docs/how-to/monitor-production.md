@@ -78,6 +78,7 @@ O script de copia da máquina externa envía directamente o aviso coa etapa fall
 | Dispoñibilidade caída con aviso de `saefora-api.service` | `journalctl -u saefora-api.service`; se hai un esquema incompatible tras un despregamento, mira [despregar e reverter](deploy-and-rollback.md). |
 | Frescura caída con aviso de `saefora-forecast-sync.service` | Fallo de sincronización: consulta [executar unha sincronización](run-sync.md). |
 | Frescura caída sen avisos | MeteoSIX non publica ou o temporizador non corre: `systemctl list-timers 'saefora-*'`. |
+| Aviso de `saefora-web-regenerate.service` ou `saefora-indexnow.service` | `journalctl -u saefora-web-regenerate.service -u saefora-indexnow.service -n 100`. Se falla a rexeneración, a versión anterior segue activa. En IndexNow só falla a configuración local; as respostas distintas de `200`/`202` reinténtanse a noite seguinte sen avisar. |
 | Aviso dunha copia | A etapa indicada sinala se fallou SSH, Restic ou a verificación. |
 
 Volver ás [guías](README.md).

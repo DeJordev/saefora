@@ -57,18 +57,19 @@ sudo sh ~/saefora-deploy/bootstrap/provision-vps.sh --admin "$USER" \
   --deploy-key ~/saefora-deploy/deploy.pub --backup-key ~/saefora-deploy/backup.pub
 ```
 
-Before changing anything, the script checks that the host runs Debian 13, that you are root, that the admin already has an authorized `ed25519` key, and that each key file holds exactly one `ed25519` key (the only type `sshd` accepts afterward). If any check fails, it exits `2` without touching the host. It then:
+Before changing anything, the script checks that the host runs Debian 13, that you are root, that the CPU is `x86_64` or `arm64`, that the admin already has an authorized `ed25519` key, and that each key file holds exactly one `ed25519` key (the only type `sshd` accepts afterward). If any check fails, it exits `2` without touching the host. It then:
 
-1. Installs `rsync`, `curl`, `sudo`, `nftables`, `unattended-upgrades`, and `systemd-timesyncd` from Debian, plus PostgreSQL 18 and PostGIS from the official PGDG repository.
+1. Installs `rsync`, `curl`, `sudo`, `nftables`, `unattended-upgrades`, `systemd-timesyncd`, and `xz-utils` from Debian, plus PostgreSQL 18 and PostGIS from the official PGDG repository.
 2. Synchronizes the clock in UTC and applies kernel hardening ([`sysctl`](../../../deploy/sysctl/90-saefora-hardening.conf)) and [unattended security upgrades](../../../deploy/apt/50unattended-upgrades-saefora), without automatic reboots.
-3. Creates accounts `saefora`, `saefora-caddy`, `saefora-web`, `saefora_backup`, and `saefora_deploy`, and `/opt/saefora/releases` (`root:saefora_deploy`, mode `1775`).
-4. Creates roles `saefora` (non-superuser) and `saefora_backup` (read-only via `pg_read_all_data` over local *peer* auth), the `saefora` database, and the PostGIS extension (which the first migration cannot create without superuser privileges).
-5. Creates `/etc/saefora/saefora.env` (`root:saefora`, `0640`) with a new database password and `ROUTE_PUBLICATION_TOKEN_KEY` (never printed), and `/etc/saefora/telegram.env` (`root:root`, `0600`). It never overwrites an existing file: the password in its `DATABASE_URL` is assigned to the `saefora` role.
-6. Installs as root, outside uploaded releases, `saefora-activate`, `saefora-rollback`, the forced command `saefora-vps-export-backup`, their shared library, and the `systemd` units; enables the API and Caddy without starting them (no release exists yet).
-7. Validates the firewall with `nft -c`, loads it, and includes it from `/etc/nftables.conf` on boot.
-8. Installs authorized keys for `saefora_deploy` and `saefora_backup` owned by root so neither account can alter them (using the shape in [`authorized_keys.example`](../../../deploy/backup/authorized_keys.example) for backup). Then validates with `visudo -cf` and installs [`sudoers`](../../../deploy/sudoers/saefora-deploy), allowing `saefora_deploy` to run only `saefora-activate` as root.
-9. Installs `sshd` hardening and `05-saefora-admin.conf` (keeping the admin in `AllowUsers`) only if `sshd -t` passes, then reloads `sshd`.
-10. Finishes by running `SAEFORA_HOST_VERIFY=1 host-config.test.sh` and printing `provisioned`. Units cannot be verified until a release supplies their binaries.
+3. Creates accounts `saefora`, `saefora-caddy`, `saefora-web`, `saefora_backup`, and `saefora_deploy`, `/var/lib/saefora-web` (`root:root`, `0755`), `/etc/saefora/indexnow` (`root:root`, `0755`), and `/opt/saefora/releases` (`root:saefora_deploy`, mode `1775`).
+4. Downloads Node.js 24.19.0 (`linux-x64` or `linux-arm64`) over HTTPS, verifies its pinned SHA-256 checksum, and installs it at `/opt/saefora/node` (`root:root`, non-writable by non-root) solely for `saefora-web` during nightly regeneration and IndexNow. Rerunning does not re-download when that version is already installed.
+5. Creates roles `saefora` (non-superuser) and `saefora_backup` (read-only via `pg_read_all_data` over local *peer* auth), the `saefora` database, and the PostGIS extension (which the first migration cannot create without superuser privileges).
+6. Creates `/etc/saefora/saefora.env` (`root:saefora`, `0640`) with a new database password and `ROUTE_PUBLICATION_TOKEN_KEY` (never printed), `/etc/saefora/telegram.env` (`root:root`, `0600`), and the public IndexNow verification file `/etc/saefora/indexnow/<key>.txt` (`root:root`, `0644`, 32 lowercase hex characters). It never overwrites an existing file: the password in `DATABASE_URL` is assigned to the `saefora` role, and provisioning stops without touching the keys if `/etc/saefora/indexnow` holds more than one `*.txt` file.
+7. Installs as root, outside uploaded releases, `saefora-activate`, `saefora-rollback`, the forced command `saefora-vps-export-backup`, their shared library, and the `systemd` units; enables the API and Caddy without starting them (no release exists yet).
+8. Validates the firewall with `nft -c`, loads it, and includes it from `/etc/nftables.conf` on boot.
+9. Installs authorized keys for `saefora_deploy` and `saefora_backup` owned by root so neither account can alter them (using the shape in [`authorized_keys.example`](../../../deploy/backup/authorized_keys.example) for backup). Then validates with `visudo -cf` and installs [`sudoers`](../../../deploy/sudoers/saefora-deploy), allowing `saefora_deploy` to run only `saefora-activate` as root.
+10. Installs `sshd` hardening and `05-saefora-admin.conf` (keeping the admin in `AllowUsers`) only if `sshd -t` passes, then reloads `sshd`.
+11. Finishes by running `SAEFORA_HOST_VERIFY=1 host-config.test.sh` and printing `provisioned`. Units cannot be verified until a release supplies their binaries.
 
 Before closing your open session, verify from your workstation that the admin can open a new session and that the deploy account can run only its single sudo command:
 
@@ -89,6 +90,7 @@ Fill in the empty values in the files created on the server, starting with `METE
 | `/etc/saefora/saefora.env` | `production.env.example` | `root:saefora`, `0640` |
 | `/etc/saefora/telegram.env` | `telegram.env.example`, with `SAEFORA_ALERT_HOST=vps` | `root:root`, `0600` |
 | `/etc/saefora/caddy.env` | Optional, created manually: [`Caddyfile`](../../../deploy/caddy/Caddyfile) variables for another origin | `root:root`, `0644` |
+| `/etc/saefora/indexnow/<key>.txt` | Generated by `provision-vps.sh` (not a secret; Caddy serves it at `/<key>.txt`) | `root:root`, `0644` |
 
 Templates live in [`deploy/env`](../../../deploy/env) and every application variable is listed in [environment variables](../reference/environment.md). Rotating `ROUTE_PUBLICATION_TOKEN_KEY` changes all public publication tokens.
 
@@ -98,11 +100,12 @@ Run the first [deploy](deploy-and-rollback.md) with `--cold-start` (builds the w
 
 ```sh
 sudo systemctl enable --now saefora-forecast-sync.timer saefora-observations-sync.timer \
-  saefora-forecast-prune.timer saefora-route-reconcile.timer
+  saefora-forecast-prune.timer saefora-route-reconcile.timer \
+  saefora-web-regenerate.timer
 systemctl list-timers 'saefora-*'
 ```
 
-Subsequent deploys use `--auto-web`. Forecast sync only fetches registered targets; see [manage forecast targets](manage-forecast-targets.md).
+`saefora-indexnow.service` is never enabled directly: it runs automatically via `OnSuccess=` after a successful regeneration. Subsequent deploys use `--auto-web`. Forecast sync only fetches registered targets; see [manage forecast targets](manage-forecast-targets.md).
 
 ### Verify the host configuration
 

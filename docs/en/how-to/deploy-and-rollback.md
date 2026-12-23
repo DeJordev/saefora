@@ -63,7 +63,7 @@ Before uploading it checks that the installed `saefora-activate` supports regene
 
 `saefora-web-regenerate.timer` (03:00 UTC) runs [`regenerate.sh`](../../../deploy/scripts/regenerate.sh) as `saefora-web`, with no secrets, database access, or network beyond loopback. It generates the pages from the local API with the live release's code and switches the web atomically; on failure the previous pages stay live and a Telegram alert is sent. It keeps the active and previous generations, does not run during a deployment, and a deployment stops it before the cutover.
 
-It needs Node.js 24.19 in `/opt/saefora/node`, which `provision-vps.sh` does not install yet. Do not enable the timer until it is there.
+`provision-vps.sh` installs SHA-256-verified Node.js 24.19.0 at `/opt/saefora/node` and creates the public IndexNow verification file at `/etc/saefora/indexnow/<key>.txt`. Leave `SAEFORA_INDEXNOW_DIR` unset in `caddy.env`: it only changes where Caddy looks for the key, while provisioning and the notifier keep using `/etc/saefora/indexnow`. On a server provisioned before these steps existed, rerun `provision-vps.sh`, deploy, and enable the timer with `sudo systemctl enable --now saefora-web-regenerate.timer`. After each successful regeneration, `saefora-indexnow.service` runs via `OnSuccess=` as `saefora-web` (no secrets or database access, outbound HTTPS enabled), fingerprints the public HTML of every sitemap URL (ignoring `buildId` and rotated publication tokens), and submits only added, changed, or deleted URLs for `https://saefora.com`. Accepted state (`200` or `202`) persists in `/var/lib/saefora-indexnow/state.json`; any other response is logged and retried the next night without affecting the live site.
 
 ## When something fails
 

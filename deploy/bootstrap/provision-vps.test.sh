@@ -65,12 +65,43 @@ ssh-keygen)
 	grep -q 'ssh-' "$3" 2>/dev/null || { echo "$3 is not a public key file." >&2; exit 1; }
 	sed -n -e 's/.*ssh-ed25519 .*/256 SHA256:test key (ED25519)/p' -e 's/.*ssh-rsa .*/3072 SHA256:test key (RSA)/p' "$3"
 	;;
+uname) echo "${FAKE_ARCH:-x86_64}" ;;
+curl)
+	[ -z "${CURL_FAIL:-}" ] || exit 1
+	out=''
+	while [ "$#" -gt 0 ]; do
+		case "$1" in
+		-o) out="$2"; shift 2 ;;
+		*) shift ;;
+		esac
+	done
+	[ -n "$out" ] && printf 'stub-archive\n' >"$out"
+	;;
+sha256sum)
+	cat >>"$WORK/sha256"
+	[ -z "${SHA256_FAIL:-}" ]
+	;;
+tar)
+	archive=''
+	dest=''
+	while [ "$#" -gt 0 ]; do
+		case "$1" in
+		-C) dest="$2"; shift 2 ;;
+		-*) shift ;;
+		*) [ -z "$archive" ] && archive="$1"; shift ;;
+		esac
+	done
+	stem="$(basename "$archive" .tar.xz)"
+	mkdir -p "$dest/$stem/bin"
+	printf '#!/bin/sh\necho v24.19.0\n' >"$dest/$stem/bin/node"
+	/bin/chmod +x "$dest/$stem/bin/node"
+	;;
 apt.postgresql.org.sh) printf 'Types: deb\n' >"$PREFIX/etc/apt/sources.list.d/pgdg.sources" ;;
 esac
 EOF
 chmod +x "$bin/double"
 for tool in id getent useradd install runuser psql pg_isready sshd visudo ssh-keygen apt-get systemctl \
-	nft sysctl; do
+	nft sysctl uname curl sha256sum tar chown chmod; do
 	ln -s "$bin/double" "$bin/$tool"
 done
 
@@ -89,7 +120,7 @@ fail() {
 # ed25519 key, the key files of the deploy and backup machines, and nothing of
 # Sae Fora yet.
 reset() {
-	rm -rf "$prefix" "$keys" "$work/calls" "$work/sql" "$work/users" "$work/out" "$work/err"
+	rm -rf "$prefix" "$keys" "$work/calls" "$work/sql" "$work/sha256" "$work/users" "$work/out" "$work/err"
 	mkdir -p "$prefix/etc/apt/sources.list.d" "$prefix/etc/apt/apt.conf.d" "$prefix/etc/sysctl.d" \
 		"$prefix/etc/systemd/system" "$prefix/etc/sudoers.d" "$prefix/etc/ssh/sshd_config.d" "$prefix/home/admin/.ssh" \
 		"$prefix/usr/share/postgresql-common/pgdg" "$keys"
@@ -103,6 +134,7 @@ reset() {
 	printf 'admin\npostgres\n' >"$work/users"
 	: >"$work/calls"
 	: >"$work/sql"
+	: >"$work/sha256"
 }
 
 # run <expected-exit> <args...>: provision-vps.sh as root, with the doubles first.
@@ -185,11 +217,17 @@ for case in missing rsa mixed two empty-admin rsa-admin root-admin unknown-admin
 	[ "$case" != unknown-admin ] || grep -q 'account ghost does not exist' "$work/err" || fail 'an unknown administrator is not named'
 done
 
+# Pinned Node.js matches .node-version.
+pinned_node="$(sed -n 's/^node_version=//p' "$script" | head -n 1)"
+expected_node="$(tr -d '[:space:]' <"$here/../../.node-version")"
+[ "$pinned_node" = "$expected_node" ] || fail "node_version '$pinned_node' does not match .node-version '$expected_node'"
+
 # First pass on a fresh host.
 reset
 provision 0
 called 'apt.postgresql.org.sh -y' 'PGDG is not configured'
 called 'apt-get install .*postgresql-18 postgresql-18-postgis-3' 'PostgreSQL 18 and PostGIS 3.7 are not installed'
+called 'apt-get install .*xz-utils' 'xz-utils is not installed for extracting Node.js'
 called 'systemctl enable --now systemd-timesyncd.service' 'time synchronisation is not enabled'
 [ "$(readlink "$prefix/etc/localtime")" = /usr/share/zoneinfo/Etc/UTC ] || fail 'the host clock is not UTC'
 for user in saefora saefora-caddy saefora-web saefora_backup saefora_deploy; do
@@ -197,6 +235,23 @@ for user in saefora saefora-caddy saefora-web saefora_backup saefora_deploy; do
 done
 called 'install -d -o root -g saefora_deploy -m 1775 .*/opt/saefora/releases$' 'releases is not root:saefora_deploy 1775'
 called 'install -d -o root -g root -m 0755 .*/var/lib/saefora-web$' 'the web state root is not root-owned'
+called 'install -d -o root -g root -m 0755 .*/etc/saefora/indexnow' 'the IndexNow directory is not root-owned 0755'
+called "curl -fsSL --proto =https --tlsv1.2 https://nodejs.org/dist/v${expected_node}/node-v${expected_node}-linux-x64.tar.xz -o " \
+	'Node.js x64 archive is not downloaded over TLS'
+before 'sha256sum -c -' 'tar -xJf ' 'Node.js archive is extracted before checksum verification'
+grep -Eq "^[0-9a-f]{64}  .*/node-v${expected_node}-linux-x64\.tar\.xz$" "$work/sha256" ||
+	fail 'Node.js x64 checksum input is missing or malformed'
+called 'chown -R root:root .*/node-v' 'Node.js is not owned by root:root'
+called 'chmod -R a+rX,go-w .*/node-v' 'Node.js permissions are not restricted to root writes'
+[ -x "$prefix/opt/saefora/node/bin/node" ] || fail 'Node.js binary is not installed in /opt/saefora/node/bin/node'
+indexnow_keys="$(find "$prefix/etc/saefora/indexnow" -maxdepth 1 -type f -name '*.txt' 2>/dev/null)"
+[ "$(printf '%s\n' "$indexnow_keys" | grep -c .)" = 1 ] || fail 'expected exactly one IndexNow key file'
+indexnow_base="$(basename "$indexnow_keys" .txt)"
+indexnow_val="$(tr -d '[:space:]' <"$indexnow_keys")"
+printf '%s' "$indexnow_base" | grep -Eq '^[a-f0-9]{32}$' || fail "IndexNow key filename '$indexnow_base' is not 32 hex chars"
+[ "$indexnow_val" = "$indexnow_base" ] || fail 'IndexNow key content does not match its filename'
+called "install -o root -g root -m 0644 .*/${indexnow_base}.txt .*/etc/saefora/indexnow/${indexnow_base}.txt$" \
+	'IndexNow key file is not installed root:root 0644'
 same_file /etc/sysctl.d/90-saefora-hardening.conf sysctl/90-saefora-hardening.conf
 called 'sysctl --system' 'the kernel hardening is not applied'
 same_file /etc/apt/apt.conf.d/50unattended-upgrades-saefora apt/50unattended-upgrades-saefora
@@ -254,6 +309,12 @@ provision 0
 not_called 'useradd' 'a second pass recreates accounts'
 not_called 'apt.postgresql.org.sh' 'a second pass reconfigures PGDG'
 not_called 'saefora.env$' 'a second pass rewrites saefora.env'
+not_called 'curl -fsSL' 'a second pass re-downloads Node.js'
+not_called 'tar -xJf' 'a second pass re-extracts Node.js'
+[ "$(find "$prefix/etc/saefora/indexnow" -maxdepth 1 -type f -name '*.txt')" = "$indexnow_keys" ] ||
+	fail 'a second pass rotated or added an IndexNow key file'
+[ "$(tr -d '[:space:]' <"$indexnow_keys")" = "$indexnow_base" ] ||
+	fail 'a second pass modified the existing IndexNow key file'
 cmp -s "$work/env.first" "$prefix/etc/saefora/saefora.env" || fail 'a second pass changes saefora.env'
 grep -q '^TELEGRAM_BOT_TOKEN=operator-token$' "$prefix/etc/saefora/telegram.env" || fail 'a second pass rewrites telegram.env'
 [ "$(grep -c -F -x 'include "/etc/saefora/saefora.nft"' "$prefix/etc/nftables.conf")" = 1 ] ||
@@ -320,6 +381,52 @@ export VISUDO_FAIL
 provision 1
 unset VISUDO_FAIL
 [ ! -e "$prefix/etc/sudoers.d/saefora-deploy" ] || fail 'rejected sudoers rule was installed'
+
+# arm64 downloads the matching Node.js archive; unsupported architectures fail closed.
+reset
+FAKE_ARCH=aarch64
+export FAKE_ARCH
+provision 0
+unset FAKE_ARCH
+called "curl -fsSL --proto =https --tlsv1.2 https://nodejs.org/dist/v${expected_node}/node-v${expected_node}-linux-arm64.tar.xz -o " \
+	'Node.js arm64 archive is not downloaded'
+[ -x "$prefix/opt/saefora/node/bin/node" ] || fail 'Node.js arm64 binary is not installed'
+
+reset
+FAKE_ARCH=riscv64
+export FAKE_ARCH
+provision 2
+unset FAKE_ARCH
+not_called 'apt-get' 'unsupported architecture was rejected after installing packages'
+not_called 'useradd' 'unsupported architecture was rejected after creating accounts'
+not_called 'curl -fsSL' 'unsupported architecture tried to download Node.js'
+[ ! -e "$prefix/opt/saefora/node" ] || fail 'unsupported architecture installed Node.js'
+
+# A different installed Node.js version is replaced, not nested into.
+reset
+mkdir -p "$prefix/opt/saefora/node/bin"
+printf '#!/bin/sh\necho v22.0.0\n' >"$prefix/opt/saefora/node/bin/node"
+/bin/chmod +x "$prefix/opt/saefora/node/bin/node"
+provision 0
+[ "$("$prefix/opt/saefora/node/bin/node" -v)" = "v$expected_node" ] || fail 'an older Node.js was not replaced'
+
+# A failed Node.js checksum never extracts or installs the archive.
+reset
+SHA256_FAIL=1
+export SHA256_FAIL
+provision 1
+unset SHA256_FAIL
+not_called 'tar -xJf' 'archive with bad checksum was extracted'
+[ ! -e "$prefix/opt/saefora/node" ] || fail 'archive with bad checksum was installed'
+
+# Multiple IndexNow key files fail closed without rotating or removing them.
+reset
+mkdir -p "$prefix/etc/saefora/indexnow"
+printf 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n' >"$prefix/etc/saefora/indexnow/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.txt"
+printf 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n' >"$prefix/etc/saefora/indexnow/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.txt"
+provision 1
+[ "$(find "$prefix/etc/saefora/indexnow" -maxdepth 1 -type f -name '*.txt' | wc -l | tr -d ' ')" = 2 ] ||
+	fail 'multiple IndexNow key files were altered on failure'
 
 # Relative key paths resolve from the caller's working directory before cd /.
 reset

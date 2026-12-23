@@ -78,6 +78,7 @@ The backup script on the external host sends its own alert naming the failed sta
 | Readiness down with `saefora-api.service` alert | `journalctl -u saefora-api.service`; for a schema mismatch after deploy, follow [deploy and rollback](deploy-and-rollback.md). |
 | Freshness down with `saefora-forecast-sync.service` alert | Sync failure: see [run and read a forecast sync](run-sync.md). |
 | Freshness down, no alerts | MeteoSIX is not publishing or the timer stopped: `systemctl list-timers 'saefora-*'`. |
+| `saefora-web-regenerate.service` or `saefora-indexnow.service` alert | `journalctl -u saefora-web-regenerate.service -u saefora-indexnow.service -n 100`. A failed regeneration leaves the previous pages live. IndexNow only fails on local configuration errors; non-`200`/`202` responses retry the next night without alerting. |
 | Backup alert | The stage in the message tells you whether SSH, Restic, or verification failed. |
 
 Back to [how-to guides](README.md).

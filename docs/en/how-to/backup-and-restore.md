@@ -74,7 +74,7 @@ Replacing the production database loses everything written after the backup. It 
    ```sh
    sudo systemctl stop saefora-api.service saefora-forecast-sync.timer \
      saefora-observations-sync.timer saefora-forecast-prune.timer \
-     saefora-route-reconcile.timer
+     saefora-route-reconcile.timer saefora-web-regenerate.timer
    ```
 
 2. Set the current database aside without dropping it, as `postgres`:
@@ -90,7 +90,8 @@ Replacing the production database loses everything written after the backup. It 
    sudo systemctl start saefora-api.service
    curl -fsS http://127.0.0.1:8080/api/v1/health/ready
    sudo systemctl start saefora-forecast-sync.timer saefora-observations-sync.timer \
-     saefora-forecast-prune.timer saefora-route-reconcile.timer
+     saefora-forecast-prune.timer saefora-route-reconcile.timer \
+     saefora-web-regenerate.timer
    ```
 
 5. Once production is healthy, drop `saefora_replaced`.

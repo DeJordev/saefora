@@ -63,7 +63,7 @@ Antes de subir comproba que o `saefora-activate` instalado admite a rexeneració
 
 `saefora-web-regenerate.timer` (03:00 UTC) executa [`regenerate.sh`](../../deploy/scripts/regenerate.sh) como `saefora-web`, sen segredos, base de datos nin rede fóra do *loopback*. Xera as páxinas desde a API local co código da versión activa e cambia a web de forma atómica; se falla, segue servindo a anterior e avisa por Telegram. Conserva a xeración activa e a anterior, non se executa durante un despregamento e o despregamento detéñao antes do corte.
 
-Require Node.js 24.19 en `/opt/saefora/node`, que `provision-vps.sh` aínda non instala. Ata que estea, non actives o temporizador.
+`provision-vps.sh` instala Node.js 24.19.0 verificado por SHA-256 en `/opt/saefora/node` e xera a clave pública de IndexNow en `/etc/saefora/indexnow/<clave>.txt`. Non definas `SAEFORA_INDEXNOW_DIR` en `caddy.env`: só cambia onde Caddy busca a clave, mentres a provisión e o notificador seguen usando `/etc/saefora/indexnow`. Nun servidor preparado antes de que existisen estes pasos, volve executar `provision-vps.sh`, desprega e activa o temporizador con `sudo systemctl enable --now saefora-web-regenerate.timer`. Tras cada rexeneración correcta, `saefora-indexnow.service` execútase vía `OnSuccess=` como `saefora-web` (sen segredos nin acceso á base, pero con saída HTTPS), calcula unha pegada do HTML público de cada URL do sitemap (ignorando `buildId` e o token de publicación rotado) e envía só as URL engadidas, cambiadas ou eliminadas desde `https://saefora.com`. O estado aceptado (`200` ou `202`) gárdase en `/var/lib/saefora-indexnow/state.json`; calquera outra resposta queda rexistrada e reinténtase a noite seguinte sen afectar á web.
 
 ## Que pasa se falla
 

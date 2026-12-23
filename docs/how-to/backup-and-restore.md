@@ -74,7 +74,7 @@ Substituír a base de produción perde todo o escrito desde a copia. É unha dec
    ```sh
    sudo systemctl stop saefora-api.service saefora-forecast-sync.timer \
      saefora-observations-sync.timer saefora-forecast-prune.timer \
-     saefora-route-reconcile.timer
+     saefora-route-reconcile.timer saefora-web-regenerate.timer
    ```
 
 2. Aparta a base actual sen borrala, como `postgres`:
@@ -90,7 +90,8 @@ Substituír a base de produción perde todo o escrito desde a copia. É unha dec
    sudo systemctl start saefora-api.service
    curl -fsS http://127.0.0.1:8080/api/v1/health/ready
    sudo systemctl start saefora-forecast-sync.timer saefora-observations-sync.timer \
-     saefora-forecast-prune.timer saefora-route-reconcile.timer
+     saefora-forecast-prune.timer saefora-route-reconcile.timer \
+     saefora-web-regenerate.timer
    ```
 
 5. Cando confirmes que produción vai ben, borra `saefora_replaced`.

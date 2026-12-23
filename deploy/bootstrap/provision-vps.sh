@@ -12,10 +12,11 @@
 # It installs Debian's base tools and PostgreSQL 18 + PostGIS 3.7 from PGDG,
 # sets the clock to UTC with systemd-timesyncd, and installs from deploy/ the
 # sysctl and automatic-update policies, the accounts and /opt/saefora layout,
-# the database roles, database and PostGIS extension, the environment files,
-# the root-owned host commands, the systemd units (services enabled, not
-# started; timers wait for the first release), the nftables edge, the SSH keys,
-# the sudoers rule and, last, the sshd hardening. sysctl precedes sudoers,
+# the database roles, database and PostGIS extension, pinned Node.js 24.19.0
+# under /opt/saefora/node, the environment files and IndexNow key file under
+# /etc/saefora/indexnow/<key>.txt, the root-owned host commands, the systemd
+# units (services enabled, not started; timers wait for the first release), the
+# nftables edge, the SSH keys, the sudoers rule and, last, the sshd hardening. sysctl precedes sudoers,
 # because the activation relies on fs.protected_hardlinks; the keys precede
 # sshd, and each of nftables, sudoers and sshd is installed only after
 # `nft -c`, `visudo -cf` and `sshd -t` accept it. It ends with
@@ -36,6 +37,9 @@ program=provision-vps
 deploy="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 p="${SAEFORA_PROVISION_PREFIX:-}"
 usage='usage: provision-vps.sh --admin <user> --deploy-key <file> [--backup-key <file>]'
+node_version=24.19.0
+node_sha256_x64=14b342e71204f811bde6153be8e04b62aef63c236fef92b55f9c83154b409647
+node_sha256_arm64=01443c1e1a29e531ccad5a46fefa6df490d2189c49f7955904aecdbb0fe86fdc
 
 say() {
 	printf '%s: %s\n' "$program" "$1" >&2
@@ -86,6 +90,11 @@ preflight() {
 	codename="$(sed -n 's/^VERSION_CODENAME=//p' "$p/etc/os-release" 2>/dev/null)"
 	grep -q '^ID=debian$' "$p/etc/os-release" 2>/dev/null && [ "$codename" = trixie ] ||
 		die 2 'this host is not Debian 13 (trixie)'
+	case "$(uname -m)" in
+	x86_64) arch=x64; sha256="$node_sha256_x64" ;;
+	aarch64 | arm64) arch=arm64; sha256="$node_sha256_arm64" ;;
+	*) die 2 'unsupported CPU architecture for Node.js' ;;
+	esac
 	command -v ssh-keygen >/dev/null || die 2 'ssh-keygen is missing; this host has no OpenSSH to harden'
 	case "$admin" in
 	root | '' | [!a-z_]* | *[!a-z0-9_-]*) die 2 "--admin must name a non-root login account" ;;
@@ -107,7 +116,7 @@ apt_install() {
 install_packages() {
 	DEBIAN_FRONTEND=noninteractive apt-get update >/dev/null || die 1 'apt-get update failed'
 	apt_install ca-certificates curl rsync sudo nftables openssh-server unattended-upgrades \
-		systemd-timesyncd util-linux postgresql-common
+		systemd-timesyncd util-linux xz-utils postgresql-common
 	if [ ! -e "$p/etc/apt/sources.list.d/pgdg.sources" ] && [ ! -e "$p/etc/apt/sources.list.d/pgdg.list" ]; then
 		"$p/usr/share/postgresql-common/pgdg/apt.postgresql.org.sh" -y >/dev/null || die 1 'cannot add PGDG'
 	fi
@@ -137,9 +146,37 @@ create_layout() {
 	account saefora-web --system --home-dir /nonexistent --shell /usr/sbin/nologin
 	account saefora_backup --system --create-home --home-dir /home/saefora_backup --shell /bin/sh
 	account saefora_deploy --create-home --home-dir /home/saefora_deploy --shell /bin/sh
-	install -d -o root -g root -m 0755 "$p/opt/saefora" "$p/etc/saefora" "$p/usr/local/lib/saefora" "$p/usr/local/sbin"
-	install -d -o root -g root -m 0755 "$p/var/lib/saefora-web"
+	install -d -o root -g root -m 0755 "$p/opt/saefora" "$p/etc/saefora" "$p/etc/saefora/indexnow" \
+		"$p/usr/local/lib/saefora" "$p/usr/local/sbin" "$p/var/lib/saefora-web"
 	install -d -o root -g saefora_deploy -m 1775 "$p/opt/saefora/releases"
+}
+
+install_node() {
+	node_dir="$p/opt/saefora/node"
+	if [ -x "$node_dir/bin/node" ] && [ "$("$node_dir/bin/node" -v 2>/dev/null || true)" = "v$node_version" ]; then
+		return 0
+	fi
+	archive="node-v$node_version-linux-$arch.tar.xz"
+	curl -fsSL --proto =https --tlsv1.2 "https://nodejs.org/dist/v$node_version/$archive" -o "$stage/$archive" || die 1 "cannot download $archive"
+	printf '%s  %s\n' "$sha256" "$stage/$archive" | sha256sum -c - >/dev/null || die 1 "checksum mismatch for $archive"
+	mkdir -p "$stage/node" && tar -xJf "$stage/$archive" -C "$stage/node" || die 1 "cannot extract $archive"
+	extracted="$stage/node/node-v$node_version-linux-$arch"
+	chown -R root:root "$extracted" && chmod -R a+rX,go-w "$extracted" || die 1 'cannot set Node.js permissions'
+	rm -rf "$node_dir.new" && mv "$extracted" "$node_dir.new" && rm -rf "$node_dir" && mv "$node_dir.new" "$node_dir" || die 1 'cannot install Node.js'
+}
+
+write_indexnow_key() {
+	key_dir="$p/etc/saefora/indexnow"
+	count=0
+	for f in "$key_dir"/*.txt; do
+		[ -e "$f" ] || continue
+		count=$((count + 1))
+	done
+	[ "$count" -le 1 ] || die 1 "expected at most one IndexNow key file in $key_dir"
+	[ "$count" -eq 0 ] || return 0
+	key="$(LC_ALL=C tr -dc 'a-f0-9' </dev/urandom | head -c 32)"
+	printf '%s\n' "$key" >"$stage/$key.txt"
+	install -o root -g root -m 0644 "$stage/$key.txt" "$key_dir/$key.txt"
 }
 
 # write_environment creates saefora.env with fresh secrets and telegram.env
@@ -244,7 +281,9 @@ trap 'rm -rf "$stage"' EXIT
 install_packages
 configure_system
 create_layout
+install_node
 write_environment
+write_indexnow_key
 provision_database
 install_host_commands
 install_firewall
