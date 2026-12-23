@@ -15,7 +15,9 @@
 # tools/caddy/go.mod for linux/$GOARCH (amd64 by default), stages them with
 # the Caddy configuration, the failure notifier, the backup export and restore
 # commands, the migrations, the host scripts and the public/, artifacts/ and
-# errors/ of the web release, uploads the stage once with plain rsync to the
+# errors/ of the web release, plus generator/ (the web sources and their
+# production dependencies for linux/$GOARCH, for the nightly regeneration on
+# the VPS), uploads the stage once with plain rsync to the
 # deploy account's new /opt/saefora/releases/<id>/ and runs the root-owned
 # /usr/local/sbin/saefora-activate <id>, the account's only sudo command.
 # Every SSH connection requires the hybrid post-quantum key exchange, AEAD
@@ -133,6 +135,11 @@ if [ -n "${SAEFORA_DEPLOY_KNOWN_HOSTS:-}" ]; then
 		die 2 'SAEFORA_DEPLOY_KNOWN_HOSTS must be an absolute path without spaces'
 	ssh_options="$ssh_options -o UserKnownHostsFile=$SAEFORA_DEPLOY_KNOWN_HOSTS"
 fi
+case "${GOARCH:-amd64}" in
+amd64) node_cpu=x64 ;;
+arm64) node_cpu=arm64 ;;
+*) die 2 'GOARCH must be amd64 or arm64' ;;
+esac
 [ -z "${SAEFORA_SITE_ORIGIN:-}" ] || export SAEFORA_SITE_ORIGIN
 if [ "$mode" = web ]; then
 	for dir in public artifacts errors; do
@@ -203,17 +210,37 @@ assemble() {
 		"$stage/deploy/caddy/"
 	cp "$repo/deploy/systemd/notify-failure.sh" "$stage/deploy/systemd/"
 	cp "$repo/deploy/backup/vps-export-backup.sh" "$repo/deploy/backup/restore-backup.sh" "$stage/deploy/backup/"
-	cp "$script_dir/activate.sh" "$script_dir/rollback.sh" "$script_dir/host-release.sh" "$stage/deploy/scripts/"
+	cp "$script_dir/activate.sh" "$script_dir/rollback.sh" "$script_dir/host-release.sh" \
+		"$script_dir/regenerate.sh" "$stage/deploy/scripts/"
 	cp -R "$repo/db/migrations" "$stage/db/"
 	cp -R "$web/public" "$web/artifacts" "$web/errors" "$stage/web/"
+}
+
+# assemble_generator stages what regenerate.sh runs. Dependencies are installed
+# here for the VPS platform, so the server needs no registry access. Install
+# scripts would run for the wrong platform and links are refused at activation.
+assemble_generator() {
+	generator="$stage/generator"
+	mkdir -p "$generator"
+	for item in app generated public scripts nuxt.config.ts tsconfig.json package.json package-lock.json; do
+		cp -R "$repo/web/$item" "$generator/" || return 1
+	done
+	rm -f "$generator"/scripts/*.test.mjs
+	(cd "$generator" && npm ci --omit=dev --ignore-scripts --os=linux --cpu="$node_cpu" --libc=glibc) || return 1
+	find "$generator/node_modules" -type d -name .bin -prune -exec rm -rf {} + || return 1
+	[ -z "$(find "$generator" -type l)" ]
 }
 
 [ "$mode" = web ] || generate_web
 (build) || die 1 'build failed; nothing was uploaded'
 assemble
+assemble_generator || die 1 'generator packaging failed; nothing was uploaded'
 release_complete "$stage" || die 1 'staged release is incomplete; nothing was uploaded'
 remote_ssh -- "$host" "test ! -e $remote" ||
 	die 1 "release $id already exists on $host or the host is unreachable; nothing was uploaded"
+# An older activation would never create the live-web link Caddy now serves.
+remote_ssh -- "$host" 'grep -q prepare_live_web /usr/local/sbin/saefora-activate' ||
+	die 1 "$host cannot activate this release; run provision-vps.sh there first. Nothing was uploaded"
 rsync -rlt -e "ssh $ssh_options" -- "$stage/" "$host:$remote/" ||
 	die 1 "upload failed; the live release is unchanged and $remote may hold a partial copy"
 say "uploaded release $id; activating"

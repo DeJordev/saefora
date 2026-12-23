@@ -116,7 +116,7 @@ release() {
 
 # reset: release `old` is live and ready; `new` is uploaded and not active.
 reset() {
-	rm -rf "$root" "$pre_deploy" "$work"/calls "$work"/pending "$work"/ready-* "$work"/out "$work"/err
+	rm -rf "$root" "$pre_deploy" "$work"/calls "$work"/pending "$work"/ready-* "$work"/out "$work"/err "$work"/web-state
 	mkdir -p "$root/releases"
 	release old
 	release new
@@ -132,6 +132,7 @@ run() {
 	status=0
 	env PATH="$bin:/usr/bin:/bin" WORK="$work" ROOT="$root" EXPECT_DSN="$dsn" \
 		SAEFORA_ROOT="$root" SAEFORA_ENV_FILE="$env_file" SAEFORA_PRE_DEPLOY_DIR="$pre_deploy" \
+		SAEFORA_WEB_STATE_DIR="$work/web-state" \
 		SAEFORA_READY_ATTEMPTS=2 SAEFORA_READY_INTERVAL=0 \
 		"$@" >"$work/out" 2>"$work/err" || status=$?
 	[ "$status" -eq "$expected" ] || fail "exit $status, want $expected for: $*"
@@ -375,6 +376,37 @@ ln -s releases/new "$root/current"
 : >"$work/calls"
 run 1 SYSTEMCTL_FAIL_EDGE_ON=old "$rollback" --confirm-db-restore --dump "$pre_deploy/new.dump" --release old
 said 'saefora-caddy.service failed to start' 'restore fails when edge fails to start'
+
+# Each release serves its own web state, which starts as the web it shipped;
+# only the live release and the previous one keep theirs, and a running
+# regeneration is stopped before the cutover.
+state="$work/web-state"
+reset
+mkdir -p "$state/older" "$state/old"
+ln -s /nowhere "$root/releases/new/live-web"
+touch "$work/ready-new"
+run 0 "$activate" new
+[ "$(readlink "$root/releases/new/live-web")" = "$state/new/current" ] || fail 'release does not serve its own web state'
+[ "$(readlink "$state/new/current")" = "$root/releases/new/web" ] || fail 'web state does not start at the shipped web'
+[ -f "$state/new/.saefora-route-pages" ] || fail 'web state is not owned by the generator'
+called "chown -R -h saefora-web:saefora-web $state/.new.new" 'web state belongs to the generator'
+[ -d "$state/old" ] && [ ! -e "$state/older" ] || fail 'web state retention'
+before 'systemctl stop saefora-web-regenerate.service @old' 'systemctl stop saefora-api.service' 'regeneration stops first'
+
+# A rollback keeps the generated web the previous release already had.
+reset
+mkdir -p "$state/old/releases/g1"
+ln -s releases/g1 "$state/old/current"
+run 1 "$activate" new
+[ "$(readlink "$state/old/current")" = releases/g1 ] || fail 'rollback lost the generated web'
+
+# A database restore prepares the web state of a release that lost it.
+reset
+mkdir -p "$pre_deploy"
+printf 'custom-dump' >"$pre_deploy/new.dump"
+run 0 "$rollback" --confirm-db-restore --dump "$pre_deploy/new.dump" --release old
+[ "$(readlink "$state/old/current")" = "$root/releases/old/web" ] || fail 'restore did not prepare the web state'
+called 'systemctl stop saefora-web-regenerate.service' 'restore stops the regeneration'
 
 if [ "$failures" -ne 0 ]; then
 	printf 'activate: %d check(s) failed\n' "$failures" >&2

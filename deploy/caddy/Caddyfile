@@ -9,7 +9,9 @@
 #   SAEFORA_WWW_ADDRESS      Secondary www block address (default: www.saefora.com)
 #   SAEFORA_CANONICAL_HOST   Canonical target host for www redirect (default: saefora.com)
 #   SAEFORA_API_UPSTREAM     Loopback upstream for Go API & route check (default: 127.0.0.1:8080)
-#   SAEFORA_WEB_RELEASE_DIR  Active static release root containing public/, artifacts/, errors/
+#   SAEFORA_WEB_RELEASE_DIR  Active static release root containing public/, artifacts/, errors/.
+#                            The default is the live release's web state, which
+#                            the nightly regeneration replaces atomically.
 #   SAEFORA_TLS_POLICY       TLS snippet for both site blocks (default: pqc). Only
 #                            local tests set plain_http, because Caddy rejects
 #                            TLS settings on http:// addresses; an unknown value
@@ -53,8 +55,8 @@ import ./route-errors.caddy
 		Permissions-Policy "geolocation=(), camera=(), microphone=(), payment=(), usb=()"
 	}
 
-	root * {$SAEFORA_WEB_RELEASE_DIR:/opt/saefora/current/web}/public
-	import saefora_route_guard {$SAEFORA_API_UPSTREAM:127.0.0.1:8080} {$SAEFORA_WEB_RELEASE_DIR:/opt/saefora/current/web}/artifacts
+	root * {$SAEFORA_WEB_RELEASE_DIR:/opt/saefora/current/live-web}/public
+	import saefora_route_guard {$SAEFORA_API_UPSTREAM:127.0.0.1:8080} {$SAEFORA_WEB_RELEASE_DIR:/opt/saefora/current/live-web}/artifacts
 
 	@saeforaAppFallback path /200.html /404.html
 	handle @saeforaAppFallback {
@@ -82,7 +84,7 @@ import ./route-errors.caddy
 		file_server
 	}
 
-	import saefora_route_errors {$SAEFORA_WEB_RELEASE_DIR:/opt/saefora/current/web}/errors {$SAEFORA_WEB_RELEASE_DIR:/opt/saefora/current/web}/public
+	import saefora_route_errors {$SAEFORA_WEB_RELEASE_DIR:/opt/saefora/current/live-web}/errors {$SAEFORA_WEB_RELEASE_DIR:/opt/saefora/current/live-web}/public
 }
 
 {$SAEFORA_WWW_ADDRESS:www.saefora.com} {

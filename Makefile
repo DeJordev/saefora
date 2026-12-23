@@ -122,6 +122,7 @@ test:
 	./deploy/host-config.test.sh
 	./deploy/systemd/notify-failure.test.sh
 	./deploy/scripts/activate.test.sh
+	./deploy/scripts/regenerate.test.sh
 	./deploy/scripts/deploy.test.sh
 	./deploy/backup/backup.test.sh
 	./deploy/bootstrap/provision-vps.test.sh

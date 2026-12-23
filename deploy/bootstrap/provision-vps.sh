@@ -134,9 +134,11 @@ account() {
 create_layout() {
 	account saefora --system --home-dir /nonexistent --shell /usr/sbin/nologin
 	account saefora-caddy --system --home-dir /nonexistent --shell /usr/sbin/nologin
+	account saefora-web --system --home-dir /nonexistent --shell /usr/sbin/nologin
 	account saefora_backup --system --create-home --home-dir /home/saefora_backup --shell /bin/sh
 	account saefora_deploy --create-home --home-dir /home/saefora_deploy --shell /bin/sh
 	install -d -o root -g root -m 0755 "$p/opt/saefora" "$p/etc/saefora" "$p/usr/local/lib/saefora" "$p/usr/local/sbin"
+	install -d -o root -g root -m 0755 "$p/var/lib/saefora-web"
 	install -d -o root -g saefora_deploy -m 1775 "$p/opt/saefora/releases"
 }
 
@@ -248,9 +250,9 @@ install_host_commands
 install_firewall
 install_access
 units_ready=1
-if [ ! -e "$p/opt/saefora/current" ]; then
+if [ ! -x "$p/opt/saefora/current/deploy/scripts/regenerate.sh" ]; then
 	units_ready=0
-	say 'no release yet: run provision-vps.sh again after the first deployment to verify the units'
+	say 'live release lacks unit commands: run provision-vps.sh again after deploying to verify the units'
 fi
 SAEFORA_HOST_VERIFY=1 SAEFORA_HOST_VERIFY_UNITS="$units_ready" sh "$deploy/host-config.test.sh" ||
 	die 1 'host verification failed'

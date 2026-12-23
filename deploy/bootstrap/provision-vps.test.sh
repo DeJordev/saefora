@@ -192,10 +192,11 @@ called 'apt.postgresql.org.sh -y' 'PGDG is not configured'
 called 'apt-get install .*postgresql-18 postgresql-18-postgis-3' 'PostgreSQL 18 and PostGIS 3.7 are not installed'
 called 'systemctl enable --now systemd-timesyncd.service' 'time synchronisation is not enabled'
 [ "$(readlink "$prefix/etc/localtime")" = /usr/share/zoneinfo/Etc/UTC ] || fail 'the host clock is not UTC'
-for user in saefora saefora-caddy saefora_backup saefora_deploy; do
+for user in saefora saefora-caddy saefora-web saefora_backup saefora_deploy; do
 	called "useradd .* $user\$" "account $user is not created"
 done
 called 'install -d -o root -g saefora_deploy -m 1775 .*/opt/saefora/releases$' 'releases is not root:saefora_deploy 1775'
+called 'install -d -o root -g root -m 0755 .*/var/lib/saefora-web$' 'the web state root is not root-owned'
 same_file /etc/sysctl.d/90-saefora-hardening.conf sysctl/90-saefora-hardening.conf
 called 'sysctl --system' 'the kernel hardening is not applied'
 same_file /etc/apt/apt.conf.d/50unattended-upgrades-saefora apt/50unattended-upgrades-saefora
@@ -260,12 +261,21 @@ grep -q '^TELEGRAM_BOT_TOKEN=operator-token$' "$prefix/etc/saefora/telegram.env"
 grep -F -q "\\set saefora_password '$password'" "$work/sql" || fail 'a second pass changes the role password'
 called 'host-config SAEFORA_HOST_VERIFY=1 UNITS=0' 'a second pass does not verify the host'
 
-# Once a release is live, the units are verified too.
+# Once a release is live without regenerate.sh (pre-SV-09 upgrade), unit
+# verification stays deferred until the release ships all unit commands.
 : >"$work/calls"
 mkdir "$prefix/opt/saefora/releases/first"
 ln -s releases/first "$prefix/opt/saefora/current"
 provision 0
-called 'host-config SAEFORA_HOST_VERIFY=1 UNITS=1' 'the units are not verified with a live release'
+called 'host-config SAEFORA_HOST_VERIFY=1 UNITS=0' 'units are verified before a release ships regenerate.sh'
+
+# Once the live release ships an executable regenerate.sh, units are verified.
+: >"$work/calls"
+mkdir -p "$prefix/opt/saefora/releases/first/deploy/scripts"
+: >"$prefix/opt/saefora/releases/first/deploy/scripts/regenerate.sh"
+chmod 0755 "$prefix/opt/saefora/releases/first/deploy/scripts/regenerate.sh"
+provision 0
+called 'host-config SAEFORA_HOST_VERIFY=1 UNITS=1' 'the units are not verified with a complete live release'
 
 # An existing saefora.env is the source of the role password and stays untouched.
 reset

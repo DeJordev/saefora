@@ -6,7 +6,7 @@ This runbook covers provisioning the production server and the external backup h
 
 | Host | Contents |
 |---|---|
-| Production | PostgreSQL 18 with PostGIS 3.7, pinned Caddy, Go binaries, static web releases, `systemd` timers, and `nftables`. No Node.js or source code. |
+| Production | PostgreSQL 18 with PostGIS 3.7, pinned Caddy, Go binaries, static web releases, `systemd` timers, and `nftables`. Node.js only for the nightly web regeneration. |
 | External backup | Restic, daily backup pull, and Uptime Kuma. |
 
 ## Before reprovisioning an existing server
@@ -61,7 +61,7 @@ Before changing anything, the script checks that the host runs Debian 13, that y
 
 1. Installs `rsync`, `curl`, `sudo`, `nftables`, `unattended-upgrades`, and `systemd-timesyncd` from Debian, plus PostgreSQL 18 and PostGIS from the official PGDG repository.
 2. Synchronizes the clock in UTC and applies kernel hardening ([`sysctl`](../../../deploy/sysctl/90-saefora-hardening.conf)) and [unattended security upgrades](../../../deploy/apt/50unattended-upgrades-saefora), without automatic reboots.
-3. Creates accounts `saefora`, `saefora-caddy`, `saefora_backup`, and `saefora_deploy`, and `/opt/saefora/releases` (`root:saefora_deploy`, mode `1775`).
+3. Creates accounts `saefora`, `saefora-caddy`, `saefora-web`, `saefora_backup`, and `saefora_deploy`, and `/opt/saefora/releases` (`root:saefora_deploy`, mode `1775`).
 4. Creates roles `saefora` (non-superuser) and `saefora_backup` (read-only via `pg_read_all_data` over local *peer* auth), the `saefora` database, and the PostGIS extension (which the first migration cannot create without superuser privileges).
 5. Creates `/etc/saefora/saefora.env` (`root:saefora`, `0640`) with a new database password and `ROUTE_PUBLICATION_TOKEN_KEY` (never printed), and `/etc/saefora/telegram.env` (`root:root`, `0600`). It never overwrites an existing file: the password in its `DATABASE_URL` is assigned to the `saefora` role.
 6. Installs as root, outside uploaded releases, `saefora-activate`, `saefora-rollback`, the forced command `saefora-vps-export-backup`, their shared library, and the `systemd` units; enables the API and Caddy without starting them (no release exists yet).

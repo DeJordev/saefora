@@ -6,7 +6,7 @@ Este runbook cobre a preparación desde cero do servidor de produción e da máq
 
 | Máquina | Contido |
 |---|---|
-| Produción | PostgreSQL 18 con PostGIS 3.7, Caddy fixado, binarios Go, versións web estáticas, temporizadores `systemd` e `nftables`. Sen Node.js nin código fonte. |
+| Produción | PostgreSQL 18 con PostGIS 3.7, Caddy fixado, binarios Go, versións web estáticas, temporizadores `systemd` e `nftables`. Node.js só para a rexeneración nocturna da web. |
 | Copias externa | Restic, extracción diaria da copia e Uptime Kuma. |
 
 ## Antes de reprovisionar un servidor existente
@@ -61,7 +61,7 @@ Antes de tocar nada, o script comproba que é Debian 13, que corre como root, qu
 
 1. Instala de Debian `rsync`, `curl`, `sudo`, `nftables`, `unattended-upgrades` e `systemd-timesyncd`, e PostgreSQL 18 con PostGIS desde o repositorio oficial PGDG.
 2. Configura o reloxo en UTC sincronizado e aplica o endurecemento do núcleo ([`sysctl`](../../deploy/sysctl/90-saefora-hardening.conf)) e as [actualizacións automáticas de seguridade](../../deploy/apt/50unattended-upgrades-saefora), sen reinicios automáticos.
-3. Crea as contas `saefora`, `saefora-caddy`, `saefora_backup` e `saefora_deploy`, e `/opt/saefora/releases` (`root:saefora_deploy`, modo `1775`).
+3. Crea as contas `saefora`, `saefora-caddy`, `saefora-web`, `saefora_backup` e `saefora_deploy`, e `/opt/saefora/releases` (`root:saefora_deploy`, modo `1775`).
 4. Crea os roles `saefora` (sen superusuario) e `saefora_backup` (lectura con `pg_read_all_data` por autenticación *peer* local), a base `saefora` e a extensión PostGIS (que a primeira migración non pode crear sen superusuario).
 5. Crea `/etc/saefora/saefora.env` (`root:saefora`, `0640`) cun contrasinal novo e unha `ROUTE_PUBLICATION_TOKEN_KEY` que non imprime, e `/etc/saefora/telegram.env` (`root:root`, `0600`). Nunca sobrescribe un ficheiro existente: o contrasinal do seu `DATABASE_URL` é o que se asigna ao rol `saefora`.
 6. Instala como root, fóra das versións subidas, `saefora-activate`, `saefora-rollback`, o comando forzado `saefora-vps-export-backup`, a biblioteca compartida e as unidades `systemd`; habilita a API e Caddy sen arrincalos (aínda non hai versión).

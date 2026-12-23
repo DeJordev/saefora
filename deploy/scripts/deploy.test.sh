@@ -29,6 +29,12 @@ cat >"$bin/npm" <<'EOF'
 printf 'npm %s SAEFORA_SITE_ORIGIN=%s\n' "$*" "${SAEFORA_SITE_ORIGIN:-}" >>"$WORK/calls"
 [ -z "${NPM_SIGNAL_DEPLOY:-}" ] || kill -s "$NPM_SIGNAL_DEPLOY" "$PPID"
 [ "${NPM_EXIT:-0}" -eq 0 ] || exit "$NPM_EXIT"
+if [ "$1" = ci ]; then
+	mkdir -p node_modules/pkg node_modules/.bin
+	: >node_modules/pkg/index.js
+	ln -s ../pkg/index.js node_modules/.bin/pkg
+	exit "${NPM_CI_EXIT:-0}"
+fi
 while [ "$1" != --output ]; do shift; done
 mkdir -p "$2/releases/r/public" "$2/releases/r/artifacts/shell" "$2/releases/r/errors"
 printf 'generated\n' >"$2/releases/r/public/index.html"
@@ -40,6 +46,7 @@ printf 'ssh %s\n' "$*" >>"$WORK/calls"
 case "$*" in
 *' -O exit '*) exit 0 ;;
 *' -L '*) exit "${SSH_TUNNEL_EXIT:-0}" ;;
+*'grep -q prepare_live_web'*) exit "${SSH_HOST_EXIT:-0}" ;;
 *'test ! -e'*) exit "${SSH_EXISTS_EXIT:-0}" ;;
 *saefora-activate*) exit "${SSH_ACTIVATE_EXIT:-0}" ;;
 esac
@@ -121,9 +128,16 @@ called "operator@vps:/opt/saefora/releases/$id/" 'upload target'
 called "ssh $strict -p 22 -- operator@vps sudo -n /usr/local/sbin/saefora-activate $id" 'activate through the installed command'
 if grep -q -- '--rsync-path' "$work/calls"; then fail 'upload runs rsync through sudo'; fi
 if grep -q -- 'deploy/scripts/activate.sh' "$work/calls"; then fail 'runs the uploaded activate.sh'; fi
-not_called npm 'an explicit web release is not generated again'
+if grep -q 'build:routes' "$work/calls"; then fail 'an explicit web release was generated again'; fi
+called 'npm ci --omit=dev --ignore-scripts --os=linux --cpu=x64 --libc=glibc' 'generator dependencies for the VPS'
+for file in generator/scripts/build-routes.mjs generator/nuxt.config.ts generator/package-lock.json \
+	generator/node_modules/pkg/index.js deploy/scripts/regenerate.sh; do
+	[ -f "$work/uploaded/$file" ] || fail "release lacks $file"
+done
+[ -z "$(find "$work/uploaded" -type l)" ] || fail 'release carries links, which activation refuses'
+[ -z "$(find "$work/uploaded/generator" -name '*.test.mjs')" ] || fail 'release carries generator tests'
 before 'test ! -e' 'rsync' 'check before upload'
-before 'rsync' 'saefora-activate' 'upload before activation'
+before 'rsync' 'sudo -n /usr/local/sbin/saefora-activate' 'upload before activation'
 
 uploaded="$work/uploaded"
 (
@@ -135,8 +149,8 @@ for file in deploy/caddy/Caddyfile deploy/caddy/route-guard.caddy deploy/caddy/r
 	db/migrations/00001_platform.sql web/public/index.html web/artifacts/shell/index.html web/errors/404.html; do
 	[ -f "$uploaded/$file" ] || fail "release lacks $file"
 done
-for file in deploy/scripts/activate.sh deploy/scripts/rollback.sh deploy/systemd/notify-failure.sh \
-	deploy/backup/vps-export-backup.sh deploy/backup/restore-backup.sh; do
+for file in deploy/scripts/activate.sh deploy/scripts/rollback.sh deploy/scripts/regenerate.sh \
+	deploy/systemd/notify-failure.sh deploy/backup/vps-export-backup.sh deploy/backup/restore-backup.sh; do
 	[ -x "$uploaded/$file" ] || fail "release lacks executable $file"
 done
 [ -f "$uploaded/deploy/scripts/host-release.sh" ] || fail 'release lacks host-release.sh'
@@ -144,6 +158,11 @@ done
 
 run 0 GOARCH=arm64 "$deploy" --host operator@vps --web "$web" --release-id "$id"
 called './cmd/api GOOS=linux GOARCH=arm64' 'GOARCH selects the target'
+called '--cpu=arm64 ' 'GOARCH selects the generator dependencies'
+run 1 NPM_CI_EXIT=1 "$deploy" --host operator@vps --web "$web" --release-id "$id"
+not_called rsync 'failed generator install'
+run 1 SSH_HOST_EXIT=1 "$deploy" --host operator@vps --web "$web" --release-id "$id"
+not_called rsync 'host without regeneration support'
 
 # The default release id is a UTC timestamp and the commit.
 run 0 "$deploy" --host operator@vps --web "$web"
@@ -257,7 +276,7 @@ not_called rsync 'existing release'
 grep -F -q "$id" "$work/err" || fail 'existing release is not named'
 
 run 1 RSYNC_EXIT=23 "$deploy" --host operator@vps --web "$web" --release-id "$id"
-if grep -q 'saefora-activate' "$work/calls"; then fail 'activated after a failed upload'; fi
+if grep -q 'sudo -n' "$work/calls"; then fail 'activated after a failed upload'; fi
 
 # The activation outcome is the deployment outcome.
 run 1 SSH_ACTIVATE_EXIT=1 "$deploy" --host operator@vps --web "$web" --release-id "$id"

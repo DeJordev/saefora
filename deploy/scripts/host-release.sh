@@ -5,6 +5,10 @@
 #   $SAEFORA_ROOT/releases/<id>/   uploaded releases, root's once activated
 #   $SAEFORA_ROOT/current          symlink to the live release, always complete
 #   $SAEFORA_ROOT/.deploy.lock     held while a release or database changes
+#   $SAEFORA_ROOT/releases/<id>/live-web  what Caddy serves for that release,
+#                                  a link into its web state
+#   $SAEFORA_WEB_STATE_DIR/<id>/current   the web the release shipped, until
+#                                  regenerate.sh replaces it
 # The SAEFORA_* overrides exist for the local test harness; production uses
 # the defaults, which match the systemd units and the Caddyfile.
 #
@@ -18,6 +22,9 @@ env_file="${SAEFORA_ENV_FILE:-/etc/saefora/saefora.env}"
 pre_deploy_dir="${SAEFORA_PRE_DEPLOY_DIR:-/var/backups/saefora/pre-deploy}"
 ready_attempts="${SAEFORA_READY_ATTEMPTS:-30}"
 ready_interval="${SAEFORA_READY_INTERVAL:-2}"
+web_state="${SAEFORA_WEB_STATE_DIR:-/var/lib/saefora-web}"
+web_user=saefora-web
+regenerate_unit=saefora-web-regenerate.service
 api_unit=saefora-api.service
 edge_unit=saefora-caddy.service
 
@@ -95,6 +102,42 @@ point_current() {
 	ln -s "releases/$1" "$root/.current.next"
 	mv -T "$root/.current.next" "$root/current" 2>/dev/null ||
 		mv -h -f "$root/.current.next" "$root/current"
+}
+
+# stop_regeneration ends a running nightly generation, which would fail
+# against a stopped API. New ones skip while the deployment lock exists.
+stop_regeneration() {
+	systemctl stop "$regenerate_unit" || say "cannot stop $regenerate_unit"
+}
+
+# prepare_live_web <id> links the release to its own web state, creating it on
+# the shipped web the first time, so switching `current` switches code and
+# pages together. $web_state is root's; only the <id> directory is handed to
+# the generator, and it is complete before it gets its name.
+prepare_live_web() {
+	state="$web_state/$1"
+	if [ ! -d "$state" ]; then
+		new_state="$web_state/.$1.new"
+		rm -rf "$new_state"
+		mkdir -p "$new_state" &&
+			: >"$new_state/.saefora-route-pages" &&
+			ln -s "$root/releases/$1/web" "$new_state/current" &&
+			chmod 0755 "$web_state" "$new_state" &&
+			chown -R -h "$web_user:$web_user" "$new_state" &&
+			mv "$new_state" "$state" || return 1
+	fi
+	rm -f "$root/releases/$1/live-web" && ln -s "$state/current" "$root/releases/$1/live-web"
+}
+
+# prune_web_state <id>... removes the web state of every other release.
+prune_web_state() {
+	for state in "$web_state"/*; do
+		[ -d "$state" ] || continue
+		case " $* " in
+		*" ${state##*/} "*) ;;
+		*) rm -rf "$state" ;;
+		esac
+	done
 }
 
 # ready: /api/v1/health/ready answers 200 with status ready within the bound.

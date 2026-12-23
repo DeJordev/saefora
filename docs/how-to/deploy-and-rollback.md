@@ -2,7 +2,7 @@
 
 [English](../en/how-to/deploy-and-rollback.md)
 
-Un despregamento compila todo na máquina de operación e leva unha versión nova a produción cunha soa orde: o servidor non ten Node.js nin o código fonte. Esta guía asume un servidor preparado segundo o [runbook dos servidores](operate-servers.md).
+Un despregamento compila todo na máquina de operación e leva unha versión nova a produción cunha soa orde: o servidor non compila nada nin accede ao rexistro de npm. Node.js só se usa alí para a [rexeneración nocturna](#rexeneración-nocturna-da-web). Esta guía asume un servidor preparado segundo o [runbook dos servidores](operate-servers.md).
 
 ## Requisitos
 
@@ -46,7 +46,7 @@ Con `--cold-start` e `--auto-web`, a saída xérase nun directorio temporal que 
 deploy/scripts/deploy.sh --env-file "$SAEFORA_DEPLOY_ENV" --auto-web
 ```
 
-`SAEFORA_DEPLOY_ENV` é o ficheiro privado; sen el, pasa `--host saefora_deploy@servidor`. O script xera primeiro a web; despois compila `api`, `worker`, `admin`, `goose` e o Caddy fixado para `linux/amd64` (`GOARCH` cambia a arquitectura), reúne a configuración de Caddy, o aviso de fallos, os scripts de copia/restauración, as migracións e a web, e súbeo todo cun único `rsync` sen `sudo` a `/opt/saefora/releases/<id>/`. O identificador por defecto é a data UTC máis o commit (`20261203T101500Z-0123456789ab`); `--release-id` fíxao á man. Non sobrescribe un identificador existente.
+`SAEFORA_DEPLOY_ENV` é o ficheiro privado; sen el, pasa `--host saefora_deploy@servidor`. O script xera primeiro a web; despois compila `api`, `worker`, `admin`, `goose` e o Caddy fixado para `linux/amd64` (`GOARCH` cambia a arquitectura), reúne a configuración de Caddy, o aviso de fallos, os scripts de copia/restauración, as migracións, a web e o xerador (`generator/`: o código da web coas dependencias de produción instaladas para `linux` e a arquitectura escollida), e súbeo todo cun único `rsync` sen `sudo` a `/opt/saefora/releases/<id>/`. O identificador por defecto é a data UTC máis o commit (`20261203T101500Z-0123456789ab`); `--release-id` fíxao á man. Non sobrescribe un identificador existente.
 
 Despois chama no servidor a `sudo -n /usr/local/sbin/saefora-activate <id>`, a copia instalada por root de [`activate.sh`](../../deploy/scripts/activate.sh), que:
 
@@ -56,6 +56,14 @@ Despois chama no servidor a `sudo -n /usr/local/sbin/saefora-activate <id>`, a c
 4. Espera ata uns 60 segundos a que `/api/v1/health/ready` responda `ready`.
 
 Se todo vai ben, sae con estado `0` e imprime `activated <id>`. Durante o corte, a API queda inaccesible uns segundos e a monitorización pode rexistralo; se coincide cun temporizador, ese traballo pode avisar por Telegram e reintentarase na seguinte pasada por ser idempotente.
+
+Antes de subir comproba que o `saefora-activate` instalado admite a rexeneración; se non, volve executar [`provision-vps.sh`](../../deploy/bootstrap/provision-vps.sh) no servidor. Ao activar, cada versión recibe o seu estado web en `/var/lib/saefora-web/<id>/`, que comeza na web despregada; só se conservan o da versión activa e o da anterior.
+
+## Rexeneración nocturna da web
+
+`saefora-web-regenerate.timer` (03:00 UTC) executa [`regenerate.sh`](../../deploy/scripts/regenerate.sh) como `saefora-web`, sen segredos, base de datos nin rede fóra do *loopback*. Xera as páxinas desde a API local co código da versión activa e cambia a web de forma atómica; se falla, segue servindo a anterior e avisa por Telegram. Conserva a xeración activa e a anterior, non se executa durante un despregamento e o despregamento detéñao antes do corte.
+
+Require Node.js 24.19 en `/opt/saefora/node`, que `provision-vps.sh` aínda non instala. Ata que estea, non actives o temporizador.
 
 ## Que pasa se falla
 

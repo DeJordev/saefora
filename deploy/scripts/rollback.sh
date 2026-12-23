@@ -42,6 +42,8 @@ release="$root/releases/$id"
 release_complete "$release" || exit 2
 
 take_lock
+prepare_live_web "$id" || die 1 "cannot prepare the web state of $id"
+stop_regeneration
 systemctl stop "$api_unit" || die 1 "cannot stop $api_unit"
 runuser -u postgres -- dropdb --if-exists --force "$db_name" || die 1 'cannot drop the database; the API is stopped'
 runuser -u postgres -- createdb --owner="$db_owner" "$db_name" || die 1 'cannot create the database; the API is stopped'

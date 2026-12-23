@@ -2,7 +2,7 @@
 
 [Galego](../../how-to/deploy-and-rollback.md)
 
-Deployment builds everything on your workstation and ships a new release to production with a single command: the server has no Node.js or repository checkout. This guide assumes a server prepared with the [server runbook](operate-servers.md).
+Deployment builds everything on your workstation and ships a new release to production with a single command: the server builds nothing and never reaches the npm registry. Node.js is used there only for the [nightly regeneration](#nightly-web-regeneration). This guide assumes a server prepared with the [server runbook](operate-servers.md).
 
 ## Requirements
 
@@ -46,7 +46,7 @@ Every release bundles a build of the route pages. Pass exactly one of these flag
 deploy/scripts/deploy.sh --env-file "$SAEFORA_DEPLOY_ENV" --auto-web
 ```
 
-`SAEFORA_DEPLOY_ENV` points to your private file; without it, pass `--host saefora_deploy@server`. The script builds the web site first, then cross-compiles `api`, `worker`, `admin`, `goose`, and the pinned Caddy for `linux/amd64` (override with `GOARCH`), bundles the Caddy config, failure notifier, backup/restore scripts, migrations, and web output, and uploads everything in one `rsync` without `sudo` to `/opt/saefora/releases/<id>/`. The default ID combines the UTC timestamp and commit (`20261203T101500Z-0123456789ab`); use `--release-id` to set it explicitly. Existing release IDs are never overwritten.
+`SAEFORA_DEPLOY_ENV` points to your private file; without it, pass `--host saefora_deploy@server`. The script builds the web site first, then cross-compiles `api`, `worker`, `admin`, `goose`, and the pinned Caddy for `linux/amd64` (override with `GOARCH`), bundles the Caddy config, failure notifier, backup/restore scripts, migrations, web output, and the generator (`generator/`: the web sources with their production dependencies installed for `linux` and the chosen architecture), and uploads everything in one `rsync` without `sudo` to `/opt/saefora/releases/<id>/`. The default ID combines the UTC timestamp and commit (`20261203T101500Z-0123456789ab`); use `--release-id` to set it explicitly. Existing release IDs are never overwritten.
 
 Next, it runs `sudo -n /usr/local/sbin/saefora-activate <id>` on the server, invoking the root-installed copy of [`activate.sh`](../../../deploy/scripts/activate.sh), which:
 
@@ -56,6 +56,14 @@ Next, it runs `sudo -n /usr/local/sbin/saefora-activate <id>` on the server, inv
 4. Waits up to about 60 seconds for `/api/v1/health/ready` to return `ready`.
 
 Success exits `0` and prints `activated <id>`. During cutover, the API is down for a few seconds and monitoring may notice; a timer overlapping cutover can fail and alert via Telegram, then succeed on the next run since jobs are idempotent.
+
+Before uploading it checks that the installed `saefora-activate` supports regeneration; if not, rerun [`provision-vps.sh`](../../../deploy/bootstrap/provision-vps.sh) on the server. On activation each release gets its own web state in `/var/lib/saefora-web/<id>/`, starting on the deployed web; only the active and previous releases keep theirs.
+
+## Nightly web regeneration
+
+`saefora-web-regenerate.timer` (03:00 UTC) runs [`regenerate.sh`](../../../deploy/scripts/regenerate.sh) as `saefora-web`, with no secrets, database access, or network beyond loopback. It generates the pages from the local API with the live release's code and switches the web atomically; on failure the previous pages stay live and a Telegram alert is sent. It keeps the active and previous generations, does not run during a deployment, and a deployment stops it before the cutover.
+
+It needs Node.js 24.19 in `/opt/saefora/node`, which `provision-vps.sh` does not install yet. Do not enable the timer until it is there.
 
 ## When something fails
 

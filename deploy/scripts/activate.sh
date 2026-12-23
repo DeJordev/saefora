@@ -12,7 +12,7 @@
 # $SAEFORA_PRE_DEPLOY_DIR. Any failure up to here leaves the live release and
 # the services untouched.
 #
-# Cutover: stop the API, apply the migrations, switch `current` atomically,
+# Cutover: stop any web regeneration and the API, apply the migrations, switch `current` atomically,
 # start the API, restart Caddy (its admin API is off) and wait for
 # /api/v1/health/ready. If readiness fails without migrations, `current` goes
 # back to the previous release and readiness is checked again. With
@@ -66,6 +66,8 @@ prepare() {
 # while ownership moves is refused too.
 take_release() {
 	[ -d "$release" ] && [ ! -L "$release" ] || die 1 "release $release is not a directory"
+	# Left by an earlier activation of this release; prepare_live_web redoes it.
+	[ ! -L "$release/live-web" ] || rm -f "$release/live-web"
 	plain_tree || exit 1
 	chown -R root:root "$release" || die 1 "cannot take ownership of $release"
 	chmod -R u+rwX,go+rX,go-w "$release" || die 1 "cannot set the permissions of $release"
@@ -116,6 +118,8 @@ recover() {
 }
 
 prepare
+prepare_live_web "$id" || die 1 "cannot prepare the web state of $id"
+stop_regeneration
 systemctl stop "$api_unit" || die 1 "cannot stop $api_unit"
 if [ -n "$dump" ] && ! goose up >&2; then
 	systemctl start "$api_unit" || say "$api_unit failed to start"
@@ -125,4 +129,5 @@ if [ -n "$dump" ] && ! goose up >&2; then
 fi
 point_current "$id"
 start_live_release && ready || recover
+prune_web_state "$id" "$previous"
 say "activated $id"

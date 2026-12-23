@@ -64,6 +64,20 @@ periodic route-reconcile 'admin route reconcile' hourly randomized
 periodic observations-sync 'worker observations sync' '*-*-* 02:30:00 UTC' fixed
 periodic forecast-prune 'worker forecast prune' '*-*-* 03:30:00 UTC' fixed
 
+# The nightly regeneration holds no secrets, reaches only loopback, is bounded
+# and, because V8 compiles at run time, cannot deny writable-executable memory.
+regenerate="$units/saefora-web-regenerate.service"
+for line in 'Type=oneshot' 'User=saefora-web' 'ExecStart=/opt/saefora/current/deploy/scripts/regenerate.sh' \
+	'CacheDirectory=saefora-web' 'ReadWritePaths=/var/lib/saefora-web' 'IPAddressDeny=any' 'IPAddressAllow=localhost' \
+	'MemoryMax=2G' 'MemorySwapMax=0' 'CPUQuota=100%' 'TimeoutStartSec=5min' 'UMask=0022'; do
+	has "$regenerate" "$line"
+done
+lacks "$regenerate" '^EnvironmentFile=\|saefora\.env\|telegram\.env' 'the generator must not load secrets'
+lacks "$regenerate" '^MemoryDenyWriteExecute=yes\|^\[Install\]' 'it must run V8 and start only from its timer'
+for line in 'OnCalendar=*-*-* 03:00:00 UTC' 'Persistent=true' 'WantedBy=timers.target'; do
+	has "$units/saefora-web-regenerate.timer" "$line"
+done
+
 has "$units/saefora-api.service" 'EnvironmentFile=/etc/saefora/saefora.env'
 has "$units/saefora-api.service" 'RestartPreventExitStatus=2'
 for service in "$units"/saefora-*.service; do
